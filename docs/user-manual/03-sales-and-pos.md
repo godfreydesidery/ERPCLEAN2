@@ -932,7 +932,7 @@ Variance = Counted Cash − Expected Cash
 3. Optionally add **Notes** in the **Reconcile Session** card.
 4. Click **Reconcile** (*Session reconciled*).
 
-The session becomes **RECONCILED**. The **Z-Read (Final Shift Report)** card, marked *Final*, shows **Cashier**, **Till**, **Branch**, **Opening Float**, **Sales Total**, **Payouts**, **Expected Cash**, **Counted Cash**, **Variance** and **Invoice Count**. The journal itself can be found under **Accounting › Journal Entries**. The till app's printed Z-report also lists sales by category, by kitchen/bar station and by team member.
+The session becomes **RECONCILED**. The **Z-Read (Final Shift Report)** card, marked *Final*, shows **Cashier**, **Till**, **Branch**, **Opening Float**, **Sales Total**, **Payouts**, **Expected Cash**, **Counted Cash**, **Variance** and **Invoice Count**. The journal itself can be found under **Accounting › Journal Entries**. The till app's printed Z-report also lists sales by category, by kitchen/bar station and by team member. For the full picture of the shift — items sold, waiters, open bills — click **Session report** on the session (section 10.7).
 
 If the variance cannot be posted (for example the accounting period is closed), reconciliation is refused with *This till could not be reconciled because the cash difference could not be recorded in the accounts. Ask your accountant to check the accounts setup for this date, then try again.*
 
@@ -1098,6 +1098,31 @@ The report opens on the month so far. Change **From**, **To** and **Branch (opti
 - **By item**: Code, Description, Qty sold, Gross sales, VAT, Net sales, Cost of sales and Profit, with a TOTAL row.
 
 As the footnote says, *Gross sales include VAT; net sales are what is left after it. Profit is net sales less what the goods cost you at the time you sold them. A dash means the figure is not known — not zero.* Items returned at the till are deducted, with their cost put back. A warning banner lists items sold before their stock had ever been costed. **Print / PDF**, **Export Excel** and **Export CSV** need `REPORT.EXPORT`.
+
+### 10.7 Session Reports (one till session)
+
+Navigate to **Point of Sale › Session Reports** (`/admin/restaurant/sessions`), or click **Session report** on a POS session. Requires `POS.SESSION.VIEW` (the same as the Z-Read); **PDF** and **Excel** downloads also need `REPORT.EXPORT`. Users limited to some branches see only those branches' sessions.
+
+**Finding a session.** The page opens on the last 7 days. Set **From date** / **To date**, and optionally a **Branch**, a **Till**, a **Status** (*Open*, *Closed, not reconciled*, *Reconciled*) and **Search** text (matches the session number, the till or the cashier), then click **Find**. A session is found if it was open at any time in those dates, so a shift that ran past midnight shows from either day. Each row shows the session, branch, till, cashier, when it opened and closed, its status, its **Sales** and the number of paid sales. Click the session number to open its report.
+
+**The report** shows everything that happened in the session:
+
+| Section | What it shows |
+|---|---|
+| **Summary** | Gross sales, discounts, net sales (with the number of paid sales) and the VAT included |
+| **Payment types** | The amount taken by each payment type (Cash, Mobile money, Card, Complimentary, …) |
+| **Cash** | Opening float, cash taken, what was paid out of the drawer (by type), expected cash, counted cash and the variance |
+| **Departments** / **Categories** | Sales by kitchen/bar station and by item category |
+| **Waiters** | Per waiter: bills, guests, average bill, complimentary given on their bills, items voided on their orders, and sales. The waiter is the person who served the bill; for a counter sale it is the cashier |
+| **Items sold** | Every item sold — code, name, unit, quantity and amount — with a total |
+| **Bills still open when the session closed** | Table orders at the branch not yet paid or cancelled at the close (*Bill printed* or *Open*), with the bill amount where one was printed |
+
+How to read it:
+
+- A sale belongs to the session in which it was **paid**. Items, departments, categories and waiters are net of items returned at the till in the session, so each adds up to the session's net sales — the same figure as the Z-Read.
+- Open bills are listed for follow-up only; they are **not** in the session's sales. While the session is still open the list shows the bills open *now*.
+- Until the session is reconciled the report is marked **Provisional**: sales can still change and the cash shows *Not counted yet*.
+- The PDF/Excel download has the company letterhead, the session's details and every section above. In Excel the amounts are numbers.
 
 ---
 

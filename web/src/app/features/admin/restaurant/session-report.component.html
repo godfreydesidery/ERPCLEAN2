@@ -1,0 +1,273 @@
+<section class="admin-page">
+  @switch (state()) {
+    @case ('loading') {
+      <div class="erp-empty" aria-live="polite">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading session report…
+      </div>
+    }
+    @case ('forbidden') {
+      <div class="erp-empty" role="alert">
+        <i class="bi bi-lock me-1" aria-hidden="true"></i>You do not have permission to view this session.
+      </div>
+    }
+    @case ('error') {
+      <div class="erp-empty" role="alert">
+        <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load the session report.
+      </div>
+    }
+    @default {
+      @if (report(); as r) {
+        <div class="erp-page-head">
+          <div class="erp-page-head__titles">
+            <h1><i class="bi bi-journal-text me-1" aria-hidden="true"></i>Session {{ r.sessionNumber }}</h1>
+            <p class="subtitle">{{ r.branchName }} &bull; {{ r.tillName }} &bull; Cashier {{ r.cashierName }}</p>
+          </div>
+          <div class="erp-page-head__actions">
+            <span class="status-tag fs-6"
+                  [class.status-tag--ok]="r.status === 'RECONCILED'"
+                  [class.status-tag--warn]="r.status !== 'RECONCILED'">
+              <span class="status-tag__dot" aria-hidden="true"></span>{{ statusLabel() }}
+            </span>
+            @if (canExport()) {
+              <div class="btn-group btn-group-sm" role="group" aria-label="Download the session report">
+                <button type="button" class="btn btn-outline-primary" (click)="exportReport('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
+                </button>
+                <button type="button" class="btn btn-outline-primary" (click)="exportReport('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>Excel
+                </button>
+              </div>
+            }
+            <a routerLink="/admin/restaurant/sessions" class="btn btn-outline-secondary btn-sm">
+              <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Sessions
+            </a>
+          </div>
+        </div>
+
+        @if (r.provisional) {
+          <p class="alert alert-warning small" role="status">
+            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+            Provisional: this session is not reconciled yet, so sales can still change and the cash has not been counted.
+          </p>
+        }
+
+        <div class="erp-card mb-3">
+          <div class="erp-card__body">
+            <dl class="row g-2 mb-0">
+              <div class="col-sm-4 col-md-3">
+                <dt class="text-muted small mb-1">Opened</dt>
+                <dd class="mb-0">{{ r.openedAt | appDate:'datetime' }}</dd>
+              </div>
+              <div class="col-sm-4 col-md-3">
+                <dt class="text-muted small mb-1">Closed</dt>
+                <dd class="mb-0">{{ r.closedAt ? (r.closedAt | appDate:'datetime') : 'Still open' }}</dd>
+              </div>
+              @if (r.reconciledAt) {
+                <div class="col-sm-4 col-md-3">
+                  <dt class="text-muted small mb-1">Reconciled</dt>
+                  <dd class="mb-0">{{ r.reconciledAt | appDate:'datetime' }}</dd>
+                </div>
+              }
+            </dl>
+          </div>
+        </div>
+
+        <!-- Summary -->
+        <h2 class="erp-section-title">Summary</h2>
+        <div class="erp-table-wrap mb-3">
+          <table class="erp-table">
+            <caption class="visually-hidden">Sales summary</caption>
+            <tbody>
+              @if (breakdown(); as b) {
+                <tr><th scope="row">Gross sales</th><td class="num">{{ fmtMoney(b.grossSalesAmount) }}</td></tr>
+                <tr><th scope="row">Discounts</th><td class="num">{{ fmtMoney(b.discountAmount) }}</td></tr>
+                <tr><th scope="row">Net sales ({{ b.transactionCount }} paid sales)</th><td class="num fw-semibold">{{ fmtMoney(b.netSalesAmount) }}</td></tr>
+                <tr><th scope="row">VAT included</th><td class="num">{{ fmtMoney(b.vatAmount) }}</td></tr>
+              } @else {
+                <tr><th scope="row">Sales ({{ r.zRead.invoiceCount }} paid sales)</th><td class="num fw-semibold">{{ fmtMoney(r.zRead.totalSalesAmount) }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <div class="row g-3">
+          <!-- Payment types -->
+          <div class="col-lg-6">
+            <h2 class="erp-section-title">Payment types</h2>
+            <div class="erp-table-wrap">
+              <table class="erp-table">
+                <caption class="visually-hidden">Payments by type</caption>
+                <thead><tr><th scope="col">Type</th><th scope="col" class="num">Amount</th></tr></thead>
+                <tbody>
+                  @for (t of r.zRead.tenderSubtotals; track t.tenderType) {
+                    <tr><td>{{ label(t.tenderType) }}</td><td class="num">{{ fmtMoney(t.amount) }}</td></tr>
+                  } @empty {
+                    <tr><td colspan="2" class="text-muted small">No payments.</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <!-- Cash -->
+          <div class="col-lg-6">
+            <h2 class="erp-section-title">Cash</h2>
+            <div class="erp-table-wrap">
+              <table class="erp-table">
+                <caption class="visually-hidden">Cash in the drawer</caption>
+                <tbody>
+                  <tr><th scope="row">Opening float</th><td class="num">{{ fmtMoney(r.zRead.openingFloatAmount) }}</td></tr>
+                  <tr><th scope="row">Cash taken</th><td class="num">{{ fmtMoney(r.zRead.cashTenderAmount) }}</td></tr>
+                  <tr><th scope="row">Paid out of the drawer</th><td class="num">{{ fmtMoney(r.zRead.totalPayoutsNetAmount) }}</td></tr>
+                  @for (p of payouts(); track p.payoutType) {
+                    <tr><th scope="row" class="ps-4 fw-normal">{{ label(p.payoutType) }} ({{ p.count }})</th><td class="num">{{ fmtMoney(p.amount) }}</td></tr>
+                  }
+                  <tr><th scope="row">Expected in the drawer</th><td class="num">{{ fmtMoney(r.zRead.expectedCashAmount) }}</td></tr>
+                  <tr><th scope="row">Counted</th><td class="num">{{ r.zRead.countedCashAmount === null ? 'Not counted yet' : fmtMoney(r.zRead.countedCashAmount) }}</td></tr>
+                  <tr><th scope="row">Variance</th><td class="num">{{ fmtMoney(r.zRead.varianceAmount) }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        @if (breakdown(); as b) {
+          <div class="row g-3 mt-1">
+            <div class="col-lg-6">
+              <h2 class="erp-section-title">Departments</h2>
+              <div class="erp-table-wrap">
+                <table class="erp-table">
+                  <caption class="visually-hidden">Sales by department</caption>
+                  <thead><tr><th scope="col">Department</th><th scope="col" class="num">Paid sales</th><th scope="col" class="num">Amount</th></tr></thead>
+                  <tbody>
+                    @for (d of b.departments; track d.name) {
+                      <tr><td>{{ d.name }}</td><td class="num">{{ d.count }}</td><td class="num">{{ fmtMoney(d.amount) }}</td></tr>
+                    } @empty {
+                      <tr><td colspan="3" class="text-muted small">No sales.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="col-lg-6">
+              <h2 class="erp-section-title">Categories</h2>
+              <div class="erp-table-wrap">
+                <table class="erp-table">
+                  <caption class="visually-hidden">Sales by category</caption>
+                  <thead><tr><th scope="col">Category</th><th scope="col" class="num">Paid sales</th><th scope="col" class="num">Amount</th></tr></thead>
+                  <tbody>
+                    @for (c of b.categories; track c.name) {
+                      <tr><td>{{ c.name }}</td><td class="num">{{ c.count }}</td><td class="num">{{ fmtMoney(c.amount) }}</td></tr>
+                    } @empty {
+                      <tr><td colspan="3" class="text-muted small">No sales.</td></tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        }
+
+        <!-- Waiters -->
+        <h2 class="erp-section-title mt-3">Waiters</h2>
+        <p class="small text-muted mb-1">The person who served each bill; the cashier for a counter sale.</p>
+        <div class="erp-table-wrap mb-3">
+          <table class="erp-table">
+            <caption class="visually-hidden">Sales by waiter</caption>
+            <thead>
+              <tr>
+                <th scope="col">Waiter</th>
+                <th scope="col" class="num">Bills</th>
+                <th scope="col" class="num">Guests</th>
+                <th scope="col" class="num">Average bill</th>
+                <th scope="col" class="num">Complimentary</th>
+                <th scope="col" class="num">Items voided</th>
+                <th scope="col" class="num">Sales</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (w of r.waiters; track w.name) {
+                <tr>
+                  <td>{{ w.name }}</td>
+                  <td class="num">{{ w.bills }}</td>
+                  <td class="num">{{ w.guests || '—' }}</td>
+                  <td class="num">{{ fmtMoney(w.averageBill) }}</td>
+                  <td class="num">{{ isNonZero(w.complimentary) ? fmtMoney(w.complimentary) : '—' }}</td>
+                  <td class="num">{{ isNonZero(w.voidedItems) ? fmtQty(w.voidedItems) : '—' }}</td>
+                  <td class="num fw-semibold">{{ fmtMoney(w.amount) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="text-muted small">No sales.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Items sold -->
+        <h2 class="erp-section-title">Items sold</h2>
+        <div class="erp-table-wrap mb-3">
+          <table class="erp-table">
+            <caption class="visually-hidden">Items sold in the session</caption>
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Unit</th>
+                <th scope="col" class="num">Quantity</th>
+                <th scope="col" class="num">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (i of r.items; track $index) {
+                <tr>
+                  <td><span class="mono fw-semibold">{{ i.productCode }}</span> <span class="text-muted">{{ i.productName }}</span></td>
+                  <td>{{ i.unitName }}</td>
+                  <td class="num">{{ fmtQty(i.quantity) }}</td>
+                  <td class="num">{{ fmtMoney(i.amount) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="4" class="text-muted small">Nothing sold.</td></tr>
+              }
+            </tbody>
+            @if (r.items.length > 0) {
+              <tfoot>
+                <tr><th scope="row" colspan="3">Total</th><td class="num fw-semibold">{{ fmtMoney(itemsTotal()) }}</td></tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+
+        <!-- Open bills -->
+        <h2 class="erp-section-title">{{ r.closedAt ? 'Bills still open when the session closed' : 'Bills open now' }}</h2>
+        <p class="small text-muted mb-1">Table orders at this branch not yet paid or cancelled. They are not in this session's sales.</p>
+        <div class="erp-table-wrap mb-3">
+          <table class="erp-table">
+            <caption class="visually-hidden">Open bills</caption>
+            <thead>
+              <tr>
+                <th scope="col">Order</th>
+                <th scope="col">Table</th>
+                <th scope="col">Waiter</th>
+                <th scope="col">Opened</th>
+                <th scope="col">State</th>
+                <th scope="col" class="num">Bill</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (o of r.openBills?.bills ?? []; track o.orderNumber) {
+                <tr>
+                  <td class="mono">{{ o.orderNumber }}</td>
+                  <td>{{ o.table ?? 'Takeaway' }}</td>
+                  <td>{{ o.waiter }}</td>
+                  <td>{{ o.openedAt | appDate:'datetime' }}</td>
+                  <td>{{ o.state === 'BILLED' ? 'Bill printed' : 'Open' }}</td>
+                  <td class="num">{{ fmtMoney(o.billedAmount) }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="text-muted small">None.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>

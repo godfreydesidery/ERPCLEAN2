@@ -35,6 +35,10 @@
           <div class="erp-card__head">
             <h2>Session Overview</h2>
             <span class="spacer"></span>
+            <a class="btn btn-sm btn-outline-primary me-2"
+               [routerLink]="['/admin/restaurant/sessions/uid', s.uid]">
+              <i class="bi bi-journal-text me-1" aria-hidden="true"></i>Session report
+            </a>
             <span class="status-tag"
                   [class.status-tag--ok]="s.status === 'OPEN' || s.status === 'RECONCILED'"
                   [class.status-tag--neutral]="s.status === 'CLOSED'">

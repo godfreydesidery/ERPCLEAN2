@@ -82,6 +82,8 @@ import com.erp.modules.sales.domain.dto.StationSlipsDto;
 import com.erp.modules.sales.domain.dto.RestaurantTableDto;
 import com.erp.modules.sales.domain.dto.RestaurantVoidResultDto;
 import com.erp.modules.sales.domain.dto.VoidRestaurantOrderLineRequest;
+import com.erp.modules.sales.domain.enums.PosSessionStatus;
+import com.erp.modules.sales.domain.dto.SessionReportDto;
 import com.erp.modules.sales.domain.dto.RestaurantDashboardDto;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
 import com.erp.modules.sales.domain.enums.DocumentOrigin;
@@ -150,6 +152,7 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
     @Autowired private CustomerService         customerService;
     @Autowired private PosTillService          tillService;
     @Autowired private PosSessionService       sessionService;
+    @Autowired private SessionReportQuery      sessionReports;
     @Autowired private SalesInvoiceRepository  invoiceRepo;
     @Autowired private StockOnHandRepository   stockOnHandRepo;
     @Autowired private DomainEventRepository   domainEventRepo;
@@ -1837,6 +1840,137 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
         // Re-reading the Z-read gives the identical sections (timestamps are stored to the
         // microsecond, so the record itself is compared field by field elsewhere).
         assertThat(sessionService.zRead(sessionUid).breakdown()).isEqualTo(s);
+    }
+
+    // =========================================================================
+    // Session Report (client request 2026-12-02): items sold, waiters, bills open at close, and
+    // finding the session — all on the Z-read's basis.
+    // =========================================================================
+
+    @Test
+    void sessionReport_itemsWaitersAndOpenBills_tieOutToTheZRead_andTheSessionCanBeFound() {
+        setCashierCtx();
+        RestaurantOrderDto a = orders.open(new CreateRestaurantOrderRequest(
+                null, table1.uid(), (short) 3, null, null, null));
+        orders.addLine(a.uid(), item(tacos));
+        orders.addLine(a.uid(), item(tacos));
+        a = orders.addLine(a.uid(), new AddRestaurantOrderLineRequest(latte.id(), pcsId,
+                new BigDecimal("2"), null));
+        orders.send(a.uid());
+        String latteLine = orders.get(a.uid()).lines().stream()
+                .filter(l -> l.productId().equals(latte.id())).findFirst().orElseThrow().uid();
+        setRootCtx();
+        orders.voidLine(a.uid(), latteLine,
+                new VoidRestaurantOrderLineRequest("Spilt", BigDecimal.ONE, null));
+        setCashierCtx();
+        RestaurantBillDto billA = orders.bill(a.uid(), new BillRestaurantOrderRequest(customerId, "TZS"));
+        stock(tacos, latte, cake);
+        setCashierCtx();
+        orders.pay(a.uid(), "session-report-a", payment(billA.grossTotal()));
+
+        RestaurantOrderDto b = orders.open(new CreateRestaurantOrderRequest(
+                RestaurantOrderType.TAKEAWAY, null, null, null));
+        b = orders.addLine(b.uid(), item(cake));
+        orders.send(b.uid());
+        RestaurantBillDto billB = orders.bill(b.uid(), new BillRestaurantOrderRequest(customerId, "TZS"));
+        setCashierCtx();
+        orders.pay(b.uid(), "session-report-b", payment(billB.grossTotal()));
+
+        // Left open when the shift closes: one billed, one not yet billed.
+        RestaurantOrderDto c = orders.open(new CreateRestaurantOrderRequest(
+                RestaurantOrderType.TAKEAWAY, null, null, null));
+        c = orders.addLine(c.uid(), item(cake));
+        orders.send(c.uid());
+        RestaurantBillDto billC = orders.bill(c.uid(), new BillRestaurantOrderRequest(customerId, "TZS"));
+        RestaurantOrderDto d = orders.open(new CreateRestaurantOrderRequest(
+                RestaurantOrderType.TAKEAWAY, null, null, null));
+        orders.addLine(d.uid(), item(latte));
+
+        // While the session is open the report is provisional and lists the bills open now.
+        setRootCtx();
+        SessionReportDto open = sessionService.sessionReport(sessionUid);
+        assertThat(open.provisional()).isTrue();
+        assertThat(open.openBills().count()).isGreaterThanOrEqualTo(2);
+
+        BigDecimal takings = sessionService.xRead(sessionUid).cashTenderAmount();
+        setCashierCtx();
+        sessionService.closeSession(sessionUid, new CloseSessionRequest(takings, null));
+        setRootCtx();
+        ZReadDto z = sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        BigDecimal total = z.totalSalesAmount();
+
+        // Bills opened after the close are not "open at close".
+        setCashierCtx();
+        orders.open(new CreateRestaurantOrderRequest(RestaurantOrderType.TAKEAWAY, null, null, null));
+
+        setRootCtx();
+        SessionReportDto r = sessionService.sessionReport(sessionUid);
+        assertThat(r.provisional()).isFalse();
+        assertThat(r.zRead().totalSalesAmount()).isEqualByComparingTo(total);
+        assertThat(r.zRead().breakdown()).isEqualTo(z.breakdown());
+
+        // Items sold: tacos x2, latte 2 - 1 voided (never billed) = 1, cake x1 — summing to the Z.
+        assertThat(r.items()).extracting(SessionReportDto.Item::productName)
+                .containsExactlyInAnyOrder("Grilled Chicken Tacos", "Pumpkin Spice Latte", "Brownie Cake");
+        assertThat(r.items()).filteredOn(i -> i.productName().equals("Grilled Chicken Tacos"))
+                .singleElement().satisfies(i -> assertThat(i.quantity()).isEqualByComparingTo("2"));
+        assertThat(r.items()).filteredOn(i -> i.productName().equals("Pumpkin Spice Latte"))
+                .singleElement().satisfies(i -> assertThat(i.quantity()).isEqualByComparingTo("1"));
+        assertThat(r.items().stream().map(SessionReportDto.Item::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add))
+                .as("items sum to the Z-read total").isEqualByComparingTo(total);
+
+        // Waiters: one waiter served both bills; 3 guests on the table; 1 item voided on her bill.
+        assertThat(r.waiters()).singleElement().satisfies(w -> {
+            assertThat(w.name()).isEqualTo("Asha Waiter");
+            assertThat(w.amount()).isEqualByComparingTo(total);
+            assertThat(w.bills()).isEqualTo(2);
+            assertThat(w.averageBill()).isEqualByComparingTo(
+                    total.divide(BigDecimal.valueOf(2), 2, java.math.RoundingMode.HALF_UP));
+            assertThat(w.guests()).isEqualTo(3);
+            assertThat(w.voidedItems()).isEqualByComparingTo("1");
+            assertThat(w.complimentary()).isEqualByComparingTo("0");
+        });
+
+        // Bills still open at the close: c (bill printed) and d (not billed); not the later one.
+        SessionReportDto.OpenBills ob = r.openBills();
+        final String billedNo = orders.get(c.uid()).orderNumber();
+        final String openNo = orders.get(d.uid()).orderNumber();
+        assertThat(ob.asAt()).isEqualTo(r.closedAt());
+        assertThat(ob.bills()).extracting(SessionReportDto.OpenBill::orderNumber)
+                .contains(billedNo, openNo);
+        assertThat(ob.bills()).filteredOn(o -> o.orderNumber().equals(billedNo))
+                .singleElement().satisfies(o -> {
+                    assertThat(o.state()).isEqualTo("BILLED");
+                    assertThat(o.billedAmount()).isEqualByComparingTo(billC.grossTotal());
+                });
+        assertThat(ob.bills()).filteredOn(o -> o.orderNumber().equals(openNo))
+                .singleElement().satisfies(o -> {
+                    assertThat(o.state()).isEqualTo("OPEN");
+                    assertThat(o.billedAmount()).isNull();
+                });
+        assertThat(ob.count()).isEqualTo(ob.bills().size());
+
+        // Finding the session: by date, by number, by status; the row's sales = the Z total.
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Africa/Dar_es_Salaam"));
+        String number = r.sessionNumber();
+        var found = sessionReports.search(company.getId(),
+                new SessionReportQuery.Search(today, today, null, null, null, number), 0, 20);
+        assertThat(found.getContent()).singleElement().satisfies(row -> {
+            assertThat(row.uid()).isEqualTo(sessionUid);
+            assertThat(row.salesAmount()).isEqualByComparingTo(total);
+            assertThat(row.salesCount()).isEqualTo(2);
+            assertThat(row.status()).isEqualTo(PosSessionStatus.RECONCILED);
+        });
+        assertThat(sessionReports.search(company.getId(), new SessionReportQuery.Search(
+                today, today, null, null, PosSessionStatus.OPEN, number), 0, 20).getContent())
+                .as("status filter").isEmpty();
+        assertThat(sessionReports.search(company.getId(), new SessionReportQuery.Search(
+                today.minusDays(10), today.minusDays(9), null, null, null, number), 0, 20)
+                .getContent()).as("a window before the session").isEmpty();
+        assertThatThrownBy(() -> sessionReports.search(company.getId(), new SessionReportQuery.Search(
+                today, today.minusDays(1), null, null, null, null), 0, 20))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private AddRestaurantOrderLineRequest item(ProductDto p) {
