@@ -151,6 +151,8 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
   box-shadow: var(--erp-ring);
 }
 .form-label { font-weight: 500; }
+/* Placeholders must not read as typed values: the muted token (still ≥4.5:1 on white). */
+.form-control::placeholder { color: var(--erp-text-3); opacity: 1; }
 /* Desktop: inputs match the 15px body. Phones keep 16px so iOS does not zoom on focus. */
 @media (min-width: 768px) {
   .form-control:not(.form-control-lg):not(.form-control-sm),
