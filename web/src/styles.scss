@@ -1,5 +1,5 @@
 /* ============================================================================
-   ERP global design system  ·  "Aurora" theme
+   ERP global design system  ·  "Aurora" theme, premium refresh (2026-12)
    ----------------------------------------------------------------------------
    Bootstrap 5 + bootstrap-icons load (via angular.json) BEFORE this file, so
    markup can use Bootstrap utility/component classes; this file layers the brand
@@ -32,26 +32,32 @@
   --erp-info:      #2563eb;  --erp-info-bg:   #eff4ff;  --erp-info-fg:   #1e40af;
   --erp-neutral:   #64748b;  --erp-neutral-bg:#eef1f5;  --erp-neutral-fg:#475569;
 
-  /* ---- Surfaces & text (AA-contrast) ---- */
-  --erp-canvas:    #f4f6f9;   /* app background           */
+  /* ---- Surfaces & text (AA-contrast) ----
+     "Premium" refresh (2026-12): near-white canvas, neutral (not blue-tinted) greys, hairline
+     borders instead of shadows — the calm Stripe/Linear look the owner picked. */
+  --erp-canvas:    #fafafb;   /* app background — near-white */
   --erp-card:      #ffffff;
-  --erp-border:    #e3e7ee;
-  --erp-border-strong: #cdd4df;
+  --erp-surface-2: #f5f5f7;   /* quiet tinted surface: sidebar, table heads that need a band */
+  --erp-hover:     #f6f6f8;   /* row / item hover */
+  --erp-border:    #e8e8ec;   /* hairline between surfaces */
+  --erp-border-soft: #f0f0f3; /* separators between table rows */
+  --erp-border-strong: #d5d6dc; /* form-control edges — must stay visible */
 
-  /* Dark slate chrome — ONE source of truth for the sidebar AND the login background,
-     so the app shell and the sign-in screen share a single identity. */
-  --erp-sidebar:      #1f2937;
-  --erp-sidebar-deep: #111827;
-  --erp-text:      #14181d;   /* near-black headings/body */
-  --erp-text-2:    #4b5563;   /* AA-safe secondary        */
-  --erp-text-3:    #636b75;   /* AA-safe muted (≥4.5 on the #f4f6f9 canvas AND white) */
+  /* Sidebar chrome. Light since the premium refresh; the sign-in screen no longer shares it. */
+  --erp-sidebar:      #f5f5f7;
+  --erp-sidebar-deep: #111318;
+  --erp-text:      #111318;   /* near-black headings/body */
+  --erp-text-2:    #4a4e56;   /* AA-safe secondary        */
+  --erp-text-3:    #686c74;   /* AA-safe muted (≥4.5 on white, the #fafafb canvas AND the #f5f5f7 sidebar) */
 
   /* ---- Density / shape ---- */
-  --erp-row-h:     40px;
-  --erp-radius:    10px;
-  --erp-radius-sm: 7px;
-  --erp-shadow:    0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
-  --erp-shadow-md: 0 4px 14px rgba(16, 24, 40, 0.08);
+  --erp-row-h:     44px;
+  --erp-radius:    12px;
+  --erp-radius-sm: 8px;
+  --erp-shadow:    0 1px 2px rgba(17, 19, 24, 0.04);
+  --erp-shadow-md: 0 8px 24px rgba(17, 19, 24, 0.10), 0 1px 3px rgba(17, 19, 24, 0.06);
+  --erp-ring:      0 0 0 3px rgba(37, 99, 235, 0.18);   /* focus ring — brand at low alpha */
+  --erp-font:      'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
 
   /* ---- Legacy aliases kept for back-compat (only referenced in a couple files) ---- */
   --orbix-primary:      var(--erp-primary);
@@ -70,6 +76,12 @@
   --bs-border-color: var(--erp-border);
   --bs-body-color: var(--erp-text);
   --bs-secondary-color: var(--erp-text-2);
+  --bs-body-font-family: var(--erp-font);
+  --bs-body-font-size: 0.9375rem;
+  --bs-border-radius: var(--erp-radius-sm);
+  --bs-border-radius-lg: var(--erp-radius);
+  --bs-box-shadow-sm: var(--erp-shadow);
+  --bs-box-shadow: var(--erp-shadow-md);
 
   /* Bootstrap's "info" defaults to cyan (#0dcaf0), which clashes with the system blue.
      Remap the whole info ramp to the brand blue so alert-info / text-info / text-bg-info
@@ -83,11 +95,92 @@
 
 body {
   margin: 0;
-  font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  /* Inter ships inside the bundle (@fontsource-variable/inter, angular.json styles) — no CDN,
+     so offline LAN installs render the same type as the cloud. */
+  font-family: var(--erp-font);
+  font-size: var(--bs-body-font-size);
   background: var(--erp-canvas);
   color: var(--erp-text);
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Inter's disambiguation set: open digits + a distinct capital I / lower-case l. */
+  font-feature-settings: 'cv11', 'ss01';
 }
+
+h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
+  letter-spacing: -0.015em;
+  font-weight: 600;
+}
+
+/* ---- Premium refresh: controls -------------------------------------------------------- */
+.btn {
+  --bs-btn-font-weight: 500;
+  --bs-btn-border-radius: var(--erp-radius-sm);
+  --bs-btn-focus-box-shadow: var(--erp-ring);
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+.btn-primary {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(17, 19, 24, 0.14);
+}
+/* Neutral secondary buttons — white with a hairline edge, not Bootstrap grey. */
+.btn-outline-secondary,
+.btn-light {
+  --bs-btn-color: var(--erp-text);
+  --bs-btn-bg: var(--erp-card);
+  --bs-btn-border-color: var(--erp-border-strong);
+  --bs-btn-hover-color: var(--erp-text);
+  --bs-btn-hover-bg: var(--erp-hover);
+  --bs-btn-hover-border-color: var(--erp-border-strong);
+  --bs-btn-active-color: var(--erp-text);
+  --bs-btn-active-bg: var(--erp-border-soft);
+  --bs-btn-active-border-color: var(--erp-border-strong);
+  --bs-btn-disabled-color: var(--erp-text-3);
+  --bs-btn-disabled-bg: var(--erp-card);
+  --bs-btn-disabled-border-color: var(--erp-border);
+  box-shadow: 0 1px 2px rgba(17, 19, 24, 0.04);
+}
+.form-control,
+.form-select {
+  border-color: var(--erp-border-strong);
+  border-radius: var(--erp-radius-sm);
+}
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--erp-primary);
+  box-shadow: var(--erp-ring);
+}
+.form-label { font-weight: 500; }
+/* Desktop: inputs match the 15px body. Phones keep 16px so iOS does not zoom on focus. */
+@media (min-width: 768px) {
+  .form-control:not(.form-control-lg):not(.form-control-sm),
+  .form-select:not(.form-select-lg):not(.form-select-sm) { font-size: 0.9375rem; }
+}
+.dropdown-menu {
+  --bs-dropdown-border-color: var(--erp-border);
+  --bs-dropdown-border-radius: var(--erp-radius-sm);
+  --bs-dropdown-link-hover-bg: var(--erp-hover);
+  --bs-dropdown-font-size: 0.9rem;
+  box-shadow: var(--erp-shadow-md);
+}
+.modal-content {
+  --bs-modal-border-color: var(--erp-border);
+  --bs-modal-border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(17, 19, 24, 0.18);
+}
+.alert { --bs-alert-border-radius: var(--erp-radius-sm); }
+.nav-tabs { --bs-nav-tabs-border-color: var(--erp-border); }
+.nav-pills { --bs-nav-pills-border-radius: var(--erp-radius-sm); }
+.table {
+  --bs-table-border-color: var(--erp-border-soft);
+  --bs-table-hover-bg: var(--erp-hover);
+}
+.table > thead th {
+  font-weight: 500;
+  color: var(--erp-text-3);
+  border-bottom-color: var(--erp-border);
+}
+::selection { background: rgba(37, 99, 235, 0.16); }
 
 /* a11y: Bootstrap's .text-muted hardcodes #6c757d, which is only 4.33:1 on the --erp-canvas
    (#f4f6f9) — below WCAG AA 4.5:1. Map it to the AA-safe muted token (Bootstrap uses !important
@@ -151,9 +244,9 @@ body {
 }
 .page-head h1,
 .admin-page > h1:first-child {
-  font-size: 1.45rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   color: var(--erp-text);
   margin-bottom: 0.25rem;
 }
@@ -169,14 +262,14 @@ body {
   flex-wrap: wrap;
   margin-bottom: 1.25rem;
 }
-.erp-page-head__titles h1 { font-size: 1.45rem; font-weight: 700; margin: 0 0 0.15rem; }
+.erp-page-head__titles h1 { font-size: 1.5rem; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 0.15rem; }
 .erp-page-head__titles .subtitle { color: var(--erp-text-2); font-size: 0.9rem; margin: 0; }
 .erp-page-head__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 
 /* Section sub-heading inside a page. */
 .erp-section-title {
   font-size: 0.95rem;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--erp-text);
   margin: 1.25rem 0 0.6rem;
 }
@@ -188,7 +281,7 @@ body {
   background: var(--erp-card);
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius);
-  box-shadow: var(--erp-shadow);
+  box-shadow: none;
   overflow: clip;
 }
 /* Opt-out for cards hosting an absolutely-positioned autocomplete dropdown (e.g. add-line
@@ -199,16 +292,18 @@ body {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.85rem 1rem;
+  padding: 0.9rem 1.125rem;
   border-bottom: 1px solid var(--erp-border);
 }
 .erp-card__head h2,
-.erp-card__head h3 { font-size: 1rem; font-weight: 600; margin: 0; }
+.erp-card__head h3 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
 .erp-card__head .spacer { flex: 1; }
-.erp-card__body { padding: 1rem; }
+.erp-card__body { padding: 1.125rem; }
 
 /* Gently lift Bootstrap cards to the same shadow/border language. */
-.card { border-color: var(--erp-border); border-radius: var(--erp-radius); }
+.card { --bs-card-border-color: var(--erp-border); --bs-card-border-radius: var(--erp-radius); --bs-card-cap-bg: var(--erp-card); }
+/* Bootstrap shadow utilities on cards read as heavy next to hairline borders — soften them. */
+.card.shadow-sm, .card.shadow { box-shadow: var(--erp-shadow) !important; }
 
 /* ============================================================================
    3 · Toolbar + filter chips  (list-screen header)
@@ -233,7 +328,7 @@ body {
   cursor: pointer;
   white-space: nowrap;
 }
-.erp-chip:hover { border-color: var(--erp-border-strong); background: #fafbfc; }
+.erp-chip:hover { border-color: var(--erp-border-strong); background: var(--erp-hover); }
 .erp-chip.is-active { border-color: var(--erp-primary); background: var(--erp-primary-soft); color: var(--erp-primary-active); }
 .erp-toolbar__search { flex: 1 1 220px; min-width: 180px; }
 .erp-toolbar__spacer { flex: 1; }
@@ -255,21 +350,19 @@ body {
 .erp-table thead th,
 .admin-page table.grid thead th {
   text-align: left;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.045em;
+  font-size: 0.75rem;
+  font-weight: 500;
   color: var(--erp-text-3);
-  background: #fafbfc;
-  padding: 0.5rem 0.85rem;
+  background: var(--erp-card);
+  padding: 0.6rem 1rem;
   border-bottom: 1px solid var(--erp-border);
   white-space: nowrap;
 }
 .erp-table tbody td,
 .admin-page table.grid tbody td {
-  padding: 0 0.85rem;
+  padding: 0 1rem;
   height: var(--erp-row-h);
-  border-bottom: 1px solid var(--erp-border);
+  border-bottom: 1px solid var(--erp-border-soft);
   color: var(--erp-text);
   vertical-align: middle;
 }
@@ -277,7 +370,8 @@ body {
    the column it totals (the browser pass caught it on the Sales Report). nowrap keeps a long
    amount on one line instead of pushing the row out of the card. */
 .erp-table tfoot td {
-  padding: 0 0.85rem;
+  padding: 0 1rem;
+  font-weight: 600;
   height: var(--erp-row-h);
   border-top: 1px solid var(--erp-border);
   color: var(--erp-text);
@@ -285,7 +379,7 @@ body {
   white-space: nowrap;
 }
 .erp-table tbody tr:hover,
-.admin-page table.grid tbody tr:hover { background: #f8fafc; }
+.admin-page table.grid tbody tr:hover { background: var(--erp-hover); }
 .erp-table tbody tr:last-child td,
 .admin-page table.grid tbody tr:last-child td { border-bottom: 0; }
 .erp-table .num,
@@ -331,7 +425,7 @@ body {
   position: sticky;
   right: 0;
   z-index: 2;
-  background: #fafbfc;
+  background: var(--erp-card);
   box-shadow: -2px 0 4px -2px rgba(16, 24, 40, 0.08);
 }
 .erp-table tbody td:last-child {
@@ -341,14 +435,14 @@ body {
   background: var(--erp-card);
   box-shadow: -2px 0 4px -2px rgba(16, 24, 40, 0.08);
 }
-.erp-table tbody tr:hover td:last-child { background: #f8fafc; }
+.erp-table tbody tr:hover td:last-child { background: var(--erp-hover); }
 
 /* Table footer / pagination. */
 .erp-tfoot {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.65rem 0.85rem;
+  padding: 0.7rem 1rem;
   font-size: 0.8rem;
   color: var(--erp-text-2);
   border-top: 1px solid var(--erp-border);
@@ -374,11 +468,11 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: 0.75rem;
+  font-weight: 500;
   line-height: 1;
-  padding: 0.28rem 0.6rem;
-  border-radius: 999px;
+  padding: 0.3rem 0.55rem;
+  border-radius: 6px;
   white-space: nowrap;
   background: var(--erp-neutral-bg);
   color: var(--erp-neutral-fg);
@@ -388,7 +482,7 @@ body {
 .status-tag--danger  { background: var(--erp-danger-bg); color: var(--erp-danger-fg); }
 .status-tag--info    { background: var(--erp-info-bg);   color: var(--erp-info-fg); }
 .status-tag--neutral { background: var(--erp-neutral-bg);color: var(--erp-neutral-fg); }
-.status-tag__dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.status-tag__dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
 /* ============================================================================
    6 · KPI / stat tiles
@@ -397,12 +491,12 @@ body {
   background: var(--erp-card);
   border: 1px solid var(--erp-border);
   border-radius: var(--erp-radius);
-  box-shadow: var(--erp-shadow);
-  padding: 0.9rem 1rem;
+  box-shadow: none;
+  padding: 1rem 1.125rem;
 }
-.erp-kpi__label { color: var(--erp-text-2); font-size: 0.8rem; }
-.erp-kpi__value { font-size: 1.5rem; font-weight: 700; margin-top: 0.2rem; letter-spacing: -0.01em; }
-.erp-kpi__delta { font-size: 0.78rem; margin-top: 0.35rem; font-weight: 600; }
+.erp-kpi__label { color: var(--erp-text-3); font-size: 0.8rem; font-weight: 500; }
+.erp-kpi__value { font-size: 1.6rem; font-weight: 600; margin-top: 0.3rem; letter-spacing: -0.025em; }
+.erp-kpi__delta { font-size: 0.78rem; margin-top: 0.35rem; font-weight: 500; }
 .erp-kpi__delta--up   { color: var(--erp-ok); }
 .erp-kpi__delta--down { color: var(--erp-danger); }
 .erp-kpi__delta--warn { color: var(--erp-warn); }
@@ -417,7 +511,7 @@ body {
 }
 .erp-form-grid .full { grid-column: 1 / -1; }
 .erp-field { display: flex; flex-direction: column; gap: 0.35rem; }
-.erp-field > label { font-size: 0.8rem; font-weight: 600; color: var(--erp-text); }
+.erp-field > label { font-size: 0.8rem; font-weight: 500; color: var(--erp-text); }
 .erp-field .hint { font-size: 0.75rem; color: var(--erp-text-3); }
 
 /* ============================================================================
