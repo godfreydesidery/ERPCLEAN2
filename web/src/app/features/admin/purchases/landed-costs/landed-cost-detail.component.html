@@ -32,7 +32,7 @@
                 <span class="status-tag"
                   [class.status-tag--ok]="lc.status === 'CONFIRMED'"
                   [class.status-tag--warn]="lc.status !== 'CONFIRMED'">
-                  {{ lc.status }}
+                  {{ lc.status | enumLabel }}
                 </span>
               </div>
               <div class="col-sm-3">

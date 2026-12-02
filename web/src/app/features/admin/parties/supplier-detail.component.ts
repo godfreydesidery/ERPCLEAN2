@@ -14,11 +14,12 @@ import { SupplierService } from './supplier.service';
 import { TaxService } from '../tax/tax.service';
 import { WhtTypeDto } from '../tax/models/tax.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 @Component({
   selector: 'app-supplier-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './supplier-detail.component.html',
   styleUrl: './supplier-detail.component.scss',
 })

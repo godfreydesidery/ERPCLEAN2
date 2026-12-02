@@ -17,6 +17,7 @@ import {
 } from '../models/hr-payroll.model';
 import { UidPickerComponent, UidOption } from '../../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 /**
  * Employee Contracts screen.
  * The operator picks an employee via <app-uid-picker>; the panel then lists that
@@ -26,7 +27,7 @@ import { UidPickerComponent, UidOption } from '../../../../shared/uid-picker/uid
  */
 @Component({
   selector: 'app-contract-list',
-  imports: [FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './contract-list.component.html',
   styleUrl: './contract-list.component.scss',
 })

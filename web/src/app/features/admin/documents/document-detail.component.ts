@@ -7,6 +7,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { DocumentsService } from './documents.service';
 import { GeneratedDocumentDto } from './models/documents.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 /**
@@ -16,7 +17,7 @@ type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-document-detail',
-  imports: [RouterLink, SlicePipe],
+  imports: [EnumLabelPipe, RouterLink, SlicePipe],
   templateUrl: './document-detail.component.html',
   styleUrl: './document-detail.component.scss',
 })

@@ -136,14 +136,14 @@
                     <td class="mono">{{ dim.code }}</td>
                     <td>{{ dim.name }}</td>
                     <td>
-                      <span class="status-tag status-tag--info">{{ dim.slot }}</span>
+                      <span class="status-tag status-tag--info">{{ dim.slot | enumLabel }}</span>
                     </td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="dim.status === 'ACTIVE'"
                             [class.status-tag--neutral]="dim.status === 'INACTIVE' || dim.status === 'ARCHIVED'"
                             [class.status-tag--warn]="dim.status !== 'ACTIVE' && dim.status !== 'INACTIVE' && dim.status !== 'ARCHIVED'">
-                        {{ dim.status }}
+                        {{ dim.status | enumLabel }}
                       </span>
                     </td>
                     <td>

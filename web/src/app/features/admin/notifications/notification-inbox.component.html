@@ -91,7 +91,7 @@
                           [class.status-tag--warn]="n.severity.toUpperCase() === 'HIGH'"
                           [class.status-tag--info]="n.severity.toUpperCase() === 'MEDIUM'"
                           [class.status-tag--neutral]="n.severity.toUpperCase() !== 'CRITICAL' && n.severity.toUpperCase() !== 'HIGH' && n.severity.toUpperCase() !== 'MEDIUM'">
-                      {{ n.severity }}
+                      {{ n.severity | enumLabel }}
                     </span>
                   </td>
                   <td>{{ n.title }}</td>

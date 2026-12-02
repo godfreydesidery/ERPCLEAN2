@@ -16,6 +16,7 @@ import {
 import { CashbankService } from './cashbank.service';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Bank Reconciliation screen. Gated CASH.RECONCILE.
  *
@@ -33,7 +34,7 @@ import { todayLocal } from '../../../shared/date.util';
  */
 @Component({
   selector: 'app-bank-reconciliation',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './bank-reconciliation.component.html',
   styleUrl: './bank-reconciliation.component.scss',
 })

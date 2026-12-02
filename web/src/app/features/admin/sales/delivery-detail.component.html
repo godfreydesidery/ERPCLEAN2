@@ -29,7 +29,7 @@
                       [class.status-tag--ok]="d.status === 'CONFIRMED'"
                       [class.status-tag--warn]="d.status === 'DRAFT'"
                       [class.status-tag--danger]="d.status === 'CANCELLED'">
-                  {{ d.status }}
+                  {{ d.status | enumLabel }}
                 </span>
                 <a class="small text-muted"
                    [routerLink]="['/admin/sales-orders/uid', d.salesOrderUid]">
@@ -133,7 +133,7 @@
                     <span class="status-tag"
                           [class.status-tag--ok]="ret.status === 'CONFIRMED'"
                           [class.status-tag--warn]="ret.status !== 'CONFIRMED'">
-                      {{ ret.status }}
+                      {{ ret.status | enumLabel }}
                     </span>
                   </td>
                   <td class="small text-muted">{{ ret.returnDate }}</td>

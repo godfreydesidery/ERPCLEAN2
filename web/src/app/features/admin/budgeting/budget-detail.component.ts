@@ -13,6 +13,7 @@ import {
 import { BudgetingService } from './budgeting.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -24,7 +25,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-budget-detail',
-  imports: [FormsModule, RouterLink, SlicePipe, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe, UidPickerComponent],
   templateUrl: './budget-detail.component.html',
   styleUrl: './budget-detail.component.scss',
 })

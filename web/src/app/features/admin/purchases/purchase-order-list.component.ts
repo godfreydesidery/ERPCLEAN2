@@ -22,6 +22,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; status: string; page: number; includeDirect: boolean }
@@ -32,7 +33,7 @@ interface LoadTrigger { q: string; status: string; page: number; includeDirect: 
  */
 @Component({
   selector: 'app-purchase-order-list',
-  imports: [AppDatePipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './purchase-order-list.component.html',
   styleUrl: './purchase-order-list.component.scss',
 })

@@ -13,6 +13,7 @@ import { OrganisationService } from '../../organisation/organisation.service';
 import { OtherPartyModel, UpdateOtherPartyRequest } from './other-party.model';
 import { OtherPartyService } from './other-party.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -22,7 +23,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-other-party-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './other-party-detail.component.html',
   styleUrl: './other-party-detail.component.scss',
 })

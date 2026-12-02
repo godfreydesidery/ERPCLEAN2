@@ -186,7 +186,7 @@
                             [class.status-tag--warn]="doc.documentType === 'PURCHASE_ORDER'"
                             [class.status-tag--danger]="doc.documentType === 'CREDIT_NOTE'"
                             [class.status-tag--neutral]="doc.documentType !== 'INVOICE' && doc.documentType !== 'GOODS_RECEIPT' && doc.documentType !== 'AR_STATEMENT' && doc.documentType !== 'DELIVERY_NOTE' && doc.documentType !== 'PURCHASE_ORDER' && doc.documentType !== 'CREDIT_NOTE'">
-                        {{ doc.documentType }}
+                        {{ doc.documentType | enumLabel }}
                       </span>
                     </td>
                     <td class="text-muted">{{ doc.sourceType }}</td>

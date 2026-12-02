@@ -194,7 +194,7 @@
                       <span class="status-tag"
                         [class.status-tag--ok]="p.kind === 'EARNING'"
                         [class.status-tag--warn]="p.kind === 'DEDUCTION'">
-                        {{ p.kind }}
+                        {{ p.kind | enumLabel }}
                       </span>
                     </td>
                     <td class="text-muted">{{ p.basis }}</td>

@@ -22,6 +22,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 import { ArService } from '../ar/ar.service';
 import { ArBalanceDto } from '../ar/models/ar.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -32,7 +33,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-customer-detail',
-  imports: [FormsModule, RouterLink, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent],
   templateUrl: './customer-detail.component.html',
   styleUrl: './customer-detail.component.scss',
 })

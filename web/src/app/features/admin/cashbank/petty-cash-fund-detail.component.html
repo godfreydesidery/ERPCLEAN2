@@ -126,7 +126,7 @@
               [class.status-tag--ok]="f.status === 'ACTIVE'"
               [class.status-tag--neutral]="f.status === 'INACTIVE'"
               [class.status-tag--warn]="f.status === 'ARCHIVED'">
-          {{ f.status }}
+          {{ f.status | enumLabel }}
         </span>
         <span style="font-size:0.82rem;color:var(--erp-text-2)">
           Custodian: {{ f.custodianName ?? '— none —' }}
@@ -286,7 +286,7 @@
                                 [class.status-tag--ok]="t.txnType === 'REPLENISHMENT'"
                                 [class.status-tag--danger]="t.txnType === 'DISBURSEMENT'"
                                 [class.status-tag--neutral]="t.txnType === 'ADJUSTMENT'">
-                            {{ t.txnType }}
+                            {{ t.txnType | enumLabel }}
                           </span>
                         </td>
                         <td class="num mono">{{ f.currency }} {{ fmtMoney(txnEffect(t)) }}</td>

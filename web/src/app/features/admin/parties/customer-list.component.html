@@ -227,16 +227,16 @@
                     <td class="mono">{{ c.code }}</td>
                     <td>{{ c.displayName }}</td>
                     <td>
-                      <span class="status-tag status-tag--neutral">{{ c.partyType }}</span>
+                      <span class="status-tag status-tag--neutral">{{ c.partyType | enumLabel }}</span>
                     </td>
                     <td>
-                      <span class="status-tag status-tag--neutral">{{ c.customerKind }}</span>
+                      <span class="status-tag status-tag--neutral">{{ c.customerKind | enumLabel }}</span>
                     </td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="c.status === 'ACTIVE'"
                             [class.status-tag--neutral]="c.status === 'ARCHIVED'">
-                        {{ c.status }}
+                        {{ c.status | enumLabel }}
                       </span>
                     </td>
                     <td>

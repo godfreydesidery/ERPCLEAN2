@@ -34,6 +34,7 @@ import { PRODUCT_PICKER_SEARCH_SIZE, ProductService } from '../products/product.
 import { ProductModel } from '../models/product.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const DEFAULT_TS_SIZE = 20;
@@ -52,7 +53,7 @@ const DEFAULT_TS_SIZE = 20;
  */
 @Component({
   selector: 'app-project-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })

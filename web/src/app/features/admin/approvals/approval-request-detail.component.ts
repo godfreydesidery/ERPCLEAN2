@@ -13,6 +13,7 @@ import {
 import { ApprovalsService } from './approvals.service';
 import { documentTypeLabel, documentTypeRoute } from './document-type.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -27,7 +28,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-approval-request-detail',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe],
   templateUrl: './approval-request-detail.component.html',
   styleUrl: './approval-request-detail.component.scss',
 })

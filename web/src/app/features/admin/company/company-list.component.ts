@@ -9,6 +9,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Lists companies for the deployment's organisation and creates new ones. The organisation is
  * resolved automatically by name via {@link OrganisationService} (single-org-per-deployment model) —
@@ -17,7 +18,7 @@ import { SessionStore } from '../../../core/auth/session.store';
  */
 @Component({
   selector: 'app-company-list',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './company-list.component.html',
   styleUrl: './company-list.component.scss',
 })

@@ -27,7 +27,7 @@
             <span class="status-tag"
                   [class.status-tag--ok]="u.status === 'ACTIVE'"
                   [class.status-tag--neutral]="u.status !== 'ACTIVE'">
-              {{ u.status }}
+              {{ u.status | enumLabel }}
             </span>
             @if (u.locked) {
               <span class="status-tag status-tag--warn">locked</span>

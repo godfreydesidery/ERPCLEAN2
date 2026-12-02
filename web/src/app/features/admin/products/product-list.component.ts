@@ -22,6 +22,7 @@ import { ProductService } from './product.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -34,7 +35,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-product-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './product-list.component.html',
   styleUrl: './product-list.component.scss',
 })

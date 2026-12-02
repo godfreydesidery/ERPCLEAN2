@@ -190,13 +190,13 @@
                          [attr.aria-label]="'Open ' + val.name">{{ val.name }}</a>
                     </td>
                     <td>
-                      <span class="status-tag status-tag--info">{{ val.slot }}</span>
+                      <span class="status-tag status-tag--info">{{ val.slot | enumLabel }}</span>
                     </td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="val.status === 'ACTIVE'"
                             [class.status-tag--neutral]="val.status === 'INACTIVE' || val.status === 'ARCHIVED'">
-                        {{ val.status }}
+                        {{ val.status | enumLabel }}
                       </span>
                     </td>
                     <td>

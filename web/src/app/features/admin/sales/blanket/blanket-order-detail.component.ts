@@ -20,6 +20,7 @@ import {
 } from './blanket-order.model';
 import { SalesOrderDto } from '../../models/sales-orders.model';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 interface DrawLineEntry {
   line: BlanketOrderLineDto;
   qtyBase: string;
@@ -37,7 +38,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-blanket-order-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './blanket-order-detail.component.html',
   styleUrl: './blanket-order-detail.component.scss',
 })

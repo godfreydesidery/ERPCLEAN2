@@ -92,7 +92,7 @@
                     <span class="status-tag"
                           [class.status-tag--ok]="r.status === 'ACTIVE'"
                           [class.status-tag--neutral]="r.status !== 'ACTIVE'">
-                      {{ r.status }}
+                      {{ r.status | enumLabel }}
                     </span>
                   </td>
                   <td>

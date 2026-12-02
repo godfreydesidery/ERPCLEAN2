@@ -251,7 +251,7 @@
                         [class.status-tag--info]="po.status === 'ORDERED' || po.status === 'PARTIALLY_RECEIVED'"
                         [class.status-tag--ok]="po.status === 'RECEIVED'"
                         [class.status-tag--neutral]="po.status === 'CLOSED' || po.status === 'VOID'">
-                        {{ po.status }}
+                        {{ po.status | enumLabel }}
                       </span>
                     </td>
                     <td class="num">{{ po.currency }} {{ +po.orderTotalAmount | number:'1.2-2' }}</td>

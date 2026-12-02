@@ -191,7 +191,7 @@
                             [class.status-tag--info]="row.leadStatus === 'CONTACTED'"
                             [class.status-tag--ok]="row.leadStatus === 'QUALIFIED' || row.leadStatus === 'CONVERTED'"
                             [class.status-tag--danger]="row.leadStatus === 'DISQUALIFIED'">
-                        {{ row.leadStatus }}
+                        {{ row.leadStatus | enumLabel }}
                       </span>
                     </td>
                     <td class="small text-muted">{{ row.phone ?? '—' }}</td>

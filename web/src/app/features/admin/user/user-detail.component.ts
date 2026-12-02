@@ -19,6 +19,7 @@ import { RoleService } from '../role/role.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 type IdleLoadState = 'idle' | 'loading' | 'error';
 
@@ -34,7 +35,7 @@ type IdleLoadState = 'idle' | 'loading' | 'error';
  */
 @Component({
   selector: 'app-user-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './user-detail.component.html',
   styleUrl: './user-detail.component.scss',
 })

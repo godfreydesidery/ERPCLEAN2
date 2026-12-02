@@ -26,6 +26,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 import { formatMoney } from '../../../shared/money.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; status: string; page: number }
@@ -37,7 +38,7 @@ interface LoadTrigger { q: string; status: string; page: number }
  */
 @Component({
   selector: 'app-sales-invoice-list',
-  imports: [AppDatePipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './sales-invoice-list.component.html',
   styleUrl: './sales-invoice-list.component.scss',
 })

@@ -337,7 +337,7 @@
                             <span class="status-tag"
                                   [class.status-tag--warn]="row.invoice.status === 'OPEN'"
                                   [class.status-tag--info]="row.invoice.status === 'PARTIAL'">
-                              {{ row.invoice.status }}
+                              {{ row.invoice.status | enumLabel }}
                             </span>
                           </td>
                           <td>

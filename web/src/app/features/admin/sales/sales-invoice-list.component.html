@@ -299,7 +299,7 @@
                             [class.status-tag--ok]="inv.status === 'FINALISED'"
                             [class.status-tag--warn]="inv.status === 'DRAFT'"
                             [class.status-tag--neutral]="inv.status === 'VOID'">
-                        {{ inv.status }}
+                        {{ inv.status | enumLabel }}
                       </span>
                     </td>
                     <td class="small">{{ inv.currency }}</td>

@@ -3,16 +3,16 @@
 :host {
   --sb-width: 248px;
   --tb-height: 56px;
-  /* Sidebar surface — quiet light grey with a hairline edge. The brand colour marks only the
-     active item's icon, the brand mark and primary buttons. Retheme from --erp-sidebar. */
-  --sb-bg: var(--erp-sidebar, #f5f5f7);
-  --sb-bg-hover: rgba(17, 19, 24, 0.045);
-  --sb-bg-active: var(--erp-card, #fff);
-  --sb-fg: var(--erp-text-2, #4a4e56);
-  --sb-fg-strong: var(--erp-text, #111318);
-  --sb-fg-muted: var(--erp-text-3, #686c74);
+  /* Sidebar surface — white with a light edge, like the Pharmacy Core reference (owner,
+     2026-12-02). The active item is a soft brand-tinted pill with brand-coloured text. */
+  --sb-bg: var(--erp-sidebar, #fff);
+  --sb-bg-hover: var(--erp-hover, #f3f6fb);
+  --sb-bg-active: var(--erp-primary-soft, #eff4ff);
+  --sb-fg: var(--erp-text, #0f172a);
+  --sb-fg-strong: var(--erp-text, #0f172a);
+  --sb-fg-muted: var(--erp-text-3, #5b6b80);
   --sb-accent: var(--erp-primary, #2563eb);
-  --content-bg: var(--erp-canvas, #fafafb);
+  --content-bg: var(--erp-canvas, #f4f6fb);
   display: block;
 }
 
@@ -60,8 +60,7 @@
   left: 0;
   right: 0;
   height: var(--tb-height);
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: saturate(180%) blur(8px);
+  background: #fff;
   border-bottom: 1px solid var(--erp-border);
   display: flex;
   align-items: center;
@@ -378,8 +377,8 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: #ececf0;   /* neutral avatar — the brand colour is kept for actions */
-  color: var(--erp-text-2);
+  background: var(--erp-primary);   /* filled initials avatar, like the reference */
+  color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -388,8 +387,8 @@
 }
 
 .user-name {
-  font-size: 0.9rem;
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .user-menu {
@@ -464,12 +463,36 @@
   padding: 0.875rem 0 calc(env(safe-area-inset-bottom) + 1rem);
   transition: transform 0.22s ease;
   border-right: 1px solid var(--erp-border);
+  /* Long menu: a slim scrollbar that only shows while the pointer is over the sidebar. */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  overscroll-behavior: contain;
+}
+
+.sidebar:hover,
+.sidebar:focus-within {
+  scrollbar-color: var(--erp-scroll-thumb) transparent;
+}
+
+@media print {
+  /* Print the page content in normal flow, without the app chrome. */
+  .topbar,
+  .sidebar,
+  .sidebar-backdrop,
+  .global-progress {
+    display: none !important;
+  }
+
+  .shell-main {
+    position: static;
+    overflow: visible;
+  }
 }
 
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 0.875rem;
+  gap: 2px;
 }
 
 .nav-group {
@@ -480,7 +503,7 @@
 .nav-group-label {
   padding: 0.25rem 1.375rem 0.2rem;
   font-size: 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--sb-fg-muted);
 }
 
@@ -488,19 +511,19 @@
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  margin: 1px 0.625rem;
-  padding: 0.42rem 0.75rem;
+  margin: 1px 0.75rem;
+  padding: 0.55rem 0.75rem;
   border-radius: var(--erp-radius-sm);
   color: var(--sb-fg);
   text-decoration: none;
   font-size: 0.875rem;
-  font-weight: 450;
+  font-weight: var(--erp-fw-ui, 550);
   transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .nav-item-icon {
-  font-size: 1rem;
-  color: var(--sb-fg-muted);
+  font-size: 1.05rem;
+  color: var(--erp-text-2, #334155);
 }
 
 .nav-item:hover {
@@ -510,13 +533,76 @@
 
 .nav-item.active {
   background: var(--sb-bg-active);
-  color: var(--sb-fg-strong);
-  font-weight: 500;
-  box-shadow: 0 0 0 1px var(--erp-border), 0 1px 2px rgba(17, 19, 24, 0.06);
+  color: var(--sb-accent);
+  font-weight: 600;
 }
 
 .nav-item.active .nav-item-icon {
   color: var(--sb-accent);
+}
+
+/* ---- Collapsible groups (Pharmacy Core reference) ---- */
+.nav-group-toggle {
+  width: calc(100% - 1.5rem);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--erp-fw-ui, 550);
+  cursor: pointer;
+}
+
+.nav-group-toggle__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-group-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--erp-ring);
+}
+
+/* The group holding the current page reads as "you are in here" even while collapsed. */
+.nav-group-toggle.has-active,
+.nav-group-toggle.has-active .nav-item-icon {
+  color: var(--sb-accent);
+}
+
+.nav-group-chev {
+  font-size: 0.75rem;
+  color: var(--sb-fg-muted);
+  transition: transform 0.15s ease;
+}
+
+.nav-group-chev.open {
+  transform: rotate(180deg);
+}
+
+.nav-sub {
+  padding: 2px 0 6px;
+}
+
+/* Sub-items: indented under the group text, lighter, no icon — like the reference. */
+.nav-sub .nav-item {
+  padding-left: 2.6rem;
+  font-weight: 450;
+  color: var(--erp-text-2);
+}
+
+.nav-sub .nav-item-icon {
+  display: none;
+}
+
+.nav-sub .nav-item.active {
+  font-weight: 600;
+  color: var(--sb-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-group-chev {
+    transition: none;
+  }
 }
 
 /* Not-yet-built areas: shown but inert. */
@@ -543,10 +629,20 @@
 }
 
 /* ------- Main content ------- */
+/* The content area is its own scroller, below the topbar and beside the sidebar (owner,
+   2026-12-02: the window scrollbar ran behind the topbar). Its scrollbar therefore starts under
+   the topbar, and sticky table headers (top: 0) stick to the content's top edge, not under the
+   topbar. The shell resets it to the top on every navigation. */
 .shell-main {
-  margin-top: var(--tb-height);
-  margin-left: var(--sb-width);
-  min-height: calc(100dvh - var(--tb-height));
+  position: fixed;
+  top: var(--tb-height);
+  left: var(--sb-width);
+  right: 0;
+  bottom: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .shell-main-inner {
@@ -567,7 +663,7 @@
   }
 
   .shell-main {
-    margin-left: 0;
+    left: 0;
   }
 
   .shell-main-inner {

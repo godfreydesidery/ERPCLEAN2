@@ -24,6 +24,7 @@ import { CashbankService } from './cashbank.service';
 import { formatMoney } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Petty Cash fund screen (ADR-0050 D-7 PR-B). Dual mode, one component (mirrors the PR-A
  * CashCountComponent shape):
@@ -41,7 +42,7 @@ import { todayLocal } from '../../../shared/date.util';
  */
 @Component({
   selector: 'app-petty-cash-fund-detail',
-  imports: [FormsModule, RouterLink, LookupNoticeComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, LookupNoticeComponent],
   templateUrl: './petty-cash-fund-detail.component.html',
   styleUrl: './petty-cash-fund-detail.component.scss',
 })

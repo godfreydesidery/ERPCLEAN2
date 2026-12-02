@@ -143,7 +143,7 @@
                       [class.status-tag--warn]="chq.status === 'PENDING'"
                       [class.status-tag--ok]="chq.status === 'CLEARED'"
                       [class.status-tag--neutral]="chq.status === 'CANCELLED'">
-                  {{ chq.status }}
+                  {{ chq.status | enumLabel }}
                 </span>
               </td>
               @if (canManage()) {

@@ -27,10 +27,10 @@
             <span class="status-tag"
                   [class.status-tag--ok]="e.status === 'ACTIVE'"
                   [class.status-tag--neutral]="e.status === 'ARCHIVED'">
-              {{ e.status }}
+              {{ e.status | enumLabel }}
             </span>
             @if (e.otherKind) {
-              <span class="status-tag status-tag--neutral">{{ e.otherKind }}</span>
+              <span class="status-tag status-tag--neutral">{{ e.otherKind | enumLabel }}</span>
             }
             @if (canManage()) {
               @if (e.status === 'ACTIVE') {

@@ -12,6 +12,7 @@ import { FiscalYearDto } from '../models/gl.model';
 import { GlService } from '../gl.service';
 import { YearEndCloseService } from './year-end-close.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 /**
@@ -22,7 +23,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-year-end-close',
-  imports: [FormsModule, RouterLink, SlicePipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe],
   templateUrl: './year-end-close.component.html',
   styleUrl: './year-end-close.component.scss',
 })

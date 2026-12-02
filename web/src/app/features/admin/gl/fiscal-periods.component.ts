@@ -13,6 +13,7 @@ import {
 } from './models/gl.model';
 import { GlService } from './gl.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'idle' | 'loading' | 'error';
 
 /**
@@ -22,7 +23,7 @@ type LoadState = 'idle' | 'loading' | 'error';
  */
 @Component({
   selector: 'app-fiscal-periods',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './fiscal-periods.component.html',
   styleUrl: './fiscal-periods.component.scss',
 })

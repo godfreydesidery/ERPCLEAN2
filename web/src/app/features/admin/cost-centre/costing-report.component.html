@@ -140,7 +140,7 @@
           } @else if (report(); as rpt) {
             <!-- Report meta chips -->
             <div class="erp-toolbar mb-2">
-              <span class="status-tag status-tag--info">{{ rpt.dimensionSlot }}</span>
+              <span class="status-tag status-tag--info">{{ rpt.dimensionSlot | enumLabel }}</span>
               @if (rpt.rollUp) {
                 <span class="status-tag status-tag--neutral">Roll-up on</span>
               }
@@ -184,7 +184,7 @@
                                 [class.status-tag--info]="row.accountType === 'ASSET' || row.accountType === 'EQUITY'"
                                 [class.status-tag--warn]="row.accountType === 'LIABILITY'"
                                 [class.status-tag--neutral]="row.accountType !== 'INCOME' && row.accountType !== 'EXPENSE' && row.accountType !== 'ASSET' && row.accountType !== 'EQUITY' && row.accountType !== 'LIABILITY'">
-                            {{ row.accountType }}
+                            {{ row.accountType | enumLabel }}
                           </span>
                         </td>
                         <td class="num mono">{{ +row.totalDebit | number:'1.2-2' }}</td>

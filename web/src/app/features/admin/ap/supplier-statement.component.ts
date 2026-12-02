@@ -22,6 +22,7 @@ import { ExportFormat } from '../reporting/models/reporting.model';
 import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage, firstOfMonthIso, todayIso } from '../reporting/ledger-export.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 const BUCKET_ORDER: AgeingBucket[] = [
@@ -46,7 +47,7 @@ const BUCKET_LABEL: Record<AgeingBucket, string> = {
  */
 @Component({
   selector: 'app-supplier-statement',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './supplier-statement.component.html',
   styleUrl: './supplier-statement.component.scss',
 })

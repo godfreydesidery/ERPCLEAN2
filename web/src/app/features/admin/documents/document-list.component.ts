@@ -24,6 +24,7 @@ import { SalesOrdersService } from '../sales/sales-orders.service';
 import { PurchasesService } from '../purchases/purchases.service';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -35,7 +36,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-document-list',
-  imports: [FormsModule, RouterLink, SlicePipe, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './document-list.component.html',
   styleUrl: './document-list.component.scss',
 })

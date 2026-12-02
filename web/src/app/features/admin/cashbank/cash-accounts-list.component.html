@@ -160,7 +160,7 @@
                 <span class="status-tag"
                       [class.status-tag--info]="acc.accountType === 'BANK'"
                       [class.status-tag--ok]="acc.accountType === 'CASH'">
-                  {{ acc.accountType }}
+                  {{ acc.accountType | enumLabel }}
                 </span>
               </td>
               <td>

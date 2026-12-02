@@ -13,6 +13,7 @@ import { AccountDto, AccountType, CreateAccountRequest } from './models/gl.model
 import { GlService } from './gl.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 50;
 
 interface LoadTrigger { q: string; page: number }
@@ -25,7 +26,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-chart-of-accounts-list',
-  imports: [FormsModule, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './chart-of-accounts-list.component.html',
   styleUrl: './chart-of-accounts-list.component.scss',
 })

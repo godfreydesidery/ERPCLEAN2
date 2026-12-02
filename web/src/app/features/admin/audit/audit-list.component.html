@@ -117,7 +117,7 @@
                           [class.status-tag--warn]="entry.action.startsWith('ROLE.')"
                           [class.status-tag--neutral]="entry.action.startsWith('BRANCH.')"
                           [class.status-tag--danger]="entry.action.startsWith('ACCOUNT.') || entry.action.startsWith('ROOT.')">
-                      {{ entry.action }}
+                      {{ entry.action | enumLabel }}
                     </span>
                   </td>
                   <td class="small">

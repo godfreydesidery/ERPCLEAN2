@@ -6,6 +6,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { SalesReturnDto } from '../models/sales-orders.model';
 import { SalesOrdersService } from './sales-orders.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -17,7 +18,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-return-detail',
-  imports: [RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './sales-return-detail.component.html',
   styleUrl: './sales-return-detail.component.scss',
 })

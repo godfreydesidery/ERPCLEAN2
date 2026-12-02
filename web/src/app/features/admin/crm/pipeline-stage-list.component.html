@@ -218,7 +218,7 @@
                         <span class="status-tag"
                               [class.status-tag--ok]="stage.status === 'ACTIVE'"
                               [class.status-tag--neutral]="stage.status === 'INACTIVE' || stage.status === 'ARCHIVED'">
-                          {{ stage.status }}
+                          {{ stage.status | enumLabel }}
                         </span>
                       </td>
                       @if (canManage()) {

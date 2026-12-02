@@ -14,6 +14,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { CustomerService } from './customer.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -28,7 +29,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-customer-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './customer-list.component.html',
   styleUrl: './customer-list.component.scss',
 })

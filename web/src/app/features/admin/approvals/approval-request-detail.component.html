@@ -276,7 +276,7 @@
                           <span class="status-tag"
                                 [class.status-tag--ok]="d.action === 'APPROVE'"
                                 [class.status-tag--danger]="d.action === 'REJECT'">
-                            {{ d.action }}
+                            {{ d.action | enumLabel }}
                           </span>
                           <span>{{ d.decidedByName ?? '—' }}</span>
                           <span class="text-muted">{{ d.decidedAt | date:'yyyy-MM-dd HH:mm' }}</span>

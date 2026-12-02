@@ -14,13 +14,14 @@ import { PaginatorComponent } from '../../../../shared/paginator/paginator.compo
 import { PurchaseRequisitionDto } from './purchase-requisition.model';
 import { PurchaseRequisitionService } from './purchase-requisition.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { status: string; page: number }
 
 @Component({
   selector: 'app-requisition-list',
-  imports: [FormsModule, RouterLink, DatePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, PaginatorComponent],
   templateUrl: './requisition-list.component.html',
   styleUrl: './requisition-list.component.scss',
 })

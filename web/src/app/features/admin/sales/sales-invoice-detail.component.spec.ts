@@ -460,7 +460,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     await vi.runAllTimersAsync();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('NOT_CONFIGURED');
+    expect(fixture.nativeElement.textContent).toContain('Not configured');
     expect(fixture.nativeElement.textContent).toContain('No EFD device is configured for this company yet.');
     const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
     expect(buttons.some((b) => b.textContent?.includes('Retry EFD receipt'))).toBe(true);
@@ -477,7 +477,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     fixture.detectChanges();
 
     const badge = fixture.nativeElement.querySelector('.status-tag--danger');
-    expect(badge?.textContent).toContain('FAILED');
+    expect(badge?.textContent).toContain('Failed');
     expect(fixture.nativeElement.textContent).toContain('The device could not be reached.');
     const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
     expect(buttons.some((b) => b.textContent?.includes('Retry EFD receipt'))).toBe(true);
@@ -496,7 +496,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     // Two `.status-tag--ok` badges exist (header invoice-status FINALISED + fiscal ISSUED) —
     // find the one carrying the fiscal status text specifically.
     const badges: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.status-tag--ok'));
-    expect(badges.some((b) => b.textContent?.includes('ISSUED'))).toBe(true);
+    expect(badges.some((b) => b.textContent?.includes('Issued'))).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('EFD-000123');
 
     const link: HTMLAnchorElement | null = fixture.nativeElement.querySelector(

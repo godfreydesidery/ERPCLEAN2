@@ -90,7 +90,7 @@
                           [class.status-tag--danger]="d.outcome.toUpperCase() === 'FAILED'"
                           [class.status-tag--warn]="d.outcome.toUpperCase() === 'PENDING'"
                           [class.status-tag--neutral]="d.outcome.toUpperCase() !== 'SENT' && d.outcome.toUpperCase() !== 'DELIVERED' && d.outcome.toUpperCase() !== 'FAILED' && d.outcome.toUpperCase() !== 'PENDING'">
-                      {{ d.outcome }}
+                      {{ d.outcome | enumLabel }}
                     </span>
                   </td>
                   <td class="num">{{ d.attemptNo }}</td>

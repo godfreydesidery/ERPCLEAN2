@@ -259,7 +259,7 @@ describe('YearEndCloseComponent — status pill rendering', () => {
 
     const pill = fixture.nativeElement.querySelector('.status-tag.status-tag--ok') as HTMLElement | null;
     expect(pill).not.toBeNull();
-    expect(pill!.textContent?.trim()).toBe('OPEN');
+    expect(pill!.textContent?.trim()).toBe('Open');
   });
 
   it('CLOSED year renders status-tag--neutral pill', async () => {
@@ -270,6 +270,6 @@ describe('YearEndCloseComponent — status pill rendering', () => {
 
     const pill = fixture.nativeElement.querySelector('.status-tag.status-tag--neutral') as HTMLElement | null;
     expect(pill).not.toBeNull();
-    expect(pill!.textContent?.trim()).toBe('CLOSED');
+    expect(pill!.textContent?.trim()).toBe('Closed');
   });
 });

@@ -224,14 +224,14 @@
                     <td class="mono">{{ p.code }}</td>
                     <td>{{ p.displayName }}</td>
                     <td>
-                      <span class="status-tag status-tag--neutral">{{ p.partyType }}</span>
+                      <span class="status-tag status-tag--neutral">{{ p.partyType | enumLabel }}</span>
                     </td>
                     <td>{{ p.otherKind ?? '—' }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="p.status === 'ACTIVE'"
                             [class.status-tag--neutral]="p.status === 'ARCHIVED'">
-                        {{ p.status }}
+                        {{ p.status | enumLabel }}
                       </span>
                     </td>
                     <td>

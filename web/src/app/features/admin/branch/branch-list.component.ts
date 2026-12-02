@@ -10,6 +10,7 @@ import { BranchService } from './branch.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Lists a company's branches and manages them — create, set-default, archive. The
  * company uid comes from the route (`/admin/companies/:companyUid/branches`). Set-default is the
@@ -17,7 +18,7 @@ import { SessionStore } from '../../../core/auth/session.store';
  */
 @Component({
   selector: 'app-branch-list',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './branch-list.component.html',
   styleUrl: './branch-list.component.scss',
 })

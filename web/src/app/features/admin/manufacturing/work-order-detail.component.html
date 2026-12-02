@@ -533,7 +533,7 @@
                                 [class.status-tag--ok]="comp.status === 'ISSUED'"
                                 [class.status-tag--warn]="comp.status === 'PARTIAL'"
                                 [class.status-tag--neutral]="comp.status === 'PLANNED'">
-                            {{ comp.status }}
+                            {{ comp.status | enumLabel }}
                           </span>
                         </td>
                       </tr>

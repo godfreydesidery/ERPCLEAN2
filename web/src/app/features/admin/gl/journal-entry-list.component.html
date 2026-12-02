@@ -142,7 +142,7 @@
                             [class.status-tag--ok]="e.sourceType === 'SALES'"
                             [class.status-tag--warn]="e.sourceType === 'SALES_REVERSAL' || e.sourceType === 'PURCHASE_REVERSAL'"
                             [class.status-tag--neutral]="e.sourceType === 'PURCHASE' || e.sourceType === 'OPENING_BALANCE'">
-                        {{ e.sourceType }}
+                        {{ e.sourceType | enumLabel }}
                       </span>
                     </td>
                     <td class="small mono" [class.text-muted]="!e.documentRef" [attr.title]="e.sourceRef">{{ documentLabel(e) }}</td>

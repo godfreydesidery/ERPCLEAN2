@@ -14,6 +14,7 @@ import { CreateRouteRequest, RouteDto } from './models/route.model';
 import { RoutesService } from './routes.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -26,7 +27,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-route-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './route-list.component.html',
   styleUrl: './route-list.component.scss',
 })

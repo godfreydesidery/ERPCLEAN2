@@ -10,6 +10,7 @@ import { PettyCashFundDto } from './models/cashbank.model';
 import { CashbankService } from './cashbank.service';
 import { formatMoney } from '../../../shared/money.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Petty Cash funds list (ADR-0050 D-7 PR-B). Company-scoped, plain unwrapped array — no
  * pagination (mirrors listCashCounts' style, not the paginated cashbank lists).
@@ -18,7 +19,7 @@ import { formatMoney } from '../../../shared/money.util';
  */
 @Component({
   selector: 'app-petty-cash-funds-list',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './petty-cash-funds-list.component.html',
   styleUrl: './petty-cash-funds-list.component.scss',
 })

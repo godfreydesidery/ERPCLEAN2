@@ -10,9 +10,10 @@ import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid
 import { ConvertRequisitionRequest, PurchaseRequisitionDto } from './purchase-requisition.model';
 import { PurchaseRequisitionService } from './purchase-requisition.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 @Component({
   selector: 'app-requisition-detail',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent],
   templateUrl: './requisition-detail.component.html',
   styleUrl: './requisition-detail.component.scss',
 })

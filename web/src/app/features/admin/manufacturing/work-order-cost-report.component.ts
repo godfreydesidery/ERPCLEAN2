@@ -5,6 +5,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { WorkOrderCostReportDto } from './models/manufacturing.model';
 import { ManufacturingService } from './manufacturing.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -14,7 +15,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-work-order-cost-report',
-  imports: [RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './work-order-cost-report.component.html',
   styleUrl: './work-order-cost-report.component.scss',
 })

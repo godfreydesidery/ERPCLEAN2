@@ -123,7 +123,7 @@
         <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
         <div>
           <strong>{{ bp.code }}</strong> — {{ bp.name }}
-          <span class="status-tag status-tag--info ms-2">{{ bp.type }}</span>
+          <span class="status-tag status-tag--info ms-2">{{ bp.type | enumLabel }}</span>
         </div>
         <a class="btn btn-sm btn-outline-primary ms-auto"
            [routerLink]="['/admin/products/uid', bp.uid]"
@@ -312,7 +312,7 @@
                     <td class="mono">{{ p.code }}</td>
                     <td>{{ p.name }}</td>
                     <td>
-                      <span class="status-tag status-tag--info">{{ p.type }}</span>
+                      <span class="status-tag status-tag--info">{{ p.type | enumLabel }}</span>
                     </td>
                     <td class="text-muted" style="font-size:0.85rem">{{ p.baseUnitCode }}</td>
                     <td>

@@ -7,11 +7,12 @@ import { SessionStore } from '../../../../core/auth/session.store';
 import { LandedCostDto } from '../../models/purchases.model';
 import { LandedCostService } from './landed-cost.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 @Component({
   selector: 'app-landed-cost-detail',
-  imports: [RouterLink, DatePipe, DecimalPipe],
+  imports: [EnumLabelPipe, RouterLink, DatePipe, DecimalPipe],
   templateUrl: './landed-cost-detail.component.html',
   styleUrl: './landed-cost-detail.component.scss',
 })

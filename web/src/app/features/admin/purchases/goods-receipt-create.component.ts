@@ -18,6 +18,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { PurchasesService } from './purchases.service';
 import { PurchaseSettingsService } from './settings/purchase-settings.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /** Statuses a goods receipt can be recorded against (comma-separated for the list endpoint). */
 const RECEIVABLE_PO_STATUSES = 'ORDERED,PARTIALLY_RECEIVED';
 
@@ -54,7 +55,7 @@ interface ReceiveLineEntry {
  */
 @Component({
   selector: 'app-goods-receipt-create',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './goods-receipt-create.component.html',
   styleUrl: './goods-receipt-create.component.scss',
 })

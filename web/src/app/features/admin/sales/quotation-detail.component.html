@@ -31,7 +31,7 @@
                       [class.status-tag--warn]="q.status === 'DRAFT'"
                       [class.status-tag--danger]="q.status === 'REJECTED'"
                       [class.status-tag--neutral]="q.status === 'EXPIRED'">
-                  {{ q.status }}
+                  {{ q.status | enumLabel }}
                 </span>
               </div>
             </div>

@@ -298,7 +298,7 @@
                             [class.status-tag--neutral]="type === 'EQUITY'"
                             [class.status-tag--ok]="type === 'INCOME'"
                             [class.status-tag--danger]="type === 'EXPENSE'">
-                        {{ type }}
+                        {{ type | enumLabel }}
                       </span>
                     </td>
                   </tr>

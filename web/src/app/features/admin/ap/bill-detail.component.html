@@ -92,7 +92,7 @@
               <div class="col-sm-6 col-md-4">
                 <div class="small text-muted">Source</div>
                 <div>
-                  <span class="status-tag status-tag--neutral">{{ b.source }}</span>
+                  <span class="status-tag status-tag--neutral">{{ b.source | enumLabel }}</span>
                 </div>
               </div>
               @if (b.purchaseOrderUid) {

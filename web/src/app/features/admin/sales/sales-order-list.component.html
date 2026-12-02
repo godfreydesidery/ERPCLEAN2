@@ -271,7 +271,7 @@
                             [class.status-tag--warn]="o.status === 'DRAFT' || o.status === 'PARTIALLY_INVOICED'"
                             [class.status-tag--danger]="o.status === 'CANCELLED'"
                             [class.status-tag--neutral]="o.status === 'CLOSED'">
-                        {{ o.status }}
+                        {{ o.status | enumLabel }}
                       </span>
                     </td>
                     <td>

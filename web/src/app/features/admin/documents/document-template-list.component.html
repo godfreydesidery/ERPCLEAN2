@@ -57,7 +57,7 @@
                 @let edit = getEdit(t.uid);
                 <tr>
                   <td>
-                    <span class="status-tag status-tag--info">{{ t.documentType }}</span>
+                    <span class="status-tag status-tag--info">{{ t.documentType | enumLabel }}</span>
                   </td>
                   <td class="text-muted">{{ t.rendererKey }}</td>
                   <td>
@@ -87,7 +87,7 @@
                             [class.status-tag--ok]="t.status === 'ACTIVE'"
                             [class.status-tag--warn]="t.status === 'INACTIVE'"
                             [class.status-tag--neutral]="t.status === 'ARCHIVED'">
-                        {{ t.status }}
+                        {{ t.status | enumLabel }}
                       </span>
                     }
                   </td>

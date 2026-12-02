@@ -20,6 +20,7 @@ import type { SalesOrderPage } from './sales-orders.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -30,7 +31,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-sales-order-list',
-  imports: [FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './sales-order-list.component.html',
   styleUrl: './sales-order-list.component.scss',
 })
