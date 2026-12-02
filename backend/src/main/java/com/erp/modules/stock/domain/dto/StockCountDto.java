@@ -24,5 +24,11 @@ public record StockCountDto(
         Instant cancelledAt,
         String varianceGlEntryUid,
         String notes,
-        List<StockCountLineDto> lines
+        List<StockCountLineDto> lines,
+        /**
+         * Additive: true when this caller may not post counts, so the lines carry no system
+         * quantity, variance or cost (blind count — the counter must not be able to copy the book
+         * figure, and cost is for whoever approves the variance).
+         */
+        boolean valuesHidden
 ) {}

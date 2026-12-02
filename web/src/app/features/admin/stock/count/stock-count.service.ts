@@ -4,7 +4,9 @@ import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../../core/api/api-response.model';
 import { SKIP_UNWRAP } from '../../../../core/api/http-context.tokens';
 import { environment } from '../../../../../environments/environment';
+import { ExportFormat } from '../../reporting/models/reporting.model';
 import {
+  AddStockCountLineRequest,
   CreateStockCountRequest,
   EnterCountRequest,
   StockCountDto,
@@ -69,6 +71,19 @@ export class StockCountService {
   }
 
   // ── Cancel ────────────────────────────────────────────────────────────────────
+
+  /** Add an item found on the shelf but not on the count sheet (COUNTING only). */
+  addLine(uid: string, request: AddStockCountLineRequest): Observable<StockCountDto> {
+    return this.http.post<StockCountDto>(`${this.base}/uid/${uid}/lines`, request);
+  }
+
+  /** The count as a document: variance report once posted, count sheet before. */
+  export(uid: string, format: ExportFormat): Observable<Blob> {
+    return this.http.get(`${this.base}/uid/${uid}/export`, {
+      params: new HttpParams().set('format', format),
+      responseType: 'blob',
+    });
+  }
 
   cancel(uid: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/uid/${uid}`);

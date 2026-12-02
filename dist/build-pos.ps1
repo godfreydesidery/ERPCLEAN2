@@ -9,7 +9,9 @@
     Steps: read the version from pos_app\pubspec.yaml, run `flutter test`, run
     `flutter build windows --release`, check pos_app.exe is there and carries that version, then
     zip the Release folder with the documents below into dist\OrbixPOS-<version>-windows.zip and
-    print its SHA-256.
+    print its SHA-256. Then build the installer dist\OrbixPOS-<version>-setup.exe from that zip
+    (dist\build-pos-installer.ps1, needs Inno Setup 6), so the two hold the same app. Without
+    Inno Setup it warns and still finishes with the zip.
 
     One version, one zip. Every materially different build gets a NEW version. To release:
       1. bump `version:` in pos_app\pubspec.yaml (e.g. 1.5.2+10 -> 1.5.3+11);
@@ -252,7 +254,26 @@ $Sha = (Get-FileHash -Algorithm SHA256 $ZipPath).Hash.ToLower()
 Write-Ok ("{0} ({1:N1} MB)" -f $ZipItem.Name, ($ZipItem.Length / 1MB))
 Write-Ok "SHA-256 $Sha"
 
+# ---------------------------------------------------------------------------
+Write-Step 'Building the installer'
+$SetupPath = Join-Path $ScriptDir "OrbixPOS-$Version-setup.exe"
+$InstallerScript = Join-Path $ScriptDir 'build-pos-installer.ps1'
+$HaveInno = ($null -ne (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) -or @(
+    (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'),
+    (Join-Path $env:ProgramFiles 'Inno Setup 6\ISCC.exe')
+).Where({ $_ -and (Test-Path $_) }).Count -gt 0
+if ($HaveInno) {
+    # A child PowerShell, because the installer script ends with `exit 1` on failure.
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $InstallerScript -Zip $ZipPath -Force
+    if ($LASTEXITCODE -ne 0) { Stop-WithError 'The installer build failed. The zip is fine; see the output above.' }
+} else {
+    Write-Warn 'Inno Setup 6 not installed - no setup.exe built (winget install JRSoftware.InnoSetup)'
+    $SetupPath = $null
+}
+
 Write-Host ''
 Write-Host "Done. OrbixPOS $Version from $Branch @ $Commit" -ForegroundColor Green
-Write-Host "Zip: $ZipPath"
-Write-Host 'Before handing it over: unzip it on a clean folder, start pos_app.exe, and do a test sale + print.'
+Write-Host "Zip:       $ZipPath"
+if ($SetupPath) { Write-Host "Installer: $SetupPath" }
+Write-Host 'Before handing it over: install it on a test PC, start OrbixPOS, and do a test sale + print.'

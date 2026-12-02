@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
@@ -24,7 +25,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
  */
 @Component({
   selector: 'app-pos-session-detail',
-  imports: [AppDatePipe, FormsModule, DecimalPipe],
+  imports: [AppDatePipe, FormsModule, DecimalPipe, RouterLink],
   templateUrl: './pos-session-detail.component.html',
   styleUrl: './pos-session-detail.component.scss',
 })

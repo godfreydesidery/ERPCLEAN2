@@ -1,0 +1,145 @@
+/**
+ * Session Report screens: the search (filters, validation, rows) and the report (every section,
+ * provisional notice, download).
+ */
+import { TestBed } from '@angular/core/testing';
+import { SessionReportComponent, codeLabel } from './session-report.component';
+import { SessionReportsComponent, daysBefore } from './session-reports.component';
+import { ROW, report, sessionReportBed, stubSessionReportService } from './session-report.testing';
+
+const VIEW = ['POS.SESSION.VIEW', 'REPORT.EXPORT'];
+
+function text(el: HTMLElement): string {
+  return el.textContent?.replace(/\s+/g, ' ') ?? '';
+}
+
+describe('session report helpers', () => {
+  it('reads codes as words', () => {
+    expect(codeLabel('MOBILE_MONEY')).toBe('Mobile money');
+    expect(codeLabel('PAID_OUT')).toBe('Paid out');
+    expect(codeLabel(null)).toBe('');
+  });
+
+  it('counts days back across a month end', () => {
+    expect(daysBefore('2026-12-02', 6)).toBe('2026-11-26');
+  });
+});
+
+describe('SessionReportsComponent (search)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('searches the last 7 days on open and lists the sessions with a link to each report', async () => {
+    const svc = stubSessionReportService();
+    sessionReportBed(VIEW, svc);
+    const fixture = TestBed.createComponent(SessionReportsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    expect(svc.search).toHaveBeenCalledWith(
+      expect.objectContaining({ fromDate: daysBefore(comp.toDate(), 6), toDate: comp.toDate() }), 0, 20);
+    const el = fixture.nativeElement as HTMLElement;
+    const link = el.querySelector('a[href*="/admin/restaurant/sessions/uid/S1"]');
+    expect(link?.textContent).toContain(ROW.sessionNumber);
+    expect(text(el)).toContain('118,000.00');
+    expect(text(el)).toContain('Reconciled');
+    // Two branches and one till offered as filters.
+    expect(el.querySelector('#sr-branch')).not.toBeNull();
+    expect(el.querySelector('#sr-till')).not.toBeNull();
+  });
+
+  it('sends every filter, and refuses an end date before the start', async () => {
+    const svc = stubSessionReportService();
+    sessionReportBed(VIEW, svc);
+    const fixture = TestBed.createComponent(SessionReportsComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+
+    comp.fromDate.set('2026-12-01');
+    comp.toDate.set('2026-12-02');
+    comp.branchUid.set('B1');
+    comp.tillUid.set('T1');
+    comp.status.set('CLOSED');
+    comp.q.set('POS-0042');
+    comp.search();
+    expect(svc.search).toHaveBeenLastCalledWith({
+      fromDate: '2026-12-01', toDate: '2026-12-02', branchUid: 'B1', tillUid: 'T1',
+      status: 'CLOSED', q: 'POS-0042',
+    }, 0, 20);
+
+    const calls = svc.search.mock.calls.length;
+    comp.toDate.set('2026-11-30');
+    comp.search();
+    expect(svc.search.mock.calls.length).toBe(calls);
+    expect(comp.error()).toContain('before the start');
+  });
+
+  it('shows nothing to a user without POS.SESSION.VIEW', () => {
+    const svc = stubSessionReportService();
+    sessionReportBed([], svc);
+    const fixture = TestBed.createComponent(SessionReportsComponent);
+    fixture.detectChanges();
+    expect(svc.search).not.toHaveBeenCalled();
+    expect(text(fixture.nativeElement)).toContain('do not have permission');
+  });
+});
+
+describe('SessionReportComponent (report)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    TestBed.resetTestingModule();
+  });
+
+  async function open(perms: string[], r = report()) {
+    const svc = stubSessionReportService(r);
+    sessionReportBed(perms, svc);
+    const fixture = TestBed.createComponent(SessionReportComponent);
+    fixture.componentRef.setInput('uid', 'S1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { fixture, svc, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('shows every section: summary, payment types, cash, departments, waiters, items, open bills', async () => {
+    const { el, svc } = await open(VIEW);
+    expect(svc.report).toHaveBeenCalledWith('S1');
+    const t = text(el);
+    for (const heading of ['Summary', 'Payment types', 'Cash', 'Departments', 'Categories', 'Waiters',
+      'Items sold', 'Bills still open when the session closed']) {
+      expect(t).toContain(heading);
+    }
+    expect(t).toContain('Mobile money');
+    expect(t).toContain('Paid out (1)');
+    expect(t).toContain('59,000.00');            // average bill
+    expect(t).toContain('5,000.00');             // complimentary
+    expect(t).toContain('Cappuccino');
+    expect(t).toContain('ORD-0009');
+    expect(t).toContain('Bill printed');
+    expect(t).not.toContain('Provisional');
+  });
+
+  it('marks an unreconciled session provisional and the cash not counted', async () => {
+    const { el } = await open(VIEW, report({
+      status: 'OPEN', provisional: true, closedAt: null, reconciledAt: null,
+      zRead: { ...report().zRead, countedCashAmount: null, varianceAmount: null },
+    }));
+    const t = text(el);
+    expect(t).toContain('Provisional');
+    expect(t).toContain('Not counted yet');
+    expect(t).toContain('Bills open now');
+  });
+
+  it('downloads PDF and Excel', async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() });
+    const { fixture, svc } = await open(VIEW);
+    fixture.componentInstance.exportReport('XLSX');
+    expect(svc.export).toHaveBeenCalledWith('S1', 'XLSX');
+  });
+
+  it('offers no download without REPORT.EXPORT', async () => {
+    const { el } = await open(['POS.SESSION.VIEW']);
+    expect(text(el)).not.toContain('Excel');
+  });
+});

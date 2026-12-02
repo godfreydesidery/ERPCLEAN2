@@ -18,16 +18,20 @@ export interface StockCountLineDto {
   productCode: string;
   productName: string;
   unitName: string;
-  systemQty: string;
+  /** Null on a blind count (the caller may not post) -- see StockCountDto.valuesHidden. */
+  systemQty: string | null;
   countedQty: string | null;
   varianceQty: string | null;
-  unitCostAmount: string;
+  /** Null on a blind count. */
+  unitCostAmount: string | null;
   varianceValue: string | null;
   reasonCode: string | null;
   movementUid: string | null;
   currency: string;
   /** Additive (STK-08) — lets the screen offer the product's pack sizes. Absent on older servers. */
   productUid?: string | null;
+  /** Additive: every barcode registered for the product, primary first. Absent on older servers. */
+  barcodes?: string[];
 }
 
 // ── StockCountDto ─────────────────────────────────────────────────────────────
@@ -48,6 +52,15 @@ export interface StockCountDto {
   varianceGlEntryUid: string | null;
   notes: string | null;
   lines: StockCountLineDto[];
+  /**
+   * Additive: true when the caller may not post counts, so lines carry no system qty, variance
+   * or cost (blind count). Absent on older servers = values shown.
+   */
+  valuesHidden?: boolean;
+}
+
+export interface AddStockCountLineRequest {
+  productUid: string;
 }
 
 // ── Request types ─────────────────────────────────────────────────────────────

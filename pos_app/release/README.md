@@ -102,19 +102,45 @@ place.
 
 ## 4. Installing on a till PC
 
+Each version comes two ways, holding exactly the same app:
+
+- `OrbixPOS-{{VERSION}}-setup.exe` - the installer. **Use this one.**
+- `OrbixPOS-{{VERSION}}-windows.zip` - the same files to unzip by hand, for a PC where the
+  installer cannot be used.
+
+### With the installer (recommended)
+
+1. Close OrbixPOS if it is open (the installer waits until it is closed).
+2. Run `OrbixPOS-{{VERSION}}-setup.exe`.
+3. Leave *Put an OrbixPOS shortcut on the desktop* ticked. Leave *Reset this till's settings*
+   unticked (see section 8 for when to use it).
+4. Click *Install*, then *Finish*. OrbixPOS starts.
+
+The installer needs no administrator password: it installs for the Windows user running it,
+into `%LOCALAPPDATA%\Programs\OrbixPOS`. It adds an **OrbixPOS** shortcut to the desktop and
+the Start menu, and an entry under *Settings > Apps*, which is how it is removed.
+
+**A till set up from the zip** before the installer existed does not need to be removed
+first. The installer finds the old copy through its desktop or Start-menu shortcut (or at
+`C:\OrbixPOS`), installs over it in the same folder, keeps the `certs` folder and the
+settings, and replaces the old desktop shortcut with the new **OrbixPOS** one.
+
+### From the zip
+
 1. Make a folder, for example `C:\OrbixPOS`.
 2. Unzip everything in this zip into it, keeping the folder structure (right-click the zip >
-   *Extract All*).
+   *Extract All*). Do not run the app from inside the zip.
 3. Optional: right-click `pos_app.exe` > *Send to* > *Desktop (create shortcut)*, so the
    cashier can start the till from the desktop.
 4. Start `pos_app.exe`.
 
-Windows may show "Windows protected your PC" the first time. Click *More info* and then *Run
-anyway*. This happens because the app is not signed with a commercial certificate; it does
-not mean anything is wrong.
+To remove a zip copy, delete the folder (and see section 8 for the settings).
 
-There is no installer and nothing is written to Program Files. To remove the till, delete the
-folder (and see section 8 for the settings).
+### "Windows protected your PC"
+
+Windows may show this the first time the installer or `pos_app.exe` runs. Click *More info*
+and then *Run anyway*. This happens because the app is not signed with a commercial
+certificate; it does not mean anything is wrong.
 
 ---
 
@@ -206,13 +232,15 @@ once. Repeat the steps above with the new file.
 1. Ask each cashier to finish the sale in progress. A shift can stay open; the till resumes
    it after the upgrade.
 2. Close OrbixPOS.
-3. Unzip the new version over the old folder, replacing the files. Keep the `certs` folder.
-4. Start `pos_app.exe`. The server address, printer settings and sign-in are kept.
+3. Run the new version's `OrbixPOS-<version>-setup.exe`. It replaces the installed version in
+   place: do not uninstall first. (From the zip instead: unzip the new version over the old
+   folder, replacing the files, and keep the `certs` folder.)
+4. Start OrbixPOS. The server address, printer settings and sign-in are kept.
 5. Do a test sale and print a receipt before the shop gets busy.
 
 Check the version: it shows at the bottom of the sign-in screen and at the bottom of the
-Session menu, and must match this guide's title. To go back, unzip the previous version's zip
-over the folder the same way.
+Session menu, and must match this guide's title. To go back, run the previous version's
+setup.exe the same way (or unzip its zip over the folder).
 
 The till and the ERP server are upgraded separately. Your supplier tells you when a new till
 version needs a newer server.
@@ -234,8 +262,18 @@ receipts the till can reprint without the network.
 
 - **Moving a till to a new PC:** install the app, then run *Server setup* again. Shifts and
   sales live on the server, not on the PC.
-- **Starting completely fresh:** close OrbixPOS and delete that folder. The till forgets the
-  server, the printer and the sign-in; nothing is lost on the server.
+- **Starting completely fresh** (for example when OrbixPOS stays on its loading screen and
+  never reaches sign-in): run the setup.exe again and tick *Reset this till's settings*. It
+  renames the folder to `Orbix POS (reset <date and time>)` rather than deleting it, so the
+  old settings can still be looked up. Without the installer: close OrbixPOS and rename that
+  folder yourself. Either way the till forgets the server, the printer and the sign-in;
+  nothing is lost on the server. Write down the server address and the printer settings
+  first.
+- **Sales made offline** (when offline selling is switched on) wait in the `offline` folder
+  inside it until the server can be reached. Before resetting a till that sold offline, sign
+  in while the server can be reached so they are sent; the installer warns if some may still
+  be waiting.
+- Uninstalling keeps this folder, so reinstalling brings the till back as it was.
 - Each Windows user on the same PC has separate settings.
 
 ---
@@ -248,8 +286,14 @@ Install the Visual C++ Redistributable (section 2).
 
 ### `pos_app.exe` does not start, nothing happens
 
-Check every file from the zip is in the folder, next to `pos_app.exe`, including the `data`
-folder. Unzip again if unsure.
+Run the setup.exe again: it puts back every file. From the zip: check every file from the zip
+is in the folder, next to `pos_app.exe`, including the `data` folder. Unzip again if unsure.
+
+### OrbixPOS stays on its loading screen and never reaches sign-in
+
+Wait two minutes: a till that cannot reach the server tries for a while before it shows the
+sign-in screen with a message. If it still does not get there, close it, end any `pos_app`
+left in Task Manager, and reset the till's settings (section 8).
 
 ### "Could not reach the ERP at this host."
 

@@ -45,10 +45,45 @@ public class ProductBranchGuard {
         return branch.getId();
     }
 
+    /** The company of the branch {@code branchUid} — read from the LOADED branch, never a caller value. */
+    public Long companyIdOf(String branchUid) {
+        return branches.findByUid(branchUid)
+                .map(b -> b.getCompany().getId())
+                .orElseThrow(() -> new NotFoundException("Branch not found."));
+    }
+
+    /** A branch as the products module needs to name it (no IAM entity leaves this guard). */
+    public record BranchRef(Long id, String uid, String code, String name) {
+    }
+
+    /**
+     * The ACTIVE branches of {@code companyId}, by name — the branch columns of the branch-menu
+     * sheet. Scoped by the company the caller already resolved, never by a request value.
+     */
+    public java.util.List<BranchRef> activeBranchesOf(Long companyId) {
+        return branches.findByCompanyIdOrderByName(companyId).stream()
+                .filter(b -> b.getStatus() == com.erp.platform.common.domain.MasterStatus.ACTIVE)
+                .map(b -> new BranchRef(b.getId(), b.getUid(), b.getCode(), b.getName()))
+                .toList();
+    }
+
     /** Ids of every branch of {@code companyId} (ADR-0073: materialising "sold everywhere"). */
     public java.util.List<Long> branchIdsOf(Long companyId) {
         return branches.findByCompanyIdOrderByName(companyId).stream()
                 .map(com.erp.modules.iam.domain.entity.Branch::getId)
                 .toList();
+    }
+
+    /**
+     * The uid of the ACTIVE branch of {@code companyId} whose code is {@code code} (ignoring case
+     * and surrounding space), if any — the product import's "Sold At" column.
+     */
+    public java.util.Optional<String> activeBranchUidByCode(Long companyId, String code) {
+        String wanted = code == null ? "" : code.trim();
+        return branches.findByCompanyIdOrderByName(companyId).stream()
+                .filter(b -> b.getStatus() == com.erp.platform.common.domain.MasterStatus.ACTIVE)
+                .filter(b -> b.getCode() != null && b.getCode().trim().equalsIgnoreCase(wanted))
+                .map(com.erp.modules.iam.domain.entity.Branch::getUid)
+                .findFirst();
     }
 }

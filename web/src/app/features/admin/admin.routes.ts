@@ -172,7 +172,8 @@ export const ADMIN_ROUTES: Routes = [
     // "Product prices & cost" import and STOCK.IMPORT for the "Stock on-hand levels" import that live
     // in this wizard, so a role holding only one code can reach it. The endpoint itself 403s when the
     // caller can import nothing, which the component renders as its own calm "no permission" state
-    // rather than a hard route bounce for a role holding only one code.
+    // rather than a hard route bounce for a role holding only one code. PRODUCT.BRANCH.ASSIGN admits
+    // the "Branch menu & prices" import (ADR-0073) — the code its single-item endpoints already use.
     path: 'bulk-import',
     canActivate: [
       requireAnyPermission(
@@ -181,6 +182,7 @@ export const ADMIN_ROUTES: Routes = [
         'SUPPLIER.IMPORT',
         'PRICE.MASS_UPDATE',
         'STOCK.IMPORT',
+        'PRODUCT.BRANCH.ASSIGN',
       ),
     ],
     loadComponent: () =>
@@ -1228,6 +1230,20 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('SALES.INVOICE.VIEW')],
     loadComponent: () =>
       import('./restaurant/restaurant-reports.component').then((m) => m.RestaurantReportsComponent),
+  },
+  // Session Reports (2026-12-02): find a till session, see everything that happened in it.
+  // POS.SESSION.VIEW = the Z-read's code and the endpoints' (/pos/sessions/search, /uid/{uid}/report).
+  {
+    path: 'restaurant/sessions',
+    canActivate: [requirePermission('POS.SESSION.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/session-reports.component').then((m) => m.SessionReportsComponent),
+  },
+  {
+    path: 'restaurant/sessions/uid/:uid',
+    canActivate: [requirePermission('POS.SESSION.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/session-report.component').then((m) => m.SessionReportComponent),
   },
   // Restaurant dashboard (2026-11-03) — same code as the reports and its endpoint.
   {

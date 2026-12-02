@@ -24,6 +24,7 @@ import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
 import com.erp.modules.sales.domain.dto.TenderSubtotalDto;
 import com.erp.modules.sales.domain.dto.TillExpenseCategoryTotalDto;
 import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
+import com.erp.modules.sales.domain.dto.SessionReportDto;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
 import com.erp.modules.sales.domain.entity.PosExpenseIdempotency;
@@ -225,6 +226,36 @@ public class PosSessionServiceImpl implements PosSessionService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setOutbox(com.erp.platform.events.OutboxPublisher outbox) {
         this.outbox = outbox;
+    }
+
+    /**
+     * The Z-read's sales sections (summary, categories, departments, team members) — read-only.
+     * Setter-injected like {@link #setOutbox} so the existing constructor and the hand-built unit
+     * tests are unchanged; null there means the Z-read carries no breakdown (an additive field).
+     */
+    private ZReadBreakdownQuery zReadBreakdown;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setZReadBreakdown(ZReadBreakdownQuery zReadBreakdown) {
+        this.zReadBreakdown = zReadBreakdown;
+    }
+
+    /**
+     * The Session Report's extra reads (open bills) and the reports' branch rule — setter-injected
+     * for the same reason as {@link #setZReadBreakdown}: the constructor and its hand-built unit
+     * tests stay unchanged.
+     */
+    private SessionReportQuery sessionReportQuery;
+    private com.erp.platform.security.BranchReadGuard branchReadGuard;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setSessionReportQuery(SessionReportQuery sessionReportQuery) {
+        this.sessionReportQuery = sessionReportQuery;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setBranchReadGuard(com.erp.platform.security.BranchReadGuard branchReadGuard) {
+        this.branchReadGuard = branchReadGuard;
     }
 
     public PosSessionServiceImpl(PosSessionRepository sessions,
@@ -616,6 +647,33 @@ public class PosSessionServiceImpl implements PosSessionService {
         return report;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public SessionReportDto sessionReport(String sessionUid) {
+        var session = requireSession(sessionUid);
+        RequestContext.Principal principal = RequestContext.get();
+        scopeGuard.assertCanActIn(principal, session.getCompanyId());
+        // The reports' branch rule: a branch-limited reader may not open another branch's session
+        // (refused exactly as filtering a report to that branch is).
+        if (branchReadGuard != null) {
+            branchReadGuard.readScope(principal, session.getCompanyId(), session.getBranchId());
+        }
+        if (zReadBreakdown == null || sessionReportQuery == null) {
+            throw new IllegalStateException("Session reports are not available on this server.");
+        }
+
+        ZReadDto z = buildZRead(session);
+        Instant asAt = session.getClosedAt() != null ? session.getClosedAt() : Instant.now();
+        return new SessionReportDto(session.getUid(), session.getSessionNumber(),
+                session.getStatus(), z.branchName(), z.tillName(), z.cashierName(),
+                z.openedAt(), z.closedAt(), z.reconciledAt(),
+                session.getStatus() != PosSessionStatus.RECONCILED,
+                z,
+                zReadBreakdown.items(session.getCompanyId(), session.getId()),
+                zReadBreakdown.waiters(session.getCompanyId(), session.getId()),
+                sessionReportQuery.openBills(session.getCompanyId(), session.getBranchId(), asAt));
+    }
+
     /** Read-write for the same reason as {@link #xReadAuthorised} — see the note there. */
     @Override
     @Transactional
@@ -815,7 +873,9 @@ public class PosSessionServiceImpl implements PosSessionService {
                 session.getVarianceJournalId(),
                 countPosInvoices(session),
                 computeTenderSubtotals(session),
-                computePayoutSubtotals(session));
+                computePayoutSubtotals(session),
+                zReadBreakdown == null ? null
+                        : zReadBreakdown.forSession(session.getCompanyId(), session.getId()));
     }
 
     /**

@@ -17,6 +17,7 @@ import com.erp.modules.iam.repository.AppUserRepository;
 import com.erp.modules.iam.repository.BranchRepository;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.repository.OrganisationRepository;
+import com.erp.modules.products.domain.dto.AddBarcodeRequest;
 import com.erp.modules.products.domain.dto.CreateProductRequest;
 import com.erp.modules.products.domain.dto.CreateUnitOfMeasureRequest;
 import com.erp.modules.products.domain.dto.ProductDto;
@@ -24,11 +25,13 @@ import com.erp.modules.products.domain.enums.ProductType;
 import com.erp.modules.products.domain.enums.VatStatus;
 import com.erp.modules.products.service.ProductService;
 import com.erp.modules.products.service.UnitOfMeasureService;
+import com.erp.modules.stock.domain.dto.AddStockCountLineRequest;
 import com.erp.modules.stock.domain.dto.AdjustStockRequest;
 import com.erp.modules.stock.domain.dto.CreateStockCountRequest;
 import com.erp.modules.stock.domain.dto.EnterCountRequest;
 import com.erp.modules.stock.domain.dto.StockCountDto;
 import com.erp.modules.stock.domain.dto.StockCountLineDto;
+import com.erp.modules.stock.domain.dto.StockCountReportDto;
 import com.erp.modules.stock.domain.dto.StockReceivedPayload;
 import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.domain.enums.AdjustmentReason;
@@ -248,6 +251,70 @@ class StockCountGlIT extends PostgresIntegrationTest {
     // =========================================================================
     // Helpers
     // =========================================================================
+
+    // =========================================================================
+    // Found items, barcodes and the count report
+    // =========================================================================
+
+    @Test
+    void foundItem_isAddedToTheCount_countedAndPosted_andTheReportNamesEverything() {
+        ProductDto held = stockableProduct("Count-Held");
+        ProductDto found = stockableProduct("Count-Found");   // never received at this location
+        receive("RCPT-SC-HELD", held, "10", "500", 11L);
+        setCtx();
+        productService.addBarcode(held.uid(), new AddBarcodeRequest("6009990001112", true));
+        productService.addBarcode(held.uid(), new AddBarcodeRequest("HELD-ALT", false));
+
+        setCtx();
+        StockCountDto count = stockCountService.create(new CreateStockCountRequest(
+                defaultLocationUid(), LocalDate.now(), "FULL", null, null));
+        assertThat(count.lines()).extracting(StockCountLineDto::productId).containsExactly(held.id());
+        // Every barcode reaches the screen, primary first — so a scan finds the line.
+        assertThat(lineFor(count, held).barcodes()).containsExactly("6009990001112", "HELD-ALT");
+        assertThat(count.valuesHidden()).isFalse();
+
+        StockCountDto withFound = stockCountService.addLine(count.uid(),
+                new AddStockCountLineRequest(found.uid()));
+        StockCountLineDto foundLine = lineFor(withFound, found);
+        assertThat(foundLine.lineNo()).isEqualTo((short) 2);
+        assertThat(foundLine.systemQty()).isEqualByComparingTo("0");
+        // Adding it again changes nothing.
+        assertThat(stockCountService.addLine(count.uid(), new AddStockCountLineRequest(found.uid()))
+                .lines()).hasSize(2);
+
+        stockCountService.enterCount(count.uid(), new EnterCountRequest(List.of(
+                new EnterCountRequest.LineEntry(lineFor(withFound, held).id(), new BigDecimal("10"), null),
+                new EnterCountRequest.LineEntry(foundLine.id(), new BigDecimal("4"), null))));
+        StockCountDto posted = stockCountService.post(count.uid(), LocalDate.now());
+
+        assertThat(lineFor(posted, found).varianceQty()).isEqualByComparingTo("4");
+        BigDecimal foundOnHand = stockOnHandRepo.findByCompanyIdAndProductId(company.getId(), found.id())
+                .stream().map(StockOnHand::getQuantity).reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(foundOnHand).as("the found item is now on the books").isEqualByComparingTo("4");
+
+        StockCountReportDto report = stockCountService.report(count.uid());
+        assertThat(report.branchName()).isEqualTo("StockCount IT Branch");
+        assertThat(report.locationLabel()).isNotBlank();
+        assertThat(report.createdByName()).isEqualTo("SC Root");
+        assertThat(report.postedByName()).isEqualTo("SC Root");
+        assertThat(report.postedAt()).isNotNull();
+        assertThat(report.lines()).hasSize(2);
+    }
+
+    @Test
+    void addLine_isRefusedOnceTheCountIsPosted() {
+        ProductDto held = stockableProduct("Count-Held2");
+        ProductDto late = stockableProduct("Count-Late");
+        receive("RCPT-SC-HELD2", held, "5", "100", 12L);
+        setCtx();
+        StockCountDto count = stockCountService.create(new CreateStockCountRequest(
+                defaultLocationUid(), LocalDate.now(), "FULL", null, null));
+        stockCountService.post(count.uid(), LocalDate.now());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        stockCountService.addLine(count.uid(), new AddStockCountLineRequest(late.uid())))
+                .isInstanceOf(IllegalStateException.class);
+    }
 
     private void setCtx() {
         RequestContext.set(new RequestContext.Principal(

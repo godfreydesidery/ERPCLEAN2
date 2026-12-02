@@ -139,6 +139,13 @@ public interface PosSessionService {
     ZReadDto zRead(String sessionUid);
 
     /**
+     * The Session Report: the session's Z-read plus the items sold, the waiters and the bills left
+     * open at the branch when it closed. Read-only, any status (provisional until reconciled).
+     * Branch-limited readers see only their own branches' sessions.
+     */
+    com.erp.modules.sales.domain.dto.SessionReportDto sessionReport(String sessionUid);
+
+    /**
      * Z-read served either on the caller's own {@code POS.SESSION.VIEW} or on a manager's approval —
      * the Z-read half of {@link #xReadAuthorised(String, AuthorisedReadRequest)}, with the same
      * tokenless, re-verified-per-request authorisation and the same unchanged state rule (the session

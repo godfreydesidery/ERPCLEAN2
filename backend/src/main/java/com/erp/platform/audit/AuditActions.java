@@ -369,6 +369,7 @@ public final class AuditActions {
     public static final String STOCK_COUNT_ENTER          = "STOCK.COUNT.ENTER";
     public static final String STOCK_COUNT_POST           = "STOCK.COUNT.POST";
     public static final String STOCK_COUNT_CANCEL         = "STOCK.COUNT.CANCEL";
+    public static final String STOCK_COUNT_ADD_LINE       = "STOCK.COUNT.ADD_LINE";
     public static final String STOCK_BATCH_RECEIVE        = "STOCK.BATCH.RECEIVE";
     public static final String STOCK_SERIAL_RECEIVE       = "STOCK.SERIAL.RECEIVE";
     public static final String STOCK_SERIAL_ISSUE         = "STOCK.SERIAL.ISSUE";
