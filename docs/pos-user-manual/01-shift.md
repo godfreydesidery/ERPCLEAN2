@@ -195,6 +195,7 @@ Below the facts is the list of actions. **You only see the actions your account 
 | **Close session** | Count the drawer; the server computes the variance. | Anyone allowed to close sessions. Only while OPEN. |
 | **Reconcile (Z-read)** | Posts the variance to the accounts and finalises the session. | **Supervisors only.** Only after the session is CLOSED. |
 | **Z-read (reprint)** | Shows and reprints the final figures again. | Anyone working the till (a manager's approval may be needed). Only after the session is RECONCILED. |
+| **Session reports** | Past shifts of this till (or the branch): the full report, a Z-read copy and the items sold. | Anyone allowed to view sessions. Needs the server. |
 
 At the very bottom of the panel is **Sign out**. Signing out does **not** close your session — your shift stays OPEN on the server until you actually close it. Under **Sign out**, in small grey text, is the version of OrbixPOS on this till (for example **OrbixPOS 1.14.1+37**) — quote it when you call for support.
 
@@ -454,7 +455,7 @@ When you tap **Print** on the reprint:
 - If a manager already approved opening this reprint, that approval covers the print too.
 - Anyone else — for example a cashier who can view the session but not reconcile it — sees a **Manager approval — Z-read** dialog first ("Print the end-of-shift Z-read for this session."). The approver must be a different person, who is allowed to reconcile tills. After printing you see **Approved by …** with the manager's name.
 
-The reprint shows the note "This is a reprint. The figures are identical to the original — the Z-read is read-only and posts nothing." and prints marked `*** REPRINT ***`. After **Finish shift**, the session's Z-read can still be viewed in the ERP, on the **POS Sessions** screen.
+The reprint shows the note "This is a reprint. The figures are identical to the original — the Z-read is read-only and posts nothing." and prints marked `*** REPRINT ***`. After **Finish shift**, the session's Z-read can still be reprinted from **Session reports** on the till, or viewed in the ERP (**Point of Sale › Session Reports**).
 
 ---
 

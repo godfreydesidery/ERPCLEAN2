@@ -28,6 +28,9 @@ import '../catalog/add_product_dialog.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../receipt/receipt_view.dart';
 import '../receipt/report_text.dart';
+import '../../models/session_report.dart';
+
+part 'session_reports.dart';
 
 /// The session menu drawer (prototype ☰): X-read, payout, today's sales, close,
 /// reconcile, Z-read.
@@ -287,6 +290,16 @@ class _SessionDrawer extends ConsumerWidget {
           enabled: s != null && s.status.isReconciled && !offline,
           disabledNote: offline ? needsServer : 'Available once the session is reconciled',
           onTap: () => _zReadReprint(context, ref)));
+    }
+    // Session reports (2026-12-02): past shifts at this till (or the branch) -
+    // the full report, a Z-read copy marked REPRINT, and the items sold as their
+    // own print. A read on POS.SESSION.VIEW, the endpoints' own gate.
+    if (app.can(Perms.sessionView)) {
+      out.add(_action(Icons.history_edu_outlined, 'Session reports',
+          'Past shifts: report, Z-read copy, items sold',
+          enabled: !offline,
+          disabledNote: needsServer,
+          onTap: () => showSessionReports(context)));
     }
     return out;
   }
@@ -840,10 +853,16 @@ class _ZReadSheet extends ConsumerStatefulWidget {
     this.reprint = false,
     this.onDone,
     this.approvedBy,
+    this.reportContext,
   });
   final ZRead zRead;
   final bool reprint;
   final VoidCallback? onDone;
+
+  /// Who and what the printed copy names. Null = the current shift (the usual
+  /// case); a past session's report passes its own session, cashier and branch
+  /// so a reprint never carries today's session number.
+  final ReportContext? reportContext;
 
   /// Set when a manager already approved opening THIS rendering. Viewing and printing are one
   /// act — the figures are already on screen and the paper shows the same manager the same
@@ -875,7 +894,7 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
         context,
         ref,
         action: GatedAction.zReadPrint,
-        detail: 'Session ${ref.read(appControllerProvider).shift?.sessionNumber ?? ''}',
+        detail: 'Session ${widget.reportContext?.sessionNumber ?? ref.read(appControllerProvider).shift?.sessionNumber ?? ''}',
         correlationId: widget.zRead.sessionUid,
       );
       if (!outcome.allowed || !mounted) return;
@@ -888,7 +907,7 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
     setState(() => _printing = true);
     final text = buildZReadText(
       z: widget.zRead,
-      ctx: _reportContext(app),
+      ctx: widget.reportContext ?? _reportContext(app),
       width: cfg.receiptWidthCols,
       reprint: widget.reprint,
     );

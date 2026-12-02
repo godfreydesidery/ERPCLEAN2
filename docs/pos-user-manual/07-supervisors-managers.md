@@ -163,6 +163,19 @@ After reconciling on the till, **☰** › **Z-read (reprint)** (*The final figu
 
 > **Tip.** A small variance (a coin or two) is normal. A large or repeated variance on the same till or cashier is worth investigating. Use **Today's sales** to review the shift's sales, and the **X-read** earlier in the shift to see whether the drawer drifted at a particular time.
 
+### Session reports — past shifts at the till
+
+**☰** › **Session reports** (*Past shifts: report, Z-read copy, items sold*) lists the sessions of the last 30 days, newest first: session number, status (*Open*, *Closed*, *Reconciled*), when it opened, the cashier and its sales. It starts on **This till**; tap **Branch** to see every till at the branch you may see. It needs the permission to view sessions (`POS.SESSION.VIEW`) and the server — the row is hidden from users without that permission and greyed out while the till is offline.
+
+Tap a session to open its report: the status, till, cashier and times; **Net sales** with discounts, VAT and the number of paid sales; **Payment types**; **Departments**; **Waiters** (bills, guests and items voided, with their sales); how many **Items sold**; and the **Bills still open at close** — table orders not yet paid when the session closed, which are *not* in its sales. A session that is not yet reconciled is marked *Provisional*.
+
+Two prints:
+
+- **Print items sold** — the full list of items sold in that session (quantity, unit, item, amount) with a **TOTAL** equal to its net sales, on its own slip, headed **ITEMS SOLD** (or **PROVISIONAL - NOT RECONCILED**). The Z-read slip stays short; this is where the long list goes.
+- **Z-read copy** (reconciled sessions only) — that session's Z-read, naming that session and its cashier, printed `*** REPRINT ***`. The usual rule for printing a Z-read applies: a Branch Manager prints straight away; anyone else needs a manager's approval.
+
+On an ERP that does not have session reports yet, the list says *This server does not have session reports yet. Ask for the ERP update.* The same report, with PDF and Excel downloads, is in the ERP under **Point of Sale › Session Reports**.
+
 ### If reconcile is missing or fails
 
 | What you see | What to do |

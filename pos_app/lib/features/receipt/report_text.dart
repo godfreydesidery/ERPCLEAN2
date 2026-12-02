@@ -14,6 +14,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
 import '../../models/pos.dart';
+import '../../models/session_report.dart';
 import 'receipt_text.dart';
 
 /// Everything about the till that a drawer report prints but the X/Z DTO does
@@ -148,6 +149,56 @@ String buildZReadText({
   lines.add('');
   lines.add(centered('*** NOT A FISCAL RECEIPT ***', width));
   return lines.join('\n');
+}
+
+/// The items sold in one session, printed on its own (owner ruling 2026-12-02:
+/// the Z-read slip keeps the summaries; the full item list is a separate print,
+/// so the closing statement never runs to metres of paper).
+///
+/// One line per item — "qty x name" and the amount — net of the items returned
+/// in the session, so the TOTAL equals the session's net sales. A session that
+/// is not yet reconciled is labelled PROVISIONAL: more sales can still land in it.
+String buildItemsSoldText({
+  required SessionReport report,
+  required ReportContext ctx,
+  required int width,
+  DateTime? now,
+}) {
+  final lines = <String>[];
+  _header(lines, ctx, width, 'ITEMS SOLD',
+      report.provisional ? 'PROVISIONAL - NOT RECONCILED' : 'SESSION REPORT');
+  _identity(lines, ctx, width,
+      openedAt: report.openedAt,
+      closedAt: report.closedAt,
+      printedAt: now ?? DateTime.now());
+  if (report.tillName.isNotEmpty) {
+    lines.add(leftRight('Till', report.tillName, width));
+  }
+  lines.add(rule(width));
+  if (report.items.isEmpty) {
+    lines.add(centered('Nothing sold.', width));
+  }
+  for (final i in report.items) {
+    final unit = i.unit.isEmpty ? '' : ' ${i.unit}';
+    lines.add(leftRight('${formatQty(i.quantity)}$unit x ${i.name}',
+        ' ${formatAmount(i.amount)}', width));
+  }
+  lines.add(rule(width));
+  lines.add(leftRight('TOTAL ${ctx.currency}', formatAmount(report.itemsTotal), width));
+  lines.add(leftRight('Lines', '${report.items.length}', width));
+  lines.add('');
+  for (final w in wrapText('Net of items returned in this session.', width)) {
+    lines.add(centered(w, width));
+  }
+  lines.add('');
+  lines.add(centered('*** NOT A FISCAL RECEIPT ***', width));
+  return lines.join('\n');
+}
+
+/// A quantity as counted: no trailing ".0", up to 3 decimals for weighed goods.
+String formatQty(double q) {
+  if (q == q.roundToDouble()) return q.toStringAsFixed(0);
+  return q.toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '');
 }
 
 // --------------------------------------------------------------------------
