@@ -2988,7 +2988,7 @@ Variance = Counted Cash − Expected Cash
 3. Optionally add **Notes** in the **Reconcile Session** card.
 4. Click **Reconcile** (*Session reconciled*).
 
-The session becomes **RECONCILED**. The **Z-Read (Final Shift Report)** card, marked *Final*, shows **Cashier**, **Till**, **Branch**, **Opening Float**, **Sales Total**, **Payouts**, **Expected Cash**, **Counted Cash**, **Variance** and **Invoice Count**. The journal itself can be found under **Accounting › Journal Entries**. The till app's printed Z-report also lists sales by category, by kitchen/bar station and by team member.
+The session becomes **RECONCILED**. The **Z-Read (Final Shift Report)** card, marked *Final*, shows **Cashier**, **Till**, **Branch**, **Opening Float**, **Sales Total**, **Payouts**, **Expected Cash**, **Counted Cash**, **Variance** and **Invoice Count**. The journal itself can be found under **Accounting › Journal Entries**. The till app's printed Z-report also lists sales by category, by kitchen/bar station and by team member. For the full picture of the shift — items sold, waiters, open bills — click **Session report** on the session (section 10.7).
 
 If the variance cannot be posted (for example the accounting period is closed), reconciliation is refused with *This till could not be reconciled because the cash difference could not be recorded in the accounts. Ask your accountant to check the accounts setup for this date, then try again.*
 
@@ -3154,6 +3154,31 @@ The report opens on the month so far. Change **From**, **To** and **Branch (opti
 - **By item**: Code, Description, Qty sold, Gross sales, VAT, Net sales, Cost of sales and Profit, with a TOTAL row.
 
 As the footnote says, *Gross sales include VAT; net sales are what is left after it. Profit is net sales less what the goods cost you at the time you sold them. A dash means the figure is not known — not zero.* Items returned at the till are deducted, with their cost put back. A warning banner lists items sold before their stock had ever been costed. **Print / PDF**, **Export Excel** and **Export CSV** need `REPORT.EXPORT`.
+
+### 10.7 Session Reports (one till session)
+
+Navigate to **Point of Sale › Session Reports** (`/admin/restaurant/sessions`), or click **Session report** on a POS session. Requires `POS.SESSION.VIEW` (the same as the Z-Read); **PDF** and **Excel** downloads also need `REPORT.EXPORT`. Users limited to some branches see only those branches' sessions.
+
+**Finding a session.** The page opens on the last 7 days. Set **From date** / **To date**, and optionally a **Branch**, a **Till**, a **Status** (*Open*, *Closed, not reconciled*, *Reconciled*) and **Search** text (matches the session number, the till or the cashier), then click **Find**. A session is found if it was open at any time in those dates, so a shift that ran past midnight shows from either day. Each row shows the session, branch, till, cashier, when it opened and closed, its status, its **Sales** and the number of paid sales. Click the session number to open its report.
+
+**The report** shows everything that happened in the session:
+
+| Section | What it shows |
+|---|---|
+| **Summary** | Gross sales, discounts, net sales (with the number of paid sales) and the VAT included |
+| **Payment types** | The amount taken by each payment type (Cash, Mobile money, Card, Complimentary, …) |
+| **Cash** | Opening float, cash taken, what was paid out of the drawer (by type), expected cash, counted cash and the variance |
+| **Departments** / **Categories** | Sales by kitchen/bar station and by item category |
+| **Waiters** | Per waiter: bills, guests, average bill, complimentary given on their bills, items voided on their orders, and sales. The waiter is the person who served the bill; for a counter sale it is the cashier |
+| **Items sold** | Every item sold — code, name, unit, quantity and amount — with a total |
+| **Bills still open when the session closed** | Table orders at the branch not yet paid or cancelled at the close (*Bill printed* or *Open*), with the bill amount where one was printed |
+
+How to read it:
+
+- A sale belongs to the session in which it was **paid**. Items, departments, categories and waiters are net of items returned at the till in the session, so each adds up to the session's net sales — the same figure as the Z-Read.
+- Open bills are listed for follow-up only; they are **not** in the session's sales. While the session is still open the list shows the bills open *now*.
+- Until the session is reconciled the report is marked **Provisional**: sales can still change and the cash shows *Not counted yet*.
+- The PDF/Excel download has the company letterhead, the session's details and every section above. In Excel the amounts are numbers.
 
 ---
 
@@ -4131,7 +4156,8 @@ Before starting, confirm that the required permission codes have been granted to
 | Receive a transfer | `STOCK.TRANSFER.RECEIVE` |
 | View stock counts | `STOCK.COUNT.VIEW` |
 | Create / enter / cancel stock counts | `STOCK.COUNT.CREATE` |
-| Post a stock count | `STOCK.COUNT.POST` |
+| Post a stock count (and see system quantities, variance and cost on a count) | `STOCK.COUNT.POST` |
+| Download a count sheet / count report (Excel, PDF) | `STOCK.COUNT.VIEW` + `REPORT.EXPORT` |
 | View van-stock reconciliations | `STOCK.VAN_RECON.VIEW` |
 | Create / enter / reconcile / cancel a van reconciliation | `STOCK.VAN_RECON.MANAGE` |
 | View stock batches (by-location / detail) | `STOCK.VIEW` |
@@ -4480,7 +4506,15 @@ The count is created with status **Counting** and a system-generated count numbe
 
 ### 5.2 Entering counted quantities
 
-Open the count detail. The **Count Lines** table shows each product with its **Unit**, **System Qty** (with a pack breakdown where the item has pack sizes) and **Counted Qty**. For each product line:
+Open the count detail. The **Count Lines** table shows each product with its **Unit**, **System Qty** (with a pack breakdown where the item has pack sizes) and **Counted Qty**.
+
+**Blind count.** The **System Qty** column (and, after posting, the variance and cost columns) is shown only to users who hold `STOCK.COUNT.POST`. Everyone else sees "Blind count: system quantities are hidden. Count what is on the shelf." — the counter records what is physically there without seeing the figure the books expect, and the money values stay with whoever approves the variance.
+
+**Finding an item.** Above the table, the **Find item** box searches the count by **code**, **barcode** (any of the item's barcodes) or **description**; the table narrows to the matches ("Showing 1 of 240 items"). With a barcode scanner, scan into the box: the scanner's Enter jumps straight to that item's **Counted Qty** field, ready to type. Typing a full code and pressing Enter does the same. Quantities typed on other lines are kept while you search — the search only hides rows.
+
+**An item on the shelf that is not on the count.** A FULL count lists the items the location already holds a stock record for; a CYCLE count lists only the items picked. If you find something else on the shelf, search for it: when nothing on the count matches, a **Not on this count** panel searches the item list and offers **Add to count** for each match. The item is added as a new line (its System Qty is what the books hold at this location — usually 0) and the cursor moves to its Counted Qty. Adding an item already on the count changes nothing. Items can be added only while the count is in Counting status, and only stock items (not services).
+
+For each product line:
 
 1. If the item has pack sizes, you may choose the unit you counted in from the **Unit** dropdown (for example cartons); the equivalent in base units is shown under the quantity.
 2. Enter the physically counted quantity in the **Counted Qty** column.
@@ -4505,6 +4539,17 @@ Posting requires the `STOCK.COUNT.POST` permission (typically held by an account
 ### 5.4 Cancelling a count
 
 Open a Counting count and click **Cancel Count**. No stock movements or GL entries are created. A Posted count cannot be cancelled. If corrections are needed after posting, create a new count.
+
+### 5.5 Count sheet and count report (Excel / PDF)
+
+Users with `REPORT.EXPORT` see download buttons at the top of the count:
+
+- **Before posting — Count sheet (Excel) / PDF.** A printable sheet of every item on the count with an empty or partly filled **Counted qty** column, for counting on paper.
+- **After posting — Report (Excel) / PDF.** The **Stock Count Report**: the company letterhead; the count number, type, status, count date, branch, location, who created it, and when and by whom it was posted; then one row per item with **Code**, **Description**, **Unit**, **System qty**, **Counted qty**, **Variance qty**, **Unit cost**, **Variance value** and **Reason**, a **TOTAL** row for the net variance value, and a summary of items counted, items with a variance, gains, losses and net. Quantities are in each item's base unit.
+
+The blind-count rule applies to the download too: a user without `STOCK.COUNT.POST` gets the sheet with **Code**, **Description**, **Unit**, **Counted qty** and **Reason** only.
+
+In the Excel file, quantities and amounts are real numbers, so the sheet can be summed, filtered and sorted directly.
 
 ---
 

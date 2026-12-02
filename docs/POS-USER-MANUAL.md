@@ -658,6 +658,7 @@ Below the facts is the list of actions. **You only see the actions your account 
 | **Close session** | Count the drawer; the server computes the variance. | Anyone allowed to close sessions. Only while OPEN. |
 | **Reconcile (Z-read)** | Posts the variance to the accounts and finalises the session. | **Supervisors only.** Only after the session is CLOSED. |
 | **Z-read (reprint)** | Shows and reprints the final figures again. | Anyone working the till (a manager's approval may be needed). Only after the session is RECONCILED. |
+| **Session reports** | Past shifts of this till (or the branch): the full report, a Z-read copy and the items sold. | Anyone allowed to view sessions. Needs the server. |
 
 At the very bottom of the panel is **Sign out**. Signing out does **not** close your session — your shift stays OPEN on the server until you actually close it. Under **Sign out**, in small grey text, is the version of OrbixPOS on this till (for example **OrbixPOS 1.14.1+37**) — quote it when you call for support.
 
@@ -917,7 +918,7 @@ When you tap **Print** on the reprint:
 - If a manager already approved opening this reprint, that approval covers the print too.
 - Anyone else — for example a cashier who can view the session but not reconcile it — sees a **Manager approval — Z-read** dialog first ("Print the end-of-shift Z-read for this session."). The approver must be a different person, who is allowed to reconcile tills. After printing you see **Approved by …** with the manager's name.
 
-The reprint shows the note "This is a reprint. The figures are identical to the original — the Z-read is read-only and posts nothing." and prints marked `*** REPRINT ***`. After **Finish shift**, the session's Z-read can still be viewed in the ERP, on the **POS Sessions** screen.
+The reprint shows the note "This is a reprint. The figures are identical to the original — the Z-read is read-only and posts nothing." and prints marked `*** REPRINT ***`. After **Finish shift**, the session's Z-read can still be reprinted from **Session reports** on the till, or viewed in the ERP (**Point of Sale › Session Reports**).
 
 ---
 
@@ -2761,6 +2762,19 @@ If your account holds the reconcile permission and you closed the session on thi
 After reconciling on the till, **☰** › **Z-read (reprint)** (*The final figures for a reconciled session*) shows the same figures again, marked as a reprint: *This is a reprint. The figures are identical to the original — the Z-read is read-only and posts nothing.* Before reconciliation the row reads *Available once the session is reconciled*. Printing the reprint needs no approval if you hold the reconcile permission yourself, or if a manager already approved opening that copy; otherwise it asks for a manager's approval (**Manager approval — Z-read**).
 
 > **Tip.** A small variance (a coin or two) is normal. A large or repeated variance on the same till or cashier is worth investigating. Use **Today's sales** to review the shift's sales, and the **X-read** earlier in the shift to see whether the drawer drifted at a particular time.
+
+### Session reports — past shifts at the till
+
+**☰** › **Session reports** (*Past shifts: report, Z-read copy, items sold*) lists the sessions of the last 30 days, newest first: session number, status (*Open*, *Closed*, *Reconciled*), when it opened, the cashier and its sales. It starts on **This till**; tap **Branch** to see every till at the branch you may see. It needs the permission to view sessions (`POS.SESSION.VIEW`) and the server — the row is hidden from users without that permission and greyed out while the till is offline.
+
+Tap a session to open its report: the status, till, cashier and times; **Net sales** with discounts, VAT and the number of paid sales; **Payment types**; **Departments**; **Waiters** (bills, guests and items voided, with their sales); how many **Items sold**; and the **Bills still open at close** — table orders not yet paid when the session closed, which are *not* in its sales. A session that is not yet reconciled is marked *Provisional*.
+
+Two prints:
+
+- **Print items sold** — the full list of items sold in that session (quantity, unit, item, amount) with a **TOTAL** equal to its net sales, on its own slip, headed **ITEMS SOLD** (or **PROVISIONAL - NOT RECONCILED**). The Z-read slip stays short; this is where the long list goes.
+- **Z-read copy** (reconciled sessions only) — that session's Z-read, naming that session and its cashier, printed `*** REPRINT ***`. The usual rule for printing a Z-read applies: a Branch Manager prints straight away; anyone else needs a manager's approval.
+
+On an ERP that does not have session reports yet, the list says *This server does not have session reports yet. Ask for the ERP update.* The same report, with PDF and Excel downloads, is in the ERP under **Point of Sale › Session Reports**.
 
 ### If reconcile is missing or fails
 
