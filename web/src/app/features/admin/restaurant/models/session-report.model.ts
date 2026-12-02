@@ -1,0 +1,106 @@
+/**
+ * Session Report — mirrors SessionReportDto / SessionSearchRowDto (backend sales module).
+ * Amounts (BigDecimal) arrive as JSON numbers; ids/uids and 64-bit counts (Java long) as strings.
+ * Amount and count fields are typed `number | string` and read through Number(...).
+ */
+
+export type SessionStatus = 'OPEN' | 'CLOSED' | 'RECONCILED';
+type Amount = number | string;
+/** A Java long count: serialised as a JSON string by the server's global Long rule. */
+type Count = number | string;
+
+export interface SessionSearchRow {
+  uid: string;
+  sessionNumber: string;
+  status: SessionStatus;
+  branchName: string | null;
+  tillName: string | null;
+  cashierName: string | null;
+  openedAt: string | null;
+  closedAt: string | null;
+  salesAmount: Amount;
+  salesCount: Count;
+}
+
+export interface SessionSearchFilter {
+  fromDate: string;
+  toDate: string;
+  branchUid?: string | null;
+  tillUid?: string | null;
+  status?: SessionStatus | null;
+  q?: string | null;
+}
+
+export interface SessionTender { tenderType: string; amount: Amount; }
+export interface SessionPayout { payoutType: string; amount: Amount; count: Count | null; }
+export interface SessionGroupLine { name: string; amount: Amount; count: Count; }
+
+export interface SessionBreakdown {
+  grossSalesAmount: Amount;
+  discountAmount: Amount;
+  netSalesAmount: Amount;
+  vatAmount: Amount;
+  transactionCount: Count;
+  categories: SessionGroupLine[];
+  departments: SessionGroupLine[];
+  teamMembers: SessionGroupLine[];
+}
+
+export interface SessionZRead {
+  openingFloatAmount: Amount | null;
+  totalSalesAmount: Amount | null;
+  cashTenderAmount: Amount | null;
+  totalPayoutsNetAmount: Amount | null;
+  expectedCashAmount: Amount | null;
+  countedCashAmount: Amount | null;
+  varianceAmount: Amount | null;
+  invoiceCount: Count;
+  tenderSubtotals: SessionTender[];
+  payoutSubtotals: SessionPayout[];
+  breakdown: SessionBreakdown | null;
+}
+
+export interface SessionItem {
+  productCode: string | null;
+  productName: string | null;
+  unitName: string | null;
+  quantity: Amount;
+  amount: Amount;
+}
+
+export interface SessionWaiter {
+  name: string;
+  amount: Amount;
+  bills: Count;
+  averageBill: Amount;
+  guests: Count;
+  complimentary: Amount;
+  voidedItems: Amount;
+}
+
+export interface SessionOpenBill {
+  orderNumber: string;
+  table: string | null;
+  waiter: string | null;
+  openedAt: string | null;
+  state: 'OPEN' | 'BILLED';
+  billedAmount: Amount | null;
+}
+
+export interface SessionReport {
+  sessionUid: string;
+  sessionNumber: string;
+  status: SessionStatus;
+  branchName: string | null;
+  tillName: string | null;
+  cashierName: string | null;
+  openedAt: string | null;
+  closedAt: string | null;
+  reconciledAt: string | null;
+  /** True until the session is reconciled. */
+  provisional: boolean;
+  zRead: SessionZRead;
+  items: SessionItem[];
+  waiters: SessionWaiter[];
+  openBills: { asAt: string; count: Count; billedAmount: Amount; bills: SessionOpenBill[] } | null;
+}

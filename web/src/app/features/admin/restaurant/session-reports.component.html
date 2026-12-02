@@ -1,0 +1,127 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-journal-text me-1" aria-hidden="true"></i>Session Reports</h1>
+      <p class="subtitle">Find a till session and see what was sold, how it was paid, by department and by waiter.</p>
+    </div>
+  </div>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-lock me-1" aria-hidden="true"></i>You do not have permission to view till sessions.
+    </div>
+  } @else {
+    <form class="erp-card mb-3" (ngSubmit)="search()" aria-label="Find sessions">
+      <div class="erp-card__body">
+        <div class="row g-2 align-items-end">
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="sr-from">From date <span class="text-danger" aria-hidden="true">*</span></label>
+            <input id="sr-from" name="sr-from" type="date" class="form-control"
+                   [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" required />
+          </div>
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="sr-to">To date <span class="text-danger" aria-hidden="true">*</span></label>
+            <input id="sr-to" name="sr-to" type="date" class="form-control"
+                   [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" required />
+          </div>
+          @if (branchOptions().length > 1) {
+            <div class="col-sm-6 col-lg-2">
+              <label class="form-label" for="sr-branch">Branch <span class="text-muted small">(optional)</span></label>
+              <app-uid-picker id="sr-branch" name="sr-branch" [(ngModel)]="branchUid"
+                              [options]="branchOptions()" placeholder="All branches" />
+            </div>
+          }
+          @if (tillOptions().length > 0) {
+            <div class="col-sm-6 col-lg-2">
+              <label class="form-label" for="sr-till">Till <span class="text-muted small">(optional)</span></label>
+              <app-uid-picker id="sr-till" name="sr-till" [(ngModel)]="tillUid"
+                              [options]="tillOptions()" placeholder="All tills" />
+            </div>
+          }
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="sr-status">Status</label>
+            <select id="sr-status" name="sr-status" class="form-select"
+                    [ngModel]="status()" (ngModelChange)="status.set($event)">
+              <option value="">Any</option>
+              <option value="OPEN">Open</option>
+              <option value="CLOSED">Closed, not reconciled</option>
+              <option value="RECONCILED">Reconciled</option>
+            </select>
+          </div>
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="sr-q">Search</label>
+            <input id="sr-q" name="sr-q" type="search" class="form-control"
+                   placeholder="Session no., till or cashier"
+                   [ngModel]="q()" (ngModelChange)="q.set($event)" />
+          </div>
+          <div class="col-auto">
+            <button type="submit" class="btn btn-primary" [disabled]="state() === 'loading'">
+              <i class="bi bi-search me-1" aria-hidden="true"></i>Find
+            </button>
+          </div>
+        </div>
+        @if (error()) {
+          <p class="text-danger small mt-2 mb-0" role="alert">
+            <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ error() }}
+          </p>
+        }
+      </div>
+    </form>
+
+    @if (state() === 'loading') {
+      <div class="erp-empty" aria-live="polite">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Searching sessions…
+      </div>
+    } @else if (state() === 'loaded') {
+      @if (rows().length === 0) {
+        <div class="erp-empty" aria-live="polite">
+          <i class="bi bi-inbox me-1" aria-hidden="true"></i>No session was open in these dates.
+        </div>
+      } @else {
+        <p class="small text-muted mb-1" aria-live="polite">{{ total() }} session(s), newest first. Open one to see its report.</p>
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Till sessions</caption>
+            <thead>
+              <tr>
+                <th scope="col">Session</th>
+                <th scope="col">Branch</th>
+                <th scope="col">Till</th>
+                <th scope="col">Cashier</th>
+                <th scope="col">Opened</th>
+                <th scope="col">Closed</th>
+                <th scope="col">Status</th>
+                <th scope="col" class="num">Sales</th>
+                <th scope="col" class="num">Paid sales</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.uid) {
+                <tr>
+                  <td>
+                    <a [routerLink]="['/admin/restaurant/sessions/uid', r.uid]" class="fw-semibold mono">{{ r.sessionNumber }}</a>
+                  </td>
+                  <td>{{ r.branchName }}</td>
+                  <td>{{ r.tillName }}</td>
+                  <td>{{ r.cashierName }}</td>
+                  <td>{{ r.openedAt | appDate:'datetime' }}</td>
+                  <td>{{ r.closedAt ? (r.closedAt | appDate:'datetime') : '—' }}</td>
+                  <td>{{ statusLabel(r.status) }}</td>
+                  <td class="num">{{ fmtMoney(r.salesAmount) }}</td>
+                  <td class="num">{{ r.salesCount }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <nav class="d-flex gap-2 mt-2" aria-label="Session pages">
+          <button type="button" class="btn btn-outline-secondary btn-sm"
+                  [disabled]="page() === 0" (click)="search(page() - 1)">Previous</button>
+          <span class="small text-muted align-self-center">Page {{ page() + 1 }}</span>
+          <button type="button" class="btn btn-outline-secondary btn-sm"
+                  [disabled]="!hasNext()" (click)="search(page() + 1)">Next</button>
+        </nav>
+      }
+    }
+  }
+</section>

@@ -1,7 +1,9 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.sales.domain.dto.SessionReportDto;
 import com.erp.modules.sales.domain.dto.ZReadBreakdownDto;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,7 +39,15 @@ public class ZReadBreakdownQuery {
             """ + "           " + BaseCurrencySql.lineDiscountFace() + " AS discount,\n" + """
                        p.category AS category,
                        st.name AS station,
-                       COALESCE(sv.display_name, cr.display_name) AS member
+                       COALESCE(sv.display_name, cr.display_name) AS member,
+                       CASE WHEN sv.id IS NOT NULL THEN sv.id ELSE cr.id END AS member_id,
+                       l.product_id AS product_id,
+                       l.product_code AS product_code,
+                       l.product_name AS product_name,
+                       l.unit_name AS unit_name,
+                       l.quantity AS qty,
+                       ro.id AS order_id,
+                       ro.guest_count AS guests
                 FROM sales_invoices i
                 JOIN sales_invoice_lines l ON l.invoice_id = i.id
                 LEFT JOIN products p ON p.id = l.product_id
@@ -59,7 +69,15 @@ public class ZReadBreakdownQuery {
             + """
                        p.category,
                        st.name,
-                       COALESCE(sv.display_name, cr.display_name)
+                       COALESCE(sv.display_name, cr.display_name),
+                       CASE WHEN sv.id IS NOT NULL THEN sv.id ELSE cr.id END,
+                       l.product_id,
+                       l.product_code,
+                       l.product_name,
+                       l.unit_name,
+                       -rl.qty_returned,
+                       ro.id,
+                       ro.guest_count
             """ + PosReturnSql.RETURNED_FROM + """
                 LEFT JOIN products p ON p.id = l.product_id
                 LEFT JOIN restaurant_orders ro ON ro.sales_invoice_id = i.id
@@ -112,5 +130,70 @@ public class ZReadBreakdownQuery {
                             rs.getBigDecimal("amount"), rs.getLong("sales")));
                 }, args);
         return out;
+    }
+
+    /**
+     * The items sold in the session, by item and unit: quantity sold less returned, and the amount
+     * charged less refunded — the same basis as the Z-read, so the amounts sum to its net sales.
+     * Largest amount first. An item fully returned in the session drops out.
+     */
+    public List<SessionReportDto.Item> items(Long companyId, Long sessionId) {
+        Object[] args = {companyId, sessionId, companyId, sessionId};
+        return jdbc.query(LINES + """
+                SELECT MAX(product_code) AS code, MAX(product_name) AS name, unit_name,
+                       SUM(qty) AS qty, SUM(charged) AS amount
+                FROM lines
+                GROUP BY product_id, unit_name
+                HAVING SUM(qty) <> 0 OR SUM(charged) <> 0
+                ORDER BY SUM(charged) DESC, MAX(product_name)
+                """, (rs, i) -> new SessionReportDto.Item(rs.getString("code"),
+                rs.getString("name"), rs.getString("unit_name"),
+                rs.getBigDecimal("qty").stripTrailingZeros(), rs.getBigDecimal("amount")), args);
+    }
+
+    /**
+     * One row per team member (the waiter who served the bill; the cashier for a counter sale), the
+     * Z-read's team section with the restaurant columns: bills, average bill, guests, complimentary
+     * paid on their bills, and items voided on their orders. Grouped by the user, not the name, so
+     * two people with the same name are not merged. Sales sum to the Z-read's net sales.
+     */
+    public List<SessionReportDto.Waiter> waiters(Long companyId, Long sessionId) {
+        Object[] args = {companyId, sessionId, companyId, sessionId};
+        return jdbc.query(LINES + """
+                , inv AS (
+                    SELECT DISTINCT invoice_id, order_id, guests, member_id FROM lines WHERE sold = 1
+                ), t AS (
+                    SELECT member_id, MAX(COALESCE(member, 'Unknown')) AS name,
+                           SUM(charged) AS amount,
+                           COUNT(DISTINCT invoice_id) FILTER (WHERE sold = 1) AS bills
+                    FROM lines GROUP BY member_id
+                )
+                SELECT t.name, t.amount, t.bills,
+                       COALESCE((SELECT SUM(inv.guests) FROM inv
+                                 WHERE inv.member_id IS NOT DISTINCT FROM t.member_id), 0) AS guests,
+                       COALESCE((SELECT SUM(p.amount - COALESCE(p.change_amount, 0))
+                                 FROM sales_invoice_payments p
+                                 JOIN inv ON inv.invoice_id = p.invoice_id
+                                 WHERE p.tender_type = 'COMPLIMENTARY'
+                                   AND inv.member_id IS NOT DISTINCT FROM t.member_id), 0)
+                           AS complimentary,
+                       COALESCE((SELECT SUM(rol.quantity) FROM restaurant_order_lines rol
+                                 JOIN inv ON inv.order_id = rol.restaurant_order_id
+                                 WHERE rol.status = 'VOIDED' AND rol.parent_line_id IS NULL
+                                   AND inv.member_id IS NOT DISTINCT FROM t.member_id), 0)
+                           AS voided
+                FROM t
+                WHERE t.amount <> 0 OR t.bills > 0
+                ORDER BY t.amount DESC, t.name
+                """, (rs, i) -> {
+            BigDecimal amount = rs.getBigDecimal("amount");
+            long bills = rs.getLong("bills");
+            BigDecimal average = bills > 0
+                    ? amount.divide(BigDecimal.valueOf(bills), 2, RoundingMode.HALF_UP)
+                    : BigDecimal.ZERO;
+            return new SessionReportDto.Waiter(rs.getString("name"), amount, bills, average,
+                    rs.getLong("guests"), rs.getBigDecimal("complimentary"),
+                    rs.getBigDecimal("voided").stripTrailingZeros());
+        }, args);
     }
 }

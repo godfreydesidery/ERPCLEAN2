@@ -1231,6 +1231,20 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./restaurant/restaurant-reports.component').then((m) => m.RestaurantReportsComponent),
   },
+  // Session Reports (2026-12-02): find a till session, see everything that happened in it.
+  // POS.SESSION.VIEW = the Z-read's code and the endpoints' (/pos/sessions/search, /uid/{uid}/report).
+  {
+    path: 'restaurant/sessions',
+    canActivate: [requirePermission('POS.SESSION.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/session-reports.component').then((m) => m.SessionReportsComponent),
+  },
+  {
+    path: 'restaurant/sessions/uid/:uid',
+    canActivate: [requirePermission('POS.SESSION.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/session-report.component').then((m) => m.SessionReportComponent),
+  },
   // Restaurant dashboard (2026-11-03) — same code as the reports and its endpoint.
   {
     path: 'restaurant/dashboard',
