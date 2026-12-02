@@ -344,6 +344,48 @@
     </div>
   }
 
+  @if (brandTarget(); as t) {
+    <div class="erp-card mb-3" role="dialog" aria-labelledby="tenantBrandTitle"
+         (keydown.escape)="cancelBrand()" data-testid="tenant-brand-editor">
+      <div class="erp-card__head">
+        <h2 id="tenantBrandTitle">Brand colour for {{ t.name }}</h2>
+      </div>
+      <div class="erp-card__body">
+        <p class="small text-muted mb-3">
+          Colours buttons, links and the active menu item for everyone in {{ t.name }}.
+          It must be dark enough for white text on top of it.
+        </p>
+        <div class="brand-editor">
+          <input type="color" class="form-control form-control-color" aria-label="Pick a colour"
+                 [ngModel]="brandValid() ? brandValue() : defaultBrandColor"
+                 (ngModelChange)="brandValue.set($event)" [disabled]="brandSaving()" />
+          <div>
+            <label class="form-label small mb-1" for="tenantBrandHex">Hex code</label>
+            <input id="tenantBrandHex" type="text" class="form-control brand-editor__hex" maxlength="7"
+                   [ngModel]="brandValue()" (ngModelChange)="brandValue.set($event)"
+                   [disabled]="brandSaving()" autocomplete="off" spellcheck="false" />
+          </div>
+          <span class="brand-editor__preview" aria-hidden="true"
+                [style.background]="brandValid() ? brandValue() : defaultBrandColor">Button</span>
+        </div>
+        @if (brandError(); as msg) {
+          <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+        }
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <button type="button" class="btn btn-primary" [disabled]="brandSaving()" (click)="saveBrand()">
+            {{ brandSaving() ? 'Saving…' : 'Save colour' }}
+          </button>
+          @if (t.brandColor) {
+            <button type="button" class="btn btn-outline-secondary" [disabled]="brandSaving()"
+                    (click)="saveBrand(true)">Use default</button>
+          }
+          <button type="button" class="btn btn-outline-secondary" [disabled]="brandSaving()"
+                  (click)="cancelBrand()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  }
+
   @switch (state()) {
     @case ('loading') {
       <p class="state text-muted d-flex align-items-center gap-2" aria-live="polite">
@@ -446,6 +488,7 @@
                 <th scope="col">Created</th>
                 <th scope="col">Companies</th>
                 <th scope="col">Users</th>
+                <th scope="col">Brand</th>
                 <th scope="col"><span class="sr-only">Actions</span></th>
               </tr>
             </thead>
@@ -479,7 +522,21 @@
                   <td>{{ t.createdAt | date: 'mediumDate' }}</td>
                   <td>{{ t.companyCount }}</td>
                   <td>{{ t.userCount }}</td>
+                  <td class="text-nowrap" data-testid="tenant-brand">
+                    @if (t.brandColor) {
+                      <span class="brand-swatch" [style.background]="t.brandColor" aria-hidden="true"></span>
+                      <span class="mono">{{ t.brandColor }}</span>
+                    } @else {
+                      <span class="text-muted">Default</span>
+                    }
+                  </td>
                   <td class="text-nowrap">
+                    @if (canEnter()) {
+                      <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                              [disabled]="brandTarget() !== null"
+                              (click)="openBrand(t)"
+                              [attr.aria-label]="'Brand colour for ' + t.name">Colour</button>
+                    }
                     @if (!isPlatform(t)) {
                       <a class="btn btn-sm btn-outline-secondary me-1"
                          [routerLink]="['/admin/platform/tenants/uid', t.uid, 'subscription']"
@@ -511,7 +568,7 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="9" class="text-muted" data-testid="tenant-no-match">
+                  <td colspan="10" class="text-muted" data-testid="tenant-no-match">
                     No tenant matches this filter.
                     <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="clearFilter()">Clear the filter</button>
                   </td>

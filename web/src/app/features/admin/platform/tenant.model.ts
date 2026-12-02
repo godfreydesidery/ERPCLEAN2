@@ -14,6 +14,8 @@ export interface TenantSummary {
   /** Null when no plan is assigned yet (unrestricted). */
   planCode: PlanCode | null;
   subscriptionStage: SubscriptionStage;
+  /** V118: the tenant's web UI brand colour, `#rrggbb`, or null for the product default. */
+  brandColor?: string | null;
 }
 
 /** Mirrors the backend CreateTenantRequest. Optional fields are omitted when blank. */

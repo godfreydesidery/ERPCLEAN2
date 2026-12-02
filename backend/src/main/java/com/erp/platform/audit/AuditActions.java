@@ -83,6 +83,9 @@ public final class AuditActions {
     /** A suspended tenant was restored (P5-3). */
     public static final String ORG_RESUME = "ORG.RESUME";
 
+    /** The platform operator set or cleared a tenant's web UI brand colour (V118). */
+    public static final String ORG_BRAND_COLOR = "ORG.BRAND_COLOR";
+
     /**
      * A tenant's data was exported in full (R-7). Written only after the archive was completely
      * produced; a purge is refused unless one exists AFTER the latest suspension.

@@ -31,6 +31,13 @@ public interface OrganisationService {
     OrganisationDto setStatus(String uid, boolean active);
 
     /**
+     * Sets (or, with null/blank, clears) a tenant's web UI brand colour (V118). Platform operator
+     * only; anyone else is told the organisation does not exist. The colour must be {@code #rrggbb}
+     * and dark enough for white button text (WCAG AA, 4.5:1).
+     */
+    OrganisationDto setBrandColor(String uid, String brandColor);
+
+    /**
      * Every tenant on the instance, for the platform console (MULTITENANCY-PLAN §14.2 R-2).
      * Platform operator only; anyone else is told the resource does not exist.
      */

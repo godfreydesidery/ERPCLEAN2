@@ -322,6 +322,8 @@
 
 /* ------- API status badge ------- */
 .api-status {
+  /* Pushes status + account to the topbar's right edge (they stopped short on wide screens). */
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;

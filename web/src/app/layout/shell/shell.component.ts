@@ -11,6 +11,7 @@ import { UserBranch } from '../../features/admin/models/user-branch.model';
 import { OrganisationService } from '../../features/admin/organisation/organisation.service';
 import { NavSearchComponent, NavDestination } from './nav-search.component';
 import { subscriptionBanner } from './subscription-banner';
+import { BrandThemeService } from '../../core/theme/brand-theme.service';
 
 /**
  * A single sidebar navigation entry.
@@ -72,6 +73,7 @@ export class ShellComponent {
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
   private readonly organisations = inject(OrganisationService);
+  private readonly brand = inject(BrandThemeService);
   /** The organisation this session is in (home, or the tenant entered). */
   readonly currentOrgAlias = signal<string | null>(null);
   /**
@@ -624,8 +626,13 @@ export class ShellComponent {
 
   constructor() {
     if (this.session.isAuthenticated()) {
+      // Paint the last-known brand at once, then confirm it from the server (V118).
+      this.brand.applyRemembered();
       this.organisations.current().subscribe({
-        next: (o) => this.currentOrgAlias.set(o.alias ?? null),
+        next: (o) => {
+          this.currentOrgAlias.set(o.alias ?? null);
+          this.brand.apply(o.brandColor ?? null);
+        },
         error: () => this.currentOrgAlias.set(null),
       });
     }
