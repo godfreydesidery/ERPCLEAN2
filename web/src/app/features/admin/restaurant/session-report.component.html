@@ -189,7 +189,7 @@
                 <tr>
                   <td>{{ w.name }}</td>
                   <td class="num">{{ w.bills }}</td>
-                  <td class="num">{{ w.guests || '—' }}</td>
+                  <td class="num">{{ fmtCount(w.guests) }}</td>
                   <td class="num">{{ fmtMoney(w.averageBill) }}</td>
                   <td class="num">{{ isNonZero(w.complimentary) ? fmtMoney(w.complimentary) : '—' }}</td>
                   <td class="num">{{ isNonZero(w.voidedItems) ? fmtQty(w.voidedItems) : '—' }}</td>

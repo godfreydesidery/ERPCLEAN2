@@ -122,7 +122,8 @@ public class SessionReportQuery {
                 JOIN branches b ON b.id = s.branch_id
                 LEFT JOIN app_users u ON u.id = s.cashier_id
                 """;
-        Long total = jdbc.queryForObject("SELECT COUNT(*) " + from + where, Long.class,
+        // The WHERE text ends on a placeholder or a bracket: always follow it with a line break.
+        Long total = jdbc.queryForObject("SELECT COUNT(*) " + from + where + "\n", Long.class,
                 params.toArray());
 
         List<Object> pageParams = new ArrayList<>(params);
@@ -142,7 +143,7 @@ public class SessionReportQuery {
                 LEFT JOIN LATERAL (
                     SELECT SUM(r.gross_amount) AS amount
                     FROM pos_sale_returns r WHERE r.pos_session_id = s.id) ret ON TRUE
-                """ + where + """
+                """ + where + "\n" + """
                 ORDER BY s.opened_at DESC, s.id DESC
                 LIMIT ? OFFSET ?
                 """, (rs, i) -> new SessionSearchRowDto(

@@ -1,11 +1,13 @@
 /**
  * Session Report — mirrors SessionReportDto / SessionSearchRowDto (backend sales module).
- * Amounts (BigDecimal) arrive as JSON numbers; ids/uids as strings. Every amount field is typed
- * `number | string` and read through Number(...) so either wire shape displays correctly.
+ * Amounts (BigDecimal) arrive as JSON numbers; ids/uids and 64-bit counts (Java long) as strings.
+ * Amount and count fields are typed `number | string` and read through Number(...).
  */
 
 export type SessionStatus = 'OPEN' | 'CLOSED' | 'RECONCILED';
 type Amount = number | string;
+/** A Java long count: serialised as a JSON string by the server's global Long rule. */
+type Count = number | string;
 
 export interface SessionSearchRow {
   uid: string;
@@ -17,7 +19,7 @@ export interface SessionSearchRow {
   openedAt: string | null;
   closedAt: string | null;
   salesAmount: Amount;
-  salesCount: number;
+  salesCount: Count;
 }
 
 export interface SessionSearchFilter {
@@ -30,15 +32,15 @@ export interface SessionSearchFilter {
 }
 
 export interface SessionTender { tenderType: string; amount: Amount; }
-export interface SessionPayout { payoutType: string; amount: Amount; count: number | null; }
-export interface SessionGroupLine { name: string; amount: Amount; count: number; }
+export interface SessionPayout { payoutType: string; amount: Amount; count: Count | null; }
+export interface SessionGroupLine { name: string; amount: Amount; count: Count; }
 
 export interface SessionBreakdown {
   grossSalesAmount: Amount;
   discountAmount: Amount;
   netSalesAmount: Amount;
   vatAmount: Amount;
-  transactionCount: number;
+  transactionCount: Count;
   categories: SessionGroupLine[];
   departments: SessionGroupLine[];
   teamMembers: SessionGroupLine[];
@@ -52,7 +54,7 @@ export interface SessionZRead {
   expectedCashAmount: Amount | null;
   countedCashAmount: Amount | null;
   varianceAmount: Amount | null;
-  invoiceCount: number;
+  invoiceCount: Count;
   tenderSubtotals: SessionTender[];
   payoutSubtotals: SessionPayout[];
   breakdown: SessionBreakdown | null;
@@ -69,9 +71,9 @@ export interface SessionItem {
 export interface SessionWaiter {
   name: string;
   amount: Amount;
-  bills: number;
+  bills: Count;
   averageBill: Amount;
-  guests: number;
+  guests: Count;
   complimentary: Amount;
   voidedItems: Amount;
 }
@@ -100,5 +102,5 @@ export interface SessionReport {
   zRead: SessionZRead;
   items: SessionItem[];
   waiters: SessionWaiter[];
-  openBills: { asAt: string; count: number; billedAmount: Amount; bills: SessionOpenBill[] } | null;
+  openBills: { asAt: string; count: Count; billedAmount: Amount; bills: SessionOpenBill[] } | null;
 }

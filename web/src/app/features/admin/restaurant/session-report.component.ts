@@ -42,7 +42,7 @@ export class SessionReportComponent {
   readonly breakdown = computed(() => this.report()?.zRead.breakdown ?? null);
   /** Payout types actually used in the session. */
   readonly payouts = computed(() =>
-    (this.z()?.payoutSubtotals ?? []).filter((p) => (p.count ?? 0) > 0),
+    (this.z()?.payoutSubtotals ?? []).filter((p) => Number(p.count ?? 0) > 0),
   );
   readonly itemsTotal = computed(() =>
     (this.report()?.items ?? []).reduce((s, i) => s + Number(i.amount ?? 0), 0),
@@ -97,6 +97,12 @@ export class SessionReportComponent {
   fmtQty(v: number | string | null | undefined): string {
     const n = Number(v ?? 0);
     return Number.isFinite(n) ? n.toLocaleString('en-US', { maximumFractionDigits: 4 }) : '0';
+  }
+
+  /** A count for display: a dash for none. */
+  fmtCount(v: number | string | null | undefined): string {
+    const n = Number(v ?? 0);
+    return Number.isFinite(n) && n !== 0 ? n.toLocaleString('en-US') : '—';
   }
 
   isNonZero(v: number | string | null | undefined): boolean {

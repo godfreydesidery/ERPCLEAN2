@@ -84,6 +84,7 @@ import com.erp.modules.sales.domain.dto.RestaurantVoidResultDto;
 import com.erp.modules.sales.domain.dto.VoidRestaurantOrderLineRequest;
 import com.erp.modules.sales.domain.enums.PosSessionStatus;
 import com.erp.modules.sales.domain.dto.SessionReportDto;
+import com.erp.modules.sales.domain.dto.SessionSearchRowDto;
 import com.erp.modules.sales.domain.dto.RestaurantDashboardDto;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
 import com.erp.modules.sales.domain.enums.DocumentOrigin;
@@ -1965,6 +1966,15 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
         assertThat(sessionReports.search(company.getId(), new SessionReportQuery.Search(
                 today, today, null, null, PosSessionStatus.OPEN, number), 0, 20).getContent())
                 .as("status filter").isEmpty();
+        // Each filter on its own (the last one in the WHERE clause must still be valid SQL).
+        assertThat(sessionReports.search(company.getId(), new SessionReportQuery.Search(
+                today, today, null, null, PosSessionStatus.RECONCILED, null), 0, 20).getContent())
+                .extracting(SessionSearchRowDto::uid).contains(sessionUid);
+        assertThat(sessionReports.search(company.getId(), new SessionReportQuery.Search(
+                today, today, null, jdbc.queryForObject("SELECT t.uid FROM pos_tills t JOIN pos_sessions s"
+                        + " ON s.pos_till_id = t.id WHERE s.uid = ?", String.class, sessionUid),
+                null, null), 0, 20).getContent())
+                .extracting(SessionSearchRowDto::uid).contains(sessionUid);
         assertThat(sessionReports.search(company.getId(), new SessionReportQuery.Search(
                 today.minusDays(10), today.minusDays(9), null, null, null, number), 0, 20)
                 .getContent()).as("a window before the session").isEmpty();
