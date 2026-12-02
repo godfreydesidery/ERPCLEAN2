@@ -162,24 +162,28 @@ A phone held sideways shows the controls beside the basket instead. Everything e
 
 *This section is for the person who sets up the till.*
 
-**What it is.** OrbixPOS for Windows is delivered as a single zip file named like `OrbixPOS-1.14.1+37-windows.zip`. There is no installer: you unzip the folder and run the program inside it.
+**What it is.** OrbixPOS for Windows comes as an installer named like `OrbixPOS-1.15.0+38-setup.exe`. The same version also comes as a zip (`OrbixPOS-1.15.0+38-windows.zip`) for a PC where the installer cannot be used; both hold the same program.
 
 **Before you start.** Install the receipt printer in Windows first, using the driver that came with it (or the one your supplier recommends), and print a Windows test page so you know the printer itself works. Make sure the till PC is connected to the same network as the ERP server.
 
 To install:
 
-1. Unzip the whole folder to a fixed place on the till PC, for example `C:\OrbixPOS`.
-2. Open the folder and run **pos_app.exe**. The window opens titled **Orbix POS**. You may want to create a desktop shortcut to `pos_app.exe` for the cashiers.
-3. Keep every file in the folder together. `pos_app.exe` will not start if it is copied somewhere on its own.
+1. Run the installer, `OrbixPOS-<version>-setup.exe`. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+2. Leave **Put an OrbixPOS shortcut on the desktop** ticked and **Reset this till's settings** unticked, then click **Install** and **Finish**. No administrator password is needed.
+3. OrbixPOS starts. The window is titled **Orbix POS**; next time, start it from the **OrbixPOS** shortcut on the desktop or in the Start menu.
 4. Carry on with **First-Run Setup** below.
 
 To upgrade to a new version:
 
-1. Close OrbixPOS.
-2. Copy the new version's files over the old folder's files, replacing them.
-3. Start `pos_app.exe` again. Your server setup, printer setup and sign-in are kept.
+1. Ask the cashier to finish the sale in progress and close OrbixPOS. An open shift is kept.
+2. Run the new version's setup.exe. It replaces the installed version: do **not** uninstall first. If OrbixPOS is still open, the installer asks you to close it.
+3. Start OrbixPOS again. Your server setup, printer setup, sign-in and certificate files are kept.
 
-> **Keep your certificate files when you upgrade.** If you created a `certs` folder or an `erp-ca.pem` file in the OrbixPOS folder (see the next section), they are not part of the zip. Copy the new files *over* the old folder rather than deleting the folder first, or put the certificate files back afterwards.
+A till that was set up from the zip before the installer existed is upgraded the same way: the installer finds the old copy through its shortcut and installs over it, in the same folder.
+
+> **If OrbixPOS will not get past its loading screen**, run the setup.exe again and tick **Reset this till's settings**. The till forgets its server address, printers and sign-in (write them down first) and starts as new; nothing is lost on the server.
+
+**Using the zip instead.** Unzip the whole folder to a fixed place, for example `C:\OrbixPOS`, and run **pos_app.exe** inside it. Keep every file together, and to upgrade copy the new files *over* the old folder so a `certs` folder or `erp-ca.pem` file you added (see the next section) is kept.
 
 > **Which version is installed?** The folder contains a `README.txt` that names the version and what changed (the full history is in `Docs\RELEASE-NOTES.txt`). You can also right-click `pos_app.exe`, choose **Properties**, open the **Details** tab and read **Product version**. OrbixPOS also shows its version on screen, in small grey text — at the bottom of the sign-in screen, and at the bottom of the **Session** menu — for example **OrbixPOS 1.14.1+37**. When reporting a problem, always say which version the till runs.
 
