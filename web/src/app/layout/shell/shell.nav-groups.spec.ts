@@ -95,11 +95,21 @@ describe('ShellComponent — collapsible nav groups', () => {
     expect(toggle(fixture, 'Purchasing').getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('keeps collapsed links in the page, hidden, so search and tests still find them', () => {
+  it('keeps collapsed links in the page but inert, so search and tests still find them', () => {
     const fixture = shell();
     const sub: HTMLElement = fixture.nativeElement.querySelector('#nav-group-accounting');
-    expect(sub.hidden).toBe(true);
+    expect(sub.classList.contains('open')).toBe(false);
+    expect(sub.hasAttribute('inert')).toBe(true);
     expect(sub.querySelector('a[href="/admin/gl/trial-balance"]')).not.toBeNull();
+  });
+
+  it('an open group is not inert and carries the open (animated) state', async () => {
+    const fixture = shell();
+    await TestBed.inject(Router).navigateByUrl('/admin/gl/trial-balance');
+    fixture.detectChanges();
+    const sub: HTMLElement = fixture.nativeElement.querySelector('#nav-group-accounting');
+    expect(sub.classList.contains('open')).toBe(true);
+    expect(sub.hasAttribute('inert')).toBe(false);
   });
 
   it('wires each toggle to the list it controls', () => {

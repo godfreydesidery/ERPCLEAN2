@@ -12,8 +12,7 @@
       <div class="erp-page-head__actions">
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createPriceListForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Price List
         </button>
@@ -53,11 +52,7 @@
   @if (selectedCompanyId()) {
     <!-- Create form -->
     @if (showCreateForm()) {
-      <div class="erp-card mb-3">
-        <div class="erp-card__head">
-          <h2>New Price List</h2>
-        </div>
-        <div class="erp-card__body">
+      <app-modal title="New price list" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
           <form id="createPriceListForm" (ngSubmit)="create()" aria-label="Create price list">
             <div class="row g-2 align-items-end">
               <div class="col-sm-3">
@@ -69,7 +64,7 @@
                        [ngModel]="newCode()" (ngModelChange)="newCode.set($event)"
                        required [disabled]="saving()" autocomplete="off" />
               </div>
-              <div class="col-sm-5">
+              <div class="col-sm-9">
                 <label class="form-label small text-muted mb-1" for="newName">
                   Name <span class="text-danger" aria-hidden="true">*</span>
                 </label>
@@ -77,16 +72,6 @@
                        placeholder="e.g. Retail Price List"
                        [ngModel]="newName()" (ngModelChange)="newName.set($event)"
                        required [disabled]="saving()" autocomplete="off" />
-              </div>
-              <div class="col-sm-4">
-                <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
-                  @if (saving()) {
-                    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-                    Saving…
-                  } @else {
-                    Create
-                  }
-                </button>
               </div>
             </div>
             <div class="form-check mt-2">
@@ -118,9 +103,20 @@
             @if (formError(); as msg) {
               <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
             }
+            <div class="app-modal__actions">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                      (click)="toggleCreateForm()">Cancel</button>
+              <button type="submit" class="btn btn-primary" [disabled]="saving()">
+                @if (saving()) {
+                  <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                  Saving…
+                } @else {
+                  Create price list
+                }
+              </button>
+            </div>
           </form>
-        </div>
-      </div>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -267,7 +263,7 @@
                       <span class="status-tag"
                             [class.status-tag--ok]="pl.status === 'ACTIVE'"
                             [class.status-tag--neutral]="pl.status !== 'ACTIVE'">
-                        <span class="status-tag__dot" aria-hidden="true"></span>{{ pl.status }}
+                        <span class="status-tag__dot" aria-hidden="true"></span>{{ pl.status | enumLabel }}
                       </span>
                     </td>
                     @if (canManage()) {

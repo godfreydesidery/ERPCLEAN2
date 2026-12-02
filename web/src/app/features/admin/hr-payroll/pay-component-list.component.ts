@@ -11,6 +11,7 @@ import { HrPayrollService } from './hr-payroll.service';
 import { CreatePayComponentRequest, PayComponentBasis, PayComponentDto, PayComponentKind } from './models/hr-payroll.model';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 /**
  * Pay-components list (non-paginated) with inline create.
  * Route: /admin/hr/pay-components
@@ -18,7 +19,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-pay-component-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './pay-component-list.component.html',
   styleUrl: './pay-component-list.component.scss',
 })

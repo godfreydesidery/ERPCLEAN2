@@ -16,6 +16,7 @@ import {
 import { CashbankService } from './cashbank.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 /**
  * Cash & Bank Accounts list screen. Gated CASH.VIEW.
  * - Shows all accounts (code, name, type, bank details, linked GL, default badge, active).
@@ -25,7 +26,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-cash-accounts-list',
-  imports: [EnumLabelPipe, FormsModule],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule],
   templateUrl: './cash-accounts-list.component.html',
   styleUrl: './cash-accounts-list.component.scss',
 })

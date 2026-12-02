@@ -30,7 +30,7 @@
                     [class.status-tag--warn]="b.status === 'DRAFT'"
                     [class.status-tag--ok]="b.status === 'ACTIVE'"
                     [class.status-tag--neutral]="b.status === 'ARCHIVED'">
-                <span class="status-tag__dot"></span>{{ b.status }}
+                <span class="status-tag__dot"></span>{{ b.status | enumLabel }}
               </span>
               <span class="text-muted small">
                 Version {{ b.versionNo }}

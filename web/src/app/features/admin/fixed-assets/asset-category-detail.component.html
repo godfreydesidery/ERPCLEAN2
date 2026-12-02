@@ -11,7 +11,7 @@
         <span class="status-tag ms-2"
           [class.status-tag--ok]="cat.status === 'ACTIVE'"
           [class.status-tag--neutral]="cat.status === 'INACTIVE'">
-          <span class="status-tag__dot" aria-hidden="true"></span>{{ cat.status }}
+          <span class="status-tag__dot" aria-hidden="true"></span>{{ cat.status | enumLabel }}
         </span>
       }
     </h1>
@@ -131,7 +131,7 @@
                   <span class="status-tag"
                     [class.status-tag--ok]="cat.status === 'ACTIVE'"
                     [class.status-tag--neutral]="cat.status === 'INACTIVE'">
-                    <span class="status-tag__dot" aria-hidden="true"></span>{{ cat.status }}
+                    <span class="status-tag__dot" aria-hidden="true"></span>{{ cat.status | enumLabel }}
                   </span>
                 </dd>
               </dl>

@@ -21,6 +21,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -31,7 +32,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-quotation-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './quotation-list.component.html',
   styleUrl: './quotation-list.component.scss',
 })

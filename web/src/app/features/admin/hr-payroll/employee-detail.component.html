@@ -19,7 +19,7 @@
             [class.status-tag--warn]="e.status === 'ON_LEAVE' || e.status === 'SUSPENDED'"
             [class.status-tag--danger]="e.status === 'TERMINATED'"
             [class.status-tag--neutral]="e.status !== 'ACTIVE' && e.status !== 'ON_LEAVE' && e.status !== 'SUSPENDED' && e.status !== 'TERMINATED'">
-            <span class="status-tag__dot" aria-hidden="true"></span>{{ e.status }}
+            <span class="status-tag__dot" aria-hidden="true"></span>{{ e.status | enumLabel }}
           </span>
         }
       </div>

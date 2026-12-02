@@ -158,9 +158,11 @@
            a time; the group holding the current page opens on every navigation. Collapsed items stay
            in the DOM ([hidden]) so they remain discoverable to tests and the menu search. -->
       @for (group of nav(); track group.label) {
-        <div class="nav-group">
+        <div class="nav-group" [class.is-open]="group.items.length > 1 && isGroupOpen(group.label)">
           @if (group.items.length === 1 && group.items[0].available) {
-            <a class="nav-item" [routerLink]="group.items[0].route" routerLinkActive="active"
+            <a class="nav-item" [routerLink]="group.items[0].route"
+               [class.active]="group.items[0].route === activeRoute()"
+               [attr.aria-current]="group.items[0].route === activeRoute() ? 'page' : null"
                (click)="closeSidebar()">
               <i class="bi {{ group.items[0].icon }} nav-item-icon" aria-hidden="true"></i>
               <span>{{ group.items[0].label }}</span>
@@ -176,10 +178,16 @@
               <i class="bi bi-chevron-down nav-group-chev" [class.open]="isGroupOpen(group.label)"
                  aria-hidden="true"></i>
             </button>
-            <div class="nav-sub" [id]="groupId(group.label)" [hidden]="!isGroupOpen(group.label)">
+            <!-- Animated open/close: the grid row grows from 0fr to 1fr. Collapsed = inert, so its
+                 links are skipped by Tab and screen readers but stay in the DOM. -->
+            <div class="nav-sub" [id]="groupId(group.label)" [class.open]="isGroupOpen(group.label)"
+                 [attr.inert]="isGroupOpen(group.label) ? null : ''">
+              <div class="nav-sub__inner">
               @for (item of group.items; track item.route) {
                 @if (item.available) {
-                  <a class="nav-item" [routerLink]="item.route" routerLinkActive="active"
+                  <a class="nav-item" [routerLink]="item.route"
+                     [class.active]="item.route === activeRoute()"
+                     [attr.aria-current]="item.route === activeRoute() ? 'page' : null"
                      (click)="closeSidebar()">
                     <i class="bi {{ item.icon }} nav-item-icon" aria-hidden="true"></i>
                     <span>{{ item.label }}</span>
@@ -192,6 +200,7 @@
                   </span>
                 }
               }
+              </div>
             </div>
           }
         </div>

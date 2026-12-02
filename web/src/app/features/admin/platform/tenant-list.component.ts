@@ -9,6 +9,7 @@ import { TenantService } from './tenant.service';
 import { SubscriptionService } from './subscription.service';
 import { PlanCode, PlanDefinition, stageLabel, stageTagClass } from './subscription.model';
 import { BrandThemeService } from '../../../core/theme/brand-theme.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
 type ConfirmAction = 'suspend' | 'resume';
 
@@ -19,7 +20,7 @@ type ConfirmAction = 'suspend' | 'resume';
  */
 @Component({
   selector: 'app-tenant-list',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [ModalComponent, FormsModule, DatePipe, RouterLink],
   templateUrl: './tenant-list.component.html',
   styleUrl: './tenant-list.component.scss',
 })

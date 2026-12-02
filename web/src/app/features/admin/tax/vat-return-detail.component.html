@@ -27,7 +27,7 @@
           <span class="status-tag ms-2"
                 [class.status-tag--ok]="vatReturn()!.status === 'FILED'"
                 [class.status-tag--warn]="vatReturn()!.status === 'DRAFT'">
-            <span class="status-tag__dot" aria-hidden="true"></span>{{ vatReturn()!.status }}
+            <span class="status-tag__dot" aria-hidden="true"></span>{{ vatReturn()!.status | enumLabel }}
           </span>
         </h1>
       </div>

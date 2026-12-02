@@ -21,6 +21,7 @@ import type { PosSessionPage } from './pos.service';
 import { OpenSessionRequest, PosSessionDto, PosSessionStatus, PosTillDto } from './models/pos.model';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 /** '' = every status. */
@@ -36,7 +37,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-pos-session-list',
-  imports: [AppDatePipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './pos-session-list.component.html',
   styleUrl: './pos-session-list.component.scss',
 })

@@ -16,6 +16,7 @@ import { ApprovalRequestDto, ApprovalRequestStatus } from './models/approvals.mo
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { documentTypeLabel } from './document-type.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -26,7 +27,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-approval-request-list',
-  imports: [FormsModule, RouterLink, DecimalPipe, SlicePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, SlicePipe, PaginatorComponent],
   templateUrl: './approval-request-list.component.html',
   styleUrl: './approval-request-list.component.scss',
 })

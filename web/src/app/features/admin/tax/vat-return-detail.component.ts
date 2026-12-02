@@ -23,6 +23,7 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage } from '../reporting/ledger-export.util';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * VAT Return detail / face screen (FR-VAT-02/08 / US-VAT-02/03/04).
  *
@@ -44,7 +45,7 @@ import { todayLocal } from '../../../shared/date.util';
  */
 @Component({
   selector: 'app-vat-return-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './vat-return-detail.component.html',
   styleUrl: './vat-return-detail.component.scss',
 })

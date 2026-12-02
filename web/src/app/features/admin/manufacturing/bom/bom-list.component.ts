@@ -17,7 +17,9 @@ import type { BomPage } from './bom.service';
 import { BomDto, BomStatus, CreateBomRequest } from './models/bom.model';
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
 import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
+import { ModalComponent } from '../../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -30,7 +32,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-bom-list',
-  imports: [FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './bom-list.component.html',
   styleUrl: './bom-list.component.scss',
 })

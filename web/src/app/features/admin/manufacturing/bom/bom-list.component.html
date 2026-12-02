@@ -57,8 +57,7 @@
       @if (canManage()) {
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createBomForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New BOM
         </button>
@@ -67,11 +66,7 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <div class="erp-card mb-3">
-        <div class="erp-card__head">
-          <h2>New Bill of Materials</h2>
-        </div>
-        <div class="erp-card__body">
+      <app-modal title="New bill of materials" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
           <form id="createBomForm" (ngSubmit)="create()" aria-label="Create bill of materials">
             <div class="erp-form-grid">
               <!-- Parent product: picker self-labels via placeholder -->
@@ -118,21 +113,20 @@
               </p>
             }
 
-            <div class="d-flex gap-2 mt-3">
-              <button type="submit" class="btn btn-primary btn-sm" [disabled]="saving()">
-                @if (saving()) {
-                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Saving…
-                } @else {
-                  <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Create BOM
-                }
-              </button>
-              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="toggleCreateForm()">
-                Cancel
-              </button>
-            </div>
+          <div class="app-modal__actions">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                    (click)="toggleCreateForm()">Cancel</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">
+              @if (saving()) {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Saving…
+              } @else {
+                Create BOM
+              }
+            </button>
+          </div>
           </form>
-        </div>
-      </div>
+      </app-modal>
     }
 
     <!-- Four-state list -->
@@ -197,7 +191,7 @@
                               [class.status-tag--warn]="row.status === 'DRAFT'"
                               [class.status-tag--ok]="row.status === 'ACTIVE'"
                               [class.status-tag--neutral]="row.status === 'ARCHIVED'">
-                          <span class="status-tag__dot"></span>{{ row.status }}
+                          <span class="status-tag__dot"></span>{{ row.status | enumLabel }}
                         </span>
                       </td>
                       <td>{{ row.effectiveFrom || '—' }}</td>

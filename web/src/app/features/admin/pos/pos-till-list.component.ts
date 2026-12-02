@@ -11,7 +11,9 @@ import { BranchService } from '../branch/branch.service';
 import { Branch } from '../models/branch.model';
 import { CreatePosTillRequest, PosTillDto } from './models/pos.model';
 import { PosService } from './pos.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * POS Till management screen.
  * Lists tills for the selected company + branch.
@@ -20,7 +22,7 @@ import { PosService } from './pos.service';
  */
 @Component({
   selector: 'app-pos-till-list',
-  imports: [FormsModule, UidPickerComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, UidPickerComponent],
   templateUrl: './pos-till-list.component.html',
   styleUrl: './pos-till-list.component.scss',
 })

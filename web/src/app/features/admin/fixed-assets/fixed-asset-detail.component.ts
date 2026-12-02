@@ -27,6 +27,7 @@ import {
 import { FixedAssetsService } from './fixed-assets.service';
 import { downloadBlob } from '../reporting/reporting.utils';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -40,7 +41,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-fixed-asset-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './fixed-asset-detail.component.html',
   styleUrl: './fixed-asset-detail.component.scss',
 })

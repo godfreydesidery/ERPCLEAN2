@@ -11,6 +11,7 @@ import { StockTransferListFilters, StockTransferService } from './stock-transfer
 import { StockLocationService } from '../locations/stock-location.service';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -19,7 +20,7 @@ interface LoadTrigger {
 
 @Component({
   selector: 'app-stock-transfer-list',
-  imports: [AppDatePipe, RouterLink, PaginatorComponent],
+  imports: [EnumLabelPipe, AppDatePipe, RouterLink, PaginatorComponent],
   templateUrl: './stock-transfer-list.component.html',
   styleUrl: './stock-transfer-list.component.scss',
 })

@@ -43,7 +43,7 @@
                   [class.status-tag--danger]="b.status === 'HELD'"
                   [class.status-tag--ok]="b.status === 'APPROVED' || b.status === 'PAID'"
                   [class.status-tag--warn]="b.status === 'PARTIALLY_PAID'">
-              <span class="status-tag__dot"></span>{{ b.status }}
+              <span class="status-tag__dot"></span>{{ b.status | enumLabel }}
             </span>
             <!-- Direct-receipt ratification: renders nothing for ordinary bills. -->
             <app-direct-receipt-ratification class="ms-2" [state]="b.directReceiptRatification" />

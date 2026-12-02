@@ -68,7 +68,7 @@
                           [class.status-tag--warn]="row.status === 'COUNTING'"
                           [class.status-tag--ok]="row.status === 'POSTED'"
                           [class.status-tag--danger]="row.status === 'CANCELLED'">
-                      <span class="status-tag__dot" aria-hidden="true"></span>{{ row.status }}
+                      <span class="status-tag__dot" aria-hidden="true"></span>{{ row.status | enumLabel }}
                     </span>
                   </td>
                   <td>{{ row.lines ? row.lines.length : 0 }}</td>

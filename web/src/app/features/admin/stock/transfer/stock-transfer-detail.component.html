@@ -61,7 +61,7 @@
                   [class.status-tag--ok]="t.status === 'COMPLETED'"
                   [class.status-tag--danger]="t.status === 'CANCELLED'"
                   [class.status-tag--neutral]="t.status !== 'DRAFT' && t.status !== 'DISPATCHED' && t.status !== 'RECEIVED' && t.status !== 'COMPLETED' && t.status !== 'CANCELLED'">
-              <span class="status-tag__dot" aria-hidden="true"></span>{{ t.status }}
+              <span class="status-tag__dot" aria-hidden="true"></span>{{ t.status | enumLabel }}
             </span>
           </div>
           <div class="erp-card__body">

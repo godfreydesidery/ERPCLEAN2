@@ -17,8 +17,10 @@
 }
 
 .shell-layout {
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* The positioned box .shell-main is laid out in (below the topbar, beside the sidebar). */
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
   background: var(--content-bg);
 }
 
@@ -579,8 +581,62 @@
   transform: rotate(180deg);
 }
 
+/* The expanded group — its header and items — sits on one faint brand-tinted block (owner,
+   2026-12-02), so it is obvious which section is open. Derived from the brand colour, so each
+   client's colour carries through. The fade matches the slide. */
+.nav-group {
+  margin: 0 0.5rem;
+  border-radius: var(--erp-radius-sm);
+  transition: background-color 0.24s ease;
+}
+
+.nav-group > .nav-item,
+.nav-group .nav-sub__inner > .nav-item {
+  margin-left: 0.25rem;
+  margin-right: 0.25rem;
+}
+
+.nav-group.is-open {
+  background: var(--erp-surface-2);
+  background: color-mix(in srgb, var(--erp-primary) 6%, #fff);
+}
+
+/* Inside the tinted block, hover and the active pill must still stand out from the tint. */
+.nav-group.is-open .nav-item:hover {
+  background: color-mix(in srgb, var(--erp-primary) 10%, #fff);
+}
+
+.nav-group.is-open .nav-sub .nav-item.active {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+/* Slide open/closed: animate the grid row from 0fr to 1fr (works for any number of items). */
 .nav-sub {
-  padding: 2px 0 6px;
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  transition: grid-template-rows 0.24s ease, opacity 0.2s ease;
+}
+
+.nav-sub.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.nav-sub__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Breathing room under an open group, on the items (padding on the collapsing box would show). */
+.nav-sub__inner > :first-child {
+  margin-top: 2px;
+}
+
+.nav-sub__inner > :last-child {
+  margin-bottom: 6px;
 }
 
 /* Sub-items: indented under the group text, lighter, no icon — like the reference. */
@@ -600,7 +656,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nav-group-chev {
+  .nav-group,
+  .nav-group-chev,
+  .nav-sub {
     transition: none;
   }
 }
@@ -634,7 +692,11 @@
    the topbar, and sticky table headers (top: 0) stick to the content's top edge, not under the
    topbar. The shell resets it to the top on every navigation. */
 .shell-main {
-  position: fixed;
+  /* ABSOLUTE, not fixed: position:fixed always creates a stacking context, which trapped pop-up
+     dialogs (z-index 1060) BELOW the topbar (1030) and sidebar (1029) — the dialog was cut off
+     under both. An absolutely positioned box without a z-index creates none, so a dialog inside
+     the content competes with the chrome at the root and sits on top. */
+  position: absolute;
   top: var(--tb-height);
   left: var(--sb-width);
   right: 0;

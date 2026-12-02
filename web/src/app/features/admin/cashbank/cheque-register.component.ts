@@ -19,6 +19,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -34,7 +35,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-cheque-register',
-  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './cheque-register.component.html',
   styleUrl: './cheque-register.component.scss',
 })

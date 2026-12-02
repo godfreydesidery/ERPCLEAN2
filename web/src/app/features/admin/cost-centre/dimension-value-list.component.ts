@@ -20,6 +20,7 @@ import type { DimensionValuePage } from './cost-centre.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -31,7 +32,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-dimension-value-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './dimension-value-list.component.html',
   styleUrl: './dimension-value-list.component.scss',
 })

@@ -81,7 +81,7 @@
                 [class.status-tag--ok]="result.billStatus === 'MATCHED'"
                 [class.status-tag--danger]="result.billStatus === 'HELD'"
                 [class.status-tag--neutral]="result.billStatus !== 'MATCHED' && result.billStatus !== 'HELD'">
-            <span class="status-tag__dot"></span>{{ result.billStatus }}
+            <span class="status-tag__dot"></span>{{ result.billStatus | enumLabel }}
           </span>
         </div>
         <div class="erp-card__body p-0">

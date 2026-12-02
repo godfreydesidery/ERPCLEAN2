@@ -636,22 +636,30 @@ export class ShellComponent {
    */
   private readonly manualOpenGroup = signal<string | null>(null);
 
-  /** The group holding the current page: the one whose item route is the longest prefix of it. */
-  readonly activeGroup = computed<string | null>(() => {
+  /**
+   * The menu entry for the current page: the item whose route is the LONGEST prefix of it. Only this
+   * one is highlighted — routerLinkActive lit both "Stock On-Hand" (/admin/stock) and "Item Inquiry"
+   * (/admin/stock/item-inquiry) at once.
+   */
+  private readonly activeMatch = computed<{ group: string; route: string } | null>(() => {
     const path = this.currentPath();
-    let best: string | null = null;
-    let bestLength = -1;
+    let best: { group: string; route: string } | null = null;
     for (const group of this.nav()) {
       for (const item of group.items) {
         const hit = path === item.route || path.startsWith(item.route + '/');
-        if (hit && item.route.length > bestLength) {
-          best = group.label;
-          bestLength = item.route.length;
+        if (hit && (!best || item.route.length > best.route.length)) {
+          best = { group: group.label, route: item.route };
         }
       }
     }
     return best;
   });
+
+  /** The group holding the current page. */
+  readonly activeGroup = computed<string | null>(() => this.activeMatch()?.group ?? null);
+
+  /** The route of the single highlighted menu item. */
+  readonly activeRoute = computed<string | null>(() => this.activeMatch()?.route ?? null);
 
   isGroupOpen(label: string): boolean {
     const manual = this.manualOpenGroup();

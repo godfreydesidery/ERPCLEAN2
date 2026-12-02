@@ -27,6 +27,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * UI-only line row for the bill line editor.
  *
@@ -65,7 +66,7 @@ interface LineRow {
  */
 @Component({
   selector: 'app-enter-bill',
-  imports: [FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent, LookupNoticeComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent, LookupNoticeComponent],
   templateUrl: './enter-bill.component.html',
   styleUrl: './enter-bill.component.scss',
 })

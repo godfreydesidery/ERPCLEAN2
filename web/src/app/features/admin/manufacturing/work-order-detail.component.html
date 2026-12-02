@@ -15,7 +15,7 @@
                 [class.status-tag--ok]="w.status === 'COMPLETED'"
                 [class.status-tag--neutral]="w.status === 'CLOSED'"
                 [class.status-tag--danger]="w.status === 'CANCELLED'">
-            <span class="status-tag__dot"></span>{{ w.status }}
+            <span class="status-tag__dot"></span>{{ w.status | enumLabel }}
           </span>
           @if (w.incompleteCost) {
             <span class="status-tag status-tag--warn">

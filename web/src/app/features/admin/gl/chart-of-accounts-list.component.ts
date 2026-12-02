@@ -14,6 +14,7 @@ import { GlService } from './gl.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 50;
 
 interface LoadTrigger { q: string; page: number }
@@ -26,7 +27,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-chart-of-accounts-list',
-  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './chart-of-accounts-list.component.html',
   styleUrl: './chart-of-accounts-list.component.scss',
 })

@@ -15,6 +15,7 @@ import { RoutesService } from './routes.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -27,7 +28,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-route-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './route-list.component.html',
   styleUrl: './route-list.component.scss',
 })

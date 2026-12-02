@@ -21,6 +21,7 @@ import {
 } from './models/bom.model';
 import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -33,7 +34,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-bom-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './bom-detail.component.html',
   styleUrl: './bom-detail.component.scss',
 })

@@ -16,7 +16,9 @@ import { HrPayrollService, EmployeePage } from './hr-payroll.service';
 import { HrDepartmentService } from './departments/hr-department.service';
 import { CreateEmployeeRequest, DepartmentDto, EmployeeDto } from './models/hr-payroll.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -27,7 +29,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-employee-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './employee-list.component.html',
   styleUrl: './employee-list.component.scss',
 })

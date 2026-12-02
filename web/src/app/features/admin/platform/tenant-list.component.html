@@ -5,7 +5,7 @@
       <p class="text-muted mb-0">Every organisation on this system. Create a new one or suspend access.</p>
     </div>
     @if (!showForm()) {
-      <button type="button" class="btn btn-primary" (click)="openForm()">
+      <button type="button" class="btn btn-primary" (click)="openForm()" aria-haspopup="dialog">
         <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New tenant
       </button>
     }
@@ -22,9 +22,9 @@
   }
 
   @if (showForm()) {
-    <form class="erp-card mb-3" (ngSubmit)="create()" novalidate aria-labelledby="newTenantTitle">
-      <div class="erp-card__head"><h2 id="newTenantTitle">New tenant</h2></div>
-      <div class="erp-card__body">
+    <app-modal title="New tenant" size="xl" [busy]="saving()" (closed)="closeForm()">
+    <form (ngSubmit)="create()" novalidate aria-label="Create tenant">
+      <div>
 
         @if (onlyOrganisation(); as only) {
           <div class="alert alert-warning mb-3" role="note" aria-labelledby="sharedWarnTitle">
@@ -300,7 +300,8 @@
         @if (formError(); as msg) {
           <p class="text-danger mb-2" role="alert">{{ msg }}</p>
         }
-        <div class="d-flex gap-2">
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="closeForm()">Cancel</button>
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
             @if (saving()) {
               <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Creating…
@@ -308,10 +309,10 @@
               Create tenant
             }
           </button>
-          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="closeForm()">Cancel</button>
         </div>
       </div>
     </form>
+    </app-modal>
   }
 
   @if (confirmTarget(); as t) {

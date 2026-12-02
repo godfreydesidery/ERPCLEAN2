@@ -16,6 +16,7 @@ import { OtherPartyModel, CreateOtherPartyRequest } from './other-party.model';
 import { OtherPartyService } from './other-party.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -30,7 +31,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-other-party-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './other-party-list.component.html',
   styleUrl: './other-party-list.component.scss',
 })

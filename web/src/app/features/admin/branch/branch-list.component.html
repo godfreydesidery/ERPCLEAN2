@@ -5,34 +5,34 @@
     </header>
   }
 
-  <form class="card card-body mb-3" (ngSubmit)="create()" aria-label="Create branch">
+  <div class="erp-toolbar mb-3">
+    <span class="erp-toolbar__spacer"></span>
+    <button type="button" class="btn btn-primary" (click)="toggleCreateForm()" aria-haspopup="dialog">
+      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+      Add branch
+    </button>
+  </div>
+
+  @if (showCreateForm()) {
+  <app-modal title="New branch" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
+  <form (ngSubmit)="create()" aria-label="Create branch">
     <div class="row g-2 align-items-end">
-      <div class="col-sm-3">
+      <div class="col-sm-4">
         <label class="form-label small text-muted mb-1" for="branchCode">Code</label>
         <input id="branchCode" name="branchCode" type="text" class="form-control"
                [(ngModel)]="code" required [disabled]="saving()" />
       </div>
-      <div class="col-sm-5">
+      <div class="col-sm-8">
         <label class="form-label small text-muted mb-1" for="branchName">Name</label>
         <input id="branchName" name="branchName" type="text" class="form-control"
                [(ngModel)]="name" required [disabled]="saving()" />
       </div>
-      <div class="col-sm-2 d-flex align-items-end">
+      <div class="col-12 d-flex align-items-end">
         <div class="form-check mb-2">
           <input id="makeDefault" name="makeDefault" type="checkbox" class="form-check-input"
                  [(ngModel)]="makeDefault" />
           <label class="form-check-label small" for="makeDefault">Set as default</label>
         </div>
-      </div>
-      <div class="col-sm-2">
-        <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
-          @if (saving()) {
-            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-            Saving…
-          } @else {
-            Add branch
-          }
-        </button>
       </div>
     </div>
     @if (canCopyMenu() && activeBranches().length > 0) {
@@ -59,7 +59,21 @@
     @if (formError(); as msg) {
       <p class="form-error text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
     }
+    <div class="app-modal__actions">
+      <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+              (click)="toggleCreateForm()">Cancel</button>
+      <button type="submit" class="btn btn-primary" [disabled]="saving()">
+        @if (saving()) {
+          <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+          Saving…
+        } @else {
+          Add branch
+        }
+      </button>
+    </div>
   </form>
+  </app-modal>
+  }
 
   @if (copyTarget(); as target) {
     <section class="card card-body mb-3" [attr.aria-label]="'Copy into ' + target.name">

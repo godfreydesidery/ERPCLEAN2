@@ -18,6 +18,7 @@ import {
 import { PosService } from './pos.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * POS Session detail: header, shift-report panel, payout form, close form, reconcile.
  * Route: /admin/pos/sessions/uid/:uid
@@ -25,7 +26,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
  */
 @Component({
   selector: 'app-pos-session-detail',
-  imports: [AppDatePipe, FormsModule, DecimalPipe, RouterLink],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, RouterLink],
   templateUrl: './pos-session-detail.component.html',
   styleUrl: './pos-session-detail.component.scss',
 })

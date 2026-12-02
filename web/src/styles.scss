@@ -819,3 +819,167 @@ td.text-end.mono,
 .nav-tabs .nav-link { font-weight: var(--erp-fw-ui); color: var(--erp-text-3); }
 .nav-tabs .nav-link.active { color: var(--erp-primary); }
 .nav-pills .nav-link { font-weight: var(--erp-fw-ui); }
+
+/* ============================================================================
+   11 · Pop-up dialogs (shared/modal) — create / edit forms (owner, 2026-12-02)
+   ----------------------------------------------------------------------------
+   Global (not component-scoped) because the form inside is projected content.
+   ========================================================================== */
+.app-modal__backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: max(4vh, 1rem) 1rem 1rem;
+  background: rgba(15, 23, 42, 0.45);
+  animation: app-modal-fade 0.15s ease-out;
+  overflow-y: auto;
+}
+.app-modal__dialog {
+  width: 100%;
+  max-height: calc(100dvh - max(4vh, 1rem) - 1rem);
+  display: flex;
+  flex-direction: column;
+  background: var(--erp-card);
+  border: 1px solid var(--erp-border);
+  border-radius: 14px;
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+  animation: app-modal-rise 0.18s ease-out;
+  outline: none;
+}
+.app-modal__dialog--sm { max-width: 440px; }
+.app-modal__dialog--md { max-width: 640px; }
+.app-modal__dialog--lg { max-width: 880px; }
+.app-modal__dialog--xl { max-width: 1140px; }
+.app-modal__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--erp-border);
+  flex: none;
+}
+.app-modal__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.app-modal__close {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--erp-text-3);
+}
+.app-modal__close:hover:not(:disabled) { background: var(--erp-hover); color: var(--erp-text); }
+.app-modal__close:focus-visible { outline: none; box-shadow: var(--erp-ring); }
+.app-modal__body {
+  padding: 1.25rem;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+/* The form's buttons: a bar along the bottom of the dialog, primary action on the right. It sticks
+   to the bottom while a long form scrolls, so Save is always in reach. */
+.app-modal__actions {
+  position: sticky;
+  bottom: -1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin: 1.25rem -1.25rem -1.25rem;
+  padding: 0.875rem 1.25rem;
+  background: var(--erp-surface-2);
+  border-top: 1px solid var(--erp-border);
+  border-radius: 0 0 14px 14px;
+}
+/* While a dialog is open the page behind does not scroll. */
+body.app-modal-open .shell-main { overflow: hidden; }
+
+@keyframes app-modal-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes app-modal-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .app-modal__backdrop,
+  .app-modal__dialog { animation: none; }
+}
+@media (max-width: 575.98px) {
+  .app-modal__backdrop { padding: 0; align-items: stretch; }
+  .app-modal__dialog { max-width: none; max-height: none; border-radius: 0; }
+  .app-modal__actions { border-radius: 0; }
+}
+
+/* ============================================================================
+   12 · Dropdown picker (core/ui/select-picker.service) — rounded list + filter box
+   ========================================================================== */
+.erp-select-panel {
+  position: fixed;
+  z-index: 1080; /* above dialogs (1060) */
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  background: var(--erp-card);
+  border: 1px solid var(--erp-border);
+  border-radius: 12px;
+  box-shadow: var(--erp-shadow-md);
+  font-size: var(--erp-fs);
+  animation: app-modal-fade 0.1s ease-out;
+}
+.erp-select-panel__search {
+  flex: none;
+  height: 36px;
+  margin-bottom: 6px;
+  padding: 0 0.75rem 0 2rem;
+  border: 1px solid var(--erp-input-border);
+  border-radius: 8px;
+  font: inherit;
+  color: var(--erp-text);
+  background: var(--erp-card)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='%235b6b80' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398l3.85 3.85a1 1 0 0 0 1.415-1.414zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0'/%3E%3C/svg%3E")
+    no-repeat 0.7rem center;
+}
+.erp-select-panel__search:focus { outline: none; border-color: var(--erp-primary); box-shadow: var(--erp-ring); }
+.erp-select-panel__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  min-height: 0;
+  outline: none;
+}
+.erp-select-panel__option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 8px;
+  color: var(--erp-text);
+  cursor: pointer;
+  white-space: normal;      /* long names wrap rather than being cut off */
+  overflow-wrap: anywhere;
+}
+.erp-select-panel__option.is-active { background: var(--erp-hover); }
+.erp-select-panel__option.is-selected { color: var(--erp-primary); font-weight: 600; }
+.erp-select-panel__option.is-selected::after {
+  content: '\2713';
+  margin-left: auto;
+  font-weight: 700;
+}
+.erp-select-panel__option[aria-disabled='true'] { color: var(--erp-text-3); cursor: not-allowed; }
+.erp-select-panel__group {
+  padding: 0.5rem 0.65rem 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--erp-text-3);
+}
+.erp-select-panel__empty {
+  padding: 0.75rem 0.65rem;
+  color: var(--erp-text-3);
+}

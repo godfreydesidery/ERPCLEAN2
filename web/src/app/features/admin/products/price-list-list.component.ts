@@ -12,7 +12,9 @@ import {
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { ProductService } from './product.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Price list admin screen. Lists all price lists for the selected company.
  * Supports create (inline), edit (inline), set default, archive, restore.
@@ -31,7 +33,7 @@ import { ProductService } from './product.service';
  */
 @Component({
   selector: 'app-price-list-list',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule],
   templateUrl: './price-list-list.component.html',
   styleUrl: './price-list-list.component.scss',
 })

@@ -12,7 +12,7 @@
             [class.status-tag--ok]="r.status === 'APPROVED'"
             [class.status-tag--danger]="r.status === 'REJECTED'"
             [class.status-tag--neutral]="r.status === 'RECALLED' || r.status === 'CANCELLED'">
-        <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status }}
+        <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
       </span>
       @if (r.autoApproved) {
         <span class="status-tag status-tag--info ms-1">Auto-approved</span>
@@ -254,7 +254,7 @@
                           [class.status-tag--ok]="step.status === 'APPROVED'"
                           [class.status-tag--danger]="step.status === 'REJECTED'"
                           [class.status-tag--neutral]="step.status === 'SKIPPED'">
-                      <span class="status-tag__dot" aria-hidden="true"></span>{{ step.status }}
+                      <span class="status-tag__dot" aria-hidden="true"></span>{{ step.status | enumLabel }}
                     </span>
                     <span class="fw-semibold small">{{ step.approverRoleName ?? step.approverRoleCode }}</span>
                     @if (step.approverRoleName) {

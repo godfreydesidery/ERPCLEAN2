@@ -26,6 +26,7 @@ import {
 } from './models/route.model';
 import { RoutesService } from './routes.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -38,7 +39,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-route-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './route-detail.component.html',
   styleUrl: './route-detail.component.scss',
 })

@@ -11,6 +11,7 @@ import { VatReturnDto } from './models/tax.model';
 import { TaxService } from './tax.service';
 import { formatMoney } from '../../../shared/money.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * VAT Returns list screen (FR-VAT-01 / US-VAT-01).
  * - Table of returns for the selected company.
@@ -20,7 +21,7 @@ import { formatMoney } from '../../../shared/money.util';
  */
 @Component({
   selector: 'app-vat-returns-list',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './vat-returns-list.component.html',
   styleUrl: './vat-returns-list.component.scss',
 })

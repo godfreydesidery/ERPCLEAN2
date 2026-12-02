@@ -12,7 +12,9 @@ import {
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { ProductService } from './product.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Units of Measure admin screen. Lists all units for the selected company.
  * Supports create (inline: code + name), edit name (inline), archive, restore.
@@ -21,7 +23,7 @@ import { ProductService } from './product.service';
  */
 @Component({
   selector: 'app-units-of-measure-list',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule],
   templateUrl: './units-of-measure-list.component.html',
   styleUrl: './units-of-measure-list.component.scss',
 })

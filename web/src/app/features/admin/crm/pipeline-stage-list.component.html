@@ -43,8 +43,7 @@
         <span class="erp-toolbar__spacer"></span>
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createStageForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Stage
         </button>
@@ -53,14 +52,12 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <form id="createStageForm" class="erp-card mb-3"
+      <app-modal title="New pipeline stage" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
+      <form id="createStageForm"
             (ngSubmit)="create()" aria-label="Create pipeline stage">
-        <div class="erp-card__head">
-          <h2 class="h6 mb-0">New Pipeline Stage</h2>
-        </div>
-        <div class="erp-card__body">
+        <div>
           <div class="row g-2 mb-2">
-            <div class="col-sm-4">
+            <div class="col-sm-6">
               <label class="form-label small text-muted mb-1" for="newName">
                 Stage Name <span class="text-danger" aria-hidden="true">*</span>
               </label>
@@ -69,7 +66,7 @@
                      [ngModel]="newName()" (ngModelChange)="newName.set($event)"
                      [disabled]="saving()" autocomplete="off" />
             </div>
-            <div class="col-sm-2">
+            <div class="col-sm-3">
               <label class="form-label small text-muted mb-1" for="newDisplayOrder">
                 Order <span class="text-danger" aria-hidden="true">*</span>
               </label>
@@ -78,7 +75,7 @@
                      [ngModel]="newDisplayOrder()" (ngModelChange)="newDisplayOrder.set($event)"
                      [disabled]="saving()" />
             </div>
-            <div class="col-sm-2">
+            <div class="col-sm-3">
               <label class="form-label small text-muted mb-1" for="newDefaultProbability">
                 Default Win % <span class="text-danger" aria-hidden="true">*</span>
               </label>
@@ -87,22 +84,25 @@
                      [ngModel]="newDefaultProbability()" (ngModelChange)="newDefaultProbability.set($event)"
                      [disabled]="saving()" />
             </div>
-            <div class="col-sm-3 d-flex align-items-end">
-              <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
-                @if (saving()) {
-                  <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                  Saving…
-                } @else {
-                  Create Stage
-                }
-              </button>
-            </div>
           </div>
           @if (formError(); as msg) {
             <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
           }
         </div>
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                  (click)="toggleCreateForm()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+              Saving…
+            } @else {
+              Create stage
+            }
+          </button>
+        </div>
       </form>
+      </app-modal>
     }
 
     <!-- List states -->

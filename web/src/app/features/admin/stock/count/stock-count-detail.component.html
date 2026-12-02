@@ -36,7 +36,7 @@
                   [class.status-tag--warn]="c.status === 'COUNTING'"
                   [class.status-tag--ok]="c.status === 'POSTED'"
                   [class.status-tag--danger]="c.status === 'CANCELLED'">
-              <span class="status-tag__dot" aria-hidden="true"></span>{{ c.status }}
+              <span class="status-tag__dot" aria-hidden="true"></span>{{ c.status | enumLabel }}
             </span>
             @if (canExport()) {
               <div class="btn-group btn-group-sm" role="group"

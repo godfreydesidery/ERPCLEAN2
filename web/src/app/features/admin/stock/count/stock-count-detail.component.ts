@@ -17,6 +17,7 @@ import { ProductModel } from '../../models/product.model';
 import { ExportFormat } from '../../reporting/models/reporting.model';
 import { downloadBlob } from '../../reporting/reporting.utils';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 /** Counts up to this many distinct products load their pack sizes up front; larger ones on focus. */
 const EAGER_UNIT_PRODUCTS = 50;
 
@@ -62,7 +63,7 @@ export function lineIsExactly(line: StockCountLineDto, query: string): boolean {
  */
 @Component({
   selector: 'app-stock-count-detail',
-  imports: [AppDatePipe, FormsModule, RouterLink, DecimalPipe, NgClass],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, NgClass],
   templateUrl: './stock-count-detail.component.html',
   styleUrl: './stock-count-detail.component.scss',
 })

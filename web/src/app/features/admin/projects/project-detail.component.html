@@ -38,7 +38,7 @@
           [class.status-tag--info]="p.projectStatus === 'ON_HOLD'"
           [class.status-tag--neutral]="p.projectStatus === 'COMPLETED'"
           [class.status-tag--danger]="p.projectStatus === 'CANCELLED'">
-          <span class="status-tag__dot" aria-hidden="true"></span>{{ p.projectStatus }}
+          <span class="status-tag__dot" aria-hidden="true"></span>{{ p.projectStatus | enumLabel }}
         </span>
         <span class="status-tag"
           [class.status-tag--ok]="p.status === 'ACTIVE'"

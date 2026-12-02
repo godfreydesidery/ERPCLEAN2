@@ -112,7 +112,7 @@
                       [class.status-tag--ok]="lookupResult()!.serialStatus === 'IN_STOCK'"
                       [class.status-tag--warn]="lookupResult()!.serialStatus === 'RETURNED'"
                       [class.status-tag--neutral]="lookupResult()!.serialStatus === 'ISSUED'">
-                  <span class="status-tag__dot" aria-hidden="true"></span>{{ lookupResult()!.serialStatus }}
+                  <span class="status-tag__dot" aria-hidden="true"></span>{{ lookupResult()!.serialStatus | enumLabel }}
                 </span>
               </span>
               @if (lookupResult()!.receivedDocumentUid) {
@@ -175,7 +175,7 @@
                             [class.status-tag--ok]="row.serialStatus === 'IN_STOCK'"
                             [class.status-tag--warn]="row.serialStatus === 'RETURNED'"
                             [class.status-tag--neutral]="row.serialStatus === 'ISSUED'">
-                        <span class="status-tag__dot" aria-hidden="true"></span>{{ row.serialStatus }}
+                        <span class="status-tag__dot" aria-hidden="true"></span>{{ row.serialStatus | enumLabel }}
                       </span>
                     </td>
                     <td>{{ row.receivedDocumentUid ? 'Yes' : '—' }}</td>
