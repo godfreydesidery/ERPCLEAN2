@@ -86,6 +86,8 @@ dist/orbixhq/*.json
 # to try the build, is ignored with it.
 *.zip
 dist/OrbixPOS-*-windows/
+# The OrbixPOS installer (dist/build-pos-installer.ps1), handed over with the zip, same reason.
+dist/OrbixPOS-*-setup.exe
 
 # Python bytecode from the docs tooling (docs/tools/*.py) — a build artefact.
 __pycache__/
