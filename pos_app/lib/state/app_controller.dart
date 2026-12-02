@@ -181,15 +181,48 @@ class AppController extends Notifier<AppData> {
 
   /// One-time startup: load persisted config, wire the auth-lost callback,
   /// restore any session, and resolve context. Falls back to login on failure.
+  /// Start-up: from the boot screen to sign-in, or straight back into the shift.
+  ///
+  /// Never leaves the till on the boot screen. Whatever fails here, the cashier lands on
+  /// sign-in, where the server address can be fixed and a fresh sign-in made; a failure that
+  /// escaped this method used to leave the spinner turning for ever.
   Future<void> bootstrap() async {
+    try {
+      await _bootstrap();
+    } catch (e) {
+      debugPrint('POS start-up failed: $e');
+      if (state.phase == AppPhase.booting) {
+        state = state.copyWith(phase: AppPhase.login, error: startupFailedMessage);
+      }
+    }
+  }
+
+  Future<void> _bootstrap() async {
     // Android: read the paired Bluetooth printers now, so the "Nearby devices"
     // permission is asked when the app opens rather than at the first receipt.
-    await const ReceiptPrinter().refresh();
+    // The list is needed only at the first receipt: a failure here never stops start-up.
+    try {
+      await const ReceiptPrinter().refresh();
+    } catch (e) {
+      debugPrint('POS printer list unavailable at start-up: $e');
+    }
     final config = await AppConfig.load();
     ref.read(baseHostProvider.notifier).set(config.baseHost);
     ref.read(apiClientProvider).onAuthLost = onAuthLost;
     final tokens = ref.read(tokenManagerProvider);
-    await tokens.load();
+    try {
+      await tokens.load();
+    } catch (e) {
+      // A saved sign-in this till cannot read (a damaged or half-written file): forget it
+      // so it is not tripped over at every start, and ask for a fresh sign-in.
+      debugPrint('POS saved sign-in unreadable, cleared: $e');
+      try {
+        await tokens.clear();
+      } catch (_) {/* nothing more to do: sign-in replaces it */}
+      state = state.copyWith(phase: AppPhase.login, error: 'Please sign in again.');
+      unawaited(_offerOfflineSignIn());
+      return;
+    }
     if (!tokens.hasSession) {
       state = state.copyWith(phase: AppPhase.login);
       unawaited(_offerOfflineSignIn());
@@ -688,6 +721,12 @@ class AppController extends Notifier<AppData> {
   /// Strips the "Bad state:" prefix that StateError.toString() adds, so context
   /// errors (e.g. "This user is not assigned to any company.") read cleanly.
   String _friendly(Object e) => e is StateError ? e.message : e.toString();
+
+  /// Shown on the sign-in screen when start-up failed before the server was asked anything.
+  static const startupFailedMessage =
+      'OrbixPOS could not finish starting. Check the server address in Server setup, '
+      'then sign in. If this keeps happening, reinstall OrbixPOS with '
+      '"Reset this till\'s settings" ticked.';
 }
 
 final appControllerProvider =
