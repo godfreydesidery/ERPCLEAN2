@@ -3,7 +3,11 @@ package com.erp.modules.reporting.export;
 import com.erp.platform.common.time.PrintedStamp;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.FillPatternType;
@@ -21,9 +25,22 @@ import org.springframework.stereotype.Component;
  * {@link XlsxStatementRenderer} (fixed 3-column financial shape); this one handles an arbitrary
  * number of columns, one cell style per column (created ONCE, reused for every row — a workbook
  * has a hard cap on distinct cell styles, and this report can be long).
+ *
+ * <p>Figures stay figures: a cell in a RIGHT-aligned column whose text is a plain number
+ * ({@code 1,234.50}, {@code -3}, {@code 0.25}) is written as a NUMBER, formatted with the same
+ * decimals it was printed with, so the sheet can be summed and sorted in Excel. Anything else —
+ * blanks, percentages, dates, words, leading-zero codes ({@code 007}) — is written as text
+ * exactly as before.
  */
 @Component
 public class TabularXlsxRenderer {
+
+    /** A plain number as the report prints it: optional minus, optional thousands commas, decimals. */
+    private static final Pattern PLAIN_NUMBER =
+            Pattern.compile("-?(0|[1-9]\\d{0,2}(,\\d{3})+|[1-9]\\d*)(\\.\\d+)?");
+
+    /** Past this many digits a double loses precision, so the value stays text. */
+    private static final int MAX_NUMERIC_DIGITS = 15;
 
     public byte[] render(TabularRenderModel model) {
         try (Workbook wb = new XSSFWorkbook()) {
@@ -63,21 +80,22 @@ public class TabularXlsxRenderer {
                 totalsStyles[c] = alignedStyle(wb, align, true);
             }
 
+            // Number styles, created on first use per (column, decimals, totals) — a handful at most.
+            Map<String, CellStyle> numberStyles = new HashMap<>();
+
             for (List<String> dataRow : model.rows()) {
                 Row xlRow = sheet.createRow(rowIdx++);
                 for (int c = 0; c < dataRow.size(); c++) {
-                    Cell cell = xlRow.createCell(c);
-                    cell.setCellValue(dataRow.get(c));
-                    cell.setCellStyle(dataStyles[c]);
+                    writeCell(wb, xlRow.createCell(c), dataRow.get(c), c, model, dataStyles,
+                            numberStyles, false);
                 }
             }
 
             if (model.totalsRow() != null) {
                 Row totalsXlRow = sheet.createRow(rowIdx++);
                 for (int c = 0; c < model.totalsRow().size(); c++) {
-                    Cell cell = totalsXlRow.createCell(c);
-                    cell.setCellValue(model.totalsRow().get(c));
-                    cell.setCellStyle(totalsStyles[c]);
+                    writeCell(wb, totalsXlRow.createCell(c), model.totalsRow().get(c), c, model,
+                            totalsStyles, numberStyles, true);
                 }
             }
 
@@ -104,6 +122,35 @@ public class TabularXlsxRenderer {
     }
 
     // -------------------------------------------------------------------------
+
+    /**
+     * One table cell: a number in a right-aligned column when the text is a plain number,
+     * otherwise the text as given.
+     */
+    private void writeCell(Workbook wb, Cell cell, String text, int c, TabularRenderModel model,
+                           CellStyle[] textStyles, Map<String, CellStyle> numberStyles,
+                           boolean totals) {
+        boolean numericColumn = c < model.columns().size()
+                && model.columns().get(c).align() == TabularRenderModel.Align.RIGHT;
+        if (numericColumn && text != null && PLAIN_NUMBER.matcher(text).matches()
+                && text.chars().filter(Character::isDigit).count() <= MAX_NUMERIC_DIGITS) {
+            BigDecimal value = new BigDecimal(text.replace(",", ""));
+            int decimals = Math.max(value.scale(), 0);
+            String key = c + ":" + decimals + ":" + totals;
+            CellStyle style = numberStyles.computeIfAbsent(key, k -> {
+                CellStyle ns = wb.createCellStyle();
+                ns.cloneStyleFrom(textStyles[c]);
+                ns.setDataFormat(wb.createDataFormat().getFormat(
+                        decimals == 0 ? "#,##0" : "#,##0." + "0".repeat(decimals)));
+                return ns;
+            });
+            cell.setCellValue(value.doubleValue());
+            cell.setCellStyle(style);
+            return;
+        }
+        cell.setCellValue(text);
+        cell.setCellStyle(c < textStyles.length ? textStyles[c] : null);
+    }
 
     private int writeTextRow(Sheet sheet, int rowIdx, String text, CellStyle style) {
         Row r = sheet.createRow(rowIdx);

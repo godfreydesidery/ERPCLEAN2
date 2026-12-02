@@ -1,8 +1,10 @@
 package com.erp.modules.stock.service;
 
+import com.erp.modules.stock.domain.dto.AddStockCountLineRequest;
 import com.erp.modules.stock.domain.dto.CreateStockCountRequest;
 import com.erp.modules.stock.domain.dto.EnterCountRequest;
 import com.erp.modules.stock.domain.dto.StockCountDto;
+import com.erp.modules.stock.domain.dto.StockCountReportDto;
 import java.time.LocalDate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +25,16 @@ public interface StockCountService {
      * accumulate net value and post one STOCK_ADJUSTMENT GL journal (BR-INVD-08, D-6).
      */
     StockCountDto post(String countUid, LocalDate postingDate);
+
+    /**
+     * Add an item found during counting to a COUNTING count. Its system quantity is the live
+     * on-hand at the count's location (zero when the location has never held it). Adding an item
+     * already on the count changes nothing and returns the count as it is.
+     */
+    StockCountDto addLine(String countUid, AddStockCountLineRequest request);
+
+    /** The count as a printable report (head with display names, and its lines). */
+    StockCountReportDto report(String countUid);
 
     /** Cancel a DRAFT or COUNTING count. */
     StockCountDto cancel(String countUid);

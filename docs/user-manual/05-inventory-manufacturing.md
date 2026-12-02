@@ -22,7 +22,8 @@ Before starting, confirm that the required permission codes have been granted to
 | Receive a transfer | `STOCK.TRANSFER.RECEIVE` |
 | View stock counts | `STOCK.COUNT.VIEW` |
 | Create / enter / cancel stock counts | `STOCK.COUNT.CREATE` |
-| Post a stock count | `STOCK.COUNT.POST` |
+| Post a stock count (and see system quantities, variance and cost on a count) | `STOCK.COUNT.POST` |
+| Download a count sheet / count report (Excel, PDF) | `STOCK.COUNT.VIEW` + `REPORT.EXPORT` |
 | View van-stock reconciliations | `STOCK.VAN_RECON.VIEW` |
 | Create / enter / reconcile / cancel a van reconciliation | `STOCK.VAN_RECON.MANAGE` |
 | View stock batches (by-location / detail) | `STOCK.VIEW` |
@@ -379,7 +380,15 @@ The count is created with status **Counting** and a system-generated count numbe
 
 ### 5.2 Entering counted quantities
 
-Open the count detail. The **Count Lines** table shows each product with its **Unit**, **System Qty** (with a pack breakdown where the item has pack sizes) and **Counted Qty**. For each product line:
+Open the count detail. The **Count Lines** table shows each product with its **Unit**, **System Qty** (with a pack breakdown where the item has pack sizes) and **Counted Qty**.
+
+**Blind count.** The **System Qty** column (and, after posting, the variance and cost columns) is shown only to users who hold `STOCK.COUNT.POST`. Everyone else sees "Blind count: system quantities are hidden. Count what is on the shelf." — the counter records what is physically there without seeing the figure the books expect, and the money values stay with whoever approves the variance.
+
+**Finding an item.** Above the table, the **Find item** box searches the count by **code**, **barcode** (any of the item's barcodes) or **description**; the table narrows to the matches ("Showing 1 of 240 items"). With a barcode scanner, scan into the box: the scanner's Enter jumps straight to that item's **Counted Qty** field, ready to type. Typing a full code and pressing Enter does the same. Quantities typed on other lines are kept while you search — the search only hides rows.
+
+**An item on the shelf that is not on the count.** A FULL count lists the items the location already holds a stock record for; a CYCLE count lists only the items picked. If you find something else on the shelf, search for it: when nothing on the count matches, a **Not on this count** panel searches the item list and offers **Add to count** for each match. The item is added as a new line (its System Qty is what the books hold at this location — usually 0) and the cursor moves to its Counted Qty. Adding an item already on the count changes nothing. Items can be added only while the count is in Counting status, and only stock items (not services).
+
+For each product line:
 
 1. If the item has pack sizes, you may choose the unit you counted in from the **Unit** dropdown (for example cartons); the equivalent in base units is shown under the quantity.
 2. Enter the physically counted quantity in the **Counted Qty** column.
@@ -404,6 +413,17 @@ Posting requires the `STOCK.COUNT.POST` permission (typically held by an account
 ### 5.4 Cancelling a count
 
 Open a Counting count and click **Cancel Count**. No stock movements or GL entries are created. A Posted count cannot be cancelled. If corrections are needed after posting, create a new count.
+
+### 5.5 Count sheet and count report (Excel / PDF)
+
+Users with `REPORT.EXPORT` see download buttons at the top of the count:
+
+- **Before posting — Count sheet (Excel) / PDF.** A printable sheet of every item on the count with an empty or partly filled **Counted qty** column, for counting on paper.
+- **After posting — Report (Excel) / PDF.** The **Stock Count Report**: the company letterhead; the count number, type, status, count date, branch, location, who created it, and when and by whom it was posted; then one row per item with **Code**, **Description**, **Unit**, **System qty**, **Counted qty**, **Variance qty**, **Unit cost**, **Variance value** and **Reason**, a **TOTAL** row for the net variance value, and a summary of items counted, items with a variance, gains, losses and net. Quantities are in each item's base unit.
+
+The blind-count rule applies to the download too: a user without `STOCK.COUNT.POST` gets the sheet with **Code**, **Description**, **Unit**, **Counted qty** and **Reason** only.
+
+In the Excel file, quantities and amounts are real numbers, so the sheet can be summed, filtered and sorted directly.
 
 ---
 

@@ -126,6 +126,8 @@ public class StockCount extends UidEntity {
     /** Record the net-variance GL journal uid and mark as POSTED. */
     public void markPosted(String glEntryUid, Long actorId) {
         this.status              = StockCountStatus.POSTED;
+        // The poster approved the variance; recorded so the count report can name them.
+        this.approvedBy          = actorId;
         this.varianceGlEntryUid  = glEntryUid;
         this.postedAt            = Instant.now();
         this.updatedAt           = Instant.now();
