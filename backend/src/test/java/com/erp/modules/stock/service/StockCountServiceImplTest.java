@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.service.ProductService;
+import com.erp.modules.stock.domain.dto.AddStockCountLineRequest;
 import com.erp.modules.stock.domain.dto.CreateStockCountRequest;
 import com.erp.modules.stock.domain.dto.EnterCountRequest;
 import com.erp.modules.stock.domain.dto.StockCountDto;
@@ -24,11 +25,13 @@ import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.domain.MasterStatus;
 import com.erp.platform.events.OutboxPublisher;
+import com.erp.platform.security.PermissionChecks;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -71,6 +74,8 @@ class StockCountServiceImplTest {
     private OutboxPublisher          outbox;
     private ScopeGuard               scopeGuard;
     private AuditService             audit;
+    private PermissionChecks         perm;
+    private StockCountReadQuery      readQuery;
 
     private StockCountServiceImpl service;
 
@@ -89,10 +94,14 @@ class StockCountServiceImplTest {
         outbox          = mock(OutboxPublisher.class);
         scopeGuard      = mock(ScopeGuard.class);
         audit           = mock(AuditService.class);
+        perm            = mock(PermissionChecks.class);
+        readQuery       = mock(StockCountReadQuery.class);
+        // Default: the caller may post, so sees the book side (the blind tests flip this).
+        when(perm.has("STOCK.COUNT.POST")).thenReturn(true);
 
         service = new StockCountServiceImpl(counts, countLines, onHands, movements, posting, valuation,
                 glPoster, productService, locationResolver, numberGenerator, outbox,
-                scopeGuard, audit);
+                scopeGuard, audit, perm, readQuery);
 
         RequestContext.set(new RequestContext.Principal(
                 USER_ID, "counter@test.com", false, COMPANY_ID, BRANCH_ID, null));
@@ -483,6 +492,176 @@ class StockCountServiceImplTest {
                 BigDecimal.TEN, "TZS", USER_ID);
         setId(line, lineId);
         return line;
+    }
+
+    // -------------------------------------------------------------------------
+    // Blind count — the book side and cost only for those who may post
+    // -------------------------------------------------------------------------
+
+    @Test
+    void getByUid_callerWhoCannotPost_seesNoSystemQtyVarianceOrCost() {
+        when(perm.has("STOCK.COUNT.POST")).thenReturn(false);
+        StockCount count = countInCounting(400L, "SC-UID-0400");
+        StockCountLine line = countLine(500L, count.getId());
+        line.enterCount(new BigDecimal("8"), null, USER_ID);
+        line.applyPost(new BigDecimal("-2"), new BigDecimal("500"), new BigDecimal("-1000"),
+                "COUNT_CORRECTION", null, USER_ID);
+        when(countLines.findByStockCountIdOrderByLineNoAsc(400L)).thenReturn(List.of(line));
+
+        StockCountDto dto = service.getByUid("SC-UID-0400");
+
+        assertThat(dto.valuesHidden()).isTrue();
+        var l = dto.lines().get(0);
+        assertThat(l.systemQty()).isNull();
+        assertThat(l.varianceQty()).isNull();
+        assertThat(l.unitCostAmount()).isNull();
+        assertThat(l.varianceValue()).isNull();
+        // What to count is still there.
+        assertThat(l.productCode()).isEqualTo("P001");
+        assertThat(l.countedQty()).isEqualByComparingTo("8");
+    }
+
+    @Test
+    void getByUid_poster_seesTheBookSide_andEveryBarcode() {
+        StockCount count = countInCounting(401L, "SC-UID-0401");
+        StockCountLine line = countLine(501L, count.getId());
+        when(countLines.findByStockCountIdOrderByLineNoAsc(401L)).thenReturn(List.of(line));
+        when(readQuery.barcodesByProduct(eq(COMPANY_ID), any()))
+                .thenReturn(Map.of(PRODUCT_ID, List.of("6001234567890", "12345")));
+
+        StockCountDto dto = service.getByUid("SC-UID-0401");
+
+        assertThat(dto.valuesHidden()).isFalse();
+        assertThat(dto.lines().get(0).systemQty()).isEqualByComparingTo("10");
+        assertThat(dto.lines().get(0).barcodes()).containsExactly("6001234567890", "12345");
+    }
+
+    // -------------------------------------------------------------------------
+    // Found items — added to a COUNTING count
+    // -------------------------------------------------------------------------
+
+    @Test
+    void addLine_foundItem_isAddedWithTheLiveOnHandAsSystemQty_andTheNextLineNo() {
+        StockCount count = lockedCount(410L, "SC-UID-0410");
+        StockCountLine existing = countLine(510L, count.getId());
+        Long foundId = 77L;
+        when(countLines.findByStockCountIdOrderByLineNoAsc(410L)).thenReturn(List.of(existing));
+        when(productService.getByUid("FOUND-UID")).thenReturn(product(foundId, "FOUND-UID", "P077", true));
+        StockOnHand soh = new StockOnHand(COMPANY_ID, BRANCH_ID, LOCATION_ID, foundId);
+        soh.applyDelta(new BigDecimal("3"), USER_ID);
+        when(onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(
+                COMPANY_ID, BRANCH_ID, LOCATION_ID, foundId)).thenReturn(Optional.of(soh));
+        org.mockito.ArgumentCaptor<StockCountLine> saved =
+                org.mockito.ArgumentCaptor.forClass(StockCountLine.class);
+        when(countLines.save(saved.capture())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.addLine("SC-UID-0410", new AddStockCountLineRequest("FOUND-UID"));
+
+        StockCountLine added = saved.getValue();
+        assertThat(added.getProductId()).isEqualTo(foundId);
+        assertThat(added.getProductCode()).isEqualTo("P077");
+        assertThat(added.getLineNo()).isEqualTo((short) 2);
+        assertThat(added.getSystemQty()).isEqualByComparingTo("3");
+        assertThat(added.getCountedQty()).isNull();
+    }
+
+    @Test
+    void addLine_itemNeverHeldAtTheLocation_hasZeroSystemQty() {
+        StockCount count = lockedCount(411L, "SC-UID-0411");
+        when(countLines.findByStockCountIdOrderByLineNoAsc(411L)).thenReturn(List.of());
+        when(productService.getByUid("FOUND-UID")).thenReturn(product(78L, "FOUND-UID", "P078", true));
+        when(onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(
+                COMPANY_ID, BRANCH_ID, LOCATION_ID, 78L)).thenReturn(Optional.empty());
+        org.mockito.ArgumentCaptor<StockCountLine> saved =
+                org.mockito.ArgumentCaptor.forClass(StockCountLine.class);
+        when(countLines.save(saved.capture())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.addLine("SC-UID-0411", new AddStockCountLineRequest("FOUND-UID"));
+
+        assertThat(saved.getValue().getSystemQty()).isEqualByComparingTo("0");
+        assertThat(saved.getValue().getLineNo()).isEqualTo((short) 1);
+    }
+
+    @Test
+    void addLine_itemAlreadyOnTheCount_addsNothing() {
+        StockCount count = lockedCount(412L, "SC-UID-0412");
+        StockCountLine existing = countLine(512L, count.getId());
+        when(countLines.findByStockCountIdOrderByLineNoAsc(412L)).thenReturn(List.of(existing));
+        when(productService.getByUid("PROD-UID-001"))
+                .thenReturn(product(PRODUCT_ID, "PROD-UID-001", "P001", true));
+
+        StockCountDto dto = service.addLine("SC-UID-0412", new AddStockCountLineRequest("PROD-UID-001"));
+
+        assertThat(dto.lines()).hasSize(1);
+        verify(countLines, never()).save(any(StockCountLine.class));
+    }
+
+    @Test
+    void addLine_serviceItem_isRefused() {
+        lockedCount(413L, "SC-UID-0413");
+        when(productService.getByUid("SVC-UID")).thenReturn(product(79L, "SVC-UID", "SVC1", false));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        service.addLine("SC-UID-0413", new AddStockCountLineRequest("SVC-UID")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("not a stock item");
+        verify(countLines, never()).save(any(StockCountLine.class));
+    }
+
+    @Test
+    void addLine_postedCount_isRefused() {
+        StockCount count = lockedCount(414L, "SC-UID-0414");
+        count.markPosted(null, USER_ID);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        service.addLine("SC-UID-0414", new AddStockCountLineRequest("PROD-UID-001")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("COUNTING");
+        verify(countLines, never()).save(any(StockCountLine.class));
+    }
+
+    @Test
+    void addLine_productOfAnotherCompany_isNotFound() {
+        lockedCount(415L, "SC-UID-0415");
+        ProductDto foreign = new ProductDto(80L, "FOREIGN-UID", 999L,
+                "X1", "Other tenant item", null, null,
+                true, true, false, false, false, null, null, null,
+                null, null, null,
+                null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, false, null, null,
+                false, null, null, null);
+        when(productService.getByUid("FOREIGN-UID")).thenReturn(foreign);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                        service.addLine("SC-UID-0415", new AddStockCountLineRequest("FOREIGN-UID")))
+                .isInstanceOf(com.erp.platform.common.api.NotFoundException.class);
+        verify(countLines, never()).save(any(StockCountLine.class));
+    }
+
+    @Test
+    void post_recordsThePosterAsApprover_forTheReport() {
+        StockCount count = countInCounting(416L, "SC-UID-0416");
+        when(countLines.findByStockCountIdOrderByLineNoAsc(416L)).thenReturn(List.of());
+
+        service.post("SC-UID-0416", LocalDate.now());
+
+        assertThat(count.getApprovedBy()).isEqualTo(USER_ID);
+    }
+
+    private StockCount lockedCount(Long id, String uid) {
+        StockCount count = countInCounting(id, uid);
+        when(counts.findByUidAndCompanyIdForUpdate(uid, COMPANY_ID)).thenReturn(Optional.of(count));
+        return count;
+    }
+
+    private static ProductDto product(Long id, String uid, String code, boolean stockable) {
+        return new ProductDto(id, uid, COMPANY_ID,
+                code, "Item " + code, null, null,
+                true, stockable, false, false, false, "BASE-UID", "PC", "Pieces",
+                null, null, null,
+                null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, false, null, null,
+                false, null, null, null);
     }
 
     // -------------------------------------------------------------------------

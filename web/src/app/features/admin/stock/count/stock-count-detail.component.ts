@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe, NgClass } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Subject, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { AlertService } from '../../../../core/feedback/alert.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { StockCountDto, StockCountLineDto } from './stock-count.model';
@@ -10,9 +12,37 @@ import { StockCountService } from './stock-count.service';
 import { StockUnitOption, StockUnitOptionsService, packBreakdown, toBaseQty, unitFactor } from '../stock-units';
 import { todayLocal } from '../../../../shared/date.util';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { ProductService } from '../../products/product.service';
+import { ProductModel } from '../../models/product.model';
+import { ExportFormat } from '../../reporting/models/reporting.model';
+import { downloadBlob } from '../../reporting/reporting.utils';
 
 /** Counts up to this many distinct products load their pack sizes up front; larger ones on focus. */
 const EAGER_UNIT_PRODUCTS = 50;
+
+/** A search this long with no line on the count offers to find the item and add it. */
+const MIN_FIND_LENGTH = 2;
+
+/** True when the line matches the search: code, description or any barcode (case-insensitive). */
+export function lineMatches(line: StockCountLineDto, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return (
+    (line.productCode ?? '').toLowerCase().includes(q) ||
+    (line.productName ?? '').toLowerCase().includes(q) ||
+    (line.barcodes ?? []).some((b) => b.toLowerCase().includes(q))
+  );
+}
+
+/** True when the query IS the line's code or one of its barcodes — what a scanner sends. */
+export function lineIsExactly(line: StockCountLineDto, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return false;
+  return (
+    (line.productCode ?? '').toLowerCase() === q ||
+    (line.barcodes ?? []).some((b) => b.toLowerCase() === q)
+  );
+}
 
 /**
  * Stock Count detail page. Route: /admin/stock-counts/uid/:uid.
@@ -22,6 +52,13 @@ const EAGER_UNIT_PRODUCTS = 50;
  *  COUNTING  → Post action (posting date) after at least one qty entered
  *  POSTED    → read-only; shows variance per line + GL entry uid
  *  CANCELLED → read-only
+ *
+ * Finding a line: one search box matches code, description or any barcode. A scanner (or Enter)
+ * on an exact code/barcode jumps to that line's counted-qty field. While counting, an item that
+ * is on the shelf but not on the count can be found and added (it is recorded, never refused).
+ *
+ * Blind count: a caller who may not post gets no system qty, variance or cost from the server
+ * (valuesHidden), so those columns are not shown.
  */
 @Component({
   selector: 'app-stock-count-detail',
@@ -33,6 +70,7 @@ export class StockCountDetailComponent {
   private readonly countService = inject(StockCountService);
   private readonly alerts = inject(AlertService);
   private readonly unitOptions = inject(StockUnitOptionsService);
+  private readonly products = inject(ProductService);
   protected readonly session = inject(SessionStore);
 
   readonly uid = input.required<string>();
@@ -59,6 +97,18 @@ export class StockCountDetailComponent {
   readonly posting = signal(false);
   readonly postError = signal<string | null>(null);
 
+  // ── Find a line / add a found item ────────────────────────────────────────────
+  readonly lineQuery = signal('');
+  /** Items matching the search that are not on the count (offered for adding). */
+  readonly findResults = signal<ProductModel[]>([]);
+  readonly finding = signal(false);
+  readonly addingUid = signal<string | null>(null);
+  readonly addError = signal<string | null>(null);
+  private readonly find$ = new Subject<string>();
+
+  // ── Export ────────────────────────────────────────────────────────────────────
+  readonly exporting = signal(false);
+
   // ── Cancel ────────────────────────────────────────────────────────────────────
   readonly cancelling = signal(false);
   readonly cancelError = signal<string | null>(null);
@@ -66,14 +116,154 @@ export class StockCountDetailComponent {
   // ── Permissions ───────────────────────────────────────────────────────────────
   readonly canCreate = computed(() => this.session.hasPermission('STOCK.COUNT.CREATE'));
   readonly canPost   = computed(() => this.session.hasPermission('STOCK.COUNT.POST'));
+  readonly canExport = computed(() => this.session.hasPermission('REPORT.EXPORT'));
 
   // ── Derived ───────────────────────────────────────────────────────────────────
   readonly isCounting  = computed(() => this.count()?.status === 'COUNTING');
   readonly isPosted    = computed(() => this.count()?.status === 'POSTED');
   readonly isCancelled = computed(() => this.count()?.status === 'CANCELLED');
+  /** Blind count: the server sent no system qty, variance or cost. */
+  readonly valuesHidden = computed(() => this.count()?.valuesHidden === true);
+
+  readonly filteredLines = computed(() => {
+    const lines = this.count()?.lines ?? [];
+    const q = this.lineQuery();
+    return q.trim() ? lines.filter((l) => lineMatches(l, q)) : lines;
+  });
+
+  /** Offer to add a found item: counting, allowed, a real search, and no line matched it. */
+  readonly offerFind = computed(
+    () =>
+      this.isCounting() &&
+      this.canCreate() &&
+      this.lineQuery().trim().length >= MIN_FIND_LENGTH &&
+      this.filteredLines().length === 0,
+  );
 
   constructor() {
+    this.find$
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap((q) => {
+          const companyId = this.count()?.companyId;
+          if (!companyId || q.trim().length < MIN_FIND_LENGTH) {
+            this.finding.set(false);
+            return of(null);
+          }
+          this.finding.set(true);
+          return this.products.list(companyId, q.trim(), 0, 10);
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe({
+        next: (page) => {
+          this.finding.set(false);
+          this.findResults.set(
+            (page?.rows ?? []).filter((p) => p.status !== 'ARCHIVED' && p.stockable !== false),
+          );
+        },
+        error: () => {
+          this.finding.set(false);
+          this.findResults.set([]);
+        },
+      });
     queueMicrotask(() => this.init());
+  }
+
+  // ── Find a line ───────────────────────────────────────────────────────────────
+
+  onLineQuery(q: string): void {
+    this.lineQuery.set(q ?? '');
+    this.addError.set(null);
+    // Only look further afield when nothing on the count matches.
+    if (this.offerFind()) {
+      this.find$.next(this.lineQuery());
+    } else {
+      this.findResults.set([]);
+      this.find$.next('');
+    }
+  }
+
+  /**
+   * Enter in the search box — what a barcode scanner sends after the code. An exact code or
+   * barcode (or a single remaining match) jumps to that line's counted-qty field.
+   */
+  onLineQueryEnter(event: Event): void {
+    event.preventDefault();
+    const q = this.lineQuery();
+    const matches = this.filteredLines();
+    const exact = matches.find((l) => lineIsExactly(l, q));
+    const target = exact ?? (matches.length === 1 ? matches[0] : undefined);
+    if (target) this.focusQty(target.id);
+  }
+
+  clearLineQuery(): void {
+    this.onLineQuery('');
+  }
+
+  /** True when the product is already a line on this count. */
+  isOnCount(p: ProductModel): boolean {
+    return (this.count()?.lines ?? []).some((l) => l.productUid === p.uid || l.productCode === p.code);
+  }
+
+  /** Add an item found on the shelf but not on the count, then jump to it. */
+  addFoundItem(p: ProductModel): void {
+    if (this.addingUid()) return;
+    this.addError.set(null);
+    this.addingUid.set(p.uid);
+    this.countService.addLine(this.uid(), { productUid: p.uid }).subscribe({
+      next: (updated) => {
+        this.count.set(updated);
+        this.mergeNewLines(updated);
+        this.addingUid.set(null);
+        this.findResults.set([]);
+        const added = updated.lines.find((l) => l.productUid === p.uid || l.productCode === p.code);
+        // Show just the new line, ready to count.
+        this.lineQuery.set(p.code);
+        this.alerts.success('Item added to the count', `${p.code} — ${p.name}`);
+        if (added) {
+          this.loadUnits(added.productUid);
+          this.focusQty(added.id);
+        }
+      },
+      error: (err) => {
+        this.addError.set(this.messageFrom(err, 'Could not add the item to this count.'));
+        this.addingUid.set(null);
+      },
+    });
+  }
+
+  /** Element id of a line's counted-qty input. */
+  qtyInputId(lineId: string): string {
+    return `count-qty-${lineId}`;
+  }
+
+  private focusQty(lineId: string): void {
+    // After the table re-renders with the line visible.
+    setTimeout(() => {
+      const el = document.getElementById(this.qtyInputId(lineId)) as HTMLInputElement | null;
+      el?.focus();
+      el?.select();
+    });
+  }
+
+  // ── Export ────────────────────────────────────────────────────────────────────
+
+  exportCount(format: ExportFormat): void {
+    const c = this.count();
+    if (!c || this.exporting()) return;
+    this.exporting.set(true);
+    this.countService.export(this.uid(), format).subscribe({
+      next: (blob) => {
+        downloadBlob(blob, `stock-count-${c.countNumber}.${format.toLowerCase()}`);
+        this.exporting.set(false);
+      },
+      error: () => {
+        this.alerts.error('Could not export the stock count.');
+        this.exporting.set(false);
+      },
+    });
   }
 
   private init(): void {
@@ -103,6 +293,18 @@ export class StockCountDetailComponent {
     this.editedReasons.set(reasons);
     // Saved quantities come back in base units, so every line starts again in the base unit.
     this.editedUnits.set({});
+  }
+
+  /** After adding a line: start the new line(s) empty, keep every quantity typed but not saved. */
+  private mergeNewLines(c: StockCountDto): void {
+    const qtys = { ...this.editedQtys() };
+    const reasons = { ...this.editedReasons() };
+    for (const line of c.lines) {
+      if (!(line.id in qtys)) qtys[line.id] = line.countedQty ?? '';
+      if (!(line.id in reasons)) reasons[line.id] = line.reasonCode ?? '';
+    }
+    this.editedQtys.set(qtys);
+    this.editedReasons.set(reasons);
   }
 
   /** Loads a product's pack sizes once (cached app-wide); called eagerly or on focus. */

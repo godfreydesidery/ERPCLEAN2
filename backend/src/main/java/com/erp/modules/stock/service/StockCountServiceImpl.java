@@ -1,11 +1,13 @@
 package com.erp.modules.stock.service;
 
 import com.erp.modules.products.service.ProductService;
+import com.erp.modules.stock.domain.dto.AddStockCountLineRequest;
 import com.erp.modules.stock.domain.dto.CreateStockCountRequest;
 import com.erp.modules.stock.domain.dto.EnterCountRequest;
 import com.erp.modules.stock.domain.dto.StockCountDto;
 import com.erp.modules.stock.domain.dto.StockCountLineDto;
 import com.erp.modules.stock.domain.dto.StockCountPostedPayload;
+import com.erp.modules.stock.domain.dto.StockCountReportDto;
 import com.erp.modules.stock.domain.entity.StockCount;
 import com.erp.modules.stock.domain.entity.StockCountLine;
 import com.erp.modules.stock.domain.entity.StockLocation;
@@ -23,6 +25,7 @@ import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
+import com.erp.platform.security.PermissionChecks;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -30,6 +33,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -76,6 +80,13 @@ public class StockCountServiceImpl implements StockCountService {
     private final AuditService             audit;
     /** STK-08: counted quantities may be stated in a pack size. Stateless, so built here. */
     private final StockUnitResolver        unitResolver;
+    /** Blind count: who may see system quantities, variance and cost (the posters). */
+    private final PermissionChecks         perm;
+    /** Barcodes and report display names, in bulk. */
+    private final StockCountReadQuery      readQuery;
+
+    /** Who sees the book side of a count: the people who may post (approve) its variance. */
+    static final String SEE_VALUES_PERMISSION = "STOCK.COUNT.POST";
 
     public StockCountServiceImpl(StockCountRepository counts,
                                   StockCountLineRepository countLines,
@@ -89,7 +100,9 @@ public class StockCountServiceImpl implements StockCountService {
                                   WarehouseNumberGenerator numberGenerator,
                                   OutboxPublisher outbox,
                                   ScopeGuard scopeGuard,
-                                  AuditService audit) {
+                                  AuditService audit,
+                                  PermissionChecks perm,
+                                  StockCountReadQuery readQuery) {
         this.counts           = counts;
         this.countLines       = countLines;
         this.onHands          = onHands;
@@ -104,6 +117,8 @@ public class StockCountServiceImpl implements StockCountService {
         this.scopeGuard       = scopeGuard;
         this.audit            = audit;
         this.unitResolver     = new StockUnitResolver(productService);
+        this.perm             = perm;
+        this.readQuery        = readQuery;
     }
 
     // -------------------------------------------------------------------------
@@ -367,6 +382,94 @@ public class StockCountServiceImpl implements StockCountService {
     }
 
     // -------------------------------------------------------------------------
+    // addLine
+    // -------------------------------------------------------------------------
+
+    @Override
+    public StockCountDto addLine(String countUid, AddStockCountLineRequest request) {
+        RequestContext.Principal principal = RequestContext.get();
+        // Row lock first: two people adding found items at once must not take the same line no.
+        StockCount count = counts.findByUidAndCompanyIdForUpdate(countUid, principal.companyId())
+                .orElseThrow(() -> NotFoundException.of("StockCount", countUid));
+        scopeGuard.assertCanActIn(principal, count.getCompanyId());
+
+        if (count.getStatus() != StockCountStatus.COUNTING) {
+            throw new IllegalStateException(
+                    "Items can only be added while the count is in COUNTING status.");
+        }
+
+        var product = productService.getByUid(request.productUid());
+        if (product == null || !count.getCompanyId().equals(product.companyId())) {
+            throw NotFoundException.of("Product", request.productUid());
+        }
+        if (!product.stockable()) {
+            throw new IllegalArgumentException(
+                    product.code() + " is not a stock item, so it is not counted.");
+        }
+
+        List<StockCountLine> lines = countLines.findByStockCountIdOrderByLineNoAsc(count.getId());
+        boolean alreadyOnCount = lines.stream()
+                .anyMatch(l -> product.id().equals(l.getProductId()));
+        if (alreadyOnCount) {
+            // Idempotent: the screen jumps to the existing line.
+            return toDto(count, lines);
+        }
+
+        int maxLineNo = lines.stream().mapToInt(StockCountLine::getLineNo).max().orElse(0);
+        if (maxLineNo >= Short.MAX_VALUE) {
+            throw new IllegalStateException(
+                    "This count is full. Start another count for the remaining items.");
+        }
+
+        // System side = what the books hold at this location now (zero when never held here).
+        // Posting measures the variance as at the moment the line is counted (STK-02), as for
+        // every other line, so movements before the count is entered are accounted for.
+        BigDecimal systemQty = onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(
+                        count.getCompanyId(), count.getBranchId(), count.getLocationId(), product.id())
+                .map(StockOnHand::getQuantity)
+                .orElse(BigDecimal.ZERO);
+
+        StockCountLine line = new StockCountLine(
+                count.getId(), count.getCompanyId(), count.getBranchId(), (short) (maxLineNo + 1),
+                product.id(), product.code(), product.name(),
+                null, product.baseUnitName(),
+                systemQty, BASE_CURRENCY, principal.userId());
+        countLines.save(line);
+
+        audit.record(AuditEvent.of(AuditActions.STOCK_COUNT_ADD_LINE, "stock_counts",
+                        count.getId(), count.getUid())
+                .detail(Map.of("productCode", product.code(),
+                        "lineNo", String.valueOf(maxLineNo + 1))));
+
+        return toDto(count, countLines.findByStockCountIdOrderByLineNoAsc(count.getId()));
+    }
+
+    // -------------------------------------------------------------------------
+    // report
+    // -------------------------------------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public StockCountReportDto report(String countUid) {
+        RequestContext.Principal principal = RequestContext.get();
+        StockCount count = findAndAssertScope(countUid, principal);
+        StockCountDto dto = toDto(count, countLines.findByStockCountIdOrderByLineNoAsc(count.getId()));
+        Long companyId = count.getCompanyId();
+        // Counts posted before the poster was recorded fall back to the last updater, which for a
+        // POSTED count is the poster (nothing changes a count after it is posted).
+        Long postedBy = count.getStatus() == StockCountStatus.POSTED
+                ? (count.getApprovedBy() != null ? count.getApprovedBy() : count.getUpdatedBy())
+                : null;
+        return new StockCountReportDto(
+                count.getCountNumber(), count.getStatus(), count.getCountType(), count.getCountDate(),
+                readQuery.branchName(companyId, count.getBranchId()),
+                readQuery.locationLabel(companyId, count.getLocationId()),
+                readQuery.userName(count.getCreatedBy()), count.getCreatedAt(),
+                count.getPostedAt(), readQuery.userName(postedBy),
+                count.getNotes(), BASE_CURRENCY, dto.valuesHidden(), dto.lines());
+    }
+
+    // -------------------------------------------------------------------------
     // cancel
     // -------------------------------------------------------------------------
 
@@ -463,8 +566,14 @@ public class StockCountServiceImpl implements StockCountService {
     }
 
     private StockCountDto toDto(StockCount c, List<StockCountLine> lines) {
+        // Blind count: only those who may post the variance see the book side and the cost.
+        boolean valuesHidden = !perm.has(SEE_VALUES_PERMISSION);
+        Map<Long, List<String>> barcodes = lines.isEmpty()
+                ? Map.of()
+                : readQuery.barcodesByProduct(c.getCompanyId(),
+                        lines.stream().map(StockCountLine::getProductId).distinct().toList());
         // productUid lets the screen offer the item's pack sizes (STK-08); one lookup per product.
-        Map<Long, String> productUids = new java.util.HashMap<>();
+        Map<Long, String> productUids = new HashMap<>();
         for (StockCountLine l : lines) {
             productUids.computeIfAbsent(l.getProductId(), id -> {
                 try {
@@ -479,16 +588,21 @@ public class StockCountServiceImpl implements StockCountService {
                 .map(l -> new StockCountLineDto(
                         l.getId(), l.getUid(), l.getLineNo(),
                         l.getProductId(), l.getProductCode(), l.getProductName(),
-                        l.getUnitName(), l.getSystemQty(), l.getCountedQty(),
-                        l.getVarianceQty(), l.getUnitCostAmount(), l.getVarianceValue(),
+                        l.getUnitName(),
+                        valuesHidden ? null : l.getSystemQty(),
+                        l.getCountedQty(),
+                        valuesHidden ? null : l.getVarianceQty(),
+                        valuesHidden ? null : l.getUnitCostAmount(),
+                        valuesHidden ? null : l.getVarianceValue(),
                         l.getReasonCode(), l.getMovementUid(), l.getCurrency(),
-                        productUids.get(l.getProductId())))
+                        productUids.get(l.getProductId()),
+                        barcodes.getOrDefault(l.getProductId(), List.of())))
                 .toList();
         return new StockCountDto(
                 c.getId(), c.getUid(), c.getCompanyId(), c.getBranchId(),
                 c.getCountNumber(), c.getStatus(), c.getCountType(),
                 c.getLocationId(), c.getCountDate(),
                 c.getFrozenAt(), c.getPostedAt(), c.getCancelledAt(),
-                c.getVarianceGlEntryUid(), c.getNotes(), lineDtos);
+                c.getVarianceGlEntryUid(), c.getNotes(), lineDtos, valuesHidden);
     }
 }

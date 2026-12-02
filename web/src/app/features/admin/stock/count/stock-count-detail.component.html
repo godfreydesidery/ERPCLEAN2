@@ -38,6 +38,20 @@
                   [class.status-tag--danger]="c.status === 'CANCELLED'">
               <span class="status-tag__dot" aria-hidden="true"></span>{{ c.status }}
             </span>
+            @if (canExport()) {
+              <div class="btn-group btn-group-sm" role="group"
+                   [attr.aria-label]="isPosted() ? 'Export stock count report' : 'Export count sheet'">
+                <button type="button" class="btn btn-outline-primary"
+                        (click)="exportCount('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-excel me-1" aria-hidden="true"></i>
+                  {{ isPosted() ? 'Report' : 'Count sheet' }} (Excel)
+                </button>
+                <button type="button" class="btn btn-outline-primary"
+                        (click)="exportCount('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
+                </button>
+              </div>
+            }
             <a routerLink="/admin/stock-counts" class="btn btn-outline-secondary btn-sm">
               <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back
             </a>
@@ -199,6 +213,89 @@
 
         <!-- Lines table -->
         <h2 class="erp-section-title">Count Lines</h2>
+
+        @if (valuesHidden() && isCounting()) {
+          <p class="text-muted small mb-2">
+            <i class="bi bi-eye-slash me-1" aria-hidden="true"></i>
+            Blind count: system quantities are hidden. Count what is on the shelf.
+          </p>
+        }
+
+        <!-- Find a line: code, description or barcode; a scanner's Enter jumps to the line -->
+        <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+          <div class="erp-field mb-0" style="min-width:260px; flex:1 1 320px; max-width:480px">
+            <label class="form-label" for="lineSearch">Find item</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text"><i class="bi bi-upc-scan" aria-hidden="true"></i></span>
+              <input id="lineSearch" name="lineSearch" type="search" class="form-control"
+                     autocomplete="off"
+                     placeholder="Code, barcode or description"
+                     aria-describedby="lineSearchHint"
+                     [ngModel]="lineQuery()"
+                     (ngModelChange)="onLineQuery($event)"
+                     (keydown.enter)="onLineQueryEnter($event)" />
+              @if (lineQuery()) {
+                <button type="button" class="btn btn-outline-secondary" (click)="clearLineQuery()"
+                        aria-label="Clear search">
+                  <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+              }
+            </div>
+          </div>
+          <span id="lineSearchHint" class="small text-muted mb-1" aria-live="polite">
+            @if (lineQuery()) {
+              Showing {{ filteredLines().length }} of {{ c.lines.length }} items
+            } @else {
+              {{ c.lines.length }} items &bull; scan or type, then Enter to jump to the item
+            }
+          </span>
+        </div>
+
+        @if (offerFind()) {
+          <div class="erp-card mb-3" role="region" aria-labelledby="notOnCountTitle">
+            <div class="erp-card__body">
+              <h3 id="notOnCountTitle" class="h6 mb-1">Not on this count</h3>
+              <p class="small text-muted mb-2">
+                No item on this count matches "{{ lineQuery() }}". If it is on the shelf, add it so it is counted.
+              </p>
+              @if (finding()) {
+                <div class="small text-muted" aria-live="polite">
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Searching items…
+                </div>
+              } @else if (findResults().length === 0) {
+                <div class="small text-muted" aria-live="polite">No stock item matches "{{ lineQuery() }}".</div>
+              } @else {
+                <ul class="list-group list-group-flush" aria-label="Items that can be added">
+                  @for (p of findResults(); track p.uid) {
+                    <li class="list-group-item d-flex align-items-center gap-2 px-0 py-1">
+                      <span class="fw-semibold mono">{{ p.code }}</span>
+                      <span class="text-muted flex-grow-1">{{ p.name }}</span>
+                      @if (isOnCount(p)) {
+                        <span class="small text-muted">Already on this count</span>
+                      } @else {
+                        <button type="button" class="btn btn-sm btn-outline-primary"
+                                (click)="addFoundItem(p)" [disabled]="addingUid() !== null"
+                                [attr.aria-label]="'Add ' + p.code + ' to this count'">
+                          @if (addingUid() === p.uid) {
+                            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Adding…
+                          } @else {
+                            <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add to count
+                          }
+                        </button>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+              @if (addError()) {
+                <p class="text-danger small mt-2 mb-0" role="alert">
+                  <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ addError() }}
+                </p>
+              }
+            </div>
+          </div>
+        }
+
         @if (c.lines && c.lines.length > 0) {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -208,9 +305,11 @@
                   <th scope="col">#</th>
                   <th scope="col">Product</th>
                   <th scope="col">Unit</th>
-                  <th scope="col" class="num">System Qty</th>
+                  @if (!valuesHidden()) {
+                    <th scope="col" class="num">System Qty</th>
+                  }
                   <th scope="col" class="num">Counted Qty</th>
-                  @if (isPosted()) {
+                  @if (isPosted() && !valuesHidden()) {
                     <th scope="col" class="num">Variance Qty</th>
                     <th scope="col" class="num">Unit Cost</th>
                     <th scope="col" class="num">Variance Value</th>
@@ -221,7 +320,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (line of c.lines; track line.uid) {
+                @for (line of filteredLines(); track line.uid) {
                   <tr>
                     <td>{{ line.lineNo }}</td>
                     <td>
@@ -242,15 +341,17 @@
                         {{ line.unitName }}
                       }
                     </td>
-                    <td class="num">
-                      {{ +line.systemQty | number:'1.0-4' }}
-                      @if (packs(line, line.systemQty); as p) {
-                        <div class="small text-muted">{{ p }}</div>
-                      }
-                    </td>
+                    @if (!valuesHidden()) {
+                      <td class="num">
+                        {{ +line.systemQty! | number:'1.0-4' }}
+                        @if (packs(line, line.systemQty); as p) {
+                          <div class="small text-muted">{{ p }}</div>
+                        }
+                      </td>
+                    }
                     <td class="num">
                       @if (isCounting() && canCreate()) {
-                        <input type="number"
+                        <input type="number" [id]="qtyInputId(line.id)"
                                class="form-control form-control-sm text-end"
                                style="width:100px; min-width:80px"
                                [ngModel]="editedQtys()[line.id]"
@@ -268,12 +369,12 @@
                         <div class="small text-muted">{{ p }}</div>
                       }
                     </td>
-                    @if (isPosted()) {
+                    @if (isPosted() && !valuesHidden()) {
                       <td class="num" [ngClass]="varianceClass(line.varianceQty)">
                         {{ line.varianceQty !== null ? (+line.varianceQty! | number:'1.0-4') : '—' }}
                       </td>
                       <td class="num">
-                        {{ line.currency }} {{ +line.unitCostAmount | number:'1.2-2' }}
+                        {{ line.currency }} {{ +line.unitCostAmount! | number:'1.2-2' }}
                       </td>
                       <td class="num" [ngClass]="varianceClass(line.varianceValue)">
                         {{ line.varianceValue !== null ? (line.currency + ' ' + (+line.varianceValue! | number:'1.2-2')) : '—' }}
@@ -290,6 +391,12 @@
                                [attr.aria-label]="'Reason for ' + line.productCode" />
                       </td>
                     }
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="9" class="text-muted small">
+                      No item on this count matches "{{ lineQuery() }}".
+                    </td>
                   </tr>
                 }
               </tbody>
