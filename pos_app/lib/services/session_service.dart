@@ -2,6 +2,7 @@ import '../core/api/api_client.dart';
 import '../core/json.dart';
 import '../models/enums.dart';
 import '../models/pos.dart';
+import '../models/session_report.dart';
 
 /// POS session lifecycle (§08): open, view, x-read, payout, close, reconcile.
 class SessionService {
@@ -168,4 +169,36 @@ class SessionService {
         .post('/pos/sessions/uid/$uid/reconcile', body: {'notes': notes});
     return ZRead.fromJson(asMap(data));
   }
+
+  /// Sessions open at any time between [from] and [to] (inclusive dates),
+  /// newest first (ERP 2026-12-02+; 404 on an older server). Pass [tillUid]
+  /// for one till, [branchUid] for one branch; the server applies the
+  /// caller's branch scope either way. Needs `POS.SESSION.VIEW`.
+  Future<List<SessionSearchRow>> search({
+    required DateTime from,
+    required DateTime to,
+    String? tillUid,
+    String? branchUid,
+    int size = 50,
+  }) async {
+    final data = await _api.get('/pos/sessions/search', query: {
+      'fromDate': _isoDate(from),
+      'toDate': _isoDate(to),
+      'tillUid': tillUid,
+      'branchUid': branchUid,
+      'page': 0,
+      'size': size,
+    });
+    return asList(data, SessionSearchRow.fromJson);
+  }
+
+  /// Everything that happened in one session — the Z-read plus items sold,
+  /// waiters and the bills left open (ERP 2026-12-02+; 404 on an older server).
+  /// Read-only; any status (provisional until reconciled).
+  Future<SessionReport> report(String uid) async => SessionReport.fromJson(
+      asMap(await _api.get('/pos/sessions/uid/$uid/report')));
+
+  static String _isoDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}'
+      '-${d.day.toString().padLeft(2, '0')}';
 }
