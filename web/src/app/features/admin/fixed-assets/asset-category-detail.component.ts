@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
   AssetCategoryDto,
@@ -26,6 +27,7 @@ type LoadState = 'loading' | 'idle' | 'error';
 })
 export class AssetCategoryDetailComponent {
   private readonly faService = inject(FixedAssetsService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
 
@@ -125,7 +127,14 @@ export class AssetCategoryDetailComponent {
     });
   }
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this asset category?',
+      message: 'It will no longer be offered when creating new assets. Existing assets are not changed.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.archiving()) return;
     this.archiving.set(true);
     this.faService.archiveCategory(this.uid()).subscribe({

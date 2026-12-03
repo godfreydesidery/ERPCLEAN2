@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
@@ -28,6 +29,7 @@ export class LoanDetailComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   private readonly glAccountMap = signal<Map<string, AccountDto>>(new Map());
@@ -87,7 +89,14 @@ export class LoanDetailComponent {
     return acc ? `${acc.accountCode} — ${acc.name}` : String(glAccountId ?? '');
   }
 
-  approve(): void {
+  async approve(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Approve this loan?',
+      message: 'Once approved, the loan can be disbursed and repaid through payroll deductions.',
+      confirmLabel: 'Approve loan',
+      tone: 'primary',
+    });
+    if (!ok) return;
     if (this.approving()) return;
     this.approving.set(true);
     this.actionError.set(null);

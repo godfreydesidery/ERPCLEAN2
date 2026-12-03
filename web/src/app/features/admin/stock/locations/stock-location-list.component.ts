@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../../core/api/api-response.model';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { Company } from '../../models/company.model';
 import { Branch } from '../../models/branch.model';
@@ -51,6 +52,7 @@ export class StockLocationListComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly agentService = inject(AgentService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Company / Branch context ──────────────────────────────────────────────
@@ -336,7 +338,14 @@ export class StockLocationListComponent {
 
   // ── Row actions ───────────────────────────────────────────────────────────
 
-  deactivate(row: StockLocationDto): void {
+  async deactivate(row: StockLocationDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate ${row.name}?`,
+      message: 'The location will no longer be offered for new stock movements.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.actionBusyUid.set(row.uid);
     this.locationService.deactivate(row.uid).subscribe({
       next: () => {

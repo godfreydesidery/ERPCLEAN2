@@ -20,6 +20,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
@@ -233,14 +234,14 @@ describe('MassPriceChangeComponent — apply', () => {
     const svc = TestBed.inject(MassPriceChangeService) as any;
     await vi.runAllTimersAsync();
 
-    comp.apply();
+    await comp.apply();
 
     expect(svc.apply).not.toHaveBeenCalled();
   });
 
   it('re-confirms and calls the service with dryRun:false when confirmed', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     makeBed();
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
     const comp = TestBed.createComponent(MassPriceChangeComponent).componentInstance;
     const svc = TestBed.inject(MassPriceChangeService) as any;
     const alerts = TestBed.inject(AlertService) as any;
@@ -251,17 +252,17 @@ describe('MassPriceChangeComponent — apply', () => {
     comp.preview();
     await vi.runAllTimersAsync();
 
-    comp.apply();
+    await comp.apply();
     await vi.runAllTimersAsync();
 
-    expect(window.confirm).toHaveBeenCalledOnce();
+    expect(confirmSpy).toHaveBeenCalledOnce();
     expect(svc.apply).toHaveBeenLastCalledWith(expect.objectContaining({ dryRun: false }));
     expect(alerts.success).toHaveBeenCalledOnce();
   });
 
   it('does nothing when the user cancels the confirm dialog', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     makeBed();
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
     const comp = TestBed.createComponent(MassPriceChangeComponent).componentInstance;
     const svc = TestBed.inject(MassPriceChangeService) as any;
     await vi.runAllTimersAsync();
@@ -272,9 +273,9 @@ describe('MassPriceChangeComponent — apply', () => {
     await vi.runAllTimersAsync();
     svc.apply.mockClear();
 
-    comp.apply();
+    await comp.apply();
 
-    expect(window.confirm).toHaveBeenCalledOnce();
+    expect(confirmSpy).toHaveBeenCalledOnce();
     expect(svc.apply).not.toHaveBeenCalled();
   });
 });

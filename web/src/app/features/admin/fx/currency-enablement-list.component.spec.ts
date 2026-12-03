@@ -146,12 +146,12 @@ describe('CurrencyEnablementListComponent', () => {
     expect(comp.enabledRows().some((r: CompanyCurrencyDto) => r.currencyCode === 'EUR')).toBe(true);
   });
 
-  it('disable() calls fxService.deactivateForCompany', () => {
+  it('disable() calls fxService.deactivateForCompany', async () => {
     vi.useFakeTimers();
     const fxSvc = makeFxService();
     makeBed(fxSvc);
     const comp = TestBed.createComponent(CurrencyEnablementListComponent).componentInstance as any;
-    comp.disable('USD');
+    await comp.disable('USD');
     expect(fxSvc.deactivateForCompany).toHaveBeenCalledWith('CO1', 'USD');
   });
 

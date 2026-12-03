@@ -3,6 +3,7 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
   AddVatAdjustmentRequest,
@@ -54,6 +55,8 @@ export class VatReturnDetailComponent implements OnInit {
   readonly uid = input.required<string>();
 
   private readonly taxService = inject(TaxService);
+
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly cashbankService = inject(CashbankService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
@@ -348,9 +351,16 @@ export class VatReturnDetailComponent implements OnInit {
     });
   }
 
-  removeAdj(uid: string): void {
+  async removeAdj(uid: string): Promise<void> {
     if (!this.isDraft() || !this.canAdjust()) return;
     if (this.removingUid() !== null) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Remove this adjustment?',
+      message: 'It is taken off the VAT return and the return totals are recalculated.',
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.removingUid.set(uid);
 
     this.taxService.removeAdjustment(this.uid(), uid).subscribe({

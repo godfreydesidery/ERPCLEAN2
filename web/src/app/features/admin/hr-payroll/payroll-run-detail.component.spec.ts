@@ -12,6 +12,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { HrPayrollService } from './hr-payroll.service';
 import { PayrollRunDetailComponent } from './payroll-run-detail.component';
@@ -76,6 +77,7 @@ function makeBed(
     getStatutorySummary: ReturnType<typeof vi.fn>;
     exportStatutorySummary: ReturnType<typeof vi.fn>;
     downloadEftFile: ReturnType<typeof vi.fn>;
+    postPayrollRun: ReturnType<typeof vi.fn>;
   }> = {},
   permissions: string[] = [],
 ) {
@@ -313,5 +315,28 @@ describe('PayrollRunDetailComponent — Download bank file', () => {
     expect(fixture.componentInstance.bankFileError()).toBe(
       'The bank file is not available for this payroll run yet.',
     );
+  });
+});
+
+describe('PayrollRunDetailComponent — confirmation before posting', () => {
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+
+  it('does not post the run when the user answers "no" to the confirmation', async () => {
+    const postPayrollRun = vi.fn(() => of(makeRun()));
+    makeBed({ postPayrollRun });
+    TestBed.overrideProvider(ConfirmService, {
+      useValue: { confirm: vi.fn(() => Promise.resolve(false)) },
+    });
+    const fixture = TestBed.createComponent(PayrollRunDetailComponent);
+    fixture.componentRef.setInput('uid', 'run-uid-1');
+    vi.runAllTimers();
+    await fixture.whenStable();
+
+    await fixture.componentInstance.post();
+
+    expect(postPayrollRun).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.posting()).toBe(false);
   });
 });

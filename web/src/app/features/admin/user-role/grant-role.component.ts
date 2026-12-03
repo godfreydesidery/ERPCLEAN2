@@ -12,6 +12,7 @@ import { CompanyService } from '../company/company.service';
 import { BranchService } from '../branch/branch.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 
 /**
@@ -33,6 +34,7 @@ export class GrantRoleComponent {
   private readonly branchService = inject(BranchService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
 
   // Available roles for the dropdown
   readonly roles = signal<Role[]>([]);
@@ -188,7 +190,14 @@ export class GrantRoleComponent {
     });
   }
 
-  revoke(uid: string): void {
+  async revoke(uid: string): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Revoke this role?',
+      message: 'The user loses the permissions this role gives them.',
+      confirmLabel: 'Revoke role',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.revokeUid() !== null) {
       return;
     }

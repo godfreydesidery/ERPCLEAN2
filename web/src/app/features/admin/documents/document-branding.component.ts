@@ -145,6 +145,7 @@ export class DocumentBrandingComponent {
     this.fLogoDataUri.set(dataUri);
   }
 
+  /** Clears the form field only — nothing changes until Save, so no confirmation is needed. */
   clearLogo(): void {
     this.fLogoDataUri.set('');
     this.logoError.set(null);

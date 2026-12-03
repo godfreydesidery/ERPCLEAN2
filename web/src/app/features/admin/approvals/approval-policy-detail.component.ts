@@ -4,6 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { BranchService } from '../branch/branch.service';
 import { CompanyService } from '../company/company.service';
@@ -33,6 +34,7 @@ type LoadState = 'loading' | 'idle' | 'error';
 })
 export class ApprovalPolicyDetailComponent {
   private readonly approvalsService = inject(ApprovalsService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly branchService = inject(BranchService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -212,7 +214,14 @@ export class ApprovalPolicyDetailComponent {
 
   // ── Deactivate ────────────────────────────────────────────────────────────
 
-  deactivate(): void {
+  async deactivate(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Deactivate this approval policy?',
+      message: 'New documents will no longer be routed through it, so they may go ahead without this approval.',
+      confirmLabel: 'Deactivate policy',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.deactivating()) return;
     this.deactivating.set(true);
     this.deactivateError.set(null);

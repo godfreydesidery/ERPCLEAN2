@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Branch } from '../models/branch.model';
 import { Company } from '../models/company.model';
@@ -29,6 +30,7 @@ export class SupplierDetailComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly branchService = inject(BranchService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly taxService = inject(TaxService);
   protected readonly session = inject(SessionStore);
 
@@ -226,7 +228,14 @@ export class SupplierDetailComponent {
     });
   }
 
-  removeBranch(pb: PartyBranch): void {
+  async removeBranch(pb: PartyBranch): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove branch ${this.branchById().get(pb.branchId)?.name ?? 'this branch'}?`,
+      message: 'It will no longer be available at this branch. You can add it back later.',
+      confirmLabel: 'Remove branch',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyBranchId() !== null) return;
     const branch = this.branchById().get(pb.branchId);
     if (!branch) return;
@@ -286,7 +295,14 @@ export class SupplierDetailComponent {
     });
   }
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this supplier?',
+      message: 'They will no longer appear in pickers or on new purchase documents. You can restore them later.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.archiving()) return;
     this.archiving.set(true);
     this.supplierService.archive(this.uid()).subscribe({

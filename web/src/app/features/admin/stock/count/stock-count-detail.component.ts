@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { StockCountDto, StockCountLineDto } from './stock-count.model';
 import { StockCountService } from './stock-count.service';
@@ -70,6 +71,7 @@ export function lineIsExactly(line: StockCountLineDto, query: string): boolean {
 export class StockCountDetailComponent {
   private readonly countService = inject(StockCountService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly unitOptions = inject(StockUnitOptionsService);
   private readonly products = inject(ProductService);
   protected readonly session = inject(SessionStore);
@@ -417,7 +419,14 @@ export class StockCountDetailComponent {
 
   // ── Cancel ────────────────────────────────────────────────────────────────────
 
-  cancelCount(): void {
+  async cancelCount(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Cancel this stock count?',
+      message: 'The count is cancelled and no stock adjustments will be posted from it.',
+      confirmLabel: 'Cancel count',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.cancelError.set(null);
     this.cancelling.set(true);
     this.countService.cancel(this.uid()).subscribe({

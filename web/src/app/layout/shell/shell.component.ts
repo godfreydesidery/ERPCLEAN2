@@ -9,6 +9,7 @@ import { SessionStore } from '../../core/auth/session.store';
 import { LoadingService } from '../../core/feedback/loading.service';
 import { ToastContainerComponent } from '../../core/feedback/toast-container.component';
 import { AlertHostComponent } from '../../core/feedback/alert-host.component';
+import { ConfirmHostComponent } from '../../core/feedback/confirm-host.component';
 import { UserBranch } from '../../features/admin/models/user-branch.model';
 import { OrganisationService } from '../../features/admin/organisation/organisation.service';
 import { NavSearchComponent, NavDestination } from './nav-search.component';
@@ -64,6 +65,7 @@ interface NavGroup {
     RouterOutlet,
     ToastContainerComponent,
     AlertHostComponent,
+    ConfirmHostComponent,
     NavSearchComponent,
   ],
   templateUrl: './shell.component.html',

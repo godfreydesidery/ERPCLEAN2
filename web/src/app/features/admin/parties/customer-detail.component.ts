@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Branch } from '../models/branch.model';
 import { Company } from '../models/company.model';
@@ -43,6 +44,7 @@ export class CustomerDetailComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly branchService = inject(BranchService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly arService = inject(ArService);
   protected readonly session = inject(SessionStore);
 
@@ -279,7 +281,14 @@ export class CustomerDetailComponent {
     });
   }
 
-  removeBranch(pb: PartyBranch): void {
+  async removeBranch(pb: PartyBranch): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove branch ${this.branchById().get(pb.branchId)?.name ?? 'this branch'}?`,
+      message: 'It will no longer be available at this branch. You can add it back later.',
+      confirmLabel: 'Remove branch',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyBranchId() !== null) return;
     // Find the branch by id to get its uid for the DELETE endpoint
     const branch = this.branchById().get(pb.branchId);
@@ -355,7 +364,14 @@ export class CustomerDetailComponent {
     });
   }
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this customer?',
+      message: 'They will no longer appear in pickers or on new sales documents. You can restore them later.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.archiving()) return;
     this.archiving.set(true);
     this.customerService.archive(this.uid()).subscribe({

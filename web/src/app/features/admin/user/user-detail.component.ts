@@ -17,6 +17,7 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { RoleService } from '../role/role.service';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -49,6 +50,7 @@ export class UserDetailComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly roleService = inject(RoleService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly session = inject(SessionStore);
 
   /** True when the session has USER.COMPANY.MANAGE — gates Assign/Remove controls in the Companies panel. */
@@ -190,7 +192,14 @@ export class UserDetailComponent {
     });
   }
 
-  removePin(): void {
+  async removePin(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove the POS PIN for ${this.user()?.username ?? 'this user'}?`,
+      message: 'They will not be able to sign in to the POS with a PIN until a new one is set.',
+      confirmLabel: 'Remove PIN',
+      tone: 'danger',
+    });
+    if (!ok) return;
     const u = this.user();
     if (!u || this.pinSaving()) {
       return;
@@ -299,7 +308,14 @@ export class UserDetailComponent {
     });
   }
 
-  remove(assignment: UserBranch): void {
+  async remove(assignment: UserBranch): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove branch ${assignment.branchName} from this user?`,
+      message: 'They will no longer be able to work in this branch.',
+      confirmLabel: 'Remove branch',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) {
       return;
     }
@@ -386,7 +402,14 @@ export class UserDetailComponent {
       });
   }
 
-  revokeGrant(grant: UserRole): void {
+  async revokeGrant(grant: UserRole): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Revoke role ${grant.roleCode}?`,
+      message: 'The user loses the permissions this role gives them.',
+      confirmLabel: 'Revoke role',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.roleRowBusyUid() !== null) {
       return;
     }
@@ -441,7 +464,14 @@ export class UserDetailComponent {
     });
   }
 
-  removeCompany(membership: UserCompany): void {
+  async removeCompany(membership: UserCompany): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove company ${membership.companyName} from this user?`,
+      message: 'They will no longer be able to work in this company.',
+      confirmLabel: 'Remove company',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.companyRowBusyUid() !== null) {
       return;
     }

@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, map, merge, skip, Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -33,6 +34,7 @@ interface LoadTrigger { q: string; page: number }
 })
 export class ChartOfAccountsListComponent {
   private readonly glService = inject(GlService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
@@ -207,7 +209,14 @@ export class ChartOfAccountsListComponent {
     });
   }
 
-  deactivate(account: AccountDto): void {
+  async deactivate(account: AccountDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate account ${account.name}?`,
+      message: 'It can no longer be used in new postings. Existing postings are kept and you can reactivate it later.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(account.uid);
     this.glService.updateAccount(account.uid, { name: account.name, active: false }).subscribe({

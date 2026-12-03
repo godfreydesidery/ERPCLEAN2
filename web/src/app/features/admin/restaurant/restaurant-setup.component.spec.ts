@@ -20,6 +20,7 @@ import { ProductService } from '../products/product.service';
 import { RestaurantService } from './restaurant.service';
 import { RestaurantSetupComponent } from './restaurant-setup.component';
 
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 const kitchen = {
   id: '1', uid: 'S1', branchId: '2', name: 'Kitchen', printerHost: '192.168.1.50', printerPort: 9100,
   defaultStation: true, status: 'ACTIVE' as const,
@@ -232,7 +233,7 @@ describe('RestaurantSetupComponent', () => {
     expect(c.canSaveItem(tacos)).toBe(false);
   });
 
-  it('moves several items after confirmation, and nothing without it', () => {
+  it('moves several items after confirmation, and nothing without it', async () => {
     makeBed();
     const fixture = TestBed.createComponent(RestaurantSetupComponent);
     fixture.detectChanges();
@@ -241,19 +242,19 @@ describe('RestaurantSetupComponent', () => {
     c.toggleItem('P2', true);
     c.bulkDept.set('Drinks');
 
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
-    c.applyBulk();
-    expect(confirm.mock.calls[0][0]).toContain('same in every branch');
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValueOnce(false);
+    await c.applyBulk();
+    expect(confirm.mock.calls[0][0].message).toContain('same in every branch');
     expect(products().setCategory).not.toHaveBeenCalled();
 
-    confirm.mockReturnValueOnce(true);
-    c.applyBulk();
+    confirm.mockResolvedValueOnce(true);
+    await c.applyBulk();
     expect(products().setCategory.mock.calls).toEqual([['P1', 'Drinks'], ['P2', 'Drinks']]);
     expect(c.selected().size).toBe(0);
     confirm.mockRestore();
   });
 
-  it('a bulk move into a new department needs a station first', () => {
+  it('a bulk move into a new department needs a station first', async () => {
     const restaurant = makeBed();
     const fixture = TestBed.createComponent(RestaurantSetupComponent);
     fixture.detectChanges();
@@ -263,9 +264,9 @@ describe('RestaurantSetupComponent', () => {
     expect(c.canApplyBulk()).toBe(false);
     c.bulkStation.set('S1');
     expect(c.canApplyBulk()).toBe(true);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-    c.applyBulk();
-    expect(confirm.mock.calls[0][0]).toContain('print at Kitchen');
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+    await c.applyBulk();
+    expect(confirm.mock.calls[0][0].message).toContain('print at Kitchen');
     expect(restaurant.setCategoryRoute).toHaveBeenCalledWith('Grill', 'S1', 'BR1');
     expect(products().setCategory).toHaveBeenCalledTimes(3);
     confirm.mockRestore();

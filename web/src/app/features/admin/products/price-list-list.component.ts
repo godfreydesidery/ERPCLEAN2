@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import {
@@ -42,6 +43,7 @@ export class PriceListListComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ────────────────────────────────────────────────────────
@@ -282,7 +284,14 @@ export class PriceListListComponent {
 
   // ── Archive / Restore ──────────────────────────────────────────────────────
 
-  archive(pl: PriceListDto): void {
+  async archive(pl: PriceListDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Archive price list ${pl.name}?`,
+      message: 'It can no longer be chosen on new documents or customers. You can restore it later.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(pl.uid);
     this.productService.archivePriceList(pl.uid).subscribe({

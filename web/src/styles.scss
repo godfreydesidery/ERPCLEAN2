@@ -832,6 +832,28 @@ td.text-end.mono,
 .erp-table .badge {
   white-space: nowrap;
 }
+/* Tablets and phones (owner, 2026-12-03: "some controls remain fixed, cannot be scrolled
+   horizontally, so hiding information"; a 390px audit found the pinned last column covering
+   22-134% of the screen on 89 tables, and 5 tables clipped with no way to scroll):
+   - the last column is NOT pinned — the whole row scrolls together, nothing is covered;
+   - a table without its own scroll wrapper becomes its own sideways scroller instead of being cut
+     off by its card or the page. */
+@media (max-width: 991.98px) {
+  .erp-table thead th:last-child,
+  .erp-table tbody td:last-child {
+    position: static;
+    box-shadow: none;
+  }
+  .shell-main table:not(.erp-table-wrap table):not(.table-responsive table) {
+    display: block;
+    max-width: 100%;
+    /* The table box fits the screen and its content scrolls inside it — so the phone rule that
+       gives list tables min-width: 560px must not apply to the box here. */
+    min-width: 0;
+    overflow-x: auto;
+  }
+}
+
 /* Tablets and phones: one line per cell, like the reference — dates such as "01-Dec-2026" no
    longer break at their hyphens. The table scrolls sideways inside its wrapper instead. Desktop
    keeps wrapping so wide tables still fit the page. */
