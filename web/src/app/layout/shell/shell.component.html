@@ -22,9 +22,10 @@
       <i class="bi" [class.bi-list]="!sidebarOpen()" [class.bi-x-lg]="sidebarOpen()" aria-hidden="true"></i>
     </button>
 
-    <a class="topbar-brand" routerLink="/admin/home" (click)="closeSidebar()">
-      <span class="brand-mark-sm">E</span>
-      <span class="brand-word d-none d-sm-inline">ERP</span>
+    <!-- Orbix logo, in a block as wide as the sidebar on desktop so the frame lines up. -->
+    <a class="topbar-brand" routerLink="/admin/home" (click)="closeSidebar()" aria-label="Orbix ERP — home">
+      <span class="brand-mark-sm" aria-hidden="true">O</span>
+      <span class="brand-word d-none d-sm-inline" aria-hidden="true">ORBIX <span class="brand-word__erp">ERP</span></span>
     </a>
 
     <!-- Branch selector chip — always rendered once branches load; switchable only when >1 branch -->
@@ -43,7 +44,8 @@
             <i class="bi bi-building"></i>
           </span>
           <span class="branch-chip__body">
-            <span class="branch-chip__eyebrow">Branch</span>
+            <!-- The organisation you are working in, above the branch (pharmacy-style tenant card). -->
+            <span class="branch-chip__eyebrow">{{ currentOrgName() ?? 'Branch' }}</span>
             <span class="branch-chip__name">
               {{ activeBranch()?.branchName ?? 'Select…' }}
               @if (activeBranch()?.branchCode) {
@@ -99,9 +101,12 @@
     <!-- Command palette / menu search — central topbar slot; hidden below md breakpoint. -->
     <app-nav-search [destinations]="searchDestinations()" />
 
+    <!-- Connection status: silent while connected; a clear red pill only when the server cannot be
+         reached. The live region is always present so the change is announced. -->
     <span class="api-status" [attr.data-state]="state()" aria-live="polite">
-      <span class="api-dot" aria-hidden="true"></span>
-      API: {{ state() === 'ok' ? health()?.status : state() }}
+      @if (state() === 'error') {
+        <span class="api-dot" aria-hidden="true"></span>Connection lost
+      }
     </span>
 
     @if (session.user(); as user) {
@@ -110,7 +115,10 @@
                 (click)="$event.stopPropagation(); userMenuOpen.set(!userMenuOpen())"
                 [attr.aria-expanded]="userMenuOpen()" aria-label="Account menu">
           <span class="user-avatar">{{ initials() }}</span>
-          <span class="user-name d-none d-sm-inline">{{ user.displayName }}</span>
+          <span class="user-id d-none d-sm-flex">
+            <span class="user-name">{{ user.displayName }}</span>
+            <span class="user-sub">&#64;{{ user.username }}</span>
+          </span>
           <i class="bi bi-chevron-down ms-1 small text-muted d-none d-sm-inline" aria-hidden="true"></i>
         </button>
         @if (userMenuOpen()) {
@@ -135,11 +143,6 @@
         }
       </div>
 
-      <!-- Always-visible direct sign-out fallback. -->
-      <button type="button" class="btn btn-link logout-btn d-none d-md-inline-flex"
-              (click)="logout()" title="Sign out" aria-label="Sign out">
-        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-      </button>
     }
   </header>
 

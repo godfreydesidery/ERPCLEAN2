@@ -795,3 +795,75 @@
   color: var(--erp-danger-fg);
   border-color: var(--erp-danger);
 }
+
+/* ------- Header bar refresh (owner, 2026-12-03) ------- */
+
+/* Orbix wordmark beside the "O" mark, as on the sign-in page. */
+.brand-word {
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--erp-text);
+}
+
+.brand-word__erp {
+  font-weight: 400;
+  color: var(--erp-text-3);
+}
+
+/* Desktop: the logo sits in a block exactly as wide as the sidebar, with the same divider, so the
+   topbar and sidebar read as one frame. */
+@media (min-width: 992px) {
+  .topbar-brand {
+    align-self: stretch;
+    width: var(--sb-width);
+    flex: none;
+    margin-left: -1rem;
+    margin-right: 0.75rem;
+    padding-left: 1.375rem;
+    border-right: 1px solid var(--erp-border);
+  }
+}
+
+/* Organisation name above the branch: a little stronger than a plain caption. */
+.branch-chip__eyebrow {
+  font-weight: 600;
+  color: var(--erp-text-2);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Connection status: nothing while connected; a red pill when the server cannot be reached. */
+.api-status:empty {
+  margin-right: 0;
+}
+
+.api-status[data-state='error'] {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--erp-danger-bg);
+  color: var(--erp-danger-fg);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+/* User block: name over a muted second line (role or @username). */
+.user-id {
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.user-id .user-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--erp-text);
+}
+
+.user-sub {
+  font-size: 0.75rem;
+  color: var(--erp-text-3);
+}

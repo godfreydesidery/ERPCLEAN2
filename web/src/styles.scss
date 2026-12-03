@@ -647,7 +647,9 @@ body { line-height: 1.45; }
 .form-select:not(.form-select-sm):not(.form-select-lg) { min-height: 38px; }
 .form-label,
 .col-form-label,
-.erp-field > label {
+.erp-field > label,
+.erp-field > .erp-field__label,
+.erp-field > .erp-field__label-text {
   font-size: 0.78rem;
   font-weight: var(--erp-fw-ui);
   color: var(--erp-text-2);
@@ -787,11 +789,59 @@ td.text-end.mono,
 .row.align-items-end > * > .form-check .form-check-input {
   margin-top: 0;
 }
+/* A helper line under ONE field in a bottom-aligned row (".row.align-items-end") used to count
+   towards that column's height, so its input sat ~20px above its neighbours (UI audit 2026-12-03:
+   Item Inquiry, New Product, Open POs, Stock Value…). The hint now hangs below the field, out of
+   the column's height, and the row reserves room for it (one or two lines). */
+.row.align-items-end > [class*='col']:has(> .form-text) {
+  position: relative;
+}
+.row.align-items-end > [class*='col'] > .form-text {
+  position: absolute;
+  top: 100%;
+  left: calc(var(--bs-gutter-x) * 0.5);
+  right: calc(var(--bs-gutter-x) * 0.5);
+  margin-top: 0.3rem;
+  line-height: 1.3;
+}
+/* Room for the hanging hint: PADDING, because rows often carry an mb-* utility whose !important
+   margin would override a margin here (the hint then overlapped the next row's labels). Wrapped
+   field lines inside the row get the same room through the vertical gutter. */
+.row.align-items-end:has(> [class*='col'] > .form-text) {
+  --bs-gutter-y: 2.4rem;
+  padding-bottom: 1.7rem;
+}
+
 /* An icon-only button next to a field is square, like the field is tall. */
 .erp-toolbar .btn:not(.btn-sm):has(> .bi:only-child),
 .erp-toolbar .btn:not(.btn-sm):has(> .visually-hidden) {
   min-width: 38px;
   justify-content: center;
+}
+
+/* ---- Never wrap codes or button labels (tablet/phone check 2026-12-03) ----
+   On narrow screens "INV-5143" broke into "INV-" / "5143" and "Open" buttons stacked their icon
+   over the word. Codes and buttons stay on one line; a narrow table scrolls sideways instead
+   (.erp-table-wrap), which is how it is meant to behave on a phone. */
+.btn { --bs-btn-white-space: nowrap; }
+.erp-table .mono,
+.erp-table td.mono,
+.table .mono,
+.table td.font-monospace,
+.erp-table .status-tag,
+.erp-table .badge {
+  white-space: nowrap;
+}
+/* Tablets and phones: one line per cell, like the reference — dates such as "01-Dec-2026" no
+   longer break at their hyphens. The table scrolls sideways inside its wrapper instead. Desktop
+   keeps wrapping so wide tables still fit the page. */
+@media (max-width: 991.98px) {
+  .erp-table-wrap .erp-table th,
+  .erp-table-wrap .erp-table td,
+  .table-responsive .table th,
+  .table-responsive .table td {
+    white-space: nowrap;
+  }
 }
 
 /* ---- Scrollbars: slim and quiet, no arrow buttons (owner, 2026-12-02) ---- */
@@ -901,6 +951,15 @@ td.text-end.mono,
   border-top: 1px solid var(--erp-border);
   border-radius: 0 0 14px 14px;
 }
+/* With the app frame up, the document itself never scrolls — the content area does (.shell-main).
+   Locking it means nothing (a wide element, a scrollIntoView) can ever slide the whole page
+   sideways under the topbar and sidebar (owner screenshot 2026-12-03). The sign-in page has no
+   .shell-layout and still scrolls normally on short screens. */
+html:has(.shell-layout),
+html:has(.shell-layout) body {
+  overflow: hidden;
+}
+
 /* While a dialog is open the page behind does not scroll. */
 body.app-modal-open .shell-main { overflow: hidden; }
 

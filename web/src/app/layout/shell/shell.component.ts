@@ -80,6 +80,8 @@ export class ShellComponent {
   private readonly mainScroll = viewChild<ElementRef<HTMLElement>>('mainScroll');
   /** The organisation this session is in (home, or the tenant entered). */
   readonly currentOrgAlias = signal<string | null>(null);
+  /** The organisation being worked in (entered tenant for a platform operator), shown in the header. */
+  readonly currentOrgName = signal<string | null>(null);
   /**
    * At home in the PLATFORM organisation (owner, 2026-11-07): it holds no business data, so the
    * sidebar shows platform administration only. Inside an entered tenant everything is back.
@@ -725,6 +727,7 @@ export class ShellComponent {
       this.organisations.current().subscribe({
         next: (o) => {
           this.currentOrgAlias.set(o.alias ?? null);
+          this.currentOrgName.set(o.name ?? null);
           this.brand.apply(o.brandColor ?? null);
         },
         error: () => this.currentOrgAlias.set(null),
