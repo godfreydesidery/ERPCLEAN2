@@ -8,8 +8,13 @@
   --sb-bg: var(--erp-sidebar, #fff);
   --sb-bg-hover: var(--erp-hover, #f3f6fb);
   --sb-bg-active: var(--erp-primary-soft, #eff4ff);
-  --sb-fg: var(--erp-text, #0f172a);
-  --sb-fg-strong: var(--erp-text, #0f172a);
+  /* Menu text in NAVY and the open section on BABY BLUE (owner, 2026-12-03: "hizi sub menu weka
+     navy color then background iwe baby blue"). Fixed colours, the same for every client. */
+  --sb-navy: #0b2a5b;
+  --sb-baby-blue: #dcecfc;
+  --sb-baby-blue-hover: #cbe2fa;
+  --sb-fg: var(--sb-navy);
+  --sb-fg-strong: var(--sb-navy);
   --sb-fg-muted: var(--erp-text-3, #5b6b80);
   --sb-accent: var(--erp-primary, #2563eb);
   --content-bg: var(--erp-canvas, #f4f6fb);
@@ -525,7 +530,7 @@
 
 .nav-item-icon {
   font-size: 1.05rem;
-  color: var(--erp-text-2, #334155);
+  color: var(--sb-navy);
 }
 
 .nav-item:hover {
@@ -603,13 +608,12 @@
 }
 
 .nav-group.is-open {
-  background: var(--erp-surface-2);
-  background: color-mix(in srgb, var(--erp-primary) 6%, #fff);
+  background: var(--sb-baby-blue);
 }
 
 /* Inside the tinted block, hover and the active pill must still stand out from the tint. */
 .nav-group.is-open .nav-item:hover {
-  background: color-mix(in srgb, var(--erp-primary) 10%, #fff);
+  background: var(--sb-baby-blue-hover);
 }
 
 .nav-group.is-open .nav-sub .nav-item.active {
@@ -646,9 +650,12 @@
 
 /* Sub-items: indented under the group text, lighter, no icon — like the reference. */
 .nav-sub .nav-item {
+  position: relative;
   padding-left: 2.6rem;
-  font-weight: 450;
-  color: var(--erp-text-2);
+  /* Semibold dark ink (owner, 2026-12-03: "hizo za ndani ziwe bold" — the inner items bold).
+     Segoe UI has no medium weight: 500 would render as regular, so semibold it is. */
+  font-weight: 600;
+  color: var(--sb-navy);
 }
 
 .nav-sub .nav-item-icon {
@@ -658,6 +665,19 @@
 .nav-sub .nav-item.active {
   font-weight: 700;
   color: var(--sb-fg-strong);
+}
+
+/* Siblings are semibold too, so the current page also gets a slim dark-ink bar (ink, not colour). */
+.nav-sub .nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 1.6rem;
+  top: 50%;
+  width: 3px;
+  height: 1.05rem;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--sb-fg-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {
