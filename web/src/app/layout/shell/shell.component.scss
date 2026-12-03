@@ -534,13 +534,15 @@
 }
 
 .nav-item.active {
-  background: var(--sb-bg-active);
-  color: var(--sb-accent);
-  font-weight: 600;
+  /* The current page is marked by WEIGHT, not colour (owner, 2026-12-03: a coloured selected item
+     "does not give good looks"). Same ink as its neighbours, bold; no pill. */
+  background: transparent;
+  color: var(--sb-fg-strong);
+  font-weight: 700;
 }
 
 .nav-item.active .nav-item-icon {
-  color: var(--sb-accent);
+  color: var(--sb-fg-strong);
 }
 
 /* ---- Collapsible groups (Pharmacy Core reference) ---- */
@@ -568,7 +570,11 @@
 /* The group holding the current page reads as "you are in here" even while collapsed. */
 .nav-group-toggle.has-active,
 .nav-group-toggle.has-active .nav-item-icon {
-  color: var(--sb-accent);
+  color: var(--sb-fg-strong);
+}
+
+.nav-group-toggle.has-active {
+  font-weight: 650;
 }
 
 .nav-group-chev {
@@ -607,8 +613,7 @@
 }
 
 .nav-group.is-open .nav-sub .nav-item.active {
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  background: transparent;
 }
 
 /* Slide open/closed: animate the grid row from 0fr to 1fr (works for any number of items). */
@@ -651,8 +656,8 @@
 }
 
 .nav-sub .nav-item.active {
-  font-weight: 600;
-  color: var(--sb-accent);
+  font-weight: 700;
+  color: var(--sb-fg-strong);
 }
 
 @media (prefers-reduced-motion: reduce) {
