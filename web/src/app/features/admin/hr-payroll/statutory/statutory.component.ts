@@ -17,6 +17,7 @@ import {
   StatutoryRateType,
 } from '../models/hr-payroll.model';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 interface BandRow {
   bandNo: number;
   lowerBound: string;
@@ -33,7 +34,7 @@ interface BandRow {
  */
 @Component({
   selector: 'app-statutory',
-  imports: [FormsModule, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, DecimalPipe],
   templateUrl: './statutory.component.html',
   styleUrl: './statutory.component.scss',
 })

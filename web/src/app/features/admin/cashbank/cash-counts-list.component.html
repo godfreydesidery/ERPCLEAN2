@@ -115,7 +115,7 @@
                               [class.status-tag--warn]="row.status === 'OPEN'"
                               [class.status-tag--neutral]="row.status === 'COUNTED'"
                               [class.status-tag--ok]="row.status === 'RECONCILED'">
-                          {{ row.status }}
+                          {{ row.status | enumLabel }}
                         </span>
                       </td>
                       <td>

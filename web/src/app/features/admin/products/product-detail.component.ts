@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Branch } from '../models/branch.model';
 import { Company } from '../models/company.model';
@@ -36,6 +37,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { ProductService } from './product.service';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -46,7 +48,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-product-detail',
-  imports: [FormsModule, RouterLink, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent],
   templateUrl: './product-detail.component.html',
   styleUrl: './product-detail.component.scss',
 })
@@ -56,6 +58,7 @@ export class ProductDetailComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly branchService = inject(BranchService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   /** Route input bound via withComponentInputBinding. */
@@ -493,7 +496,14 @@ export class ProductDetailComponent {
     return 'Pack unit';
   }
 
-  removeBarcode(bc: ProductBarcodeDto): void {
+  async removeBarcode(bc: ProductBarcodeDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove barcode ${bc.barcode}?`,
+      message: 'Scanning this barcode will no longer find the product.',
+      confirmLabel: 'Remove barcode',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyBarcodeId() !== null) return;
     this.rowBusyBarcodeId.set(bc.uid);
     this.productService.removeBarcode(this.uid(), bc.uid).subscribe({
@@ -611,7 +621,14 @@ export class ProductDetailComponent {
     });
   }
 
-  removeBulkPack(bp: ProductBulkPackDto): void {
+  async removeBulkPack(bp: ProductBulkPackDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Remove this bulk pack?',
+      message: 'The pack definition is deleted, so stock can no longer be broken from this pack.',
+      confirmLabel: 'Remove bulk pack',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyBulkPackId() !== null) return;
     this.rowBusyBulkPackId.set(bp.uid);
     this.productService.removeBulkPack(this.uid(), bp.uid).subscribe({
@@ -681,7 +698,14 @@ export class ProductDetailComponent {
     });
   }
 
-  removePrice(pp: ProductPriceDto): void {
+  async removePrice(pp: ProductPriceDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Remove this price?',
+      message: 'The product will have no price on this price list for this unit until you add one again.',
+      confirmLabel: 'Remove price',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyPriceId() !== null) return;
     this.rowBusyPriceId.set(pp.id);
     this.productService.removePrice(this.uid(), pp.priceListUid, pp.unitUid ?? undefined).subscribe({
@@ -747,7 +771,14 @@ export class ProductDetailComponent {
     });
   }
 
-  removeComponent(comp: ProductComponentDto): void {
+  async removeComponent(comp: ProductComponentDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Remove this component?',
+      message: "It is taken out of this product's recipe / bill of materials.",
+      confirmLabel: 'Remove component',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyComponentId() !== null) return;
     this.rowBusyComponentId.set(comp.id);
     this.productService.removeComponent(this.uid(), comp.componentProductUid).subscribe({
@@ -894,7 +925,14 @@ export class ProductDetailComponent {
     });
   }
 
-  removeBranch(pb: ProductBranchDto): void {
+  async removeBranch(pb: ProductBranchDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove branch ${this.branchById().get(pb.branchId)?.name ?? 'this branch'}?`,
+      message: "This product's branch assignment is removed. You can add it back later.",
+      confirmLabel: 'Remove branch',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyBranchId() !== null) return;
     const branch = this.branchById().get(pb.branchId);
     if (!branch) {
@@ -1004,7 +1042,14 @@ export class ProductDetailComponent {
     });
   }
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this product?',
+      message: 'It will no longer appear in sales, purchases or the POS. You can restore it later.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.archiving()) return;
     this.archiving.set(true);
     this.productService.archive(this.uid()).subscribe({

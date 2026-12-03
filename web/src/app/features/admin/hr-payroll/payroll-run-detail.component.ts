@@ -4,6 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { formatMoney } from '../../../shared/money.util';
 import { downloadBlob } from '../reporting/reporting.utils';
@@ -11,6 +12,7 @@ import { HrPayrollService } from './hr-payroll.service';
 import { DisburseRequest, PayrollLineDto, PayrollRunDto, PayslipDto } from './models/hr-payroll.model';
 import { PayrollRunStatutoryReportDto, StatutoryExportFormat } from './models/payroll-statutory.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Payroll run detail screen with full lifecycle actions:
  * calculate -> approve -> post -> disburse -> reverse
@@ -18,13 +20,14 @@ import { PayrollRunStatutoryReportDto, StatutoryExportFormat } from './models/pa
  */
 @Component({
   selector: 'app-payroll-run-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './payroll-run-detail.component.html',
   styleUrl: './payroll-run-detail.component.scss',
 })
 export class PayrollRunDetailComponent {
   private readonly hrService = inject(HrPayrollService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   readonly uid = input.required<string>();
@@ -244,7 +247,14 @@ export class PayrollRunDetailComponent {
     });
   }
 
-  approve(): void {
+  async approve(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Approve this payroll run?',
+      message: 'Approving locks the computed pay lines for posting. Flagged lines must be resolved first.',
+      confirmLabel: 'Approve run',
+      tone: 'primary',
+    });
+    if (!ok) return;
     if (this.approving()) return;
     this.approving.set(true);
     this.actionError.set(null);
@@ -262,7 +272,14 @@ export class PayrollRunDetailComponent {
     });
   }
 
-  post(): void {
+  async post(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Post this payroll run?',
+      message: 'It posts salaries and deductions to the general ledger and can no longer be edited.',
+      confirmLabel: 'Post run',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.posting()) return;
     this.posting.set(true);
     this.actionError.set(null);
@@ -316,7 +333,14 @@ export class PayrollRunDetailComponent {
     });
   }
 
-  reverse(): void {
+  async reverse(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Reverse this payroll run?',
+      message: 'It reverses this run’s postings in the general ledger. This cannot be undone.',
+      confirmLabel: 'Reverse run',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.reversing()) return;
     this.reversing.set(true);
     this.actionError.set(null);

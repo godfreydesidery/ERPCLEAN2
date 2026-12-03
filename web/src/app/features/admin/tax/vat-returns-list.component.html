@@ -123,7 +123,7 @@
                 <span class="status-tag"
                       [class.status-tag--warn]="ret.status === 'DRAFT'"
                       [class.status-tag--ok]="ret.status === 'FILED'">
-                  <span class="status-tag__dot" aria-hidden="true"></span>{{ ret.status }}
+                  <span class="status-tag__dot" aria-hidden="true"></span>{{ ret.status | enumLabel }}
                 </span>
               </td>
               <td class="num">{{ fmtMoney(ret.outputVat) }}</td>

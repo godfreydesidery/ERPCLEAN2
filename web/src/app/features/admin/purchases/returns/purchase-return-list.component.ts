@@ -14,13 +14,14 @@ import { OrganisationService } from '../../organisation/organisation.service';
 import { PurchaseReturnService } from './purchase-return.service';
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
 
 @Component({
   selector: 'app-purchase-return-list',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, PaginatorComponent],
   templateUrl: './purchase-return-list.component.html',
   styleUrl: './purchase-return-list.component.scss',
 })

@@ -12,6 +12,7 @@ import { DocumentsService } from '../documents/documents.service';
 import { SalesOrdersService } from './sales-orders.service';
 import { baseToUnit } from './line-units';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -23,7 +24,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-delivery-detail',
-  imports: [RouterLink, DatePipe, DecimalPipe],
+  imports: [EnumLabelPipe, RouterLink, DatePipe, DecimalPipe],
   templateUrl: './delivery-detail.component.html',
   styleUrl: './delivery-detail.component.scss',
 })

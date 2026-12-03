@@ -7,8 +7,11 @@ import { Organisation } from '../models/organisation.model';
 import { CompanyService } from './company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 /**
  * Lists companies for the deployment's organisation and creates new ones. The organisation is
  * resolved automatically by name via {@link OrganisationService} (single-org-per-deployment model) —
@@ -17,12 +20,13 @@ import { SessionStore } from '../../../core/auth/session.store';
  */
 @Component({
   selector: 'app-company-list',
-  imports: [FormsModule, RouterLink],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './company-list.component.html',
   styleUrl: './company-list.component.scss',
 })
 export class CompanyListComponent {
   private readonly companyService = inject(CompanyService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
   private readonly session = inject(SessionStore);
@@ -83,12 +87,16 @@ export class CompanyListComponent {
     this.editingUid.set(c.uid);
   }
 
-  provisionDefaults(c: Company): void {
+  async provisionDefaults(c: Company): Promise<void> {
     if (this.provisioningUid() !== null) return;
     // Confirm before a bulk re-provision — it re-seeds every per-company default set.
-    if (!window.confirm(`Restore the default setup (tax rates, accounts, units, …) for "${c.name}"?`)) {
-      return;
-    }
+    const ok = await this.confirmDialog.confirm({
+      title: `Restore the default setup for "${c.name}"?`,
+      message: 'This re-seeds the company defaults (tax rates, accounts, units, and so on).',
+      confirmLabel: 'Restore defaults',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.provisioningUid.set(c.uid);
     this.companyService.provisionDefaults(c.uid).subscribe({
       next: (updated) => {
@@ -194,6 +202,14 @@ export class CompanyListComponent {
     });
   }
 
+  /** The "Add company" dialog is open. */
+  readonly showCreateForm = signal(false);
+
+  toggleCreateForm(): void {
+    this.showCreateForm.update((v) => !v);
+    this.formError.set(null);
+  }
+
   create(): void {
     const org = this.organisation();
     if (!org || !this.code().trim() || !this.name().trim()) {
@@ -210,6 +226,7 @@ export class CompanyListComponent {
           this.code.set('');
           this.name.set('');
           this.saving.set(false);
+          this.showCreateForm.set(false);
           this.alerts.success('Company created', created.name);
         },
         error: (err) => {

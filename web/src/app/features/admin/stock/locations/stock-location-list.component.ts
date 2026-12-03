@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../../core/api/api-response.model';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { Company } from '../../models/company.model';
 import { Branch } from '../../models/branch.model';
@@ -23,7 +24,9 @@ import { UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.com
 import type { UidOption } from '../../../../shared/uid-picker/uid-picker.component';
 import { AgentService } from '../../parties/agent.service';
 import { AgentModel } from '../../models/party.model';
+import { ModalComponent } from '../../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -38,7 +41,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-stock-location-list',
-  imports: [FormsModule, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, PaginatorComponent, UidPickerComponent],
   templateUrl: './stock-location-list.component.html',
   styleUrl: './stock-location-list.component.scss',
 })
@@ -49,6 +52,7 @@ export class StockLocationListComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly agentService = inject(AgentService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Company / Branch context ──────────────────────────────────────────────
@@ -334,7 +338,14 @@ export class StockLocationListComponent {
 
   // ── Row actions ───────────────────────────────────────────────────────────
 
-  deactivate(row: StockLocationDto): void {
+  async deactivate(row: StockLocationDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate ${row.name}?`,
+      message: 'The location will no longer be offered for new stock movements.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.actionBusyUid.set(row.uid);
     this.locationService.deactivate(row.uid).subscribe({
       next: () => {

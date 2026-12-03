@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -11,7 +12,9 @@ import { BranchService } from '../branch/branch.service';
 import { Branch } from '../models/branch.model';
 import { CreatePosTillRequest, PosTillDto } from './models/pos.model';
 import { PosService } from './pos.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * POS Till management screen.
  * Lists tills for the selected company + branch.
@@ -20,7 +23,7 @@ import { PosService } from './pos.service';
  */
 @Component({
   selector: 'app-pos-till-list',
-  imports: [FormsModule, UidPickerComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, UidPickerComponent],
   templateUrl: './pos-till-list.component.html',
   styleUrl: './pos-till-list.component.scss',
 })
@@ -30,6 +33,7 @@ export class PosTillListComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly branchService = inject(BranchService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ────────────────────────────────────────────────────────
@@ -179,7 +183,14 @@ export class PosTillListComponent {
 
   // ── Deactivate ─────────────────────────────────────────────────────────────
 
-  deactivate(till: PosTillDto): void {
+  async deactivate(till: PosTillDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate till ${till.name}?`,
+      message: 'The till can no longer be used to open sessions or take sales.',
+      confirmLabel: 'Deactivate till',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(till.uid);
     this.posService.deleteTill(till.uid).subscribe({

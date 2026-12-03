@@ -15,7 +15,9 @@ import { ProjectsService } from './projects.service';
 import type { ProjectPage } from './projects.service';
 import { CreateProjectRequest, ProjectDto } from './models/projects.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -26,7 +28,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-project-list',
-  imports: [FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './project-list.component.html',
   styleUrl: './project-list.component.scss',
 })

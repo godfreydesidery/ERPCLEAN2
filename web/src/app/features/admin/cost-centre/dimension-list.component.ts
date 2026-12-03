@@ -10,6 +10,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { DimensionDto } from './models/cost-centre.model';
 import { CostCentreService } from './cost-centre.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Dimension-type list screen (seeded per company, not created by the UI).
  * Shows all dimension slots for the selected company.
@@ -18,7 +19,7 @@ import { CostCentreService } from './cost-centre.service';
  */
 @Component({
   selector: 'app-dimension-list',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './dimension-list.component.html',
   styleUrl: './dimension-list.component.scss',
 })

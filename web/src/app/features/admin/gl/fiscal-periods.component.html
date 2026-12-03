@@ -121,7 +121,7 @@
                 <span class="status-tag mt-1 d-inline-flex"
                       [class.status-tag--ok]="fy.status === 'OPEN'"
                       [class.status-tag--neutral]="fy.status !== 'OPEN'">
-                  {{ fy.status }}
+                  {{ fy.status | enumLabel }}
                 </span>
               </div>
             </div>
@@ -175,7 +175,7 @@
                       <span class="status-tag"
                             [class.status-tag--ok]="p.status === 'OPEN'"
                             [class.status-tag--neutral]="p.status !== 'OPEN'">
-                        {{ p.status }}
+                        {{ p.status | enumLabel }}
                       </span>
                     </td>
                     @if (canClose()) {

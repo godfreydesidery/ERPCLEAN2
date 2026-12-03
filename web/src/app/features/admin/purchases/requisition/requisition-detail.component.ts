@@ -4,15 +4,17 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { SupplierService } from '../../parties/supplier.service';
 import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
 import { ConvertRequisitionRequest, PurchaseRequisitionDto } from './purchase-requisition.model';
 import { PurchaseRequisitionService } from './purchase-requisition.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 @Component({
   selector: 'app-requisition-detail',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent],
   templateUrl: './requisition-detail.component.html',
   styleUrl: './requisition-detail.component.scss',
 })
@@ -22,6 +24,7 @@ export class RequisitionDetailComponent {
   private readonly reqService = inject(PurchaseRequisitionService);
   private readonly supplierService = inject(SupplierService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Entity state ───────────────────────────────────────────────────────────
@@ -124,7 +127,14 @@ export class RequisitionDetailComponent {
     });
   }
 
-  approve(): void {
+  async approve(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Approve this requisition?',
+      message: 'Once approved, it can be converted into purchase orders.',
+      confirmLabel: 'Approve',
+      tone: 'primary',
+    });
+    if (!ok) return;
     this.actionBusy.set(true);
     this.actionError.set(null);
     this.reqService.approve(this.uid()).subscribe({

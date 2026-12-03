@@ -28,6 +28,7 @@ import { StockService, StockMovementPage, LocationOnHandPage } from './stock.ser
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { StockUnitOption, StockUnitOptionsService, packBreakdown, toBaseQty, unitFactor } from './stock-units';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /** Display label for an on-hand row — always built from the denormalised fields. */
 function rowProductLabel(row: StockOnHandDto): string {
   return `${row.productCode} — ${row.productName}`;
@@ -46,7 +47,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-stock-list',
-  imports: [FormsModule, DatePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent],
   templateUrl: './stock-list.component.html',
   styleUrl: './stock-list.component.scss',
 })

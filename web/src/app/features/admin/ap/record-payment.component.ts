@@ -26,6 +26,7 @@ import { CashbankService } from '../cashbank/cashbank.service';
 import { CashBankAccountDto } from '../cashbank/models/cashbank.model';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Record Payment screen — AP.PAYMENT.RUN.
  *
@@ -40,7 +41,7 @@ import { todayLocal } from '../../../shared/date.util';
  */
 @Component({
   selector: 'app-record-payment',
-  imports: [FormsModule, RouterLink, DirectReceiptRatificationComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DirectReceiptRatificationComponent],
   templateUrl: './record-payment.component.html',
   styleUrl: './record-payment.component.scss',
 })

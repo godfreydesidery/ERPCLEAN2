@@ -14,13 +14,15 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { SupplierService } from './supplier.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
 
 @Component({
   selector: 'app-supplier-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './supplier-list.component.html',
   styleUrl: './supplier-list.component.scss',
 })

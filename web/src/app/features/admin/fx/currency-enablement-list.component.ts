@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -29,6 +30,7 @@ import { CompanyCurrencyDto, CurrencyDto } from './models/fx.model';
 })
 export class CurrencyEnablementListComponent {
   private readonly fxService = inject(FxService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
@@ -169,9 +171,16 @@ export class CurrencyEnablementListComponent {
       });
   }
 
-  disable(code: string): void {
+  async disable(code: string): Promise<void> {
     const company = this.selectedCompany();
     if (!company || !this.canManage()) return;
+    const ok = await this.confirmDialog.confirm({
+      title: `Disable ${code} for this company?`,
+      message: 'The currency will no longer be offered on new documents for this company.',
+      confirmLabel: 'Disable currency',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.actingCode.set(code);
     this.actionError.set(null);
 

@@ -230,7 +230,7 @@
                           <span class="status-tag"
                                 [class.status-tag--ok]="tier.status === 'ACTIVE'"
                                 [class.status-tag--neutral]="tier.status !== 'ACTIVE'">
-                            {{ tier.status }}
+                            {{ tier.status | enumLabel }}
                           </span>
                         </td>
                         @if (canManage()) {
@@ -423,7 +423,7 @@
                           <span class="status-tag"
                                 [class.status-tag--ok]="cp.status === 'ACTIVE'"
                                 [class.status-tag--neutral]="cp.status !== 'ACTIVE'">
-                            {{ cp.status }}
+                            {{ cp.status | enumLabel }}
                           </span>
                         </td>
                         @if (canManage()) {

@@ -10,6 +10,7 @@ import { NotificationDeliveryDto } from './models/notifications.model';
 import { NotificationsService, DeliveryLogPage } from './notifications.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -20,7 +21,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-notification-delivery-log',
-  imports: [FormsModule, SlicePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, SlicePipe, PaginatorComponent],
   templateUrl: './notification-delivery-log.component.html',
   styleUrl: './notification-delivery-log.component.scss',
 })

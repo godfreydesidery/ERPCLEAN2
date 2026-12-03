@@ -7,6 +7,7 @@ import { AlertService } from '../../../core/feedback/alert.service';
 import { ApPaymentDto } from './models/ap.model';
 import { ApService } from './ap.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * AP Payment detail view. Loaded by uid. Gated AP.VIEW.
  *
@@ -16,7 +17,7 @@ import { ApService } from './ap.service';
  */
 @Component({
   selector: 'app-ap-payment-detail',
-  imports: [RouterLink, FormsModule],
+  imports: [EnumLabelPipe, RouterLink, FormsModule],
   templateUrl: './ap-payment-detail.component.html',
   styleUrl: './ap-payment-detail.component.scss',
 })

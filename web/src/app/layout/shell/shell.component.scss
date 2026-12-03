@@ -1,24 +1,31 @@
-/* Shell styles — adopted from the Orbix Engine reference (fixed white topbar + dark sidebar). */
+/* Shell styles — fixed white topbar + light sidebar (premium refresh 2026-12; was a dark slate sidebar). */
 
 :host {
   --sb-width: 248px;
   --tb-height: 56px;
-  /* Sidebar surface — refined dark slate (template "charcoal" family), shared with the
-     login background via the global --erp-sidebar token so the chrome is consistent.
-     Change --erp-sidebar (in styles.scss) to retheme both at once. */
-  --sb-bg: var(--erp-sidebar, #1f2937);
-  --sb-bg-hover: rgba(255, 255, 255, 0.07);
-  --sb-bg-active: rgba(255, 255, 255, 0.12);
-  --sb-fg: rgba(255, 255, 255, 0.86);
-  --sb-fg-muted: rgba(255, 255, 255, 0.56);
+  /* Sidebar surface — white with a light edge, like the Pharmacy Core reference (owner,
+     2026-12-02). The active item is a soft brand-tinted pill with brand-coloured text. */
+  --sb-bg: var(--erp-sidebar, #fff);
+  --sb-bg-hover: var(--erp-hover, #f3f6fb);
+  --sb-bg-active: var(--erp-primary-soft, #eff4ff);
+  /* Menu text in NAVY and the open section on BABY BLUE (owner, 2026-12-03: "hizi sub menu weka
+     navy color then background iwe baby blue"). Fixed colours, the same for every client. */
+  --sb-navy: #0b2a5b;
+  --sb-baby-blue: #dcecfc;
+  --sb-baby-blue-hover: #cbe2fa;
+  --sb-fg: var(--sb-navy);
+  --sb-fg-strong: var(--sb-navy);
+  --sb-fg-muted: var(--erp-text-3, #5b6b80);
   --sb-accent: var(--erp-primary, #2563eb);
-  --content-bg: var(--erp-canvas, #f4f6f9);
+  --content-bg: var(--erp-canvas, #f4f6fb);
   display: block;
 }
 
 .shell-layout {
-  min-height: 100vh;
-  min-height: 100dvh;
+  /* The positioned box .shell-main is laid out in (below the topbar, beside the sidebar). */
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
   background: var(--content-bg);
 }
 
@@ -61,7 +68,7 @@
   right: 0;
   height: var(--tb-height);
   background: #fff;
-  border-bottom: 1px solid #e6e9ee;
+  border-bottom: 1px solid var(--erp-border);
   display: flex;
   align-items: center;
   padding: 0 1rem;
@@ -73,7 +80,7 @@
 .topbar-toggle {
   padding: 0.25rem 0.5rem;
   font-size: 1.25rem;
-  color: #1f2933;
+  color: var(--erp-text);
   text-decoration: none;
 }
 
@@ -87,29 +94,30 @@
   align-items: center;
   gap: 0.5rem;
   text-decoration: none;
-  color: var(--erp-primary, #2563eb);
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  font-size: 0.95rem;
+  color: var(--erp-text);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-size: 0.9rem;
+  margin-right: 0.5rem;
 }
 
 .topbar-brand:hover {
-  color: var(--erp-primary-active, #1e40af);
+  color: var(--erp-text);
 }
 
 .brand-mark-sm {
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--erp-primary, #2563eb), var(--erp-accent, var(--erp-primary-hover)));
+  background: var(--erp-primary, #2563eb);
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 1.1rem;
-  letter-spacing: -1px;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.3);
+  font-size: 1rem;
+  letter-spacing: -0.02em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(17, 19, 24, 0.16);
 }
 
 .topbar-spacer {
@@ -125,10 +133,10 @@
   display: inline-flex;
   align-items: center;
   gap: 0.625rem;
-  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+  padding: 0.25rem 0.7rem 0.25rem 0.25rem;
   background: var(--erp-card);
   border: 1px solid var(--erp-border);
-  border-radius: 999px;
+  border-radius: var(--erp-radius-sm);
   color: var(--erp-text);
   font-size: 0.85rem;
   line-height: 1;
@@ -141,14 +149,14 @@
 }
 
 .branch-chip.is-switchable:hover {
-  background: var(--erp-primary-soft);
+  background: var(--erp-hover);
   border-color: var(--erp-border-strong);
 }
 
 .branch-chip.is-open {
   border-color: var(--erp-primary);
   background: #fff;
-  box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.12);
+  box-shadow: var(--erp-ring);
 }
 
 .branch-chip:disabled {
@@ -166,15 +174,15 @@
 }
 
 .branch-chip__icon {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, var(--erp-primary), var(--erp-primary-hover));
-  color: #fff;
-  font-size: 0.9rem;
+  background: var(--erp-primary-soft);
+  color: var(--erp-primary-active);
+  font-size: 0.85rem;
   flex-shrink: 0;
 }
 
@@ -199,15 +207,13 @@
 }
 
 .branch-chip__eyebrow {
-  font-size: 0.62rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #6b7d96;
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--erp-text-3);
 }
 
 .branch-chip__name {
-  font-size: 0.92rem;
+  font-size: 0.875rem;
   font-weight: 600;
   max-width: 200px;
   overflow: hidden;
@@ -223,13 +229,13 @@
   margin-left: 0.4rem;
   font-family: ui-monospace, SFMono-Regular, monospace;
   font-size: 0.72rem;
-  font-weight: 600;
-  color: #6b7d96;
+  font-weight: 500;
+  color: var(--erp-text-3);
 }
 
 .branch-chip__chev {
-  font-size: 0.85rem;
-  color: #6b7d96;
+  font-size: 0.8rem;
+  color: var(--erp-text-3);
   transition: transform 0.15s ease;
 }
 
@@ -247,19 +253,18 @@
   overflow-y: auto;
   background: #fff;
   border: 1px solid var(--erp-border);
-  border-radius: 12px;
-  padding: 0.5rem 0;
+  border-radius: var(--erp-radius);
+  padding: 0.375rem;
   z-index: 1040;
+  box-shadow: var(--erp-shadow-md) !important;
 }
 
 .branch-menu__header {
-  padding: 0.25rem 1rem 0.5rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #6b7d96;
-  border-bottom: 1px solid #f3f4f6;
+  padding: 0.25rem 0.625rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--erp-text-3);
+  border-bottom: 1px solid var(--erp-border-soft);
   margin-bottom: 0.25rem;
 }
 
@@ -268,17 +273,18 @@
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  padding: 0.55rem 1rem;
+  padding: 0.5rem 0.625rem;
   background: transparent;
   border: none;
+  border-radius: 6px;
   text-align: left;
-  font-size: 0.9rem;
-  color: #1f2933;
+  font-size: 0.875rem;
+  color: var(--erp-text);
   cursor: pointer;
 }
 
 .branch-menu__item:hover {
-  background: #f4f6fa;
+  background: var(--erp-hover);
 }
 
 .branch-menu__item.is-active {
@@ -322,11 +328,13 @@
 
 /* ------- API status badge ------- */
 .api-status {
+  /* Pushes status + account to the topbar's right edge (they stopped short on wide screens). */
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
   font-size: 0.8rem;
-  color: #6b7d96;
+  color: var(--erp-text-3);
   margin-right: 0.5rem;
 }
 
@@ -364,19 +372,19 @@
   gap: 0.5rem;
   padding: 0.25rem 0.5rem;
   text-decoration: none;
-  color: #1f2933;
-  border-radius: 0.5rem;
+  color: var(--erp-text);
+  border-radius: var(--erp-radius-sm);
 }
 
 .topbar-user .user-button:hover {
-  background: #f0f3f7;
+  background: var(--erp-hover);
 }
 
 .user-avatar {
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--erp-primary);   /* solid brand-blue avatar, white initials — not light-blue */
+  background: var(--erp-primary);   /* filled initials avatar, like the reference */
   color: #fff;
   display: inline-flex;
   align-items: center;
@@ -386,8 +394,8 @@
 }
 
 .user-name {
-  font-size: 0.9rem;
-  font-weight: 500;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 
 .user-menu {
@@ -396,14 +404,15 @@
   right: 0;
   min-width: 240px;
   background: #fff;
-  border: 1px solid #e6e9ee;
-  border-radius: 10px;
-  padding: 0.5rem 0;
+  border: 1px solid var(--erp-border);
+  border-radius: var(--erp-radius);
+  padding: 0.375rem;
   z-index: 1040;
+  box-shadow: var(--erp-shadow-md) !important;
 }
 
 .user-menu__header {
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid var(--erp-border-soft);
   padding-bottom: 0.5rem !important;
 }
 
@@ -411,18 +420,19 @@
   width: 100%;
   display: flex;
   align-items: center;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 0.625rem;
   background: transparent;
   border: none;
+  border-radius: 6px;
   text-align: left;
-  font-size: 0.9rem;
-  color: #1f2933;
+  font-size: 0.875rem;
+  color: var(--erp-text);
   cursor: pointer;
   text-decoration: none;
 }
 
 .user-menu__item:hover {
-  background: #f4f6fa;
+  background: var(--erp-hover);
 }
 
 .user-menu__item--danger {
@@ -457,15 +467,39 @@
   color: var(--sb-fg);
   overflow-y: auto;
   z-index: 1029;
-  padding: 1rem 0 calc(env(safe-area-inset-bottom) + 1rem);
+  padding: 0.875rem 0 calc(env(safe-area-inset-bottom) + 1rem);
   transition: transform 0.22s ease;
-  box-shadow: 1px 0 0 rgba(0, 0, 0, 0.08);
+  border-right: 1px solid var(--erp-border);
+  /* Long menu: a slim scrollbar that only shows while the pointer is over the sidebar. */
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  overscroll-behavior: contain;
+}
+
+.sidebar:hover,
+.sidebar:focus-within {
+  scrollbar-color: var(--erp-scroll-thumb) transparent;
+}
+
+@media print {
+  /* Print the page content in normal flow, without the app chrome. */
+  .topbar,
+  .sidebar,
+  .sidebar-backdrop,
+  .global-progress {
+    display: none !important;
+  }
+
+  .shell-main {
+    position: static;
+    overflow: visible;
+  }
 }
 
 .sidebar-nav {
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 2px;
 }
 
 .nav-group {
@@ -474,48 +508,184 @@
 }
 
 .nav-group-label {
-  padding: 0.25rem 1.25rem;
-  font-size: 0.7rem;
+  padding: 0.25rem 1.375rem 0.2rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
   color: var(--sb-fg-muted);
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.6rem 1.25rem;
+  gap: 0.7rem;
+  margin: 1px 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--erp-radius-sm);
   color: var(--sb-fg);
   text-decoration: none;
-  font-size: 0.92rem;
-  border-left: 3px solid transparent;
-  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+  font-size: 0.875rem;
+  font-weight: var(--erp-fw-ui, 550);
+  transition: background 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
 }
 
 .nav-item-icon {
   font-size: 1.05rem;
-  /* OPAQUE white: a translucent fill lets the blue-grey slate bleed through solid
-     glyphs (building/people/truck/…) and read as light-blue. Full alpha kills that. */
-  opacity: 1;
-  color: #fff;
+  color: var(--sb-navy);
 }
 
 .nav-item:hover {
   background: var(--sb-bg-hover);
-  color: #fff;
+  color: var(--sb-fg-strong);
 }
 
 .nav-item.active {
-  background: var(--sb-bg-active);
-  border-left-color: var(--sb-accent);
-  color: #fff;
-  font-weight: 600;
+  /* The current page is marked by WEIGHT, not colour (owner, 2026-12-03: a coloured selected item
+     "does not give good looks"). Same ink as its neighbours, bold; no pill. */
+  background: transparent;
+  color: var(--sb-fg-strong);
+  font-weight: 700;
 }
 
 .nav-item.active .nav-item-icon {
+  color: var(--sb-fg-strong);
+}
+
+/* ---- Collapsible groups (Pharmacy Core reference) ---- */
+.nav-group-toggle {
+  width: calc(100% - 1.5rem);
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: var(--erp-fw-ui, 550);
+  cursor: pointer;
+}
+
+.nav-group-toggle__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.nav-group-toggle:focus-visible {
+  outline: none;
+  box-shadow: var(--erp-ring);
+}
+
+/* The group holding the current page reads as "you are in here" even while collapsed. */
+.nav-group-toggle.has-active,
+.nav-group-toggle.has-active .nav-item-icon {
+  color: var(--sb-fg-strong);
+}
+
+.nav-group-toggle.has-active {
+  font-weight: 650;
+}
+
+.nav-group-chev {
+  font-size: 0.75rem;
+  color: var(--sb-fg-muted);
+  transition: transform 0.15s ease;
+}
+
+.nav-group-chev.open {
+  transform: rotate(180deg);
+}
+
+/* The expanded group — its header and items — sits on one faint brand-tinted block (owner,
+   2026-12-02), so it is obvious which section is open. Derived from the brand colour, so each
+   client's colour carries through. The fade matches the slide. */
+.nav-group {
+  margin: 0 0.5rem;
+  border-radius: var(--erp-radius-sm);
+  transition: background-color 0.24s ease;
+}
+
+.nav-group > .nav-item,
+.nav-group .nav-sub__inner > .nav-item {
+  margin-left: 0.25rem;
+  margin-right: 0.25rem;
+}
+
+.nav-group.is-open {
+  background: var(--sb-baby-blue);
+}
+
+/* Inside the tinted block, hover and the active pill must still stand out from the tint. */
+.nav-group.is-open .nav-item:hover {
+  background: var(--sb-baby-blue-hover);
+}
+
+.nav-group.is-open .nav-sub .nav-item.active {
+  background: transparent;
+}
+
+/* Slide open/closed: animate the grid row from 0fr to 1fr (works for any number of items). */
+.nav-sub {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  overflow: hidden;
+  transition: grid-template-rows 0.24s ease, opacity 0.2s ease;
+}
+
+.nav-sub.open {
+  grid-template-rows: 1fr;
   opacity: 1;
+}
+
+.nav-sub__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Breathing room under an open group, on the items (padding on the collapsing box would show). */
+.nav-sub__inner > :first-child {
+  margin-top: 2px;
+}
+
+.nav-sub__inner > :last-child {
+  margin-bottom: 6px;
+}
+
+/* Sub-items: indented under the group text, lighter, no icon — like the reference. */
+.nav-sub .nav-item {
+  position: relative;
+  padding-left: 2.6rem;
+  /* Semibold dark ink (owner, 2026-12-03: "hizo za ndani ziwe bold" — the inner items bold).
+     Segoe UI has no medium weight: 500 would render as regular, so semibold it is. */
+  font-weight: 600;
+  color: var(--sb-navy);
+}
+
+.nav-sub .nav-item-icon {
+  display: none;
+}
+
+.nav-sub .nav-item.active {
+  font-weight: 700;
+  color: var(--sb-fg-strong);
+}
+
+/* Siblings are semibold too, so the current page also gets a slim dark-ink bar (ink, not colour). */
+.nav-sub .nav-item.active::before {
+  content: '';
+  position: absolute;
+  left: 1.6rem;
+  top: 50%;
+  width: 3px;
+  height: 1.05rem;
+  transform: translateY(-50%);
+  border-radius: 2px;
+  background: var(--sb-fg-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-group,
+  .nav-group-chev,
+  .nav-sub {
+    transition: none;
+  }
 }
 
 /* Not-yet-built areas: shown but inert. */
@@ -536,21 +706,35 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--sb-fg-muted);
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid var(--erp-border-strong);
   border-radius: 999px;
   padding: 0.1rem 0.4rem;
 }
 
 /* ------- Main content ------- */
+/* The content area is its own scroller, below the topbar and beside the sidebar (owner,
+   2026-12-02: the window scrollbar ran behind the topbar). Its scrollbar therefore starts under
+   the topbar, and sticky table headers (top: 0) stick to the content's top edge, not under the
+   topbar. The shell resets it to the top on every navigation. */
 .shell-main {
-  margin-top: var(--tb-height);
-  margin-left: var(--sb-width);
-  min-height: calc(100dvh - var(--tb-height));
+  /* ABSOLUTE, not fixed: position:fixed always creates a stacking context, which trapped pop-up
+     dialogs (z-index 1060) BELOW the topbar (1030) and sidebar (1029) — the dialog was cut off
+     under both. An absolutely positioned box without a z-index creates none, so a dialog inside
+     the content competes with the chrome at the root and sits on top. */
+  position: absolute;
+  top: var(--tb-height);
+  left: var(--sb-width);
+  right: 0;
+  bottom: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 .shell-main-inner {
-  padding: 1.5rem;
-  padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);
+  padding: 1.75rem 2rem;
+  padding-bottom: calc(env(safe-area-inset-bottom) + 1.75rem);
   max-width: 1400px;
   margin: 0 auto;
 }
@@ -566,7 +750,7 @@
   }
 
   .shell-main {
-    margin-left: 0;
+    left: 0;
   }
 
   .shell-main-inner {
@@ -580,7 +764,7 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(13, 42, 91, 0.45);
+  background: rgba(17, 19, 24, 0.35);
   z-index: 1028;
   animation: fadeIn 0.18s ease;
 }
@@ -630,4 +814,76 @@
   background: var(--erp-danger-bg);
   color: var(--erp-danger-fg);
   border-color: var(--erp-danger);
+}
+
+/* ------- Header bar refresh (owner, 2026-12-03) ------- */
+
+/* Orbix wordmark beside the "O" mark, as on the sign-in page. */
+.brand-word {
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--erp-text);
+}
+
+.brand-word__erp {
+  font-weight: 400;
+  color: var(--erp-text-3);
+}
+
+/* Desktop: the logo sits in a block exactly as wide as the sidebar, with the same divider, so the
+   topbar and sidebar read as one frame. */
+@media (min-width: 992px) {
+  .topbar-brand {
+    align-self: stretch;
+    width: var(--sb-width);
+    flex: none;
+    margin-left: -1rem;
+    margin-right: 0.75rem;
+    padding-left: 1.375rem;
+    border-right: 1px solid var(--erp-border);
+  }
+}
+
+/* Organisation name above the branch: a little stronger than a plain caption. */
+.branch-chip__eyebrow {
+  font-weight: 600;
+  color: var(--erp-text-2);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Connection status: nothing while connected; a red pill when the server cannot be reached. */
+.api-status:empty {
+  margin-right: 0;
+}
+
+.api-status[data-state='error'] {
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--erp-danger-bg);
+  color: var(--erp-danger-fg);
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+/* User block: name over a muted second line (role or @username). */
+.user-id {
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.user-id .user-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--erp-text);
+}
+
+.user-sub {
+  font-size: 0.75rem;
+  color: var(--erp-text-3);
 }

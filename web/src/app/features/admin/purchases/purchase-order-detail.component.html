@@ -30,7 +30,7 @@
                   [class.status-tag--info]="p.status === 'ORDERED' || p.status === 'PARTIALLY_RECEIVED'"
                   [class.status-tag--ok]="p.status === 'RECEIVED'"
                   [class.status-tag--neutral]="p.status === 'CLOSED' || p.status === 'VOID'">
-                  {{ p.status }}
+                  {{ p.status | enumLabel }}
                 </span>
                 @if (isDraft() && effectiveApprovalStatus() === 'PENDING') {
                   <span class="status-tag status-tag--warn" aria-live="polite">

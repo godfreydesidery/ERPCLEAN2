@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Branch } from '../models/branch.model';
 import { CompanyService } from '../company/company.service';
@@ -12,13 +13,14 @@ import { HrPayrollService } from './hr-payroll.service';
 import { HrDepartmentService } from './departments/hr-department.service';
 import { CreateEmployeeRequest, DepartmentDto, EmployeeDto, EmploymentStatus } from './models/hr-payroll.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Employee detail + edit screen.
  * Route: /admin/hr/employees/uid/:uid
  */
 @Component({
   selector: 'app-employee-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './employee-detail.component.html',
   styleUrl: './employee-detail.component.scss',
 })
@@ -29,6 +31,7 @@ export class EmployeeDetailComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   readonly uid = input.required<string>();
@@ -166,7 +169,14 @@ export class EmployeeDetailComponent {
     });
   }
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this employee?',
+      message: 'The employee is archived and will no longer be included in new payroll runs.',
+      confirmLabel: 'Archive employee',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.archiving()) return;
     this.archiving.set(true);
     this.saveError.set(null);

@@ -15,7 +15,7 @@
           <span class="status-tag ms-2"
                 [class.status-tag--ok]="v.status === 'ACTIVE'"
                 [class.status-tag--neutral]="v.status === 'INACTIVE' || v.status === 'ARCHIVED'">
-            {{ v.status }}
+            {{ v.status | enumLabel }}
           </span>
           @if (!v.active) {
             <span class="status-tag status-tag--neutral ms-1">Tagging inactive</span>
@@ -49,7 +49,7 @@
               <dd class="col-sm-9 mono">{{ v.code }}</dd>
               <dt class="col-sm-3 text-muted">Slot</dt>
               <dd class="col-sm-9">
-                <span class="status-tag status-tag--info">{{ v.slot }}</span>
+                <span class="status-tag status-tag--info">{{ v.slot | enumLabel }}</span>
               </dd>
               <dt class="col-sm-3 text-muted">Parent</dt>
               <dd class="col-sm-9">

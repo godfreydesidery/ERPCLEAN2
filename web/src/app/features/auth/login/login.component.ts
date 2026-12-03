@@ -2,6 +2,7 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
+import { BrandThemeService } from '../../../core/theme/brand-theme.service';
 
 /**
  * Login screen (theme adopted from the Orbix Engine reference). On success, routes to the admin
@@ -23,6 +24,11 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+
+  constructor() {
+    // Before sign-in no tenant is known; wear the brand this browser last saw (V118).
+    inject(BrandThemeService).applyRemembered();
+  }
 
   readonly username = signal('');
   readonly password = signal('');

@@ -367,7 +367,7 @@
                                   [class.status-tag--info]="bill.status === 'MATCHED'"
                                   [class.status-tag--ok]="bill.status === 'APPROVED'"
                                   [class.status-tag--warn]="bill.status === 'PARTIALLY_PAID'">
-                              {{ bill.status }}
+                              {{ bill.status | enumLabel }}
                             </span>
                             <!-- Direct-receipt ratification: renders nothing for ordinary bills. -->
                             <app-direct-receipt-ratification

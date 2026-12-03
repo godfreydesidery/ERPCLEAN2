@@ -11,6 +11,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { BranchService } from '../branch/branch.service';
 import { CompanyService } from '../company/company.service';
@@ -289,7 +290,7 @@ describe('WorkOrderDetailComponent — release action', () => {
     vi.runAllTimers();
     await fixture.whenStable();
 
-    fixture.componentInstance.release();
+    await fixture.componentInstance.release();
     vi.runAllTimers();
     await fixture.whenStable();
 
@@ -305,7 +306,7 @@ describe('WorkOrderDetailComponent — release action', () => {
     vi.runAllTimers();
     await fixture.whenStable();
 
-    fixture.componentInstance.release();
+    await fixture.componentInstance.release();
     vi.runAllTimers();
     await fixture.whenStable();
 
@@ -473,7 +474,7 @@ describe('WorkOrderDetailComponent — issueComponents action', () => {
 
     const comp = fixture.componentInstance;
     comp.issuePostingDate.set('');
-    comp.issueComponents();
+    await comp.issueComponents();
 
     expect(comp.issueError()).toBe('Posting date is required.');
   });
@@ -487,7 +488,7 @@ describe('WorkOrderDetailComponent — issueComponents action', () => {
 
     const comp = fixture.componentInstance;
     comp.issuePostingDate.set('2024-06-15');
-    comp.issueComponents();
+    await comp.issueComponents();
     vi.runAllTimers();
     await fixture.whenStable();
 
@@ -505,7 +506,7 @@ describe('WorkOrderDetailComponent — issueComponents action', () => {
 
     const comp = fixture.componentInstance;
     comp.issuePostingDate.set('2024-06-15');
-    comp.issueComponents();
+    await comp.issueComponents();
     vi.runAllTimers();
     await fixture.whenStable();
 
@@ -552,7 +553,7 @@ describe('WorkOrderDetailComponent — issueEnteredQuantities action', () => {
 
     const comp = fixture.componentInstance;
     comp.issuePostingDate.set('');
-    comp.issueEnteredQuantities();
+    await comp.issueEnteredQuantities();
 
     expect(comp.issueError()).toBe('Posting date is required.');
   });
@@ -571,7 +572,7 @@ describe('WorkOrderDetailComponent — issueEnteredQuantities action', () => {
     const comp = fixture.componentInstance;
     comp.issuePostingDate.set('2024-06-15');
     comp.onLineQtyChange('comp-1', '0');
-    comp.issueEnteredQuantities();
+    await comp.issueEnteredQuantities();
 
     expect(comp.issueError()).toMatch(/positive number/);
     expect(svc.issueComponents).not.toHaveBeenCalled();
@@ -591,7 +592,7 @@ describe('WorkOrderDetailComponent — issueEnteredQuantities action', () => {
     const comp = fixture.componentInstance;
     comp.issuePostingDate.set('2024-06-15');
     comp.onLineQtyChange('comp-1', '-3');
-    comp.issueEnteredQuantities();
+    await comp.issueEnteredQuantities();
 
     expect(comp.issueError()).toMatch(/positive number/);
     expect(svc.issueComponents).not.toHaveBeenCalled();
@@ -611,7 +612,7 @@ describe('WorkOrderDetailComponent — issueEnteredQuantities action', () => {
     const comp = fixture.componentInstance;
     comp.issuePostingDate.set('2024-06-15');
     comp.onLineQtyChange('comp-1', '');
-    comp.issueEnteredQuantities();
+    await comp.issueEnteredQuantities();
 
     expect(comp.issueError()).toBe('Enter at least one actual quantity to issue.');
     expect(svc.issueComponents).not.toHaveBeenCalled();
@@ -636,7 +637,7 @@ describe('WorkOrderDetailComponent — issueEnteredQuantities action', () => {
     // Supervisor overrides comp-1 to 8 (more than the 6 remaining) and leaves comp-2 blank.
     comp.onLineQtyChange('comp-1', '8');
     comp.onLineQtyChange('comp-2', '');
-    comp.issueEnteredQuantities();
+    await comp.issueEnteredQuantities();
     vi.runAllTimers();
     await fixture.whenStable();
 
@@ -666,11 +667,31 @@ describe('WorkOrderDetailComponent — issueEnteredQuantities action', () => {
     const comp = fixture.componentInstance;
     comp.issuePostingDate.set('2024-06-15');
     comp.onLineQtyChange('comp-1', '5');
-    comp.issueEnteredQuantities();
+    await comp.issueEnteredQuantities();
     vi.runAllTimers();
     await fixture.whenStable();
 
     expect(comp.issueError()).toBeTruthy();
     expect(comp.issuingLines()).toBe(false);
+  });
+});
+
+describe('WorkOrderDetailComponent — confirmation before cancelling', () => {
+  afterEach(() => { vi.clearAllTimers(); TestBed.resetTestingModule(); });
+
+  it('does not cancel the work order when the user answers "no" to the confirmation', async () => {
+    const svc = makeBed();
+    TestBed.overrideProvider(ConfirmService, {
+      useValue: { confirm: vi.fn(() => Promise.resolve(false)) },
+    });
+    const fixture = TestBed.createComponent(WorkOrderDetailComponent);
+    fixture.componentRef.setInput('uid', 'wo-1');
+    vi.runAllTimers();
+    await fixture.whenStable();
+
+    await fixture.componentInstance.cancelOrder();
+
+    expect(svc.cancel).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.cancelling()).toBe(false);
   });
 });

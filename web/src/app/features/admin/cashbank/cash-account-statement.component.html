@@ -164,7 +164,7 @@
                     <span class="status-tag"
                           [class.status-tag--ok]="txn.direction === 'IN'"
                           [class.status-tag--danger]="txn.direction === 'OUT'">
-                      {{ txn.direction }}
+                      {{ txn.direction | enumLabel }}
                     </span>
                   </td>
                   <td class="num mono">{{ fmtMoney(txn.amount) }}</td>

@@ -3,6 +3,7 @@ import { Component, computed, inject, input, OnInit, signal } from '@angular/cor
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
   AddVatAdjustmentRequest,
@@ -23,6 +24,7 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage } from '../reporting/ledger-export.util';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * VAT Return detail / face screen (FR-VAT-02/08 / US-VAT-02/03/04).
  *
@@ -44,7 +46,7 @@ import { todayLocal } from '../../../shared/date.util';
  */
 @Component({
   selector: 'app-vat-return-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './vat-return-detail.component.html',
   styleUrl: './vat-return-detail.component.scss',
 })
@@ -53,6 +55,8 @@ export class VatReturnDetailComponent implements OnInit {
   readonly uid = input.required<string>();
 
   private readonly taxService = inject(TaxService);
+
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly cashbankService = inject(CashbankService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
@@ -347,9 +351,16 @@ export class VatReturnDetailComponent implements OnInit {
     });
   }
 
-  removeAdj(uid: string): void {
+  async removeAdj(uid: string): Promise<void> {
     if (!this.isDraft() || !this.canAdjust()) return;
     if (this.removingUid() !== null) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Remove this adjustment?',
+      message: 'It is taken off the VAT return and the return totals are recalculated.',
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.removingUid.set(uid);
 
     this.taxService.removeAdjustment(this.uid(), uid).subscribe({

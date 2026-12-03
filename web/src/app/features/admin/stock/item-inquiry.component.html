@@ -28,7 +28,7 @@
             <label class="form-label" for="ii-search">Item</label>
             <div class="input-group">
               <span class="input-group-text" aria-hidden="true"><i class="bi bi-upc-scan"></i></span>
-              <input id="ii-search" name="ii-search" type="search" class="form-control form-control-lg"
+              <input id="ii-search" name="ii-search" type="search" class="form-control"
                      [ngModel]="searchQ()" (ngModelChange)="onSearchChange($event)"
                      placeholder="Item code, description or barcode"
                      autocomplete="off" autofocus

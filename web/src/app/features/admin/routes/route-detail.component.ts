@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Branch } from '../models/branch.model';
 import { Company } from '../models/company.model';
@@ -26,6 +27,7 @@ import {
 } from './models/route.model';
 import { RoutesService } from './routes.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -38,7 +40,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-route-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './route-detail.component.html',
   styleUrl: './route-detail.component.scss',
 })
@@ -50,6 +52,7 @@ export class RouteDetailComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   /** Route input bound via withComponentInputBinding. */
@@ -213,7 +216,14 @@ export class RouteDetailComponent {
     });
   }
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this route?',
+      message: 'It will no longer be offered for new sales trips. You can restore it later.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.archiving()) return;
     this.archiving.set(true);
     this.routesService.archive(this.uid()).subscribe({
@@ -295,7 +305,14 @@ export class RouteDetailComponent {
     });
   }
 
-  removeCustomer(rc: RouteCustomerDto): void {
+  async removeCustomer(rc: RouteCustomerDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove customer ${rc.customerName} from this route?`,
+      message: 'The customer stays on file but is no longer visited on this route.',
+      confirmLabel: 'Remove customer',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyCustomerUid() !== null) return;
     this.rowBusyCustomerUid.set(rc.customerUid);
     this.routesService.removeCustomer(this.uid(), rc.customerUid).subscribe({
@@ -360,7 +377,14 @@ export class RouteDetailComponent {
     });
   }
 
-  removeAgent(ra: RouteAgentDto): void {
+  async removeAgent(ra: RouteAgentDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove agent ${ra.agentName} from this route?`,
+      message: 'The agent stays on file but is no longer assigned to this route.',
+      confirmLabel: 'Remove agent',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyAgentUid() !== null) return;
     this.rowBusyAgentUid.set(ra.agentUid);
     this.routesService.removeAgent(this.uid(), ra.agentUid).subscribe({
@@ -443,7 +467,14 @@ export class RouteDetailComponent {
     });
   }
 
-  removeBranch(rb: RouteBranchDto): void {
+  async removeBranch(rb: RouteBranchDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove branch ${rb.branchName} from this route?`,
+      message: 'The route will no longer be available at this branch.',
+      confirmLabel: 'Remove branch',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyBranchUid() !== null) return;
     this.rowBusyBranchUid.set(rb.branchUid);
     this.routesService.removeBranch(this.uid(), rb.branchUid).subscribe({

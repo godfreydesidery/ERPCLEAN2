@@ -29,7 +29,7 @@
                   [class.status-tag--ok]="g.status === 'RECEIVED'"
                   [class.status-tag--neutral]="g.status === 'VOID'"
                   [class.status-tag--warn]="g.status !== 'RECEIVED' && g.status !== 'VOID'">
-                  {{ g.status }}
+                  {{ g.status | enumLabel }}
                 </span>
               </div>
             </div>

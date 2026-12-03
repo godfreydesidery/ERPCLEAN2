@@ -60,7 +60,7 @@
                     tabindex="0">
                   <strong class="mono">{{ p.orderNumber ?? 'DRAFT' }}</strong>
                   — {{ p.supplierName }}
-                  <span class="status-tag status-tag--info ms-1">{{ p.status }}</span>
+                  <span class="status-tag status-tag--info ms-1">{{ p.status | enumLabel }}</span>
                 </li>
               }
             </ul>

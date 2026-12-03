@@ -12,7 +12,7 @@
               [class.status-tag--info]="l.leadStatus === 'CONTACTED'"
               [class.status-tag--ok]="l.leadStatus === 'QUALIFIED' || l.leadStatus === 'CONVERTED'"
               [class.status-tag--danger]="l.leadStatus === 'DISQUALIFIED'">
-          {{ l.leadStatus }}
+          {{ l.leadStatus | enumLabel }}
         </span>
       </h1>
       <p class="subtitle">{{ l.leadNumber }} · {{ l.leadSource }}</p>

@@ -57,7 +57,7 @@
                       style="cursor:pointer">
                     <span class="fw-semibold">{{ b.billNumber }}</span>
                     — {{ b.supplierInvoiceNo }}
-                    <span class="status-tag status-tag--warn ms-1">{{ b.status }}</span>
+                    <span class="status-tag status-tag--warn ms-1">{{ b.status | enumLabel }}</span>
                     <span class="text-muted float-end mono">{{ b.currency }} {{ fmtMoney(b.outstandingAmount) }}</span>
                   </li>
                 }
@@ -236,7 +236,7 @@
                       <span class="status-tag"
                             [class.status-tag--info]="row.kind === 'SINGLE'"
                             [class.status-tag--ok]="row.kind !== 'SINGLE'">
-                        {{ row.kind }}
+                        {{ row.kind | enumLabel }}
                       </span>
                     </td>
                     <td>{{ row.tenderType }}</td>

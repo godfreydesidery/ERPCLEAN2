@@ -36,6 +36,11 @@ export class TenantService {
     return this.http.get<TenantEntry>(`${this.base}/uid/${uid}/entry`);
   }
 
+  /** Sets a tenant's brand colour (`#rrggbb`), or clears it back to the default with null (V118). */
+  setBrandColor(uid: string, brandColor: string | null): Observable<Organisation> {
+    return this.http.put<Organisation>(`${this.base}/uid/${uid}/brand-color`, { brandColor });
+  }
+
   resume(uid: string): Observable<Organisation> {
     return this.http.post<Organisation>(`${this.base}/uid/${uid}/resume`, {});
   }

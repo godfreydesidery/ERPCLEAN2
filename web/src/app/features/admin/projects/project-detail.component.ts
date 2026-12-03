@@ -4,6 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
   CreateProjectTaskRequest,
@@ -34,6 +35,7 @@ import { PRODUCT_PICKER_SEARCH_SIZE, ProductService } from '../products/product.
 import { ProductModel } from '../models/product.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const DEFAULT_TS_SIZE = 20;
@@ -52,7 +54,7 @@ const DEFAULT_TS_SIZE = 20;
  */
 @Component({
   selector: 'app-project-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -64,6 +66,7 @@ export class ProjectDetailComponent {
   private readonly userService = inject(UserService);
   private readonly productService = inject(ProductService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   /** Route input bound via withComponentInputBinding. */
@@ -332,7 +335,14 @@ export class ProjectDetailComponent {
     });
   }
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this project?',
+      message: 'The project is archived and can no longer be worked on.',
+      confirmLabel: 'Archive project',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.archiving()) return;
     this.archiving.set(true);
     this.projectsService.archive(this.uid()).subscribe({
@@ -411,7 +421,14 @@ export class ProjectDetailComponent {
     });
   }
 
-  deactivateTask(task: ProjectTaskDto): void {
+  async deactivateTask(task: ProjectTaskDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate task ${task.name}?`,
+      message: 'The task will no longer accept new timesheet entries.',
+      confirmLabel: 'Deactivate task',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.taskRowBusy() !== null) return;
     this.taskRowBusy.set(task.uid);
     this.projectsService.deactivateTask(task.uid).subscribe({

@@ -14,6 +14,7 @@ import { RfqDto, RfqStatus } from './models/rfq.model';
 import { RfqService } from './rfq.service';
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -24,7 +25,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-rfq-list',
-  imports: [FormsModule, RouterLink, DatePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, PaginatorComponent],
   templateUrl: './rfq-list.component.html',
   styleUrl: './rfq-list.component.scss',
 })

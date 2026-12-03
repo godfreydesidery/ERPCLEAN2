@@ -60,7 +60,7 @@
                 <span class="status-tag"
                       [class.status-tag--info]="p.kind === 'SINGLE'"
                       [class.status-tag--ok]="p.kind !== 'SINGLE'">
-                  {{ p.kind }}
+                  {{ p.kind | enumLabel }}
                 </span>
               </dd>
               <dt class="col-sm-3">Amount</dt>

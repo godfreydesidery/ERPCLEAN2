@@ -48,3 +48,15 @@
     transform: none;
   }
 }
+
+/* Card text (owner, 2026-12-03: the descriptions bold too). Description semibold dark grey; the
+   title steps up to bold so it still leads. */
+.home-card__title {
+  font-weight: 700;
+  color: #0b2a5b !important; /* navy, matching the menu (owner, 2026-12-03); beats .text-dark */
+}
+
+.home-card__desc {
+  font-weight: 600;
+  color: var(--erp-text-2);
+}

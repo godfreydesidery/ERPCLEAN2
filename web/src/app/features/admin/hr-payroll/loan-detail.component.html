@@ -18,7 +18,7 @@
             [class.status-tag--ok]="l.status === 'ACTIVE'"
             [class.status-tag--neutral]="l.status === 'SETTLED'"
             [class.status-tag--danger]="l.status === 'CANCELLED'">
-            <span class="status-tag__dot" aria-hidden="true"></span>{{ l.status }}
+            <span class="status-tag__dot" aria-hidden="true"></span>{{ l.status | enumLabel }}
           </span>
         }
       </div>

@@ -15,7 +15,9 @@ import {
   CreateAssetCategoryRequest,
   DepreciationMethod,
 } from './models/fixed-assets.model';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 interface LoadTrigger { page: number }
 
 /**
@@ -24,7 +26,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-asset-category-list',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink],
   templateUrl: './asset-category-list.component.html',
   styleUrl: './asset-category-list.component.scss',
 })

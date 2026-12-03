@@ -4,6 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { BranchService } from '../branch/branch.service';
 import { CompanyService } from '../company/company.service';
@@ -25,6 +26,7 @@ import {
 import { ManufacturingService } from './manufacturing.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -41,7 +43,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-work-order-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './work-order-detail.component.html',
   styleUrl: './work-order-detail.component.scss',
 })
@@ -51,6 +53,7 @@ export class WorkOrderDetailComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Picker options ────────────────────────────────────────────────────────
@@ -286,7 +289,14 @@ export class WorkOrderDetailComponent {
 
   // ── Release ───────────────────────────────────────────────────────────────
 
-  release(): void {
+  async release(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Release this work order?',
+      message: 'Releasing opens the order for component issue and production.',
+      confirmLabel: 'Release',
+      tone: 'primary',
+    });
+    if (!ok) return;
     this.releasing.set(true);
     this.releaseError.set(null);
     const bomUid = this.releaseBomUid().trim();
@@ -306,12 +316,19 @@ export class WorkOrderDetailComponent {
 
   // ── Issue components ───────────────────────────────────────────────────────
 
-  issueComponents(): void {
+  async issueComponents(): Promise<void> {
     const postingDate = this.issuePostingDate().trim();
     if (!postingDate) {
       this.issueError.set('Posting date is required.');
       return;
     }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Issue all components?',
+      message: 'It issues the full planned component quantities from stock to this work order and posts the stock movements.',
+      confirmLabel: 'Issue components',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.issuing.set(true);
     this.issueError.set(null);
     const request: IssueComponentsRequest = { full: true, postingDate };
@@ -334,7 +351,7 @@ export class WorkOrderDetailComponent {
    * than the planned recipe amount). Blank inputs are skipped; a non-positive or
    * non-numeric entry blocks the whole submission with a friendly inline error.
    */
-  issueEnteredQuantities(): void {
+  async issueEnteredQuantities(): Promise<void> {
     const postingDate = this.issuePostingDate().trim();
     if (!postingDate) {
       this.issueError.set('Posting date is required.');
@@ -361,6 +378,13 @@ export class WorkOrderDetailComponent {
       return;
     }
 
+    const ok = await this.confirmDialog.confirm({
+      title: 'Issue the entered quantities?',
+      message: 'It issues the quantities you entered from stock to this work order and posts the stock movements.',
+      confirmLabel: 'Issue quantities',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.issuingLines.set(true);
     this.issueError.set(null);
     const request: IssueComponentsRequest = { postingDate, lines };
@@ -380,7 +404,7 @@ export class WorkOrderDetailComponent {
 
   // ── Apply cost ─────────────────────────────────────────────────────────────
 
-  applyCost(): void {
+  async applyCost(): Promise<void> {
     const postingDate = this.costPostingDate().trim();
     if (!postingDate) {
       this.applyCostError.set('Posting date is required.');
@@ -392,6 +416,13 @@ export class WorkOrderDetailComponent {
       this.applyCostError.set('At least one of labour or overhead amount must be positive.');
       return;
     }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Apply this cost?',
+      message: 'The labour and overhead amounts are posted to the work order’s cost.',
+      confirmLabel: 'Apply cost',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.applyingCost.set(true);
     this.applyCostError.set(null);
     const request: ApplyCostRequest = {
@@ -415,7 +446,7 @@ export class WorkOrderDetailComponent {
 
   // ── Complete ──────────────────────────────────────────────────────────────
 
-  complete(): void {
+  async complete(): Promise<void> {
     const goodQty = this.completeGoodQty().trim();
     const postingDate = this.completePostingDate().trim();
     if (!goodQty || isNaN(Number(goodQty)) || Number(goodQty) <= 0) {
@@ -426,6 +457,13 @@ export class WorkOrderDetailComponent {
       this.completeError.set('Posting date is required.');
       return;
     }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Complete this work order?',
+      message: 'It receives the finished goods into stock and posts the production.',
+      confirmLabel: 'Complete order',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.completing.set(true);
     this.completeError.set(null);
     const request: CompleteWorkOrderRequest = {
@@ -449,12 +487,19 @@ export class WorkOrderDetailComponent {
 
   // ── Close ─────────────────────────────────────────────────────────────────
 
-  closeOrder(): void {
+  async closeOrder(): Promise<void> {
     const postingDate = this.closePostingDate().trim();
     if (!postingDate) {
       this.closeError.set('Posting date is required.');
       return;
     }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Close this work order?',
+      message: 'Closing finalises the order’s cost. No further issues or completions are possible.',
+      confirmLabel: 'Close order',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.closing.set(true);
     this.closeError.set(null);
     const request: CloseWorkOrderRequest = { postingDate };
@@ -473,7 +518,14 @@ export class WorkOrderDetailComponent {
 
   // ── Cancel ────────────────────────────────────────────────────────────────
 
-  cancelOrder(): void {
+  async cancelOrder(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Cancel this work order?',
+      message: 'The work order is cancelled and cannot be resumed.',
+      confirmLabel: 'Cancel order',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.cancelling.set(true);
     this.cancelError.set(null);
     const reason = this.cancelReason().trim() || undefined;
@@ -533,7 +585,14 @@ export class WorkOrderDetailComponent {
 
   // ── Remove operation ──────────────────────────────────────────────────────
 
-  removeOperation(op: WorkOrderOperationDto): void {
+  async removeOperation(op: WorkOrderOperationDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove operation ${op.seqNo}?`,
+      message: 'The operation is removed from this work order.',
+      confirmLabel: 'Remove operation',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.removingOpUid() !== null) return;
     this.removingOpUid.set(op.uid);
     this.mfgService.removeOperation(this.uid(), op.uid).subscribe({

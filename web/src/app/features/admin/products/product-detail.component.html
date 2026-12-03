@@ -37,9 +37,9 @@
                     [class.status-tag--ok]="p.status === 'ACTIVE'"
                     [class.status-tag--warn]="p.status === 'INACTIVE'"
                     [class.status-tag--neutral]="p.status === 'ARCHIVED'">
-                <span class="status-tag__dot" aria-hidden="true"></span>{{ p.status }}
+                <span class="status-tag__dot" aria-hidden="true"></span>{{ p.status | enumLabel }}
               </span>
-              <span class="status-tag status-tag--info">{{ p.type }}</span>
+              <span class="status-tag status-tag--info">{{ p.type | enumLabel }}</span>
             </div>
           </div>
           @if (canManage()) {

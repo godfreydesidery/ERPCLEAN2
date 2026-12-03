@@ -254,7 +254,7 @@
                           [class.status-tag--warn]="run.status === 'PREVIEWED'"
                           [class.status-tag--ok]="run.status === 'POSTED'"
                           [class.status-tag--neutral]="run.status === 'REVERSED'">
-                      <span class="status-tag__dot" aria-hidden="true"></span>{{ run.status }}
+                      <span class="status-tag__dot" aria-hidden="true"></span>{{ run.status | enumLabel }}
                     </span>
                   </td>
                   <td class="num" [class]="netAdjClass(run.netAdjustmentAmount)">

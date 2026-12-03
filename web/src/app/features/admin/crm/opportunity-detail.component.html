@@ -11,7 +11,7 @@
               [class.status-tag--warn]="o.opportunityStatus === 'OPEN'"
               [class.status-tag--ok]="o.opportunityStatus === 'WON'"
               [class.status-tag--danger]="o.opportunityStatus === 'LOST'">
-          {{ o.opportunityStatus }}
+          {{ o.opportunityStatus | enumLabel }}
         </span>
       </h1>
       <p class="subtitle">{{ o.opportunityNumber }} · Stage: {{ stageName(o.pipelineStageId) }} · {{ o.currency }} {{ +o.estimatedValueAmount | number:'1.2-2' }}</p>

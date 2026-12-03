@@ -39,7 +39,7 @@
                       [class.status-tag--warn]="v.status === 'DRAFT' || v.status === 'SUBMITTED'"
                       [class.status-tag--danger]="v.status === 'REJECTED'"
                       [class.status-tag--neutral]="v.status === 'SUPERSEDED'">
-                  {{ v.status }}
+                  {{ v.status | enumLabel }}
                 </span>
               </dd>
               <dt class="col-sm-3 text-muted">Lines</dt>

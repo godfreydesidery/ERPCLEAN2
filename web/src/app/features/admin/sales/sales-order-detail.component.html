@@ -31,7 +31,7 @@
                       [class.status-tag--warn]="o.status === 'DRAFT' || o.status === 'PARTIALLY_INVOICED'"
                       [class.status-tag--danger]="o.status === 'CANCELLED'"
                       [class.status-tag--neutral]="o.status === 'CLOSED'">
-                  {{ o.status }}
+                  {{ o.status | enumLabel }}
                 </span>
                 @if (o.approvalStatus === 'PENDING') {
                   <span class="status-tag status-tag--warn" aria-label="Awaiting approval">
@@ -611,7 +611,7 @@
                               [class.status-tag--ok]="d.status === 'CONFIRMED'"
                               [class.status-tag--warn]="d.status === 'DRAFT'"
                               [class.status-tag--danger]="d.status === 'CANCELLED'">
-                          {{ d.status }}
+                          {{ d.status | enumLabel }}
                         </span>
                       </td>
                       <td>{{ d.deliveryDate }}</td>

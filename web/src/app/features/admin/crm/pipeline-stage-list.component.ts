@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -14,6 +15,8 @@ import {
   UpdatePipelineStageRequest,
 } from './models/crm.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 /**
  * Pipeline stage settings screen (admin). Company scope, inline create + inline edit.
  * Route: /admin/crm/settings/pipeline-stages — gated CRM.STAGE.MANAGE.
@@ -21,7 +24,7 @@ import {
  */
 @Component({
   selector: 'app-pipeline-stage-list',
-  imports: [FormsModule, DecimalPipe],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe],
   templateUrl: './pipeline-stage-list.component.html',
   styleUrl: './pipeline-stage-list.component.scss',
 })
@@ -30,6 +33,7 @@ export class PipelineStageListComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ────────────────────────────────────────────────────────
@@ -211,7 +215,14 @@ export class PipelineStageListComponent {
 
   // ── Deactivate ─────────────────────────────────────────────────────────────
 
-  deactivate(stage: PipelineStageDto): void {
+  async deactivate(stage: PipelineStageDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate stage ${stage.name}?`,
+      message: 'The stage will no longer be available for opportunities.',
+      confirmLabel: 'Deactivate stage',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(stage.uid);
     this.crmService.deactivatePipelineStage(stage.uid).subscribe({

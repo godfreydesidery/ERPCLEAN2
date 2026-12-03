@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, map, merge, skip, Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -19,6 +20,8 @@ import { CostCentreService } from './cost-centre.service';
 import type { DimensionValuePage } from './cost-centre.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -30,12 +33,13 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-dimension-value-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './dimension-value-list.component.html',
   styleUrl: './dimension-value-list.component.scss',
 })
 export class DimensionValueListComponent {
   private readonly service = inject(CostCentreService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
@@ -215,7 +219,14 @@ export class DimensionValueListComponent {
 
   // ── Row actions ────────────────────────────────────────────────────────────
 
-  deactivate(val: DimensionValueDto): void {
+  async deactivate(val: DimensionValueDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate value ${val.name}?`,
+      message: 'It can no longer be chosen on new postings. Existing postings keep it and you can reactivate it later.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(val.uid);
     this.service.deactivateValue(val.uid).subscribe({
@@ -251,7 +262,14 @@ export class DimensionValueListComponent {
    * Hard delete. Service rejects if the value has any journal postings (BR-CC-05).
    * The template should guide users to deactivate instead; the rejection error is surfaced here.
    */
-  deleteValue(val: DimensionValueDto): void {
+  async deleteValue(val: DimensionValueDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Delete value ${val.name}?`,
+      message: 'It is removed permanently and cannot be undone. A value that already has postings cannot be deleted; deactivate it instead.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(val.uid);
     this.service.deleteValue(val.uid).subscribe({

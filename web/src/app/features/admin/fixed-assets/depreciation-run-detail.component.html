@@ -9,7 +9,7 @@
       @if (run(); as r) {
         — {{ r.runNumber }}
         <span class="status-tag status-tag--ok ms-2">
-          <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status }}
+          <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
         </span>
       }
     </h1>
@@ -38,7 +38,7 @@
               <dt class="col-sm-3">Posting Date</dt><dd class="col-sm-9">{{ r.postingDate }}</dd>
               <dt class="col-sm-3">Status</dt>
               <dd class="col-sm-9">
-                <span class="status-tag status-tag--ok"><span class="status-tag__dot" aria-hidden="true"></span>{{ r.status }}</span>
+                <span class="status-tag status-tag--ok"><span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}</span>
               </dd>
               <dt class="col-sm-3">Total Charge</dt>
               <dd class="col-sm-9 mono fw-semibold">{{ r.currency }} {{ +r.totalChargeAmount | number:'1.2-2' }}</dd>

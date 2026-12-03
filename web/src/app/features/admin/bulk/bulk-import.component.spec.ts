@@ -251,7 +251,7 @@ describe('BulkImportComponent — commit', () => {
 
     comp.onFileSelected(fileChangeEvent(makeXlsxFile()));
     await vi.runAllTimersAsync();
-    comp.commit();
+    await comp.commit();
 
     expect(svc.commit).not.toHaveBeenCalled();
   });
@@ -265,7 +265,7 @@ describe('BulkImportComponent — commit', () => {
 
     comp.onFileSelected(fileChangeEvent(makeXlsxFile()));
     await vi.runAllTimersAsync();
-    comp.commit();
+    await comp.commit();
     await vi.runAllTimersAsync();
 
     expect(svc.commit).toHaveBeenCalledWith('PRODUCT', expect.any(File));
@@ -285,7 +285,7 @@ describe('BulkImportComponent — commit', () => {
     // response itself is what carries the failures — mirrors a partially-failed commit.
     comp.onFileSelected(fileChangeEvent(makeXlsxFile()));
     await vi.runAllTimersAsync();
-    comp.commit();
+    await comp.commit();
     await vi.runAllTimersAsync();
 
     expect(comp.committed()).toBe(true);
@@ -305,8 +305,10 @@ describe('BulkImportComponent — commit', () => {
 
     comp.onFileSelected(fileChangeEvent(makeXlsxFile()));
     await vi.runAllTimersAsync();
-    comp.commit();
-    comp.commit(); // second call while the first is in flight
+    void comp.commit();
+    await Promise.resolve(); // let the confirmation answer so the first commit is in flight
+    await Promise.resolve();
+    void comp.commit(); // second call while the first is in flight
     await vi.runAllTimersAsync();
 
     expect(svc.commit).toHaveBeenCalledOnce();

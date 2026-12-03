@@ -17,6 +17,7 @@ import {
 import { CashbankService } from './cashbank.service';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /** Counter-account types in the order they are offered: what the money most likely was first. */
 const COUNTER_ORDER: Record<CashTxnDirection, readonly string[]> = {
   OUT: ['EXPENSE', 'EQUITY', 'INCOME'],
@@ -33,7 +34,7 @@ const COUNTER_ORDER: Record<CashTxnDirection, readonly string[]> = {
  */
 @Component({
   selector: 'app-record-entry',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './record-entry.component.html',
   styleUrl: './record-entry.component.scss',
 })

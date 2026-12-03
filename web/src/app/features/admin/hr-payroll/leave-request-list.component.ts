@@ -14,7 +14,9 @@ import { HrPayrollService, LeaveRequestPage } from './hr-payroll.service';
 import { LeaveRequestDto, SubmitLeaveRequest } from './models/hr-payroll.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -25,7 +27,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-leave-request-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
   templateUrl: './leave-request-list.component.html',
   styleUrl: './leave-request-list.component.scss',
 })

@@ -3,10 +3,12 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { DimensionValueDto, UpdateDimensionValueRequest } from './models/cost-centre.model';
 import { CostCentreService } from './cost-centre.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -17,12 +19,13 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-dimension-value-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './dimension-value-detail.component.html',
   styleUrl: './dimension-value-detail.component.scss',
 })
 export class DimensionValueDetailComponent {
   private readonly service = inject(CostCentreService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
 
@@ -103,7 +106,14 @@ export class DimensionValueDetailComponent {
     });
   }
 
-  deactivate(): void {
+  async deactivate(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Deactivate this value?',
+      message: 'It can no longer be chosen on new postings. Existing postings keep it and you can reactivate it later.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.actioning()) return;
     this.actioning.set(true);
     this.service.deactivateValue(this.uid()).subscribe({

@@ -43,8 +43,7 @@
       @if (canManage()) {
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createLeadForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Lead
         </button>
@@ -53,12 +52,10 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <form id="createLeadForm" class="erp-card mb-3"
+      <app-modal title="New lead" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
+      <form id="createLeadForm"
             (ngSubmit)="create()" aria-label="Create lead">
-        <div class="erp-card__head">
-          <h2 class="h6 mb-0">New Lead</h2>
-        </div>
-        <div class="erp-card__body">
+        <div>
           <div class="row g-2 mb-2">
             <div class="col-sm-4">
               <label class="form-label small text-muted mb-1" for="newDisplayName">
@@ -113,22 +110,11 @@
                      [disabled]="saving()" autocomplete="off" />
             </div>
 
-            <div class="col-sm-5">
+            <div class="col-sm-6">
               <label class="form-label small text-muted mb-1" for="newNotes">Notes</label>
               <input id="newNotes" name="newNotes" type="text" class="form-control"
                      [ngModel]="newNotes()" (ngModelChange)="newNotes.set($event)"
                      [disabled]="saving()" autocomplete="off" />
-            </div>
-
-            <div class="col-sm-3 d-flex align-items-end">
-              <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
-                @if (saving()) {
-                  <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                  Saving…
-                } @else {
-                  Create Lead
-                }
-              </button>
             </div>
           </div>
 
@@ -136,7 +122,20 @@
             <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
           }
         </div>
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                  (click)="toggleCreateForm()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+              Saving…
+            } @else {
+              Create lead
+            }
+          </button>
+        </div>
       </form>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -191,7 +190,7 @@
                             [class.status-tag--info]="row.leadStatus === 'CONTACTED'"
                             [class.status-tag--ok]="row.leadStatus === 'QUALIFIED' || row.leadStatus === 'CONVERTED'"
                             [class.status-tag--danger]="row.leadStatus === 'DISQUALIFIED'">
-                        {{ row.leadStatus }}
+                        {{ row.leadStatus | enumLabel }}
                       </span>
                     </td>
                     <td class="small text-muted">{{ row.phone ?? '—' }}</td>

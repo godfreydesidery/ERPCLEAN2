@@ -17,6 +17,7 @@ import {
 import { PageMeta } from '../../../core/api/api-response.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * FX revaluation run list + preview/post/reverse screen (ADR-0036 T5).
  *
@@ -29,7 +30,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
  */
 @Component({
   selector: 'app-fx-revaluation-list',
-  imports: [FormsModule, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './fx-revaluation-list.component.html',
   styleUrl: './fx-revaluation-list.component.scss',
 })

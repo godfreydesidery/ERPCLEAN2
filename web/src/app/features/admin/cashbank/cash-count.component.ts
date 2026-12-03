@@ -18,6 +18,7 @@ import { formatMoney } from '../../../shared/money.util';
 import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Hardcoded TZS denomination ladder (ADR-0050 D-7.7 — a configurable per-currency
  * denomination master is an explicit follow-up, not built in this slice).
@@ -41,7 +42,7 @@ type VarianceTone = 'ok' | 'danger' | 'neutral';
  */
 @Component({
   selector: 'app-cash-count',
-  imports: [FormsModule, RouterLink, LookupNoticeComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, LookupNoticeComponent],
   templateUrl: './cash-count.component.html',
   styleUrl: './cash-count.component.scss',
 })

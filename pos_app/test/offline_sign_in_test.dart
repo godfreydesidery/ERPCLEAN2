@@ -662,6 +662,48 @@ void main() {
     expect(find.text('No connection to the ERP'), findsOneWidget);
   });
 
+  // ------------------------------------------------------------------ start-up never hangs
+
+  // The boot screen (logo + spinner) must always give way to sign-in. A step that fails before
+  // the server is ever asked used to escape bootstrap(), so the till spun for ever and the
+  // cashier never reached a screen where the problem could be fixed.
+  group('start-up always reaches the sign-in screen', () {
+    test('a saved sign-in the till cannot read is forgotten, and sign-in is asked for',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'pos.access_token': 'a',
+        'pos.access_expires': '2026-12-02T10:00:00Z',
+        'pos.refresh_token': 'r',
+        'pos.auth_user': '{damaged', // not JSON: what a half-written or foreign file leaves
+      });
+      final t = Till(Disks());
+      addTearDown(t.dispose);
+
+      await t.app.bootstrap();
+      await _settle();
+
+      expect(t.appState.phase, AppPhase.login);
+      expect(t.appState.error, 'Please sign in again.');
+      expect(t.tokens.hasSession, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('pos.auth_user'), isNull, reason: 'not read again at every start');
+    });
+
+    test('settings the till cannot read still land on sign-in, with a message', () async {
+      // A wrong-typed value (here the receipt width saved as text) makes reading the settings
+      // throw before anything else happens.
+      SharedPreferences.setMockInitialValues({'cfg.receiptWidthCols': 'forty-eight'});
+      final t = Till(Disks());
+      addTearDown(t.dispose);
+
+      await t.app.bootstrap();
+      await _settle();
+
+      expect(t.appState.phase, AppPhase.login);
+      expect(t.appState.error, AppController.startupFailedMessage);
+    });
+  });
+
   test('rungByUid travels on the wire (≤ 26 characters)', () {
     final s = sampleSale('OFF-T2K7-000001');
     expect(s.toWire()['rungByUid'], isNull);

@@ -12,6 +12,7 @@ import { ApprovalRequestDto } from './models/approvals.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { documentTypeLabel } from './document-type.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -23,7 +24,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-approval-inbox',
-  imports: [RouterLink, DecimalPipe, SlicePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, RouterLink, DecimalPipe, SlicePipe, PaginatorComponent],
   templateUrl: './approval-inbox.component.html',
   styleUrl: './approval-inbox.component.scss',
 })

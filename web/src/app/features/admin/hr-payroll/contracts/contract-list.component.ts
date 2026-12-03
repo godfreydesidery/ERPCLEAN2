@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { Company } from '../../models/company.model';
 import { CompanyService } from '../../company/company.service';
@@ -17,6 +18,8 @@ import {
 } from '../models/hr-payroll.model';
 import { UidPickerComponent, UidOption } from '../../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../../shared/modal/modal.component';
 /**
  * Employee Contracts screen.
  * The operator picks an employee via <app-uid-picker>; the panel then lists that
@@ -26,7 +29,7 @@ import { UidPickerComponent, UidOption } from '../../../../shared/uid-picker/uid
  */
 @Component({
   selector: 'app-contract-list',
-  imports: [FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './contract-list.component.html',
   styleUrl: './contract-list.component.scss',
 })
@@ -36,6 +39,7 @@ export class ContractListComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ──────────────────────────────────────────────────────
@@ -204,7 +208,14 @@ export class ContractListComponent {
     });
   }
 
-  terminate(contract: ContractDto): void {
+  async terminate(contract: ContractDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Terminate this contract?',
+      message: 'The contract ends and the employee will no longer be paid under it. This cannot be undone.',
+      confirmLabel: 'Terminate contract',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.contractService.terminate(contract.uid).subscribe({
       next: () => {
         this.alerts.success('Contract terminated');

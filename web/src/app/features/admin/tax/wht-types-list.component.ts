@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -13,6 +14,7 @@ import {
   WhtTypeDto,
 } from './models/tax.model';
 import { TaxService } from './tax.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
 /**
  * WHT Types master list screen (FR-WHT-01/02/03 / US-VAT-05).
@@ -24,12 +26,13 @@ import { TaxService } from './tax.service';
  */
 @Component({
   selector: 'app-wht-types-list',
-  imports: [FormsModule],
+  imports: [ModalComponent, FormsModule],
   templateUrl: './wht-types-list.component.html',
   styleUrl: './wht-types-list.component.scss',
 })
 export class WhtTypesListComponent {
   private readonly taxService = inject(TaxService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
@@ -207,8 +210,15 @@ export class WhtTypesListComponent {
 
   // ── Deactivate ─────────────────────────────────────────────────────────────
 
-  deactivate(wht: WhtTypeDto): void {
+  async deactivate(wht: WhtTypeDto): Promise<void> {
     if (!wht.active || this.deactivatingUid() !== null) return;
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate withholding type ${wht.name}?`,
+      message: 'It can no longer be applied to new documents. Existing documents are not changed.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.deactivatingUid.set(wht.uid);
     this.taxService.deactivateWhtType(wht.uid).subscribe({
       next: (updated) => {

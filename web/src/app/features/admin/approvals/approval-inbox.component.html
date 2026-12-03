@@ -79,7 +79,7 @@
                           [class.status-tag--ok]="r.status === 'APPROVED'"
                           [class.status-tag--danger]="r.status === 'REJECTED'"
                           [class.status-tag--neutral]="r.status === 'RECALLED' || r.status === 'CANCELLED'">
-                      <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status }}
+                      <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
                     </span>
                   </td>
                   <td>{{ r.submittedAt | slice:0:10 }}</td>

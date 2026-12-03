@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Branch } from '../models/branch.model';
 import { Company } from '../models/company.model';
@@ -14,6 +15,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { UserService } from '../user/user.service';
 import { AgentService } from './agent.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -23,7 +25,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-agent-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './agent-detail.component.html',
   styleUrl: './agent-detail.component.scss',
 })
@@ -34,6 +36,7 @@ export class AgentDetailComponent {
   private readonly branchService = inject(BranchService);
   private readonly userService = inject(UserService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   readonly uid = input.required<string>();
@@ -226,7 +229,14 @@ export class AgentDetailComponent {
     });
   }
 
-  removeBranch(pb: PartyBranch): void {
+  async removeBranch(pb: PartyBranch): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Remove branch ${this.branchById().get(pb.branchId)?.name ?? 'this branch'}?`,
+      message: 'It will no longer be available at this branch. You can add it back later.',
+      confirmLabel: 'Remove branch',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyBranchId() !== null) return;
     const branch = this.branchById().get(pb.branchId);
     if (!branch) return;
@@ -283,7 +293,14 @@ export class AgentDetailComponent {
     });
   }
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this agent?',
+      message: 'They will no longer appear in pickers. You can restore them later.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.archiving()) return;
     this.archiving.set(true);
     this.agentService.archive(this.uid()).subscribe({

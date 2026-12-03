@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { Company } from '../../models/company.model';
 import { CustomerModel } from '../../models/party.model';
@@ -22,6 +23,7 @@ import {
 } from './pricing-rule.model';
 import { PricingRuleService } from './pricing-rule.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 type Tab = 'tiers' | 'customer-prices';
 
 /**
@@ -33,12 +35,13 @@ type Tab = 'tiers' | 'customer-prices';
  */
 @Component({
   selector: 'app-pricing-rules',
-  imports: [FormsModule, DecimalPipe, UidPickerComponent, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './pricing-rules.component.html',
   styleUrl: './pricing-rules.component.scss',
 })
 export class PricingRulesComponent {
   private readonly pricingService = inject(PricingRuleService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly customerService = inject(CustomerService);
@@ -281,7 +284,14 @@ export class PricingRulesComponent {
     });
   }
 
-  deactivateTier(tier: PriceTierDto): void {
+  async deactivateTier(tier: PriceTierDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Deactivate this price tier?',
+      message: 'It stops applying to new sales. Existing documents are not changed.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.tierBusyUid() !== null) return;
     this.tierBusyUid.set(tier.uid);
     this.pricingService.deactivateTier(tier.uid).subscribe({
@@ -374,7 +384,14 @@ export class PricingRulesComponent {
     });
   }
 
-  deactivateCustomerPrice(cp: CustomerPriceDto): void {
+  async deactivateCustomerPrice(cp: CustomerPriceDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Deactivate this customer price?',
+      message: 'The customer reverts to the standard price on new sales. Existing documents are not changed.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.cpBusyUid() !== null) return;
     this.cpBusyUid.set(cp.uid);
     this.pricingService.deactivateCustomerPrice(cp.uid).subscribe({

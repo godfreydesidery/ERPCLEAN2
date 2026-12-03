@@ -23,6 +23,7 @@
       @if (canManage()) {
         <button type="button" class="btn btn-primary btn-sm"
                 (click)="openCreate()"
+                aria-haspopup="dialog"
                 [disabled]="showCreateForm()">
           <i class="bi bi-plus-lg" aria-hidden="true"></i> New Rate
         </button>
@@ -32,11 +33,8 @@
 
   <!-- Create form -->
   @if (showCreateForm()) {
-    <div class="erp-card mb-3">
-      <div class="erp-card__head">
-        <h2>New Exchange Rate</h2>
-      </div>
-      <div class="erp-card__body">
+    <app-modal title="New exchange rate" size="lg" [busy]="creating()" (closed)="cancelCreate()">
+      <div>
         <form aria-label="Add exchange rate" (ngSubmit)="submitCreate()">
           @if (createError()) {
             <div class="alert alert-danger py-2" role="alert">{{ createError() }}</div>
@@ -118,20 +116,20 @@
                      name="fxNewSource" placeholder="e.g. Central Bank" maxlength="40" />
             </div>
           </div>
-          <div class="d-flex gap-2 mt-3">
-            <button type="submit" class="btn btn-primary btn-sm"
+          <div class="app-modal__actions">
+            <button type="button" class="btn btn-outline-secondary"
+                    [disabled]="creating()" (click)="cancelCreate()">Cancel</button>
+            <button type="submit" class="btn btn-primary"
                     [disabled]="creating()">
               @if (creating()) {
                 <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
               }
               Save Rate
             </button>
-            <button type="button" class="btn btn-outline-secondary btn-sm"
-                    (click)="cancelCreate()">Cancel</button>
           </div>
         </form>
       </div>
-    </div>
+    </app-modal>
   }
 
   <!-- Four-state switch -->
@@ -189,7 +187,7 @@
                             [class.status-tag--ok]="row.rateType === 'SPOT'"
                             [class.status-tag--info]="row.rateType === 'FORWARD'"
                             [class.status-tag--neutral]="row.rateType === 'OFFICIAL'">
-                        <span class="status-tag__dot" aria-hidden="true"></span>{{ row.rateType }}
+                        <span class="status-tag__dot" aria-hidden="true"></span>{{ row.rateType | enumLabel }}
                       </span>
                     } @else {
                       <span class="text-muted">—</span>

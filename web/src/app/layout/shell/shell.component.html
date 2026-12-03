@@ -13,6 +13,9 @@
   <!-- Centered animated confirmation (SweetAlert-style): success auto-dismisses, errors wait for OK. -->
   <app-alert-host />
 
+  <!-- "Are you sure?" before sensitive operations (ConfirmService). -->
+  <app-confirm-host />
+
   <!-- Top bar -->
   <header class="topbar">
     <button class="btn btn-link topbar-toggle d-lg-none" type="button"
@@ -22,9 +25,10 @@
       <i class="bi" [class.bi-list]="!sidebarOpen()" [class.bi-x-lg]="sidebarOpen()" aria-hidden="true"></i>
     </button>
 
-    <a class="topbar-brand" routerLink="/admin/home" (click)="closeSidebar()">
-      <span class="brand-mark-sm">E</span>
-      <span class="brand-word d-none d-sm-inline">ERP</span>
+    <!-- Orbix logo, in a block as wide as the sidebar on desktop so the frame lines up. -->
+    <a class="topbar-brand" routerLink="/admin/home" (click)="closeSidebar()" aria-label="Orbix ERP — home">
+      <span class="brand-mark-sm" aria-hidden="true">O</span>
+      <span class="brand-word d-none d-sm-inline" aria-hidden="true">ORBIX <span class="brand-word__erp">ERP</span></span>
     </a>
 
     <!-- Branch selector chip — always rendered once branches load; switchable only when >1 branch -->
@@ -43,7 +47,8 @@
             <i class="bi bi-building"></i>
           </span>
           <span class="branch-chip__body">
-            <span class="branch-chip__eyebrow">Branch</span>
+            <!-- The organisation you are working in, above the branch (pharmacy-style tenant card). -->
+            <span class="branch-chip__eyebrow">{{ currentOrgName() ?? 'Branch' }}</span>
             <span class="branch-chip__name">
               {{ activeBranch()?.branchName ?? 'Select…' }}
               @if (activeBranch()?.branchCode) {
@@ -99,9 +104,12 @@
     <!-- Command palette / menu search — central topbar slot; hidden below md breakpoint. -->
     <app-nav-search [destinations]="searchDestinations()" />
 
+    <!-- Connection status: silent while connected; a clear red pill only when the server cannot be
+         reached. The live region is always present so the change is announced. -->
     <span class="api-status" [attr.data-state]="state()" aria-live="polite">
-      <span class="api-dot" aria-hidden="true"></span>
-      API: {{ state() === 'ok' ? health()?.status : state() }}
+      @if (state() === 'error') {
+        <span class="api-dot" aria-hidden="true"></span>Connection lost
+      }
     </span>
 
     @if (session.user(); as user) {
@@ -110,7 +118,10 @@
                 (click)="$event.stopPropagation(); userMenuOpen.set(!userMenuOpen())"
                 [attr.aria-expanded]="userMenuOpen()" aria-label="Account menu">
           <span class="user-avatar">{{ initials() }}</span>
-          <span class="user-name d-none d-sm-inline">{{ user.displayName }}</span>
+          <span class="user-id d-none d-sm-flex">
+            <span class="user-name">{{ user.displayName }}</span>
+            <span class="user-sub">&#64;{{ user.username }}</span>
+          </span>
           <i class="bi bi-chevron-down ms-1 small text-muted d-none d-sm-inline" aria-hidden="true"></i>
         </button>
         @if (userMenuOpen()) {
@@ -135,11 +146,6 @@
         }
       </div>
 
-      <!-- Always-visible direct sign-out fallback. -->
-      <button type="button" class="btn btn-link logout-btn d-none d-md-inline-flex"
-              (click)="logout()" title="Sign out" aria-label="Sign out">
-        <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
-      </button>
     }
   </header>
 
@@ -154,23 +160,54 @@
           <span>Home</span>
         </a>
       </div>
+      <!-- Collapsible groups, like the Pharmacy Core reference (owner, 2026-12-02): one group open at
+           a time; the group holding the current page opens on every navigation. Collapsed items stay
+           in the DOM ([hidden]) so they remain discoverable to tests and the menu search. -->
       @for (group of nav(); track group.label) {
-        <div class="nav-group">
-          <div class="nav-group-label">{{ group.label }}</div>
-          @for (item of group.items; track item.route) {
-            @if (item.available) {
-              <a class="nav-item" [routerLink]="item.route" routerLinkActive="active"
-                 (click)="closeSidebar()">
-                <i class="bi {{ item.icon }} nav-item-icon" aria-hidden="true"></i>
-                <span>{{ item.label }}</span>
-              </a>
-            } @else {
-              <span class="nav-item nav-item--soon" aria-disabled="true">
-                <i class="bi {{ item.icon }} nav-item-icon" aria-hidden="true"></i>
-                <span>{{ item.label }}</span>
-                <span class="soon-badge">soon</span>
-              </span>
-            }
+        <div class="nav-group" [class.is-open]="group.items.length > 1 && isGroupOpen(group.label)">
+          @if (group.items.length === 1 && group.items[0].available) {
+            <a class="nav-item" [routerLink]="group.items[0].route"
+               [class.active]="group.items[0].route === activeRoute()"
+               [attr.aria-current]="group.items[0].route === activeRoute() ? 'page' : null"
+               (click)="closeSidebar()">
+              <i class="bi {{ group.items[0].icon }} nav-item-icon" aria-hidden="true"></i>
+              <span>{{ group.items[0].label }}</span>
+            </a>
+          } @else {
+            <button type="button" class="nav-item nav-group-toggle"
+                    [class.has-active]="activeGroup() === group.label"
+                    [attr.aria-expanded]="isGroupOpen(group.label)"
+                    [attr.aria-controls]="groupId(group.label)"
+                    (click)="toggleGroup(group.label)">
+              <i class="bi {{ groupIcon(group.label) }} nav-item-icon" aria-hidden="true"></i>
+              <span class="nav-group-toggle__label">{{ group.label }}</span>
+              <i class="bi bi-chevron-down nav-group-chev" [class.open]="isGroupOpen(group.label)"
+                 aria-hidden="true"></i>
+            </button>
+            <!-- Animated open/close: the grid row grows from 0fr to 1fr. Collapsed = inert, so its
+                 links are skipped by Tab and screen readers but stay in the DOM. -->
+            <div class="nav-sub" [id]="groupId(group.label)" [class.open]="isGroupOpen(group.label)"
+                 [attr.inert]="isGroupOpen(group.label) ? null : ''">
+              <div class="nav-sub__inner">
+              @for (item of group.items; track item.route) {
+                @if (item.available) {
+                  <a class="nav-item" [routerLink]="item.route"
+                     [class.active]="item.route === activeRoute()"
+                     [attr.aria-current]="item.route === activeRoute() ? 'page' : null"
+                     (click)="closeSidebar()">
+                    <i class="bi {{ item.icon }} nav-item-icon" aria-hidden="true"></i>
+                    <span>{{ item.label }}</span>
+                  </a>
+                } @else {
+                  <span class="nav-item nav-item--soon" aria-disabled="true">
+                    <i class="bi {{ item.icon }} nav-item-icon" aria-hidden="true"></i>
+                    <span>{{ item.label }}</span>
+                    <span class="soon-badge">soon</span>
+                  </span>
+                }
+              }
+              </div>
+            </div>
           }
         </div>
       }
@@ -183,7 +220,7 @@
   }
 
   <!-- Main content -->
-  <main class="shell-main">
+  <main class="shell-main" #mainScroll>
     <div class="shell-main-inner">
       @if (atPlatformHome()) {
         <div class="alert alert-info mb-3" role="status" data-testid="platform-home-banner">

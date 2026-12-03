@@ -24,9 +24,9 @@
 
       @if (canManage()) {
         <button class="btn btn-primary btn-sm" type="button" (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
-          @if (showCreateForm()) { Cancel } @else { New Route }
+          New Route
         </button>
       }
     </div>
@@ -34,41 +34,38 @@
 
   <!-- ── Inline create form ─────────────────────────────────────────────── -->
   @if (showCreateForm()) {
-    <div class="erp-card mb-3">
-      <div class="erp-card__head">
-        <h2 class="h6 mb-0">New Route</h2>
-      </div>
-      <div class="erp-card__body">
+    <app-modal title="New route" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
         @if (formError()) {
           <div class="alert alert-danger py-2" role="alert">{{ formError() }}</div>
         }
         <div class="row g-2 align-items-end">
-          <div class="col-sm-5">
+          <div class="col-sm-6">
             <label for="new-route-name" class="form-label form-label-sm">Name <span aria-hidden="true">*</span></label>
             <input id="new-route-name" type="text" class="form-control form-control-sm"
                    [ngModel]="newName()" (ngModelChange)="newName.set($event)"
                    placeholder="Route name" maxlength="200" required />
           </div>
-          <div class="col-sm-4">
+          <div class="col-sm-6">
             <label for="new-route-location" class="form-label form-label-sm">Location Identifier</label>
             <input id="new-route-location" type="text" class="form-control form-control-sm"
                    [ngModel]="newLocationIdentifier()" (ngModelChange)="newLocationIdentifier.set($event)"
                    placeholder="Optional location" maxlength="200" />
           </div>
-          <div class="col-sm-3">
-            <button class="btn btn-primary btn-sm w-100" type="button"
-                    [disabled]="saving()" (click)="create()">
-              @if (saving()) {
-                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
-                Saving…
-              } @else {
-                Save
-              }
-            </button>
-          </div>
         </div>
-      </div>
-    </div>
+        <div class="app-modal__actions">
+          <button class="btn btn-outline-secondary" type="button" [disabled]="saving()"
+                  (click)="toggleCreateForm()">Cancel</button>
+          <button class="btn btn-primary" type="button"
+                  [disabled]="saving()" (click)="create()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              Saving…
+            } @else {
+              Save route
+            }
+          </button>
+        </div>
+    </app-modal>
   }
 
   <!-- ── Search / filter toolbar ────────────────────────────────────────── -->
@@ -137,7 +134,7 @@
                       [class.status-tag--ok]="row.status === 'ACTIVE'"
                       [class.status-tag--neutral]="row.status === 'ARCHIVED'"
                       [class.status-tag--warn]="row.status !== 'ACTIVE' && row.status !== 'ARCHIVED'">
-                  {{ row.status }}
+                  {{ row.status | enumLabel }}
                 </span>
               </td>
               <td>

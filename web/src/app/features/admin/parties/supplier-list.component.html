@@ -61,8 +61,7 @@
       @if (canManage()) {
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createSupplierForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Supplier
         </button>
@@ -70,15 +69,13 @@
     </div>
 
     @if (showCreateForm()) {
-      <form id="createSupplierForm" class="erp-card mb-3"
+      <app-modal title="New supplier" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
+      <form id="createSupplierForm"
             (ngSubmit)="create()" aria-label="Create supplier">
-        <div class="erp-card__head">
-          <h2>New Supplier</h2>
-        </div>
-        <div class="erp-card__body">
+        <div>
           <!-- Row 1: core fields -->
           <div class="row g-2 align-items-end mb-2">
-            <div class="col-sm-4">
+            <div class="col-sm-6">
               <label class="form-label small text-muted mb-1" for="newDisplayName">Display name</label>
               <input id="newDisplayName" name="newDisplayName" type="text" class="form-control"
                      [ngModel]="newDisplayName()" (ngModelChange)="newDisplayName.set($event)"
@@ -101,16 +98,6 @@
                 <option value="GOODS">Goods</option>
                 <option value="SERVICE">Service</option>
               </select>
-            </div>
-            <div class="col-sm-2">
-              <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
-                @if (saving()) {
-                  <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-                  Saving…
-                } @else {
-                  Create
-                }
-              </button>
             </div>
           </div>
 
@@ -176,7 +163,20 @@
             <output class="d-block text-danger small mt-2" aria-live="polite" aria-atomic="true">{{ msg }}</output>
           }
         </div>
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                  (click)="toggleCreateForm()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+              Saving…
+            } @else {
+              Create supplier
+            }
+          </button>
+        </div>
       </form>
+      </app-modal>
     }
 
     @switch (state()) {
@@ -223,16 +223,16 @@
                     <td class="mono">{{ s.code }}</td>
                     <td>{{ s.displayName }}</td>
                     <td>
-                      <span class="status-tag status-tag--neutral">{{ s.partyType }}</span>
+                      <span class="status-tag status-tag--neutral">{{ s.partyType | enumLabel }}</span>
                     </td>
                     <td>
-                      <span class="status-tag status-tag--neutral">{{ s.supplierKind }}</span>
+                      <span class="status-tag status-tag--neutral">{{ s.supplierKind | enumLabel }}</span>
                     </td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="s.status === 'ACTIVE'"
                             [class.status-tag--neutral]="s.status === 'ARCHIVED'">
-                        {{ s.status }}
+                        {{ s.status | enumLabel }}
                       </span>
                     </td>
                     <td>

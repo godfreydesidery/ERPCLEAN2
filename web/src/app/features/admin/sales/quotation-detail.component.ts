@@ -7,6 +7,7 @@ import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
 import { blobErrorMessage } from '../../../core/api/blob-error';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { DocumentsService } from '../documents/documents.service';
 import { ProductModel, UnitOfMeasureDto } from '../models/product.model';
@@ -18,6 +19,7 @@ import {
 import { ProductService } from '../products/product.service';
 import { SalesOrdersService } from './sales-orders.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -27,12 +29,13 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-quotation-detail',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe],
   templateUrl: './quotation-detail.component.html',
   styleUrl: './quotation-detail.component.scss',
 })
 export class QuotationDetailComponent {
   private readonly soService = inject(SalesOrdersService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly productService = inject(ProductService);
   private readonly documentsService = inject(DocumentsService);
   private readonly alerts = inject(AlertService);
@@ -311,7 +314,14 @@ export class QuotationDetailComponent {
 
   // ── Reject ────────────────────────────────────────────────────────────────────
 
-  reject(): void {
+  async reject(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Reject this quotation?',
+      message: 'It is marked as rejected and can no longer be converted to an order.',
+      confirmLabel: 'Reject',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rejecting()) return;
     this.rejecting.set(true);
     this.rejectError.set(null);

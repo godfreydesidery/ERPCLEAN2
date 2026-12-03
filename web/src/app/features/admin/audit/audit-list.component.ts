@@ -10,6 +10,7 @@ import { User } from '../models/user.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { formatDateTime } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /** Default page size — matches backend default. */
 const DEFAULT_SIZE = 50;
 
@@ -20,7 +21,7 @@ const DEFAULT_SIZE = 50;
  */
 @Component({
   selector: 'app-audit-list',
-  imports: [FormsModule, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, PaginatorComponent, UidPickerComponent],
   templateUrl: './audit-list.component.html',
   styleUrl: './audit-list.component.scss',
 })

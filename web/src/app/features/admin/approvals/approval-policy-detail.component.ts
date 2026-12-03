@@ -4,6 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { BranchService } from '../branch/branch.service';
 import { CompanyService } from '../company/company.service';
@@ -17,6 +18,7 @@ import {
 import { ApprovalsService } from './approvals.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -26,12 +28,13 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-approval-policy-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './approval-policy-detail.component.html',
   styleUrl: './approval-policy-detail.component.scss',
 })
 export class ApprovalPolicyDetailComponent {
   private readonly approvalsService = inject(ApprovalsService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly branchService = inject(BranchService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -211,7 +214,14 @@ export class ApprovalPolicyDetailComponent {
 
   // ── Deactivate ────────────────────────────────────────────────────────────
 
-  deactivate(): void {
+  async deactivate(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Deactivate this approval policy?',
+      message: 'New documents will no longer be routed through it, so they may go ahead without this approval.',
+      confirmLabel: 'Deactivate policy',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.deactivating()) return;
     this.deactivating.set(true);
     this.deactivateError.set(null);

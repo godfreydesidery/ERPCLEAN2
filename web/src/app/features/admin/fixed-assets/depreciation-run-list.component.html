@@ -93,7 +93,7 @@
                     <td class="small text-muted">{{ run.postingDate }}</td>
                     <td>
                       <span class="status-tag status-tag--ok">
-                        <span class="status-tag__dot" aria-hidden="true"></span>{{ run.status }}
+                        <span class="status-tag__dot" aria-hidden="true"></span>{{ run.status | enumLabel }}
                       </span>
                     </td>
                     <td class="num mono">{{ run.currency }} {{ +run.totalChargeAmount | number:'1.2-2' }}</td>

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -13,6 +14,7 @@ import {
 } from './models/gl.model';
 import { GlService } from './gl.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'idle' | 'loading' | 'error';
 
 /**
@@ -22,12 +24,13 @@ type LoadState = 'idle' | 'loading' | 'error';
  */
 @Component({
   selector: 'app-fiscal-periods',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './fiscal-periods.component.html',
   styleUrl: './fiscal-periods.component.scss',
 })
 export class FiscalPeriodsComponent {
   private readonly glService = inject(GlService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
@@ -127,7 +130,14 @@ export class FiscalPeriodsComponent {
 
   // ── Period actions ─────────────────────────────────────────────────────────
 
-  closePeriod(period: FiscalPeriodDto): void {
+  async closePeriod(period: FiscalPeriodDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Close period ${period.periodNo}?`,
+      message: 'Postings to this period are blocked until it is reopened. Make sure all journals for the period are entered.',
+      confirmLabel: 'Close period',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(period.uid);
     this.glService.closePeriod(period.uid).subscribe({
@@ -143,7 +153,14 @@ export class FiscalPeriodsComponent {
     });
   }
 
-  reopenPeriod(period: FiscalPeriodDto): void {
+  async reopenPeriod(period: FiscalPeriodDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Reopen period ${period.periodNo}?`,
+      message: 'The period accepts postings again, which can change figures already reported for it.',
+      confirmLabel: 'Reopen period',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(period.uid);
     this.glService.reopenPeriod(period.uid).subscribe({

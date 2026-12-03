@@ -125,7 +125,7 @@
                         [class.status-tag--ok]="gr.status === 'RECEIVED'"
                         [class.status-tag--neutral]="gr.status === 'VOID'"
                         [class.status-tag--warn]="gr.status !== 'RECEIVED' && gr.status !== 'VOID'">
-                        {{ gr.status }}
+                        {{ gr.status | enumLabel }}
                       </span>
                     </td>
                     <td class="small">

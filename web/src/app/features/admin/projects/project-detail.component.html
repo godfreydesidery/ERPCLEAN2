@@ -38,13 +38,13 @@
           [class.status-tag--info]="p.projectStatus === 'ON_HOLD'"
           [class.status-tag--neutral]="p.projectStatus === 'COMPLETED'"
           [class.status-tag--danger]="p.projectStatus === 'CANCELLED'">
-          <span class="status-tag__dot" aria-hidden="true"></span>{{ p.projectStatus }}
+          <span class="status-tag__dot" aria-hidden="true"></span>{{ p.projectStatus | enumLabel }}
         </span>
         <span class="status-tag"
           [class.status-tag--ok]="p.status === 'ACTIVE'"
           [class.status-tag--neutral]="p.status === 'ARCHIVED'"
           [class.status-tag--warn]="p.status === 'INACTIVE'">
-          {{ p.status }}
+          {{ p.status | enumLabel }}
         </span>
 
         @if (canManage()) {
@@ -319,7 +319,7 @@
                             [class.status-tag--ok]="t.status === 'ACTIVE'"
                             [class.status-tag--neutral]="t.status === 'ARCHIVED'"
                             [class.status-tag--warn]="t.status === 'INACTIVE'">
-                            {{ t.status }}
+                            {{ t.status | enumLabel }}
                           </span>
                         </td>
                         <td>
@@ -733,7 +733,7 @@
                             [class.status-tag--ok]="row.costType === 'LABOUR'"
                             [class.status-tag--warn]="row.costType === 'SUBCONTRACT'"
                             [class.status-tag--neutral]="row.costType === 'OVERHEAD' || row.costType === 'OTHER'">
-                            {{ row.costType }}
+                            {{ row.costType | enumLabel }}
                           </span>
                         </td>
                         <td class="num">{{ data.currency }} {{ +row.amount | number:'1.2-2' }}</td>

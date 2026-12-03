@@ -9,13 +9,14 @@ import { blobErrorMessage } from '../../../../core/api/blob-error';
 import { PurchaseReturnDto } from '../../models/purchases.model';
 import { PurchaseReturnExportFormat, PurchaseReturnService } from './purchase-return.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const EXTENSIONS: Record<PurchaseReturnExportFormat, string> = { PDF: 'pdf', XLSX: 'xlsx', CSV: 'csv' };
 
 @Component({
   selector: 'app-purchase-return-detail',
-  imports: [RouterLink, DatePipe, DecimalPipe],
+  imports: [EnumLabelPipe, RouterLink, DatePipe, DecimalPipe],
   templateUrl: './purchase-return-detail.component.html',
   styleUrl: './purchase-return-detail.component.scss',
 })

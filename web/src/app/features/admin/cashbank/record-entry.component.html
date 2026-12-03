@@ -17,7 +17,7 @@
         <span class="status-tag"
               [class.status-tag--ok]="savedEntry()!.direction === 'IN'"
               [class.status-tag--danger]="savedEntry()!.direction === 'OUT'">
-          {{ savedEntry()!.direction }}
+          {{ savedEntry()!.direction | enumLabel }}
         </span>
         amount <strong>{{ fmtMoney(savedEntry()!.amount) }}</strong>.
         <button type="button" class="btn btn-sm btn-outline-success ms-auto" (click)="reset()">Record another</button>

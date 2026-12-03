@@ -4,6 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { CompanyService } from '../../company/company.service';
 import { OrganisationService } from '../../organisation/organisation.service';
@@ -21,6 +22,7 @@ import {
 } from './models/bom.model';
 import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -33,7 +35,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-bom-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './bom-detail.component.html',
   styleUrl: './bom-detail.component.scss',
 })
@@ -45,6 +47,7 @@ export class BomDetailComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly productService = inject(ProductService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Picker options ────────────────────────────────────────────────────────
@@ -261,7 +264,14 @@ export class BomDetailComponent {
 
   // ── Archive ───────────────────────────────────────────────────────────────
 
-  archive(): void {
+  async archive(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Archive this bill of materials?',
+      message: 'It can no longer be used for new work orders.',
+      confirmLabel: 'Archive BOM',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.archiving.set(true);
     this.bomService.archive(this.uid()).subscribe({
       next: (updated) => {
@@ -392,7 +402,14 @@ export class BomDetailComponent {
 
   // ── Remove component ──────────────────────────────────────────────────────
 
-  removeComponent(componentUid: string): void {
+  async removeComponent(componentUid: string): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Remove this component?',
+      message: 'The component is removed from the bill of materials.',
+      confirmLabel: 'Remove component',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.removingComponentUid.set(componentUid);
     this.bomService.removeComponent(this.uid(), componentUid).subscribe({
       next: () => {

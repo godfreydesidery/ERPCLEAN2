@@ -101,7 +101,7 @@
                             [class.status-tag--warn]="so.status === 'PAUSED'"
                             [class.status-tag--danger]="so.status === 'CANCELLED'"
                             [class.status-tag--neutral]="so.status !== 'ACTIVE' && so.status !== 'PAUSED' && so.status !== 'CANCELLED'">
-                        {{ so.status }}
+                        {{ so.status | enumLabel }}
                       </span>
                     </td>
                     <td class="small text-muted">{{ so.startDate }}</td>

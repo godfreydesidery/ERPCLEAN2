@@ -40,7 +40,7 @@
                   [class.status-tag--info]="r.status === 'SENT' || r.status === 'QUOTES_RECEIVED'"
                   [class.status-tag--ok]="r.status === 'AWARDED'"
                   [class.status-tag--neutral]="r.status === 'CANCELLED'">
-                  {{ r.status }}
+                  {{ r.status | enumLabel }}
                 </span>
               </dd>
               <dt class="col-sm-2 text-muted fw-normal">Response Due</dt>
@@ -316,7 +316,7 @@
                             [class.status-tag--ok]="q.status === 'AWARDED'"
                             [class.status-tag--neutral]="q.status === 'NOT_AWARDED'"
                             [class.status-tag--info]="q.status !== 'AWARDED' && q.status !== 'NOT_AWARDED'">
-                            {{ q.status }}
+                            {{ q.status | enumLabel }}
                           </span>
                         </td>
                         <td class="num">{{ +q.quoteTotalAmount | number:'1.2-2' }}</td>

@@ -29,6 +29,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { ProductService } from '../products/product.service';
 import { DocumentsService } from '../documents/documents.service';
@@ -460,7 +461,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     await vi.runAllTimersAsync();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('NOT_CONFIGURED');
+    expect(fixture.nativeElement.textContent).toContain('Not configured');
     expect(fixture.nativeElement.textContent).toContain('No EFD device is configured for this company yet.');
     const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
     expect(buttons.some((b) => b.textContent?.includes('Retry EFD receipt'))).toBe(true);
@@ -477,7 +478,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     fixture.detectChanges();
 
     const badge = fixture.nativeElement.querySelector('.status-tag--danger');
-    expect(badge?.textContent).toContain('FAILED');
+    expect(badge?.textContent).toContain('Failed');
     expect(fixture.nativeElement.textContent).toContain('The device could not be reached.');
     const buttons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('button'));
     expect(buttons.some((b) => b.textContent?.includes('Retry EFD receipt'))).toBe(true);
@@ -496,7 +497,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     // Two `.status-tag--ok` badges exist (header invoice-status FINALISED + fiscal ISSUED) —
     // find the one carrying the fiscal status text specifically.
     const badges: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('.status-tag--ok'));
-    expect(badges.some((b) => b.textContent?.includes('ISSUED'))).toBe(true);
+    expect(badges.some((b) => b.textContent?.includes('Issued'))).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('EFD-000123');
 
     const link: HTMLAnchorElement | null = fixture.nativeElement.querySelector(
@@ -550,7 +551,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     await vi.runAllTimersAsync();
     fixture.detectChanges();
 
-    comp.issueFiscalReceipt();
+    await comp.issueFiscalReceipt();
     await vi.runAllTimersAsync();
     fixture.detectChanges();
 
@@ -574,7 +575,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     await vi.runAllTimersAsync();
     fixture.detectChanges();
 
-    comp.issueFiscalReceipt();
+    await comp.issueFiscalReceipt();
     await vi.runAllTimersAsync();
 
     expect(comp.fiscalReceipt()?.status).toBe('NOT_CONFIGURED');
@@ -596,7 +597,7 @@ describe('SalesInvoiceDetailComponent — Fiscal receipt panel', () => {
     const comp = fixture.componentInstance;
     await vi.runAllTimersAsync();
 
-    comp.issueFiscalReceipt();
+    await comp.issueFiscalReceipt();
     await vi.runAllTimersAsync();
 
     expect(comp.issuingFiscal()).toBe(false);
@@ -698,7 +699,7 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
 
     comp.startOverridePrice(STUB_LINE as any);
     comp.overridePriceInput.set('0');
-    comp.saveOverridePrice(STUB_LINE as any);
+    await comp.saveOverridePrice(STUB_LINE as any);
 
     expect(overrideLinePriceSpy).not.toHaveBeenCalled();
     expect(comp.overridePriceError()).toBe('Enter a valid unit price greater than zero.');
@@ -718,7 +719,7 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
 
     comp.startOverridePrice(STUB_LINE as any);
     comp.overridePriceInput.set('90');
-    comp.saveOverridePrice(STUB_LINE as any);
+    await comp.saveOverridePrice(STUB_LINE as any);
     await vi.runAllTimersAsync();
 
     expect(overrideLinePriceSpy).toHaveBeenCalledWith('INV-UID-1', 'LN-UID-1', 90);
@@ -744,7 +745,7 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
 
     comp.startOverridePrice(STUB_LINE as any);
     comp.overridePriceInput.set('90');
-    comp.saveOverridePrice(STUB_LINE as any);
+    await comp.saveOverridePrice(STUB_LINE as any);
     await vi.runAllTimersAsync();
 
     expect(comp.overridingLineUid()).toBe('LN-UID-1');
@@ -755,13 +756,13 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
   // ── Fat-finger soft guard (persona re-test, Sabina) — never blocks, only confirms ──────────
   // STUB_LINE.listPriceAmount is '100': >10x is >1000, <0.1x is <10.
 
-  it('prompts via window.confirm for a wildly-high price (>10x list) and proceeds when confirmed', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('prompts via the confirm dialog for a wildly-high price (>10x list) and proceeds when confirmed', async () => {
     const { overrideLinePriceSpy } = makeBed({
       invoice: { ...STUB_INVOICE, status: 'DRAFT' },
       lines: [STUB_LINE],
       overrideLinePriceSpy: vi.fn(() => of({ ...STUB_LINE, unitPriceAmount: '2000', priceOverridden: true })),
     });
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
     const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
     fixture.componentRef.setInput('uid', 'INV-UID-1');
     const comp = fixture.componentInstance;
@@ -769,21 +770,21 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
 
     comp.startOverridePrice(STUB_LINE as any);
     comp.overridePriceInput.set('2000'); // 20x the '100' list price
-    comp.saveOverridePrice(STUB_LINE as any);
+    await comp.saveOverridePrice(STUB_LINE as any);
     await vi.runAllTimersAsync();
 
     expect(confirmSpy).toHaveBeenCalledOnce();
-    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('20× the list price (100)'));
+    expect(confirmSpy).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('20× the list price (100)') }));
     expect(overrideLinePriceSpy).toHaveBeenCalledWith('INV-UID-1', 'LN-UID-1', 2000);
     expect(comp.overridingLineUid()).toBeNull();
   });
 
-  it('prompts via window.confirm for a wildly-low price (<0.1x list) and proceeds when confirmed', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('prompts via the confirm dialog for a wildly-low price (<0.1x list) and proceeds when confirmed', async () => {
     const { overrideLinePriceSpy } = makeBed({
       invoice: { ...STUB_INVOICE, status: 'DRAFT' },
       lines: [STUB_LINE],
     });
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
     const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
     fixture.componentRef.setInput('uid', 'INV-UID-1');
     const comp = fixture.componentInstance;
@@ -791,7 +792,7 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
 
     comp.startOverridePrice(STUB_LINE as any);
     comp.overridePriceInput.set('5'); // 0.05x the '100' list price
-    comp.saveOverridePrice(STUB_LINE as any);
+    await comp.saveOverridePrice(STUB_LINE as any);
     await vi.runAllTimersAsync();
 
     expect(confirmSpy).toHaveBeenCalledOnce();
@@ -799,12 +800,12 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
   });
 
   it('does NOT prompt for a normal override within ~0.1x–10x of the list price', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm');
     const { overrideLinePriceSpy } = makeBed({
       invoice: { ...STUB_INVOICE, status: 'DRAFT' },
       lines: [STUB_LINE],
       overrideLinePriceSpy: vi.fn(() => of({ ...STUB_LINE, unitPriceAmount: '90', priceOverridden: true })),
     });
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm');
     const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
     fixture.componentRef.setInput('uid', 'INV-UID-1');
     const comp = fixture.componentInstance;
@@ -812,7 +813,7 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
 
     comp.startOverridePrice(STUB_LINE as any);
     comp.overridePriceInput.set('90'); // 0.9x the '100' list price
-    comp.saveOverridePrice(STUB_LINE as any);
+    await comp.saveOverridePrice(STUB_LINE as any);
     await vi.runAllTimersAsync();
 
     expect(confirmSpy).not.toHaveBeenCalled();
@@ -820,11 +821,11 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
   });
 
   it('does nothing and keeps the editor open when the user cancels the confirm', async () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const { overrideLinePriceSpy } = makeBed({
       invoice: { ...STUB_INVOICE, status: 'DRAFT' },
       lines: [STUB_LINE],
     });
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
     const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
     fixture.componentRef.setInput('uid', 'INV-UID-1');
     const comp = fixture.componentInstance;
@@ -832,7 +833,7 @@ describe('SalesInvoiceDetailComponent — line price override', () => {
 
     comp.startOverridePrice(STUB_LINE as any);
     comp.overridePriceInput.set('2000'); // 20x the '100' list price
-    comp.saveOverridePrice(STUB_LINE as any);
+    await comp.saveOverridePrice(STUB_LINE as any);
     await vi.runAllTimersAsync();
 
     expect(confirmSpy).toHaveBeenCalledOnce();
@@ -1180,5 +1181,42 @@ describe('SalesInvoiceDetailComponent — stated unit price', () => {
 
     expect(comp.priceState()).toBe('idle');
     expect(comp.resolvedPrice()).toBeNull();
+  });
+});
+
+// ── Confirmation before finalise ───────────────────────────────────────────────
+
+describe('SalesInvoiceDetailComponent — finalise confirmation', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function ready() {
+    makeBed();
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { comp: fixture.componentInstance, sales: TestBed.inject(SalesService) as any };
+  }
+
+  it('finalises after the user confirms', async () => {
+    const { comp, sales } = await ready();
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+
+    await comp.finalise();
+
+    expect(confirmSpy).toHaveBeenCalledOnce();
+    expect(sales.finalise).toHaveBeenCalledWith('INV-UID-1');
+  });
+
+  it('does NOT finalise when the user answers no', async () => {
+    const { comp, sales } = await ready();
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
+
+    await comp.finalise();
+
+    expect(confirmSpy).toHaveBeenCalledOnce();
+    expect(sales.finalise).not.toHaveBeenCalled();
+    expect(comp.finalising()).toBe(false);
   });
 });

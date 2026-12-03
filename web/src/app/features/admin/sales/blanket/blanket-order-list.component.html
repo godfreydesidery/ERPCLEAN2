@@ -100,7 +100,7 @@
                             [class.status-tag--warn]="b.status === 'EXHAUSTED'"
                             [class.status-tag--danger]="b.status === 'CANCELLED'"
                             [class.status-tag--neutral]="b.status !== 'ACTIVE' && b.status !== 'EXHAUSTED' && b.status !== 'CANCELLED'">
-                        {{ b.status }}
+                        {{ b.status | enumLabel }}
                       </span>
                     </td>
                     <td class="small text-muted">{{ b.validFrom }}</td>

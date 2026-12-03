@@ -57,8 +57,7 @@
       @if (canManage()) {
         <button type="button" class="btn btn-primary btn-sm"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createPolicyForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Policy
         </button>
@@ -67,11 +66,8 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <div class="erp-card mb-3">
-        <div class="erp-card__head">
-          <h2>New Approval Policy</h2>
-        </div>
-        <div class="erp-card__body">
+      <app-modal title="New approval policy" size="xl" [busy]="saving()" (closed)="toggleCreateForm()">
+        <div>
           <form id="createPolicyForm" (ngSubmit)="create()" aria-label="Create approval policy">
             <div class="erp-form-grid">
               <div class="erp-field">
@@ -167,26 +163,25 @@
               }
             </div>
 
-            <div class="d-flex gap-2 mt-3">
+            @if (formError(); as msg) {
+              <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+            }
+            <div class="app-modal__actions">
+              <button type="button" class="btn btn-outline-secondary" (click)="toggleCreateForm()" [disabled]="saving()">
+                Cancel
+              </button>
               <button type="submit" class="btn btn-primary" [disabled]="saving()">
                 @if (saving()) {
                   <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                   Saving…
                 } @else {
-                  Create Policy
+                  Create policy
                 }
               </button>
-              <button type="button" class="btn btn-outline-secondary" (click)="toggleCreateForm()" [disabled]="saving()">
-                Cancel
-              </button>
             </div>
-
-            @if (formError(); as msg) {
-              <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
-            }
           </form>
         </div>
-      </div>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -246,7 +241,7 @@
                             [class.status-tag--ok]="p.status === 'ACTIVE'"
                             [class.status-tag--warn]="p.status === 'INACTIVE'"
                             [class.status-tag--neutral]="p.status === 'ARCHIVED'">
-                        <span class="status-tag__dot" aria-hidden="true"></span>{{ p.status }}
+                        <span class="status-tag__dot" aria-hidden="true"></span>{{ p.status | enumLabel }}
                       </span>
                     </td>
                     <td>

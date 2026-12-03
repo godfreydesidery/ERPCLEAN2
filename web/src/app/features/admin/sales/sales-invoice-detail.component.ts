@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { blobErrorMessage } from '../../../core/api/blob-error';
 import { ProductModel } from '../models/product.model';
@@ -31,6 +32,7 @@ import {
 import { DISCOUNT_OVERRIDE_PERMISSION, DiscountPolicyService } from './discount-policy.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -40,7 +42,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  * optional stated unit price, which prices the line when the catalogue cannot (no price list covers
  * the product in this company), exactly as the quotation and sales-order screens do; override a line's unit
  * price (DRAFT only, SALES.INVOICE.OVERRIDE, FR-SALES-08/BR-SALES-09) — a price >10x or <0.1x
- * the line's list price asks for a window.confirm before applying (soft fat-finger guard, never
+ * the line's list price asks for confirmation before applying (soft fat-finger guard, never
  * a hard block: any positive price is allowed once confirmed); shows a rounding note when
  * requestedQuantity differs from the billed quantity (weighed-goods scale-step rounding).
  * Payments panel: add/remove payments (DRAFT only, SALES.INVOICE.SETTLE).
@@ -51,12 +53,13 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-invoice-detail',
-  imports: [AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent],
   templateUrl: './sales-invoice-detail.component.html',
   styleUrl: './sales-invoice-detail.component.scss',
 })
 export class SalesInvoiceDetailComponent {
   private readonly salesService = inject(SalesService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly productService = inject(ProductService);
   private readonly documentsService = inject(DocumentsService);
   private readonly discountPolicy = inject(DiscountPolicyService);
@@ -186,11 +189,16 @@ export class SalesInvoiceDetailComponent {
   readonly cancellingDraft = signal(false);
 
   /** Discards this DRAFT (it has no number and posted nothing), then returns to the list. */
-  cancelDraft(): void {
+  async cancelDraft(): Promise<void> {
     if (this.cancellingDraft() || !this.isDraft()) return;
-    if (!window.confirm('Cancel this draft invoice? Its lines and any tenders on it are discarded.')) {
-      return;
-    }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Cancel this draft invoice?',
+      message: 'Its lines and any tenders on it are discarded.',
+      confirmLabel: 'Cancel draft',
+      cancelLabel: 'Keep draft',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.cancellingDraft.set(true);
     this.salesService.cancelDraft(this.uid()).subscribe({
       next: () => {
@@ -634,7 +642,7 @@ export class SalesInvoiceDetailComponent {
     this.overridePriceError.set(null);
   }
 
-  saveOverridePrice(line: SalesInvoiceLineDto): void {
+  async saveOverridePrice(line: SalesInvoiceLineDto): Promise<void> {
     const entered = normaliseAmount(this.overridePriceInput()) ?? '';
     const price = Number(entered);
     if (!entered || Number.isNaN(price) || price <= 0) {
@@ -645,7 +653,7 @@ export class SalesInvoiceDetailComponent {
     // Soft fat-finger guard (persona re-test, Sabina): never blocks a manager override — any
     // positive price is allowed — but a price wildly off the list price needs a confirm click.
     // Cancelling leaves the editor open with the entered value untouched.
-    if (!this.confirmIfFarFromListPrice(line, price)) return;
+    if (!(await this.confirmIfFarFromListPrice(line, price))) return;
 
     if (this.overridePriceSaving()) return;
     this.overridePriceSaving.set(true);
@@ -669,18 +677,20 @@ export class SalesInvoiceDetailComponent {
   /**
    * True when no confirmation is needed (list price unknown/zero, or the entered price is within
    * ~0.1x–10x of it) or the user confirmed a wildly-off price; false when they cancelled — the
-   * caller must not proceed. Uses window.confirm (existing app precedent: mass-price-change /
-   * company restore-defaults) rather than a bespoke dialog.
+   * caller must not proceed. Uses the app's confirmation dialog (ConfirmService).
    */
-  private confirmIfFarFromListPrice(line: SalesInvoiceLineDto, price: number): boolean {
+  private async confirmIfFarFromListPrice(line: SalesInvoiceLineDto, price: number): Promise<boolean> {
     const listPrice = Number(line.listPriceAmount);
     if (!(listPrice > 0)) return true;
     const ratio = price / listPrice;
     if (ratio <= 10 && ratio >= 0.1) return true;
     const multiple = ratio >= 10 ? Math.round(ratio) : Math.round(ratio * 100) / 100;
-    return window.confirm(
-      `This is about ${multiple}× the list price (${line.listPriceAmount}). Apply anyway?`,
-    );
+    return this.confirmDialog.confirm({
+      title: 'Apply this price?',
+      message: `It is about ${multiple}× the list price (${line.listPriceAmount}).`,
+      confirmLabel: 'Apply anyway',
+      tone: 'danger',
+    });
   }
 
   /**
@@ -742,7 +752,14 @@ export class SalesInvoiceDetailComponent {
     });
   }
 
-  removePayment(payment: SalesInvoicePaymentDto): void {
+  async removePayment(payment: SalesInvoicePaymentDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Remove this payment?',
+      message: 'The payment is taken off the invoice and the amount due is recalculated.',
+      confirmLabel: 'Remove payment',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyPaymentUid() !== null) return;
     this.rowBusyPaymentUid.set(payment.uid);
     this.salesService.removePayment(this.uid(), payment.uid).subscribe({
@@ -758,7 +775,16 @@ export class SalesInvoiceDetailComponent {
 
   // ── Finalise ───────────────────────────────────────────────────────────────
 
-  finalise(): void {
+  async finalise(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: this.invoice()?.invoiceNumber
+        ? `Finalise invoice ${this.invoice()!.invoiceNumber}?`
+        : 'Finalise this invoice?',
+      message: 'Once finalised it is posted and can no longer be edited.',
+      confirmLabel: 'Finalise',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.finalising()) return;
     this.finalising.set(true);
     this.finaliseError.set(null);
@@ -858,7 +884,14 @@ export class SalesInvoiceDetailComponent {
    * no prior row issues one, a FAILED/NOT_CONFIGURED/PENDING row retries in place, an ISSUED
    * row is a no-op that just re-returns itself.
    */
-  issueFiscalReceipt(): void {
+  async issueFiscalReceipt(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Issue the fiscal receipt?',
+      message: 'The invoice is sent for fiscalisation. An issued receipt is a legal record and cannot be withdrawn.',
+      confirmLabel: 'Issue receipt',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.issuingFiscal()) return;
     this.issuingFiscal.set(true);
     this.salesService.issueFiscalReceipt(this.uid()).subscribe({

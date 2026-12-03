@@ -190,7 +190,7 @@
                         <span class="status-tag"
                               [class.status-tag--ok]="s.status === 'OPEN' || s.status === 'RECONCILED'"
                               [class.status-tag--neutral]="s.status === 'CLOSED'">
-                          <span class="status-tag__dot"></span>{{ s.status }}
+                          <span class="status-tag__dot"></span>{{ s.status | enumLabel }}
                         </span>
                       </td>
                       <!--

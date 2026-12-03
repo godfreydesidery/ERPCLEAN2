@@ -27,9 +27,9 @@
             <span class="status-tag"
                   [class.status-tag--ok]="c.status === 'ACTIVE'"
                   [class.status-tag--neutral]="c.status === 'ARCHIVED'">
-              {{ c.status }}
+              {{ c.status | enumLabel }}
             </span>
-            <span class="status-tag status-tag--neutral">{{ c.customerKind }}</span>
+            <span class="status-tag status-tag--neutral">{{ c.customerKind | enumLabel }}</span>
             @if (canManage()) {
               @if (c.status === 'ACTIVE') {
                 <button type="button" class="btn btn-sm btn-outline-secondary ms-2"

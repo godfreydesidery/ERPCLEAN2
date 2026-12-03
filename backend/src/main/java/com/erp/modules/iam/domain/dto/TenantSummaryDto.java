@@ -26,5 +26,7 @@ public record TenantSummaryDto(
         /** ADR-0069: the tenant's plan, or null when it has none (unrestricted). */
         String planCode,
         /** ADR-0069 D-6: today's stage on the non-payment ladder; UNRESTRICTED without a plan. */
-        String subscriptionStage) {
+        String subscriptionStage,
+        /** V118: the tenant's web UI brand colour, {@code #rrggbb}, or null for the default. */
+        String brandColor) {
 }

@@ -4,6 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -27,6 +28,7 @@ import { DepreciationRunDto, DepreciationRunPreviewDto, RunDepreciationRequest }
 })
 export class DepreciationPostComponent {
   private readonly faService = inject(FixedAssetsService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly glService = inject(GlService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -124,7 +126,7 @@ export class DepreciationPostComponent {
     });
   }
 
-  postRun(): void {
+  async postRun(): Promise<void> {
     const companyId = this.selectedCompanyId();
     const fiscalPeriodUid = this.fFiscalPeriodUid().trim();
     const postingDate = this.fPostingDate().trim();
@@ -132,6 +134,13 @@ export class DepreciationPostComponent {
     if (!companyId) { this.postError.set('Select a company.'); return; }
     if (!fiscalPeriodUid) { this.postError.set('Fiscal period UID is required.'); return; }
     if (!postingDate) { this.postError.set('Posting date is required.'); return; }
+    const ok = await this.confirmDialog.confirm({
+      title: 'Post this depreciation run?',
+      message: 'It posts depreciation to the general ledger for the chosen period and cannot be edited afterwards.',
+      confirmLabel: 'Post run',
+      tone: 'danger',
+    });
+    if (!ok) return;
 
     this.posting.set(true);
     this.postError.set(null);

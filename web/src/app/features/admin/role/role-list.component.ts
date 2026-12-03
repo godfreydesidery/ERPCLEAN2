@@ -6,6 +6,7 @@ import { RoleService } from './role.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Lists all roles. ROLE.VIEW is sufficient to reach this screen.
  * The inline create form and per-row Edit link are shown only when the caller also holds
@@ -13,7 +14,7 @@ import { SessionStore } from '../../../core/auth/session.store';
  */
 @Component({
   selector: 'app-role-list',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './role-list.component.html',
   styleUrl: './role-list.component.scss',
 })

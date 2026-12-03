@@ -362,6 +362,65 @@ class OrganisationServiceImplTest {
         return gate;
     }
 
+    // ---- V118 brand colour: Orbix (the platform operator) sets it; a tenant never can ----------
+
+    @Test
+    @DisplayName("a tenant caller cannot set a brand colour — not even on its own organisation")
+    void aTenantCannotSetABrandColour() {
+        Organisation own = organisation(7L, "Own Customer");
+        lenient().when(organisations.findByUid("own-uid")).thenReturn(Optional.of(own));
+        actingAs(7L, false);
+
+        assertThatThrownBy(() -> service.setBrandColor("own-uid", "#9b1c3c"))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessageNotContainingAny("Own Customer", "own-uid", "permission");
+
+        assertThat(own.getBrandColor()).isNull();
+        verify(organisations, never()).save(any(Organisation.class));
+    }
+
+    @Test
+    @DisplayName("the platform operator sets a tenant's colour, normalised and audited")
+    void thePlatformOperatorSetsABrandColour() {
+        Organisation target = organisation(99L, "A Customer");
+        when(organisations.findByUid("other-uid")).thenReturn(Optional.of(target));
+        actingAs(7L, true);
+
+        var dto = service.setBrandColor("other-uid", " #9B1C3C ");
+
+        assertThat(target.getBrandColor()).isEqualTo("#9b1c3c");
+        assertThat(dto.brandColor()).isEqualTo("#9b1c3c");
+        ArgumentCaptor<AuditEvent> event = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(audit).record(event.capture());
+        assertThat(event.getValue().action()).isEqualTo("ORG.BRAND_COLOR");
+    }
+
+    @Test
+    @DisplayName("a blank colour clears it back to the product default")
+    void blankClearsTheBrandColour() {
+        Organisation target = organisation(99L, "A Customer");
+        target.setBrandColor("#9b1c3c");
+        when(organisations.findByUid("other-uid")).thenReturn(Optional.of(target));
+        actingAs(7L, true);
+
+        service.setBrandColor("other-uid", "  ");
+
+        assertThat(target.getBrandColor()).isNull();
+    }
+
+    @Test
+    @DisplayName("a colour too light for white button text is refused and nothing is saved")
+    void aTooLightColourIsRefused() {
+        Organisation target = organisation(99L, "A Customer");
+        when(organisations.findByUid("other-uid")).thenReturn(Optional.of(target));
+        actingAs(7L, true);
+
+        assertThatThrownBy(() -> service.setBrandColor("other-uid", "#facc15"))
+                .isInstanceOf(ConflictException.class);
+        assertThat(target.getBrandColor()).isNull();
+        verify(organisations, never()).save(any(Organisation.class));
+    }
+
     /** An organisation with an id, which a mock repository never assigns. */
     private static Organisation organisation(Long id, String name) {
         Organisation org = new Organisation(name);

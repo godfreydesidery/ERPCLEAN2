@@ -276,7 +276,7 @@ describe('ApprovalPolicyDetailComponent — deactivate lifecycle action', () => 
     await fixture.whenStable();
 
     const comp = fixture.componentInstance;
-    comp.deactivate();
+    await comp.deactivate();
     vi.runAllTimers();
     await fixture.whenStable();
 
@@ -294,7 +294,7 @@ describe('ApprovalPolicyDetailComponent — deactivate lifecycle action', () => 
     vi.runAllTimers();
     await fixture.whenStable();
 
-    fixture.componentInstance.deactivate();
+    await fixture.componentInstance.deactivate();
     vi.runAllTimers();
     await fixture.whenStable();
 

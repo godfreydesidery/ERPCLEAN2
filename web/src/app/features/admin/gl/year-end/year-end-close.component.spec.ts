@@ -215,7 +215,7 @@ describe('YearEndCloseComponent — reopen', () => {
     const svc = TestBed.inject(YearEndCloseService) as any;
     await vi.runAllTimersAsync();
 
-    comp.reopen(comp.fiscalYears()[0]);
+    await comp.reopen(comp.fiscalYears()[0]);
     expect(svc.reopenFiscalYear).toHaveBeenCalledWith('FY1');
   });
 
@@ -224,7 +224,7 @@ describe('YearEndCloseComponent — reopen', () => {
     const comp = TestBed.createComponent(YearEndCloseComponent).componentInstance;
     await vi.runAllTimersAsync();
 
-    comp.reopen(comp.fiscalYears()[0]);
+    await comp.reopen(comp.fiscalYears()[0]);
     expect(comp.fiscalYears()[0].status).toBe('OPEN');
   });
 });
@@ -241,7 +241,7 @@ describe('YearEndCloseComponent — rowBusyUid guard', () => {
 
     // Manually set a busy state (simulates mid-flight).
     comp.rowBusyUid.set('FY1');
-    comp.reopen(comp.fiscalYears()[1]);
+    await comp.reopen(comp.fiscalYears()[1]);
 
     expect(svc.reopenFiscalYear).not.toHaveBeenCalled();
   });
@@ -259,7 +259,7 @@ describe('YearEndCloseComponent — status pill rendering', () => {
 
     const pill = fixture.nativeElement.querySelector('.status-tag.status-tag--ok') as HTMLElement | null;
     expect(pill).not.toBeNull();
-    expect(pill!.textContent?.trim()).toBe('OPEN');
+    expect(pill!.textContent?.trim()).toBe('Open');
   });
 
   it('CLOSED year renders status-tag--neutral pill', async () => {
@@ -270,6 +270,6 @@ describe('YearEndCloseComponent — status pill rendering', () => {
 
     const pill = fixture.nativeElement.querySelector('.status-tag.status-tag--neutral') as HTMLElement | null;
     expect(pill).not.toBeNull();
-    expect(pill!.textContent?.trim()).toBe('CLOSED');
+    expect(pill!.textContent?.trim()).toBe('Closed');
   });
 });

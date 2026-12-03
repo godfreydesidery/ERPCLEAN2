@@ -26,6 +26,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
@@ -713,5 +714,25 @@ describe('ProductDetailComponent — branch menu card (ADR-0073)', () => {
     comp.editBranch(comp.branches()[0]!, { price: '3000' });
     comp.saveBranchMenu(comp.branches()[0]!);
     expect(setBranchMenu).toHaveBeenCalledWith(expect.any(String), { branchUid: 'B5', soldHere: true, price: '3000' });
+  });
+});
+
+// ── Archive confirmation ────────────────────────────────────────────────────────
+
+describe('ProductDetailComponent — archive() confirmation', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('does not archive when the user answers "no" to the confirmation', async () => {
+    makeBed({ archive: vi.fn(() => of(PRODUCT)) } as Partial<MockSvc>);
+    TestBed.overrideProvider(ConfirmService, { useValue: { confirm: () => Promise.resolve(false) } });
+    const fixture = await createDetail();
+    const comp = fixture.componentInstance;
+    const svc = asMock(TestBed.inject(ProductService));
+
+    await comp.archive();
+
+    expect(svc['archive']).not.toHaveBeenCalled();
+    expect(comp.archiving()).toBe(false);
   });
 });

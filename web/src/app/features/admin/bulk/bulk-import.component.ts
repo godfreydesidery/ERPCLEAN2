@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { blobErrorMessage } from '../../../core/api/blob-error';
 import { Company } from '../models/company.model';
 import { PriceListDto } from '../models/product.model';
@@ -11,6 +12,7 @@ import { ProductService } from '../products/product.service';
 import { EntityDescriptor, ImportReport } from './bulk-import.model';
 import { BulkImportService } from './bulk-import.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type EntitiesState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 /** The entity key whose export needs a price-list picker (the export defaults to the company's
@@ -35,12 +37,13 @@ const STOCK_ENTITY_KEY = 'stock';
  */
 @Component({
   selector: 'app-bulk-import',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './bulk-import.component.html',
   styleUrl: './bulk-import.component.scss',
 })
 export class BulkImportComponent {
   private readonly bulkService = inject(BulkImportService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly productService = inject(ProductService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -295,10 +298,17 @@ export class BulkImportComponent {
 
   // ── Commit ───────────────────────────────────────────────────────────────────
 
-  commit(): void {
+  async commit(): Promise<void> {
     const key = this.selectedKey();
     const file = this.selectedFile();
     if (!key || !file || !this.canCommit() || this.committing()) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Commit this import?',
+      message: 'Valid rows are created or updated now. The changes are not rolled back automatically.',
+      confirmLabel: 'Commit import',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.committing.set(true);
     this.commitError.set(null);
     this.bulkService.commit(key, file).subscribe({

@@ -83,7 +83,7 @@
                             [class.status-tag--ok]="row.status === 'ACTIVE'"
                             [class.status-tag--neutral]="row.status === 'INACTIVE'"
                             [class.status-tag--warn]="row.status === 'ARCHIVED'">
-                        {{ row.status }}
+                        {{ row.status | enumLabel }}
                       </span>
                     </td>
                     <td>

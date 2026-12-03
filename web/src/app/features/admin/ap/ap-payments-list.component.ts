@@ -19,6 +19,7 @@ import { CashbankService } from '../cashbank/cashbank.service';
 import { CashBankAccountDto } from '../cashbank/models/cashbank.model';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { companyId: string; supplierUid: string; page: number }
@@ -30,7 +31,7 @@ interface LoadTrigger { companyId: string; supplierUid: string; page: number }
  */
 @Component({
   selector: 'app-ap-payments-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './ap-payments-list.component.html',
   styleUrl: './ap-payments-list.component.scss',
 })

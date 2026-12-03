@@ -96,7 +96,7 @@
           <span class="status-tag"
                 [class.status-tag--ok]="reconciliation()!.status === 'COMPLETED'"
                 [class.status-tag--warn]="reconciliation()!.status !== 'COMPLETED'">
-            {{ reconciliation()!.status }}
+            {{ reconciliation()!.status | enumLabel }}
           </span>
           <span style="font-size:0.82rem;color:var(--erp-text-2)">Statement date: {{ reconciliation()!.statementDate }}</span>
         </div>
@@ -217,7 +217,7 @@
                     <span class="status-tag"
                           [class.status-tag--ok]="txn.direction === 'IN'"
                           [class.status-tag--danger]="txn.direction === 'OUT'">
-                      {{ txn.direction }}
+                      {{ txn.direction | enumLabel }}
                     </span>
                   </td>
                   <td class="num mono">{{ fmtMoney(txn.amount) }}</td>

@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, debounceTime, distinctUntilChanged, of, switchMap } from 'rxjs';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { StockCountDto, StockCountLineDto } from './stock-count.model';
 import { StockCountService } from './stock-count.service';
@@ -17,6 +18,7 @@ import { ProductModel } from '../../models/product.model';
 import { ExportFormat } from '../../reporting/models/reporting.model';
 import { downloadBlob } from '../../reporting/reporting.utils';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 /** Counts up to this many distinct products load their pack sizes up front; larger ones on focus. */
 const EAGER_UNIT_PRODUCTS = 50;
 
@@ -62,13 +64,14 @@ export function lineIsExactly(line: StockCountLineDto, query: string): boolean {
  */
 @Component({
   selector: 'app-stock-count-detail',
-  imports: [AppDatePipe, FormsModule, RouterLink, DecimalPipe, NgClass],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, NgClass],
   templateUrl: './stock-count-detail.component.html',
   styleUrl: './stock-count-detail.component.scss',
 })
 export class StockCountDetailComponent {
   private readonly countService = inject(StockCountService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly unitOptions = inject(StockUnitOptionsService);
   private readonly products = inject(ProductService);
   protected readonly session = inject(SessionStore);
@@ -416,7 +419,14 @@ export class StockCountDetailComponent {
 
   // ── Cancel ────────────────────────────────────────────────────────────────────
 
-  cancelCount(): void {
+  async cancelCount(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Cancel this stock count?',
+      message: 'The count is cancelled and no stock adjustments will be posted from it.',
+      confirmLabel: 'Cancel count',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.cancelError.set(null);
     this.cancelling.set(true);
     this.countService.cancel(this.uid()).subscribe({
