@@ -1,80 +1,74 @@
-/* Login — split screen (premium refresh 2026-12): the form on plain white, a brand-colour panel on
-   wide screens. The panel is pure decoration (aria-hidden); everything a user needs is in the form. */
+/* Sign-in: plain and centred, just the Orbix logo (owner, 2026-12-03). One white card on the app's
+   canvas; nothing else on the page. */
 
 .login-shell {
   min-height: 100vh;
   /* dvh accounts for mobile browser chrome (URL bar / safe areas). */
   min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  background: var(--erp-card);
-}
-
-@media (min-width: 992px) {
-  .login-shell {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-
-/* ---- Form pane ---- */
-.login-pane {
   display: flex;
   flex-direction: column;
-  padding: max(2rem, env(safe-area-inset-top)) clamp(1.25rem, 5vw, 3.5rem) max(1.5rem, env(safe-area-inset-bottom));
-}
-
-.login-brand {
-  display: flex;
   align-items: center;
-  gap: 0.625rem;
+  justify-content: center;
+  gap: 1.25rem;
+  padding: max(1.5rem, env(safe-area-inset-top)) 1rem max(1.5rem, env(safe-area-inset-bottom));
+  background: var(--erp-canvas);
 }
 
-.brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--erp-primary);
-  color: #fff;
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 2.25rem 2rem 2rem;
+  background: var(--erp-card);
+  border: 1px solid var(--erp-border);
+  border-radius: 16px;
+  box-shadow: var(--erp-shadow);
+}
+
+/* ---- Logo ---- */
+.login-logo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.75rem;
+}
+
+.login-logo__mark {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
   display: grid;
   place-items: center;
-  font-size: 1.05rem;
+  background: var(--erp-primary);
+  color: #fff;
+  font-size: 1.85rem;
   font-weight: 700;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(17, 19, 24, 0.16);
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
-.brand-title {
-  font-weight: 600;
-  letter-spacing: 0.06em;
+.login-logo__word {
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   color: var(--erp-text);
 }
 
-.login-form-wrap {
-  width: 100%;
-  max-width: 380px;
-  margin: auto;
-  padding-block: 2.5rem;
+.login-logo__word span {
+  font-weight: 400;
+  color: var(--erp-text-3);
 }
 
 .login-heading {
-  font-size: 1.75rem;
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  margin: 0 0 0.375rem;
+  font-size: 1.25rem;
+  font-weight: 650;
+  text-align: center;
+  margin: 0 0 1.5rem;
 }
 
-.login-sub {
-  color: var(--erp-text-2);
-  margin: 0 0 1.75rem;
-}
-
-.form-label {
-  font-size: 0.875rem;
-  margin-bottom: 0.375rem;
-}
-
+/* ---- Fields ---- */
 .login-input {
   font-size: 1rem;
-  border-radius: var(--erp-radius-sm);
 }
 
 .login-password {
@@ -83,10 +77,11 @@
   }
 
   .btn-outline-secondary {
-    min-width: 46px;   /* 44px+ touch target */
+    min-width: 46px; /* 44px+ touch target */
     color: var(--erp-text-3);
-    border-color: var(--erp-border-strong);
+    border-color: var(--erp-input-border);
     border-left: 0;
+    background: var(--erp-card);
     box-shadow: none;
   }
 
@@ -107,79 +102,22 @@
   font-size: 1rem;
 }
 
-.login-note {
-  color: var(--erp-text-3);
-  font-size: 0.8125rem;
-  margin: 1rem 0 0;
-}
-
 .login-copyright {
-  color: var(--erp-text-3);
+  margin: 0;
   font-size: 0.8125rem;
-  margin: 0;
+  color: var(--erp-text-3);
 }
 
-/* ---- Brand panel ---- */
-.login-aside {
-  display: none;
-}
-
-@media (min-width: 992px) {
-  .login-aside {
-    display: flex;
-    align-items: flex-end;
-    margin: 0.75rem;
-    border-radius: 18px;
-    overflow: hidden;
-    color: #fff;
-    padding: clamp(2rem, 4vw, 3.5rem);
-    background:
-      radial-gradient(circle at 85% 12%, rgba(255, 255, 255, 0.22), transparent 42%),
-      radial-gradient(circle at 10% 95%, rgba(0, 0, 0, 0.22), transparent 50%),
-      linear-gradient(160deg, var(--erp-primary), var(--erp-primary-active));
+/* Phones: the card fills the width with a little gutter; very short screens start at the top so
+   the keyboard does not cover the fields. */
+@media (max-width: 575.98px) {
+  .login-card {
+    padding: 1.75rem 1.25rem 1.5rem;
   }
 }
 
-.login-aside__inner {
-  max-width: 460px;
-}
-
-.login-aside__title {
-  font-size: clamp(1.75rem, 2.4vw, 2.25rem);
-  line-height: 1.12;
-  letter-spacing: -0.025em;
-  font-weight: 600;
-  margin: 0 0 1.75rem;
-}
-
-.login-aside__list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 0.75rem;
-  font-size: 0.975rem;
-  color: rgba(255, 255, 255, 0.92);
-
-  li {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  i {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    display: grid;
-    place-items: center;
-    background: rgba(255, 255, 255, 0.16);
-  }
-}
-
-/* Very short viewports (landscape phones) — don't vertically centre the form under the keyboard. */
 @media (max-height: 600px) {
-  .login-form-wrap {
-    margin-top: 0;
+  .login-shell {
+    justify-content: flex-start;
   }
 }
