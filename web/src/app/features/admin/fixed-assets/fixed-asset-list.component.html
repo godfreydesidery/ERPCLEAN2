@@ -106,7 +106,7 @@
                         [class.status-tag--ok]="asset.status === 'IN_SERVICE'"
                         [class.status-tag--neutral]="asset.status === 'DISPOSED'"
                         [class.status-tag--danger]="asset.status === 'WRITTEN_OFF'">
-                        <span class="status-tag__dot" aria-hidden="true"></span>{{ asset.status }}
+                        <span class="status-tag__dot" aria-hidden="true"></span>{{ asset.status | enumLabel }}
                       </span>
                     </td>
                     <td class="small">{{ asset.depreciationMethod === 'STRAIGHT_LINE' ? 'SL' : 'RB' }}</td>

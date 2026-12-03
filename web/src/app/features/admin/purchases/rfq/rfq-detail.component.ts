@@ -17,6 +17,7 @@ import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
 import { PageMeta } from '../../../../core/api/api-response.model';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 /** Per-line entry in the capture-quote form. */
 interface QuoteLineEntry {
   rfqLineId: string;
@@ -37,7 +38,7 @@ interface QuoteLineEntry {
  */
 @Component({
   selector: 'app-rfq-detail',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent, PaginatorComponent],
   templateUrl: './rfq-detail.component.html',
   styleUrl: './rfq-detail.component.scss',
 })

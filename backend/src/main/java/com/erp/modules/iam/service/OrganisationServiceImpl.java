@@ -229,6 +229,32 @@ public class OrganisationServiceImpl implements OrganisationService {
         return OrganisationDto.from(org);
     }
 
+    @Override
+    @Transactional
+    public OrganisationDto setBrandColor(String uid, String brandColor) {
+        // Owner ruling (2026-12-02): Orbix sets each client's colour; a tenant's own administrator
+        // cannot. Same defence in depth as setStatus - the controller gate is a platform-module code,
+        // and this restates it here, answering NOT FOUND so the refusal is no existence oracle.
+        RequestContext.Principal caller = RequestContext.get();
+        if (!isPlatformOperator(caller)) {
+            throw new NotFoundException("Organisation not found.");
+        }
+        var org = organisations.findByUid(uid)
+                .orElseThrow(() -> new NotFoundException("Organisation not found."));
+
+        String colour = BrandColors.normalise(brandColor);
+        String previous = org.getBrandColor();
+        org.setBrandColor(colour);
+        organisations.save(org);
+
+        audit.record(AuditEvent.of(AuditActions.ORG_BRAND_COLOR,
+                        "organisations", org.getId(), org.getUid())
+                .detail(java.util.Map.of(
+                        "from", String.valueOf(previous),
+                        "to", String.valueOf(colour))));
+        return OrganisationDto.from(org);
+    }
+
     /**
      * Whether the caller acts for the VENDOR rather than for a tenant.
      *
@@ -286,7 +312,8 @@ public class OrganisationServiceImpl implements OrganisationService {
                         o.getId().equals(callerOrg),
                         subscriptionGate.entitlementOf(o.getId())
                                 .map(e -> e.plan().name()).orElse(null),
-                        subscriptionGate.stageOf(o.getId()).name()))
+                        subscriptionGate.stageOf(o.getId()).name(),
+                        o.getBrandColor()))
                 .toList();
     }
 

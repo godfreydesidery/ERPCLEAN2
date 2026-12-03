@@ -63,7 +63,7 @@
                           [class.status-tag--warn]="t.severity.toUpperCase() === 'HIGH'"
                           [class.status-tag--info]="t.severity.toUpperCase() === 'MEDIUM'"
                           [class.status-tag--neutral]="t.severity.toUpperCase() !== 'CRITICAL' && t.severity.toUpperCase() !== 'HIGH' && t.severity.toUpperCase() !== 'MEDIUM'">
-                      {{ t.severity }}
+                      {{ t.severity | enumLabel }}
                     </span>
                   </td>
                   <td class="mono text-muted">{{ t.defaultChannels }}</td>
@@ -71,7 +71,7 @@
                     <span class="status-tag"
                           [class.status-tag--ok]="t.status === 'ACTIVE'"
                           [class.status-tag--neutral]="t.status !== 'ACTIVE'">
-                      {{ t.status }}
+                      {{ t.status | enumLabel }}
                     </span>
                   </td>
                   <td>

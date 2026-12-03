@@ -10,9 +10,10 @@ import { StockLocationService } from '../locations/stock-location.service';
 import { downloadBlob } from '../../reporting/reporting.utils';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 @Component({
   selector: 'app-stock-transfer-detail',
-  imports: [AppDatePipe, DecimalPipe, RouterLink],
+  imports: [EnumLabelPipe, AppDatePipe, DecimalPipe, RouterLink],
   templateUrl: './stock-transfer-detail.component.html',
   styleUrl: './stock-transfer-detail.component.scss',
 })

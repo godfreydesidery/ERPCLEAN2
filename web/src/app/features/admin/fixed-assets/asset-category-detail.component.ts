@@ -11,6 +11,7 @@ import {
 } from './models/fixed-assets.model';
 import { FixedAssetsService } from './fixed-assets.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -19,7 +20,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-asset-category-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './asset-category-detail.component.html',
   styleUrl: './asset-category-detail.component.scss',
 })

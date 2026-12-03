@@ -106,7 +106,7 @@
                     <span class="status-tag"
                           [class.status-tag--ok]="u.status === 'ACTIVE'"
                           [class.status-tag--neutral]="u.status !== 'ACTIVE'">
-                      {{ u.status }}
+                      {{ u.status | enumLabel }}
                     </span>
                   </td>
                   <td>

@@ -13,7 +13,7 @@
           [class.status-tag--ok]="a.status === 'IN_SERVICE'"
           [class.status-tag--neutral]="a.status === 'DISPOSED'"
           [class.status-tag--danger]="a.status === 'WRITTEN_OFF'">
-          <span class="status-tag__dot" aria-hidden="true"></span>{{ a.status }}
+          <span class="status-tag__dot" aria-hidden="true"></span>{{ a.status | enumLabel }}
         </span>
       }
     </h1>
@@ -569,7 +569,7 @@
                             <span class="status-tag"
                               [class.status-tag--ok]="rv.direction === 'UP'"
                               [class.status-tag--danger]="rv.direction === 'DOWN'">
-                              <span class="status-tag__dot" aria-hidden="true"></span>{{ rv.direction }}
+                              <span class="status-tag__dot" aria-hidden="true"></span>{{ rv.direction | enumLabel }}
                             </span>
                           </td>
                           <td class="num mono">{{ +rv.deltaAmount | number:'1.2-2' }}</td>

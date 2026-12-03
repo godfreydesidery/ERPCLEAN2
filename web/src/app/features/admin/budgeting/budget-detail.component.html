@@ -119,7 +119,7 @@
                       [class.status-tag--warn]="v.status === 'DRAFT' || v.status === 'SUBMITTED'"
                       [class.status-tag--danger]="v.status === 'REJECTED'"
                       [class.status-tag--neutral]="v.status === 'SUPERSEDED'">
-                  {{ v.status }}
+                  {{ v.status | enumLabel }}
                 </span>
                 <span class="spacer"></span>
                 <span class="small text-muted">{{ totalLines(v) }} line(s)</span>

@@ -28,7 +28,7 @@
                 <span class="status-tag"
                       [class.status-tag--ok]="r.status === 'CONFIRMED'"
                       [class.status-tag--warn]="r.status === 'DRAFT'">
-                  {{ r.status }}
+                  {{ r.status | enumLabel }}
                 </span>
                 <a class="small text-muted"
                    [routerLink]="['/admin/deliveries/uid', r.deliveryUid]">

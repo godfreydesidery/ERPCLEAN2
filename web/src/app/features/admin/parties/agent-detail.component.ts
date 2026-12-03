@@ -14,6 +14,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { UserService } from '../user/user.service';
 import { AgentService } from './agent.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -23,7 +24,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-agent-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './agent-detail.component.html',
   styleUrl: './agent-detail.component.scss',
 })

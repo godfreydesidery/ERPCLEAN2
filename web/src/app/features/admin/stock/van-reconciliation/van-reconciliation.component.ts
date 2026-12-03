@@ -22,6 +22,7 @@ import {
 import { VanReconciliationService } from './van-reconciliation.service';
 import { todayLocal } from '../../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 /** Per-line raw edit state (string-backed inputs, coerced with + at compute time). */
 interface LineEditRow {
   productUid: string;
@@ -73,7 +74,7 @@ function numOrZero(v: string): number {
  */
 @Component({
   selector: 'app-van-reconciliation',
-  imports: [FormsModule, RouterLink, DecimalPipe, DatePipe, UidPickerComponent, LookupNoticeComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, DatePipe, UidPickerComponent, LookupNoticeComponent],
   templateUrl: './van-reconciliation.component.html',
   styleUrl: './van-reconciliation.component.scss',
 })

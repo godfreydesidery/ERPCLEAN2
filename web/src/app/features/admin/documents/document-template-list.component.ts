@@ -10,6 +10,7 @@ import {
   UpdateDocumentTemplateRequest,
 } from './models/documents.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 interface EditRow {
@@ -30,7 +31,7 @@ interface EditRow {
  */
 @Component({
   selector: 'app-document-template-list',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './document-template-list.component.html',
   styleUrl: './document-template-list.component.scss',
 })

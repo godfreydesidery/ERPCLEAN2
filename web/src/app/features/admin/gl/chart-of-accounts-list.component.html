@@ -64,8 +64,7 @@
       @if (canManage()) {
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createAccountForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Account
         </button>
@@ -74,13 +73,11 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <div class="erp-card mb-3">
-        <div class="erp-card__head">
-          <h2>New Account</h2>
-        </div>
-        <div class="erp-card__body">
-          <form id="createAccountForm" class="erp-form-grid"
+      <app-modal title="New account" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
+        <div>
+          <form id="createAccountForm"
                 (ngSubmit)="create()" aria-label="Create account">
+            <div class="erp-form-grid">
             <div class="erp-field">
               <label class="form-label" for="newCode">
                 Code <span class="text-danger" aria-hidden="true">*</span>
@@ -111,27 +108,28 @@
                 }
               </select>
             </div>
-            <div class="erp-field full d-flex gap-2 align-items-end">
+            </div>
+
+            @if (formError(); as msg) {
+              <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+            }
+            <div class="app-modal__actions">
+              <button type="button" class="btn btn-outline-secondary"
+                      [disabled]="saving()" (click)="toggleCreateForm()">
+                Cancel
+              </button>
               <button type="submit" class="btn btn-primary" [disabled]="saving()">
                 @if (saving()) {
                   <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                   Saving…
                 } @else {
-                  Create
+                  Create account
                 }
               </button>
-              <button type="button" class="btn btn-outline-secondary"
-                      [disabled]="saving()" (click)="toggleCreateForm()">
-                Cancel
-              </button>
             </div>
-
-            @if (formError(); as msg) {
-              <p class="erp-field full text-danger small mt-1 mb-0" role="alert">{{ msg }}</p>
-            }
           </form>
         </div>
-      </div>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -187,7 +185,7 @@
                             [class.status-tag--neutral]="a.accountType === 'EQUITY'"
                             [class.status-tag--ok]="a.accountType === 'INCOME'"
                             [class.status-tag--danger]="a.accountType === 'EXPENSE'">
-                        {{ a.accountType }}
+                        {{ a.accountType | enumLabel }}
                       </span>
                     </td>
                     <td class="small text-muted">{{ a.normalBalance }}</td>

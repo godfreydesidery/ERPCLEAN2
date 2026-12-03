@@ -9,6 +9,7 @@ import { JournalEntryDto } from './models/gl.model';
 import { GlService } from './gl.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -19,7 +20,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-journal-entry-detail',
-  imports: [AppDatePipe, RouterLink, FormsModule],
+  imports: [EnumLabelPipe, AppDatePipe, RouterLink, FormsModule],
   templateUrl: './journal-entry-detail.component.html',
   styleUrl: './journal-entry-detail.component.scss',
 })

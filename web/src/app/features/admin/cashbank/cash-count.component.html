@@ -110,7 +110,7 @@
               [class.status-tag--warn]="c.status === 'OPEN'"
               [class.status-tag--neutral]="c.status === 'COUNTED'"
               [class.status-tag--ok]="c.status === 'RECONCILED'">
-          {{ c.status }}
+          {{ c.status | enumLabel }}
         </span>
         <span style="font-size:0.82rem;color:var(--erp-text-2)">
           {{ c.cashBankAccountName }} — {{ c.businessDate }}

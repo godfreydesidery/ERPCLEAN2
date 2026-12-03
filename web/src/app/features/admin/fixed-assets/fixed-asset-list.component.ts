@@ -16,6 +16,7 @@ import type { FixedAssetPage } from './fixed-assets.service';
 import { FixedAssetDto, FixedAssetStatus } from './models/fixed-assets.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -26,7 +27,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-fixed-asset-list',
-  imports: [FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './fixed-asset-list.component.html',
   styleUrl: './fixed-asset-list.component.scss',
 })

@@ -111,7 +111,7 @@ describe('PriceListListComponent — default price list', () => {
     // A green Default tag one column from an ARCHIVED tag claims a list is pricing stock; nothing
     // reads an archived list, so the row shows the plain "not the default" dash instead.
     expect(fixture.nativeElement.querySelector('.status-tag--ok')).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('ARCHIVED');
+    expect(fixture.nativeElement.textContent).toContain('Archived');
   });
 
   it('promotes with ONE call to the purpose-built endpoint, then reloads', () => {

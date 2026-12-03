@@ -99,7 +99,7 @@
                             [class.status-tag--warn]="row.opportunityStatus === 'OPEN'"
                             [class.status-tag--ok]="row.opportunityStatus === 'WON'"
                             [class.status-tag--danger]="row.opportunityStatus === 'LOST'">
-                        {{ row.opportunityStatus }}
+                        {{ row.opportunityStatus | enumLabel }}
                       </span>
                     </td>
                     <td class="small text-muted">{{ stageName(row.pipelineStageId) }}</td>

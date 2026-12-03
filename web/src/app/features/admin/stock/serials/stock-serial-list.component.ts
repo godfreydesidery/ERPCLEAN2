@@ -21,6 +21,7 @@ import { PaginatorComponent } from '../../../../shared/paginator/paginator.compo
 import { UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
 import type { UidOption } from '../../../../shared/uid-picker/uid-picker.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 type ViewMode = 'location' | 'product';
@@ -36,7 +37,7 @@ interface LoadTrigger { page: number; mode: ViewMode }
  */
 @Component({
   selector: 'app-stock-serial-list',
-  imports: [FormsModule, SlicePipe, PaginatorComponent, UidPickerComponent, LookupNoticeComponent],
+  imports: [EnumLabelPipe, FormsModule, SlicePipe, PaginatorComponent, UidPickerComponent, LookupNoticeComponent],
   templateUrl: './stock-serial-list.component.html',
   styleUrl: './stock-serial-list.component.scss',
 })

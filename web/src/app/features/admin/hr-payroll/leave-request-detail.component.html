@@ -19,7 +19,7 @@
             [class.status-tag--warn]="r.status === 'PENDING'"
             [class.status-tag--danger]="r.status === 'REJECTED' || r.status === 'CANCELLED'"
             [class.status-tag--neutral]="r.status !== 'APPROVED' && r.status !== 'PENDING' && r.status !== 'REJECTED' && r.status !== 'CANCELLED'">
-            <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status }}
+            <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
           </span>
         }
       </div>

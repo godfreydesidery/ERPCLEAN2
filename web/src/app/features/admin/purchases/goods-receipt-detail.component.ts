@@ -16,6 +16,7 @@ import { DocumentsService } from '../documents/documents.service';
 import { PurchasesService } from './purchases.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -25,7 +26,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-goods-receipt-detail',
-  imports: [AppDatePipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './goods-receipt-detail.component.html',
   styleUrl: './goods-receipt-detail.component.scss',
 })

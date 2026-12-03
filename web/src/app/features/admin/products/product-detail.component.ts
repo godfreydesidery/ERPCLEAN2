@@ -36,6 +36,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { ProductService } from './product.service';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -46,7 +47,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-product-detail',
-  imports: [FormsModule, RouterLink, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent],
   templateUrl: './product-detail.component.html',
   styleUrl: './product-detail.component.scss',
 })

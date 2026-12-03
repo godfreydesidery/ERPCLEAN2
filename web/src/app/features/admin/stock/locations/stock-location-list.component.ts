@@ -23,7 +23,9 @@ import { UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.com
 import type { UidOption } from '../../../../shared/uid-picker/uid-picker.component';
 import { AgentService } from '../../parties/agent.service';
 import { AgentModel } from '../../models/party.model';
+import { ModalComponent } from '../../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -38,7 +40,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-stock-location-list',
-  imports: [FormsModule, PaginatorComponent, UidPickerComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, PaginatorComponent, UidPickerComponent],
   templateUrl: './stock-location-list.component.html',
   styleUrl: './stock-location-list.component.scss',
 })

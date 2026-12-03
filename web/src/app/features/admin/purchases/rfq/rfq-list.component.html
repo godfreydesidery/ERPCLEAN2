@@ -94,7 +94,7 @@
                         [class.status-tag--info]="rfq.status === 'SENT' || rfq.status === 'QUOTES_RECEIVED'"
                         [class.status-tag--ok]="rfq.status === 'AWARDED'"
                         [class.status-tag--neutral]="rfq.status === 'CANCELLED'">
-                        {{ rfq.status }}
+                        {{ rfq.status | enumLabel }}
                       </span>
                     </td>
                     <td class="small text-muted">{{ rfq.supplierUids.length }} supplier(s)</td>

@@ -14,7 +14,9 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { HrPayrollService, PayrollRunPage } from './hr-payroll.service';
 import { CreatePayrollRunRequest, PayrollRunDto } from './models/hr-payroll.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -26,7 +28,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-payroll-run-list',
-  imports: [FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './payroll-run-list.component.html',
   styleUrl: './payroll-run-list.component.scss',
 })

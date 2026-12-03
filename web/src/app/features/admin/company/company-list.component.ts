@@ -9,6 +9,8 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 /**
  * Lists companies for the deployment's organisation and creates new ones. The organisation is
  * resolved automatically by name via {@link OrganisationService} (single-org-per-deployment model) —
@@ -17,7 +19,7 @@ import { SessionStore } from '../../../core/auth/session.store';
  */
 @Component({
   selector: 'app-company-list',
-  imports: [FormsModule, RouterLink],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './company-list.component.html',
   styleUrl: './company-list.component.scss',
 })
@@ -194,6 +196,14 @@ export class CompanyListComponent {
     });
   }
 
+  /** The "Add company" dialog is open. */
+  readonly showCreateForm = signal(false);
+
+  toggleCreateForm(): void {
+    this.showCreateForm.update((v) => !v);
+    this.formError.set(null);
+  }
+
   create(): void {
     const org = this.organisation();
     if (!org || !this.code().trim() || !this.name().trim()) {
@@ -210,6 +220,7 @@ export class CompanyListComponent {
           this.code.set('');
           this.name.set('');
           this.saving.set(false);
+          this.showCreateForm.set(false);
           this.alerts.success('Company created', created.name);
         },
         error: (err) => {

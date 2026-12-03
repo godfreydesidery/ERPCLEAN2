@@ -20,7 +20,12 @@ public record OrganisationDto(
          * administrator the name that will actually be stored. Null on an organisation that has none,
          * where usernames stay bare.
          */
-        String alias) {
+        String alias,
+        /**
+         * The tenant's web UI brand colour, {@code #rrggbb}, or null for the product default (V118).
+         * Read by every signed-in user through {@code /current} so the shell can theme itself.
+         */
+        String brandColor) {
 
     public static OrganisationDto from(Organisation o) {
         return new OrganisationDto(
@@ -30,6 +35,7 @@ public record OrganisationDto(
                 o.getLegalName(),
                 o.getDefaultTimeZone(),
                 o.getStatus().name(),
-                o.getAlias());
+                o.getAlias(),
+                o.getBrandColor());
     }
 }

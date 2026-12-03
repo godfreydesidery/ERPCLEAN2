@@ -42,7 +42,7 @@
                   [class.status-tag--ok]="r.status === 'APPROVED'"
                   [class.status-tag--danger]="r.status === 'REJECTED'"
                   [class.status-tag--neutral]="r.status === 'CANCELLED'">
-                  {{ r.status }}
+                  {{ r.status | enumLabel }}
                 </span>
               </div>
               <div class="col-sm-2">

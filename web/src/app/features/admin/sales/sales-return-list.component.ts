@@ -14,6 +14,7 @@ import { SalesOrdersService } from './sales-orders.service';
 import type { SalesReturnPage } from './sales-orders.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -25,7 +26,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-sales-return-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './sales-return-list.component.html',
   styleUrl: './sales-return-list.component.scss',
 })

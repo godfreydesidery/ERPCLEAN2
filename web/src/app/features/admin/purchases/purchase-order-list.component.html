@@ -89,8 +89,7 @@
       @if (canCreate()) {
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createPoForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Order
         </button>
@@ -99,11 +98,7 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <div class="erp-card mb-3">
-        <div class="erp-card__head">
-          <h2>New Purchase Order</h2>
-        </div>
-        <div class="erp-card__body">
+      <app-modal title="New purchase order" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
           <form id="createPoForm" (ngSubmit)="create()" aria-label="Create purchase order">
             <div class="erp-form-grid mb-2">
               <!-- Supplier picker -->
@@ -175,22 +170,24 @@
               </div>
             </div>
 
-            <div class="d-flex gap-2 align-items-center">
+              @if (formError(); as msg) {
+            <p class="text-danger small mb-0" role="alert">{{ msg }}</p>
+            }
+
+            <div class="app-modal__actions">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                      (click)="toggleCreateForm()">Cancel</button>
               <button type="submit" class="btn btn-primary" [disabled]="saving()">
                 @if (saving()) {
                   <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                   Saving…
                 } @else {
-                  Create Order
+                  Create purchase order
                 }
               </button>
-              @if (formError(); as msg) {
-                <p class="text-danger small mb-0" role="alert">{{ msg }}</p>
-              }
             </div>
           </form>
-        </div>
-      </div>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -251,7 +248,7 @@
                         [class.status-tag--info]="po.status === 'ORDERED' || po.status === 'PARTIALLY_RECEIVED'"
                         [class.status-tag--ok]="po.status === 'RECEIVED'"
                         [class.status-tag--neutral]="po.status === 'CLOSED' || po.status === 'VOID'">
-                        {{ po.status }}
+                        {{ po.status | enumLabel }}
                       </span>
                     </td>
                     <td class="num">{{ po.currency }} {{ +po.orderTotalAmount | number:'1.2-2' }}</td>

@@ -19,6 +19,8 @@ import {
 } from './models/crm.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -29,7 +31,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-lead-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './lead-list.component.html',
   styleUrl: './lead-list.component.scss',
 })

@@ -1,7 +1,8 @@
 // Picker / read-only field label helper: matches .erp-field > label visuals for
 // fields where a <label for> is not applicable (uid-picker or read-only display).
 .erp-field__label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--erp-text);
+  font-size: 0.78rem;
+  font-weight: var(--erp-fw-ui, 550);
+  color: var(--erp-text-2);
+  margin-bottom: 0.375rem;
 }

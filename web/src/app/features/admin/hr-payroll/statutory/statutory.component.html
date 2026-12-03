@@ -375,7 +375,7 @@
                   @for (rs of rateSets(); track rs.uid) {
                     <tr>
                       <td>
-                        <span class="status-tag status-tag--info">{{ rs.rateType }}</span>
+                        <span class="status-tag status-tag--info">{{ rs.rateType | enumLabel }}</span>
                       </td>
                       <td class="text-muted">{{ rs.effectiveFrom }}</td>
                       <td class="num mono">{{ rs.employeeRate ? rs.employeeRate + '%' : '—' }}</td>

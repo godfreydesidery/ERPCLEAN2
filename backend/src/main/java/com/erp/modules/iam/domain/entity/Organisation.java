@@ -83,6 +83,14 @@ public class Organisation extends UidEntity {
     @Setter
     private String subscriptionStatus;
 
+    /**
+     * Web UI brand colour as {@code #rrggbb} (V118); null means the product default. Written only by
+     * the platform operator through {@code OrganisationService.setBrandColor}.
+     */
+    @Column(name = "brand_color", length = 7)
+    @Setter
+    private String brandColor;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     @Setter

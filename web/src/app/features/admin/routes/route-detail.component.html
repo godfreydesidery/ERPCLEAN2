@@ -29,7 +29,7 @@
               [class.status-tag--ok]="r.status === 'ACTIVE'"
               [class.status-tag--neutral]="r.status === 'ARCHIVED'"
               [class.status-tag--warn]="r.status !== 'ACTIVE' && r.status !== 'ARCHIVED'">
-          <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status }}
+          <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
         </span>
       </div>
     </header>

@@ -77,8 +77,7 @@
       @if (canManage() && selectedDimensionUid()) {
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createValueForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Value
         </button>
@@ -87,12 +86,10 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <form id="createValueForm" class="erp-card mb-3"
+      <app-modal title="New dimension value" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
+      <form id="createValueForm"
             (ngSubmit)="create()" aria-label="Create dimension value">
-        <div class="erp-card__head">
-          <h2>New Dimension Value</h2>
-        </div>
-        <div class="erp-card__body">
+        <div>
           <div class="erp-form-grid">
             <div class="erp-field">
               <label class="form-label" for="newValCode">
@@ -122,24 +119,24 @@
                      [disabled]="saving()" autocomplete="off" />
             </div>
           </div>
-          <div class="d-flex gap-2 align-items-center mt-3">
-            <button type="submit" class="btn btn-primary" [disabled]="saving()">
-              @if (saving()) {
-                <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                Saving…
-              } @else {
-                Create Value
-              }
-            </button>
-            <button type="button" class="btn btn-outline-secondary" (click)="toggleCreateForm()">
-              Cancel
-            </button>
-          </div>
           @if (formError(); as msg) {
             <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
           }
         </div>
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                  (click)="toggleCreateForm()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+              Saving…
+            } @else {
+              Create value
+            }
+          </button>
+        </div>
       </form>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -190,13 +187,13 @@
                          [attr.aria-label]="'Open ' + val.name">{{ val.name }}</a>
                     </td>
                     <td>
-                      <span class="status-tag status-tag--info">{{ val.slot }}</span>
+                      <span class="status-tag status-tag--info">{{ val.slot | enumLabel }}</span>
                     </td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="val.status === 'ACTIVE'"
                             [class.status-tag--neutral]="val.status === 'INACTIVE' || val.status === 'ARCHIVED'">
-                        {{ val.status }}
+                        {{ val.status | enumLabel }}
                       </span>
                     </td>
                     <td>

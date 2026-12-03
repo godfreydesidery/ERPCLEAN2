@@ -11,6 +11,7 @@ import { NotificationDto } from './models/notifications.model';
 import { NotificationsService, NotificationPage } from './notifications.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -21,7 +22,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-notification-inbox',
-  imports: [FormsModule, SlicePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, SlicePipe, PaginatorComponent],
   templateUrl: './notification-inbox.component.html',
   styleUrl: './notification-inbox.component.scss',
 })

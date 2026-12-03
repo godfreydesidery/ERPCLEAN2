@@ -8,6 +8,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { DepreciationRunDto } from './models/fixed-assets.model';
 import { FixedAssetsService } from './fixed-assets.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -16,7 +17,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-depreciation-run-detail',
-  imports: [RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './depreciation-run-detail.component.html',
   styleUrl: './depreciation-run-detail.component.scss',
 })

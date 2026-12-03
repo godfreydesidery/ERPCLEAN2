@@ -1,6 +1,8 @@
-import { Component, HostListener, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
 import { NgClass } from '@angular/common';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { HealthService } from '../../core/health/health.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { SessionStore } from '../../core/auth/session.store';
@@ -11,6 +13,7 @@ import { UserBranch } from '../../features/admin/models/user-branch.model';
 import { OrganisationService } from '../../features/admin/organisation/organisation.service';
 import { NavSearchComponent, NavDestination } from './nav-search.component';
 import { subscriptionBanner } from './subscription-banner';
+import { BrandThemeService } from '../../core/theme/brand-theme.service';
 
 /**
  * A single sidebar navigation entry.
@@ -72,8 +75,13 @@ export class ShellComponent {
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
   private readonly organisations = inject(OrganisationService);
+  private readonly brand = inject(BrandThemeService);
+  /** The content scroller (the window no longer scrolls — see .shell-main). */
+  private readonly mainScroll = viewChild<ElementRef<HTMLElement>>('mainScroll');
   /** The organisation this session is in (home, or the tenant entered). */
   readonly currentOrgAlias = signal<string | null>(null);
+  /** The organisation being worked in (entered tenant for a platform operator), shown in the header. */
+  readonly currentOrgName = signal<string | null>(null);
   /**
    * At home in the PLATFORM organisation (owner, 2026-11-07): it holds no business data, so the
    * sidebar shows platform administration only. Inside an entered tenant everything is back.
@@ -593,6 +601,86 @@ export class ShellComponent {
       .filter((group) => group.items.length > 0),
   );
 
+  // ── Collapsible groups (owner, 2026-12-02: "like the pharmacy app") ────────────────────────
+
+  /** Icon per group header; a group added later falls back to a folder. */
+  private static readonly GROUP_ICONS: Readonly<Record<string, string>> = {
+    Administration: 'bi-shield-lock',
+    Platform: 'bi-hdd-network',
+    Parties: 'bi-people',
+    Products: 'bi-box-seam',
+    'Data Tools': 'bi-database',
+    Sales: 'bi-cart3',
+    Inventory: 'bi-boxes',
+    Purchasing: 'bi-bag',
+    Accounting: 'bi-journal-bookmark',
+    Approvals: 'bi-check2-square',
+    'Documents & PDF': 'bi-file-earmark-pdf',
+    Notifications: 'bi-bell',
+    Costing: 'bi-diagram-2',
+    'Finance / Fixed Assets': 'bi-building',
+    CRM: 'bi-person-lines-fill',
+    'HR & Payroll': 'bi-person-badge',
+    Projects: 'bi-kanban',
+    Budgeting: 'bi-pie-chart',
+    Manufacturing: 'bi-gear-wide-connected',
+    'FX / Currency': 'bi-currency-exchange',
+    Analytics: 'bi-graph-up',
+    'Point of Sale': 'bi-shop',
+  };
+
+  /** The current URL (path only), kept in step with the router. */
+  private readonly currentPath = signal(this.router.url.split(/[?#]/)[0]);
+
+  /**
+   * The group the user opened or closed by hand since the last navigation: a label, '' for "all
+   * closed", or null for "follow the current page".
+   */
+  private readonly manualOpenGroup = signal<string | null>(null);
+
+  /**
+   * The menu entry for the current page: the item whose route is the LONGEST prefix of it. Only this
+   * one is highlighted — routerLinkActive lit both "Stock On-Hand" (/admin/stock) and "Item Inquiry"
+   * (/admin/stock/item-inquiry) at once.
+   */
+  private readonly activeMatch = computed<{ group: string; route: string } | null>(() => {
+    const path = this.currentPath();
+    let best: { group: string; route: string } | null = null;
+    for (const group of this.nav()) {
+      for (const item of group.items) {
+        const hit = path === item.route || path.startsWith(item.route + '/');
+        if (hit && (!best || item.route.length > best.route.length)) {
+          best = { group: group.label, route: item.route };
+        }
+      }
+    }
+    return best;
+  });
+
+  /** The group holding the current page. */
+  readonly activeGroup = computed<string | null>(() => this.activeMatch()?.group ?? null);
+
+  /** The route of the single highlighted menu item. */
+  readonly activeRoute = computed<string | null>(() => this.activeMatch()?.route ?? null);
+
+  isGroupOpen(label: string): boolean {
+    const manual = this.manualOpenGroup();
+    return (manual ?? this.activeGroup()) === label;
+  }
+
+  /** Accordion: opening a group closes the others; clicking the open one closes it. */
+  toggleGroup(label: string): void {
+    this.manualOpenGroup.set(this.isGroupOpen(label) ? '' : label);
+  }
+
+  groupIcon(label: string): string {
+    return ShellComponent.GROUP_ICONS[label] ?? 'bi-folder2';
+  }
+
+  groupId(label: string): string {
+    return 'nav-group-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  }
+
   private isNavItemVisible(item: NavItem): boolean {
     if (item.allPermissions && item.allPermissions.length > 0) {
       return item.allPermissions.every((code) => this.session.hasPermission(code));
@@ -623,9 +711,25 @@ export class ShellComponent {
   );
 
   constructor() {
+    // A new screen starts at its top: the content area is its own scroller, so the router's
+    // window-based scroll handling does not reach it.
+    this.router.events
+      .pipe(filter((e) => e instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe((e) => {
+        this.mainScroll()?.nativeElement.scrollTo?.({ top: 0 });
+        // The sidebar follows the page again: its group opens, others close.
+        this.currentPath.set((e as NavigationEnd).urlAfterRedirects.split(/[?#]/)[0]);
+        this.manualOpenGroup.set(null);
+      });
     if (this.session.isAuthenticated()) {
+      // Paint the last-known brand at once, then confirm it from the server (V118).
+      this.brand.applyRemembered();
       this.organisations.current().subscribe({
-        next: (o) => this.currentOrgAlias.set(o.alias ?? null),
+        next: (o) => {
+          this.currentOrgAlias.set(o.alias ?? null);
+          this.currentOrgName.set(o.name ?? null);
+          this.brand.apply(o.brandColor ?? null);
+        },
         error: () => this.currentOrgAlias.set(null),
       });
     }

@@ -24,6 +24,7 @@ import {
 } from './models/crm.model';
 import { ActivityPanelComponent } from './activity/activity-panel.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -33,7 +34,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-opportunity-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe, SlicePipe, ActivityPanelComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, SlicePipe, ActivityPanelComponent],
   templateUrl: './opportunity-detail.component.html',
   styleUrl: './opportunity-detail.component.scss',
 })

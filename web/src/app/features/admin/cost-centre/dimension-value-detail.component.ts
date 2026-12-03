@@ -7,6 +7,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { DimensionValueDto, UpdateDimensionValueRequest } from './models/cost-centre.model';
 import { CostCentreService } from './cost-centre.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -17,7 +18,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-dimension-value-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './dimension-value-detail.component.html',
   styleUrl: './dimension-value-detail.component.scss',
 })

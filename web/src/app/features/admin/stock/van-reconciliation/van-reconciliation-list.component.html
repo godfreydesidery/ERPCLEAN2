@@ -65,7 +65,7 @@
                           [class.status-tag--warn]="row.status === 'OPEN'"
                           [class.status-tag--ok]="row.status === 'RECONCILED'"
                           [class.status-tag--danger]="row.status === 'CANCELLED'">
-                      <span class="status-tag__dot" aria-hidden="true"></span>{{ row.status }}
+                      <span class="status-tag__dot" aria-hidden="true"></span>{{ row.status | enumLabel }}
                     </span>
                   </td>
                   <td class="text-end">

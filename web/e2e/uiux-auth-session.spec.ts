@@ -19,7 +19,8 @@
  *   - login.component.html: input[name="username"], input[name="password"],
  *     button[type="submit"], div.alert.alert-danger[role="alert"]
  *   - shell.component.html: header.topbar, .topbar-brand, .brand-word,
- *     button[aria-label="Sign out"] (the always-visible logout button)
+ *     the user menu (button[aria-label="Account menu"]) → "Sign out" — the separate topbar icon
+ *     was removed in the 2026-12 header refresh
  */
 import { test, expect } from '@playwright/test';
 
@@ -34,7 +35,7 @@ const ROOT_PASS = process.env['ROOT_PASS'] ?? 'RootPass12345';
 const LOGIN_ERROR_ALERT = 'div.alert.alert-danger[role="alert"]';
 
 /** The always-visible sign-out button in the shell topbar. */
-const LOGOUT_BTN = 'button[aria-label="Sign out"]';
+const ACCOUNT_MENU_BTN = 'button[aria-label="Account menu"]';
 
 /** The brand link element present in the authenticated shell topbar. */
 const TOPBAR_BRAND = '.topbar-brand';
@@ -265,14 +266,15 @@ test.describe('UI/UX: Authentication & Session management', () => {
         { timeout: 20_000 },
       );
 
-      // Confirm the logout button is present in the shell topbar.
+      // Confirm the account menu is present in the shell topbar.
       await expect(
-        page.locator(LOGOUT_BTN),
-        '"Sign out" button not found in topbar — cannot proceed with logout test',
+        page.locator(ACCOUNT_MENU_BTN),
+        'account menu not found in topbar — cannot proceed with logout test',
       ).toBeVisible({ timeout: 10_000 });
 
-      // Step 2: click the always-visible "Sign out" button.
-      await page.locator(LOGOUT_BTN).click();
+      // Step 2: open the account menu and choose "Sign out".
+      await page.locator(ACCOUNT_MENU_BTN).click();
+      await page.locator('.user-menu').getByRole('button', { name: /Sign out/i }).click();
 
       // The shell calls auth.logout(), then router.navigateByUrl('/login').
       await expect(page, 'expected redirect to /login after logout').toHaveURL(

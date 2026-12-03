@@ -38,7 +38,7 @@
                     [class.status-tag--ok]="e.sourceType === 'SALES'"
                     [class.status-tag--warn]="e.sourceType === 'SALES_REVERSAL' || e.sourceType === 'PURCHASE_REVERSAL'"
                     [class.status-tag--neutral]="e.sourceType === 'PURCHASE' || e.sourceType === 'OPENING_BALANCE'">
-                {{ e.sourceType }}
+                {{ e.sourceType | enumLabel }}
               </span>
               @if (isBalanced()) {
                 <span class="status-tag status-tag--ok">

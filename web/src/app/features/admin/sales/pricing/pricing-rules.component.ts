@@ -22,6 +22,7 @@ import {
 } from './pricing-rule.model';
 import { PricingRuleService } from './pricing-rule.service';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 type Tab = 'tiers' | 'customer-prices';
 
 /**
@@ -33,7 +34,7 @@ type Tab = 'tiers' | 'customer-prices';
  */
 @Component({
   selector: 'app-pricing-rules',
-  imports: [FormsModule, DecimalPipe, UidPickerComponent, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './pricing-rules.component.html',
   styleUrl: './pricing-rules.component.scss',
 })

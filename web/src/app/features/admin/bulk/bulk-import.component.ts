@@ -11,6 +11,7 @@ import { ProductService } from '../products/product.service';
 import { EntityDescriptor, ImportReport } from './bulk-import.model';
 import { BulkImportService } from './bulk-import.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type EntitiesState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 /** The entity key whose export needs a price-list picker (the export defaults to the company's
@@ -35,7 +36,7 @@ const STOCK_ENTITY_KEY = 'stock';
  */
 @Component({
   selector: 'app-bulk-import',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './bulk-import.component.html',
   styleUrl: './bulk-import.component.scss',
 })

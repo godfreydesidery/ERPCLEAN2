@@ -125,7 +125,7 @@
                           [class.status-tag--warn]="row.activityType === 'TASK'"
                           [class.status-tag--info]="row.activityType === 'CALL' || row.activityType === 'MEETING'"
                           [class.status-tag--neutral]="row.activityType === 'EMAIL' || row.activityType === 'NOTE'">
-                      {{ row.activityType }}
+                      {{ row.activityType | enumLabel }}
                     </span>
                   </td>
                   <td>

@@ -14,7 +14,9 @@ import {
 } from './models/fx.model';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Currency-rate maintenance screen (ADR-0036 T5).
  * - Lists effective-dated rates for the selected company, paginated.
@@ -24,7 +26,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
  */
 @Component({
   selector: 'app-fx-rate-list',
-  imports: [FormsModule, PaginatorComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, PaginatorComponent],
   templateUrl: './fx-rate-list.component.html',
   styleUrl: './fx-rate-list.component.scss',
 })

@@ -43,8 +43,7 @@
         <span class="erp-toolbar__spacer"></span>
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createCategoryForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Category
         </button>
       </div>
@@ -52,11 +51,8 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <div class="erp-card mb-4" id="createCategoryForm">
-        <div class="erp-card__head">
-          <h2>New Asset Category</h2>
-        </div>
-        <div class="erp-card__body">
+      <app-modal title="New asset category" size="xl" [busy]="saving()" (closed)="toggleCreateForm()">
+        <div id="createCategoryForm">
           <form (ngSubmit)="create()" aria-label="Create asset category">
             <div class="erp-form-grid">
               <div class="erp-field">
@@ -115,22 +111,23 @@
                        [disabled]="saving()" autocomplete="off" />
               </div>
             </div>
-            <div class="d-flex gap-2 mt-3">
+            @if (formError(); as msg) {
+              <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+            }
+            <div class="app-modal__actions">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                      (click)="toggleCreateForm()">Cancel</button>
               <button type="submit" class="btn btn-primary" [disabled]="saving()">
                 @if (saving()) {
                   <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Saving…
                 } @else {
-                  Create Category
+                  Create category
                 }
               </button>
-              <button type="button" class="btn btn-outline-secondary" (click)="toggleCreateForm()">Cancel</button>
             </div>
-            @if (formError(); as msg) {
-              <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
-            }
           </form>
         </div>
-      </div>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -180,7 +177,7 @@
                       <span class="status-tag"
                         [class.status-tag--ok]="cat.status === 'ACTIVE'"
                         [class.status-tag--neutral]="cat.status === 'INACTIVE'">
-                        <span class="status-tag__dot" aria-hidden="true"></span>{{ cat.status }}
+                        <span class="status-tag__dot" aria-hidden="true"></span>{{ cat.status | enumLabel }}
                       </span>
                     </td>
                     <td>

@@ -18,7 +18,7 @@
             [class.status-tag--ok]="r.status === 'PAID' || r.status === 'POSTED'"
             [class.status-tag--warn]="r.status === 'DRAFT' || r.status === 'CALCULATED' || r.status === 'APPROVED'"
             [class.status-tag--danger]="r.status === 'REVERSED'">
-            <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status }}
+            <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
           </span>
         }
       </div>
@@ -295,7 +295,7 @@
                           <span class="status-tag"
                             [class.status-tag--danger]="l.status === 'FLAGGED'"
                             [class.status-tag--ok]="l.status !== 'FLAGGED'">
-                            <span class="status-tag__dot" aria-hidden="true"></span>{{ l.status }}
+                            <span class="status-tag__dot" aria-hidden="true"></span>{{ l.status | enumLabel }}
                           </span>
                         </td>
                         <td class="text-danger small">{{ l.flagReason }}</td>

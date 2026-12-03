@@ -10,6 +10,7 @@ import {
   hasRatificationNotice,
 } from './direct-receipt-ratification.component';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 /**
@@ -29,7 +30,7 @@ type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-bill-detail',
-  imports: [RouterLink, DirectReceiptRatificationComponent],
+  imports: [EnumLabelPipe, RouterLink, DirectReceiptRatificationComponent],
   templateUrl: './bill-detail.component.html',
   styleUrl: './bill-detail.component.scss',
 })

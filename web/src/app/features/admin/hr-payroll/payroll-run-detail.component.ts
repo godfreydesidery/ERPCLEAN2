@@ -11,6 +11,7 @@ import { HrPayrollService } from './hr-payroll.service';
 import { DisburseRequest, PayrollLineDto, PayrollRunDto, PayslipDto } from './models/hr-payroll.model';
 import { PayrollRunStatutoryReportDto, StatutoryExportFormat } from './models/payroll-statutory.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Payroll run detail screen with full lifecycle actions:
  * calculate -> approve -> post -> disburse -> reverse
@@ -18,7 +19,7 @@ import { PayrollRunStatutoryReportDto, StatutoryExportFormat } from './models/pa
  */
 @Component({
   selector: 'app-payroll-run-detail',
-  imports: [FormsModule, RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './payroll-run-detail.component.html',
   styleUrl: './payroll-run-detail.component.scss',
 })

@@ -19,6 +19,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 import { formatMoney } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -35,7 +36,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-ar-invoices-list',
-  imports: [FormsModule, PaginatorComponent, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './ar-invoices-list.component.html',
   styleUrl: './ar-invoices-list.component.scss',
 })

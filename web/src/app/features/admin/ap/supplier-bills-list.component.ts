@@ -24,6 +24,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { formatMoney } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -47,7 +48,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-supplier-bills-list',
-  imports: [
+  imports: [EnumLabelPipe, 
     FormsModule,
     RouterLink,
     PaginatorComponent,

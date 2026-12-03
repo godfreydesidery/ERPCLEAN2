@@ -8,6 +8,8 @@ import { CreateTenantRequest, TenantSummary } from './tenant.model';
 import { TenantService } from './tenant.service';
 import { SubscriptionService } from './subscription.service';
 import { PlanCode, PlanDefinition, stageLabel, stageTagClass } from './subscription.model';
+import { BrandThemeService } from '../../../core/theme/brand-theme.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 
 type ConfirmAction = 'suspend' | 'resume';
 
@@ -18,7 +20,7 @@ type ConfirmAction = 'suspend' | 'resume';
  */
 @Component({
   selector: 'app-tenant-list',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [ModalComponent, FormsModule, DatePipe, RouterLink],
   templateUrl: './tenant-list.component.html',
   styleUrl: './tenant-list.component.scss',
 })
@@ -27,6 +29,7 @@ export class TenantListComponent {
   private readonly session = inject(SessionStore);
   private readonly auth = inject(AuthService);
   private readonly subscriptions = inject(SubscriptionService);
+  private readonly brand = inject(BrandThemeService);
   readonly stageLabel = stageLabel;
   readonly stageTagClass = stageTagClass;
 
@@ -295,6 +298,54 @@ export class TenantListComponent {
       error: (err) => {
         this.acting.set(false);
         this.actionError.set(this.messageFrom(err, 'Could not change the status of this organisation.'));
+      },
+    });
+  }
+
+  // ── Brand colour (V118; owner 2026-12-02: Orbix sets each client's colour) ──
+
+  /** The product default, shown in the picker when a tenant has no colour of its own. */
+  readonly defaultBrandColor = '#2563eb';
+  readonly brandTarget = signal<TenantSummary | null>(null);
+  readonly brandValue = signal(this.defaultBrandColor);
+  readonly brandSaving = signal(false);
+  readonly brandError = signal<string | null>(null);
+  readonly brandValid = computed(() => /^#[0-9a-fA-F]{6}$/.test(this.brandValue().trim()));
+
+  openBrand(t: TenantSummary): void {
+    this.brandError.set(null);
+    this.brandValue.set(t.brandColor ?? this.defaultBrandColor);
+    this.brandTarget.set(t);
+    setTimeout(() => document.getElementById('tenantBrandHex')?.focus(), 0);
+  }
+
+  cancelBrand(): void {
+    if (this.brandSaving()) return;
+    this.brandTarget.set(null);
+    this.brandError.set(null);
+  }
+
+  /** Saves the picked colour, or with `clear` returns the tenant to the product default. */
+  saveBrand(clear = false): void {
+    const t = this.brandTarget();
+    if (!t || this.brandSaving()) return;
+    if (!clear && !this.brandValid()) {
+      this.brandError.set('Enter # followed by six hex digits, for example #2563eb.');
+      return;
+    }
+    this.brandSaving.set(true);
+    this.brandError.set(null);
+    this.service.setBrandColor(t.uid, clear ? null : this.brandValue().trim()).subscribe({
+      next: (org) => {
+        this.brandSaving.set(false);
+        this.brandTarget.set(null);
+        // The organisation being worked in right now repaints at once; others on their next load.
+        if (t.current) this.brand.apply(org.brandColor ?? null);
+        this.load();
+      },
+      error: (err) => {
+        this.brandSaving.set(false);
+        this.brandError.set(this.messageFrom(err, 'Could not save the brand colour.'));
       },
     });
   }

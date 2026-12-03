@@ -32,6 +32,7 @@ import {
 } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * A UI-only allocation row — wraps an ArInvoiceDto with the user's input.
  */
@@ -84,7 +85,7 @@ export function suggestAccountForTender(tender: TenderType, options: CashAccount
  */
 @Component({
   selector: 'app-record-receipt',
-  imports: [FormsModule, RouterLink, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent],
   templateUrl: './record-receipt.component.html',
   styleUrl: './record-receipt.component.scss',
 })

@@ -287,8 +287,8 @@ describe('PosSessionListComponent — status pill rendering', () => {
     const byText = (label: string) => tags.find((el) => el.textContent?.includes(label));
 
     // OPEN and RECONCILED are "ok" (active / settled); CLOSED is neutral.
-    expect(byText('OPEN')?.classList.contains('status-tag--ok')).toBe(true);
-    expect(byText('CLOSED')?.classList.contains('status-tag--neutral')).toBe(true);
-    expect(byText('RECONCILED')?.classList.contains('status-tag--ok')).toBe(true);
+    expect(byText('Open')?.classList.contains('status-tag--ok')).toBe(true);
+    expect(byText('Closed')?.classList.contains('status-tag--neutral')).toBe(true);
+    expect(byText('Reconciled')?.classList.contains('status-tag--ok')).toBe(true);
   });
 });

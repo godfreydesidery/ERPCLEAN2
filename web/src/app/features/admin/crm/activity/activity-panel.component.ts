@@ -8,6 +8,7 @@ import { PaginatorComponent } from '../../../../shared/paginator/paginator.compo
 import { ActivityService } from './activity.service';
 import { ActivityDto, ActivityType, CreateActivityRequest } from './activity.model';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 10;
 
 /**
@@ -18,7 +19,7 @@ const DEFAULT_SIZE = 10;
  */
 @Component({
   selector: 'app-activity-panel',
-  imports: [FormsModule, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './activity-panel.component.html',
   styleUrl: './activity-panel.component.scss',
 })

@@ -14,13 +14,14 @@ import { OrganisationService } from '../../organisation/organisation.service';
 import { LandedCostService } from './landed-cost.service';
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
 
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
 
 @Component({
   selector: 'app-landed-cost-list',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, PaginatorComponent],
   templateUrl: './landed-cost-list.component.html',
   styleUrl: './landed-cost-list.component.scss',
 })

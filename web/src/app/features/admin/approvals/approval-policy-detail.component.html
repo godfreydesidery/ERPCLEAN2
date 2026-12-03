@@ -11,7 +11,7 @@
             [class.status-tag--ok]="p.status === 'ACTIVE'"
             [class.status-tag--warn]="p.status === 'INACTIVE'"
             [class.status-tag--neutral]="p.status === 'ARCHIVED'">
-        <span class="status-tag__dot" aria-hidden="true"></span>{{ p.status }}
+        <span class="status-tag__dot" aria-hidden="true"></span>{{ p.status | enumLabel }}
       </span>
     } @else {
       <h1>Policy Detail</h1>
@@ -106,7 +106,7 @@
                 @for (step of p.steps; track step.uid) {
                   <li class="list-group-item d-flex justify-content-between align-items-center">
                     <span>Step {{ step.sequence }}</span>
-                    <span class="status-tag status-tag--neutral mono">{{ step.approverRoleCode }}</span>
+                    <span class="status-tag status-tag--neutral mono">{{ step.approverRoleCode | enumLabel }}</span>
                   </li>
                 }
               </ol>

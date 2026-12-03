@@ -7,13 +7,14 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { NotificationTypeDto } from './models/notifications.model';
 import { NotificationsService } from './notifications.service';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Admin: notification type catalogue — list + per-company enable/disable toggle.
  * Route: /admin/notification-types
  */
 @Component({
   selector: 'app-notification-types',
-  imports: [],
+  imports: [EnumLabelPipe, ],
   templateUrl: './notification-types.component.html',
   styleUrl: './notification-types.component.scss',
 })

@@ -11,4 +11,6 @@ export interface Organisation {
    * those installations keep bare usernames, and the create-user form shows no suffix at all.
    */
   alias: string | null;
+  /** The tenant's web UI brand colour, `#rrggbb`, or null for the product default (V118). */
+  brandColor?: string | null;
 }

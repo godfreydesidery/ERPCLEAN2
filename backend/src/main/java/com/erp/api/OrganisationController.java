@@ -2,6 +2,8 @@ package com.erp.api;
 
 import com.erp.modules.iam.domain.dto.OrganisationDto;
 import com.erp.modules.iam.domain.dto.PurgeTenantRequestDto;
+import com.erp.modules.iam.domain.dto.SetBrandColorRequest;
+import org.springframework.web.bind.annotation.PutMapping;
 import com.erp.modules.iam.domain.dto.TenantPurgeReportDto;
 import com.erp.modules.iam.service.OrganisationService;
 import com.erp.modules.iam.service.TenantDepartureService;
@@ -82,6 +84,18 @@ public class OrganisationController {
     @PreAuthorize("@perm.has('ORG.SUSPEND')")
     public OrganisationDto resume(@PathVariable String uid) {
         return organisations.setStatus(uid, true);
+    }
+
+    /**
+     * Sets or clears a tenant's web UI brand colour (V118). Owner ruling 2026-12-02: Orbix sets each
+     * client's colour, so this is platform-gated like suspend - a tenant administrator cannot reach
+     * it - and the service re-checks the caller.
+     */
+    @PutMapping("/uid/{uid}/brand-color")
+    @PreAuthorize("@perm.has('ORG.CREATE')")
+    public OrganisationDto setBrandColor(@PathVariable String uid,
+                                         @Valid @RequestBody SetBrandColorRequest request) {
+        return organisations.setBrandColor(uid, request.brandColor());
     }
 
     /**

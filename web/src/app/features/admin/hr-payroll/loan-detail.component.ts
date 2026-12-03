@@ -11,13 +11,14 @@ import { GlService } from '../gl/gl.service';
 import { HrPayrollService } from './hr-payroll.service';
 import { EmployeeLoanDto } from './models/hr-payroll.model';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * Loan detail screen with approve action.
  * Route: /admin/hr/loans/uid/:uid
  */
 @Component({
   selector: 'app-loan-detail',
-  imports: [RouterLink, DecimalPipe],
+  imports: [EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './loan-detail.component.html',
   styleUrl: './loan-detail.component.scss',
 })

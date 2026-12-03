@@ -700,7 +700,7 @@
                                               <span class="status-tag"
                                                     [class.status-tag--ok]="m.direction === 'IN'"
                                                     [class.status-tag--danger]="m.direction === 'OUT'">
-                                                {{ m.direction }}
+                                                {{ m.direction | enumLabel }}
                                               </span>
                                             </td>
                                             <td class="num">{{ m.quantity }}</td>

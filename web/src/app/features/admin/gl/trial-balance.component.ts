@@ -21,6 +21,7 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { formatMoney } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 const ACCOUNT_TYPE_ORDER: AccountType[] = ['ASSET', 'LIABILITY', 'EQUITY', 'INCOME', 'EXPENSE'];
@@ -32,7 +33,7 @@ const ACCOUNT_TYPE_ORDER: AccountType[] = ['ASSET', 'LIABILITY', 'EQUITY', 'INCO
  */
 @Component({
   selector: 'app-trial-balance',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './trial-balance.component.html',
   styleUrl: './trial-balance.component.scss',
 })

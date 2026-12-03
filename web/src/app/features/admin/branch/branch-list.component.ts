@@ -10,6 +10,8 @@ import { BranchService } from './branch.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 /**
  * Lists a company's branches and manages them — create, set-default, archive. The
  * company uid comes from the route (`/admin/companies/:companyUid/branches`). Set-default is the
@@ -17,7 +19,7 @@ import { SessionStore } from '../../../core/auth/session.store';
  */
 @Component({
   selector: 'app-branch-list',
-  imports: [FormsModule],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule],
   templateUrl: './branch-list.component.html',
   styleUrl: './branch-list.component.scss',
 })
@@ -71,6 +73,13 @@ export class BranchListComponent {
   readonly name = signal('');
   readonly makeDefault = signal(false);
   readonly saving = signal(false);
+  /** The "Add branch" dialog is open. */
+  readonly showCreateForm = signal(false);
+
+  toggleCreateForm(): void {
+    this.showCreateForm.update((v) => !v);
+    this.formError.set(null);
+  }
 
   /** uid of the branch whose row action (set-default or archive) is in-flight. */
   readonly busyUid = signal<string | null>(null);
@@ -159,6 +168,7 @@ export class BranchListComponent {
           this.startFrom.set('');
           if (!source) {
             this.saving.set(false);
+            this.showCreateForm.set(false);
             this.alerts.success('Branch created');
             this.load();
             return;
@@ -167,6 +177,7 @@ export class BranchListComponent {
           this.branchService.copyMenu(source, created.uid).subscribe({
             next: (r) => {
               this.saving.set(false);
+              this.showCreateForm.set(false);
               this.alerts.success(`Branch created. ${this.menuSummary(r)}`);
               this.load();
             },

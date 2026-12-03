@@ -29,9 +29,9 @@
                       [class.status-tag--ok]="inv.status === 'FINALISED'"
                       [class.status-tag--warn]="inv.status === 'DRAFT'"
                       [class.status-tag--neutral]="inv.status === 'VOID'">
-                  {{ inv.status }}
+                  {{ inv.status | enumLabel }}
                 </span>
-                <span class="status-tag status-tag--neutral">{{ inv.documentType }}</span>
+                <span class="status-tag status-tag--neutral">{{ inv.documentType | enumLabel }}</span>
               </div>
             </div>
 
@@ -349,7 +349,7 @@
                           }
                         </td>
                         <td class="small">
-                          <span class="status-tag status-tag--neutral">{{ line.vatStatus }}</span>
+                          <span class="status-tag status-tag--neutral">{{ line.vatStatus | enumLabel }}</span>
                           <span class="text-muted ms-1">{{ line.vatRate }}%</span>
                         </td>
                         <td class="num">{{ line.netAmount }}</td>
@@ -739,7 +739,7 @@
                         [class.status-tag--ok]="fr.status === 'ISSUED'"
                         [class.status-tag--danger]="fr.status === 'FAILED'"
                         [class.status-tag--neutral]="fr.status === 'NOT_CONFIGURED' || fr.status === 'PENDING' || fr.status === 'VOID'">
-                    {{ fr.status }}
+                    {{ fr.status | enumLabel }}
                   </span>
                 } @else {
                   <span class="status-tag status-tag--neutral">Not issued</span>

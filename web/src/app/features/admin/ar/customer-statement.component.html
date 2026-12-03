@@ -274,7 +274,7 @@
                                   [class.status-tag--info]="inv.status === 'PARTIAL'"
                                   [class.status-tag--ok]="inv.status === 'PAID'"
                                   [class.status-tag--neutral]="inv.status === 'WRITTEN_OFF'">
-                              {{ inv.status }}
+                              {{ inv.status | enumLabel }}
                             </span>
                           </td>
                         </tr>

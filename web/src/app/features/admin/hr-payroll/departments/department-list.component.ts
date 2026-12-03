@@ -8,6 +8,7 @@ import { CompanyService } from '../../company/company.service';
 import { OrganisationService } from '../../organisation/organisation.service';
 import { HrDepartmentService } from './hr-department.service';
 import { CreateDepartmentRequest, DepartmentDto } from '../models/hr-payroll.model';
+import { ModalComponent } from '../../../../shared/modal/modal.component';
 
 /**
  * HR Department list with inline create and edit.
@@ -16,7 +17,7 @@ import { CreateDepartmentRequest, DepartmentDto } from '../models/hr-payroll.mod
  */
 @Component({
   selector: 'app-department-list',
-  imports: [FormsModule],
+  imports: [ModalComponent, FormsModule],
   templateUrl: './department-list.component.html',
   styleUrl: './department-list.component.scss',
 })

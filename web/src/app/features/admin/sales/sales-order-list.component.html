@@ -53,8 +53,7 @@
       @if (canCreate()) {
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createSoForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Sales Order
         </button>
@@ -63,9 +62,7 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <div class="erp-card mb-3">
-        <div class="erp-card__head"><h2>New Sales Order</h2></div>
-        <div class="erp-card__body">
+      <app-modal title="New sales order" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
           <form id="createSoForm" (ngSubmit)="create()" aria-label="Create sales order">
             <div class="erp-form-grid">
               <!-- Customer picker -->
@@ -176,23 +173,25 @@
               </div>
             </div>
 
-            <div class="d-flex gap-2 mt-3">
+
+            @if (formError(); as msg) {
+              <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+            }
+
+            <div class="app-modal__actions">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                      (click)="toggleCreateForm()">Cancel</button>
               <button type="submit" class="btn btn-primary" [disabled]="saving()">
                 @if (saving()) {
                   <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                   Saving…
                 } @else {
-                  Create Order
+                  Create sales order
                 }
               </button>
             </div>
-
-            @if (formError(); as msg) {
-              <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
-            }
           </form>
-        </div>
-      </div>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -271,7 +270,7 @@
                             [class.status-tag--warn]="o.status === 'DRAFT' || o.status === 'PARTIALLY_INVOICED'"
                             [class.status-tag--danger]="o.status === 'CANCELLED'"
                             [class.status-tag--neutral]="o.status === 'CLOSED'">
-                        {{ o.status }}
+                        {{ o.status | enumLabel }}
                       </span>
                     </td>
                     <td>

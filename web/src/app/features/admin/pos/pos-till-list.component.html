@@ -59,8 +59,7 @@
       @if (canManage()) {
         <button type="button" class="btn btn-primary"
                 (click)="toggleCreateForm()"
-                [attr.aria-expanded]="showCreateForm()"
-                aria-controls="createTillForm">
+                aria-haspopup="dialog">
           <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
           New Till
         </button>
@@ -69,11 +68,7 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <div class="erp-card mb-3">
-        <div class="erp-card__head">
-          <h2>New POS Till</h2>
-        </div>
-        <div class="erp-card__body">
+      <app-modal title="New POS till" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
           <form id="createTillForm" (ngSubmit)="create()" aria-label="Create POS till">
             <div class="erp-form-grid">
               <div class="erp-field">
@@ -101,17 +96,20 @@
             @if (formError(); as msg) {
               <p class="text-danger small mt-2 mb-2" role="alert">{{ msg }}</p>
             }
+          <div class="app-modal__actions">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="saving()"
+                    (click)="toggleCreateForm()">Cancel</button>
             <button type="submit" class="btn btn-primary" [disabled]="saving()">
               @if (saving()) {
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                 Saving…
               } @else {
-                Create Till
+                Create till
               }
             </button>
+          </div>
           </form>
-        </div>
-      </div>
+      </app-modal>
     }
 
     <!-- List states -->
@@ -167,7 +165,7 @@
                         <span class="status-tag"
                               [class.status-tag--ok]="t.status === 'ACTIVE'"
                               [class.status-tag--neutral]="t.status === 'ARCHIVED'">
-                          <span class="status-tag__dot"></span>{{ t.status }}
+                          <span class="status-tag__dot"></span>{{ t.status | enumLabel }}
                         </span>
                       </td>
                       <td>
