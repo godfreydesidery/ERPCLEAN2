@@ -8,6 +8,7 @@ import { of } from 'rxjs';
 
 import { BillDetailComponent } from './bill-detail.component';
 import { ApService } from './ap.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { DirectReceiptRatificationState, SupplierBillDto } from './models/ap.model';
 
@@ -229,18 +230,20 @@ describe('BillDetailComponent — AP-01 held / unposted bill is not a dead end',
     expect(api.acceptVariance).toHaveBeenCalledWith('bill-uid-1', { billLineUid: 'line-1' });
   });
 
-  it('Delete bill asks first, then deletes', () => {
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('Delete bill asks first, then deletes', async () => {
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
     const fixture = mountHeld();
     button(fixture.nativeElement as HTMLElement, 'Delete bill')!.click();
+    await fixture.whenStable();
     expect(confirmSpy).toHaveBeenCalled();
     expect(api.deleteBill).toHaveBeenCalledWith('bill-uid-1');
   });
 
-  it('Delete bill does nothing when the clerk cancels', () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+  it('Delete bill does nothing when the clerk cancels', async () => {
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
     const fixture = mountHeld();
     button(fixture.nativeElement as HTMLElement, 'Delete bill')!.click();
+    await fixture.whenStable();
     expect(api.deleteBill).not.toHaveBeenCalled();
   });
 });

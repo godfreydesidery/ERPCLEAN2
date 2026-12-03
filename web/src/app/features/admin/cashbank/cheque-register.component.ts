@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -41,6 +42,7 @@ interface LoadTrigger {
 })
 export class ChequeRegisterComponent {
   private readonly cashbankService = inject(CashbankService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
@@ -229,7 +231,14 @@ export class ChequeRegisterComponent {
 
   // ── Row actions ────────────────────────────────────────────────────────────
 
-  clearCheque(chq: ChequeDto): void {
+  async clearCheque(chq: ChequeDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Mark cheque ${chq.chequeNumber} as cleared?`,
+      message: 'The cheque is recorded as cleared by the bank.',
+      confirmLabel: 'Mark cleared',
+      tone: 'primary',
+    });
+    if (!ok) return;
     if (this.actionUid() !== null) return;
     this.actionUid.set(chq.uid);
     this.cashbankService.clearCheque(chq.uid).subscribe({
@@ -245,7 +254,14 @@ export class ChequeRegisterComponent {
     });
   }
 
-  cancelCheque(chq: ChequeDto): void {
+  async cancelCheque(chq: ChequeDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Cancel cheque ${chq.chequeNumber}?`,
+      message: 'The cheque is cancelled and can no longer be cleared. This cannot be undone.',
+      confirmLabel: 'Cancel cheque',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.actionUid() !== null) return;
     this.actionUid.set(chq.uid);
     this.cashbankService.cancelCheque(chq.uid).subscribe({

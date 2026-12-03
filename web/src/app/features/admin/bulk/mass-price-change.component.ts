@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { PriceListDto } from '../models/product.model';
@@ -29,6 +30,7 @@ import { MassPriceChangeService } from './mass-price-change.service';
 })
 export class MassPriceChangeComponent {
   private readonly priceChangeService = inject(MassPriceChangeService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly productService = inject(ProductService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -188,13 +190,16 @@ export class MassPriceChangeComponent {
 
   // ── Apply ────────────────────────────────────────────────────────────────────
 
-  apply(): void {
+  async apply(): Promise<void> {
     if (!this.canApply() || this.applying()) return;
     const preview = this.result();
     if (!preview) return;
-    const confirmed = window.confirm(
-      `Apply this price change to ${preview.affected} price row(s) in "${preview.priceListName}"? This cannot be undone.`,
-    );
+    const confirmed = await this.confirmDialog.confirm({
+      title: 'Apply this price change?',
+      message: `It changes ${preview.affected} price row(s) in "${preview.priceListName}" and cannot be undone.`,
+      confirmLabel: 'Apply change',
+      tone: 'danger',
+    });
     if (!confirmed) return;
 
     const request = this.buildRequest(false);

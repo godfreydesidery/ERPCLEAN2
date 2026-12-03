@@ -3,6 +3,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { StockTransferDto } from './stock-transfer.model';
 import { StockTransferService } from './stock-transfer.service';
@@ -23,6 +24,7 @@ export class StockTransferDetailComponent {
   private readonly transferService = inject(StockTransferService);
   private readonly locationService = inject(StockLocationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   readonly entity = signal<StockTransferDto | null>(null);
@@ -201,7 +203,14 @@ export class StockTransferDetailComponent {
     this.runAction(() => this.transferService.dispatch(this.uid()), 'dispatched');
   }
 
-  completeInstant(): void {
+  async completeInstant(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Complete this transfer now?',
+      message: 'Stock moves immediately from the source to the destination.',
+      confirmLabel: 'Complete transfer',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.runAction(() => this.transferService.completeInstant(this.uid()), 'completed');
   }
 

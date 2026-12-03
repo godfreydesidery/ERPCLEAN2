@@ -70,7 +70,7 @@ describe('CustomerDetailComponent — account balance (ARC-21)', () => {
     cs.archive = vi.fn(() => throwError(() => new HttpErrorResponse({
       status: 409, error: { errors: ['This customer cannot be archived while they have an unpaid balance.'] },
     })));
-    comp.archive();
+    await comp.archive();
     expect(alerts.error).toHaveBeenCalledWith('Customer not archived',
       'This customer cannot be archived while they have an unpaid balance.');
     expect(comp.archiving()).toBe(false);

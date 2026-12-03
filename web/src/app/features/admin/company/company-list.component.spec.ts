@@ -7,6 +7,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyListComponent } from './company-list.component';
@@ -59,14 +60,14 @@ describe('CompanyListComponent — provision defaults', () => {
     vi.restoreAllMocks();
   });
 
-  it('calls provisionDefaults with the company uid and shows a success alert on 200', () => {
+  it('calls provisionDefaults with the company uid and shows a success alert on 200', async () => {
     setup(['COMPANY.MANAGE']);
     const c = fixture.componentInstance;
     const alerts = TestBed.inject(AlertService);
     vi.spyOn(alerts, 'success');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
 
-    c.provisionDefaults(company);
+    await c.provisionDefaults(company);
     expect(c.provisioningUid()).toBe('C1');
 
     const req = httpMock.expectOne(`${apiBase}/companies/uid/C1/provision-defaults`);
@@ -87,14 +88,14 @@ describe('CompanyListComponent — provision defaults', () => {
     expect(provisionBtn).toBeUndefined();
   });
 
-  it('shows an error alert and clears spinner on failure', () => {
+  it('shows an error alert and clears spinner on failure', async () => {
     setup(['COMPANY.MANAGE']);
     const c = fixture.componentInstance;
     const alerts = TestBed.inject(AlertService);
     vi.spyOn(alerts, 'error');
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
 
-    c.provisionDefaults(company);
+    await c.provisionDefaults(company);
     httpMock
       .expectOne(`${apiBase}/companies/uid/C1/provision-defaults`)
       .flush({ errors: ['Server error'] }, { status: 500, statusText: 'Error' });
@@ -103,12 +104,12 @@ describe('CompanyListComponent — provision defaults', () => {
     expect(alerts.error).toHaveBeenCalled();
   });
 
-  it('does NOT call the API when the confirm dialog is cancelled', () => {
+  it('does NOT call the API when the confirm dialog is cancelled', async () => {
     setup(['COMPANY.MANAGE']);
     const c = fixture.componentInstance;
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
 
-    c.provisionDefaults(company);
+    await c.provisionDefaults(company);
 
     expect(c.provisioningUid()).toBeNull();
     httpMock.expectNone(`${apiBase}/companies/uid/C1/provision-defaults`);

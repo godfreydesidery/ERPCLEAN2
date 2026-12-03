@@ -32,6 +32,7 @@ import {
 import { RestaurantModifiersComponent } from './restaurant-modifiers.component';
 import { RestaurantService } from './restaurant.service';
 
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 /** One row of the routing grid: a product category and the station it prints at ('' = default). */
 interface RouteRow {
   category: string;
@@ -50,6 +51,7 @@ interface RouteRow {
   styleUrl: './restaurant-setup.component.scss',
 })
 export class RestaurantSetupComponent {
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly restaurant = inject(RestaurantService);
   private readonly auth = inject(AuthService);
   private readonly alerts = inject(AlertService);
@@ -484,7 +486,7 @@ export class RestaurantSetupComponent {
   });
 
   /** Moves every selected item to one department, after the user confirms. */
-  applyBulk(): void {
+  async applyBulk(): Promise<void> {
     if (!this.canApplyBulk()) return;
     const dept = this.bulkDept().trim();
     const uids = [...this.selected()];
@@ -494,9 +496,13 @@ export class RestaurantSetupComponent {
     const where = station
       ? ` "${dept}" is new here: it will print at ${station.name} in ${this.branchName() || 'this branch'}.`
       : '';
-    const question = `Move ${uids.length} item${uids.length === 1 ? '' : 's'} to "${dept}"? `
-      + `An item's department is the same in every branch.${where}`;
-    if (!window.confirm(question)) return;
+    const ok = await this.confirmDialog.confirm({
+      title: `Move ${uids.length} item${uids.length === 1 ? '' : 's'} to "${dept}"?`,
+      message: `An item's department is the same in every branch.${where}`,
+      confirmLabel: 'Move items',
+      tone: 'primary',
+    });
+    if (!ok) return;
 
     this.itemSaving.set('bulk');
     this.routeFirst(dept, station?.uid ?? null)

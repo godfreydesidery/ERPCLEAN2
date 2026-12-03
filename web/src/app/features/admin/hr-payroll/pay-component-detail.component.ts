@@ -3,6 +3,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
@@ -27,6 +28,7 @@ export class PayComponentDetailComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   private readonly glAccountMap = signal<Map<string, AccountDto>>(new Map());
@@ -137,7 +139,14 @@ export class PayComponentDetailComponent {
     });
   }
 
-  deactivate(): void {
+  async deactivate(): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: 'Deactivate this pay component?',
+      message: 'It will no longer be applied in new payroll runs.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.deactivating()) return;
     this.deactivating.set(true);
     this.saveError.set(null);

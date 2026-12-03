@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { User } from '../models/user.model';
 import { UserService } from './user.service';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { OrganisationService } from '../organisation/organisation.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -23,6 +24,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 export class UserListComponent {
   private readonly userService = inject(UserService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly organisations = inject(OrganisationService);
 
   /**
@@ -119,7 +121,14 @@ export class UserListComponent {
       });
   }
 
-  disable(user: User): void {
+  async disable(user: User): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Disable user ${user.username}?`,
+      message: 'They can no longer sign in until the account is enabled again.',
+      confirmLabel: 'Disable user',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.busyUid() !== null) {
       return;
     }

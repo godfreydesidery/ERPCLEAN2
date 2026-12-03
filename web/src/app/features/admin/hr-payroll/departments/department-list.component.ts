@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { Company } from '../../models/company.model';
 import { CompanyService } from '../../company/company.service';
@@ -26,6 +27,7 @@ export class DepartmentListComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ──────────────────────────────────────────────────────
@@ -160,7 +162,14 @@ export class DepartmentListComponent {
     });
   }
 
-  deactivate(dept: DepartmentDto): void {
+  async deactivate(dept: DepartmentDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Deactivate ${dept.name}?`,
+      message: 'The department will no longer be offered when assigning employees.',
+      confirmLabel: 'Deactivate',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.deptService.deactivate(dept.uid).subscribe({
       next: () => {
         this.alerts.success('Department deactivated', dept.name);

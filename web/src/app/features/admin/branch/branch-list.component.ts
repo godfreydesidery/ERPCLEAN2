@@ -8,6 +8,7 @@ import {
 } from '../models/branch.model';
 import { BranchService } from './branch.service';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -26,6 +27,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 export class BranchListComponent {
   private readonly branchService = inject(BranchService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly session = inject(SessionStore);
 
   /** Rename is gated on BRANCH.MANAGE (the page itself only needs BRANCH.VIEW). */
@@ -216,7 +218,14 @@ export class BranchListComponent {
     });
   }
 
-  archive(branch: Branch): void {
+  async archive(branch: Branch): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Archive branch ${branch.name}?`,
+      message: 'It will no longer be selectable and users cannot work in it. You can restore it later.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.busyUid() !== null) {
       return;
     }

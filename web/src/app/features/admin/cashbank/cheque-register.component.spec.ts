@@ -111,7 +111,7 @@ describe('ChequeRegisterComponent', () => {
     fixture.detectChanges();
     await vi.runAllTimersAsync();
 
-    comp.clearCheque(makeCheque(1));
+    await comp.clearCheque(makeCheque(1));
     await vi.runAllTimersAsync();
 
     expect(errorSpy).toHaveBeenCalledWith('Clear failed', 'Cheque is not pending.');
@@ -137,7 +137,7 @@ describe('ChequeRegisterComponent', () => {
     fixture.detectChanges();
     await vi.runAllTimersAsync();
 
-    comp.cancelCheque(makeCheque(1));
+    await comp.cancelCheque(makeCheque(1));
     await vi.runAllTimersAsync();
 
     expect(errorSpy).toHaveBeenCalledWith('Cancel failed', 'Cheque already cleared.');
@@ -154,7 +154,7 @@ describe('ChequeRegisterComponent', () => {
     fixture.detectChanges();
     await vi.runAllTimersAsync();
 
-    comp.clearCheque(makeCheque(1));
+    await comp.clearCheque(makeCheque(1));
     await vi.runAllTimersAsync();
 
     expect(successSpy).toHaveBeenCalledWith('Cheque cleared', 'CHQ-001');

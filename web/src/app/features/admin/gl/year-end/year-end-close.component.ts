@@ -4,6 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { Company } from '../../models/company.model';
 import { CompanyService } from '../../company/company.service';
@@ -29,6 +30,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 })
 export class YearEndCloseComponent {
   private readonly glService = inject(GlService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly yearEndService = inject(YearEndCloseService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -137,7 +139,14 @@ export class YearEndCloseComponent {
     });
   }
 
-  reopen(year: FiscalYearDto): void {
+  async reopen(year: FiscalYearDto): Promise<void> {
+    const ok = await this.confirmDialog.confirm({
+      title: `Reopen fiscal year ${year.yearCode}?`,
+      message: 'The closing journal posted to Retained Earnings is reversed and the year is open for postings again.',
+      confirmLabel: 'Reopen year',
+      tone: 'danger',
+    });
+    if (!ok) return;
     if (this.rowBusyUid() !== null) return;
     this.rowBusyUid.set(year.uid);
     this.yearEndService.reopenFiscalYear(year.uid).subscribe({

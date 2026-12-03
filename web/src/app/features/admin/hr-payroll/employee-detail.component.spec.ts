@@ -255,7 +255,7 @@ describe('EmployeeDetailComponent — archive action', () => {
     await fixture.whenStable();
 
     const comp = fixture.componentInstance;
-    comp.archive();
+    await comp.archive();
     vi.runAllTimers();
     await fixture.whenStable();
 
@@ -280,7 +280,7 @@ describe('EmployeeDetailComponent — archive action', () => {
     const comp = fixture.componentInstance;
     // Force archiving state to simulate in-flight request
     comp.archiving.set(true);
-    comp.archive();
+    await comp.archive();
 
     expect(callCount).toBe(0); // guarded — did not re-enter
   });
@@ -295,7 +295,7 @@ describe('EmployeeDetailComponent — archive action', () => {
     await fixture.whenStable();
 
     const comp = fixture.componentInstance;
-    comp.archive();
+    await comp.archive();
     vi.runAllTimers();
     await fixture.whenStable();
 

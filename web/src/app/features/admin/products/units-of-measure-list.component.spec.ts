@@ -300,7 +300,7 @@ describe('UnitsOfMeasureListComponent — archive / restore', () => {
     const svc = TestBed.inject(ProductService) as any;
     await vi.runAllTimersAsync();
 
-    comp.archive(comp.rows()[0]);
+    await comp.archive(comp.rows()[0]);
 
     expect(svc.archiveUnit).toHaveBeenCalledOnce();
     expect(svc.archiveUnit.mock.calls[0][0]).toBe('U1');

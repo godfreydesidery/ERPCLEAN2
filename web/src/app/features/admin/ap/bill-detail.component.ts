@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, OnInit, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { BillMatchResultDto, LineMatchDto, SupplierBillDto } from './models/ap.model';
 import { ApService } from './ap.service';
@@ -36,6 +37,7 @@ type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 })
 export class BillDetailComponent implements OnInit {
   private readonly apService = inject(ApService);
+  private readonly confirmDialog = inject(ConfirmService);
   private readonly alerts = inject(AlertService);
   private readonly router = inject(Router);
   protected readonly session = inject(SessionStore);
@@ -119,11 +121,17 @@ export class BillDetailComponent implements OnInit {
     });
   }
 
-  deleteBill(): void {
+  async deleteBill(): Promise<void> {
     const b = this.bill();
     if (!b || this.deleting()) return;
     const label = b.supplierInvoiceNo || b.billNumber || 'this bill';
-    if (!window.confirm(`Delete bill ${label}? You can then enter the invoice again.`)) return;
+    const ok = await this.confirmDialog.confirm({
+      title: `Delete bill ${label}?`,
+      message: 'The bill is removed. You can then enter the invoice again.',
+      confirmLabel: 'Delete bill',
+      tone: 'danger',
+    });
+    if (!ok) return;
     this.deleting.set(true);
     this.deleteError.set(null);
     this.apService.deleteBill(b.uid).subscribe({
