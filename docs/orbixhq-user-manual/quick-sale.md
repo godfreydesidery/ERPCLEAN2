@@ -131,6 +131,7 @@ still open. Close it first, then start selling.* with a **Close my till** button
 | You are not allowed to sell. Ask your manager. | The user needs the sell permission. |
 | Your sales agent record is not active. Ask your manager to reactivate it. | Reactivate the user's sales agent record. |
 | Your phone till has been switched off. Ask your manager. | Activate the till in **POS Tills**. |
+| This till has been switched off, so it cannot take new sales. | The manager switched the till off during the shift. Ask them to close the shift or switch the till back on. |
 | Your plan's till limit is reached, so a phone till cannot be added. Ask your provider. | Free a till or raise the limit. |
 | The company has no cash account for a till. Ask your manager. | Create a cash account. |
 | \<Item\> has no price at this branch. Ask your manager. | Price the item at the branch. |

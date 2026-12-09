@@ -38,6 +38,9 @@ import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.repository.PosSaleIdempotencyRepository;
 import com.erp.modules.sales.repository.PosSessionRepository;
+import com.erp.modules.sales.repository.PosTillRepository;
+import com.erp.modules.sales.domain.entity.PosTill;
+import com.erp.platform.common.domain.MasterStatus;
 import com.erp.modules.sales.repository.SalesSettingsRepository;
 import com.erp.modules.sales.repository.SalesInvoiceRepository;
 import com.erp.platform.audit.AuditService;
@@ -105,6 +108,7 @@ class PosSaleServiceImplTest {
     private ComplimentaryGlSeeder       complimentaryGl;
     private SalesSettingsRepository     salesSettings;
     private com.erp.modules.products.service.BranchMenuService branchMenu;
+    private PosTillRepository           tills;
 
     private PosSaleServiceImpl service;
 
@@ -128,6 +132,7 @@ class PosSaleServiceImplTest {
         branchMenu         = mock(com.erp.modules.products.service.BranchMenuService.class);
         when(branchMenu.isSoldAt(any(), any())).thenReturn(true);
         salesSettings      = mock(SalesSettingsRepository.class);   // no row → server default
+        tills              = mock(PosTillRepository.class);          // no till row → not checked
 
         service = new PosSaleServiceImpl(
                 posSessionRepo, invoiceRepo, invoiceService, products, units,
@@ -135,7 +140,7 @@ class PosSaleServiceImplTest {
                 agents, stepUpAuth, complimentaryGuard, complimentaryGl,
                 REPLAY_MAX_AGE, SALE_MAX_AGE,
                 new PosSessionAgePolicy(salesSettings, MAX_OPEN_SESSION_AGE), branchMenu,
-                mock(MobileTillGuard.class));
+                mock(MobileTillGuard.class), tills);
 
         // Common stubs: open session in company scope
         PosSession session = buildSession();
@@ -431,6 +436,55 @@ class PosSaleServiceImplTest {
                 .isEqualTo(PosSaleFlowStatus.REJECTED);
     }
 
+    /**
+     * A till a manager has switched off takes no new sales, even on a shift that was already open
+     * when it was switched off — the gap that let a deactivated phone till keep selling.
+     */
+    @Test
+    void processSale_onASwitchedOffTill_isRejectedAndRingsNothing() {
+        PosSession session = sessionOnTill(MasterStatus.INACTIVE);
+        when(posSessionRepo.findByUid(SESSION_UID)).thenReturn(Optional.of(session));
+        when(idempotency.findByCompanyIdAndIdemKey(COMPANY_ID, IDEM_KEY))
+                .thenReturn(Optional.empty());
+        PosSaleRequest req = request(null);
+
+        assertThatThrownBy(() -> service.processSale(IDEM_KEY, req))
+                .isInstanceOf(PosSaleFlowException.class)
+                .satisfies(e -> {
+                    PosSaleFlowException f = (PosSaleFlowException) e;
+                    assertThat(f.getStatus()).isEqualTo(PosSaleFlowStatus.REJECTED);
+                    assertThat(f.getErrorCode()).isEqualTo("TILL_INACTIVE");
+                    assertThat(f.getMessage()).contains("switched off");
+                });
+        verify(invoiceService, never()).create(any());
+    }
+
+    /** Switching a till off never hides a sale it already posted: the stamped key still answers. */
+    @Test
+    void processSale_onASwitchedOffTill_stillResolvesAStampedKeyToTheOriginalSale() {
+        PosSession session = sessionOnTill(MasterStatus.INACTIVE);
+        PosSaleIdempotency marker = stampedMarker("INV-001");
+        when(posSessionRepo.findByUid(SESSION_UID)).thenReturn(Optional.of(session));
+        when(idempotency.findByCompanyIdAndIdemKey(COMPANY_ID, IDEM_KEY))
+                .thenReturn(Optional.of(marker));
+
+        assertThat(service.processSale(IDEM_KEY, request(null)))
+                .isSameAs(invoiceService.getByUid("INV-001"));
+        verify(invoiceService, never()).create(any());
+    }
+
+    @Test
+    void processSale_onAnActiveTill_isNotRefusedByTheTillCheck() {
+        Product p = product(RestrictedKind.NONE);
+        when(products.findById(PRODUCT_ID)).thenReturn(Optional.of(p));
+        PosSession session = sessionOnTill(MasterStatus.ACTIVE);
+        when(posSessionRepo.findByUid(SESSION_UID)).thenReturn(Optional.of(session));
+        PosSaleRequest req = request(null);
+
+        assertThatCode(() -> service.processSale(null, req)).doesNotThrowAnyException();
+        verify(invoiceService).create(any());
+    }
+
     /** The same disambiguation for a rejection raised deep inside the sale (tenders short of gross). */
     @Test
     void processSale_underTender_isRejectedNotInFlight() {
@@ -651,6 +705,15 @@ class PosSaleServiceImplTest {
     // =========================================================================
     // Helpers
     // =========================================================================
+
+    private PosSession sessionOnTill(MasterStatus tillStatus) {
+        PosSession s = buildSession();
+        when(s.getPosTillId()).thenReturn(7L);
+        PosTill till = mock(PosTill.class);
+        when(till.getStatus()).thenReturn(tillStatus);
+        when(tills.findByCompanyIdAndId(COMPANY_ID, 7L)).thenReturn(Optional.of(till));
+        return s;
+    }
 
     private PosSession closedSession() {
         PosSession s = buildSession();
