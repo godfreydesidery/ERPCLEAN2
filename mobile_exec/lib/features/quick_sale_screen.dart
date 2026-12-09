@@ -1,0 +1,2080 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../app/app_scope.dart';
+import '../app/format.dart';
+import '../app/theme.dart';
+import '../core/api/api_exception.dart';
+import '../services/quick_sale_service.dart';
+import '../services/receipt_printer.dart';
+import '../widgets/branch_picker.dart';
+import '../widgets/common.dart';
+import '../widgets/kit.dart';
+import 'close_till_screen.dart';
+import 'scan_screen.dart';
+
+/// Quick sale: a simple till on the phone (ERP ADR-0074).
+///
+/// Search or scan → tap to add → +/− → Charge → payment → receipt. Everything
+/// else is a default: the walk-in customer, the company's currency, the
+/// branch's own prices, the user's own phone till. The server creates that
+/// till and opens its shift on the first sale, refuses when the Mobile POS
+/// add-on is off, and posts the sale like any counter sale.
+///
+/// [home] is the attendant's layout: the app opens straight on this screen, so
+/// its menu also carries the branch switch, the full app and sign out.
+class QuickSaleScreen extends StatefulWidget {
+  const QuickSaleScreen({
+    super.key,
+    this.home = false,
+    this.onSignOut,
+    this.onOpenFullApp,
+  });
+
+  final bool home;
+  final VoidCallback? onSignOut;
+  final VoidCallback? onOpenFullApp;
+
+  @override
+  State<QuickSaleScreen> createState() => _QuickSaleScreenState();
+}
+
+class _QuickSaleScreenState extends State<QuickSaleScreen> {
+  QuickSaleService? _svc;
+
+  MobileTillStatus? _status;
+  Object? _loadError;
+  bool _loading = true;
+
+  Map<String, QsUnit> _units = const {};
+  Map<String, double> _vat = const {};
+
+  final List<QsLine> _lines = [];
+  QsCustomer? _customer;
+
+  final _search = TextEditingController();
+  Timer? _debounce;
+  List<QsProduct> _results = const [];
+  bool _searching = false;
+  String? _searchError;
+
+  /// The key of a sale whose outcome is unknown (the connection dropped). The
+  /// basket is locked until it is settled: sending it again under the same
+  /// key can never charge twice.
+  String? _pendingKey;
+  bool _busy = false;
+
+  /// The last definite refusal, and whether a supervisor's approval of the
+  /// basket's discounts is what could fix it.
+  String? _refusal;
+  bool _offerApproval = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_svc == null) {
+      _svc = QuickSaleService(AppScope.of(context).session);
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  QuickSaleService get svc => _svc!;
+
+  String get _currency => _status?.currency ?? 'TZS';
+  int get _minor => minorUnitsFor(_currency);
+
+  String _money(num v) =>
+      '$_currency ${groupDigits(v, decimals: _minor)}';
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final status = await svc.status();
+      if (status.ready && _units.isEmpty) {
+        final r = await Future.wait([svc.units(), svc.vatRates()]);
+        _units = r[0] as Map<String, QsUnit>;
+        _vat = r[1] as Map<String, double>;
+      }
+      if (!mounted) return;
+      setState(() {
+        _status = status;
+        _customer ??= status.walkInCustomerId == null
+            ? null
+            : QsCustomer(
+                id: status.walkInCustomerId!,
+                uid: status.walkInCustomerUid ?? '',
+                name: status.walkInCustomerName ?? 'Walk-in customer',
+              );
+        _loading = false;
+      });
+      if (status.ready && _lines.isEmpty && _search.text.isEmpty) {
+        _runSearch('');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = e;
+        _loading = false;
+      });
+    }
+  }
+
+  // ------------------------------------------------------------- the shift
+
+  Future<void> _startSelling(double openingFloat) async {
+    setState(() => _busy = true);
+    try {
+      await svc.openShift(openingFloat: openingFloat);
+      _units = const {};
+      await _load();
+    } on ApiException catch (e) {
+      _toast(e.message, bad: true);
+      await _load();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _closeMyTill() async {
+    final uid = _status?.sessionUid;
+    if (uid == null) return;
+    final session = AppScope.of(context).session;
+    if (!session.can('POS.SESSION.CLOSE')) {
+      _toast('Ask your manager to close your till.', bad: true);
+      return;
+    }
+    final operations = AppScope.of(context).operations;
+    setState(() => _busy = true);
+    try {
+      final shift = await svc.shift(uid);
+      final read = await operations.xRead(uid);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => CloseTillScreen(session: shift, read: read),
+      ));
+      if (mounted) await _load();
+    } on ApiException catch (e) {
+      _toast(e.isForbidden ? 'Ask your manager to close your till.' : e.message,
+          bad: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // ------------------------------------------------------------- finding items
+
+  void _onQuery(String q) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), () => _runSearch(q));
+    setState(() {});
+  }
+
+  Future<void> _runSearch(String q) async {
+    setState(() {
+      _searching = true;
+      _searchError = null;
+    });
+    try {
+      final rows = await svc.products(search: q);
+      if (!mounted || _search.text.trim() != q.trim()) return;
+      setState(() {
+        _results = rows;
+        _searching = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _searchError = e.message;
+        _searching = false;
+      });
+    }
+  }
+
+  Future<void> _scan() async {
+    if (_locked) return;
+    final code = await scanBarcode(context);
+    if (code == null || !mounted) return;
+    await _addScanned(code);
+  }
+
+  /// A code typed into the search box and sent with the keyboard's Done key —
+  /// what a Bluetooth barcode gun does — is treated as a scan.
+  Future<void> _onSubmitted(String text) async {
+    final t = text.trim();
+    if (t.isEmpty || _locked) return;
+    if (RegExp(r'^[0-9A-Za-z\-]{4,}$').hasMatch(t) &&
+        !_results.any((p) => p.name.toLowerCase().contains(t.toLowerCase()))) {
+      await _addScanned(t);
+    } else if (_results.length == 1) {
+      await _add(_results.first);
+    }
+  }
+
+  Future<void> _addScanned(String code) async {
+    setState(() => _busy = true);
+    try {
+      final hit = await svc.scan(code, _units);
+      await _add(hit.product,
+          unit: hit.unit, quantity: hit.quantity, labelAmount: hit.amount);
+      _search.clear();
+    } on ApiException catch (e) {
+      _toast(
+          e.isNotFound && e.message.trim().isEmpty
+              ? 'No item has the code $code.'
+              : e.message,
+          bad: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // ------------------------------------------------------------- the basket
+
+  bool get _locked => _pendingKey != null || _busy;
+
+  double get _total => basketTotal(_lines);
+
+  void _basketChanged() {
+    _refusal = null;
+    _offerApproval = false;
+  }
+
+  Future<void> _add(QsProduct p,
+      {QsUnit? unit, double? quantity, double? labelAmount}) async {
+    if (_pendingKey != null) return;
+    final unitUid = unit?.uid ?? p.baseUnitUid;
+    final unitId = unit?.id ?? _units[p.baseUnitUid]?.id;
+    if (unitId == null) {
+      _toast('This item has no unit set up. Ask your manager.', bad: true);
+      return;
+    }
+    final same = labelAmount == null && quantity == null
+        ? _lines.where((l) => l.product.uid == p.uid && l.unitUid == unitUid)
+        : const Iterable<QsLine>.empty();
+    if (same.isNotEmpty) {
+      setState(() {
+        same.first.quantity += 1;
+        _basketChanged();
+      });
+      HapticFeedback.selectionClick();
+      return;
+    }
+    final wasBusy = _busy;
+    setState(() => _busy = true);
+    try {
+      final price = await svc.price(p.uid,
+          unitUid: unit?.uid,
+          customerUid: _customerUidForPricing,
+          currency: _currency);
+      if (price == null) {
+        _toast('${p.name} has no price at this branch. Ask your manager.',
+            bad: true);
+        return;
+      }
+      var qty = quantity ?? 1;
+      if (labelAmount != null) {
+        final fromLabel = quantityForAmount(labelAmount, price.amount);
+        if (fromLabel == null) {
+          _toast('The label on ${p.name} could not be read. Add it by hand.',
+              bad: true);
+          return;
+        }
+        qty = fromLabel;
+      }
+      if (!mounted) return;
+      setState(() {
+        _lines.insert(
+            0,
+            QsLine(
+              product: p,
+              unitId: unitId,
+              unitUid: unitUid,
+              unitCode: unit?.code ?? p.baseUnitCode,
+              price: price,
+              vatFraction: _vat[p.vatStatus] ?? 0,
+              minorUnits: _minor,
+              quantity: qty,
+            ));
+        _basketChanged();
+      });
+      HapticFeedback.selectionClick();
+    } on ApiException catch (e) {
+      _toast(e.message, bad: true);
+    } finally {
+      if (mounted) setState(() => _busy = wasBusy);
+    }
+  }
+
+  String? get _customerUidForPricing {
+    final c = _customer;
+    if (c == null || c.uid.isEmpty || c.uid == _status?.walkInCustomerUid) {
+      return null;
+    }
+    return c.uid;
+  }
+
+  void _setQty(QsLine l, double q) {
+    if (_pendingKey != null) return;
+    setState(() {
+      if (q <= 0) {
+        _lines.remove(l);
+      } else {
+        l.quantity = q;
+        // A discount bigger than the smaller line would turn it negative.
+        final before = l.grossBeforeDiscount;
+        if (l.discount > before) l.discount = before;
+      }
+      _basketChanged();
+    });
+  }
+
+  Future<void> _editLine(QsLine l) async {
+    if (_pendingKey != null) return;
+    final result = await showModalBottomSheet<_LineEdit>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _LineSheet(line: l, money: _money),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      if (result.remove) {
+        _lines.remove(l);
+      } else {
+        l.quantity = result.quantity;
+        if (result.discount != l.discount) {
+          l.discount = result.discount;
+          l.discountAuthorisedByUid = null;
+          l.discountAuthorisedByName = null;
+        }
+      }
+      _basketChanged();
+    });
+  }
+
+  Future<void> _chooseCustomer() async {
+    if (_pendingKey != null) return;
+    final picked = await showModalBottomSheet<QsCustomer>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _CustomerSheet(
+        service: svc,
+        walkIn: _status?.walkInCustomerId == null
+            ? null
+            : QsCustomer(
+                id: _status!.walkInCustomerId!,
+                uid: _status!.walkInCustomerUid ?? '',
+                name: _status!.walkInCustomerName ?? 'Walk-in customer',
+              ),
+      ),
+    );
+    if (picked == null || !mounted || picked.id == _customer?.id) return;
+    setState(() {
+      _customer = picked;
+      _basketChanged();
+    });
+    await _repriceAll();
+  }
+
+  /// A customer may pay their own prices: every line is priced again for them.
+  Future<void> _repriceAll() async {
+    if (_lines.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      for (final l in List<QsLine>.of(_lines)) {
+        final p = await svc.price(l.product.uid,
+            unitUid: l.unitUid == l.product.baseUnitUid ? null : l.unitUid,
+            customerUid: _customerUidForPricing,
+            currency: _currency);
+        if (p != null) l.price = p;
+      }
+    } on ApiException catch (e) {
+      _toast(e.message, bad: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  // ------------------------------------------------------------- paying
+
+  Future<void> _charge() async {
+    if (_lines.isEmpty || _busy) return;
+    final customer = _customer;
+    if (customer == null) {
+      _toast('Choose the customer first.', bad: true);
+      return;
+    }
+    final pay = await showModalBottomSheet<_Payment>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _PaymentSheet(
+        total: _total,
+        currency: _currency,
+        minorUnits: _minor,
+        restricted: _lines.any((l) => l.product.restricted),
+      ),
+    );
+    if (pay == null || !mounted) return;
+    _pendingKey ??= QuickSaleService.newKey();
+    await _send(pay);
+  }
+
+  _Payment? _lastPayment;
+
+  Future<void> _send(_Payment pay) async {
+    final status = _status;
+    final key = _pendingKey;
+    final customer = _customer;
+    if (status?.sessionUid == null || key == null || customer == null) return;
+    _lastPayment = pay;
+    final lines = List<QsLine>.of(_lines);
+    final total = _total;
+    setState(() {
+      _busy = true;
+      _refusal = null;
+      _offerApproval = false;
+    });
+    try {
+      final res = await svc.ring(
+        saleBody(
+          sessionUid: status!.sessionUid!,
+          customerId: customer.id,
+          currency: _currency,
+          lines: lines,
+          tender: pay.tender,
+          total: total,
+          tendered: pay.tendered,
+          ageVerified: pay.ageVerified,
+        ),
+        key,
+      );
+      final gross = asNumOrNull(res['grossTotalAmount']) ?? total;
+      _finish(
+        invoiceUid: '${res['uid'] ?? ''}',
+        invoiceNumber: '${res['invoiceNumber'] ?? ''}',
+        total: gross,
+        vat: asNumOrNull(res['vatTotalAmount']) ?? 0,
+        lines: lines,
+        pay: pay,
+        customerName: '${res['customerName'] ?? customer.name}',
+      );
+    } on ApiException catch (e) {
+      _refused(e, lines);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _refused(ApiException e, List<QsLine> lines) {
+    final definite = e.code == 'REJECTED' || e.code == 'STALE_REPLAY';
+    if (!mounted) return;
+    setState(() {
+      if (definite) {
+        // The server says nothing was written: the basket is free again and
+        // the next attempt is a new sale.
+        _pendingKey = null;
+        _refusal = e.message;
+        _offerApproval = e.code == 'REJECTED' &&
+            e.firstCode != 'NOT_ON_BRANCH_MENU' &&
+            lines.any((l) => l.hasUnapprovedDiscount);
+      } else {
+        _refusal = null;
+      }
+    });
+    if (definite) {
+      _toast(e.message, bad: true);
+      if ((e.firstCode ?? '').startsWith('MOBILE_TILL_')) _load();
+    }
+  }
+
+  /// Settles a sale whose outcome is unknown by sending it again under the
+  /// same key: if the first one went through, the server returns that sale.
+  Future<void> _retry() async {
+    final pay = _lastPayment;
+    if (pay == null || _pendingKey == null) return;
+    await _send(pay);
+  }
+
+  /// Gives up on a sale whose outcome is unknown, after asking the server
+  /// what became of it.
+  Future<void> _cancelPending() async {
+    final key = _pendingKey;
+    if (key == null) return;
+    setState(() => _busy = true);
+    try {
+      final r = await svc.lookup(key);
+      if (!mounted) return;
+      switch (r.verdict) {
+        case QsLookup.posted:
+          final pay = _lastPayment ??
+              const _Payment(tender: QsTender.cash, ageVerified: false);
+          _finish(
+            invoiceUid: r.invoiceUid ?? '',
+            invoiceNumber: r.invoiceNumber ?? '',
+            total: r.total ?? _total,
+            vat: 0,
+            lines: List<QsLine>.of(_lines),
+            pay: pay,
+            customerName: _customer?.name ?? '',
+          );
+          _toast('That sale did go through. Here is its receipt.');
+        case QsLookup.neverPosted:
+          setState(() => _pendingKey = null);
+          _toast('That sale was not made. Nothing was charged.');
+        case QsLookup.unknown:
+          _toast('The server is still finishing that sale. Try again in a '
+              'moment.');
+      }
+    } on ApiException catch (e) {
+      _toast(
+          e.isAmbiguous
+              ? 'No connection. Check the network, then try again.'
+              : e.message,
+          bad: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _finish({
+    required String invoiceUid,
+    required String invoiceNumber,
+    required double total,
+    required double vat,
+    required List<QsLine> lines,
+    required _Payment pay,
+    required String customerName,
+  }) {
+    final session = AppScope.of(context).session;
+    final receipt = QsReceipt(
+      invoiceUid: invoiceUid,
+      invoiceNumber: invoiceNumber,
+      currency: _currency,
+      total: total,
+      vat: vat,
+      lines: [for (final l in lines) QsReceiptLine.of(l)],
+      tender: pay.tender,
+      tendered: pay.tendered ?? total,
+      customerName: customerName,
+      at: DateTime.now(),
+      companyName: session.companyName,
+      branchName: session.activeBranch?.name,
+      tillName: _status?.tillName,
+      servedBy: session.displayName ?? session.username,
+    );
+    setState(() {
+      _pendingKey = null;
+      _lines.clear();
+      _refusal = null;
+      _offerApproval = false;
+      _customer = _status?.walkInCustomerId == null
+          ? null
+          : QsCustomer(
+              id: _status!.walkInCustomerId!,
+              uid: _status!.walkInCustomerUid ?? '',
+              name: _status!.walkInCustomerName ?? 'Walk-in customer',
+            );
+    });
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => QuickSaleReceiptScreen(receipt: receipt),
+    ));
+    // The day's count and total on the header.
+    svc.status().then((s) {
+      if (mounted) setState(() => _status = s);
+    }).catchError((Object _) {});
+  }
+
+  Future<void> _approveDiscounts() async {
+    final needing = _lines.where((l) => l.hasUnapprovedDiscount).toList();
+    if (needing.isEmpty) return;
+    final approval = await showDialog<({String uid, String name})>(
+      context: context,
+      builder: (_) => _ApprovalDialog(
+        service: svc,
+        detail: needing
+            .map((l) => '${l.product.name}: less ${_money(l.discount)}')
+            .join('\n'),
+      ),
+    );
+    if (approval == null || !mounted) return;
+    setState(() {
+      for (final l in needing) {
+        l.discountAuthorisedByUid = approval.uid;
+        l.discountAuthorisedByName = approval.name;
+      }
+      _offerApproval = false;
+      _refusal = null;
+    });
+    _toast('Approved by ${approval.name}.');
+    final pay = _lastPayment;
+    if (pay != null) {
+      _pendingKey ??= QuickSaleService.newKey();
+      await _send(pay);
+    }
+  }
+
+  // ------------------------------------------------------------- chrome
+
+  void _toast(String text, {bool bad = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: bad ? HqColors.bad : HqColors.ink,
+      content: Text(text),
+    ));
+  }
+
+  Future<void> _menu(String action) async {
+    switch (action) {
+      case 'close':
+        await _closeMyTill();
+      case 'printer':
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const ReceiptPrinterScreen()));
+      case 'branch':
+        final session = AppScope.of(context).session;
+        await showBranchPicker(context, session, forAction: 'Quick sale');
+      case 'full':
+        widget.onOpenFullApp?.call();
+      case 'signout':
+        widget.onSignOut?.call();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = AppScope.of(context).session;
+    final status = _status;
+    return Scaffold(
+      backgroundColor: HqColors.bg,
+      appBar: AppBar(
+        titleSpacing: widget.home ? 20 : 0,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Quick sale', style: HqText.title),
+            Text(
+              [
+                session.activeBranch?.name,
+                if (status?.ready ?? false)
+                  '${status!.salesCount} sales · ${_money(status.salesTotal)}',
+              ].whereType<String>().join(' · '),
+              style: HqText.tiny,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+        actions: [
+          if (status?.ready ?? false)
+            IconButton(
+              tooltip: 'Scan a barcode',
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              onPressed: _locked ? null : _scan,
+            ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            onSelected: _menu,
+            itemBuilder: (_) => [
+              if (status?.sessionUid != null)
+                const PopupMenuItem(value: 'close', child: Text('Close my till')),
+              if (ReceiptPrinter.supported)
+                const PopupMenuItem(
+                    value: 'printer', child: Text('Receipt printer')),
+              if (widget.home && session.branchesInCompany.length > 1)
+                const PopupMenuItem(
+                    value: 'branch', child: Text('Switch branch')),
+              if (widget.home && widget.onOpenFullApp != null)
+                const PopupMenuItem(
+                    value: 'full', child: Text('Reports and more')),
+              if (widget.home && widget.onSignOut != null)
+                const PopupMenuItem(value: 'signout', child: Text('Sign out')),
+            ],
+          ),
+        ],
+      ),
+      body: _body(status),
+    );
+  }
+
+  Widget _body(MobileTillStatus? status) {
+    if (_loading && status == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_loadError != null && status == null) {
+      final msg = _loadError is ApiException
+          ? (_loadError as ApiException).message
+          : 'Quick sale could not load.';
+      return _Notice(
+        icon: Icons.cloud_off_rounded,
+        title: 'Cannot reach the shop system',
+        detail: msg,
+        actions: [
+          FilledButton(onPressed: _load, child: const Text('Try again')),
+        ],
+      );
+    }
+    if (status == null) return const SizedBox.shrink();
+    if (!status.canSell) {
+      return _Notice(
+        icon: Icons.point_of_sale_rounded,
+        title: 'You cannot sell from this phone yet',
+        detail: status.message ?? 'Ask your manager.',
+        actions: [
+          if (status.mustCloseShift)
+            FilledButton(
+              onPressed: _busy ? null : _closeMyTill,
+              child: const Text('Close my till'),
+            ),
+          OutlinedButton(
+              onPressed: _loading ? null : _load,
+              child: const Text('Check again')),
+        ],
+      );
+    }
+    if (!status.ready) {
+      return _StartPanel(
+        tillName: status.tillName,
+        busy: _busy,
+        onStart: _startSelling,
+      );
+    }
+    return _sellingBody();
+  }
+
+  Widget _sellingBody() {
+    final showResults = _search.text.trim().isNotEmpty || _lines.isEmpty;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _search,
+                  enabled: _pendingKey == null,
+                  onChanged: _onQuery,
+                  onSubmitted: _onSubmitted,
+                  textInputAction: TextInputAction.search,
+                  style: const TextStyle(fontSize: 15, color: HqColors.ink),
+                  decoration: InputDecoration(
+                    hintText: 'Search item or type a code',
+                    hintStyle:
+                        const TextStyle(color: HqColors.ink3, fontSize: 15),
+                    prefixIcon: const Icon(Icons.search_rounded,
+                        size: 20, color: HqColors.ink3),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear',
+                            icon: const Icon(Icons.close_rounded, size: 18),
+                            onPressed: () {
+                              _search.clear();
+                              _onQuery('');
+                            },
+                          ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filledTonal(
+                tooltip: 'Scan a barcode',
+                onPressed: _locked ? null : _scan,
+                icon: const Icon(Icons.qr_code_scanner_rounded),
+              ),
+            ],
+          ),
+        ),
+        _CustomerBar(
+          name: _customer?.name ?? 'Choose a customer',
+          missing: _customer == null,
+          onTap: _pendingKey == null ? _chooseCustomer : null,
+        ),
+        if (_busy) const LinearProgressIndicator(minHeight: 2),
+        Expanded(
+          child: showResults ? _resultsList() : _basketList(),
+        ),
+        if (_pendingKey != null) _pendingBanner(),
+        if (_refusal != null && _pendingKey == null) _refusalBanner(),
+        _ChargeBar(
+          lines: _lines.length,
+          total: _money(_total),
+          enabled: _lines.isNotEmpty && !_busy && _pendingKey == null,
+          showBasket: showResults && _lines.isNotEmpty,
+          onBasket: () {
+            _search.clear();
+            _onQuery('');
+            FocusScope.of(context).unfocus();
+          },
+          onCharge: _charge,
+        ),
+      ],
+    );
+  }
+
+  Widget _resultsList() {
+    if (_searching && _results.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_searchError != null) {
+      return _Notice(
+        icon: Icons.cloud_off_rounded,
+        title: 'Items could not load',
+        detail: _searchError!,
+        actions: [
+          OutlinedButton(
+              onPressed: () => _runSearch(_search.text),
+              child: const Text('Try again')),
+        ],
+      );
+    }
+    if (_results.isEmpty) {
+      return _Notice(
+        icon: Icons.inventory_2_outlined,
+        title: _search.text.trim().isEmpty
+            ? 'No items are sold at this branch'
+            : 'No item matches "${_search.text.trim()}"',
+        detail: 'Check the spelling, or scan the barcode.',
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      itemCount: _results.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        final p = _results[i];
+        final inBasket = _lines
+            .where((l) => l.product.uid == p.uid)
+            .fold<double>(0, (s, l) => s + l.quantity);
+        return Material(
+          color: HqColors.panel,
+          borderRadius: BorderRadius.circular(HqRadii.sm),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(HqRadii.sm),
+            onTap: _locked ? null : () => _add(p),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.name,
+                            style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: HqColors.ink),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: 2),
+                        Text('${p.code} · ${p.baseUnitCode}',
+                            style: HqText.tiny),
+                      ],
+                    ),
+                  ),
+                  if (inBasket > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: Text('× ${qty(inBasket)}',
+                          style: const TextStyle(
+                              color: HqColors.brand,
+                              fontWeight: FontWeight.w700)),
+                    ),
+                  const Icon(Icons.add_circle_outline_rounded,
+                      color: HqColors.brand),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _basketList() {
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      itemCount: _lines.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      itemBuilder: (context, i) {
+        final l = _lines[i];
+        return Material(
+          color: HqColors.panel,
+          borderRadius: BorderRadius.circular(HqRadii.sm),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(HqRadii.sm),
+            onTap: _pendingKey == null ? () => _editLine(l) : null,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(l.product.name,
+                            style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: HqColors.ink),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${qty(l.quantity)} ${l.unitCode} · ${_money(l.gross)}',
+                          style: HqText.label,
+                        ),
+                        if (l.discount > 0)
+                          Text(
+                            l.discountAuthorisedByName == null
+                                ? 'Less ${_money(l.discount)}'
+                                : 'Less ${_money(l.discount)} · approved by '
+                                    '${l.discountAuthorisedByName}',
+                            style: const TextStyle(
+                                fontSize: 12, color: HqColors.good),
+                          ),
+                      ],
+                    ),
+                  ),
+                  _Stepper(
+                    onMinus: _pendingKey == null
+                        ? () => _setQty(l, l.quantity - 1)
+                        : null,
+                    onPlus: _pendingKey == null
+                        ? () => _setQty(l, l.quantity + 1)
+                        : null,
+                    label: l.product.name,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _pendingBanner() => Container(
+        width: double.infinity,
+        color: HqColors.warnSoft,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'The connection dropped before the sale was confirmed. Tap Try '
+              'again: the customer will not be charged twice.',
+              style: TextStyle(color: HqColors.warn, fontSize: 13.5),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                FilledButton(
+                    onPressed: _busy ? null : _retry,
+                    child: const Text('Try again')),
+                const SizedBox(width: 10),
+                TextButton(
+                    onPressed: _busy ? null : _cancelPending,
+                    child: const Text('Cancel this sale')),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  Widget _refusalBanner() => Container(
+        width: double.infinity,
+        color: HqColors.badSoft,
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_refusal!,
+                style: const TextStyle(color: HqColors.bad, fontSize: 13.5)),
+            if (_offerApproval) ...[
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _approveDiscounts,
+                icon: const Icon(Icons.verified_user_outlined, size: 18),
+                label: const Text('Supervisor approves the discount'),
+              ),
+            ],
+          ],
+        ),
+      );
+}
+
+double? asNumOrNull(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  return double.tryParse(v.toString());
+}
+
+// ---------------------------------------------------------------------------
+// Pieces
+// ---------------------------------------------------------------------------
+
+class _Notice extends StatelessWidget {
+  const _Notice({
+    required this.icon,
+    required this.title,
+    required this.detail,
+    this.actions = const [],
+  });
+
+  final IconData icon;
+  final String title;
+  final String detail;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 44, color: HqColors.ink3),
+            const SizedBox(height: 14),
+            Text(title, style: HqText.verdict, textAlign: TextAlign.center),
+            const SizedBox(height: 6),
+            Text(detail, style: HqText.body, textAlign: TextAlign.center),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                alignment: WrapAlignment.center,
+                children: actions,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StartPanel extends StatefulWidget {
+  const _StartPanel({
+    required this.tillName,
+    required this.busy,
+    required this.onStart,
+  });
+
+  final String? tillName;
+  final bool busy;
+  final Future<void> Function(double openingFloat) onStart;
+
+  @override
+  State<_StartPanel> createState() => _StartPanelState();
+}
+
+class _StartPanelState extends State<_StartPanel> {
+  final _float = TextEditingController();
+
+  @override
+  void dispose() {
+    _float.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+      children: [
+        HqCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Start selling', style: HqText.title),
+              const SizedBox(height: 6),
+              Text(
+                widget.tillName == null
+                    ? 'This phone gets its own till the first time you start. '
+                        'Close it at the end of the day like any till.'
+                    : 'Your till "${widget.tillName}" is closed. Open it to '
+                        'start selling.',
+                style: HqText.body,
+              ),
+              const SizedBox(height: 18),
+              HqField(
+                label: 'Cash in the drawer now (optional)',
+                hint: '0',
+                controller: _float,
+                keyboardType: TextInputType.number,
+                helper: 'Leave it empty if you start with no cash.',
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: widget.busy
+                      ? null
+                      : () => widget
+                          .onStart(double.tryParse(_float.text.trim()) ?? 0),
+                  child: widget.busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Text('Start selling'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CustomerBar extends StatelessWidget {
+  const _CustomerBar({
+    required this.name,
+    required this.missing,
+    required this.onTap,
+  });
+
+  final String name;
+  final bool missing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 2, 16, 8),
+        child: Row(
+          children: [
+            Icon(Icons.person_outline_rounded,
+                size: 18, color: missing ? HqColors.bad : HqColors.ink2),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 13.5,
+                    color: missing ? HqColors.bad : HqColors.ink2,
+                    fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (onTap != null)
+              const Text('Change',
+                  style: TextStyle(
+                      fontSize: 13,
+                      color: HqColors.brand,
+                      fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Stepper extends StatelessWidget {
+  const _Stepper({required this.onMinus, required this.onPlus, required this.label});
+
+  final VoidCallback? onMinus;
+  final VoidCallback? onPlus;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'One less $label',
+          onPressed: onMinus,
+          icon: const Icon(Icons.remove_circle_outline_rounded),
+          color: HqColors.ink2,
+        ),
+        IconButton(
+          tooltip: 'One more $label',
+          onPressed: onPlus,
+          icon: const Icon(Icons.add_circle_rounded),
+          color: HqColors.brand,
+        ),
+      ],
+    );
+  }
+}
+
+class _ChargeBar extends StatelessWidget {
+  const _ChargeBar({
+    required this.lines,
+    required this.total,
+    required this.enabled,
+    required this.showBasket,
+    required this.onBasket,
+    required this.onCharge,
+  });
+
+  final int lines;
+  final String total;
+  final bool enabled;
+  final bool showBasket;
+  final VoidCallback onBasket;
+  final VoidCallback onCharge;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: HqColors.panel,
+        border: Border(top: BorderSide(color: HqColors.line)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Expanded(
+              child: InkWell(
+                onTap: showBasket ? onBasket : null,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      lines == 0
+                          ? 'Basket is empty'
+                          : showBasket
+                              ? '$lines in basket · view'
+                              : '$lines in basket',
+                      style: HqText.tiny,
+                    ),
+                    Amount(total, style: HqText.tileValue),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            FilledButton(
+              onPressed: enabled ? onCharge : null,
+              style: FilledButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
+              child: const Text('Charge'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Line sheet: quantity, discount, remove
+// ---------------------------------------------------------------------------
+
+class _LineEdit {
+  const _LineEdit({this.quantity = 0, this.discount = 0, this.remove = false});
+  final double quantity;
+  final double discount;
+  final bool remove;
+}
+
+class _LineSheet extends StatefulWidget {
+  const _LineSheet({required this.line, required this.money});
+
+  final QsLine line;
+  final String Function(num) money;
+
+  @override
+  State<_LineSheet> createState() => _LineSheetState();
+}
+
+class _LineSheetState extends State<_LineSheet> {
+  late final _qty = TextEditingController(text: qty(widget.line.quantity));
+  late final _disc = TextEditingController(
+      text: widget.line.discount > 0 ? qty(widget.line.discount) : '');
+  String? _error;
+
+  @override
+  void dispose() {
+    _qty.dispose();
+    _disc.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final q = double.tryParse(_qty.text.replaceAll(',', '').trim());
+    final d = double.tryParse(_disc.text.replaceAll(',', '').trim()) ?? 0;
+    if (q == null || q <= 0) {
+      setState(() => _error = 'Enter a quantity above zero.');
+      return;
+    }
+    final l = widget.line;
+    final before = lineGross(
+      quantity: q,
+      unitPrice: l.price.amount,
+      vatInclusive: l.price.vatInclusive,
+      vatFraction: l.vatFraction,
+      discount: 0,
+      minorUnits: l.minorUnits,
+    );
+    if (d < 0 || d >= before) {
+      setState(() => _error = 'The discount must be less than the line amount.');
+      return;
+    }
+    Navigator.of(context).pop(_LineEdit(quantity: q, discount: d));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.line;
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: HqColors.panel,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l.product.name, style: HqText.title),
+              const SizedBox(height: 4),
+              Text(
+                '${widget.money(l.price.amount)} per ${l.unitCode}'
+                '${l.price.vatInclusive ? '' : ' + VAT'}',
+                style: HqText.label,
+              ),
+              const SizedBox(height: 16),
+              HqField(
+                label: 'Quantity (${l.unitCode})',
+                controller: _qty,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+              ),
+              const SizedBox(height: 12),
+              HqField(
+                label: 'Discount on this line (amount)',
+                hint: '0',
+                controller: _disc,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                helper: 'A large discount needs a supervisor to approve it '
+                    'when you charge.',
+              ),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(_error!,
+                    style: const TextStyle(color: HqColors.bad, fontSize: 13)),
+              ],
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).pop(const _LineEdit(remove: true)),
+                    icon: const Icon(Icons.delete_outline_rounded,
+                        color: HqColors.bad),
+                    label: const Text('Remove',
+                        style: TextStyle(color: HqColors.bad)),
+                  ),
+                  const Spacer(),
+                  FilledButton(onPressed: _save, child: const Text('Save')),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Customer sheet: walk-in, or a customer found on the server
+// ---------------------------------------------------------------------------
+
+class _CustomerSheet extends StatefulWidget {
+  const _CustomerSheet({required this.service, required this.walkIn});
+
+  final QuickSaleService service;
+  final QsCustomer? walkIn;
+
+  @override
+  State<_CustomerSheet> createState() => _CustomerSheetState();
+}
+
+class _CustomerSheetState extends State<_CustomerSheet> {
+  Timer? _debounce;
+  String _q = '';
+  List<QsCustomer> _rows = const [];
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _onChanged(String q) {
+    _q = q;
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), _find);
+  }
+
+  Future<void> _find() async {
+    final q = _q.trim();
+    if (q.length < 2) {
+      setState(() => _rows = const []);
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final rows = await widget.service.customers(q);
+      if (!mounted || _q.trim() != q) return;
+      setState(() {
+        _rows = rows;
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.isForbidden
+            ? 'You may not look up customers. Sell to the walk-in customer.'
+            : e.message;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final walkIn = widget.walkIn;
+    return DraggableScrollableSheet(
+      initialChildSize: 0.8,
+      minChildSize: 0.5,
+      maxChildSize: 0.94,
+      expand: false,
+      builder: (context, controller) => Container(
+        decoration: const BoxDecoration(
+          color: HqColors.panel,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Who is buying?', style: HqText.title),
+                  const SizedBox(height: 12),
+                  HqSearchField(
+                      hint: 'Search name, phone or code',
+                      onChanged: _onChanged),
+                ],
+              ),
+            ),
+            if (_loading) const LinearProgressIndicator(minHeight: 2),
+            Expanded(
+              child: ListView(
+                controller: controller,
+                children: [
+                  if (walkIn != null)
+                    ListTile(
+                      leading: const Icon(Icons.storefront_outlined),
+                      title: Text(walkIn.name),
+                      subtitle: const Text('Anyone paying at the counter'),
+                      onTap: () => Navigator.of(context).pop(walkIn),
+                    ),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Text(_error!, style: HqText.body),
+                    ),
+                  for (final c in _rows)
+                    ListTile(
+                      leading: const Icon(Icons.person_outline_rounded),
+                      title: Text(c.name),
+                      onTap: () => Navigator.of(context).pop(c),
+                    ),
+                  if (_q.trim().length >= 2 &&
+                      !_loading &&
+                      _rows.isEmpty &&
+                      _error == null)
+                    const Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('No customer matches.', style: HqText.body),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Payment sheet
+// ---------------------------------------------------------------------------
+
+class _Payment {
+  const _Payment({required this.tender, this.tendered, required this.ageVerified});
+
+  final QsTender tender;
+
+  /// Cash handed over, when the attendant typed it; null = exact amount.
+  final double? tendered;
+  final bool ageVerified;
+}
+
+class _PaymentSheet extends StatefulWidget {
+  const _PaymentSheet({
+    required this.total,
+    required this.currency,
+    required this.minorUnits,
+    required this.restricted,
+  });
+
+  final double total;
+  final String currency;
+  final int minorUnits;
+  final bool restricted;
+
+  @override
+  State<_PaymentSheet> createState() => _PaymentSheetState();
+}
+
+class _PaymentSheetState extends State<_PaymentSheet> {
+  QsTender _tender = QsTender.cash;
+  final _given = TextEditingController();
+  bool _ageOk = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _given.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _given.dispose();
+    super.dispose();
+  }
+
+  String _m(num v) =>
+      '${widget.currency} ${groupDigits(v, decimals: widget.minorUnits)}';
+
+  double? get _typed =>
+      double.tryParse(_given.text.replaceAll(',', '').trim());
+
+  @override
+  Widget build(BuildContext context) {
+    final typed = _typed;
+    final short = _tender == QsTender.cash &&
+        typed != null &&
+        typed > 0 &&
+        typed + 0.0001 < widget.total;
+    final change = _tender == QsTender.cash && typed != null
+        ? changeFor(total: widget.total, tendered: typed)
+        : 0.0;
+    final canPay = !short && (!widget.restricted || _ageOk);
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: HqColors.panel,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('To pay', style: HqText.label),
+                Amount(_m(widget.total), style: HqText.hero),
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final t in QsTender.values)
+                      ChoiceChip(
+                        label: Text(t.label),
+                        selected: _tender == t,
+                        onSelected: (_) => setState(() => _tender = t),
+                      ),
+                  ],
+                ),
+                if (_tender == QsTender.cash) ...[
+                  const SizedBox(height: 16),
+                  HqField(
+                    label: 'Cash given (optional)',
+                    hint: 'Exact amount',
+                    controller: _given,
+                    keyboardType:
+                        const TextInputType.numberWithOptions(decimal: true),
+                  ),
+                  const SizedBox(height: 8),
+                  if (short)
+                    const Text('That is less than the amount to pay.',
+                        style: TextStyle(color: HqColors.bad, fontSize: 13))
+                  else if (change > 0)
+                    Text('Change: ${_m(change)}',
+                        style: const TextStyle(
+                            color: HqColors.good,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700)),
+                ] else ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    'Take ${_m(widget.total)} by ${_tender.label.toLowerCase()} '
+                    'before you tap Complete.',
+                    style: HqText.body,
+                  ),
+                ],
+                if (widget.restricted) ...[
+                  const SizedBox(height: 10),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _ageOk,
+                    onChanged: (v) => setState(() => _ageOk = v ?? false),
+                    title: const Text(
+                        'I checked the customer is old enough for the '
+                        'age-restricted items.'),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: canPay
+                        ? () => Navigator.of(context).pop(_Payment(
+                              tender: _tender,
+                              tendered: _tender == QsTender.cash &&
+                                      typed != null &&
+                                      typed > 0
+                                  ? typed
+                                  : null,
+                              ageVerified: widget.restricted && _ageOk,
+                            ))
+                        : null,
+                    style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 15)),
+                    child: const Text('Complete sale'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Supervisor approval
+// ---------------------------------------------------------------------------
+
+class _ApprovalDialog extends StatefulWidget {
+  const _ApprovalDialog({required this.service, required this.detail});
+
+  final QuickSaleService service;
+  final String detail;
+
+  @override
+  State<_ApprovalDialog> createState() => _ApprovalDialogState();
+}
+
+class _ApprovalDialogState extends State<_ApprovalDialog> {
+  final _user = TextEditingController();
+  final _pass = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _user.dispose();
+    _pass.dispose();
+    super.dispose();
+  }
+
+  Future<void> _ok() async {
+    if (_user.text.trim().isEmpty || _pass.text.isEmpty) {
+      setState(() => _error = 'Enter the supervisor\'s username and password.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final r = await widget.service.approveDiscount(_user.text, _pass.text);
+      if (mounted) Navigator.of(context).pop(r);
+    } on StateError catch (e) {
+      setState(() => _error = e.message);
+    } on ApiException catch (e) {
+      setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Supervisor approval'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.detail, style: HqText.body),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _user,
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Username'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _pass,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Password'),
+              onSubmitted: (_) => _ok(),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(_error!,
+                  style: const TextStyle(color: HqColors.bad, fontSize: 13)),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: _busy ? null : () => Navigator.of(context).pop(),
+            child: const Text('Cancel')),
+        FilledButton(
+            onPressed: _busy ? null : _ok, child: const Text('Approve')),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Receipt
+// ---------------------------------------------------------------------------
+
+class QuickSaleReceiptScreen extends StatefulWidget {
+  const QuickSaleReceiptScreen({super.key, required this.receipt});
+
+  final QsReceipt receipt;
+
+  @override
+  State<QuickSaleReceiptScreen> createState() => _QuickSaleReceiptScreenState();
+}
+
+class _QuickSaleReceiptScreenState extends State<QuickSaleReceiptScreen> {
+  bool _printing = false;
+  bool _hasPrinter = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (ReceiptPrinter.supported) {
+      ReceiptPrinter.saved().then((p) {
+        if (mounted) setState(() => _hasPrinter = p != null);
+      });
+    }
+  }
+
+  Future<void> _print() async {
+    if (!_hasPrinter) {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const ReceiptPrinterScreen()));
+      final p = await ReceiptPrinter.saved();
+      if (!mounted) return;
+      setState(() => _hasPrinter = p != null);
+      if (p == null) return;
+    }
+    setState(() => _printing = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ReceiptPrinter.print(widget.receipt);
+      messenger.showSnackBar(const SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text('Receipt printed.'),
+      ));
+    } on StateError catch (e) {
+      messenger.showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: HqColors.bad,
+        content: Text(e.message),
+      ));
+    } finally {
+      if (mounted) setState(() => _printing = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.receipt;
+    final minor = minorUnitsFor(r.currency);
+    String m(num v) => '${r.currency} ${groupDigits(v, decimals: minor)}';
+    return Scaffold(
+      backgroundColor: HqColors.bg,
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: const Text('Sale complete', style: HqText.title),
+        titleSpacing: 20,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          HqCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.check_circle_rounded,
+                        color: HqColors.good, size: 28),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(r.invoiceNumber,
+                          style: HqText.verdict,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Amount(m(r.total), style: HqText.hero),
+                if (r.change > 0) ...[
+                  const SizedBox(height: 8),
+                  Text('Change: ${m(r.change)}',
+                      style: const TextStyle(
+                          color: HqColors.good,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700)),
+                ],
+                const SizedBox(height: 6),
+                Text('${r.tender.label} · ${r.customerName}',
+                    style: HqText.label),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          HqCard(
+            child: Column(
+              children: [
+                for (final l in r.lines)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text('${qty(l.quantity)} × ${l.name}',
+                              style: HqText.body),
+                        ),
+                        Text(m(l.amount), style: HqText.body),
+                      ],
+                    ),
+                  ),
+                const Divider(),
+                const Text(kNotFiscalLine, style: HqText.tiny),
+              ],
+            ),
+          ),
+          const SizedBox(height: 20),
+          if (ReceiptPrinter.supported) ...[
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _printing ? null : _print,
+                icon: const Icon(Icons.print_rounded),
+                label: Text(_hasPrinter ? 'Print receipt' : 'Choose a printer'),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => showShareSheet(context, receiptDoc(r)),
+              icon: const Icon(Icons.ios_share_rounded),
+              label: const Text('Share receipt'),
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonal(
+              onPressed: () => Navigator.of(context).pop(),
+              style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 15)),
+              child: const Text('New sale'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Receipt printer setting
+// ---------------------------------------------------------------------------
+
+class ReceiptPrinterScreen extends StatefulWidget {
+  const ReceiptPrinterScreen({super.key});
+
+  @override
+  State<ReceiptPrinterScreen> createState() => _ReceiptPrinterScreenState();
+}
+
+class _ReceiptPrinterScreenState extends State<ReceiptPrinterScreen> {
+  List<BtPrinter> _paired = const [];
+  BtPrinter? _saved;
+  int _width = 32;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _loading = true);
+    final paired = await ReceiptPrinter.paired();
+    final saved = await ReceiptPrinter.saved();
+    final width = await ReceiptPrinter.width();
+    if (!mounted) return;
+    setState(() {
+      _paired = paired;
+      _saved = saved;
+      _width = width;
+      _loading = false;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: HqColors.bg,
+      appBar: AppBar(
+        title: const Text('Receipt printer', style: HqText.title),
+        actions: [
+          IconButton(
+              tooltip: 'Look again',
+              onPressed: _loading ? null : _refresh,
+              icon: const Icon(Icons.refresh_rounded)),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          const Text(
+            'Pair the printer in the phone\'s Bluetooth settings first, then '
+            'choose it here.',
+            style: HqText.body,
+          ),
+          const SizedBox(height: 14),
+          if (_loading)
+            const Center(child: CircularProgressIndicator())
+          else if (_paired.isEmpty)
+            const HqCard(
+              child: Text(
+                'No paired printer found. Switch Bluetooth on, allow "Nearby '
+                'devices" when the phone asks, pair the printer, then tap '
+                'refresh.',
+                style: HqText.body,
+              ),
+            )
+          else
+            HqCard(
+              child: RadioGroup<String>(
+                groupValue: _saved?.address,
+                onChanged: (a) async {
+                  final p = _paired.firstWhere((x) => x.address == a);
+                  await ReceiptPrinter.save(p);
+                  if (mounted) setState(() => _saved = p);
+                },
+                child: Column(
+                  children: [
+                    for (final p in _paired)
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: p.address,
+                        title: Text(p.name),
+                        subtitle: Text(p.address, style: HqText.tiny),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 18),
+          const SectionLabel(text: 'PAPER WIDTH'),
+          const SizedBox(height: 8),
+          SegmentedButton<int>(
+            segments: const [
+              ButtonSegment(value: 32, label: Text('58 mm')),
+              ButtonSegment(value: 48, label: Text('80 mm')),
+            ],
+            selected: {_width},
+            onSelectionChanged: (s) async {
+              await ReceiptPrinter.saveWidth(s.first);
+              if (mounted) setState(() => _width = s.first);
+            },
+          ),
+          if (_saved != null) ...[
+            const SizedBox(height: 18),
+            TextButton(
+              onPressed: () async {
+                await ReceiptPrinter.save(null);
+                if (mounted) setState(() => _saved = null);
+              },
+              child: const Text('Forget this printer'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

@@ -138,13 +138,13 @@ $digest = ($sha.ComputeHash($Utf8NoBom.GetBytes($sb.ToString())) | ForEach-Objec
 $Version = "$AppVersion-$($digest.Substring(0, 10))"
 
 # Precache = the app shell. Left to runtime caching (fetched on first use):
-# the CanvasKit engine (one of two variants per browser), the licence text and
-# the PDF viewer. Never cached: sw.js itself, web.config (IIS refuses to serve
+# the CanvasKit engine (one of two variants per browser), the licence text,
+# the PDF viewer and the barcode reader (only Quick sale's camera scan uses it). Never cached: sw.js itself, web.config (IIS refuses to serve
 # it), version.json.
 $precache = foreach ($f in $files) {
     $p = & $rel $f
     if ($p -eq 'sw.js' -or $p -eq 'web.config' -or $p -eq 'version.json') { continue }
-    if ($p -like 'canvaskit/*' -or $p -like 'pdfjs/*' -or $p -eq 'assets/NOTICES') { continue }
+    if ($p -like 'canvaskit/*' -or $p -like 'pdfjs/*' -or $p -like 'zxing/*' -or $p -eq 'assets/NOTICES') { continue }
     "./$p"
 }
 $precacheJson = '[' + (($precache | ForEach-Object { '"' + $_ + '"' }) -join ', ') + ']'

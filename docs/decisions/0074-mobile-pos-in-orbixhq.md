@@ -39,7 +39,7 @@ What is missing: a till for the phone, a way to switch the feature on and off pe
 5. The **server creates the mobile till** automatically; a manager does not register it.
 6. A user who **cannot sell for lack of an agent** gets a clear message; Mobile POS adds no agent
    creation of its own. (Correction made while building: the existing sale path already creates a
-   missing agent on a user's first sale, so this case is narrower than first described â€” it means an
+   missing agent on a user's first sale, so this case is narrower than first described — it means an
    archived agent, or the root account.)
 7. Phone sales are **non-fiscal** in v1 (the EFD/VFD file drop runs only on the Windows POS). This is
    allowed and stated in the manual and in the add-on's description.
@@ -143,20 +143,25 @@ The app adds a **Quick sale** screen: search or scan → tap to add → +/− qu
 
 - The product list is the **branch menu** (ADR-0073): items not sold at this branch do not appear.
 - **Barcode scan** uses the phone camera; a scanned code goes through the same barcode lookup as the POS.
+  The PWA reads barcodes with ZXing served from its own site (`web/zxing/`), because its security policy
+  allows no third-party script; its `Permissions-Policy` allows the camera for the site itself only.
 - **Receipt**: printed on a Bluetooth ESC/POS slip printer (the same printers the Android POS supports)
-  or shared as the server-rendered PDF. It carries **no fiscal block**: fiscal details appear only from
+  or shared from the phone as a PDF or text (the app's existing share sheet). It carries **no fiscal
+  block** and says "Not a fiscal receipt": fiscal details appear only from
   real fiscalisation (standing rule since 2026-10-02).
 - **Online only** in v1. The sale is sent once with an idempotency key, so a retry after a dropped
   connection cannot ring it twice.
 - **Restaurant tenants:** Quick sale is a plain retail sale; it sends nothing to the kitchen or bar.
-- **Who sees what:** the app opens on Quick sale for a user who can sell but has no report
-  permissions (an attendant). Owners and managers see it as one more tile. Everything stays permission-
+- **Who sees what:** the app opens on Quick sale for a user who can sell (`POS.SALE.CREATE`) but
+  neither reconciles tills (`POS.SESSION.RECONCILE`) nor sees stock valuation
+  (`INVENTORY.VALUATION.VIEW`) — an attendant. Its menu has "Reports and more" to open the full app.
+  Owners and managers see Quick sale as one more tile under Operations. Everything stays permission-
   driven; no new permission codes.
 
 ### D-7 · Other clients see mobile tills for what they are
 
 `PosTillDto` gains `mobileUserId` (additive; null for a counter till). The till's name already
-names the user ("Mobile â€” Asha"). The web till list labels mobile
+names the user ("Mobile — Asha"). The web till list labels mobile
 tills; the Windows/Android POS leaves them out of its till picker. Session lists, X/Z reads and sales
 reports treat them as any other till, so a manager reconciles a phone till like a counter till.
 
