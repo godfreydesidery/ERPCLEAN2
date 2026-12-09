@@ -45,7 +45,7 @@ class PermissionResolverPlanTest {
     }
 
     private static Entitlement basic(boolean restaurant) {
-        return new Entitlement(PlanCode.BASIC, restaurant, false, null, null, null, null, null,
+        return new Entitlement(PlanCode.BASIC, restaurant, false, false, null, null, null, null, null,
                 null, 7, 7, ZoneId.of("Africa/Dar_es_Salaam"));
     }
 

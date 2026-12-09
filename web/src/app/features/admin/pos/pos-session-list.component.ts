@@ -86,7 +86,9 @@ export class PosSessionListComponent {
   // ── Tills for picker ───────────────────────────────────────────────────────
   readonly tills = signal<PosTillDto[]>([]);
   readonly tillOptions = computed<UidOption[]>(() =>
-    this.tills().filter((t) => t.status === 'ACTIVE').map((t) => ({ uid: t.uid, label: t.name })),
+    // Phone tills (ADR-0074) open only for their own user, from the OrbixHQ app.
+    this.tills().filter((t) => t.status === 'ACTIVE' && !t.mobileUserId)
+      .map((t) => ({ uid: t.uid, label: t.name })),
   );
 
   // ── Open-session form ──────────────────────────────────────────────────────

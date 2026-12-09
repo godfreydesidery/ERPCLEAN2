@@ -1,0 +1,607 @@
+import 'dart:math' as math;
+
+import '../core/api/api_client.dart';
+import '../core/json.dart';
+import '../core/session.dart';
+import 'operations_service.dart';
+
+/// Quick sale — selling from the phone on the user's own mobile till
+/// (ERP ADR-0074).
+///
+/// The server owns every rule: it creates the phone till on the first sale,
+/// refuses a sale when the Mobile POS add-on is off, prices each line at this
+/// branch and posts the sale exactly like a counter-till sale. What lives here
+/// is the phone's side: reading the till's state, building the basket, a
+/// preview of the total that matches what the server will charge, and the
+/// receipt.
+
+/// What `GET /pos/mobile-till` says about selling from this phone right now.
+class MobileTillStatus {
+  const MobileTillStatus({
+    required this.canSell,
+    this.reason,
+    this.message,
+    this.companyId,
+    this.branchId,
+    this.currency,
+    this.walkInCustomerId,
+    this.walkInCustomerUid,
+    this.walkInCustomerName,
+    this.tillUid,
+    this.tillName,
+    this.sessionUid,
+    this.sessionNumber,
+    this.sessionOpenedAt,
+    this.salesCount = 0,
+    this.salesTotal = 0,
+  });
+
+  factory MobileTillStatus.fromJson(Map<String, dynamic> j) => MobileTillStatus(
+        canSell: asBool(j['canSell']),
+        reason: asStr(j['reason']),
+        message: asStr(j['message']),
+        companyId: asStr(j['companyId']),
+        branchId: asStr(j['branchId']),
+        currency: asStr(j['currency']),
+        walkInCustomerId: asStr(j['walkInCustomerId']),
+        walkInCustomerUid: asStr(j['walkInCustomerUid']),
+        walkInCustomerName: asStr(j['walkInCustomerName']),
+        tillUid: asStr(j['tillUid']),
+        tillName: asStr(j['tillName']),
+        sessionUid: asStr(j['sessionUid']),
+        sessionNumber: asStr(j['sessionNumber']),
+        sessionOpenedAt: asDate(j['sessionOpenedAt']),
+        salesCount: asIntOr(j['salesCount']),
+        salesTotal: asNumOr(j['salesTotal']),
+      );
+
+  final bool canSell;
+
+  /// NOT_IN_PLAN, NO_PERMISSION, NO_AGENT, TILL_INACTIVE, TILL_LIMIT,
+  /// NO_CASH_ACCOUNT, SHIFT_TOO_OLD or READ_ONLY (ADR-0074 D-5); null when
+  /// the user can sell.
+  final String? reason;
+
+  /// The server's own sentence for [reason], written for the attendant.
+  final String? message;
+  final String? companyId;
+  final String? branchId;
+  final String? currency;
+  final String? walkInCustomerId;
+  final String? walkInCustomerUid;
+  final String? walkInCustomerName;
+  final String? tillUid;
+  final String? tillName;
+  final String? sessionUid;
+  final String? sessionNumber;
+  final DateTime? sessionOpenedAt;
+  final int salesCount;
+  final double salesTotal;
+
+  /// The till is open and the user may ring sales on it.
+  bool get ready => canSell && sessionUid != null;
+
+  /// The shift must be closed before selling again, and there is one to close.
+  bool get mustCloseShift => reason == 'SHIFT_TOO_OLD' && sessionUid != null;
+}
+
+/// A product as Quick sale needs it.
+class QsProduct {
+  const QsProduct({
+    required this.id,
+    required this.uid,
+    required this.code,
+    required this.name,
+    required this.baseUnitUid,
+    required this.baseUnitCode,
+    this.vatStatus = 'STANDARD',
+    this.restricted = false,
+  });
+
+  factory QsProduct.fromJson(Map<String, dynamic> j) {
+    final kind = asStr(j['restrictedKind'])?.toUpperCase();
+    return QsProduct(
+      id: asStrOr(j['id']),
+      uid: asStrOr(j['uid']),
+      code: asStrOr(j['code']),
+      name: asStrOr(j['name']),
+      baseUnitUid: asStrOr(j['baseUnitUid']),
+      baseUnitCode: asStrOr(j['baseUnitCode'], 'unit'),
+      vatStatus: asStrOr(j['vatStatus'], 'STANDARD'),
+      restricted: kind != null && kind.isNotEmpty && kind != 'NONE',
+    );
+  }
+
+  final String id;
+  final String uid;
+  final String code;
+  final String name;
+  final String baseUnitUid;
+  final String baseUnitCode;
+  final String vatStatus;
+
+  /// Age-restricted (alcohol, tobacco …): the attendant confirms the customer's
+  /// age before the sale, and the sale says so (`ageVerified`).
+  final bool restricted;
+}
+
+/// A unit of measure, with the numeric id a sale line needs.
+class QsUnit {
+  const QsUnit({required this.id, required this.uid, required this.code});
+
+  factory QsUnit.fromJson(Map<String, dynamic> j) => QsUnit(
+        id: asStrOr(j['id']),
+        uid: asStrOr(j['uid']),
+        code: asStrOr(j['code']),
+      );
+
+  final String id;
+  final String uid;
+  final String code;
+}
+
+/// A customer the sale can be booked to.
+class QsCustomer {
+  const QsCustomer({required this.id, required this.uid, required this.name});
+
+  factory QsCustomer.fromJson(Map<String, dynamic> j) => QsCustomer(
+        id: asStrOr(j['id']),
+        uid: asStrOr(j['uid']),
+        name: asStrOr(j['displayName'], asStrOr(j['name'])),
+      );
+
+  final String id;
+  final String uid;
+  final String name;
+}
+
+/// The price the server will charge for one unit of a product.
+class QsPrice {
+  const QsPrice({required this.amount, required this.vatInclusive});
+
+  final double amount;
+
+  /// True: [amount] already includes VAT. False: VAT is added on top.
+  final bool vatInclusive;
+}
+
+/// What a scanned barcode turned out to be.
+class QsScan {
+  const QsScan({
+    required this.product,
+    this.unit,
+    this.quantity,
+    this.amount,
+  });
+
+  final QsProduct product;
+
+  /// The unit the barcode is printed on (a carton's barcode sells a carton);
+  /// null for the product's base unit.
+  final QsUnit? unit;
+
+  /// A weight read from a scale label.
+  final double? quantity;
+
+  /// A price read from a price-embedded label.
+  final double? amount;
+}
+
+/// The payment ways Quick sale offers.
+enum QsTender {
+  cash('CASH', 'Cash'),
+  mobileMoney('MOBILE_MONEY', 'Mobile money'),
+  card('CARD', 'Card');
+
+  const QsTender(this.wire, this.label);
+  final String wire;
+  final String label;
+}
+
+/// One basket line.
+class QsLine {
+  QsLine({
+    required this.product,
+    required this.unitId,
+    required this.unitUid,
+    required this.unitCode,
+    required this.price,
+    required this.vatFraction,
+    required this.minorUnits,
+    this.quantity = 1,
+  });
+
+  final QsProduct product;
+  String unitId;
+  String unitUid;
+  String unitCode;
+  QsPrice price;
+  double vatFraction;
+  int minorUnits;
+  double quantity;
+  double discount = 0;
+
+  /// The supervisor who approved this line's discount (K7), posted as
+  /// `discountAuthorisedByUid`. Per line: one approval never covers another.
+  String? discountAuthorisedByUid;
+  String? discountAuthorisedByName;
+
+  bool get hasUnapprovedDiscount =>
+      discount > 0 && discountAuthorisedByUid == null;
+
+  /// The line total with VAT, as the server works it out
+  /// (`InvoiceTotalsCalculator`): the discount comes off the NET, VAT is added
+  /// after, and each line is rounded to the currency's minor units.
+  double get gross => lineGross(
+        quantity: quantity,
+        unitPrice: price.amount,
+        vatInclusive: price.vatInclusive,
+        vatFraction: vatFraction,
+        discount: discount,
+        minorUnits: minorUnits,
+      );
+
+  /// The line before discount, for the receipt.
+  double get grossBeforeDiscount => lineGross(
+        quantity: quantity,
+        unitPrice: price.amount,
+        vatInclusive: price.vatInclusive,
+        vatFraction: vatFraction,
+        discount: 0,
+        minorUnits: minorUnits,
+      );
+
+  /// What the server expects in `lines[]`.
+  Map<String, dynamic> toJson() => {
+        'productId': product.id,
+        'unitId': unitId,
+        'quantity': quantity,
+        if (discount > 0) 'lineDiscountAmount': discount,
+        if (discount > 0 && discountAuthorisedByUid != null)
+          'discountAuthorisedByUid': discountAuthorisedByUid,
+      };
+}
+
+/// A line total with VAT, mirroring the server's invoice maths.
+///
+/// * VAT-exclusive price: `net = round(qty × price − discount)`,
+///   `gross = net + round(net × VAT)`.
+/// * VAT-inclusive price: `gross = round(qty × price − discount)`.
+double lineGross({
+  required double quantity,
+  required double unitPrice,
+  required bool vatInclusive,
+  required double vatFraction,
+  required double discount,
+  required int minorUnits,
+}) {
+  final before = quantity * unitPrice - discount;
+  final base = roundMinor(before < 0 ? 0 : before, minorUnits);
+  if (vatInclusive) return base;
+  // Rounded once more so binary noise (5.3100000000000005) never reaches the
+  // screen or a tender amount.
+  return roundMinor(base + roundMinor(base * vatFraction, minorUnits), minorUnits);
+}
+
+/// Decimal places the server rounds a sale in: none for TZS and the other
+/// zero-decimal currencies, two otherwise.
+int minorUnitsFor(String? currency) {
+  if (currency == null || currency.trim().isEmpty) return 0;
+  const zeroDp = {'TZS', 'UGX', 'RWF', 'BIF', 'JPY', 'KRW'};
+  return zeroDp.contains(currency.trim().toUpperCase()) ? 0 : 2;
+}
+
+/// HALF_UP rounding to [dp] places, as the server rounds.
+double roundMinor(double v, int dp) {
+  final f = math.pow(10, dp < 0 ? 0 : dp).toDouble();
+  final r = (v.abs() * f + 0.5 + 1e-9).floorToDouble();
+  return (v < 0 ? -r : r) / f;
+}
+
+/// The basket total with VAT.
+double basketTotal(List<QsLine> lines) =>
+    lines.fold<double>(0, (sum, l) => sum + l.gross);
+
+/// The change for a cash payment of [tendered] against [total]; 0 when short.
+double changeFor({required double total, required double tendered}) {
+  final c = tendered - total;
+  return c > 0.0001 ? c : 0;
+}
+
+/// The quantity a price-embedded label stands for: the label's amount divided
+/// by the unit price, to three decimals. Null when the item has no price.
+double? quantityForAmount(double amount, double unitPrice) {
+  if (unitPrice <= 0 || amount <= 0) return null;
+  return (amount / unitPrice * 1000).round() / 1000;
+}
+
+/// What came back from a completed sale, plus what the phone knew, for the
+/// receipt.
+class QsReceipt {
+  const QsReceipt({
+    required this.invoiceUid,
+    required this.invoiceNumber,
+    required this.currency,
+    required this.total,
+    required this.vat,
+    required this.lines,
+    required this.tender,
+    required this.tendered,
+    required this.customerName,
+    required this.at,
+    this.companyName,
+    this.branchName,
+    this.tillName,
+    this.servedBy,
+  });
+
+  final String invoiceUid;
+  final String invoiceNumber;
+  final String currency;
+  final double total;
+  final double vat;
+  final List<QsReceiptLine> lines;
+  final QsTender tender;
+
+  /// What the customer handed over (cash), or the amount paid otherwise.
+  final double tendered;
+  final String customerName;
+  final DateTime at;
+  final String? companyName;
+  final String? branchName;
+  final String? tillName;
+  final String? servedBy;
+
+  double get change => tender == QsTender.cash
+      ? changeFor(total: total, tendered: tendered)
+      : 0;
+
+  double get discountTotal =>
+      lines.fold<double>(0, (sum, l) => sum + l.discount);
+}
+
+class QsReceiptLine {
+  const QsReceiptLine({
+    required this.name,
+    required this.quantity,
+    required this.unitCode,
+    required this.amount,
+    this.discount = 0,
+  });
+
+  factory QsReceiptLine.of(QsLine l) => QsReceiptLine(
+        name: l.product.name,
+        quantity: l.quantity,
+        unitCode: l.unitCode,
+        amount: l.gross,
+        discount: l.discount,
+      );
+
+  final String name;
+  final double quantity;
+  final String unitCode;
+
+  /// The line's amount with VAT, after its discount.
+  final double amount;
+  final double discount;
+}
+
+/// The result of asking the server whether a sale with a given key was posted.
+enum QsLookup { posted, neverPosted, unknown }
+
+/// The calls Quick sale makes.
+class QuickSaleService {
+  QuickSaleService(this.session);
+
+  final Session session;
+
+  ApiClient get _api => session.api;
+
+  Future<MobileTillStatus> status() async =>
+      MobileTillStatus.fromJson(asMap(await _api.get('/pos/mobile-till')));
+
+  /// Opens the phone till's shift; the server creates the till the first time.
+  Future<MobileTillStatus> openShift({double openingFloat = 0}) async {
+    await _api.post('/pos/mobile-till/session',
+        body: {'openingFloatAmount': openingFloat});
+    return status();
+  }
+
+  /// Units of measure by uid, for the numeric `unitId` a sale line needs.
+  Future<Map<String, QsUnit>> units() async {
+    final res = await _api.get('/units',
+        query: {'companyId': session.companyId, 'size': 500});
+    return {for (final u in asList(res, QsUnit.fromJson)) u.uid: u};
+  }
+
+  /// VAT rates by `vatStatus`, as fractions (0.18). Empty when the user may not
+  /// read them; the preview then shows VAT-exclusive prices without VAT and the
+  /// receipt carries the server's own total either way.
+  Future<Map<String, double>> vatRates() async {
+    try {
+      final res = await _api
+          .get('/tax-rates', query: {'companyId': session.companyId});
+      final out = <String, double>{};
+      if (res is List) {
+        for (final m in res) {
+          if (m is Map) {
+            final status = asStr(m['vatStatus']);
+            final rate = asNum(m['rate']);
+            if (status != null && rate != null && rate >= 0 && rate < 1) {
+              out[status] = rate;
+            }
+          }
+        }
+      }
+      return out;
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Items sold at this branch (the branch menu, ADR-0073).
+  Future<List<QsProduct>> products({String? search, int size = 40}) async {
+    final res = await _api.get('/products', query: {
+      'companyId': session.companyId,
+      if (search != null && search.trim().isNotEmpty) 'q': search.trim(),
+      'size': size,
+      'soldHere': true,
+    });
+    return asList(res, QsProduct.fromJson)
+        .where((p) => p.uid.isNotEmpty && p.id.isNotEmpty)
+        .toList();
+  }
+
+  /// Resolves a scanned code. Throws an [ApiException] 404 when the code is
+  /// unknown or the item is not sold at this branch.
+  Future<QsScan> scan(String code, Map<String, QsUnit> unitsByUid) async {
+    final hit = asMap(await _api.get('/products/barcode-lookup', query: {
+      'companyId': session.companyId,
+      'barcode': code.trim(),
+      'soldHere': true,
+    }));
+    final productUid = asStrOr(hit['productUid']);
+    final product = QsProduct.fromJson(
+        asMap(await _api.get('/products/uid/$productUid')));
+    final uomId = asStr(hit['uomId']);
+    QsUnit? unit;
+    if (uomId != null) {
+      for (final u in unitsByUid.values) {
+        if (u.id == uomId && u.uid != product.baseUnitUid) unit = u;
+      }
+    }
+    return QsScan(
+      product: product,
+      unit: unit,
+      quantity: asNum(hit['derivedQuantity']),
+      amount: asNum(hit['derivedAmount']),
+    );
+  }
+
+  /// The price the server will charge for [productUid] in [unitUid] (null =
+  /// the product's base unit), for [customerUid] in [currency]. Null when the
+  /// item has no price here.
+  Future<QsPrice?> price(String productUid,
+      {String? unitUid, String? customerUid, String? currency}) async {
+    final res = await _api.post('/product-prices/resolve', body: {
+      'productUids': [productUid],
+      'unitUid': ?unitUid,
+      'customerUid': ?customerUid,
+      'currency': ?currency,
+    });
+    for (final row in res is List ? res : const []) {
+      if (row is! Map) continue;
+      final m = row.cast<String, dynamic>();
+      if (asStr(m['productUid']) != productUid) continue;
+      final amount = asNum(m['amount']);
+      if (asStr(m['status'])?.toUpperCase() != 'RESOLVED' || amount == null) {
+        return null;
+      }
+      return QsPrice(amount: amount, vatInclusive: asBool(m['vatInclusive']));
+    }
+    return null;
+  }
+
+  /// Active customers matching [q], from the server (never a preloaded list).
+  Future<List<QsCustomer>> customers(String q) async {
+    final res = await _api.get('/customers', query: {
+      'companyId': session.companyId,
+      'q': q.trim(),
+      'size': 20,
+    });
+    final rows = res is List ? res : const [];
+    return [
+      for (final r in rows)
+        if (r is Map &&
+            asStrOr(r['status'], 'ACTIVE').toUpperCase() == 'ACTIVE')
+          QsCustomer.fromJson(r.cast<String, dynamic>()),
+    ];
+  }
+
+  /// A supervisor approves a discount on this phone (K7). Returns the approver
+  /// `(uid, name)`, or throws a [StateError] carrying the server's reason.
+  Future<({String uid, String name})> approveDiscount(
+      String username, String password) async {
+    final res = asMap(await _api.post('/auth/verify-authority', body: {
+      'username': username.trim(),
+      'password': password,
+      'permissionCode': 'SALES.DISCOUNT.OVERRIDE',
+    }));
+    final uid = asStr(res['authoriserUid']);
+    if (!asBool(res['authorised']) || uid == null || uid.isEmpty) {
+      final msg = asStrOr(res['message']);
+      throw StateError(msg.isEmpty
+          ? 'That person may not approve discounts.'
+          : msg);
+    }
+    final name = asStr(res['authoriserName']) ??
+        asStr(res['authoriserUsername']) ??
+        username.trim();
+    return (uid: uid, name: name);
+  }
+
+  /// Posts the sale once under [idempotencyKey]: sending it again with the
+  /// same key returns the same invoice instead of ringing it twice.
+  Future<Map<String, dynamic>> ring(
+          Map<String, dynamic> body, String idempotencyKey) async =>
+      asMap(await _api.post('/pos/sales',
+          body: body,
+          idempotencyKey: idempotencyKey,
+          xRequestId: idempotencyKey));
+
+  /// Whether the sale sent under [idempotencyKey] was posted.
+  Future<({QsLookup verdict, String? invoiceUid, String? invoiceNumber,
+      double? total})> lookup(String idempotencyKey) async {
+    final res =
+        asMap(await _api.get('/pos/sales/idempotency/$idempotencyKey'));
+    final verdict = switch (asStr(res['verdict'])) {
+      'POSTED' => QsLookup.posted,
+      'NEVER_POSTED' => QsLookup.neverPosted,
+      _ => QsLookup.unknown,
+    };
+    return (
+      verdict: verdict,
+      invoiceUid: asStr(res['invoiceUid']),
+      invoiceNumber: asStr(res['invoiceNumber']),
+      total: asNum(res['grossTotalAmount']),
+    );
+  }
+
+  /// The phone till's shift, for the Close till screen.
+  Future<SessionRow> shift(String sessionUid) async =>
+      SessionRow.fromJson(asMap(await _api.get('/pos/sessions/uid/$sessionUid')));
+
+  static String newKey() => ApiClient.newTxnId();
+}
+
+/// The body of `POST /pos/sales` for a Quick sale basket.
+Map<String, dynamic> saleBody({
+  required String sessionUid,
+  required String customerId,
+  required String currency,
+  required List<QsLine> lines,
+  required QsTender tender,
+  required double total,
+  double? tendered,
+  required bool ageVerified,
+  DateTime? capturedAt,
+}) {
+  return {
+    'sessionUid': sessionUid,
+    'customerId': customerId,
+    'currency': currency,
+    'lines': [for (final l in lines) l.toJson()],
+    // Cash: the server settles one exact cash payment, and works out the change
+    // from [tendered] when the attendant typed what was handed over. Without it
+    // the server takes exact cash for ITS total, so a preview that is a shilling
+    // off can never refuse the sale. Other ways: the amount due, paid in full.
+    if (tender == QsTender.cash) ...{
+      if (tendered != null && tendered > 0) 'tenderedAmount': tendered,
+    } else
+      'tenders': [
+        {'tenderType': tender.wire, 'amount': total},
+      ],
+    if (ageVerified) 'ageVerified': true,
+    'capturedAt': (capturedAt ?? DateTime.now()).toUtc().toIso8601String(),
+  };
+}

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/app_scope.dart';
 import '../app/theme.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
@@ -21,6 +22,18 @@ class OperationsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
+          if (AppScope.of(context).session.can('POS.SALE.CREATE')) ...[
+            const SectionLabel(text: 'SELL'),
+            const SizedBox(height: 10),
+            ActionTile(
+              icon: Icons.point_of_sale_rounded,
+              title: 'Quick sale',
+              subtitle: 'Sell from this phone on your own till',
+              tint: HqColors.brand,
+              onTap: () => onNavigate('quicksale'),
+            ),
+            const SizedBox(height: 22),
+          ],
           const SectionLabel(text: 'STOCK'),
           const SizedBox(height: 10),
           ActionTile(

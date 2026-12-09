@@ -3,6 +3,19 @@ import 'package:pos_app/models/enums.dart';
 import 'package:pos_app/models/pos.dart';
 
 void main() {
+  group('PosTill.isMobile (ERP ADR-0074)', () {
+    test('a till with a mobileUserId is a phone till, and it round-trips', () {
+      final t = PosTill.fromJson({'id': '1', 'uid': 'u', 'mobileUserId': '7'});
+      expect(t.isMobile, isTrue);
+      expect(PosTill.fromJson(t.toJson()).isMobile, isTrue);
+    });
+
+    test('a counter till, or an older server, is not', () {
+      expect(PosTill.fromJson({'id': '1', 'uid': 'u'}).isMobile, isFalse);
+      expect(PosTill.fromJson({'id': '1', 'uid': 'u', 'mobileUserId': null}).isMobile, isFalse);
+    });
+  });
+
   group('PosTill.hasOpenSession', () {
     test('parses true when the till is occupied', () {
       final t = PosTill.fromJson({

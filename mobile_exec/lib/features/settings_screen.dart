@@ -5,8 +5,10 @@ import '../app/brand.dart';
 import '../app/theme.dart';
 import '../app/version.dart';
 import '../core/session.dart';
+import '../services/receipt_printer.dart';
 import '../widgets/branch_picker.dart';
 import '../widgets/common.dart';
+import 'quick_sale_screen.dart';
 
 /// Profile, branch and server. Short by design.
 class SettingsScreen extends StatelessWidget {
@@ -50,6 +52,19 @@ class SettingsScreen extends StatelessWidget {
                     title: 'Signed in as',
                     value: session.username ?? '—',
                   ),
+                  if (ReceiptPrinter.supported &&
+                      session.can('POS.SALE.CREATE')) ...[
+                    const Divider(height: 1),
+                    _Row(
+                      icon: Icons.print_outlined,
+                      title: 'Receipt printer',
+                      value: 'For Quick sale',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                            builder: (_) => const ReceiptPrinterScreen()),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -98,6 +113,11 @@ class SettingsScreen extends StatelessWidget {
                   _Capability(
                     label: 'Close a till',
                     granted: session.can('POS.SESSION.CLOSE'),
+                  ),
+                  const Divider(height: 1),
+                  _Capability(
+                    label: 'Sell from this phone',
+                    granted: session.can('POS.SALE.CREATE'),
                   ),
                 ],
               ),

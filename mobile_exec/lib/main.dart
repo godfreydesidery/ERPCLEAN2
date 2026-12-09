@@ -8,6 +8,7 @@ import 'features/create_item_screen.dart';
 import 'features/create_supplier_screen.dart';
 import 'features/pack_sizes.dart';
 import 'features/products_screen.dart';
+import 'features/quick_sale_screen.dart';
 import 'features/dashboard_screen.dart';
 import 'features/operations_screen.dart';
 import 'features/receive_goods_screen.dart';
@@ -88,14 +89,40 @@ class _RootState extends State<_Root> {
     if (!_signedIn) {
       return SignInScreen(onSignedIn: () => setState(() => _signedIn = true));
     }
-    return _Shell(
-      onSignOut: () async {
-        await AppScope.of(context).session.signOut();
-        if (mounted) setState(() => _signedIn = false);
-      },
-    );
+    Future<void> signOut() async {
+      await AppScope.of(context).session.signOut();
+      if (mounted) {
+        setState(() {
+          _signedIn = false;
+          _fullApp = false;
+        });
+      }
+    }
+
+    final session = AppScope.of(context).session;
+    // An attendant's phone is a till: it opens on Quick sale (ADR-0074 D-6).
+    if (!_fullApp && opensOnQuickSale(session.can)) {
+      return QuickSaleScreen(
+        key: ValueKey('qs|${session.scopeKey}'),
+        home: true,
+        onSignOut: signOut,
+        onOpenFullApp: () => setState(() => _fullApp = true),
+      );
+    }
+    return _Shell(onSignOut: signOut);
   }
+
+  /// Set when an attendant opens the full app from Quick sale's menu.
+  bool _fullApp = false;
 }
+
+/// Whether the app opens on Quick sale instead of the dashboard: the user can
+/// sell, but neither reconciles tills nor sees stock valuation — the marks of
+/// a manager. Everyone else finds Quick sale under Operations.
+bool opensOnQuickSale(bool Function(String code) can) =>
+    can('POS.SALE.CREATE') &&
+    !can('POS.SESSION.RECONCILE') &&
+    !can('INVENTORY.VALUATION.VIEW');
 
 /// Four tabs: what happened, what it is worth, what to do, and who I am.
 class _Shell extends StatefulWidget {
@@ -116,6 +143,7 @@ class _ShellState extends State<_Shell> {
   static const _atOneBranch = {
     'receive': 'Receive goods',
     'adjust': 'Stock adjustment',
+    'quicksale': 'Quick sale',
   };
 
   Future<void> _navigate(String route) async {
@@ -137,6 +165,7 @@ class _ShellState extends State<_Shell> {
       'packs' => const PackSizesScreen(),
       'products' => const ProductsScreen(),
       'till' => const TillReportScreen(),
+      'quicksale' => const QuickSaleScreen(),
       'restaurant' => RestaurantDashboardScreen(
           onOpenReports: () => _navigate('restaurant-reports')),
       'restaurant-reports' => const RestaurantReportsScreen(),

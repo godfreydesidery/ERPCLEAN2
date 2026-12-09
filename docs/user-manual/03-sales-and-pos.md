@@ -774,6 +774,8 @@ The till list shows **Name**, **Branch**, **Status**, **Offline selling**, and t
 
 Neither Deactivate nor Activate asks for confirmation.
 
+**Phone tills.** With the **Mobile POS** add-on, attendants sell from the OrbixHQ app (*Quick sale*). The server creates each attendant's phone till by itself the first time they start selling, named **Mobile — \<name\>**; you do not create it here. Phone tills carry a **Phone** tag in the list, count towards the plan's till limit, and have no offline switch (they sell online only). Deactivate one to stop that attendant selling from the phone. A phone till's session is opened and closed only by its own user from the app, so it is not offered under **Open Session**; you reconcile it like any other session. Phone receipts are not fiscal receipts.
+
 ### 9.3 Open a session (start of day)
 
 **What opening a session means.** Opening a session declares the start of a cashier's working period on a till. The opening float is the starting cash in the drawer. The system uses it as the baseline for the end-of-day cash count. Only one session can be open on a till at a time.

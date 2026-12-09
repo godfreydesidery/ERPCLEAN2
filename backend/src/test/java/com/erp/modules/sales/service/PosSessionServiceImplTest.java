@@ -107,6 +107,7 @@ class PosSessionServiceImplTest {
     private TillExpenseGlSeeder        tillExpenseGl;
     private PermissionResolver         permissionResolver;
     private StepUpAuthService          stepUpAuth;
+    private MobileTillGuard            mobileTillGuard;
     private PosSessionServiceImpl      service;
 
     @BeforeEach
@@ -129,6 +130,7 @@ class PosSessionServiceImplTest {
         tillExpenseGl = mock(TillExpenseGlSeeder.class);
         permissionResolver = mock(PermissionResolver.class);
         stepUpAuth = mock(StepUpAuthService.class);
+        mobileTillGuard = mock(MobileTillGuard.class);
         when(numberGen.nextPosSession(anyLong())).thenReturn("POS-0001");
         // Left unstubbed on purpose: these tests drive the permission-gated GET paths, which never
         // consult either collaborator. The manager-approval path has its own suite
@@ -137,7 +139,8 @@ class PosSessionServiceImplTest {
                 tenderPayments, glInvoker, glConfig, glPosting, companies, branches, userLookup,
                 scopeGuard, audit, numberGen, tillExpenseGl, permissionResolver, stepUpAuth,
                 com.erp.platform.common.time.CompanyCalendar.fixed(
-                com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+                com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()),
+                mobileTillGuard);
 
         // default: no request context
         RequestContext.set(new RequestContext.Principal(99L, "cashier", false, 1L, 1L, null));

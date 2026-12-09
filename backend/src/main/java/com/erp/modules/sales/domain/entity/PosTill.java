@@ -85,7 +85,27 @@ public class PosTill extends UidEntity {
     @Setter
     private Long updatedBy;
 
+    /**
+     * ADR-0074: the one user this till belongs to when it is a phone (mobile) till; null for an
+     * ordinary counter till. Set once, at creation, by {@code MobileTillServiceImpl}.
+     */
+    @Column(name = "mobile_user_id", updatable = false)
+    private Long mobileUserId;
+
     protected PosTill() {}
+
+    /** A mobile till for {@code mobileUserId} (ADR-0074 D-3). */
+    public static PosTill mobile(Long companyId, Long branchId, String name,
+                                 Long cashBankAccountId, Long mobileUserId) {
+        // The user creates their own mobile till (first sale of the day), so they are its creator.
+        PosTill till = new PosTill(companyId, branchId, name, cashBankAccountId, mobileUserId);
+        till.mobileUserId = mobileUserId;
+        return till;
+    }
+
+    public boolean isMobile() {
+        return mobileUserId != null;
+    }
 
     public PosTill(Long companyId, Long branchId, String name,
                    Long cashBankAccountId, Long createdBy) {

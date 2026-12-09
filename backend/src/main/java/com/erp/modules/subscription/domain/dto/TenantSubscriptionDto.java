@@ -17,6 +17,7 @@ public record TenantSubscriptionDto(
         String planName,
         boolean addOnRestaurant,
         boolean addOnOrbixHq,
+        boolean addOnMobilePos,
         String billingCycle,
         LocalDate trialEndsOn,
         LocalDate paidUntil,

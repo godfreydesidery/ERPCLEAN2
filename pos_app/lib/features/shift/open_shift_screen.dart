@@ -39,11 +39,13 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
     super.dispose();
   }
 
-  Future<List<PosTill>> _loadTills() {
+  Future<List<PosTill>> _loadTills() async {
     final ctx = ref.read(appControllerProvider).context!;
-    return ref
+    final tills = await ref
         .read(tillServiceProvider)
         .listByBranch(ctx.companyId, ctx.branchId);
+    // Phone tills (ERP ADR-0074) open only for their own user, in the OrbixHQ app.
+    return tills.where((t) => !t.isMobile).toList();
   }
 
   /// Re-fetches the tills. Wired to pull-to-refresh, the Retry button and every

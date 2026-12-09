@@ -19,6 +19,7 @@ const sub = (over: Partial<SubscriptionSummary> = {}): SubscriptionSummary => ({
   suspendedFrom: null,
   addOnRestaurant: false,
   addOnOrbixHq: false,
+  addOnMobilePos: false,
   ...over,
 });
 

@@ -134,7 +134,8 @@ class PosSaleServiceImplTest {
                 customers, companies, scopeGuard, audit, idempotency, permissionResolver,
                 agents, stepUpAuth, complimentaryGuard, complimentaryGl,
                 REPLAY_MAX_AGE, SALE_MAX_AGE,
-                new PosSessionAgePolicy(salesSettings, MAX_OPEN_SESSION_AGE), branchMenu);
+                new PosSessionAgePolicy(salesSettings, MAX_OPEN_SESSION_AGE), branchMenu,
+                mock(MobileTillGuard.class));
 
         // Common stubs: open session in company scope
         PosSession session = buildSession();
