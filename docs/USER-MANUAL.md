@@ -2834,6 +2834,8 @@ The till list shows **Name**, **Branch**, **Status**, **Offline selling**, and t
 
 Neither Deactivate nor Activate asks for confirmation.
 
+**Phone tills.** With the **Mobile POS** add-on, attendants sell from the OrbixHQ app (*Quick sale*). The server creates each attendant's phone till by itself the first time they start selling, named **Mobile — \<name\>**; you do not create it here. Phone tills carry a **Phone** tag in the list, count towards the plan's till limit, and have no offline switch (they sell online only). Deactivate one to stop that attendant selling from the phone. A phone till's session is opened and closed only by its own user from the app, so it is not offered under **Open Session**; you reconcile it like any other session. Phone receipts are not fiscal receipts.
+
 ### 9.3 Open a session (start of day)
 
 **What opening a session means.** Opening a session declares the start of a cashier's working period on a till. The opening float is the starting cash in the drawer. The system uses it as the baseline for the end-of-day cash count. Only one session can be open on a till at a time.
@@ -8947,7 +8949,7 @@ The table lists every organisation with **Name** (tagged **Platform** for the pl
 3. **Company** — **Company code**, **Company name**, and optionally the **Registered legal name**, **Tax ID (TIN)** and **VAT registration number (VRN)**. A company without a tax ID prints no tax-ID line; it can be added later on the Companies screen.
 4. **Branch** — **Branch code** and **Branch name** of the first branch.
 5. **Administrator** — the tenant's first administrator: **Username** (type only the first part; the organisation's sign-in alias is added automatically), optional **Display name**, and a **Password** of at least 12 characters. Hand it over securely; it is not shown again.
-6. **Plan** — choose the **Plan**. The tenant starts a **14-day trial** on this plan. Tick any **Add-ons**: **Restaurant** and **OrbixHQ app**.
+6. **Plan** — choose the **Plan**. The tenant starts a **14-day trial** on this plan. Tick any **Add-ons**: **Restaurant** and **OrbixHQ app** (**Mobile POS** is added later on the tenant's **Subscription** page).
 7. **Trading set-up** (all optional; anything left empty is not created and can be added later) — a **Price list code** and **Price list name** (and, if named, whether its prices include VAT — choose carefully, it cannot be corrected on sales already made), a **Walk-in customer name**, and the **First till name** (till names must be unique across the company, so include the branch, for example "Main Counter 1").
 8. **Currency** — optionally the **Base currency**, **Default currency** and **Enabled currencies** (3-letter codes, comma-separated). Empty = the system defaults.
 9. Click **Create tenant**. A confirmation shows "Organisation created: <name>" and the **sign-in name** to give the administrator, together with the password you set.
@@ -8984,6 +8986,8 @@ Each tenant on a shared server can be given a **subscription plan**. A tenant wi
 | Companies | 1 | 2 | 3 | unlimited |
 
 **Add-ons** (on any plan): **Restaurant** (kitchen and bar orders, bills, waiters, prep stations) and **OrbixHQ app** (the owner's mobile app). A user of the OrbixHQ app in a tenant without the add-on is told "The OrbixHQ app is not part of your plan. Please contact your provider to add it."
+
+**Mobile POS** is a third add-on: selling from the OrbixHQ app (*Quick sale*, see the OrbixHQ manual). It needs the OrbixHQ app add-on — its box stays disabled until **OrbixHQ app** is ticked, saving it without OrbixHQ is refused ("Mobile POS needs the OrbixHQ app add-on. Turn on OrbixHQ first."), and unticking OrbixHQ unticks it. Without it, an attendant who opens Quick sale is told "Mobile POS is not part of your plan. Please contact your provider to add it." Phone receipts are not fiscal receipts.
 
 **What a plan does.**
 
