@@ -39,7 +39,7 @@ public record PosTillDto(
         boolean offlineAllowed,
         /**
          * ADR-0074 D-7: the user this phone (mobile) till belongs to; null for a counter till. The
-         * till's name already reads "Mobile â€” {name}". Counter-till clients leave these tills out
+         * till's name already reads "Mobile — {name}". Counter-till clients leave these tills out
          * of their picker: only that user may open or sell on one.
          */
         Long mobileUserId

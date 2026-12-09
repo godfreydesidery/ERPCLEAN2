@@ -228,7 +228,7 @@ describe('PosSessionListComponent — branch selector', () => {
     await vi.runAllTimersAsync();
     comp.tills.set([
       { id: '1', uid: 'C1', companyId: '10', branchId: '2', name: 'Counter', status: 'ACTIVE' },
-      { id: '2', uid: 'M1', companyId: '10', branchId: '2', name: 'Mobile â€” Asha', status: 'ACTIVE',
+      { id: '2', uid: 'M1', companyId: '10', branchId: '2', name: 'Mobile — Asha', status: 'ACTIVE',
         mobileUserId: '7' },
     ]);
     expect(comp.tillOptions().map((o) => o.uid)).toEqual(['C1']);
