@@ -18,6 +18,7 @@ class PosTill {
     this.openSessionCashierName,
     this.openSessionOpenedAt,
     this.offlineAllowed = false,
+    this.mobileUserId,
   });
 
   final String id;
@@ -53,6 +54,13 @@ class PosTill {
   /// older ERP never sees a till go offline.
   final bool offlineAllowed;
 
+  /// ERP ADR-0074: set when this is a phone till (Mobile POS in the OrbixHQ
+  /// app). Only that user may open or sell on it, so the till picker leaves it
+  /// out. Null for every counter till, and against a server that predates it.
+  final String? mobileUserId;
+
+  bool get isMobile => mobileUserId != null && mobileUserId!.isNotEmpty;
+
   bool get isActive => status == 'ACTIVE';
 
   /// Who is holding this till, for a sentence like "$holder has a shift open".
@@ -84,6 +92,7 @@ class PosTill {
         openSessionCashierName: asStr(j['openSessionCashierName']),
         openSessionOpenedAt: asDate(j['openSessionOpenedAt']),
         offlineAllowed: asBool(j['offlineAllowed']),
+        mobileUserId: asStr(j['mobileUserId']),
       );
 
   /// Round-trips through [PosTill.fromJson] — the till kept in the offline
@@ -103,6 +112,7 @@ class PosTill {
         'openSessionCashierName': openSessionCashierName,
         'openSessionOpenedAt': openSessionOpenedAt?.toUtc().toIso8601String(),
         'offlineAllowed': offlineAllowed,
+        'mobileUserId': mobileUserId,
       };
 
   /// The same till with its occupancy replaced (after this device opened or
@@ -122,6 +132,7 @@ class PosTill {
         openSessionCashierName: null,
         openSessionOpenedAt: sessionUid == null ? null : openedAt,
         offlineAllowed: offlineAllowed,
+        mobileUserId: mobileUserId,
       );
 }
 
