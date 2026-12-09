@@ -36,6 +36,7 @@ const unassigned = (): TenantSubscription => ({
   planName: null,
   addOnRestaurant: false,
   addOnOrbixHq: false,
+  addOnMobilePos: false,
   billingCycle: null,
   trialEndsOn: null,
   paidUntil: null,
@@ -189,6 +190,7 @@ describe('TenantSubscriptionComponent', () => {
       planCode: 'BASIC',
       addOnRestaurant: true,
       addOnOrbixHq: false,
+  addOnMobilePos: false,
       billingCycle: 'QUARTERLY',
       trialEndsOn: '2026-11-27',
       paidUntil: null,
@@ -204,6 +206,27 @@ describe('TenantSubscriptionComponent', () => {
     fixture.detectChanges();
     expect(comp.saveOk()).toBe(true);
     expect(comp.subscription()?.assigned).toBe(true);
+  });
+
+  it('Mobile POS needs OrbixHQ: disabled without it, cleared with it, sent with it (ADR-0074)', async () => {
+    setup(assigned({ addOnOrbixHq: true, addOnMobilePos: true }));
+    await fixture.whenStable();
+    const box = (): HTMLInputElement =>
+      fixture.nativeElement.querySelector('#subAddMobilePos') as HTMLInputElement;
+    expect(comp.addOnMobilePos()).toBe(true);
+    expect(box().disabled).toBe(false);
+    expect(comp.buildSaveRequest().addOnMobilePos).toBe(true);
+
+    comp.setOrbixHq(false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(comp.addOnMobilePos()).toBe(false);
+    expect(box().disabled).toBe(true);
+    expect(text()).toContain('Needs the OrbixHQ app add-on.');
+
+    // Even a stale signal can never send Mobile POS without OrbixHQ.
+    comp.addOnMobilePos.set(true);
+    expect(comp.buildSaveRequest().addOnMobilePos).toBe(false);
   });
 
   it('refuses to save without a plan or with days out of range', () => {

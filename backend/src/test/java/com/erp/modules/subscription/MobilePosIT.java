@@ -105,6 +105,35 @@ class MobilePosIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("a save that does not mention Mobile POS keeps it; only an explicit off, or OrbixHQ off, ends it")
+    void absentFieldKeepsTheSetting() throws Exception {
+        assign(withMobilePos());
+
+        Map<String, Object> olderClient = withMobilePos();
+        olderClient.remove("addOnMobilePos");
+        olderClient.put("notes", "edited on an older screen");
+        assign(olderClient);
+        assertThat(mobilePosOn()).isTrue();
+
+        Map<String, Object> explicitOff = withMobilePos();
+        explicitOff.put("addOnMobilePos", false);
+        assign(explicitOff);
+        assertThat(mobilePosOn()).isFalse();
+
+        assign(withMobilePos());
+        Map<String, Object> appOff = withMobilePos();
+        appOff.remove("addOnMobilePos");
+        appOff.put("addOnOrbixHq", false);
+        assign(appOff);
+        assertThat(mobilePosOn()).isFalse();
+    }
+
+    private boolean mobilePosOn() throws Exception {
+        return data(call(MockMvcRequestBuilders.get(subscriptionUrl()), operator.token()))
+                .path("addOnMobilePos").asBoolean();
+    }
+
+    @Test
     @DisplayName("with the add-on: one phone till, an open shift, the defaults, idempotent")
     void opensAPhoneTill() throws Exception {
         assign(withMobilePos());

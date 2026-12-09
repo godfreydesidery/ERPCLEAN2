@@ -64,6 +64,8 @@ export interface TenantSubscription {
   planName: string | null;
   addOnRestaurant: boolean;
   addOnOrbixHq: boolean;
+  /** ADR-0074: selling from the OrbixHQ app. Only together with OrbixHQ. */
+  addOnMobilePos: boolean;
   billingCycle: BillingCycle | null;
   trialEndsOn: string | null;
   paidUntil: string | null;
@@ -83,6 +85,8 @@ export interface SaveSubscriptionRequest {
   planCode: PlanCode;
   addOnRestaurant: boolean;
   addOnOrbixHq: boolean;
+  /** ADR-0074: selling from the OrbixHQ app. Only together with OrbixHQ. */
+  addOnMobilePos: boolean;
   billingCycle: BillingCycle;
   trialEndsOn: string | null;
   paidUntil: string | null;
@@ -114,6 +118,8 @@ export interface SubscriptionSummary {
   suspendedFrom: string | null;
   addOnRestaurant: boolean;
   addOnOrbixHq: boolean;
+  /** ADR-0074: selling from the OrbixHQ app. Only together with OrbixHQ. */
+  addOnMobilePos: boolean;
 }
 
 export const BILLING_CYCLES: { code: BillingCycle; label: string }[] = [

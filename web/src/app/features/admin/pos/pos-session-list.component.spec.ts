@@ -223,6 +223,17 @@ describe('PosSessionListComponent — branch selector', () => {
     expect(svc.listTills).toHaveBeenCalledWith('10', '2');
   });
 
+  it('leaves phone tills (ADR-0074) out of the open-session picker', async () => {
+    const comp = TestBed.createComponent(PosSessionListComponent).componentInstance;
+    await vi.runAllTimersAsync();
+    comp.tills.set([
+      { id: '1', uid: 'C1', companyId: '10', branchId: '2', name: 'Counter', status: 'ACTIVE' },
+      { id: '2', uid: 'M1', companyId: '10', branchId: '2', name: 'Mobile â€” Asha', status: 'ACTIVE',
+        mobileUserId: '7' },
+    ]);
+    expect(comp.tillOptions().map((o) => o.uid)).toEqual(['C1']);
+  });
+
   it('onBranchChange reloads tills for the chosen branch and clears the till selection', async () => {
     const comp = TestBed.createComponent(PosSessionListComponent).componentInstance;
     const svc = TestBed.inject(PosService) as any;

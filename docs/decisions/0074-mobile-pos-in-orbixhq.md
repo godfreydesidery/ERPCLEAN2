@@ -188,6 +188,8 @@ reports treat them as any other till, so a manager reconciles a phone till like 
    OrbixHQ: the server refuses a subscription update that turns MOBILE_POS on with ORBIXHQ off, the
    operator screen disables the switch until OrbixHQ is on, and turning OrbixHQ off turns Mobile POS
    off with it. The D-9 gate is not reworked.
+   **Owner, during the build:** a save that does not mention Mobile POS (an older console) keeps the
+   current setting; Mobile POS goes off only when it is sent as off, or when OrbixHQ is turned off.
 2. **LAN installs stay ungated.** They have no plan, and ADR-0069 never gates a plan-less tenant, so
    their attendants can sell from phones with nothing switched on — the same as every other module
    there. A licence key for LAN installs is a separate design.

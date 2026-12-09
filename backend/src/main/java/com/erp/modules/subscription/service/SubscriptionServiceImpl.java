@@ -83,12 +83,16 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         OrganisationSubscription sub = existing.orElseGet(
                 () -> new OrganisationSubscription(org.getId(), r.planCode(), actor));
         // ADR-0074: Mobile POS sells from the OrbixHQ app, so it is sold only on top of it.
-        if (r.addOnMobilePos() && !r.addOnOrbixHq()) {
+        if (Boolean.TRUE.equals(r.addOnMobilePos()) && !r.addOnOrbixHq()) {
             throw new IllegalArgumentException(
                     "Mobile POS needs the OrbixHQ app add-on. Turn on OrbixHQ first.");
         }
+        // Absent = keep what the tenant has; it can never outlive OrbixHQ.
+        boolean mobilePos = r.addOnOrbixHq() && (r.addOnMobilePos() != null
+                ? r.addOnMobilePos()
+                : existing.map(OrganisationSubscription::isAddOnMobilePos).orElse(false));
         String before = existing.map(SubscriptionServiceImpl::describe).orElse("none");
-        sub.changeTerms(r.planCode(), r.addOnRestaurant(), r.addOnOrbixHq(), r.addOnMobilePos(),
+        sub.changeTerms(r.planCode(), r.addOnRestaurant(), r.addOnOrbixHq(), mobilePos,
                 r.billingCycle(),
                 r.trialEndsOn(), r.paidUntil(), r.graceDays(), r.readOnlyDays(),
                 r.maxUsersOverride(), r.maxBranchesOverride(), r.maxTillsOverride(),

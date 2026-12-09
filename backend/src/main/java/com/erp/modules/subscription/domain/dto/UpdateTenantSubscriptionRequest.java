@@ -16,8 +16,12 @@ public record UpdateTenantSubscriptionRequest(
         @NotNull PlanCode planCode,
         boolean addOnRestaurant,
         boolean addOnOrbixHq,
-        /** ADR-0074. Only together with {@code addOnOrbixHq}; refused otherwise. */
-        boolean addOnMobilePos,
+        /**
+         * ADR-0074. Only together with {@code addOnOrbixHq}; {@code true} without it is refused.
+         * {@code null} (absent â€” an older client) keeps the current setting: Mobile POS goes off
+         * only when it is sent as {@code false}, or when OrbixHQ is turned off (owner, 2026-12-09).
+         */
+        Boolean addOnMobilePos,
         @NotNull BillingCycle billingCycle,
         LocalDate trialEndsOn,
         LocalDate paidUntil,

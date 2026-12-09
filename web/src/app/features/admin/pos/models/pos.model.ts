@@ -26,6 +26,11 @@ export interface PosTillDto {
   openSessionOpenedAt?: string | null;
   /** ADR-0068: till may keep selling while it cannot reach the server. */
   offlineAllowed?: boolean;
+  /**
+   * ADR-0074: the user this phone till belongs to (Mobile POS in the OrbixHQ app); null for a
+   * counter till. Only that user may open or sell on it, so session pickers leave it out.
+   */
+  mobileUserId?: string | null;
 }
 
 // ── Offline POS (ADR-0068) ────────────────────────────────────────────────────
