@@ -60,7 +60,7 @@ describe('PosTillListComponent offline switch', () => {
   });
 
   it('tags a phone till and offers no offline switch on it (ADR-0074)', () => {
-    const phone = { ...TILL, uid: 'T2', name: 'Mobile â€” Asha', mobileUserId: '7' };
+    const phone = { ...TILL, uid: 'T2', name: 'Mobile — Asha', mobileUserId: '7' };
     const { http, el } = setup(true, [phone]);
     expect(el.textContent).toContain('Phone');
     expect(el.textContent).toContain('Phone tills sell online only');
