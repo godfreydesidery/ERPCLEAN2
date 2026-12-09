@@ -20,6 +20,7 @@ import 'package:orbix_hq/features/edit_item_screen.dart';
 import 'package:orbix_hq/features/operations_screen.dart';
 import 'package:orbix_hq/features/pack_sizes.dart';
 import 'package:orbix_hq/features/products_screen.dart';
+import 'package:orbix_hq/features/quick_sale_screen.dart';
 import 'package:orbix_hq/features/receive_goods_screen.dart';
 import 'package:orbix_hq/features/restaurant_dashboard_screen.dart';
 import 'package:orbix_hq/features/restaurant_reports_screen.dart';
@@ -33,6 +34,7 @@ import 'package:orbix_hq/features/stock_valuation_screen.dart';
 import 'package:orbix_hq/features/till_history_screen.dart';
 import 'package:orbix_hq/features/till_report_screen.dart';
 import 'package:orbix_hq/services/operations_service.dart';
+import 'package:orbix_hq/services/quick_sale_service.dart';
 
 Map<String, Widget> buildScreens() => <String, Widget>{
       'sign in': SignInScreen(onSignedIn: () {}),
@@ -55,7 +57,38 @@ Map<String, Widget> buildScreens() => <String, Widget>{
       'restaurant dashboard': const RestaurantDashboardScreen(),
       'restaurant reports': const RestaurantReportsScreen(),
       'settings': SettingsScreen(onSignOut: () {}),
+      'quick sale': const QuickSaleScreen(),
+      'quick sale (attendant home)':
+          QuickSaleScreen(home: true, onSignOut: () {}, onOpenFullApp: () {}),
+      'quick sale receipt': QuickSaleReceiptScreen(receipt: _receipt),
+      'receipt printer': const ReceiptPrinterScreen(),
     };
+
+// Long names on purpose: the receipt must not overflow on a small phone.
+final _receipt = QsReceipt(
+  invoiceUid: 'I1',
+  invoiceNumber: 'INV-2026-000123456',
+  currency: 'TZS',
+  total: 1234567,
+  vat: 188323,
+  lines: const [
+    QsReceiptLine(
+        name: 'Maziwa fresh full cream milk 500ml pouch',
+        quantity: 12,
+        unitCode: 'PCS',
+        amount: 1200000,
+        discount: 1000),
+    QsReceiptLine(name: 'Sugar', quantity: 1.25, unitCode: 'KG', amount: 34567),
+  ],
+  tender: QsTender.cash,
+  tendered: 1300000,
+  customerName: 'Walk-in customer with a rather long display name',
+  at: DateTime.utc(2026, 12, 9, 8, 30),
+  companyName: 'Tembo Group',
+  branchName: 'Mbezi',
+  tillName: 'Mobile — Neema Kileo-Mwakalukwa',
+  servedBy: 'Neema Kileo-Mwakalukwa',
+);
 
 // A long till and cashier name on purpose: the close form must not overflow.
 final _session = SessionRow.fromJson(const {

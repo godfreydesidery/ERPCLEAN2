@@ -214,7 +214,8 @@ public class PosTillServiceImpl implements PosTillService {
                 cashierId,
                 cashierId == null ? null : cashierNames.getOrDefault(cashierId, UNNAMED_CASHIER),
                 open.map(PosSession::getOpenedAt).orElse(null),
-                t.isOfflineAllowed());
+                t.isOfflineAllowed(),
+                t.getMobileUserId());
     }
 
     /** One IAM lookup for the cashiers holding the given sessions; empty when none are held. */

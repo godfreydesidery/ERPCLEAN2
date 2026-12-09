@@ -1,6 +1,7 @@
 package com.erp.modules.subscription.service;
 
 import com.erp.modules.iam.repository.OrganisationRepository;
+import com.erp.modules.subscription.domain.enums.AddOn;
 import com.erp.modules.subscription.domain.enums.CapResource;
 import com.erp.modules.subscription.domain.enums.SubscriptionStage;
 import com.erp.modules.subscription.repository.OrganisationSubscriptionRepository;
@@ -111,6 +112,18 @@ public class SubscriptionGateImpl implements SubscriptionGate {
         assertCanAdd(companyTenants.organisationOf(companyId), resource);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean canAddInCompany(Long companyId, CapResource resource) {
+        Long organisationId = companyTenants.organisationOf(companyId);
+        Optional<Entitlement> entitlement = entitlementOf(organisationId);
+        if (entitlement.isEmpty()) {
+            return true;
+        }
+        Integer cap = entitlement.get().cap(resource);
+        return cap == null || count(organisationId, resource) < cap;
+    }
+
     /** How many of {@code resource} the tenant has now (what a cap is checked against). */
     long count(Long organisationId, CapResource resource) {
         return switch (resource) {
@@ -138,6 +151,17 @@ public class SubscriptionGateImpl implements SubscriptionGate {
             case TILLS -> "POS till";
             case COMPANIES -> "company";
         };
+    }
+
+    @Override
+    public boolean hasAddOnInCompany(Long companyId, AddOn addOn) {
+        return entitlementOf(companyTenants.organisationOf(companyId))
+                .map(e -> e.has(addOn)).orElse(true);
+    }
+
+    @Override
+    public SubscriptionStage stageOfCompany(Long companyId) {
+        return stageOf(companyTenants.organisationOf(companyId));
     }
 
     @Override

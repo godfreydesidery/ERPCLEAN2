@@ -209,6 +209,8 @@ public class PosSessionServiceImpl implements PosSessionService {
     private final TillExpenseGlSeeder        tillExpenseGl;
     /** Answers "may the CALLER open this report on their own authority?" — root short-circuits true. */
     private final PermissionResolver         permissionResolver;
+    /** ADR-0074 D-2. */
+    private final MobileTillGuard            mobileTillGuard;
     /**
      * Re-resolves a claimed manager approval server-side. Deliberately issues nothing: it verifies a
      * person, it does not establish a session, so an approval cannot outlive the request it rode in on.
@@ -276,7 +278,9 @@ public class PosSessionServiceImpl implements PosSessionService {
                                   TillExpenseGlSeeder tillExpenseGl,
                                   PermissionResolver permissionResolver,
                                   StepUpAuthService stepUpAuth,
-                                  CompanyCalendar calendar) {
+                                  CompanyCalendar calendar,
+                                  MobileTillGuard mobileTillGuard) {
+        this.mobileTillGuard = mobileTillGuard;
         this.sessions       = sessions;
         this.tills          = tills;
         this.payouts        = payouts;
@@ -310,6 +314,15 @@ public class PosSessionServiceImpl implements PosSessionService {
             throw new ConflictException(
                     "This till is " + till.getStatus()
                             + " and cannot open a session. Activate the till first.");
+        }
+
+        // ADR-0074 D-2: only its own user opens a phone till, and only on the Mobile POS add-on.
+        MobileTillGuard.Refusal refusal = mobileTillGuard.refusal(till, RequestContext.get());
+        if (refusal == MobileTillGuard.Refusal.NOT_YOURS) {
+            throw new ForbiddenException(refusal.message());
+        }
+        if (refusal != null) {
+            throw new ConflictException(refusal.message());
         }
 
         // Enforce at-most-one-open constraint (mirrors DB partial unique index)

@@ -94,8 +94,22 @@
                     </div>
                     <div class="form-check">
                       <input class="form-check-input" type="checkbox" id="subAddOrbix" name="subAddOrbix"
-                             [ngModel]="addOnOrbixHq()" (ngModelChange)="addOnOrbixHq.set($event)" />
+                             [ngModel]="addOnOrbixHq()" (ngModelChange)="setOrbixHq($event)" />
                       <label class="form-check-label" for="subAddOrbix">OrbixHQ app</label>
+                    </div>
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="subAddMobilePos" name="subAddMobilePos"
+                             aria-describedby="subAddMobilePosHint"
+                             [disabled]="!addOnOrbixHq()"
+                             [ngModel]="addOnMobilePos()" (ngModelChange)="addOnMobilePos.set($event)" />
+                      <label class="form-check-label" for="subAddMobilePos">Mobile POS</label>
+                      <div id="subAddMobilePosHint" class="form-text">
+                        @if (addOnOrbixHq()) {
+                          Selling from the OrbixHQ app. Phone receipts are not fiscal receipts.
+                        } @else {
+                          Needs the OrbixHQ app add-on.
+                        }
+                      </div>
                     </div>
                   </fieldset>
                 </div>

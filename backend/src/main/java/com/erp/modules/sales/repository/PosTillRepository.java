@@ -12,6 +12,13 @@ public interface PosTillRepository extends JpaRepository<PosTill, Long> {
 
     Optional<PosTill> findByUid(String uid);
 
+    /** Company-scoped by-id read (the tenant-scoping rule forbids a bare findById in services). */
+    Optional<PosTill> findByCompanyIdAndId(Long companyId, Long id);
+
+    /** ADR-0074 D-3: a user's mobile till at one branch (unique by ux_pos_tills_mobile_user_branch). */
+    Optional<PosTill> findByCompanyIdAndBranchIdAndMobileUserId(Long companyId, Long branchId,
+                                                                Long mobileUserId);
+
     @Query("SELECT t.companyId FROM PosTill t WHERE t.uid = :uid")
     Optional<Long> findCompanyIdByUid(@Param("uid") String uid);
 

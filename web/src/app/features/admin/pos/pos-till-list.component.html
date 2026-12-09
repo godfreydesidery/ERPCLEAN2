@@ -159,7 +159,12 @@
                 <tbody>
                   @for (t of rows(); track t.uid) {
                     <tr>
-                      <td>{{ t.name }}</td>
+                      <td>
+                        {{ t.name }}
+                        @if (t.mobileUserId) {
+                          <span class="status-tag status-tag--neutral ms-1" title="A phone till: Mobile POS in the OrbixHQ app">Phone</span>
+                        }
+                      </td>
                       <td class="text-muted">{{ branchName(t.branchId) }}</td>
                       <td>
                         <span class="status-tag"
@@ -169,7 +174,9 @@
                         </span>
                       </td>
                       <td>
-                        @if (canManage()) {
+                        @if (t.mobileUserId) {
+                          <span aria-hidden="true">â€”</span><span class="visually-hidden">Phone tills sell online only</span>
+                        } @else if (canManage()) {
                           <div class="form-check form-switch mb-0">
                             <input type="checkbox" role="switch" class="form-check-input"
                                    [id]="'offline-' + t.uid"

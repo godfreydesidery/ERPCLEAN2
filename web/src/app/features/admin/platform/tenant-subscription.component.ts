@@ -56,6 +56,8 @@ export class TenantSubscriptionComponent implements OnInit {
   readonly planCode = signal<PlanCode | ''>('');
   readonly addOnRestaurant = signal(false);
   readonly addOnOrbixHq = signal(false);
+  /** ADR-0074: sold only on top of OrbixHQ, so it is cleared and disabled while OrbixHQ is off. */
+  readonly addOnMobilePos = signal(false);
   readonly billingCycle = signal<BillingCycle>('MONTHLY');
   readonly trialEndsOn = signal('');
   readonly paidUntil = signal('');
@@ -142,12 +144,21 @@ export class TenantSubscriptionComponent implements OnInit {
     });
   }
 
+  /** Turning the OrbixHQ app off turns Mobile POS off with it (ADR-0074). */
+  setOrbixHq(on: boolean): void {
+    this.addOnOrbixHq.set(on);
+    if (!on) {
+      this.addOnMobilePos.set(false);
+    }
+  }
+
   /** Fills both forms from the server's view of the subscription. */
   private apply(sub: TenantSubscription): void {
     this.subscription.set(sub);
     this.planCode.set(sub.planCode ?? '');
     this.addOnRestaurant.set(sub.addOnRestaurant);
     this.addOnOrbixHq.set(sub.addOnOrbixHq);
+    this.addOnMobilePos.set(sub.addOnMobilePos ?? false);
     this.billingCycle.set(sub.billingCycle ?? 'MONTHLY');
     this.trialEndsOn.set(sub.trialEndsOn ?? '');
     this.paidUntil.set(sub.paidUntil ?? '');
@@ -178,6 +189,7 @@ export class TenantSubscriptionComponent implements OnInit {
       planCode: this.planCode() as PlanCode,
       addOnRestaurant: this.addOnRestaurant(),
       addOnOrbixHq: this.addOnOrbixHq(),
+      addOnMobilePos: this.addOnOrbixHq() && this.addOnMobilePos(),
       billingCycle: this.billingCycle(),
       trialEndsOn: this.trialEndsOn() || null,
       paidUntil: this.paidUntil() || null,

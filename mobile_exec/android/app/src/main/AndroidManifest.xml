@@ -2,6 +2,15 @@
     <!-- Flutter ships INTERNET in the debug manifest only; without it here a
          release build cannot reach the ERP at all. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Quick sale (ADR-0074): receipts on a paired Bluetooth printer. Android 12+
+         asks for "Nearby devices" (BLUETOOTH_CONNECT); older versions need the
+         legacy pair. The camera permission for barcode scanning comes with the
+         scanner plugin's own manifest. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:usesCleartextTraffic="true"
         android:label="@string/app_name"

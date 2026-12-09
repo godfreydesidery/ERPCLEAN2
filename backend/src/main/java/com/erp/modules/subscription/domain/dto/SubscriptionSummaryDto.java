@@ -14,5 +14,6 @@ public record SubscriptionSummaryDto(
         LocalDate readOnlyFrom,
         LocalDate suspendedFrom,
         boolean addOnRestaurant,
-        boolean addOnOrbixHq) {
+        boolean addOnOrbixHq,
+        boolean addOnMobilePos) {
 }

@@ -12,7 +12,7 @@ import { PosTillListComponent } from './pos-till-list.component';
 
 const TILL = { id: '5', uid: 'T1', companyId: '10', branchId: '20', name: 'Till 1', status: 'ACTIVE', offlineAllowed: false };
 
-function setup(canManage: boolean) {
+function setup(canManage: boolean, tills: object[] = [TILL]) {
   TestBed.configureTestingModule({
     imports: [PosTillListComponent],
     providers: [
@@ -30,7 +30,7 @@ function setup(canManage: boolean) {
   const http = TestBed.inject(HttpTestingController);
   const fixture = TestBed.createComponent(PosTillListComponent);
   fixture.detectChanges();
-  http.expectOne((r) => r.url.endsWith('/pos/tills') && r.method === 'GET').flush([TILL]);
+  http.expectOne((r) => r.url.endsWith('/pos/tills') && r.method === 'GET').flush(tills);
   fixture.detectChanges();
   return { http, fixture, el: fixture.nativeElement as HTMLElement };
 }
@@ -56,6 +56,15 @@ describe('PosTillListComponent offline switch', () => {
     const { http, el } = setup(false);
     expect(el.querySelector('input[role="switch"]')).toBeNull();
     expect(el.textContent).toContain('Offline selling');
+    http.verify();
+  });
+
+  it('tags a phone till and offers no offline switch on it (ADR-0074)', () => {
+    const phone = { ...TILL, uid: 'T2', name: 'Mobile â€” Asha', mobileUserId: '7' };
+    const { http, el } = setup(true, [phone]);
+    expect(el.textContent).toContain('Phone');
+    expect(el.textContent).toContain('Phone tills sell online only');
+    expect(el.querySelector('input[role="switch"]')).toBeNull();
     http.verify();
   });
 });

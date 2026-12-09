@@ -129,6 +129,8 @@ public class PosSaleServiceImpl implements PosSaleService {
      * falling back to {@code erp.pos.session.max-open-age}.
      */
     private final PosSessionAgePolicy sessionAgePolicy;
+    /** ADR-0074 D-2. */
+    private final MobileTillGuard mobileTillGuard;
     private final BranchMenuService   branchMenu;
 
     public PosSaleServiceImpl(PosSessionRepository posSessionRepo,
@@ -149,7 +151,9 @@ public class PosSaleServiceImpl implements PosSaleService {
                                @Value("${erp.pos.sale.replay-max-age:PT15M}") Duration replayMaxAge,
                                @Value("${erp.pos.sale.max-age:PT12H}") Duration saleMaxAge,
                                PosSessionAgePolicy sessionAgePolicy,
-                               BranchMenuService branchMenu) {
+                               BranchMenuService branchMenu,
+                               MobileTillGuard mobileTillGuard) {
+        this.mobileTillGuard   = mobileTillGuard;
         this.agents            = agents;
         this.posSessionRepo    = posSessionRepo;
         this.invoiceRepo       = invoiceRepo;
@@ -598,6 +602,12 @@ public class PosSaleServiceImpl implements PosSaleService {
      * drop a sale into a different trading day from the one the session (and its Z-read) covers.
      */
     private void requireUsableSession(PosSession session) {
+        // ADR-0074 D-2: a phone till sells only for its own user, and only on the Mobile POS add-on.
+        // Here, below the idempotency check, so an already-posted sale is still answered.
+        MobileTillGuard.Refusal refusal = mobileTillGuard.refusal(session, RequestContext.get());
+        if (refusal != null) {
+            throw PosSaleFlowException.rejected(refusal.message(), "MOBILE_TILL_" + refusal.name());
+        }
         if (session.getStatus() != PosSessionStatus.OPEN) {
             throw PosSaleFlowException.rejected(
                     "This till session is closed, so no more sales can be rung on it."

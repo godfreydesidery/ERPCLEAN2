@@ -1,5 +1,6 @@
 package com.erp.modules.subscription.service;
 
+import com.erp.modules.subscription.domain.enums.AddOn;
 import com.erp.modules.subscription.domain.enums.CapResource;
 import com.erp.modules.subscription.domain.enums.SubscriptionStage;
 import java.time.Instant;
@@ -36,6 +37,21 @@ public interface SubscriptionGate {
 
     /** {@link #assertCanAdd} for the tenant that owns {@code companyId}. */
     void assertCanAddInCompany(Long companyId, CapResource resource);
+
+    /**
+     * The same test as {@link #assertCanAddInCompany}, answered instead of thrown (ADR-0074 D-5:
+     * a read that reports "till limit reached" must not mark its transaction rollback-only).
+     */
+    boolean canAddInCompany(Long companyId, CapResource resource);
+
+    /**
+     * Whether the tenant that owns {@code companyId} has {@code addOn} (ADR-0074). True for a tenant
+     * without a subscription, which is never gated (ADR-0069 D-4).
+     */
+    boolean hasAddOnInCompany(Long companyId, AddOn addOn);
+
+    /** {@link #stageOf} for the tenant that owns {@code companyId}. */
+    SubscriptionStage stageOfCompany(Long companyId);
 
     /** Drop the cached answer for one tenant (called when its subscription changes). */
     void evict(Long organisationId);
