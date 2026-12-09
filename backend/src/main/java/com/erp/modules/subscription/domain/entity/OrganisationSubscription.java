@@ -34,6 +34,10 @@ public class OrganisationSubscription extends UidEntity {
     @Column(name = "addon_orbixhq", nullable = false)
     private boolean addOnOrbixHq;
 
+    /** ADR-0074: selling from the OrbixHQ app. Meaningful only with {@link #addOnOrbixHq}. */
+    @Column(name = "addon_mobile_pos", nullable = false)
+    private boolean addOnMobilePos;
+
     @Column(name = "max_users_override")
     private Integer maxUsersOverride;
 
@@ -89,13 +93,14 @@ public class OrganisationSubscription extends UidEntity {
 
     /** Replace every operator-editable term at once (the edit form sends the whole subscription). */
     public void changeTerms(PlanCode planCode, boolean addOnRestaurant, boolean addOnOrbixHq,
-                            BillingCycle billingCycle, LocalDate trialEndsOn, LocalDate paidUntil,
+                            boolean addOnMobilePos, BillingCycle billingCycle, LocalDate trialEndsOn, LocalDate paidUntil,
                             int graceDays, int readOnlyDays, Integer maxUsersOverride,
                             Integer maxBranchesOverride, Integer maxTillsOverride,
                             Integer maxCompaniesOverride, String notes, Long actorId) {
         this.planCode = planCode;
         this.addOnRestaurant = addOnRestaurant;
         this.addOnOrbixHq = addOnOrbixHq;
+        this.addOnMobilePos = addOnMobilePos;
         this.billingCycle = billingCycle;
         this.trialEndsOn = trialEndsOn;
         this.paidUntil = paidUntil;

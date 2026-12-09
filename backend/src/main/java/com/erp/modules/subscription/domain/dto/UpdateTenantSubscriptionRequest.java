@@ -16,6 +16,8 @@ public record UpdateTenantSubscriptionRequest(
         @NotNull PlanCode planCode,
         boolean addOnRestaurant,
         boolean addOnOrbixHq,
+        /** ADR-0074. Only together with {@code addOnOrbixHq}; refused otherwise. */
+        boolean addOnMobilePos,
         @NotNull BillingCycle billingCycle,
         LocalDate trialEndsOn,
         LocalDate paidUntil,

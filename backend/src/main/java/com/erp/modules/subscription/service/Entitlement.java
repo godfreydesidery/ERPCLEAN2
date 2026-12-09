@@ -14,7 +14,7 @@ import java.time.temporal.ChronoUnit;
  * What a tenant's subscription allows, as an immutable snapshot (ADR-0069). Pure: no database, no
  * clock — {@code today} is always passed in, so the ladder is unit-testable day by day.
  */
-public record Entitlement(PlanCode plan, boolean restaurant, boolean orbixHq,
+public record Entitlement(PlanCode plan, boolean restaurant, boolean orbixHq, boolean mobilePos,
                           Integer maxUsersOverride, Integer maxBranchesOverride,
                           Integer maxTillsOverride, Integer maxCompaniesOverride,
                           LocalDate trialEndsOn, LocalDate paidUntil, int graceDays,
@@ -22,6 +22,7 @@ public record Entitlement(PlanCode plan, boolean restaurant, boolean orbixHq,
 
     public static Entitlement of(OrganisationSubscription s, ZoneId zone) {
         return new Entitlement(s.getPlanCode(), s.isAddOnRestaurant(), s.isAddOnOrbixHq(),
+                s.isAddOnMobilePos(),
                 s.getMaxUsersOverride(), s.getMaxBranchesOverride(), s.getMaxTillsOverride(),
                 s.getMaxCompaniesOverride(), s.getTrialEndsOn(), s.getPaidUntil(),
                 s.getGraceDays(), s.getReadOnlyDays(), zone);
@@ -35,6 +36,8 @@ public record Entitlement(PlanCode plan, boolean restaurant, boolean orbixHq,
         return switch (addOn) {
             case RESTAURANT -> restaurant;
             case ORBIXHQ -> orbixHq;
+            // ADR-0074: sold on top of the app, so it never stands without it.
+            case MOBILE_POS -> mobilePos && orbixHq;
         };
     }
 

@@ -2,6 +2,7 @@ package com.erp.modules.subscription.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.erp.modules.subscription.domain.enums.AddOn;
 import com.erp.modules.subscription.domain.enums.CapResource;
 import com.erp.modules.subscription.domain.enums.PlanCode;
 import com.erp.modules.subscription.domain.enums.PlanModule;
@@ -20,7 +21,7 @@ class EntitlementTest {
 
     private static Entitlement of(PlanCode plan, LocalDate trialEnds, LocalDate paidUntil,
                                   int grace, int readOnly) {
-        return new Entitlement(plan, false, false, null, null, null, null, trialEnds, paidUntil,
+        return new Entitlement(plan, false, false, false, null, null, null, null, trialEnds, paidUntil,
                 grace, readOnly, DAR);
     }
 
@@ -124,9 +125,17 @@ class EntitlementTest {
         void restaurantIsAnAddOnEvenOnEnterprise() {
             Entitlement enterprise = of(PlanCode.ENTERPRISE, null, null, 7, 7);
             assertThat(enterprise.permits("RESTAURANT.ORDER.MANAGE")).isFalse();
-            Entitlement basicWithRestaurant = new Entitlement(PlanCode.BASIC, true, false, null,
+            Entitlement basicWithRestaurant = new Entitlement(PlanCode.BASIC, true, false, false, null,
                     null, null, null, null, null, 7, 7, DAR);
             assertThat(basicWithRestaurant.permits("RESTAURANT.ORDER.MANAGE")).isTrue();
+
+            // ADR-0074: Mobile POS is sold on top of the OrbixHQ app and never stands without it.
+            assertThat(new Entitlement(PlanCode.BASIC, false, true, true, null, null, null, null,
+                    null, null, 7, 7, DAR).has(AddOn.MOBILE_POS)).isTrue();
+            assertThat(new Entitlement(PlanCode.BASIC, false, false, true, null, null, null, null,
+                    null, null, 7, 7, DAR).has(AddOn.MOBILE_POS)).isFalse();
+            assertThat(new Entitlement(PlanCode.BASIC, false, true, false, null, null, null, null,
+                    null, null, 7, 7, DAR).has(AddOn.MOBILE_POS)).isFalse();
             assertThat(PlanModule.of("RESTAURANT.KITCHEN.MANAGE")).isEqualTo(PlanModule.RESTAURANT);
         }
     }
@@ -137,7 +146,7 @@ class EntitlementTest {
 
         @Test
         void thePlanCapAppliesUnlessOverridden() {
-            Entitlement basic = new Entitlement(PlanCode.BASIC, false, false, 8, null, null, null,
+            Entitlement basic = new Entitlement(PlanCode.BASIC, false, false, false, 8, null, null, null,
                     null, null, 7, 7, DAR);
             assertThat(basic.cap(CapResource.USERS)).isEqualTo(8);
             assertThat(basic.cap(CapResource.BRANCHES)).isEqualTo(1);
@@ -147,7 +156,7 @@ class EntitlementTest {
 
         @Test
         void enterpriseIsUnlimitedUnlessAContractSetsACap() {
-            Entitlement enterprise = new Entitlement(PlanCode.ENTERPRISE, false, false, null, 40,
+            Entitlement enterprise = new Entitlement(PlanCode.ENTERPRISE, false, false, false, null, 40,
                     null, null, null, null, 7, 7, DAR);
             assertThat(enterprise.cap(CapResource.USERS)).isNull();
             assertThat(enterprise.cap(CapResource.BRANCHES)).isEqualTo(40);

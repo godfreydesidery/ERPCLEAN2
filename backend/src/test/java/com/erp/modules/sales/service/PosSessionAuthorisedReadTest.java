@@ -107,7 +107,8 @@ class PosSessionAuthorisedReadTest {
                 mock(BranchRepository.class), mock(UserLookupService.class), scopeGuard, audit,
                 mock(SalesDepthNumberGenerator.class), mock(TillExpenseGlSeeder.class),
                 permissionResolver, stepUpAuth, com.erp.platform.common.time.CompanyCalendar.fixed(
-                com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+                com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()),
+                mock(MobileTillGuard.class));
 
         // The cashier at the till: a real, ordinary, NON-root operator.
         RequestContext.set(new RequestContext.Principal(

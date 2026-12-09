@@ -114,7 +114,7 @@ class SubscriptionAccessGuardTest {
     }
 
     private static Entitlement entitlement(boolean orbixHq) {
-        return new Entitlement(PlanCode.BASIC, false, orbixHq, null, null, null, null, null, null,
+        return new Entitlement(PlanCode.BASIC, false, orbixHq, false, null, null, null, null, null, null,
                 7, 7, ZoneId.of("Africa/Dar_es_Salaam"));
     }
 

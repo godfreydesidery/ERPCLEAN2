@@ -9,6 +9,7 @@ import com.erp.modules.subscription.domain.dto.TenantSubscriptionDto;
 import com.erp.modules.subscription.domain.dto.UpdateTenantSubscriptionRequest;
 import com.erp.modules.subscription.domain.entity.OrganisationSubscription;
 import com.erp.modules.subscription.domain.entity.SubscriptionPayment;
+import com.erp.modules.subscription.domain.enums.AddOn;
 import com.erp.modules.subscription.domain.enums.CapResource;
 import com.erp.modules.subscription.domain.enums.PlanCode;
 import com.erp.modules.subscription.domain.enums.PlanModule;
@@ -81,8 +82,14 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 subscriptions.findByOrganisationId(org.getId());
         OrganisationSubscription sub = existing.orElseGet(
                 () -> new OrganisationSubscription(org.getId(), r.planCode(), actor));
+        // ADR-0074: Mobile POS sells from the OrbixHQ app, so it is sold only on top of it.
+        if (r.addOnMobilePos() && !r.addOnOrbixHq()) {
+            throw new IllegalArgumentException(
+                    "Mobile POS needs the OrbixHQ app add-on. Turn on OrbixHQ first.");
+        }
         String before = existing.map(SubscriptionServiceImpl::describe).orElse("none");
-        sub.changeTerms(r.planCode(), r.addOnRestaurant(), r.addOnOrbixHq(), r.billingCycle(),
+        sub.changeTerms(r.planCode(), r.addOnRestaurant(), r.addOnOrbixHq(), r.addOnMobilePos(),
+                r.billingCycle(),
                 r.trialEndsOn(), r.paidUntil(), r.graceDays(), r.readOnlyDays(),
                 r.maxUsersOverride(), r.maxBranchesOverride(), r.maxTillsOverride(),
                 r.maxCompaniesOverride(), blankToNull(r.notes()), actor);
@@ -150,7 +157,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return gate.entitlementOf(organisationId).map(e -> new SubscriptionSummaryDto(
                 e.plan().name(), e.plan().displayName(),
                 gate.stageOf(organisationId).name(), e.dueDate(), e.readOnlyFrom(),
-                e.suspendedFrom(), e.restaurant(), e.orbixHq()));
+                e.suspendedFrom(), e.restaurant(), e.orbixHq(), e.has(AddOn.MOBILE_POS)));
     }
 
     // -------------------------------------------------------------------------
@@ -183,7 +190,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
             List<PlanCatalogueDto.ModuleDto> all = Arrays.stream(PlanModule.values())
                     .map(PlanCatalogueDto.ModuleDto::of).toList();
             return new TenantSubscriptionDto(org.getUid(), org.getName(), false, null, null,
-                    false, false, null, null, null, 7, 7, null, "UNRESTRICTED", null, null, null,
+                    false, false, false, null, null, null, 7, 7, null, "UNRESTRICTED", null, null, null,
                     caps, all, List.of());
         }
         Entitlement e = Entitlement.of(sub, zoneOf(org.getId()));
@@ -202,7 +209,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                                         : subscriptions.usernameOf(p.getCreatedBy()).orElse(null)))
                         .toList();
         return new TenantSubscriptionDto(org.getUid(), org.getName(), true, e.plan().name(),
-                e.plan().displayName(), e.restaurant(), e.orbixHq(), sub.getBillingCycle().name(),
+                e.plan().displayName(), e.restaurant(), e.orbixHq(), e.has(AddOn.MOBILE_POS),
+                sub.getBillingCycle().name(),
                 sub.getTrialEndsOn(), sub.getPaidUntil(), sub.getGraceDays(),
                 sub.getReadOnlyDays(), sub.getNotes(),
                 e.stageOn(LocalDate.now(e.zone())).name(), e.dueDate(), e.readOnlyFrom(),
@@ -234,6 +242,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         return s.getPlanCode().name()
                 + (s.isAddOnRestaurant() ? "+RESTAURANT" : "")
                 + (s.isAddOnOrbixHq() ? "+ORBIXHQ" : "")
+                + (s.isAddOnMobilePos() ? "+MOBILE_POS" : "")
                 + " cycle=" + s.getBillingCycle()
                 + " trialEndsOn=" + s.getTrialEndsOn()
                 + " paidUntil=" + s.getPaidUntil()
