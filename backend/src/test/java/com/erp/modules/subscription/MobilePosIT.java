@@ -206,6 +206,52 @@ class MobilePosIT extends PostgresIntegrationTest {
         assertThat(close.getResponse().getStatus()).as(body(close)).isEqualTo(200);
     }
 
+    @Test
+    @DisplayName("till deactivated mid-shift: new sales are refused, the shift can still be closed")
+    void deactivatedTillRefusesSalesNotClosing() throws Exception {
+        assign(withMobilePos());
+        JsonNode opened = data(call(MockMvcRequestBuilders.post("/api/v1/pos/mobile-till/session"),
+                tenant.token()));
+        String sessionUid = opened.path("sessionUid").asText();
+        String tillUid = opened.path("tillUid").asText();
+
+        MvcResult off = call(MockMvcRequestBuilders.delete("/api/v1/pos/tills/uid/" + tillUid),
+                tenant.token());
+        assertThat(off.getResponse().getStatus()).as(body(off)).isLessThan(300);
+
+        Long customerId = jdbc.queryForObject("SELECT id FROM customers WHERE company_id = ? "
+                + "AND customer_kind = 'CASH_WALK_IN' ORDER BY id LIMIT 1", Long.class,
+                tenant.companyId());
+        String saleBody = json.writeValueAsString(Map.of(
+                "sessionUid", sessionUid,
+                "customerId", customerId,
+                "currency", "TZS",
+                "lines", List.of(Map.of("productId", 999999, "unitId", 999999, "quantity", 1))));
+        MvcResult sale = call(MockMvcRequestBuilders.post("/api/v1/pos/sales")
+                .contentType(MediaType.APPLICATION_JSON).content(saleBody), tenant.token());
+        // REJECTED (422): a business refusal, so the till must not hold it as a pending sale.
+        assertThat(sale.getResponse().getStatus()).as(body(sale)).isEqualTo(422);
+        assertThat(data(sale).path("errorCode").asText()).isEqualTo("TILL_INACTIVE");
+        assertThat(body(sale)).contains("This till has been switched off");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM sales_invoices WHERE company_id = ?",
+                Long.class, tenant.companyId())).isZero();
+
+        // Switched back on, the same shift sells again (here it gets as far as the unknown item).
+        MvcResult on = call(MockMvcRequestBuilders.post("/api/v1/pos/tills/uid/" + tillUid
+                + "/reactivate"), tenant.token());
+        assertThat(on.getResponse().getStatus()).as(body(on)).isLessThan(300);
+        MvcResult retry = call(MockMvcRequestBuilders.post("/api/v1/pos/sales")
+                .contentType(MediaType.APPLICATION_JSON).content(saleBody), tenant.token());
+        assertThat(body(retry)).doesNotContain("switched off");
+
+        call(MockMvcRequestBuilders.delete("/api/v1/pos/tills/uid/" + tillUid), tenant.token());
+        MvcResult close = call(MockMvcRequestBuilders.post("/api/v1/pos/sessions/uid/"
+                        + sessionUid + "/close")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("countedCashAmount", 0))), tenant.token());
+        assertThat(close.getResponse().getStatus()).as(body(close)).isEqualTo(200);
+    }
+
     private Map<String, Object> withMobilePos() {
         Map<String, Object> t = terms("BASIC", null, null);
         t.put("addOnOrbixHq", true);

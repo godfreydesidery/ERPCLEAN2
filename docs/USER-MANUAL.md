@@ -2828,13 +2828,13 @@ The till is created as **ACTIVE** (*Till created*). The company must have a cash
 
 The till list shows **Name**, **Branch**, **Status**, **Offline selling**, and the actions:
 
-- **Deactivate** — takes an active till out of use (*Till deactivated*). No session can be opened on it.
+- **Deactivate** — takes an active till out of use (*Till deactivated*). No session can be opened on it, and a shift that is already open on it takes no new sales (*This till has been switched off, so it cannot take new sales.*). That shift can still be closed and reconciled, and its sales returned or reversed.
 - **Activate** — shown on a deactivated till; puts it back into use (*Till activated*). Re-activating counts towards your plan's till limit.
 - **Offline selling** — an On/Off switch; see *Offline selling* below. Users without `POS.TILL.MANAGE` see the setting as text.
 
 Neither Deactivate nor Activate asks for confirmation.
 
-**Phone tills.** With the **Mobile POS** add-on, attendants sell from the OrbixHQ app (*Quick sale*). The server creates each attendant's phone till by itself the first time they start selling, named **Mobile — \<name\>**; you do not create it here. Phone tills carry a **Phone** tag in the list, count towards the plan's till limit, and have no offline switch (they sell online only). Deactivate one to stop that attendant selling from the phone. A phone till's session is opened and closed only by its own user from the app, so it is not offered under **Open Session**; you reconcile it like any other session. Phone receipts are not fiscal receipts.
+**Phone tills.** With the **Mobile POS** add-on, attendants sell from the OrbixHQ app (*Quick sale*). The server creates each attendant's phone till by itself the first time they start selling, named **Mobile — \<name\>**; you do not create it here. Phone tills carry a **Phone** tag in the list, count towards the plan's till limit, and have no offline switch (they sell online only). Deactivate one to stop that attendant selling from the phone at once, even mid-shift; then close their open shift under **POS Sessions** so it can be reconciled. The freed slot can go to another attendant (their own phone till is created when they start selling) or to a new counter till. A phone till cannot be handed to another person. A phone till's session is opened and closed only by its own user from the app, so it is not offered under **Open Session**; you reconcile it like any other session. Phone receipts are not fiscal receipts.
 
 ### 9.3 Open a session (start of day)
 
