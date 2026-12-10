@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import '../core/json.dart';
 
 /// The authenticated user thumbnail returned with a token (`TokenResponse.AuthUser`).
@@ -69,6 +71,7 @@ class Me {
     required this.activeCompanyUid,
     required this.activeBranchUid,
     required this.permissions,
+    this.subscription,
   });
 
   final String uid;
@@ -78,6 +81,10 @@ class Me {
   final String? activeCompanyUid;
   final String? activeBranchUid;
   final Set<String> permissions;
+
+  /// The tenant's subscription, for the banner (ERP ADR-0069 D-11, ADR-0075).
+  /// Null for a tenant without a plan, and from servers that predate it.
+  final SubscriptionSummary? subscription;
 
   /// Root bypasses every check (empty permission set but `isRoot`).
   bool can(String code) => isRoot || permissions.contains(code);
@@ -92,7 +99,81 @@ class Me {
         permissions: (j['permissions'] as List? ?? const [])
             .map((e) => e.toString())
             .toSet(),
+        subscription: j['subscription'] is Map
+            ? SubscriptionSummary.fromJson(asMap(j['subscription']))
+            : null,
       );
+}
+
+/// The slice of the tenant's subscription every user sees (`/auth/me`).
+class SubscriptionSummary {
+  const SubscriptionSummary({
+    required this.planName,
+    required this.stage,
+    this.dueDate,
+    this.readOnlyFrom,
+    this.suspendedFrom,
+    this.openInvoiceNo,
+    this.openInvoiceTotal,
+    this.openInvoiceCurrency,
+  });
+
+  final String planName;
+
+  /// TRIAL, ACTIVE, GRACE, READ_ONLY, SUSPENDED.
+  final String stage;
+  final DateTime? dueDate;
+  final DateTime? readOnlyFrom;
+  final DateTime? suspendedFrom;
+  final String? openInvoiceNo;
+  final num? openInvoiceTotal;
+  final String? openInvoiceCurrency;
+
+  bool get readOnly => stage == 'READ_ONLY';
+
+  static DateTime? _date(Object? v) =>
+      v is String && v.isNotEmpty ? DateTime.tryParse(v) : null;
+
+  factory SubscriptionSummary.fromJson(Map<String, dynamic> j) => SubscriptionSummary(
+        planName: asStrOr(j['planName']),
+        stage: asStrOr(j['stage']),
+        dueDate: _date(j['dueDate']),
+        readOnlyFrom: _date(j['readOnlyFrom']),
+        suspendedFrom: _date(j['suspendedFrom']),
+        openInvoiceNo: asStr(j['openInvoiceNo']),
+        openInvoiceTotal: j['openInvoiceTotal'] is num ? j['openInvoiceTotal'] as num : null,
+        openInvoiceCurrency: asStr(j['openInvoiceCurrency']),
+      );
+
+  static String _day(DateTime d) => DateFormat('d MMM y').format(d);
+
+  /// The banner the till shows, or null when there is nothing to say. Same
+  /// wording and 7-day lead as the web (ERP ADR-0069 D-6).
+  String? bannerMessage({DateTime? today}) {
+    final now = today ?? DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final invoice = openInvoiceNo == null
+        ? ''
+        : ' Invoice $openInvoiceNo'
+            '${openInvoiceTotal == null ? '' : ' (${openInvoiceCurrency ?? ''} '
+                '${NumberFormat('#,##0.00', 'en_US').format(openInvoiceTotal)})'} is open.';
+    switch (stage) {
+      case 'TRIAL':
+      case 'ACTIVE':
+        final due = dueDate;
+        if (due == null || due.difference(day).inDays > 7) return null;
+        return '${stage == 'TRIAL' ? 'Trial ends' : 'Subscription due'} on ${_day(due)}.$invoice';
+      case 'GRACE':
+        return 'Payment overdue. '
+            '${readOnlyFrom == null ? 'The system will become read-only soon.' : 'The system becomes read-only on ${_day(readOnlyFrom!)}.'}'
+            '$invoice';
+      case 'READ_ONLY':
+        return 'Your subscription is overdue, so the system is read-only: selling is paused, '
+            'but you can still close the shift. Payment restores full access.$invoice';
+      default:
+        return null;
+    }
+  }
 }
 
 /// `GET /auth/my-branches` — a branch the caller may switch to (self-scoped).

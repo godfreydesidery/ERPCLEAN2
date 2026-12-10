@@ -1,16 +1,21 @@
 package com.erp.modules.subscription;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.erp.modules.iam.domain.entity.AppUser;
 import com.erp.modules.iam.repository.AppUserRepository;
 import com.erp.modules.iam.repository.BranchRepository;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.repository.OrganisationRepository;
+import com.erp.modules.subscription.domain.enums.CapResource;
+import com.erp.modules.subscription.service.SubscriptionBillingService;
+import com.erp.modules.subscription.service.SubscriptionGate;
 import com.erp.platform.bootstrap.TenantProvisioningService;
+import com.erp.platform.common.api.ConflictException;
+import com.erp.support.IamTestData;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.jwt.JwtService;
-import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -54,6 +59,8 @@ class SubscriptionIT extends PostgresIntegrationTest {
     @Autowired private OrganisationRepository organisations;
     @Autowired private BranchRepository branches;
     @Autowired private CompanyRepository companies;
+    @Autowired private SubscriptionBillingService billing;
+    @Autowired private SubscriptionGate gate;
 
     private record T(Long orgId, String orgUid, Long companyId, String companyUid,
                      String branchUid, String token) {
@@ -171,22 +178,188 @@ class SubscriptionIT extends PostgresIntegrationTest {
     }
 
     @Test
-    @DisplayName("suspended: every request and a fresh sign-in are refused")
-    void suspendedBlocksEverything() throws Exception {
+    @DisplayName("suspended: staff are out; the tenant's administrators may sign in and read (D-7)")
+    void suspendedLetsAdministratorsRead() throws Exception {
         assign(terms("BASIC", null, TODAY.minusDays(30)));
+        // The provisioned admin holds ORG_ADMIN (COMPANY.MANAGE): reads pass, writes do not.
         MvcResult read = call(MockMvcRequestBuilders.get("/api/v1/customers")
                 .param("companyId", String.valueOf(tenant.companyId())), tenant.token());
-        assertThat(read.getResponse().getStatus()).isEqualTo(403);
-        assertThat(body(read)).contains("suspended");
+        assertThat(read.getResponse().getStatus()).as(body(read)).isEqualTo(200);
+        MvcResult write = createCustomer("Blocked Ltd");
+        assertThat(write.getResponse().getStatus()).isEqualTo(403);
+        assertThat(body(write)).contains("suspended");
+
+        JsonNode mine = data(call(MockMvcRequestBuilders.get("/api/v1/my-subscription"),
+                tenant.token()));
+        assertThat(mine.path("stage").asText()).isEqualTo("SUSPENDED");
 
         AppUser admin = users.findAll().stream()
                 .filter(u -> tenant.orgId().equals(u.getOrganisationId())).findFirst().orElseThrow();
-        MvcResult login = mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsString(Map.of("username", admin.getUsername(),
-                        "password", "OrgPass12345")))).andReturn();
+        MvcResult login = login(admin.getUsername(), "OrgPass12345");
+        assertThat(login.getResponse().getStatus()).as(body(login)).isEqualTo(200);
+        // A wrong password says nothing about the subscription.
+        MvcResult wrong = login(admin.getUsername(), "WrongPass12345");
+        assertThat(wrong.getResponse().getStatus()).isEqualTo(401);
+        assertThat(body(wrong)).doesNotContain("subscription");
+    }
+
+    @Test
+    @DisplayName("suspended: a user without COMPANY.MANAGE cannot sign in")
+    void suspendedKeepsStaffOut() throws Exception {
+        // The add-ons too: the tenant admin may only confer a bundle whose permissions it holds,
+        // and the plan filter drops the restaurant ones without the Restaurant add-on.
+        assign(withAddOns(terms("ENTERPRISE", null, null)));
+        String staffUid = createUser("cashier1");
+        assertThat(grant(staffUid, CASHIER_ROLE_UID).getResponse().getStatus()).isIn(200, 201);
+        String staffName = users.findByUid(staffUid).orElseThrow().getUsername();
+
+        assign(withAddOns(terms("ENTERPRISE", null, TODAY.minusDays(30))));
+        MvcResult login = login(staffName, "StaffPass12345");
         assertThat(login.getResponse().getStatus()).isEqualTo(401);
         assertThat(body(login)).contains("subscription has lapsed");
+    }
+
+    @Test
+    @DisplayName("seats: users without roles and waiters take none; a cashier past the cap is refused")
+    void seatsCountOnlyBeyondWaiters() throws Exception {
+        Map<String, Object> oneSeat = withAddOns(terms("ENTERPRISE", null, null));
+        oneSeat.put("maxUsersOverride", 1);   // the admin already holds it
+        assign(oneSeat);
+
+        String waiter = createUser("waiter1");
+        assertThat(grant(waiter, WAITER_ROLE_UID).getResponse().getStatus()).isIn(200, 201);
+        assertThat(gate.inUse(tenant.orgId(), CapResource.USERS)).isEqualTo(1);
+
+        String cashier = createUser("cashier2");
+        MvcResult refused = grant(cashier, CASHIER_ROLE_UID);
+        assertThat(refused.getResponse().getStatus()).isEqualTo(409);
+        assertThat(body(refused)).contains("allows 1 user");
+        assertThat(gate.inUse(tenant.orgId(), CapResource.USERS)).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("invoices: issued from the price list with VAT on top; paying one moves paid-until")
+    void invoiceThenPay() throws Exception {
+        savePrices(List.of(price("BASIC", "MONTHLY", 50000), price("RESTAURANT", "MONTHLY", 20000)));
+        Map<String, Object> t = terms("BASIC", null, TODAY.plusDays(3));
+        t.put("addOnRestaurant", true);
+        assign(t);
+
+        MvcResult issued = call(MockMvcRequestBuilders.post(subscriptionUrl() + "/invoices")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"), operator.token());
+        assertThat(issued.getResponse().getStatus()).as(body(issued)).isEqualTo(200);
+        JsonNode inv = data(issued);
+        assertThat(inv.path("invoiceNo").asText()).startsWith("SUB-");
+        assertThat(inv.path("subtotal").decimalValue()).isEqualByComparingTo("70000");
+        assertThat(inv.path("vatAmount").decimalValue()).isEqualByComparingTo("12600");
+        assertThat(inv.path("total").decimalValue()).isEqualByComparingTo("82600");
+        assertThat(inv.path("lines").size()).isEqualTo(2);
+        assertThat(inv.path("periodStart").asText()).isEqualTo(TODAY.plusDays(4).toString());
+        LocalDate periodEnd = LocalDate.parse(inv.path("periodEnd").asText());
+
+        // A second one is refused while this one is open.
+        assertThat(call(MockMvcRequestBuilders.post(subscriptionUrl() + "/invoices")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"), operator.token())
+                .getResponse().getStatus()).isEqualTo(409);
+
+        // The banner shows it to the tenant.
+        JsonNode me = data(call(MockMvcRequestBuilders.get("/api/v1/auth/me"), tenant.token()));
+        assertThat(me.path("subscription").path("openInvoiceNo").asText())
+                .isEqualTo(inv.path("invoiceNo").asText());
+
+        MvcResult short_ = pay(Map.of("amount", 70000, "currencyCode", "TZS",
+                "paidOn", TODAY.toString(), "invoiceUid", inv.path("uid").asText()));
+        assertThat(short_.getResponse().getStatus()).isEqualTo(400);
+
+        MvcResult paid = pay(Map.of("amount", 82600, "currencyCode", "TZS",
+                "paidOn", TODAY.toString(), "invoiceUid", inv.path("uid").asText()));
+        assertThat(paid.getResponse().getStatus()).as(body(paid)).isEqualTo(200);
+        assertThat(data(paid).path("paidUntil").asText()).isEqualTo(periodEnd.toString());
+        assertThat(data(paid).path("invoices").get(0).path("status").asText()).isEqualTo("PAID");
+    }
+
+    @Test
+    @DisplayName("paid-until never moves back by accident, and a payment cannot be dated ahead")
+    void paidUntilGuards() throws Exception {
+        assign(terms("BASIC", null, TODAY.plusMonths(2)));
+        MvcResult back = pay(Map.of("amount", 1000, "currencyCode", "TZS",
+                "paidOn", TODAY.toString(), "paidUntil", TODAY.plusMonths(1).toString()));
+        assertThat(back.getResponse().getStatus()).isEqualTo(409);
+        MvcResult confirmed = pay(Map.of("amount", 1000, "currencyCode", "TZS",
+                "paidOn", TODAY.toString(), "paidUntil", TODAY.plusMonths(1).toString(),
+                "allowEarlierPaidUntil", true));
+        assertThat(confirmed.getResponse().getStatus()).as(body(confirmed)).isEqualTo(200);
+        MvcResult future = pay(Map.of("amount", 1000, "currencyCode", "TZS",
+                "paidOn", TODAY.plusDays(2).toString(),
+                "paidUntil", TODAY.plusMonths(3).toString()));
+        assertThat(future.getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("the nightly run issues the invoice due soon and queues the reminder once per day")
+    void nightlyRun() throws Exception {
+        savePrices(List.of(price("BASIC", "MONTHLY", 50000)));
+        assign(terms("BASIC", null, TODAY.plusDays(3)));
+
+        billing.runLifecycle(TODAY);
+        billing.runLifecycle(TODAY);   // idempotent: no second invoice
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_invoices "
+                + "WHERE organisation_id = ?", Long.class, tenant.orgId())).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM domain_events WHERE event_type = ? "
+                + "AND payload ->> 'noticeKey' LIKE ?", Long.class, "SUBSCRIPTION.NOTICE",
+                "%:due-3:%")).as("one reminder, however often the run goes").isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("Basic caps products; the operator's override changes the cap")
+    void productsCap() throws Exception {
+        Map<String, Object> none = terms("BASIC", null, null);
+        none.put("maxProductsOverride", 0);
+        assign(none);
+        assertThatThrownBy(() -> gate.assertCanAddInCompany(tenant.companyId(),
+                CapResource.PRODUCTS)).isInstanceOf(ConflictException.class)
+                .hasMessageContaining("products");
+
+        assign(terms("BASIC", null, null));
+        gate.assertCanAddInCompany(tenant.companyId(), CapResource.PRODUCTS);   // 500, none used
+        JsonNode sub = data(call(MockMvcRequestBuilders.get(subscriptionUrl()), operator.token()));
+        boolean found = false;
+        for (JsonNode c : sub.path("caps")) {
+            if ("PRODUCTS".equals(c.path("resource").asText())) {
+                assertThat(c.path("planLimit").asInt()).isEqualTo(500);
+                found = true;
+            }
+        }
+        assertThat(found).isTrue();
+    }
+
+    @Test
+    @DisplayName("a tenant admin asks for an upgrade; the operator sees and closes it")
+    void upgradeRequest() throws Exception {
+        assign(terms("BASIC", null, null));
+        MvcResult asked = call(MockMvcRequestBuilders.post("/api/v1/my-subscription/upgrade-requests")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"moduleCode\":\"GENERAL_LEDGER\",\"note\":\"We need the ledger\"}"),
+                tenant.token());
+        assertThat(asked.getResponse().getStatus()).as(body(asked)).isEqualTo(204);
+        assertThat(call(MockMvcRequestBuilders.post("/api/v1/my-subscription/upgrade-requests")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"), tenant.token())
+                .getResponse().getStatus()).as("one open request at a time").isEqualTo(409);
+
+        JsonNode open = data(call(MockMvcRequestBuilders.get("/api/v1/subscriptions/upgrade-requests"),
+                operator.token()));
+        assertThat(open.size()).isEqualTo(1);
+        assertThat(open.get(0).path("organisationUid").asText()).isEqualTo(tenant.orgUid());
+        MvcResult done = call(MockMvcRequestBuilders.put("/api/v1/subscriptions/upgrade-requests/uid/"
+                        + open.get(0).path("uid").asText())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"status\":\"DONE\"}"),
+                operator.token());
+        assertThat(done.getResponse().getStatus()).as(body(done)).isEqualTo(200);
+
+        // The tenant cannot reach the operator's desk.
+        assertThat(call(MockMvcRequestBuilders.get("/api/v1/subscriptions/upgrade-requests"),
+                tenant.token()).getResponse().getStatus()).isIn(403, 404);
     }
 
     @Test
@@ -241,6 +414,63 @@ class SubscriptionIT extends PostgresIntegrationTest {
         m.put("graceDays", 7);
         m.put("readOnlyDays", 7);
         return m;
+    }
+
+    private static Map<String, Object> withAddOns(Map<String, Object> m) {
+        m.put("addOnRestaurant", true);
+        m.put("addOnOrbixHq", true);
+        return m;
+    }
+
+    private static final String CASHIER_ROLE_UID = "00000000000000000000000002";
+    private static final String WAITER_ROLE_UID = "0000000000000000000000000D";
+
+    private MvcResult login(String username, String password) throws Exception {
+        return mockMvc.perform(MockMvcRequestBuilders.post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("username", username,
+                        "password", password)))).andReturn();
+    }
+
+    /** A new user of the tenant, a member of its company, with no roles. */
+    private String createUser(String name) throws Exception {
+        MvcResult r = call(MockMvcRequestBuilders.post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("username", name,
+                        "displayName", name, "password", "StaffPass12345"))), tenant.token());
+        assertThat(r.getResponse().getStatus()).as(body(r)).isIn(200, 201);
+        String uid = data(r).path("uid").asText();
+        testData.seedMembership(uid, tenant.companyUid());
+        jdbc.update("INSERT INTO user_branch (uid, user_id, branch_id, is_default, assigned_by) "
+                + "SELECT ?, u.id, b.id, true, u.id FROM app_users u, branches b "
+                + "WHERE u.uid = ? AND b.uid = ? ON CONFLICT DO NOTHING",
+                com.erp.platform.common.domain.Ulid.next(), uid, tenant.branchUid());
+        return uid;
+    }
+
+    private MvcResult grant(String userUid, String roleUid) throws Exception {
+        return call(MockMvcRequestBuilders.post("/api/v1/user-roles")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("userUid", userUid, "roleUid", roleUid,
+                        "companyUid", tenant.companyUid()))), tenant.token());
+    }
+
+    private MvcResult pay(Map<String, Object> body) throws Exception {
+        return call(MockMvcRequestBuilders.post(subscriptionUrl() + "/payments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body)), operator.token());
+    }
+
+    private static Map<String, Object> price(String item, String cycle, long amount) {
+        return Map.of("itemCode", item, "billingCycle", cycle, "currencyCode", "TZS",
+                "amount", amount);
+    }
+
+    private void savePrices(List<Map<String, Object>> rows) throws Exception {
+        MvcResult r = call(MockMvcRequestBuilders.put("/api/v1/subscription-prices")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("prices", rows))), operator.token());
+        assertThat(r.getResponse().getStatus()).as(body(r)).isEqualTo(200);
     }
 
     private MvcResult createCustomer(String name) throws Exception {

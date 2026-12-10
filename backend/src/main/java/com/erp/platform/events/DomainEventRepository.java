@@ -114,6 +114,24 @@ public interface DomainEventRepository extends JpaRepository<DomainEvent, Long> 
      * when nothing is pending — backs the {@code erp.outbox.pending.oldest.age.seconds} gauge.
      * Uses the partial {@code ix_domain_events_pending} index.
      */
+    /**
+     * Whether an event of {@code eventType} for this aggregate, in this company, already carries
+     * {@code value} in its payload field {@code field} - the "publish once" check of ADR-0075 D-5
+     * (one reminder per key). Served by the (aggregate_type, aggregate_id) index.
+     */
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM domain_events
+                            WHERE aggregate_type = :aggregateType AND aggregate_id = :aggregateId
+                              AND company_id = :companyId AND event_type = :eventType
+                              AND payload ->> :field = :value)
+            """, nativeQuery = true)
+    boolean existsInCompanyWithPayloadValue(@Param("companyId") Long companyId,
+                                            @Param("aggregateType") String aggregateType,
+                                            @Param("aggregateId") Long aggregateId,
+                                            @Param("eventType") String eventType,
+                                            @Param("field") String field,
+                                            @Param("value") String value);
+
     @Query("SELECT MIN(e.occurredAt) FROM DomainEvent e WHERE e.status = 'PENDING'")
     Instant oldestPendingOccurredAt();
 

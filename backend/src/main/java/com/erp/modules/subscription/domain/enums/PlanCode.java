@@ -10,10 +10,10 @@ import java.util.List;
  */
 public enum PlanCode {
 
-    BASIC("Basic", 1, 5, 1, 3, 1),
-    STANDARD("Standard", 2, 20, 5, 10, 2),
-    PREMIUM("Premium", 3, 50, 15, 30, 3),
-    ENTERPRISE("Enterprise", 4, null, null, null, null);
+    BASIC("Basic", 1, 5, 1, 3, 1, 500),
+    STANDARD("Standard", 2, 20, 5, 10, 2, 2_000),
+    PREMIUM("Premium", 3, 50, 15, 30, 3, 10_000),
+    ENTERPRISE("Enterprise", 4, null, null, null, null, null);
 
     private final String displayName;
     private final int rank;
@@ -21,15 +21,17 @@ public enum PlanCode {
     private final Integer maxBranches;
     private final Integer maxTills;
     private final Integer maxCompanies;
+    private final Integer maxProducts;
 
     PlanCode(String displayName, int rank, Integer maxUsers, Integer maxBranches, Integer maxTills,
-             Integer maxCompanies) {
+             Integer maxCompanies, Integer maxProducts) {
         this.displayName = displayName;
         this.rank = rank;
         this.maxUsers = maxUsers;
         this.maxBranches = maxBranches;
         this.maxTills = maxTills;
         this.maxCompanies = maxCompanies;
+        this.maxProducts = maxProducts;
     }
 
     public String displayName() {
@@ -47,6 +49,7 @@ public enum PlanCode {
             case BRANCHES -> maxBranches;
             case TILLS -> maxTills;
             case COMPANIES -> maxCompanies;
+            case PRODUCTS -> maxProducts;
         };
     }
 

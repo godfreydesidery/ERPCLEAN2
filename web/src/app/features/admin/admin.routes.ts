@@ -34,6 +34,34 @@ export const ADMIN_ROUTES: Routes = [
       import('./platform/tenant-subscription.component').then((m) => m.TenantSubscriptionComponent),
   },
   {
+    // Subscriptions desk (ADR-0075): overview, due list, upgrade requests. Reads need ORG.CREATE.
+    path: 'platform/subscriptions',
+    canActivate: [requirePermission('ORG.CREATE')],
+    loadComponent: () =>
+      import('./platform/subscriptions-desk.component').then((m) => m.SubscriptionsDeskComponent),
+  },
+  {
+    // Price list (ADR-0075). Reading needs ORG.CREATE; saving needs ORG.SUSPEND (button gated).
+    path: 'platform/subscription-prices',
+    canActivate: [requirePermission('ORG.CREATE')],
+    loadComponent: () =>
+      import('./platform/subscription-prices.component').then((m) => m.SubscriptionPricesComponent),
+  },
+  {
+    // The tenant administrator's own subscription. Guard == backend @perm.has('COMPANY.MANAGE').
+    path: 'my-subscription',
+    canActivate: [requirePermission('COMPANY.MANAGE')],
+    loadComponent: () =>
+      import('./my-subscription/my-subscription.component').then((m) => m.MySubscriptionComponent),
+  },
+  {
+    // Where a permission guard sends a user whose missing permission belongs to a module outside
+    // the plan (?module=<code>). Open to any signed-in user.
+    path: 'not-in-plan',
+    loadComponent: () =>
+      import('./my-subscription/not-in-plan.component').then((m) => m.NotInPlanComponent),
+  },
+  {
     path: 'companies',
     canActivate: [requirePermission('COMPANY.VIEW')],
     loadComponent: () =>

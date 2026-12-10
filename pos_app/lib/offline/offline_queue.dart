@@ -162,6 +162,7 @@ class SyncApplied {
     this.held = const [],
     this.kept = 0,
     this.adopted = const [],
+    this.deferred = 0,
   });
 
   /// POSTED and ALREADY_POSTED results (settled, on the books).
@@ -175,6 +176,10 @@ class SyncApplied {
 
   /// Shifts opened offline that the server now knows by a real session.
   final List<OfflineShift> adopted;
+
+  /// Sales the server DEFERRED (ERP ADR-0075 D-8): still queued, waiting for
+  /// the subscription to be paid.
+  final int deferred;
 }
 
 /// The durable, encrypted queue of offline work (ADR-0068 D-3, D-4): unsynced
@@ -528,6 +533,8 @@ class OfflineQueue {
           lastSyncAt: at,
           clearSyncError: true,
         ));
-        return SyncApplied(posted: posted, held: heldResults, kept: kept, adopted: adopted);
+        final deferred = answer.sales.where((r) => r.isDeferred).length;
+        return SyncApplied(
+            posted: posted, held: heldResults, kept: kept, adopted: adopted, deferred: deferred);
       });
 }

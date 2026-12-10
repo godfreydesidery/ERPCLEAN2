@@ -545,6 +545,41 @@ class BranchFallbackBanner extends StatelessWidget {
   }
 }
 
+/// The subscription banner (ERP ADR-0069 D-6, ADR-0075): amber while a payment
+/// is due or overdue, red once the system is read-only.
+class SubscriptionStrip extends StatelessWidget {
+  const SubscriptionStrip(this.message, {super.key, this.severe = false});
+  final String message;
+  final bool severe;
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = severe ? AppColors.danger : AppColors.warn;
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: severe ? AppColors.dangerSoft : AppColors.warnSoft,
+          borderRadius: AppRadii.brSm,
+          border: Border.all(color: severe ? const Color(0xFFFECACA) : const Color(0xFFFDE68A)),
+        ),
+        child: Row(
+          children: [
+            Icon(severe ? Icons.lock_clock_outlined : Icons.event_outlined, size: 18, color: fg),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(message,
+                  style: TextStyle(color: fg, fontSize: 12.5, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// A non-blocking amber strip for something that did not work but does not stop
 /// the cashier — e.g. "we couldn't check whether you already have a shift open".
 /// Dismissible so it never becomes permanent furniture.

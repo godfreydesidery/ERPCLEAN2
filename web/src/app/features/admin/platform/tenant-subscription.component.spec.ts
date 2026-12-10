@@ -19,8 +19,8 @@ const subUrl = `${api}/organisations/uid/T1/subscription`;
 
 const catalogue: PlanCatalogue = {
   plans: [
-    { code: 'BASIC', name: 'Basic', rank: 1, maxUsers: 5, maxBranches: 1, maxTills: 3, maxCompanies: 1, modules: [] },
-    { code: 'ENTERPRISE', name: 'Enterprise', rank: 4, maxUsers: null, maxBranches: null, maxTills: null, maxCompanies: null, modules: [] },
+    { code: 'BASIC', name: 'Basic', rank: 1, maxUsers: 5, maxBranches: 1, maxTills: 3, maxCompanies: 1, maxProducts: 500, modules: [] },
+    { code: 'ENTERPRISE', name: 'Enterprise', rank: 4, maxUsers: null, maxBranches: null, maxTills: null, maxCompanies: null, maxProducts: null, modules: [] },
   ],
   addOns: [
     { code: 'RESTAURANT', name: 'Restaurant' },
@@ -50,6 +50,9 @@ const unassigned = (): TenantSubscription => ({
   caps: [],
   modules: [],
   payments: [],
+  contractAmount: null,
+  contractCurrency: null,
+  invoices: [],
 });
 
 const assigned = (over: Partial<TenantSubscription> = {}): TenantSubscription => ({
@@ -167,11 +170,11 @@ describe('TenantSubscriptionComponent', () => {
     const limits = () =>
       Array.from(fixture.nativeElement.querySelectorAll('[data-testid="plan-limit"]') as NodeListOf<HTMLElement>)
         .map((c) => c.textContent!.trim());
-    expect(limits()).toEqual(['5', '1', '3', '1']);
+    expect(limits()).toEqual(['5', '1', '3', '1', '500']);
     expect((fixture.nativeElement.querySelector('#subOverrideUSERS') as HTMLInputElement).value).toBe('8');
     comp.planCode.set('ENTERPRISE');
     fixture.detectChanges();
-    expect(limits()).toEqual(['Unlimited', 'Unlimited', 'Unlimited', 'Unlimited']);
+    expect(limits()).toEqual(['Unlimited', 'Unlimited', 'Unlimited', 'Unlimited', 'Unlimited']);
   });
 
   it('maps the form to the PUT body (blank override = null)', () => {
@@ -200,6 +203,9 @@ describe('TenantSubscriptionComponent', () => {
       maxBranchesOverride: null,
       maxTillsOverride: 12,
       maxCompaniesOverride: null,
+      maxProductsOverride: null,
+      contractAmount: null,
+      contractCurrency: null,
       notes: 'contract',
     });
     req.flush(assigned({ billingCycle: 'QUARTERLY' }));

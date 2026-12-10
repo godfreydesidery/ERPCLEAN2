@@ -99,10 +99,8 @@ public class UserServiceImpl implements UserService {
             throw new ConflictException("Username already exists: " + username);
         }
         passwordPolicy.validate(request.password());
-        if (creator != null) {
-            subscriptionGate.assertCanAdd(creator.organisationId(),
-                    com.erp.modules.subscription.domain.enums.CapResource.USERS);
-        }
+        // ADR-0075 D-4: a new user holds no roles, so takes no seat yet - the user cap is checked
+        // when a role is granted (UserRoleServiceImpl), which is what makes a user count.
 
         AppUser user = new AppUser(
                 username, passwordEncoder.encode(request.password()), request.displayName());
@@ -277,12 +275,14 @@ public class UserServiceImpl implements UserService {
     public void enableByUid(String uid) {
         AppUser user = requireInScope(uid);
         MasterStatus previous = user.getStatus();
-        if (previous != MasterStatus.ACTIVE) {
-            // Re-activating takes a seat, exactly like adding a user (ADR-0069 D-5).
-            subscriptionGate.assertCanAdd(user.getOrganisationId(),
-                    com.erp.modules.subscription.domain.enums.CapResource.USERS);
-        }
+        // Re-activating a user whose roles make them a seat takes one (ADR-0075 D-4); a waiter or a
+        // user without roles does not.
+        Long seatsBefore = previous != MasterStatus.ACTIVE && user.getOrganisationId() != null
+                ? subscriptionGate.seatsBefore(user.getOrganisationId()) : null;
         user.setStatus(MasterStatus.ACTIVE);
+        if (seatsBefore != null) {
+            subscriptionGate.assertSeatsAfter(user.getOrganisationId(), seatsBefore);
+        }
 
         audit.record(AuditEvent.of(AuditActions.USER_ENABLE, "app_users", user.getId(), user.getUid())
                 .detail(Map.of("previousStatus", previous.name(), "newStatus", MasterStatus.ACTIVE.name())));

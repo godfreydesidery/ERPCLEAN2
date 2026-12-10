@@ -53,6 +53,30 @@ public interface SubscriptionGate {
     /** {@link #stageOf} for the tenant that owns {@code companyId}. */
     SubscriptionStage stageOfCompany(Long companyId);
 
+    /**
+     * How many of {@code resource} the tenant has now, as a cap counts them. USERS counts seats:
+     * users whose roles go beyond the waiter bundle (ADR-0075 D-4).
+     */
+    long inUse(Long organisationId, CapResource resource);
+
+    /**
+     * Start a seat check around a change that may make users take seats - a role grant, a role's
+     * permissions changing, a user re-enabled (ADR-0075 D-4). Locks the tenant's subscription row
+     * and returns the seats in use now, or {@code null} when no user cap applies (no plan, or an
+     * unlimited one). Pass the answer to {@link #assertSeatsAfter} once the change is written.
+     */
+    Long seatsBefore(Long organisationId);
+
+    /**
+     * Refuse the change (the caller's transaction rolls back) when it raised the seats in use above
+     * the cap. A change that does not add a seat is always allowed, even over the cap - a tenant
+     * that downgraded keeps working (ADR-0069 D-5). No-op when {@code before} is null.
+     */
+    void assertSeatsAfter(Long organisationId, Long before);
+
+    /** The tenant's own time zone (its organisation's default), for "today" on the ladder. */
+    java.time.ZoneId zoneOf(Long organisationId);
+
     /** Drop the cached answer for one tenant (called when its subscription changes). */
     void evict(Long organisationId);
 }

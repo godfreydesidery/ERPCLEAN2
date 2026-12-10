@@ -148,6 +148,26 @@
                 </div>
               </div>
 
+              <div class="row g-2 mb-3">
+                <div class="col-sm-3">
+                  <label class="form-label small mb-1" for="subContractAmount">Contract price per period</label>
+                  <input id="subContractAmount" name="subContractAmount" type="number" min="0" step="0.01" class="form-control"
+                         aria-describedby="subContractHelp"
+                         [ngModel]="contractAmount()" (ngModelChange)="contractAmount.set(toNumber($event))" />
+                </div>
+                <div class="col-sm-2">
+                  <label class="form-label small mb-1" for="subContractCurrency">Contract currency</label>
+                  <input id="subContractCurrency" name="subContractCurrency" type="text" maxlength="3" class="form-control"
+                         [ngModel]="contractCurrency()" (ngModelChange)="contractCurrency.set($event ?? '')" />
+                </div>
+                <div class="col-12">
+                  <p id="subContractHelp" class="small text-muted mb-0">
+                    A negotiated price per billing period, excluding VAT (18% VAT is added on invoices). It replaces the
+                    price list for this tenant. Leave both empty to use the price list.
+                  </p>
+                </div>
+              </div>
+
               <div class="erp-table-wrap mb-3">
                 <table class="erp-table">
                   <caption class="sr-only">Limits for the chosen plan</caption>
@@ -212,10 +232,111 @@
           </div>
         </form>
 
+        <!-- Invoices -->
+        <div class="erp-card mb-3" aria-labelledby="subInvoicesTitle">
+          <div class="erp-card__head"><h2 id="subInvoicesTitle">Invoices</h2></div>
+          <div class="erp-card__body">
+            @if (canEdit() && sub.assigned) {
+              <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                @if (sub.billingCycle === 'CUSTOM') {
+                  <div>
+                    <label class="form-label small mb-1" for="issuePeriodEnd">Period end <span aria-hidden="true">*</span></label>
+                    <input id="issuePeriodEnd" type="date" class="form-control"
+                           [ngModel]="issuePeriodEnd()" (ngModelChange)="issuePeriodEnd.set($event ?? '')" />
+                  </div>
+                }
+                <button type="button" class="btn btn-outline-primary" [disabled]="issuing()" (click)="issueInvoice()">
+                  @if (issuing()) {
+                    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Issuing…
+                  } @else {
+                    Issue invoice now
+                  }
+                </button>
+              </div>
+            }
+            <div aria-live="polite">
+              @if (invoiceOk(); as msg) { <p class="text-success mb-2" role="status">{{ msg }}</p> }
+            </div>
+            @if (invoiceError(); as msg) {
+              <p class="text-danger mb-2" role="alert" data-testid="invoice-error">{{ msg }}</p>
+            }
+            @if (sub.invoices.length === 0) {
+              <p class="text-muted mb-0" data-testid="no-invoices">No invoices yet.</p>
+            } @else {
+              <div class="erp-table-wrap">
+                <table class="erp-table" data-testid="invoices">
+                  <caption class="sr-only">Invoices issued to this tenant, newest first</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Invoice</th>
+                      <th scope="col">Period</th>
+                      <th scope="col">Due</th>
+                      <th scope="col">Total</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (inv of sub.invoices; track inv.uid) {
+                      <tr>
+                        <th scope="row">{{ inv.invoiceNo }}</th>
+                        <td>{{ inv.periodStart | date: 'mediumDate' }} to {{ inv.periodEnd | date: 'mediumDate' }}</td>
+                        <td>{{ inv.dueOn | date: 'mediumDate' }}</td>
+                        <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
+                        <td>{{ inv.status }}</td>
+                        <td>
+                          <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="viewInvoice(inv)"
+                                  [attr.aria-label]="'View invoice ' + inv.invoiceNo">View</button>
+                          @if (canEdit() && inv.status === 'OPEN') {
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1" data-testid="pay-invoice"
+                                    (click)="payAgainstInvoice(inv)"
+                                    [attr.aria-label]="'Record payment against invoice ' + inv.invoiceNo">Record payment</button>
+                            <button type="button" class="btn btn-sm btn-outline-danger" (click)="startVoid(inv)"
+                                    [attr.aria-label]="'Void invoice ' + inv.invoiceNo">Void</button>
+                          }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+
+            @if (voidTarget(); as target) {
+              <form class="mt-3" (ngSubmit)="confirmVoid()" novalidate aria-labelledby="voidTitle">
+                <h3 id="voidTitle" class="h6">Void invoice {{ target.invoiceNo }}</h3>
+                <label class="form-label small mb-1" for="voidReason">Reason <span aria-hidden="true">*</span></label>
+                <input id="voidReason" name="voidReason" type="text" maxlength="500" class="form-control mb-2"
+                       [ngModel]="voidReason()" (ngModelChange)="voidReason.set($event ?? '')"
+                       [attr.aria-invalid]="voidSubmitted() && !voidReason().trim() ? 'true' : null"
+                       [attr.aria-describedby]="voidSubmitted() && !voidReason().trim() ? 'voidReasonErr' : null" />
+                @if (voidSubmitted() && !voidReason().trim()) {
+                  <p id="voidReasonErr" class="text-danger small" role="alert">Enter the reason for voiding this invoice.</p>
+                }
+                <button type="submit" class="btn btn-danger me-2" [disabled]="voiding()">Void invoice</button>
+                <button type="button" class="btn btn-outline-secondary" (click)="cancelVoid()">Keep invoice</button>
+              </form>
+            }
+
+            @if (viewedInvoice(); as vi) {
+              <div class="mt-3">
+                <app-subscription-invoice [invoice]="vi" (closed)="viewedInvoice.set(null)" />
+              </div>
+            }
+          </div>
+        </div>
+
         <!-- Record payment -->
         <form class="erp-card mb-3" (ngSubmit)="recordPayment()" novalidate aria-labelledby="subPayTitle">
           <div class="erp-card__head"><h2 id="subPayTitle">Record payment</h2></div>
           <div class="erp-card__body">
+            @if (payInvoice(); as pi) {
+              <p class="mb-2" data-testid="pay-invoice-note">
+                Paying invoice <strong>{{ pi.invoiceNo }}</strong>. The amount and currency must equal the invoice total,
+                and the paid-until date becomes the invoice period end ({{ pi.periodEnd | date: 'mediumDate' }}).
+                <button type="button" class="btn btn-sm btn-link" (click)="clearPayInvoice()">Pay without an invoice</button>
+              </p>
+            }
             @if (!sub.assigned) {
               <p class="text-muted mb-0" data-testid="pay-disabled-note">
                 Assign a plan first. A payment moves the paid-until date of a plan, and this tenant has none yet.
@@ -240,6 +361,7 @@
                   <input id="payPaidOn" name="payPaidOn" type="date" class="form-control"
                          [ngModel]="payPaidOn()" (ngModelChange)="payPaidOn.set($event ?? '')" />
                 </div>
+                @if (!payInvoice()) {
                 <div class="col-sm-4">
                   <label class="form-label small mb-1" for="payPaidUntil">New paid-until <span aria-hidden="true">*</span></label>
                   <input id="payPaidUntil" name="payPaidUntil" type="date" class="form-control"
@@ -248,6 +370,7 @@
                          [attr.aria-invalid]="paySubmitted() && !payPaidUntil() ? 'true' : null" />
                   <p id="payUntilHelp" class="small text-muted mb-0">Suggested from the billing cycle. Change it if needed.</p>
                 </div>
+                }
                 <div class="col-sm-4">
                   <label class="form-label small mb-1" for="payReference">Reference</label>
                   <input id="payReference" name="payReference" type="text" maxlength="100" class="form-control"
@@ -267,6 +390,16 @@
             }
             @if (payError(); as msg) {
               <p class="text-danger mb-2" role="alert">{{ msg }}</p>
+            }
+            @if (earlierPending()) {
+              <div class="alert alert-warning" role="alert" data-testid="earlier-confirm">
+                <p class="mb-2">
+                  The new paid-until date ({{ payPaidUntil() | date: 'mediumDate' }}) is earlier than the current one
+                  ({{ sub.paidUntil | date: 'mediumDate' }}). This shortens the subscription. Continue?
+                </p>
+                <button type="button" class="btn btn-warning me-2" (click)="confirmEarlierPayment()">Yes, move paid-until earlier</button>
+                <button type="button" class="btn btn-outline-secondary" (click)="cancelEarlierPayment()">Cancel</button>
+              </div>
             }
             @if (payOk()) {
               <p class="text-success mb-2" role="status">Payment recorded.</p>

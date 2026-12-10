@@ -105,6 +105,16 @@ public final class AuditActions {
 
     /** The platform operator recorded a subscription payment (ADR-0069 D-8). */
     public static final String ORG_SUBSCRIPTION_PAYMENT = "ORG.SUBSCRIPTION.PAYMENT";
+    /** ADR-0075: the operator changed the subscription price list. */
+    public static final String ORG_SUBSCRIPTION_PRICE_CHANGE = "ORG.SUBSCRIPTION.PRICE_CHANGE";
+    /** ADR-0075: a subscription invoice was issued (by the operator or the nightly run). */
+    public static final String ORG_SUBSCRIPTION_INVOICE_ISSUE = "ORG.SUBSCRIPTION.INVOICE_ISSUE";
+    /** ADR-0075: an open subscription invoice was voided. */
+    public static final String ORG_SUBSCRIPTION_INVOICE_VOID = "ORG.SUBSCRIPTION.INVOICE_VOID";
+    /** ADR-0075: a tenant admin asked for an upgrade. */
+    public static final String ORG_SUBSCRIPTION_UPGRADE_REQUEST = "ORG.SUBSCRIPTION.UPGRADE_REQUEST";
+    /** ADR-0075: the operator closed an upgrade request. */
+    public static final String ORG_SUBSCRIPTION_UPGRADE_HANDLE = "ORG.SUBSCRIPTION.UPGRADE_HANDLE";
 
     // -- Customer lifecycle (ADR-0006 D-12) -----------------------------------
     public static final String CUSTOMER_CREATE        = "CUSTOMER.CREATE";

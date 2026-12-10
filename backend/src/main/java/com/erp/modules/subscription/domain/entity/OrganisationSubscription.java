@@ -50,6 +50,10 @@ public class OrganisationSubscription extends UidEntity {
     @Column(name = "max_companies_override")
     private Integer maxCompaniesOverride;
 
+    /** ADR-0075 / V120: null = the plan's products cap. */
+    @Column(name = "max_products_override")
+    private Integer maxProductsOverride;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "billing_cycle", nullable = false, length = 20)
     private BillingCycle billingCycle = BillingCycle.MONTHLY;
@@ -68,6 +72,13 @@ public class OrganisationSubscription extends UidEntity {
 
     @Column(name = "notes", length = 500)
     private String notes;
+
+    /** ADR-0075: a negotiated price per billing period, excl. VAT; null = the price list. */
+    @Column(name = "contract_amount", precision = 19, scale = 2)
+    private java.math.BigDecimal contractAmount;
+
+    @Column(name = "contract_currency", length = 3)
+    private String contractCurrency;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
@@ -96,7 +107,8 @@ public class OrganisationSubscription extends UidEntity {
                             boolean addOnMobilePos, BillingCycle billingCycle, LocalDate trialEndsOn, LocalDate paidUntil,
                             int graceDays, int readOnlyDays, Integer maxUsersOverride,
                             Integer maxBranchesOverride, Integer maxTillsOverride,
-                            Integer maxCompaniesOverride, String notes, Long actorId) {
+                            Integer maxCompaniesOverride, Integer maxProductsOverride,
+                            String notes, Long actorId) {
         this.planCode = planCode;
         this.addOnRestaurant = addOnRestaurant;
         this.addOnOrbixHq = addOnOrbixHq;
@@ -110,7 +122,23 @@ public class OrganisationSubscription extends UidEntity {
         this.maxBranchesOverride = maxBranchesOverride;
         this.maxTillsOverride = maxTillsOverride;
         this.maxCompaniesOverride = maxCompaniesOverride;
+        this.maxProductsOverride = maxProductsOverride;
         this.notes = notes;
+        touch(actorId);
+    }
+
+    /**
+     * ADR-0075: set or clear the negotiated price. Both or neither: an amount needs its currency.
+     */
+    public void contract(java.math.BigDecimal amount, String currency, Long actorId) {
+        if ((amount == null) != (currency == null)) {
+            throw new IllegalArgumentException("A contract price needs both an amount and a currency.");
+        }
+        if (amount != null && amount.signum() < 0) {
+            throw new IllegalArgumentException("A contract price cannot be negative.");
+        }
+        this.contractAmount = amount;
+        this.contractCurrency = currency;
         touch(actorId);
     }
 

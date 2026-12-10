@@ -119,7 +119,7 @@ public class AuthServiceImpl implements AuthService {
             throw new AuthenticationException(
                     "Account is locked. Try again later or contact an administrator.");
         }
-        assertTenantIsOpen(user);
+        assertOrganisationActive(user);
 
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
             // Persist the failed-attempt/lockout bookkeeping in a SEPARATE transaction so it
@@ -127,6 +127,10 @@ public class AuthServiceImpl implements AuthService {
             loginAttempts.recordFailure(user.getId(), ip, now);
             throw AuthenticationException.invalidCredentials();
         }
+        // ADR-0075 D-7 (ruling B): checked only once the password is proven, so a lapsed tenant is
+        // never disclosed to someone guessing names - and its administrators may still sign in to
+        // read, export and see what is owed. Everyone else stays out.
+        assertSubscriptionOpen(user, true, now);
 
         loginAttempts.recordSuccess(user.getId(), ip, now);
         return issueSession(user);
@@ -290,8 +294,10 @@ public class AuthServiceImpl implements AuthService {
         // sign-in. Without this a refresh token - rotated on every use, seven days each time - kept
         // a suspended customer's tills and browsers signed in indefinitely, and "enforced at login"
         // only ever caught the people who had signed out. Access tokens already issued still run out
-        // their 15 minutes, which is the documented behaviour.
-        assertTenantIsOpen(user);
+        // their 15 minutes, which is the documented behaviour. A suspended tenant's administrators
+        // keep their read-only session (ADR-0075 D-7).
+        assertOrganisationActive(user);
+        assertSubscriptionOpen(user, true, now);
 
         // Rotate: mint a successor, mark the old one rotated and pointing at it.
         TokenResponse response = issueSession(user);
@@ -514,7 +520,13 @@ public class AuthServiceImpl implements AuthService {
      * row the backfill has not reached, and refusing there would lock people out of a system that
      * has no tenancy to enforce yet.
      */
+    /** Both gates, nobody excepted: the PIN sign-in (PIN users are waiters, never administrators). */
     private void assertTenantIsOpen(AppUser user) {
+        assertOrganisationActive(user);
+        assertSubscriptionOpen(user, false, Instant.now());
+    }
+
+    private void assertOrganisationActive(AppUser user) {
         if (user.getOrganisationId() == null) {
             return;
         }
@@ -534,12 +546,36 @@ public class AuthServiceImpl implements AuthService {
                             "This account is not available at the moment. "
                             + "Please contact your administrator.");
                 });
-        // ADR-0069 D-6: the last rung of the non-payment ladder. Said plainly - unlike a manual
-        // suspension, the customer can act on it.
-        if (subscriptionGate.stageOf(user.getOrganisationId())
-                == com.erp.modules.subscription.domain.enums.SubscriptionStage.SUSPENDED) {
-            throw new AuthenticationException("Your subscription has lapsed and access is "
-                    + "suspended. Please contact your provider to restore it.");
+    }
+
+    /**
+     * ADR-0069 D-6: the last rung of the non-payment ladder. Said plainly - unlike a manual
+     * suspension, the customer can act on it. With {@code adminsMayRead} the tenant's administrators
+     * ({@code COMPANY.MANAGE} in their default scope) are let in: the access guard then limits them
+     * to reading, exporting and their subscription page (ADR-0075 D-7).
+     */
+    private void assertSubscriptionOpen(AppUser user, boolean adminsMayRead, Instant now) {
+        if (user.getOrganisationId() == null || user.isRoot()) {
+            return;
         }
+        if (subscriptionGate.stageOf(user.getOrganisationId())
+                != com.erp.modules.subscription.domain.enums.SubscriptionStage.SUSPENDED) {
+            return;
+        }
+        if (adminsMayRead && isTenantAdmin(user, now)) {
+            return;
+        }
+        throw new AuthenticationException("Your subscription has lapsed and access is "
+                + "suspended. Please contact your provider to restore it.");
+    }
+
+    /** Holds {@code COMPANY.MANAGE} in the scope a session would open in (its default branch). */
+    private boolean isTenantAdmin(AppUser user, Instant now) {
+        Optional<Branch> branch = defaultBranch(user);
+        if (branch.isEmpty()) {
+            return false;
+        }
+        return permissionResolver.resolve(user.getId(), branch.get().getCompany().getId(),
+                branch.get().getId(), now.toEpochMilli()).contains("COMPANY.MANAGE");
     }
 }

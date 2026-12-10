@@ -6,6 +6,7 @@ import {
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { vi } from 'vitest';
+import { APP_VERSION } from './app-version';
 import { environment } from '../../../environments/environment';
 import { SessionStore } from '../auth/session.store';
 import { AlertService } from '../feedback/alert.service';
@@ -71,6 +72,19 @@ describe('http interceptors', () => {
     expect(req.request.headers.get('Authorization')).toBe('Bearer tok123');
     expect(req.request.headers.get('X-Branch-Uid')).toBe('01BRANCHUID');
     req.flush({ data: {}, errors: [] });
+  });
+
+  it('sends the client identity headers on every API call, login included', () => {
+    http.get(`${environment.apiBaseUrl}/health`).subscribe();
+    const a = httpMock.expectOne(`${environment.apiBaseUrl}/health`);
+    expect(a.request.headers.get('X-Client-App')).toBe('web');
+    expect(a.request.headers.get('X-Client-Version')).toBe(APP_VERSION);
+    a.flush({ data: {}, errors: [] });
+    http.post(`${environment.apiBaseUrl}/auth/login`, {}).subscribe();
+    const b = httpMock.expectOne(`${environment.apiBaseUrl}/auth/login`);
+    expect(b.request.headers.get('X-Client-App')).toBe('web');
+    expect(b.request.headers.has('Authorization')).toBe(false);
+    b.flush({ data: {}, errors: [] });
   });
 
   it('does not attach auth headers when unauthenticated', () => {

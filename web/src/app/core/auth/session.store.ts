@@ -30,7 +30,9 @@ export class SessionStore {
   private readonly permissionsSig = signal<string[]>(this.readPermissions());
 
   /** ADR-0069: the tenant's plan summary from /auth/me; null when unrestricted or the platform operator. */
-  private readonly subscriptionSig = signal<SubscriptionSummary | null>(null);
+  // Persisted like the permissions: a reload or a typed URL runs the route guards before
+  // GET /auth/me returns, and the guards need lockedModules to send a user to "Not in your plan".
+  private readonly subscriptionSig = signal<SubscriptionSummary | null>(this.readSubscription());
   readonly subscription = this.subscriptionSig.asReadonly();
 
   readonly accessToken = this.accessTokenSig.asReadonly();
@@ -83,6 +85,11 @@ export class SessionStore {
 
   setSubscription(summary: SubscriptionSummary | null): void {
     this.subscriptionSig.set(summary);
+    if (summary) {
+      sessionStorage.setItem('erp.subscription', JSON.stringify(summary));
+    } else {
+      sessionStorage.removeItem('erp.subscription');
+    }
   }
 
   setAccessToken(token: string | null): void {
@@ -116,6 +123,7 @@ export class SessionStore {
       'erp.activeBranchUid',
       'erp.user',
       'erp.permissions',
+      'erp.subscription',
       'erp.sessionOwner',
       'erp.platformTenant',
     ].forEach((k) => sessionStorage.removeItem(k));
@@ -147,6 +155,16 @@ export class SessionStore {
   private readUser(): AuthUser | null {
     const raw = sessionStorage.getItem('erp.user');
     return raw ? (JSON.parse(raw) as AuthUser) : null;
+  }
+
+  private readSubscription(): SubscriptionSummary | null {
+    const raw = sessionStorage.getItem('erp.subscription');
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw) as SubscriptionSummary;
+    } catch {
+      return null;
+    }
   }
 
   private readPermissions(): string[] {

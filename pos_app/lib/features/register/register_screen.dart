@@ -51,6 +51,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           children: [
             const _TopBar(),
             const _BranchFallbackStrip(),
+            const _SubscriptionBanner(),
             // ERP ADR-0068: the always-visible OFFLINE banner / connection strip.
             const OfflineStatusStrip(),
             Expanded(
@@ -139,6 +140,21 @@ class _BranchFallbackStrip extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
       child: BranchFallbackBanner(ctx.branch.name),
+    );
+  }
+}
+
+/// Subscription due / overdue / read-only (ERP ADR-0069 D-6, ADR-0075).
+class _SubscriptionBanner extends ConsumerWidget {
+  const _SubscriptionBanner();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sub = ref.watch(appControllerProvider.select((s) => s.me?.subscription));
+    final message = sub?.bannerMessage();
+    if (sub == null || message == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      child: SubscriptionStrip(message, severe: sub.readOnly),
     );
   }
 }

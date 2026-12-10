@@ -13,6 +13,7 @@ import { TokenRefresher } from '../auth/token-refresher';
 import { AlertService } from '../feedback/alert.service';
 import { LoadingService } from '../feedback/loading.service';
 import { ToastService } from '../feedback/toast.service';
+import { APP_VERSION, CLIENT_APP } from './app-version';
 import { ApiResponse } from './api-response.model';
 import { SILENT_ERROR, SKIP_UNWRAP } from './http-context.tokens';
 
@@ -33,11 +34,15 @@ export const authHeaderInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(environment.apiBaseUrl)) {
     return next(req);
   }
+  // Client identity goes on every API call, login and refresh included.
+  const headers: Record<string, string> = {
+    'X-Client-App': CLIENT_APP,
+    'X-Client-Version': APP_VERSION,
+  };
   if (UNAUTHENTICATED_PATHS.some((path) => req.url.includes(path))) {
-    return next(req);
+    return next(req.clone({ setHeaders: headers }));
   }
   const session = inject(SessionStore);
-  const headers: Record<string, string> = {};
   const token = session.accessToken();
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
@@ -46,7 +51,7 @@ export const authHeaderInterceptor: HttpInterceptorFn = (req, next) => {
   if (branchUid) {
     headers['X-Branch-Uid'] = branchUid;
   }
-  return next(Object.keys(headers).length ? req.clone({ setHeaders: headers }) : req);
+  return next(req.clone({ setHeaders: headers }));
 };
 
 /**

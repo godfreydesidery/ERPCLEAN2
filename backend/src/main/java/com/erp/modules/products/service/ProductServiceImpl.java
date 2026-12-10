@@ -92,6 +92,7 @@ public class ProductServiceImpl implements ProductService {
     private final BarcodeSymbologyRuleService symbologyRules;
     private final StockReservationService stock;
     private final CompanyCalendar calendar;
+    private final com.erp.modules.subscription.service.SubscriptionGate subscriptionGate;
 
     public ProductServiceImpl(ProductRepository products,
                               ProductBranchRepository productBranches,
@@ -110,7 +111,8 @@ public class ProductServiceImpl implements ProductService {
                               AuditService audit,
                               BarcodeSymbologyRuleService symbologyRules,
                               StockReservationService stock,
-                              CompanyCalendar calendar) {
+                              CompanyCalendar calendar,
+                              com.erp.modules.subscription.service.SubscriptionGate subscriptionGate) {
         this.products = products;
         this.productBranches = productBranches;
         this.bulkPacks = bulkPacks;
@@ -129,6 +131,7 @@ public class ProductServiceImpl implements ProductService {
         this.symbologyRules = symbologyRules;
         this.stock = stock;
         this.calendar = calendar;
+        this.subscriptionGate = subscriptionGate;
     }
 
     // -------------------------------------------------------------------------
@@ -185,6 +188,10 @@ public class ProductServiceImpl implements ProductService {
                 ? null
                 : branchGuard.resolveAndAssertSameCompany(companyId, req.soldOnlyAtBranchUid().trim());
 
+        // Owner ruling 2026-12-10 (ADR-0075): the plan caps products. Every product - web, import,
+        // OrbixHQ "New item", the till's "add product" - is created here, so one check covers all.
+        subscriptionGate.assertCanAddInCompany(companyId,
+                com.erp.modules.subscription.domain.enums.CapResource.PRODUCTS);
         Product saved = products.save(p);
         audit.record(AuditEvent.of(AuditActions.PRODUCT_CREATE, "products",
                         saved.getId(), saved.getUid())
@@ -460,6 +467,11 @@ public class ProductServiceImpl implements ProductService {
         Product p = require(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), p.getCompanyId());
         MasterStatus prev = p.getStatus();
+        if (prev == MasterStatus.ARCHIVED) {
+            // An archived product is outside the products cap; bringing it back takes a place.
+            subscriptionGate.assertCanAddInCompany(p.getCompanyId(),
+                    com.erp.modules.subscription.domain.enums.CapResource.PRODUCTS);
+        }
         p.setStatus(MasterStatus.ACTIVE);
         p.setUpdatedAt(Instant.now());
         p.setUpdatedBy(actorId());
