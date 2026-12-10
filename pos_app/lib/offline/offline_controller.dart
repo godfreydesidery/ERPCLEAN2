@@ -926,6 +926,7 @@ class OfflineController extends Notifier<OfflineState> {
     state = state.copyWith(syncing: true);
     String? error;
     var stalled = false;
+    var deferred = 0;
     try {
       for (var round = 0; round < 50; round++) {
         final batch = _queue.nextBatch(branchUid: ctx.branchUid);
@@ -935,6 +936,7 @@ class OfflineController extends Notifier<OfflineState> {
         final applied =
             await _queue.applyAnswer(batch, SyncAnswer.fromJson(asMap(data)), now: clock());
         await _afterApplied(applied);
+        deferred += applied.deferred;
         _publishQueue();
         if (_progressMark() == before) {
           // The server took nothing from this batch (every sale in flight).
@@ -950,6 +952,12 @@ class OfflineController extends Notifier<OfflineState> {
     } catch (e) {
       debugPrint('POS offline sync failed: $e');
       error = 'The offline sales could not be sent. The till tries again by itself.';
+    }
+    if (error == null && deferred > 0) {
+      // ERP ADR-0075 D-8: kept on the till, not lost; they post once the subscription is paid.
+      error = '$deferred sale${deferred == 1 ? ' was' : 's were'} made after the system became '
+          'read-only for an overdue subscription. ${deferred == 1 ? 'It stays' : 'They stay'} on '
+          'this till and ${deferred == 1 ? 'is' : 'are'} sent again once the subscription is paid.';
     }
     if (error != null || stalled) {
       _syncFailures++;

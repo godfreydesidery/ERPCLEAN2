@@ -3,6 +3,10 @@
 - **Status:** Accepted (2026-11-13). The business rules below are the owner's rulings from the
   2026-11-13 discussion. The DDL in Appendix A (`V115__tenant_subscriptions.sql`) and the four calls
   under *Calls made inside the rulings* were approved by the owner the same day.
+- **Amended by ADR-0075 (2026-12-10):** D-5 (a user seat = roles beyond the waiter bundle), D-6
+  (a suspended tenant's administrators may sign in to read; read-only allows closing the POS shift;
+  offline sales made while read-only are deferred on the till rather than held), D-8 (payments can
+  settle a numbered invoice). Plans also cap products (ADR-0075 D-10).
 - **Builds on:** ADR-0062 (organisation-as-tenant, platform operator, `organisations.status`
   suspension), MULTITENANCY-PLAN.md §D-6 (which left `subscription_plan` / `subscription_status`
   unread until this product decision was made), ADR-0068 (offline POS sync).

@@ -1,0 +1,215 @@
+<section class="admin-page">
+  <header class="page-head">
+    <h1 class="h4 mb-1">My subscription</h1>
+    <p class="text-muted mb-0">Your plan, usage, invoices and payments.</p>
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="state text-muted d-flex align-items-center gap-2" aria-live="polite">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading subscription…
+      </p>
+    }
+    @case ('error') {
+      <p class="state text-danger" role="alert">
+        Could not load your subscription. Please try again.
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="load()">Retry</button>
+      </p>
+    }
+    @default {
+      @if (sub(); as s) {
+        <div class="erp-card mb-3" aria-labelledby="mySubPlanTitle">
+          <div class="erp-card__head"><h2 id="mySubPlanTitle">Plan</h2></div>
+          <div class="erp-card__body">
+            @if (!hasPlan()) {
+              <p class="mb-0" data-testid="my-unrestricted">
+                <span class="status-tag status-tag--neutral">Unrestricted</span>
+                No plan is assigned, so every module is available with no limits.
+              </p>
+            } @else {
+              <dl class="row mb-0" data-testid="my-current">
+                <dt class="col-sm-3">Plan</dt>
+                <dd class="col-sm-9">
+                  {{ s.planName }}
+                  @if (s.addOnRestaurant) { <span class="text-muted">+ Restaurant</span> }
+                  @if (s.addOnOrbixHq) { <span class="text-muted">+ OrbixHQ app</span> }
+                  @if (s.addOnMobilePos) { <span class="text-muted">+ Mobile POS</span> }
+                </dd>
+                <dt class="col-sm-3">Status</dt>
+                <dd class="col-sm-9"><span class="status-tag" [class]="'status-tag ' + stageTagClass(s.stage)">{{ stageLabel(s.stage) }}</span></dd>
+                <dt class="col-sm-3">Billing cycle</dt>
+                <dd class="col-sm-9">{{ s.billingCycle || '—' }}</dd>
+                @if (s.trialEndsOn) {
+                  <dt class="col-sm-3">Trial ends</dt><dd class="col-sm-9">{{ s.trialEndsOn | date: 'mediumDate' }}</dd>
+                }
+                <dt class="col-sm-3">Paid until</dt>
+                <dd class="col-sm-9">{{ s.paidUntil ? (s.paidUntil | date: 'mediumDate') : '—' }}</dd>
+                <dt class="col-sm-3">Due date</dt>
+                <dd class="col-sm-9">{{ s.dueDate ? (s.dueDate | date: 'mediumDate') : 'None' }}</dd>
+                <dt class="col-sm-3">Read-only from</dt>
+                <dd class="col-sm-9">{{ s.readOnlyFrom ? (s.readOnlyFrom | date: 'mediumDate') : 'Not applicable' }}</dd>
+                <dt class="col-sm-3">Suspended from</dt>
+                <dd class="col-sm-9">{{ s.suspendedFrom ? (s.suspendedFrom | date: 'mediumDate') : 'Not applicable' }}</dd>
+              </dl>
+            }
+          </div>
+        </div>
+
+        @if (hasPlan()) {
+          <div class="erp-card mb-3" aria-labelledby="mySubUsageTitle">
+            <div class="erp-card__head"><h2 id="mySubUsageTitle">Usage and limits</h2></div>
+            <div class="erp-card__body">
+              <div class="erp-table-wrap">
+                <table class="erp-table" data-testid="my-caps">
+                  <caption class="sr-only">What you use compared with your plan's limits</caption>
+                  <thead>
+                    <tr><th scope="col">Resource</th><th scope="col">In use</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (c of s.caps; track c.resource) {
+                      <tr>
+                        <th scope="row">{{ capLabel(c) }}</th>
+                        <td>
+                          {{ usage(c) }}
+                          @if (atLimit(c)) { <span class="status-tag status-tag--warn ms-2">At limit</span> }
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="erp-card mb-3" aria-labelledby="mySubModulesTitle">
+            <div class="erp-card__head"><h2 id="mySubModulesTitle">Modules</h2></div>
+            <div class="erp-card__body">
+              <h3 class="h6">Included</h3>
+              @if (s.modules.length === 0) {
+                <p class="text-muted">None.</p>
+              } @else {
+                <ul data-testid="my-modules">@for (m of s.modules; track m.code) { <li>{{ m.name }}</li> }</ul>
+              }
+              <h3 class="h6">Not included</h3>
+              @if (s.lockedModules.length === 0) {
+                <p class="text-muted mb-0" data-testid="my-no-locked">Everything is included in your plan.</p>
+              } @else {
+                <ul class="mb-0" data-testid="my-locked">
+                  @for (m of s.lockedModules; track m.code) {
+                    <li>{{ m.name }}: available on {{ m.availableOn }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          </div>
+        }
+
+        <div class="erp-card mb-3" aria-labelledby="mySubInvoicesTitle">
+          <div class="erp-card__head"><h2 id="mySubInvoicesTitle">Invoices</h2></div>
+          <div class="erp-card__body">
+            @if (s.invoices.length === 0) {
+              <p class="text-muted mb-0" data-testid="my-no-invoices">No invoices yet.</p>
+            } @else {
+              <div class="erp-table-wrap">
+                <table class="erp-table" data-testid="my-invoices">
+                  <caption class="sr-only">Your subscription invoices</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Invoice</th><th scope="col">Period</th><th scope="col">Due</th>
+                      <th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (inv of s.invoices; track inv.uid) {
+                      <tr>
+                        <th scope="row">{{ inv.invoiceNo }}</th>
+                        <td>{{ inv.periodStart | date: 'mediumDate' }} to {{ inv.periodEnd | date: 'mediumDate' }}</td>
+                        <td>{{ inv.dueOn | date: 'mediumDate' }}</td>
+                        <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
+                        <td>{{ inv.status }}</td>
+                        <td>
+                          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="viewedInvoice.set(inv)"
+                                  [attr.aria-label]="'View invoice ' + inv.invoiceNo">View</button>
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+            @if (viewedInvoice(); as vi) {
+              <div class="mt-3">
+                <app-subscription-invoice [invoice]="vi" (closed)="viewedInvoice.set(null)" />
+              </div>
+            }
+          </div>
+        </div>
+
+        <div class="erp-card mb-3" aria-labelledby="mySubPaymentsTitle">
+          <div class="erp-card__head"><h2 id="mySubPaymentsTitle">Payments</h2></div>
+          <div class="erp-card__body">
+            @if (s.payments.length === 0) {
+              <p class="text-muted mb-0" data-testid="my-no-payments">No payments recorded yet.</p>
+            } @else {
+              <div class="erp-table-wrap">
+                <table class="erp-table" data-testid="my-payments">
+                  <caption class="sr-only">Payments received</caption>
+                  <thead>
+                    <tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Paid until</th><th scope="col">Reference</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (p of s.payments; track p.uid) {
+                      <tr>
+                        <td>{{ p.paidOn | date: 'mediumDate' }}</td>
+                        <td>{{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}</td>
+                        <td>{{ p.paidUntil | date: 'mediumDate' }}</td>
+                        <td>{{ p.reference || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </div>
+
+        @if (hasPlan()) {
+          <form class="erp-card mb-3" (ngSubmit)="requestUpgrade()" novalidate aria-labelledby="mySubUpgradeTitle">
+            <div class="erp-card__head"><h2 id="mySubUpgradeTitle">Request an upgrade</h2></div>
+            <div class="erp-card__body">
+              @if (requestOpen()) {
+                <p class="mb-0" role="status" data-testid="upgrade-sent">{{ sentMessage }}</p>
+              } @else {
+                <div class="row g-2 mb-2">
+                  <div class="col-sm-4">
+                    <label class="form-label small mb-1" for="upModule">Module (optional)</label>
+                    <select id="upModule" name="upModule" class="form-select"
+                            [ngModel]="moduleCode()" (ngModelChange)="moduleCode.set($event ?? '')">
+                      <option value="">No particular module</option>
+                      @for (m of s.lockedModules; track m.code) {
+                        <option [value]="m.code">{{ m.name }} ({{ m.availableOn }})</option>
+                      }
+                    </select>
+                  </div>
+                  <div class="col-sm-8">
+                    <label class="form-label small mb-1" for="upNote">Note (optional)</label>
+                    <input id="upNote" name="upNote" type="text" maxlength="500" class="form-control"
+                           [ngModel]="note()" (ngModelChange)="note.set($event ?? '')" />
+                  </div>
+                </div>
+                @if (requestError(); as msg) { <p class="text-danger mb-2" role="alert">{{ msg }}</p> }
+                <button type="submit" class="btn btn-primary" [disabled]="sending()">
+                  @if (sending()) {
+                    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Sending…
+                  } @else {
+                    Request upgrade
+                  }
+                </button>
+              }
+            </div>
+          </form>
+        }
+      }
+    }
+  }
+</section>

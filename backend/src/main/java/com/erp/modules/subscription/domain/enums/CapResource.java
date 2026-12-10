@@ -5,7 +5,9 @@ public enum CapResource {
     USERS("users"),
     BRANCHES("branches"),
     TILLS("POS tills"),
-    COMPANIES("companies");
+    COMPANIES("companies"),
+    /** Products (non-archived), owner ruling 2026-12-10: low tiers hold fewer. */
+    PRODUCTS("products");
 
     private final String noun;
 

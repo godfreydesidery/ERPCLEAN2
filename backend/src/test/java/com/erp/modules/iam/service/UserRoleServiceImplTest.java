@@ -90,7 +90,8 @@ class UserRoleServiceImplTest {
                 mock(AuthorityCeiling.class),
                 permissionResolver,
                 mock(AuditService.class),
-                userCompanyService);
+                userCompanyService,
+                mock(com.erp.modules.subscription.service.SubscriptionGate.class));
 
         // Target user stub
         AppUser user = mock(AppUser.class);

@@ -309,6 +309,14 @@ class TenantScopedRepositoryRulesTest {
         a("OpportunityLineRepository#findMaxLineNo", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("OpportunityRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("OrganisationSubscriptionRepository#usernameOf", "platform console only (ADR-0069): names the operator who recorded a subscription payment; the id comes from the payment row, never request input, and the operator belongs to the platform organisation, not the tenant");
+        // ADR-0075 subscription billing - reviewed 2026-12-10.
+        a("OrganisationSubscriptionRepository#partyOfCompany", "invoice seller/buyer snapshot (ADR-0075): the company id comes from primaryCompanyId(organisation) of the invoiced tenant or the platform organisation, never request input");
+        a("SubscriptionInvoiceRepository#findByStatus", "platform operator only (requireOperator: root) - the due list, overview and nightly run span every tenant by design");
+        a("SubscriptionInvoiceRepository#findByUid", "operator paths are root-only; the tenant paths (myInvoice, recordPayment) filter the loaded invoice by the caller's / named tenant's organisation id before use (tenant-isolation-model: scope from the loaded entity)");
+        a("SubscriptionInvoiceRepository#nextNumber", "nextval of the platform-wide invoice number sequence; reads no tenant data");
+        a("SubscriptionUpgradeRequestRepository#findByStatusOrderByCreatedAtAsc", "platform operator only (requireOperator: root) - the operator's queue spans every tenant by design");
+        a("SubscriptionUpgradeRequestRepository#findByUid", "platform operator only (requireOperator: root) - handling a request from the operator's queue");
+        a("SubscriptionUpgradeRequestRepository#findTop50ByOrderByCreatedAtDesc", "platform operator only (requireOperator: root) - the operator's request history");
         a("OtherPartyAddressRepository#findByOtherPartyId", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("OtherPartyAddressRepository#findByOtherPartyIdAndAddressRole", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("OtherPartyAddressRepository#findByOtherPartyIdAndAddressRoleAndIsDefaultTrue", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");

@@ -49,7 +49,13 @@ public final class DomainEventType {
     // Aggregate types (the producing aggregate kind — used for diagnostics/replay)
     // ---------------------------------------------------------------------------
 
+    /** ADR-0075 D-5: a subscription reminder to a tenant's administrators. */
+    public static final String SUBSCRIPTION_NOTICE    = "SUBSCRIPTION.NOTICE";
+    /** ADR-0075 D-5: the platform operator's daily list of tenants due, by email. */
+    public static final String SUBSCRIPTION_OPERATOR_SUMMARY = "SUBSCRIPTION.OPERATOR_SUMMARY";
+
     public static final String AGG_SALES_INVOICE  = "SALES_INVOICE";
+    public static final String AGG_SUBSCRIPTION   = "SUBSCRIPTION";
     public static final String AGG_GOODS_RECEIPT  = "GOODS_RECEIPT";
     public static final String AGG_DELIVERY       = "DELIVERY";
     public static final String AGG_SALES_RETURN   = "SALES_RETURN";

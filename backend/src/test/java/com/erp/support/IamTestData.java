@@ -214,7 +214,9 @@ public class IamTestData {
         // in V1 — so re-running it restores permissions onto a role that no longer exists.
         em.createNativeQuery("DELETE FROM roles WHERE organisation_id IS NOT NULL").executeUpdate();
         // ADR-0069 (V115): subscriptions and their payments reference an organisation too.
-        em.createNativeQuery("TRUNCATE subscription_payments, organisation_subscriptions "
+        // ADR-0075 (V120): invoices, upgrade requests and the price list.
+        em.createNativeQuery("TRUNCATE subscription_payments, subscription_invoice_lines, subscription_invoices, "
+                + "subscription_upgrade_requests, subscription_prices, organisation_subscriptions "
                 + "RESTART IDENTITY").executeUpdate();
         em.createNativeQuery("DELETE FROM organisations").executeUpdate();
         // TRUNCATE ... RESTART IDENTITY did this for free; DELETE does not, and the id recycling is

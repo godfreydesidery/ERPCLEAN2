@@ -35,7 +35,8 @@ class RolePermissionCatalogueTest {
                 permission(3L, "USER.MANAGE", "iam"));
         when(permissions.findAll()).thenReturn(catalogue);
         service = new RoleServiceImpl(mock(RoleRepository.class), permissions,
-                mock(PermissionResolver.class), mock(AuthorityCeiling.class));
+                mock(PermissionResolver.class), mock(AuthorityCeiling.class),
+                mock(com.erp.modules.subscription.service.SubscriptionGate.class));
     }
 
     @AfterEach

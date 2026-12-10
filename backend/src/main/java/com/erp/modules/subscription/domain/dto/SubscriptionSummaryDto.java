@@ -15,5 +15,11 @@ public record SubscriptionSummaryDto(
         LocalDate suspendedFrom,
         boolean addOnRestaurant,
         boolean addOnOrbixHq,
-        boolean addOnMobilePos) {
+        boolean addOnMobilePos,
+        // ADR-0075: modules the plan lacks (the "not in your plan" page) and the open invoice, if
+        // any, for the banner. Additive fields; older clients ignore them.
+        java.util.List<LockedModuleDto> lockedModules,
+        String openInvoiceNo,
+        java.math.BigDecimal openInvoiceTotal,
+        String openInvoiceCurrency) {
 }

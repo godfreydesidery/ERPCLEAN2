@@ -121,6 +121,17 @@ erp:
     access-token-ttl-minutes: 15
     refresh-token-ttl-days: 7
     issuer: erp-api
+  # Tenant subscription billing (ADR-0075).
+  subscriptions:
+    vat-rate: ${ERP_SUBSCRIPTIONS_VAT_RATE:18.00}            # percent, added on top of prices
+    invoice-lead-days: ${ERP_SUBSCRIPTIONS_INVOICE_LEAD_DAYS:7}
+    operator-email: ${ERP_SUBSCRIPTIONS_OPERATOR_EMAIL:}      # daily due-list email; blank = none
+    lifecycle:
+      enabled: ${ERP_SUBSCRIPTIONS_LIFECYCLE_ENABLED:true}
+      cron: ${ERP_SUBSCRIPTIONS_LIFECYCLE_CRON:0 20 2 * * *}  # Africa/Dar_es_Salaam
+    # D-9: refuse tenant requests without X-Client-App, and OrbixHQ older than the minimum.
+    require-client-id: ${ERP_SUBSCRIPTIONS_REQUIRE_CLIENT_ID:false}
+    orbixhq-min-version: ${ERP_SUBSCRIPTIONS_ORBIXHQ_MIN_VERSION:1.4.2}
   security:
     lockout:
       max-failed-attempts: 5

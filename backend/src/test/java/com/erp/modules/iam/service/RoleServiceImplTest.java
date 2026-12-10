@@ -40,7 +40,8 @@ class RoleServiceImplTest {
                 roleRepo,
                 mock(PermissionRepository.class),
                 mock(PermissionResolver.class),
-                mock(AuthorityCeiling.class));
+                mock(AuthorityCeiling.class),
+                mock(com.erp.modules.subscription.service.SubscriptionGate.class));
     }
 
     // -----------------------------------------------------------------------
