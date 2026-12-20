@@ -216,8 +216,11 @@ restore the client's database, then deploy a version.
 - 2026-12-20, same day, moved to containers under Coolify with `orbix-setup-instance uat ...
   --settings-from /etc/orbix/uat.env`, then `orbix-deploy uat main-ba08883d`. The images for
   `main-ba08883d` were built on the server from the hand-made release (later versions come from
-  GitHub). `orbix@uat` is stopped and disabled; `/etc/orbix/uat.env` and `/opt/orbix/releases/`
-  are kept only as a record of that first setup.
+  GitHub).
+- 2026-12-21, the jar setup's leftovers were removed: the `orbix@.service` unit and its `orbix@uat`
+  drop-in, `/opt/orbix/releases/`, the `/opt/orbix/uat/current` link, `/etc/orbix/uat.env` (and its
+  copy in `/root/orbix-setup/pre-docker/`), and the jar build folder. They are packed in
+  `/root/orbix-setup/removed-plain-jar-20261221*.tgz` (root only) in case anything is needed.
 - Tested the same day: a never-built version is refused, a broken version goes back by itself, and
   rollback works.
 
@@ -278,7 +281,6 @@ ss -ltn | grep 5432          # 127.0.0.1, 10.0.0.1 and ::1 only
 | `/data/coolify/services/<uuid>/` | root (parent 700) | Coolify's files for an instance: `docker-compose.yml` (generated) and `.env` = its settings, including the DB password (a secret) |
 | `/usr/local/share/orbix/` | root | Templates: nginx site, Coolify compose file |
 | `/var/log/orbix/deploy.log` | root, 750 dir | Every deploy, rollback and restore; failed-deploy application logs next to it |
-| `/etc/orbix/uat.env`, `/opt/orbix/releases/main-ba08883d/` | root | **Record only**: UAT's first, hand-made jar setup (settings file and release). Not used any more |
 | `/etc/nginx/sites-available/` | root | `00-default`, `panel.orbixsystems.app`, `erp-uat.orbixsystems.app` |
 | `/etc/nginx/conf.d/websocket-upgrade.conf` | root | Shared WebSocket map |
 | `/etc/postgresql/18/main/conf.d/orbix-tuning.conf` | postgres | Tuning, timezone, `listen_addresses` |
@@ -288,14 +290,13 @@ ss -ltn | grep 5432          # 127.0.0.1, 10.0.0.1 and ::1 only
 | `/data/coolify/` | root | Coolify (its `source/.env` is a secret) |
 | `/usr/local/sbin/orbix-docker-firewall.sh` | root | Docker port block (§5) |
 | `/root/coolify-server-proxy-backup-20261220-144031.json` | root | Coolify proxy setting before it was set to None |
-| `/root/orbix-setup/` | root | Setup work files of 2026-12-20 (hand-made UAT, toolkit copy, `pre-docker/` copies of the old nginx site and settings, `capi` API helper) |
+| `/root/orbix-setup/` | root | Setup work files of 2026-12-20 (toolkit copies, `capi` API helper) and `removed-plain-jar-20261221*.tgz`, the removed jar setup (contains the old settings file, so a secret) |
 | `/root/coolify-api-before-*.sql`, `/root/nginx-panel-backup-*`, `/root/pg_hba.conf.backup-*` | root | Copies taken before the Coolify API, panel site and pg_hba changes |
 
 ### Services, containers and timers
 | Unit / container | State | What |
 |---|---|---|
 | Coolify service `uat` (project OrbixERP) | running | `api-<uuid>` (jar, limit 1.8 GB, user orbix) and `web-<uuid>` (nginx, 64 MB) |
-| `orbix@uat` (old systemd jar) | **disabled, stopped** | Replaced by the containers on 2026-12-20. The unit file is gone from the toolkit; the copy in `/etc/systemd/system/` can be deleted |
 | `orbix-backup@uat.timer` | enabled | Nightly backup at 02:00 EAT (keeps 14 days) until the owner's backup plan replaces it |
 | `postgresql@18-main` | enabled | PostgreSQL 18 |
 | `nginx` | enabled | Web front |
