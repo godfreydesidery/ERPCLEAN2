@@ -73,13 +73,14 @@ if (-not (Test-Path $Zip)) { Stop-WithError "Release zip not found: $Zip`n`nBuil
 $Zip = (Resolve-Path $Zip).Path
 
 $ZipName = Split-Path -Leaf $Zip
-if ($ZipName -notmatch '^OrbixPOS-((\d+)\.(\d+)\.(\d+)\+(\d+))-windows\.zip$') {
-    Stop-WithError "$ZipName is not a release zip name (OrbixPOS-<x.y.z+n>-windows.zip)."
+if ($ZipName -notmatch '^OrbixPOS-((\d+)\.(\d+)\.(\d+)\+(\d+))(-[a-z0-9]+)?-windows\.zip$') {
+    Stop-WithError "$ZipName is not a release zip name (OrbixPOS-<x.y.z+n>[-<tag>]-windows.zip)."
 }
 $Version  = $Matches[1]
 $Numeric  = "$($Matches[2]).$($Matches[3]).$($Matches[4]).$($Matches[5])"
 $BuildName = "$($Matches[2]).$($Matches[3]).$($Matches[4])"
-$SetupPath = Join-Path $ScriptDir "OrbixPOS-$Version-setup.exe"
+$Suffix   = "$($Matches[6])"            # '' for the general build, '-kilimanjaro' for a client build
+$SetupPath = Join-Path $ScriptDir "OrbixPOS-$Version$Suffix-setup.exe"
 Write-Ok "zip $ZipName (version $Version)"
 
 if ((Test-Path $SetupPath) -and -not $Force) {
@@ -107,12 +108,19 @@ try {
     # -----------------------------------------------------------------------
     Write-Step 'Compiling the installer'
     if (Test-Path $SetupPath) { Remove-Item -Force $SetupPath }
+    # Compile into a folder of its own, then name the file: Inno always writes
+    # OrbixPOS-<version>-setup.exe, which must never overwrite the general build when this is a
+    # client build of the same version.
+    $InnoOut = "$Staging-out"
+    New-Item -ItemType Directory -Force -Path $InnoOut | Out-Null
     & $Iscc /Qp "/DAppVersion=$Version" "/DAppVersionNumeric=$Numeric" "/DSourceDir=$Staging" `
-        "/DOutputDir=$ScriptDir" "/DIconFile=$Icon" $Iss
+        "/DOutputDir=$InnoOut" "/DIconFile=$Icon" $Iss
     if ($LASTEXITCODE -ne 0) { Stop-WithError "Inno Setup failed (exit code $LASTEXITCODE). See the output above." }
-    if (-not (Test-Path $SetupPath)) { Stop-WithError "Inno Setup produced no $SetupPath." }
+    $Built = Join-Path $InnoOut "OrbixPOS-$Version-setup.exe"
+    if (-not (Test-Path $Built)) { Stop-WithError "Inno Setup produced no $Built." }
+    Move-Item -Force $Built $SetupPath
 } finally {
-    Remove-Item -Recurse -Force $Staging -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force $Staging, "$Staging-out" -ErrorAction SilentlyContinue
 }
 
 $Item = Get-Item $SetupPath
