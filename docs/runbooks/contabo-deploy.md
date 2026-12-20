@@ -10,6 +10,38 @@ is no Docker in the ERP path. Server toolkit: [`infra/contabo/`](../../infra/con
 | `kilimanjaro` (not set up yet) | https://erp-kilimanjaro.orbixsystems.app | 8081 / 9101 | `erp_kilimanjaro` |
 | `group` (not set up yet) | https://erp-group.orbixsystems.app | 8082 / 9102 | `erp_group` |
 
+## 0. Branches: what can be deployed from where
+
+```
+feat/<topic>  ──PR──►  develop  ──PR (owner merges)──►  main  ──"ERP release build"──►  erp-v1.13.0
+(work)                (integration,                    (release              (tag on the exact
+                       CI on every push)                branch)               commit that was built)
+                                                          │
+                                                          └─ only branch that can be built AND deployed
+```
+
+| Branch / tag | Role | Can it reach a server? |
+|---|---|---|
+| `feat/**`, `fix/**`, `chore/**`, `docs/**` | Day-to-day work, always branched off `develop` | **No.** CI runs; nothing deploys |
+| `develop` | Integration; PRs from work branches merge here | **No** |
+| `main` | Release branch. Only `develop` → `main` PRs, merged by the owner. Never committed to directly | **Yes**, and only from here |
+| `erp-v<version>` tags | Created by "ERP release build" on the commit it built | Identifies exactly what a release contains |
+| `pos-v<version>` tags | POS app releases (separate product) | Not used by these workflows |
+
+How "only main" is enforced, at three levels:
+1. **The workflows refuse other branches.** "ERP release build", "ERP deploy" and "ERP rollback" stop
+   at their first step unless they run on `main`.
+2. **GitHub Environments:** each of `uat`, `kilimanjaro` and `group` has *Deployment branches* set to
+   `main` (§7.3). A run from any other branch cannot read the deploy key.
+3. **Builds come from main:** "ERP deploy" only fetches builds made from `main`.
+
+Consequences:
+- **A fix reaches a client** as fix branch → `develop` → `main` → new version (e.g. `1.13.1`) → UAT → client.
+  There is no shortcut from a work branch to a server.
+- **Testing unmerged work** happens locally or on the QA stack, not on these instances.
+- **Workflow changes** (these `.github/workflows/erp-*.yml` files) take effect only once they are on
+  `main`. GitHub runs manual workflows from the default branch.
+
 ## 1. How a release flows
 
 1. Code reaches `main` the usual way: a PR into `develop`, then `develop` → `main`.

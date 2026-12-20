@@ -4,7 +4,7 @@
 #   bash install.sh                                # install or update scripts, units, templates
 #   bash install.sh --deploy-pubkey deploy.pub     # also (re)set the GitHub Actions deploy key
 # Idempotent. Does not touch instances, databases, settings or running services
-# (use orbix-setup-instance for an instance). See docs/ops/contabo-deploy.md.
+# (use orbix-setup-instance for an instance). See docs/runbooks/contabo-deploy.md.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }

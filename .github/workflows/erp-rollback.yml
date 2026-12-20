@@ -3,7 +3,7 @@ name: ERP rollback
 # Switches an instance back to the release it ran before its last deploy. The server refuses if
 # that deploy applied a migration (then only a restore of the pre-deploy backup is safe - done
 # on the server, deliberately not from here). Same environments/approvals as "ERP deploy".
-# Runbook: docs/ops/contabo-deploy.md
+# Runbook: docs/runbooks/contabo-deploy.md
 
 on:
   workflow_dispatch:
@@ -45,7 +45,7 @@ jobs:
             echo "::error::Rollbacks run from main only"; exit 1
           fi
           if [ -z "$KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$DEPLOY_HOST" ]; then
-            echo "::error::Environment '$INSTANCE' is not set up. See docs/ops/contabo-deploy.md"; exit 1
+            echo "::error::Environment '$INSTANCE' is not set up. See docs/runbooks/contabo-deploy.md"; exit 1
           fi
           install -d -m 700 ~/.ssh
           printf '%s\n' "$KEY" > ~/.ssh/deploy_key

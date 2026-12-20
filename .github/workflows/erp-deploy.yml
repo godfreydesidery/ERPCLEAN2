@@ -3,7 +3,7 @@ name: ERP deploy
 # Deploys a release built by "ERP release build" to one instance on the Contabo server:
 # upload -> orbix-deploy (backup, switch, restart, health check, automatic switch-back if no
 # migration ran). Manual only. kilimanjaro and group wait for the owner's approval
-# (GitHub Environments with required reviewers). Runbook: docs/ops/contabo-deploy.md
+# (GitHub Environments with required reviewers). Runbook: docs/runbooks/contabo-deploy.md
 #
 # Safety: the SSH key is an ENVIRONMENT secret, so an environment that was never set up (and so
 # has no approval rule) has no key and the job stops. The key can only run orbix-deploy-gate on
@@ -59,7 +59,7 @@ jobs:
             echo "::error::Deploys run from main only"; exit 1
           fi
           if [ -z "$KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$DEPLOY_HOST" ]; then
-            echo "::error::Environment '$INSTANCE' is not set up (DEPLOY_SSH_KEY / DEPLOY_KNOWN_HOSTS secrets, DEPLOY_HOST variable). See docs/ops/contabo-deploy.md"
+            echo "::error::Environment '$INSTANCE' is not set up (DEPLOY_SSH_KEY / DEPLOY_KNOWN_HOSTS secrets, DEPLOY_HOST variable). See docs/runbooks/contabo-deploy.md"
             exit 1
           fi
 

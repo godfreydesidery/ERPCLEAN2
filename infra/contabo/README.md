@@ -1,6 +1,6 @@
 # infra/contabo: OrbixERP server toolkit (jar + Angular, no Docker)
 
-This folder holds what runs on the Contabo server. The runbook is [docs/ops/contabo-deploy.md](../../docs/ops/contabo-deploy.md).
+This folder holds what runs on the Contabo server. The runbook is [docs/runbooks/contabo-deploy.md](../../docs/runbooks/contabo-deploy.md); how the server itself was built is [docs/runbooks/contabo-server-setup.md](../../docs/runbooks/contabo-server-setup.md).
 
 | Path | Installed to | What it is |
 |---|---|---|

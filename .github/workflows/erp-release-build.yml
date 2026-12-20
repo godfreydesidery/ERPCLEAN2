@@ -4,7 +4,7 @@ name: ERP release build
 # jar (without the web app inside) and the Angular production build, packaged as
 # orbixerp-<version>.tar.gz and kept as a workflow artifact for 90 days. Tags the commit
 # erp-v<version>. Deploying is a separate, manual step ("ERP deploy").
-# Runbook: docs/ops/contabo-deploy.md
+# Runbook: docs/runbooks/contabo-deploy.md
 #
 # The repository is public: the artifact and this log are visible to signed-in GitHub users.
 # They contain only what the public source already holds - never put secrets in a release.

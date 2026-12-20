@@ -3,7 +3,7 @@
 #   Back up one instance's database to /opt/orbix/<instance>/backups/.
 #   tag: nightly (default, kept 14 days) | predeploy (90 days) | prerestore (30) | manual (30)
 #   The path of the new backup is printed as the LAST line of stdout (orbix-deploy uses it).
-#   Off-server copies are not set up yet (owner: decide later) - see docs/ops/contabo-deploy.md.
+#   Off-server copies are not set up yet (owner: decide later) - see docs/runbooks/contabo-deploy.md.
 # shellcheck source=orbix-common.sh
 source /usr/local/lib/orbix/common.sh
 require_root

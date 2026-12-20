@@ -1,6 +1,6 @@
 # shellcheck shell=bash disable=SC2034  # SC2034: constants are used by the scripts that source this file
 # Shared helpers for the OrbixERP server toolkit. Installed to /usr/local/lib/orbix/common.sh and
-# sourced by every orbix-* command. See docs/ops/contabo-deploy.md.
+# sourced by every orbix-* command. See docs/runbooks/contabo-deploy.md.
 #
 # Output of these commands is shown in GitHub Actions logs, and the repository is PUBLIC: print
 # versions, timings and health only. Never print settings, passwords, application logs or data.
