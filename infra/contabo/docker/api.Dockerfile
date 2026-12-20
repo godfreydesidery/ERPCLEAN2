@@ -7,7 +7,12 @@
 # Settings come from the environment (Coolify: OrbixERP -> <instance> -> Environment Variables).
 # The container internals (ports 8081/9090, listen address, key paths) are fixed in the Coolify
 # compose file, not here, so one image serves every instance.
-FROM eclipse-temurin:21-jre-alpine
+#
+# Ubuntu-based (glibc) Java, not the -alpine (musl) variant. Measured 2026-12-20 on the Contabo
+# server, same 1.13.0 jar, same settings, same database copy: this image started in 137 s with 9%
+# of its CPU in the kernel; the Alpine image took 193 s with 31% in the kernel. Spring's
+# multi-threaded start-up is slower on musl. The image has wget and curl for the health checks.
+FROM eclipse-temurin:21-jre
 
 ENV TZ=Africa/Dar_es_Salaam \
     JAVA_OPTS="-XX:MaxRAMPercentage=70 -XX:+UseG1GC -Duser.timezone=Africa/Dar_es_Salaam"
