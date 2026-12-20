@@ -1,0 +1,8 @@
+# Catch-all: requests for any host name we don't serve (e.g. the bare IP) are dropped,
+# so unknown names never reach the Coolify panel or an ERP instance.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}
