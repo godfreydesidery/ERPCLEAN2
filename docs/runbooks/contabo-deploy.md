@@ -57,7 +57,9 @@ Consequences:
 
 ## 1. How a release flows
 
-1. Code reaches `main` the usual way: a PR into `develop`, then `develop` → `main`.
+1. Code reaches `main` the usual way: a PR into `develop`, then `develop` → `main`. Before
+   building, run the release build's checks on your own machine (see
+   [Before you start a release build](#before-you-start-a-release-build) below).
 2. **Actions → "ERP release build" → Run workflow** (branch `main`) → version `1.13.0`.
    - Runs the backend unit and architecture tests and the web tests, then builds the jar and Angular.
    - Builds and pushes the two images `orbixerp-api:1.13.0` and `orbixerp-web:1.13.0`, and tags the
@@ -71,6 +73,52 @@ Consequences:
 
 Nothing ever deploys by itself. A merge to `main` does not touch the server. The GitHub mobile app
 can run and approve these workflows too.
+
+### Before you start a release build
+
+The release build runs the same checks as below. Running them locally first means a red test shows
+up on your machine in minutes, not halfway through a release. Use a clean checkout of `main` at the
+commit you are about to build:
+
+```bash
+git fetch origin && git switch main && git pull --ff-only
+git status --short --untracked-files=no   # must print nothing (no changed tracked files)
+```
+
+| # | Where | Command | Same as the release build step |
+|---|---|---|---|
+| 1 | `backend/` | `mvn -B -ntp clean package` | "Backend - tests + jar" (unit + ArchUnit tests, then the jar) |
+| 2 | `web/` | `npm ci` | "Web - install …" |
+| 3 | `web/` | `npm test -- --watch=false` | "… unit tests …" |
+| 4 | `web/` | `npm run build` | "… production build" |
+
+All four must finish green. Then start "ERP release build" with the version. On GitHub these
+steps took about 3 minutes for 1.13.0 (backend 1½, web 1¼); a first local run is slower while Maven
+and npm fill their caches.
+
+Also worth running for a release with database or backend changes (the release build does **not**
+run these):
+- `mvn -B clean verify` in `backend/`: the integration tests against a real PostgreSQL. Needs
+  Docker. On Windows set `TESTCONTAINERS_RYUK_DISABLED=true` first.
+- Boot the new version against a restored copy of a client's database, or deploy to UAT after a
+  UAT refresh (section 5). A migration that passes on an empty test database can still fail on
+  real data.
+
+Windows notes:
+- Run the web commands from a shell whose path starts with a capital `D:\`. A lowercase `d:\`
+  current folder makes Vitest fail with "failed to find the runner".
+- To narrow web tests while fixing one, use `npm test -- --watch=false --include=<path>`. A bare
+  path runs zero tests.
+- Locally the web tests run the full accessibility (axe) scan. CI skips the scan and only renders
+  the screens, so a local run is the stricter of the two.
+
+If the release build still fails on a test:
+- **The test also fails locally:** fix it with a normal PR into `develop` and then `main`, and
+  build again. The same version number can be reused, because the `erp-v` tag is only created
+  after a build succeeds.
+- **The test passes locally and on a rerun:** it is a flaky test. You may use **Re-run failed jobs**
+  on the build to finish the release, but also log the test so it gets fixed. A flaky test is a
+  real bug in the test, and the next one may block a client fix.
 
 ### What a deploy does on the server (`orbix-deploy`)
 
