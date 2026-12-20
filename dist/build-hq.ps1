@@ -6,7 +6,7 @@
                                                            # and the window stays open at the end
       .\dist\build-hq.ps1                                  # asks which brand(s), then each server
       .\dist\build-hq.ps1 -Brand kilimanjaro               # asks the server (Enter keeps the default)
-      .\dist\build-hq.ps1 -Brand kilimanjaro -Server http://51.21.23.170
+      .\dist\build-hq.ps1 -Brand kilimanjaro -Server https://erp-kilimanjaro.orbixsystems.app
       .\dist\build-hq.ps1 -Brand kilimanjaro,shayo         # several brands, one server question each
       .\dist\build-hq.ps1 -Brand all                       # every brand under mobile_exec\brands\
       .\dist\build-hq.ps1 -Brand orbix -Server http://16.170.11.41 -Tag qa   # generic app for QA
