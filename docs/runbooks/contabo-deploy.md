@@ -142,6 +142,11 @@ If the release build still fails on a test:
 - The api container's log from the failed start is saved on the server (`/var/log/orbix/`, root
   only), never printed in GitHub.
 
+How long it takes: about 3 minutes. 1.13.1 on UAT (2026-12-21) was live in 165 s, and the app
+started in 117 s, so the updating page shows for about 2 minutes. A release whose migrations work on
+a large database takes longer. Before 1.13.1 the api image used Alpine Java and a deploy took about
+8½ minutes (app start 412 s); see [contabo-server-setup.md](contabo-server-setup.md) §14.
+
 Tested on UAT on 2026-12-20: a version that was never built is refused before anything changes; a
 deliberately broken version fails, and UAT goes back to the previous version on its own; a rollback
 after a good deploy works.
@@ -300,13 +305,3 @@ To be planned per client. The order is:
   Until then the nightly backup timer keeps 14 days on this server only. The pre-deploy backup is
   part of every deploy, separate from that plan.
 - **Uptime alerts** per site, and an alert when a nightly backup is missing.
-- **Slow starts:** a deploy took 5–8 minutes on this server, most of it the app starting. Measured
-  2026-12-20:
-  - Coolify's activity accounts for about 40 s of it: a quiet restart with no deploy still took
-    374 s, against 412 s during a deploy. The container has no CPU limit and is never throttled.
-  - The Alpine base image cost about a minute. On a copy of the UAT database it started in 193 s,
-    against 137 s for the Ubuntu-based image, which the api image now uses.
-  - Still unexplained: the real UAT container took 374 s where the same Alpine image took 193 s on
-    the copy, and used more CPU (783 s against 477 s). Time the next deploy with the Ubuntu image
-    first; if it is still well over 2½ minutes, compare its start-up log with a test start on a
-    copy.
