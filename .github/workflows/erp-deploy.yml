@@ -63,9 +63,17 @@ jobs:
             exit 1
           fi
 
-      # Not logged in on purpose: this is exactly what the server can see (the images are public).
-      - name: Images for ${{ inputs.version }} exist and are public
+      # Only a finished release can be deployed: "ERP release build" pushes the erp-v tag last,
+      # after both images. Then the images are checked without logging in - exactly what the
+      # server can see (the images are public).
+      - name: ${{ inputs.version }} is a finished release, images public
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/erp-v$VERSION" >/dev/null 2>&1; then
+            echo "::error::$VERSION is not a finished release (no erp-v$VERSION tag). Run 'ERP release build' for it first."
+            exit 1
+          fi
           OWNER=${GITHUB_REPOSITORY_OWNER,,}
           for img in orbixerp-api orbixerp-web; do
             if ! docker manifest inspect "ghcr.io/$OWNER/$img:$VERSION" >/dev/null 2>&1; then

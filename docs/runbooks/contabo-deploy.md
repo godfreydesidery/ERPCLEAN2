@@ -62,7 +62,8 @@ Consequences:
    - Runs the backend unit and architecture tests and the web tests, then builds the jar and Angular.
    - Builds and pushes the two images `orbixerp-api:1.13.0` and `orbixerp-web:1.13.0`, and tags the
      commit `erp-v1.13.0`.
-   - A version can be built only once. Fix forward with a new version.
+   - A finished version (its `erp-v` tag exists) cannot be built again. Fix forward with a new
+     version. A build that failed before the tag can be run again with the same version.
 3. **Actions → "ERP deploy"** → version `1.13.0`, instance `uat` → Run.
 4. Test on UAT. To rehearse on a client's current data first, see section 5.
 5. **Actions → "ERP deploy"** → `1.13.0`, `kilimanjaro`. The job waits for approval: open the run,
@@ -216,10 +217,16 @@ settings with `--settings-from /etc/orbix/uat.env` (that file is now only a reco
        `ssh-keyscan -t ed25519 5.183.32.37`, and check its fingerprint against
        `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server.
 2. **Secrets and variables → Actions → Variables:** add the repository variable `DEPLOY_HOST` = `5.183.32.37`.
-3. **After the first "ERP release build":** GitHub creates the packages `orbixerp-api` and
-   `orbixerp-web` as *private*. For each: your GitHub profile → **Packages** → the package →
-   **Package settings** → *Change visibility* → **Public**. "ERP deploy" checks this and says so if
-   it was missed.
+3. **Packages (after the first "ERP release build"):** the build creates the packages
+   `orbixerp-api` and `orbixerp-web` on ghcr.io. For each, open your GitHub profile → **Packages** →
+   the package → **Package settings** and check:
+   - **Visibility: Public** (*Change visibility* if not). "ERP deploy" checks this.
+   - **Manage Actions access:** the repository `ERPCLEAN2` is listed with **Write**. Without it,
+     "ERP release build" is refused when it pushes ("denied"). On 2026-12-20 the first 1.13.0 build
+     pushed `orbixerp-api` but was refused on `orbixerp-web` this way.
+   A build that fails before the `erp-v<version>` tag is pushed is not a release: fix the cause and
+   run "ERP release build" again with the same version. Only a version with its `erp-v` tag can
+   be deployed.
 
 ## 8. Adding a client instance (moving Kilimanjaro or Group here)
 
