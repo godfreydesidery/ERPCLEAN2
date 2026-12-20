@@ -83,6 +83,24 @@ case only a restore is safe (section 4).
 The **Server status** step at the end of every deploy shows one line per instance: release, service,
 health, schema, last backup and memory. On the server, run `orbix-status`.
 
+### From the Coolify panel (terminal only)
+
+Coolify deploys Docker containers only. It cannot see or deploy the ERP, which runs as a jar under
+systemd, so there is no deploy button for the ERP in Coolify. Its terminal, though, is a root shell on
+the server: in **panel.orbixsystems.app**, open **Terminal** in the left menu and choose the
+`localhost` server. (The terminal runs over `/terminal/ws` through nginx and has not yet been
+tested on this server; if it does not connect, use SSH as in section 4.) From there you can run:
+
+```bash
+orbix-status                    # one line per instance
+orbix-rollback uat              # same rules as the Actions rollback
+orbix-deploy uat 1.13.0         # only a version already on the server (/opt/orbix/releases/)
+```
+
+Use it for checks and emergencies, not for routine deploys. It cannot build or test a version, it
+skips the GitHub approval for client instances, and GitHub keeps no record of who ran it. Every run
+is still written to `/var/log/orbix/deploy.log` on the server.
+
 ## 4. Restore (server only, on purpose)
 
 ```bash
