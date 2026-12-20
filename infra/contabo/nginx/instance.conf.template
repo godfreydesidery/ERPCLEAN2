@@ -1,8 +1,9 @@
 # OrbixERP instance __INSTANCE__ - rendered by orbix-setup-instance from
 # infra/contabo/nginx/instance.conf.template. Re-render instead of editing by hand.
-#   /       -> Angular files of the current release
-#   /api/   -> the jar on 127.0.0.1:__API_PORT__
+#   /       -> web container (Angular files) on 127.0.0.1:__WEB_PORT__
+#   /api/   -> API container on 127.0.0.1:__API_PORT__
 #   /opt/orbix/__INSTANCE__/maintenance.flag present -> "updating" page (pages) / JSON 503 (API)
+#   A container that is down or restarting shows the same page / JSON 503.
 
 server {
     listen 80;
@@ -23,13 +24,14 @@ server {
     include /etc/letsencrypt/options-ssl-nginx.conf;
     ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
 
-    root /opt/orbix/__INSTANCE__/current/web;
-    index index.html;
-
     client_max_body_size 32m;          # the API accepts uploads up to 32 MB
+    server_tokens off;
 
-    gzip on;
-    gzip_types text/css application/javascript application/json image/svg+xml;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
 
     set $orbix_maintenance 0;
     if (-f /opt/orbix/__INSTANCE__/maintenance.flag) {
@@ -42,15 +44,10 @@ server {
             return 503;
         }
         proxy_pass http://127.0.0.1:__API_PORT__;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 300s;       # long reports / exports
     }
 
-    # API while the jar is restarting or being updated: the normal ApiResponse envelope.
+    # API while it is restarting or being updated: the normal ApiResponse envelope.
     location @api_unavailable {
         default_type application/json;
         add_header Retry-After 60 always;
@@ -58,32 +55,19 @@ server {
         return 503 '{"data":null,"errors":["The system is being updated. Please try again in a minute."],"meta":null}';
     }
 
-    # index.html is never cached, so a new release is picked up on the next page load
-    location = /index.html {
-        error_page 503 @maintenance_page;
-        if ($orbix_maintenance) {
-            return 503;
-        }
-        add_header Cache-Control "no-cache";
-    }
-
-    # Angular's hashed bundles can be cached for a long time
-    location ~* \.(?:js|css|woff2?|ttf|png|jpg|jpeg|gif|svg|ico|webp)$ {
-        expires 30d;
-        try_files $uri =404;
-    }
-
-    # Angular routes
+    # Pages and files: the web container sets the cache headers (index.html never cached,
+    # hashed bundles cached for 30 days).
     location / {
-        error_page 503 @maintenance_page;
+        error_page 502 503 504 @maintenance_page;
         if ($orbix_maintenance) {
             return 503;
         }
-        try_files $uri $uri/ /index.html;
+        proxy_pass http://127.0.0.1:__WEB_PORT__;
     }
 
     location @maintenance_page {
         root /opt/orbix/shared;
+        default_type text/html;
         add_header Retry-After 60 always;
         add_header Cache-Control "no-store" always;
         try_files /maintenance.html =503;

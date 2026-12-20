@@ -1,8 +1,9 @@
 #!/bin/bash
 # orbix-rollback <instance>
-#   Switch an instance back to the release it ran before its last deploy - ONLY if that deploy
-#   applied no migration (the database is exactly as the previous release left it).
+#   Move an instance back to the version it ran before its last deploy - ONLY if that deploy
+#   applied no migration (the database is exactly as the previous version left it).
 #   Otherwise refuses and points to orbix-restore with the pre-deploy backup.
+#   Do not use Coolify's own Rollback/Redeploy buttons for this: they skip these checks.
 # shellcheck source=orbix-common.sh
 source /usr/local/lib/orbix/common.sh
 require_root
@@ -16,9 +17,9 @@ PREV=$(state_get "$INSTANCE" PREVIOUS_RELEASE)
 PREV_RANK=$(state_get "$INSTANCE" PREVIOUS_SCHEMA_RANK)
 BACKUP=$(state_get "$INSTANCE" PREDEPLOY_BACKUP)
 
-[ -n "$PREV" ] || die "no previous release recorded for $INSTANCE - nothing to roll back to"
-release_ok "$PREV" || die "previous release $PREV is no longer on this server"
+[ -n "$PREV" ] || die "no previous version recorded for $INSTANCE - nothing to roll back to"
 [ "$CUR" != "$PREV" ] || die "$INSTANCE is already on $PREV"
+image_available "$PREV" || die "images for $PREV are no longer available"
 
 RANK_NOW=$(schema_rank "$INSTANCE")
 if [ "$RANK_NOW" != "$PREV_RANK" ]; then
@@ -29,19 +30,17 @@ if [ "$RANK_NOW" != "$PREV_RANK" ]; then
 fi
 
 START=$SECONDS
-info "$INSTANCE: $CUR -> $PREV (no schema change, switching back)"
+info "$INSTANCE: ${CUR:-<none>} -> $PREV (no schema change, switching back)"
 maintenance_on "$INSTANCE"
-switch_release "$INSTANCE" "$PREV"
-systemctl restart "orbix@$INSTANCE"
 
-if wait_healthy "$INSTANCE" 600 && go_live "$INSTANCE"; then
+if switch_to "$INSTANCE" "$PREV"; then
   state_write "$INSTANCE" \
     "CURRENT_RELEASE=$PREV" "CURRENT_SCHEMA_RANK=$RANK_NOW" \
     "PREVIOUS_RELEASE=$CUR" "PREVIOUS_SCHEMA_RANK=$RANK_NOW" \
     "PREDEPLOY_BACKUP=$BACKUP" "ROLLED_BACK_AT=$(date '+%Y-%m-%d %H:%M:%S %z')"
   log_event "rollback OK $INSTANCE $CUR -> $PREV"
   echo
-  echo "OK  $INSTANCE rolled back: $CUR -> $PREV | healthy in $((SECONDS - START)) s"
+  echo "OK  $INSTANCE rolled back: ${CUR:-<none>} -> $PREV | live in $((SECONDS - START)) s"
   exit 0
 fi
 

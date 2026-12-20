@@ -1,9 +1,9 @@
 #!/bin/bash
 # orbix-restore <instance> <backup.dump> --confirm <instance> [--release <version>]
-#   REPLACE an instance's database with a backup (pg_dump custom format), optionally switching
-#   the instance to <version> at the same time (use the release that matches the backup).
-#   Steps: safety backup of the current DB -> "updating" page -> stop -> drop + recreate DB ->
-#   restore -> start -> health -> page off.
+#   REPLACE an instance's database with a backup (pg_dump custom format), optionally moving the
+#   instance to <version> at the same time (use the version that matches the backup).
+#   Steps: safety backup of the current DB -> "updating" page -> stop containers -> drop +
+#   recreate DB -> restore -> start containers -> health -> page off.
 #   SERVER ONLY on purpose: not reachable through GitHub Actions. Destructive: --confirm must
 #   repeat the instance name.
 # shellcheck source=orbix-common.sh
@@ -28,14 +28,18 @@ require_instance "$INSTANCE"
 [ -f "$DUMP" ] || die "backup file not found: $DUMP"
 if [ -n "$RELEASE" ]; then
   valid_version "$RELEASE" || die "invalid release"
-  release_ok "$RELEASE" || die "release $RELEASE is not on this server"
+else
+  RELEASE=$(current_release "$INSTANCE")
+  [ -n "$RELEASE" ] || die "$INSTANCE has no running version - give --release <version>"
 fi
+image_available "$RELEASE" || die "images for $RELEASE are not available"
 DUMP=$(readlink -f "$DUMP")
 pg_restore --list "$DUMP" > /dev/null || die "$DUMP is not a readable pg_dump archive"
 lock_instance "$INSTANCE"
 
 DB=$(db_name "$INSTANCE")
 ROLE=$(db_role "$INSTANCE")
+API=$(api_container "$INSTANCE")
 START=$SECONDS
 
 if [ "$(db_table_count "$INSTANCE")" -gt 0 ]; then
@@ -45,8 +49,13 @@ if [ "$(db_table_count "$INSTANCE")" -gt 0 ]; then
 fi
 
 maintenance_on "$INSTANCE"
-info "stopping orbix@$INSTANCE"
-systemctl stop "orbix@$INSTANCE"
+info "stopping the $INSTANCE containers"
+service_stop "$INSTANCE"
+for _ in $(seq 1 60); do
+  [ "$(container_state "$API")" = running ] || break
+  sleep 2
+done
+[ "$(container_state "$API")" != running ] || die "the api container did not stop - nothing restored"
 
 info "recreating database $DB (owner $ROLE)"
 sudo -u postgres psql -X -v ON_ERROR_STOP=1 -q <<SQL
@@ -64,23 +73,16 @@ info "restoring (this can take a few minutes)"
 sudo -u postgres pg_restore --no-owner --no-acl --role="$ROLE" -d "$DB" -j 4 --exit-on-error "$STAGE/restore.dump"
 sudo -u postgres vacuumdb -q --analyze-only "$DB"
 
-if [ -n "$RELEASE" ]; then
-  info "switching to release $RELEASE"
-  switch_release "$INSTANCE" "$RELEASE"
-fi
-
-info "starting orbix@$INSTANCE (migrations run now if the backup is older than the release)"
-systemctl start "orbix@$INSTANCE"
-if wait_healthy "$INSTANCE" 900 && go_live "$INSTANCE"; then
-  CUR=$(current_release "$INSTANCE")
+info "starting $INSTANCE on $RELEASE (migrations run now if the backup is older than the release)"
+if switch_to "$INSTANCE" "$RELEASE"; then
   RANK=$(schema_rank "$INSTANCE")
   state_write "$INSTANCE" \
-    "CURRENT_RELEASE=$CUR" "CURRENT_SCHEMA_RANK=$RANK" \
+    "CURRENT_RELEASE=$RELEASE" "CURRENT_SCHEMA_RANK=$RANK" \
     "PREVIOUS_RELEASE=" "PREVIOUS_SCHEMA_RANK=" \
     "RESTORED_FROM=$DUMP" "RESTORED_AT=$(date '+%Y-%m-%d %H:%M:%S %z')"
-  log_event "restore OK $INSTANCE from $DUMP release $CUR"
+  log_event "restore OK $INSTANCE from $DUMP release $RELEASE"
   echo
-  echo "OK  $INSTANCE restored from $(basename "$DUMP") | release $CUR | schema $(schema_version "$INSTANCE") | $((SECONDS - START)) s"
+  echo "OK  $INSTANCE restored from $(basename "$DUMP") | version $RELEASE | schema $(schema_version "$INSTANCE") | $((SECONDS - START)) s"
   exit 0
 fi
 

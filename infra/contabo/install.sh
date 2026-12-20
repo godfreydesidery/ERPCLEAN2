@@ -3,8 +3,8 @@
 # infra/contabo/ on the server:
 #   bash install.sh                                # install or update scripts, units, templates
 #   bash install.sh --deploy-pubkey deploy.pub     # also (re)set the GitHub Actions deploy key
-# Idempotent. Does not touch instances, databases, settings or running services
-# (use orbix-setup-instance for an instance). See docs/runbooks/contabo-deploy.md.
+# Idempotent. Does not touch instances, databases, Coolify settings or running containers
+# (use orbix-setup-instance for an instance). Needs Docker + Coolify (the panel) installed. See docs/runbooks/contabo-deploy.md.
 set -euo pipefail
 cd "$(dirname "$0")"
 [ "$(id -u)" -eq 0 ] || { echo "run as root" >&2; exit 1; }
@@ -17,7 +17,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+for c in docker python3 curl psql nginx certbot; do
+  command -v "$c" >/dev/null || { echo "missing $c - see docs/runbooks/contabo-server-setup.md" >&2; exit 1; }
+done
+
 echo "== users"
+# orbix: owns the instance folders; the api containers run as its uid/gid (JWT keys are its files).
 id orbix  >/dev/null 2>&1 || useradd --system --home-dir /opt/orbix --shell /usr/sbin/nologin orbix
 if ! id deploy >/dev/null 2>&1; then
   # A real shell is required for the SSH forced command to run; the key is restricted to
@@ -27,26 +32,27 @@ if ! id deploy >/dev/null 2>&1; then
 fi
 
 echo "== folders"
-install -d -m 755 -o root   -g root   /opt/orbix /opt/orbix/releases /opt/orbix/shared
-install -d -m 700 -o deploy -g deploy /opt/orbix/incoming
+install -d -m 755 -o root   -g root   /opt/orbix /opt/orbix/shared
 install -d -m 750 -o root   -g orbix  /etc/orbix
 install -d -m 750 -o root   -g root   /var/log/orbix
 install -d -m 755 -o root   -g root   /usr/local/lib/orbix /usr/local/share/orbix
 
 echo "== scripts"
 install -m 644 -o root -g root bin/orbix-common.sh /usr/local/lib/orbix/common.sh
-for s in orbix-backup orbix-deploy orbix-deploy-gate orbix-release-install orbix-rollback \
-         orbix-restore orbix-refresh-uat orbix-status orbix-setup-instance; do
+for s in orbix-backup orbix-deploy orbix-deploy-gate orbix-rollback orbix-restore \
+         orbix-refresh-uat orbix-status orbix-setup-instance; do
   install -m 755 -o root -g root "bin/$s" "/usr/local/sbin/$s"
 done
-rm -f /usr/local/sbin/orbix-backup.sh   # replaced by orbix-backup
+# replaced by the container setup (images from the registry, no uploaded releases):
+rm -f /usr/local/sbin/orbix-backup.sh /usr/local/sbin/orbix-release-install
 
 echo "== systemd units"
-install -m 644 systemd/orbix@.service systemd/orbix-backup@.service systemd/orbix-backup@.timer /etc/systemd/system/
+install -m 644 systemd/orbix-backup@.service systemd/orbix-backup@.timer /etc/systemd/system/
 systemctl daemon-reload
 
-echo "== nginx template + 'updating' page"
+echo "== templates (nginx site, Coolify compose) + updating page"
 install -m 644 nginx/instance.conf.template /usr/local/share/orbix/instance.conf.template
+install -m 644 coolify/instance-compose.yml /usr/local/share/orbix/instance-compose.yml
 install -m 644 nginx/maintenance.html /opt/orbix/shared/maintenance.html
 
 echo "== sudoers (deploy user)"

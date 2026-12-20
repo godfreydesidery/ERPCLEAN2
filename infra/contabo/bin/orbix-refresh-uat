@@ -4,7 +4,7 @@
 #   goes to that client:
 #     orbix-refresh-uat kilimanjaro          fresh dump of erp_kilimanjaro (taken now, read-only)
 #     orbix-refresh-uat /path/to/file.dump   any pg_dump custom-format backup
-#   UAT keeps its own settings, JWT keys and release; only its database is replaced.
+#   UAT keeps its own settings, JWT keys and version; only its database is replaced.
 #   Real client data then sits in UAT: its logins are the client's logins.
 # shellcheck source=orbix-common.sh
 source /usr/local/lib/orbix/common.sh

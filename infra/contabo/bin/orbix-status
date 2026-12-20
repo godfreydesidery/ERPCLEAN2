@@ -1,28 +1,27 @@
 #!/bin/bash
-# orbix-status: one line per instance - release, service, health, schema, last backup, memory.
+# orbix-status: one line per instance - version, containers, health, schema, last backup, memory.
 # shellcheck source=orbix-common.sh
 source /usr/local/lib/orbix/common.sh
 require_root
 
-printf '%-12s %-14s %-10s %-8s %-7s %-18s %s\n' INSTANCE RELEASE SERVICE HEALTH SCHEMA LAST-BACKUP MEMORY
+printf '%-12s %-14s %-17s %-8s %-7s %-18s %s\n' INSTANCE VERSION CONTAINERS HEALTH SCHEMA LAST-BACKUP MEMORY
 shopt -s nullglob
-for env in "$ORBIX_ETC"/*.env; do
-  i=$(basename "$env" .env)
+for conf in "$ORBIX_ETC"/*.conf; do
+  i=$(basename "$conf" .conf)
   valid_instance_name "$i" || continue
+  [ -n "$(conf_value "$i" COOLIFY_SERVICE_UUID)" ] || continue
+  api=$(api_container "$i"); web=$(web_container "$i")
   rel=$(current_release "$i")
-  svc=$(systemctl is-active "orbix@$i" 2>/dev/null || true)
+  ctr="api:$(container_state "$api") web:$(container_state "$web")"
+  ctr=${ctr//running/up}
   health=down
-  port=$(env_value "$i" ERP_MANAGEMENT_PORT)
-  if [ -n "$port" ]; then
-    body=$(curl -fsS -m 3 "http://127.0.0.1:$port/actuator/health" 2>/dev/null || true)
-    [[ "$body" == *'"status":"UP"'* ]] && health=UP
-  fi
+  body=$(curl -fsS -m 3 "http://127.0.0.1:$(mgmt_port "$i")/actuator/health" 2>/dev/null || true)
+  [[ "$body" == *'"status":"UP"'* ]] && health=UP
   [ -f "$ORBIX_ROOT/$i/maintenance.flag" ] && health="$health*"
   schema=-
   db_reachable "$i" && schema=$(schema_version "$i")
   last=$(find "$ORBIX_ROOT/$i/backups" -name '*.dump' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -n1)
-  mem=$(systemctl show "orbix@$i" -p MemoryCurrent --value 2>/dev/null || true)
-  if [[ "$mem" =~ ^[0-9]+$ ]]; then mem="$(( mem / 1024 / 1024 )) MB"; else mem=-; fi
-  printf '%-12s %-14s %-10s %-8s %-7s %-18s %s\n' "$i" "${rel:--}" "${svc:-?}" "$health" "$schema" "${last:-none}" "$mem"
+  mem=$(docker stats --no-stream --format '{{.MemUsage}}' "$api" 2>/dev/null | cut -d/ -f1 | tr -d ' ' || true)
+  printf '%-12s %-14s %-17s %-8s %-7s %-18s %s\n' "$i" "${rel:--}" "$ctr" "$health" "$schema" "${last:-none}" "${mem:--}"
 done
 echo "(* = 'updating' page is on)"

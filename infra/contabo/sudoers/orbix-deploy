@@ -1,5 +1,5 @@
 # Installed to /etc/sudoers.d/orbix-deploy (mode 0440) by infra/contabo/install.sh.
-# The 'deploy' user (GitHub Actions, via orbix-deploy-gate) may run exactly these four commands as
+# The 'deploy' user (GitHub Actions, via orbix-deploy-gate) may run exactly these three commands as
 # root, without a password. Each command validates its own arguments.
 Defaults:deploy !requiretty
-deploy ALL=(root) NOPASSWD: /usr/local/sbin/orbix-release-install, /usr/local/sbin/orbix-deploy, /usr/local/sbin/orbix-rollback, /usr/local/sbin/orbix-status
+deploy ALL=(root) NOPASSWD: /usr/local/sbin/orbix-deploy, /usr/local/sbin/orbix-rollback, /usr/local/sbin/orbix-status

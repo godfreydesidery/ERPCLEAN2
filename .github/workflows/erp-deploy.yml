@@ -1,14 +1,15 @@
 name: ERP deploy
 
-# Deploys a release built by "ERP release build" to one instance on the Contabo server:
-# upload -> orbix-deploy (backup, switch, restart, health check, automatic switch-back if no
-# migration ran). Manual only. kilimanjaro and group wait for the owner's approval
-# (GitHub Environments with required reviewers). Runbook: docs/runbooks/contabo-deploy.md
+# Deploys a version built by "ERP release build" to one instance on the Contabo server. The
+# server pulls the version's images and runs orbix-deploy: backup, "updating" page, switch the
+# Coolify service to the new images, health + smoke check, automatic switch-back if no migration
+# ran. Manual only. kilimanjaro and group wait for the owner's approval (GitHub Environments
+# with required reviewers). Runbook: docs/runbooks/contabo-deploy.md
 #
 # Safety: the SSH key is an ENVIRONMENT secret, so an environment that was never set up (and so
 # has no approval rule) has no key and the job stops. The key can only run orbix-deploy-gate on
-# the server (upload / deploy / rollback / status). The log is public: the server prints
-# versions, timings and health only.
+# the server (deploy / rollback / status). The log is public: the server prints versions,
+# timings and health only.
 
 on:
   workflow_dispatch:
@@ -28,7 +29,6 @@ on:
 
 permissions:
   contents: read
-  actions: read   # find and download the release artifact
 
 concurrency:
   group: erp-deploy-${{ inputs.instance }}
@@ -63,19 +63,16 @@ jobs:
             exit 1
           fi
 
-      - name: Fetch release ${{ inputs.version }}
-        env:
-          GH_TOKEN: ${{ github.token }}
+      # Not logged in on purpose: this is exactly what the server can see (the images are public).
+      - name: Images for ${{ inputs.version }} exist and are public
         run: |
-          set -euo pipefail
-          RUN_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=orbixerp-$VERSION&per_page=50" \
-            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .workflow_run.id // empty')
-          if [ -z "$RUN_ID" ]; then
-            echo "::error::No build of $VERSION found. Run 'ERP release build' first (builds are kept 90 days)."; exit 1
-          fi
-          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n "orbixerp-$VERSION" -D release
-          cd release
-          sha256sum -c "orbixerp-$VERSION.tar.gz.sha256"
+          OWNER=${GITHUB_REPOSITORY_OWNER,,}
+          for img in orbixerp-api orbixerp-web; do
+            if ! docker manifest inspect "ghcr.io/$OWNER/$img:$VERSION" >/dev/null 2>&1; then
+              echo "::error::ghcr.io/$OWNER/$img:$VERSION not found. Run 'ERP release build' for $VERSION first; if it ran, make the $img package public (runbook section 7.3)."
+              exit 1
+            fi
+          done
 
       - name: Prepare SSH
         env:
@@ -87,12 +84,6 @@ jobs:
           chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
-
-      - name: Upload release to the server
-        run: |
-          SHA=$(cut -d' ' -f1 "release/orbixerp-$VERSION.tar.gz.sha256")
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "deploy@$DEPLOY_HOST" "upload $VERSION $SHA" < "release/orbixerp-$VERSION.tar.gz"
 
       - name: Deploy ${{ inputs.version }} to ${{ inputs.instance }}
         run: |

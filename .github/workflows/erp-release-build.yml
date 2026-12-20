@@ -1,13 +1,14 @@
 name: ERP release build
 
 # Builds an OrbixERP release from main: backend unit + architecture tests, web unit tests, the
-# jar (without the web app inside) and the Angular production build, packaged as
-# orbixerp-<version>.tar.gz and kept as a workflow artifact for 90 days. Tags the commit
-# erp-v<version>. Deploying is a separate, manual step ("ERP deploy").
+# jar (without the web app inside) and the Angular production build, then two Docker images:
+#   ghcr.io/<owner>/orbixerp-api:<version>   the jar on Java 21
+#   ghcr.io/<owner>/orbixerp-web:<version>   the Angular files on nginx
+# and tags the commit erp-v<version>. Deploying is a separate, manual step ("ERP deploy").
 # Runbook: docs/runbooks/contabo-deploy.md
 #
-# The repository is public: the artifact and this log are visible to signed-in GitHub users.
-# They contain only what the public source already holds - never put secrets in a release.
+# The repository and the images are public: they contain only what the public source already
+# holds - never put secrets in a release or an image. Settings live in Coolify on the server.
 
 on:
   workflow_dispatch:
@@ -19,6 +20,7 @@ on:
 
 permissions:
   contents: write   # push the erp-v<version> tag
+  packages: write   # push the images to ghcr.io
 
 concurrency:
   group: erp-release-build
@@ -26,7 +28,7 @@ concurrency:
 
 jobs:
   build:
-    name: Test, build and package ${{ inputs.version }}
+    name: Test, build and publish ${{ inputs.version }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -49,6 +51,12 @@ jobs:
         run: |
           if git rev-parse -q --verify "refs/tags/erp-v$VERSION" >/dev/null; then
             echo "::error::erp-v$VERSION already exists. Versions are immutable - pick a new one."; exit 1
+          fi
+          OWNER=${GITHUB_REPOSITORY_OWNER,,}
+          echo "IMAGE_API=ghcr.io/$OWNER/orbixerp-api" >> "$GITHUB_ENV"
+          echo "IMAGE_WEB=ghcr.io/$OWNER/orbixerp-web" >> "$GITHUB_ENV"
+          if docker manifest inspect "ghcr.io/$OWNER/orbixerp-api:$VERSION" >/dev/null 2>&1; then
+            echo "::error::Image orbixerp-api:$VERSION already exists. Versions are immutable - pick a new one."; exit 1
           fi
 
       - name: Set up JDK 21
@@ -78,7 +86,7 @@ jobs:
           npm test -- --watch=false
           npm run build
 
-      - name: Package orbixerp-${{ inputs.version }}.tar.gz
+      - name: Prepare the release folder
         run: |
           set -euo pipefail
           JAR=$(ls backend/target/erp-api-*.jar)
@@ -87,27 +95,35 @@ jobs:
           if [[ "$JAR_LISTING" == *'BOOT-INF/classes/static/index.html'* ]]; then
             echo "::error::the jar contains the web app - the web app must ship separately"; exit 1
           fi
-          mkdir -p "out/$VERSION/api" "out/$VERSION/web"
-          cp "$JAR" "out/$VERSION/api/orbixerp.jar"
-          cp -R web/dist/web/browser/. "out/$VERSION/web/"
-          test -f "out/$VERSION/web/index.html"
+          R="out/$VERSION"
+          mkdir -p "$R/api" "$R/web"
+          cp "$JAR" "$R/api/orbixerp.jar"
+          cp -R web/dist/web/browser/. "$R/web/"
+          test -f "$R/web/index.html"
+          cp infra/contabo/docker/web-nginx.conf "$R/"
           printf 'release=%s\ncommit=%s\nbranch=main\nbuilt=%s\nrun=%s/%s/actions/runs/%s\n' \
             "$VERSION" "$GITHUB_SHA" "$(date -u +%FT%TZ)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" \
-            > "out/$VERSION/RELEASE.txt"
-          tar -C out -czf "orbixerp-$VERSION.tar.gz" "$VERSION"
-          sha256sum "orbixerp-$VERSION.tar.gz" > "orbixerp-$VERSION.tar.gz.sha256"
-          cat "orbixerp-$VERSION.tar.gz.sha256"
+            > "$R/RELEASE.txt"
 
-      - name: Store the release
-        uses: actions/upload-artifact@v4
+      - name: Log in to ghcr.io
+        uses: docker/login-action@v3
         with:
-          name: orbixerp-${{ inputs.version }}
-          path: |
-            orbixerp-${{ inputs.version }}.tar.gz
-            orbixerp-${{ inputs.version }}.tar.gz.sha256
-          retention-days: 90
-          compression-level: 0
-          if-no-files-found: error
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build and push the images
+        run: |
+          set -euo pipefail
+          LABELS=(--label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+                  --label "org.opencontainers.image.version=$VERSION"
+                  --label "org.opencontainers.image.revision=$GITHUB_SHA")
+          docker build -f infra/contabo/docker/api.Dockerfile "${LABELS[@]}" \
+            --label "org.opencontainers.image.title=orbixerp-api" -t "$IMAGE_API:$VERSION" "out/$VERSION"
+          docker build -f infra/contabo/docker/web.Dockerfile "${LABELS[@]}" \
+            --label "org.opencontainers.image.title=orbixerp-web" -t "$IMAGE_WEB:$VERSION" "out/$VERSION"
+          docker push -q "$IMAGE_API:$VERSION"
+          docker push -q "$IMAGE_WEB:$VERSION"
 
       - name: Tag the release commit erp-v${{ inputs.version }}
         run: |
@@ -121,6 +137,6 @@ jobs:
           {
             echo "### OrbixERP $VERSION built"
             echo "- commit \`${GITHUB_SHA:0:8}\`, tag \`erp-v$VERSION\`"
-            echo "- sha256 \`$(cut -d' ' -f1 "orbixerp-$VERSION.tar.gz.sha256")\`"
+            echo "- images \`$IMAGE_API:$VERSION\`, \`$IMAGE_WEB:$VERSION\`"
             echo "- next: Actions -> **ERP deploy** -> version \`$VERSION\`, instance \`uat\`"
           } >> "$GITHUB_STEP_SUMMARY"

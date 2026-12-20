@@ -17,11 +17,11 @@ checked, repaired, or rebuilt from nothing. Releases and deploys are in a separa
 | Size | 6 vCPU, 11 GB RAM, 193 GB NVMe, x86_64 |
 | OS | Ubuntu 24.04 LTS, timezone `Africa/Dar_es_Salaam` (EAT) |
 | Web front | nginx 1.24 + certbot (Let's Encrypt), ports 80/443 |
-| Database | PostgreSQL 18 (PGDG), `127.0.0.1:5432` only, tuned (§7) |
-| Runtime | OpenJDK 21 (Ubuntu package) |
-| ERP | jar under systemd (`orbix@<instance>`), Angular served by nginx; see [contabo-deploy.md](contabo-deploy.md) |
-| Panel | Coolify v4 at `https://panel.orbixsystems.app`, kept as a panel only, behind nginx (its own proxy is off) |
-| Docker | Installed by Coolify; used only by Coolify, never by the ERP |
+| Database | PostgreSQL 18 (PGDG) on the host: localhost + Docker's host address 10.0.0.1 only, tuned (§7) |
+| ERP | Per instance, a Coolify service with two containers: **api** (jar, Java 21) and **web** (Angular on nginx). Images from `ghcr.io`; see [contabo-deploy.md](contabo-deploy.md) |
+| Panel | Coolify v4 at `https://panel.orbixsystems.app`, behind nginx (its own proxy is off). Manages the ERP containers; its API is server-local only |
+| Docker | Installed by Coolify. Runs Coolify and the ERP containers; never PostgreSQL |
+| Java on the host | OpenJDK 21 was installed for the first, hand-made UAT; no longer needed by the ERP (Java is inside the api image) |
 
 Addresses (Cloudflare, zone `orbixsystems.app`, all **DNS only / grey cloud**):
 
@@ -94,8 +94,8 @@ Cloudflare address means the record is proxied.
 
 ## 5. Coolify (panel) and the Docker port firewall
 
-Coolify is optional. It is kept only as a dashboard and cannot see or manage the ERP. On a rebuild,
-you may skip it; then skip §5 and drop the `panel` site in §6.
+Coolify is required: the ERP instances are Coolify services, and the deploy scripts drive Coolify
+through its API.
 
 1. Install it. This also installs Docker:
    ```bash
@@ -124,6 +124,20 @@ you may skip it; then skip §5 and drop the `panel` site in §6.
    ```
    This blocks TCP 8000/6001/6002/8080 on `eth0` (IPv4 + IPv6) and is reapplied after every boot and
    Docker restart. ufw stays **inactive**: the only process listening directly on the host is sshd.
+   (The ERP containers publish their ports on `127.0.0.1` only, so they need no rule here.)
+6. **Coolify API for the deploy scripts (server-local only).** Done on 2026-12-20; backups of the
+   rows changed are in `/root/coolify-api-before-<timestamp>.sql`.
+   1. Turn the API on: Settings → Advanced → **API Access** (it was done in the database:
+      `update instance_settings set is_api_enabled=true`).
+   2. Create a token with **read, write, deploy** only (no delete, no root, no read:sensitive):
+      Keys & Tokens → API tokens. Save it as `/etc/orbix/coolify-api.token` (root, 600) and copy it to
+      `secrets/.../coolify/coolify-api.token`.
+   3. Make a project **OrbixERP**; its id goes in `/etc/orbix/coolify-project.uuid`, and the
+      `localhost` server's id in `/etc/orbix/coolify-server.uuid` (root, 600). On this server:
+      project `d3eqaasperqoeafsq9hj0y3t`, server `5tx1hnleusyfsp5buz0bgbbs` (ids, not secrets).
+   4. The panel's nginx site refuses `/api/v1/` from the internet (`location ^~ /api/v1/ { return 403; }`,
+      already in `infra/contabo/host/nginx-panel.orbixsystems.app`). The scripts call
+      `http://127.0.0.1:8000/api/v1` directly.
 
 ## 6. nginx and certificates
 
@@ -169,52 +183,74 @@ you may skip it; then skip §5 and drop the `panel` site in §6.
    systemctl restart postgresql@18-main
    ```
    The memory budget assumes three ERP JVMs plus Coolify. Recheck it if instances are added.
-3. It listens on localhost only (the default). Do not open 5432.
+3. **Let the ERP containers in, and nobody else.** The tuning file above also sets
+   `listen_addresses = 'localhost,10.0.0.1'` (10.0.0.1 is Docker's host address, `docker0`; it is
+   private and not reachable from the internet). Then:
+   ```bash
+   cat infra/contabo/host/pg_hba-orbix.conf >> /etc/postgresql/18/main/pg_hba.conf
+   install -d /etc/systemd/system/postgresql@18-main.service.d
+   install -m 644 infra/contabo/host/postgresql-after-docker.conf \
+     /etc/systemd/system/postgresql@18-main.service.d/after-docker.conf
+   systemctl daemon-reload && systemctl restart postgresql@18-main
+   ```
+   The `pg_hba` line lets Docker networks (all inside `10.0.0.0/8`, per `/etc/docker/daemon.json`)
+   connect with a password, and only to the database named like the role (`sameuser`). The
+   drop-in starts PostgreSQL after Docker so `docker0` exists when it binds. Never open 5432 on `eth0`.
 
 **Why 18:** Kilimanjaro runs 15 and the Group instance already runs 18. Restoring 15 → 18 works
 (tested on 2026-12-20). An 18-format dump **cannot** be restored into 15. Flyway logs "PostgreSQL 18
 is newer than this version of Flyway"; this is a known, harmless warning.
 
-## 8. Java and the ERP toolkit
+## 8. The ERP toolkit
 
 ```bash
-apt-get install -y openjdk-21-jre-headless
 bash infra/contabo/install.sh --deploy-pubkey <github deploy key .pub>
 ```
 From here, follow [contabo-deploy.md](contabo-deploy.md): `orbix-setup-instance` per instance,
-restore the client's database, then deploy a release.
+restore the client's database, then deploy a version.
 
-**UAT history:** UAT was first set up by hand on 2026-12-20, with the same layout the toolkit
-creates. It runs a copy of a client database restored from a December backup (PostgreSQL 15 → 18,
-migrated forward on first start), with the bootstrap turned off. Its settings and JWT keys are in
-the secrets folder.
+**UAT history:**
+- 2026-12-20, first set up by hand as a jar under systemd (`orbix@uat`, Java on the host). It runs a
+  copy of a client database restored from a December backup (PostgreSQL 15 → 18, migrated forward on
+  first start), with the bootstrap turned off.
+- 2026-12-20, same day, moved to containers under Coolify with `orbix-setup-instance uat ...
+  --settings-from /etc/orbix/uat.env`, then `orbix-deploy uat main-ba08883d`. The images for
+  `main-ba08883d` were built on the server from the hand-made release (later versions come from
+  GitHub). `orbix@uat` is stopped and disabled; `/etc/orbix/uat.env` and `/opt/orbix/releases/`
+  are kept only as a record of that first setup.
+- Tested the same day: a never-built version is refused, a broken version goes back by itself, and
+  rollback works.
 
 ## 9. Verify the whole server
 
 From a PC outside the server:
 ```bash
-for p in 22 80 443 5432 6001 6002 8000 8080 8083 9103; do (exec 3<>/dev/tcp/<IP>/$p) 2>/dev/null && echo "$p OPEN" || echo "$p closed"; done
+for p in 22 80 443 5432 6001 6002 8000 8080 8083 9103 8183; do (exec 3<>/dev/tcp/<IP>/$p) 2>/dev/null && echo "$p OPEN" || echo "$p closed"; done
 # expected: only 22, 80, 443 open
-curl -s -o /dev/null -w "%{http_code}\n" https://panel.orbixsystems.app/login     # 200
-curl -s -o /dev/null -w "%{http_code}\n" https://erp-uat.orbixsystems.app/        # 200
+curl -s -o /dev/null -w "%{http_code}\n" https://panel.orbixsystems.app/login        # 200
+curl -s -o /dev/null -w "%{http_code}\n" https://panel.orbixsystems.app/api/v1/version  # 403 (API is server-local)
+curl -s -o /dev/null -w "%{http_code}\n" https://erp-uat.orbixsystems.app/           # 200
 curl -s -o /dev/null -w "%{http_code}\n" https://erp-uat.orbixsystems.app/api/v1/me  # 401
-curl -s -o /dev/null -w "%{http_code}\n" -m 5 http://<IP>/                          # 000 (dropped)
+curl -s -o /dev/null -w "%{http_code}\n" -m 5 http://<IP>/                           # 000 (dropped)
 ```
 On the server:
 ```bash
 orbix-status
-systemctl is-enabled certbot.timer orbix-docker-firewall orbix@uat orbix-backup@uat.timer
+systemctl is-enabled certbot.timer orbix-docker-firewall orbix-backup@uat.timer
 pg_lsclusters
+ss -ltn | grep 5432          # 127.0.0.1, 10.0.0.1 and ::1 only
 ```
 
 ## 10. Rebuilding after losing the server
 
 1. Follow §3–§8 on a new VPS. Then update the DNS records (§4) to the new IP, and update the
    `DEPLOY_HOST` variable and the `DEPLOY_KNOWN_HOSTS` secrets in GitHub.
-2. For each instance, run `orbix-setup-instance` with `--jwt-keys-from` the keys in the secrets folder.
-   This keeps logins valid. Then put back each instance's `.env` from the secrets folder, so the
-   database passwords match.
-3. Restore each database from its latest backup with `orbix-restore`, then deploy the release it was on.
+2. For each instance, run `orbix-setup-instance` with `--jwt-keys-from` the keys in the secrets
+   folder (this keeps logins valid) and `--settings-from` its settings file from the secrets folder
+   (so the settings and database password come back). Put the Coolify API token and ids back in
+   `/etc/orbix/` first (§5).
+3. Restore each database from its latest backup with `orbix-restore ... --release <version>`; the
+   images come from `ghcr.io`, so any built version can be used.
 4. **Gap:** backups currently live **only on this server**. Losing the server loses them. Until
    off-server copies are set up (owner decision pending), a rebuild can only restore from whatever
    copies were made elsewhere by hand.
@@ -225,36 +261,42 @@ pg_lsclusters
 | User | Home / shell | Purpose |
 |---|---|---|
 | `root` | — | Operator access with the `contabo-erp.pem` key (password login still on, see §3) |
-| `orbix` | `/opt/orbix`, `nologin` | Runs the ERP jars (`orbix@<instance>`) |
-| `deploy` | `/home/deploy`, bash with locked password | GitHub Actions; key forced to `orbix-deploy-gate`. Created by `install.sh`, **not yet** |
+| `orbix` (uid 999, gid 987) | `/opt/orbix`, `nologin` | Owns the instance folders and JWT keys; the api containers run as this uid/gid |
+| `deploy` | `/home/deploy`, bash with locked password | GitHub Actions; key forced to `orbix-deploy-gate`. Created by `install.sh` (deploy key not set yet) |
 | `postgres` | — | PostgreSQL; backups and restores run as this user |
 
 ### Folders and files
 | Path | Owner / mode | What |
 |---|---|---|
-| `/opt/orbix/releases/<version>/` | root, 755 | Immutable releases: `api/orbixerp.jar`, `web/`, `RELEASE.txt` (today: `main-ba08883d`, 92 MB) |
-| `/opt/orbix/<instance>/current` | link | The release the instance runs |
-| `/opt/orbix/<instance>/keys/` | orbix, 700 | JWT signing keys (`private.pem` 600, `public.pem` 644) |
+| `/opt/orbix/<instance>/keys/` | orbix, 700 | JWT signing keys (`private.pem` 600, `public.pem` 644), mounted read-only into the api container |
 | `/opt/orbix/<instance>/backups/` | root, 700 | `erp_<instance>_<tag>_<timestamp>.dump` |
 | `/opt/orbix/<instance>/deploy.state`, `maintenance.flag` | root | Last deploy record / "updating" page switch |
-| `/opt/orbix/incoming/` | deploy, 700 | Uploads waiting to be installed (created by `install.sh`) |
 | `/opt/orbix/shared/maintenance.html` | root | The "being updated" page |
-| `/etc/orbix/<instance>.env` | root:orbix, 640 | Instance settings, including the DB password (a secret) |
+| `/etc/orbix/<instance>.conf` | root, 644 | Instance facts for the scripts: Coolify service id, ports, host (no secrets) |
+| `/etc/orbix/coolify-api.token` | root, 600 | Coolify API token (a secret) |
+| `/etc/orbix/coolify-project.uuid`, `coolify-server.uuid` | root, 600 | Coolify ids used by `orbix-setup-instance` |
+| `/data/coolify/services/<uuid>/` | root (parent 700) | Coolify's files for an instance: `docker-compose.yml` (generated) and `.env` = its settings, including the DB password (a secret) |
+| `/usr/local/share/orbix/` | root | Templates: nginx site, Coolify compose file |
 | `/var/log/orbix/deploy.log` | root, 750 dir | Every deploy, rollback and restore; failed-deploy application logs next to it |
+| `/etc/orbix/uat.env`, `/opt/orbix/releases/main-ba08883d/` | root | **Record only**: UAT's first, hand-made jar setup (settings file and release). Not used any more |
 | `/etc/nginx/sites-available/` | root | `00-default`, `panel.orbixsystems.app`, `erp-uat.orbixsystems.app` |
 | `/etc/nginx/conf.d/websocket-upgrade.conf` | root | Shared WebSocket map |
-| `/etc/postgresql/18/main/conf.d/orbix-tuning.conf` | postgres | Tuning + timezone |
+| `/etc/postgresql/18/main/conf.d/orbix-tuning.conf` | postgres | Tuning, timezone, `listen_addresses` |
+| `/etc/postgresql/18/main/pg_hba.conf` | postgres | Stock file + the OrbixERP container line at the end |
+| `/etc/systemd/system/postgresql@18-main.service.d/after-docker.conf` | root | Start PostgreSQL after Docker |
 | `/etc/letsencrypt/live/<name>/` | root | Certificates: `panel` and `erp-uat`, both valid until 2027-03-20, renewed automatically |
 | `/data/coolify/` | root | Coolify (its `source/.env` is a secret) |
 | `/usr/local/sbin/orbix-docker-firewall.sh` | root | Docker port block (§5) |
 | `/root/coolify-server-proxy-backup-20261220-144031.json` | root | Coolify proxy setting before it was set to None |
-| `/root/orbix-setup/` | root | Files of the hand-made UAT setup on 2026-12-20 (superseded by `install.sh`) |
+| `/root/orbix-setup/` | root | Setup work files of 2026-12-20 (hand-made UAT, toolkit copy, `pre-docker/` copies of the old nginx site and settings, `capi` API helper) |
+| `/root/coolify-api-before-*.sql`, `/root/nginx-panel-backup-*`, `/root/pg_hba.conf.backup-*` | root | Copies taken before the Coolify API, panel site and pg_hba changes |
 
-### Services and timers
-| Unit | State | What |
+### Services, containers and timers
+| Unit / container | State | What |
 |---|---|---|
-| `orbix@uat` | enabled, running | UAT jar on `127.0.0.1:8083`, health `127.0.0.1:9103`, cap 1.8 GB / CPU weight 50 |
-| `orbix-backup@uat.timer` | enabled | Nightly backup at 02:00 EAT (keeps 14 days) |
+| Coolify service `uat` (project OrbixERP) | running | `api-<uuid>` (jar, limit 1.8 GB, user orbix) and `web-<uuid>` (nginx, 64 MB) |
+| `orbix@uat` (old systemd jar) | **disabled, stopped** | Replaced by the containers on 2026-12-20. The unit file is gone from the toolkit; the copy in `/etc/systemd/system/` can be deleted |
+| `orbix-backup@uat.timer` | enabled | Nightly backup at 02:00 EAT (keeps 14 days) until the owner's backup plan replaces it |
 | `postgresql@18-main` | enabled | PostgreSQL 18 |
 | `nginx` | enabled | Web front |
 | `certbot.timer` | enabled | Certificate renewal, twice a day |
@@ -267,10 +309,10 @@ pg_lsclusters
 |---|---|---|
 | 22 | all | sshd |
 | 80, 443 | all | nginx |
-| 5432 | 127.0.0.1 / ::1 | PostgreSQL 18 |
-| 8081 / 9101 | 127.0.0.1 | (reserved) kilimanjaro jar / health |
-| 8082 / 9102 | 127.0.0.1 | (reserved) group jar / health |
-| 8083 / 9103 | 127.0.0.1 | UAT jar / health |
+| 5432 | 127.0.0.1, ::1, 10.0.0.1 (docker0) | PostgreSQL 18 |
+| 8081 / 9101 / 8181 | 127.0.0.1 | (reserved) kilimanjaro api / health / web |
+| 8082 / 9102 / 8182 | 127.0.0.1 | (reserved) group api / health / web |
+| 8083 / 9103 / 8183 | 127.0.0.1 | UAT api / health / web containers |
 | 8000, 6001, 6002 | Docker, blocked on eth0 | Coolify dashboard / realtime / terminal (reached through nginx) |
 
 ### Databases
@@ -279,7 +321,8 @@ pg_lsclusters
 | `erp_uat` | `erp_uat` | UAT |
 | `postgres` | `postgres` | System |
 
-Each instance has its own role, which owns only its own database. `PUBLIC` has no access.
+Each instance has its own role, which owns only its own database. `PUBLIC` has no access. From
+the containers, a role can only open the database of the same name (`pg_hba` `sameuser`).
 
 ## 12. Everyday operations (on the server, as root)
 
@@ -287,10 +330,11 @@ Each instance has its own role, which owns only its own database. `PUBLIC` has n
 |---|---|
 | Connect | `ssh -i <secrets>/ssh/contabo-erp.pem root@5.183.32.37` |
 | Everything at a glance | `orbix-status` |
-| Application log (live) | `journalctl -u orbix@uat -f` |
-| Application log (since a time) | `journalctl -u orbix@uat --since "2026-12-20 17:00"` |
-| Restart an instance | `systemctl restart orbix@uat` |
-| Change an instance setting | Edit `/etc/orbix/uat.env`, then restart it and copy the file to the secrets folder |
+| Application log (live) | Coolify panel → OrbixERP → uat → **Logs**; or `docker logs -f api-<uuid>` (uuid in `/etc/orbix/uat.conf`) |
+| Application log (since a time) | `docker logs --since "2026-12-20T17:00:00" api-<uuid>` |
+| Restart an instance | Coolify panel → **Restart** (same version) |
+| Change an instance setting | Coolify panel → **Environment Variables** → edit → Restart. Then copy `/data/coolify/services/<uuid>/.env` to the secrets folder |
+| Change ports / memory limit | Re-run `orbix-setup-instance` with the new values (re-renders the compose file and nginx site), then Restart |
 | Back up now | `orbix-backup uat manual` |
 | List backups | `ls -lh /opt/orbix/uat/backups/` |
 | Restore | `orbix-restore uat <file> --confirm uat [--release <version>]` (see the deploy runbook) |
@@ -298,10 +342,11 @@ Each instance has its own role, which owns only its own database. `PUBLIC` has n
 | Database shell | `sudo -u postgres psql -d erp_uat` |
 | nginx test / reload | `nginx -t && systemctl reload nginx` |
 | Certificates | `certbot certificates`; test renewal with `certbot renew --dry-run` |
-| Disk space | `df -h /`; old releases: `ls /opt/orbix/releases` (delete only ones no instance's `current` points to) |
+| Disk space | `df -h /`; old images: `docker images \| grep orbixerp` (remove with `docker rmi` only versions no instance runs and you will not roll back to; they can be pulled again) |
 | Ubuntu updates | `apt-get update && apt-get -y upgrade`. If `/var/run/reboot-required` exists, reboot in a quiet window; everything restarts by itself |
 | Deploy history | `cat /var/log/orbix/deploy.log` |
-| Coolify containers | `docker ps`; restart with `docker restart coolify` |
+| All containers | `docker ps`; Coolify itself restarts with `docker restart coolify` (the ERP containers keep running) |
+| Call the Coolify API by hand | `/root/orbix-setup/capi GET /services` (never paste its output anywhere public) |
 
 ## 13. Secrets: names and locations only
 
@@ -314,7 +359,8 @@ Values are never written in the repository.
 | Contabo customer login | Owner's password manager |
 | Coolify admin login (owner's email + password) | Owner's password manager |
 | Coolify `APP_KEY`, DB and Redis passwords | Server `/data/coolify/source/.env`; copy in `secrets/.../coolify/coolify-source.env` |
-| UAT settings incl. `ERP_DB_PASSWORD` | Server `/etc/orbix/uat.env`; copy in `secrets/.../uat/uat.env` |
+| UAT settings incl. `ERP_DB_PASSWORD` | Coolify (panel → OrbixERP → uat → Environment Variables), written to `/data/coolify/services/<uuid>/.env`; copy in `secrets/.../uat/uat.env` |
+| Coolify API token (deploy scripts) | Server `/etc/orbix/coolify-api.token`; copy in `secrets/.../coolify/coolify-api.token` |
 | UAT JWT signing keys | Server `/opt/orbix/uat/keys/`; copy in `secrets/.../uat/jwt-keys/` |
 | UAT logins | A client copy is loaded: the client's own user accounts as of the backup date |
 | GitHub deploy key (to be created) | `secrets/.../github-deploy/`; private half also as the GitHub environment secret `DEPLOY_SSH_KEY` |
@@ -332,3 +378,9 @@ Values are never written in the repository.
 | SSH password login | Still on after setup (cloud-init file wins) | §3 open item |
 | Cloudflare orange cloud | Certbot gets a Cloudflare IP; HTTPS mismatches | Keep ERP/panel records DNS only |
 | `secrets/` not in `.gitignore` | Secrets folder could be committed | Local `.git/info/exclude`; check every clone |
+| Coolify API text fields | Descriptions with `:` or `;` are rejected ("may only contain letters…") | Plain words and `-` only |
+| Coolify GET on action endpoints | `deploy`, `stop`, `start` answer "This endpoint has changed to a POST request" | Use POST |
+| `${VAR}` in a compose `image:` | Coolify does not create that setting by itself | The deploy script creates `ORBIX_VERSION` when missing (a 404 warning on the first deploy is expected) |
+| Coolify keeps stopped containers | A start after a stop does not re-create them, so "created after" checks miss it | Scripts compare the later of created/started time |
+| A crashing container is rarely "running" | Waiting for `running` before checking health would hang | Wait for the new container to exist; health check stops after 3 restarts |
+| `curl -H @<(...)` inside an array | The pipe is closed before curl runs ("error encountered when reading a file") | Token header in a root-only temp file, deleted after the call |
