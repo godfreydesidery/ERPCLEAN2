@@ -1,0 +1,169 @@
+#!/bin/bash
+# orbix-setup-instance <instance> --api-port N --mgmt-port N --memory-max SIZE --xmx SIZE
+#                      [--cpu-weight N] [--host NAME] [--jwt-keys-from DIR] [--nginx-only]
+#
+# Prepares an instance; does NOT start it (the first orbix-deploy does). Safe to re-run: existing
+# keys, database, password and settings are kept.
+#   - folders /opt/orbix/<instance>/{keys,backups}
+#   - JWT keys: copied from --jwt-keys-from (a client moving here keeps its keys, so nobody is
+#     logged out) or newly generated
+#   - PostgreSQL role + database erp_<instance>, random password, /etc/orbix/<instance>.env
+#     (bootstrap OFF: the database is expected to be restored from the client's backup)
+#   - memory/CPU caps, nightly backup timer
+#   - Let's Encrypt certificate + nginx site for <host> (default erp-<instance>.orbixsystems.app)
+# --nginx-only re-renders just the certificate + nginx site (e.g. after a template change).
+#
+# Example (what UAT uses):
+#   orbix-setup-instance uat --api-port 8083 --mgmt-port 9103 --memory-max 1800M --xmx 1024m --cpu-weight 50
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+INSTANCE=${1:-}
+valid_instance_name "$INSTANCE" || die "usage: orbix-setup-instance <instance> --api-port N --mgmt-port N --memory-max SIZE --xmx SIZE [...]"
+shift
+API_PORT="" MGMT_PORT="" MEM_MAX="" XMX="" CPU_WEIGHT=100 HOST="" KEYS_FROM="" NGINX_ONLY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --api-port)      API_PORT=${2:-};   shift 2 ;;
+    --mgmt-port)     MGMT_PORT=${2:-};  shift 2 ;;
+    --memory-max)    MEM_MAX=${2:-};    shift 2 ;;
+    --xmx)           XMX=${2:-};        shift 2 ;;
+    --cpu-weight)    CPU_WEIGHT=${2:-}; shift 2 ;;
+    --host)          HOST=${2:-};       shift 2 ;;
+    --jwt-keys-from) KEYS_FROM=${2:-};  shift 2 ;;
+    --nginx-only)    NGINX_ONLY=1;      shift ;;
+    *) die "unknown option $1" ;;
+  esac
+done
+[[ "$API_PORT"  =~ ^[0-9]{4,5}$ ]] || die "--api-port is required"
+HOST=${HOST:-erp-$INSTANCE.$ORBIX_DOMAIN_SUFFIX}
+[[ "$HOST" =~ ^[a-z0-9.-]+$ ]] || die "invalid --host"
+
+setup_site() {
+  info "certificate for $HOST"
+  if [ ! -f "/etc/letsencrypt/live/$HOST/fullchain.pem" ]; then
+    certbot certonly --nginx -d "$HOST" --non-interactive --agree-tos --register-unsafely-without-email
+  fi
+  info "nginx site $HOST"
+  sed -e "s/__INSTANCE__/$INSTANCE/g" -e "s/__HOST__/$HOST/g" -e "s/__API_PORT__/$API_PORT/g" \
+    /usr/local/share/orbix/instance.conf.template > "/etc/nginx/sites-available/$HOST.new"
+  mv -f "/etc/nginx/sites-available/$HOST.new" "/etc/nginx/sites-available/$HOST"
+  ln -sfn "/etc/nginx/sites-available/$HOST" "/etc/nginx/sites-enabled/$HOST"
+  nginx -t -q || die "nginx config test failed - check /etc/nginx/sites-available/$HOST"
+  systemctl reload nginx
+}
+
+if [ "$NGINX_ONLY" = 1 ]; then
+  setup_site
+  info "done (nginx only)"
+  exit 0
+fi
+
+[[ "$MGMT_PORT" =~ ^[0-9]{4,5}$ ]] || die "--mgmt-port is required"
+[[ "$MEM_MAX"   =~ ^[0-9]+[MG]$ ]] || die "--memory-max is required, e.g. 2560M"
+[[ "$XMX"       =~ ^[0-9]+[mg]$ ]] || die "--xmx is required, e.g. 2048m"
+[[ "$CPU_WEIGHT" =~ ^[0-9]+$ ]]    || die "invalid --cpu-weight"
+
+DB=$(db_name "$INSTANCE")
+ROLE=$DB
+ENV_FILE=$ORBIX_ETC/$INSTANCE.env
+KEYS=$ORBIX_ROOT/$INSTANCE/keys
+
+info "folders"
+install -d -m 755 -o orbix -g orbix "$ORBIX_ROOT/$INSTANCE"
+install -d -m 700 -o orbix -g orbix "$KEYS"
+install -d -m 700 -o root  -g root  "$ORBIX_ROOT/$INSTANCE/backups"
+install -d -m 750 -o root  -g orbix "$ORBIX_ETC"
+
+info "JWT keys"
+if [ -n "$KEYS_FROM" ]; then
+  [ -f "$KEYS_FROM/private.pem" ] && [ -f "$KEYS_FROM/public.pem" ] || die "--jwt-keys-from needs private.pem and public.pem"
+  if [ -f "$KEYS/private.pem" ] && ! cmp -s "$KEYS_FROM/private.pem" "$KEYS/private.pem"; then
+    die "$INSTANCE already has different JWT keys - remove them by hand first if you really mean to replace them"
+  fi
+  install -m 600 -o orbix -g orbix "$KEYS_FROM/private.pem" "$KEYS/private.pem"
+  install -m 644 -o orbix -g orbix "$KEYS_FROM/public.pem"  "$KEYS/public.pem"
+  echo "copied from $KEYS_FROM"
+elif [ ! -f "$KEYS/private.pem" ]; then
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEYS/private.pem" 2>/dev/null
+  openssl pkey -pubout -in "$KEYS/private.pem" -out "$KEYS/public.pem"
+  chown orbix:orbix "$KEYS"/*.pem
+  chmod 600 "$KEYS/private.pem"
+  chmod 644 "$KEYS/public.pem"
+  echo "generated"
+else
+  echo "kept existing"
+fi
+
+info "database $DB + settings"
+if [ -f "$ENV_FILE" ]; then
+  echo "$ENV_FILE exists - kept (database password and settings unchanged)"
+else
+  if [ -n "$(sudo -u postgres psql -X -tAc "select 1 from pg_roles where rolname='$ROLE'")" ]; then
+    die "role $ROLE exists but $ENV_FILE does not - check by hand"
+  fi
+  DB_PASS=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32)
+  # password over stdin, never on a command line
+  sudo -u postgres psql -X -v ON_ERROR_STOP=1 -q <<SQL
+CREATE ROLE "$ROLE" LOGIN PASSWORD '$DB_PASS';
+CREATE DATABASE "$DB" OWNER "$ROLE" ENCODING 'UTF8' TEMPLATE template0;
+REVOKE ALL ON DATABASE "$DB" FROM PUBLIC;
+SQL
+  (
+    umask 027
+    cat > "$ENV_FILE" <<ENV
+# OrbixERP instance '$INSTANCE' (systemd EnvironmentFile for orbix@$INSTANCE).
+# Keep a copy of this file in the owner's local secrets folder.
+SPRING_PROFILES_ACTIVE=prod
+SERVER_ADDRESS=127.0.0.1
+MANAGEMENT_SERVER_ADDRESS=127.0.0.1
+ERP_API_PORT=$API_PORT
+ERP_MANAGEMENT_PORT=$MGMT_PORT
+ORBIX_PUBLIC_HOST=$HOST
+JAVA_OPTS=-Xms256m -Xmx$XMX -XX:+UseG1GC -Duser.timezone=Africa/Dar_es_Salaam
+
+ERP_DB_URL=jdbc:postgresql://127.0.0.1:5432/$DB
+ERP_DB_USER=$ROLE
+ERP_DB_PASSWORD=$DB_PASS
+SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=10
+
+ERP_JWT_SIGNING_MODE=file
+ERP_JWT_PRIVATE_KEY=$KEYS/private.pem
+ERP_JWT_PUBLIC_KEY=$KEYS/public.pem
+ERP_SWAGGER_ENABLED=false
+
+# Bootstrap is OFF: the database is restored from the client's backup.
+# For a brand-new EMPTY client only: set true and fill in the values below before the first
+# deploy, then set it back to false.
+ERP_BOOTSTRAP_ENABLED=false
+#ERP_BOOTSTRAP_ORG_NAME="Organisation name"
+#ERP_BOOTSTRAP_COMPANY_CODE=C1
+#ERP_BOOTSTRAP_COMPANY_NAME="Company name"
+#ERP_BOOTSTRAP_BRANCH_CODE=BR-01
+#ERP_BOOTSTRAP_BRANCH_NAME="Head Office"
+#ERP_BOOTSTRAP_ADMIN_PASSWORD=at-least-12-characters
+ERP_BOOTSTRAP_TIME_ZONE=Africa/Dar_es_Salaam
+ERP_BOOTSTRAP_CURRENCY_BASE=TZS
+ERP_BOOTSTRAP_CURRENCY_DEFAULT=TZS
+ENV
+  )
+  chown root:orbix "$ENV_FILE"
+  chmod 640 "$ENV_FILE"
+  echo "created role + database $DB and $ENV_FILE"
+fi
+
+info "memory / CPU caps"
+install -d "/etc/systemd/system/orbix@$INSTANCE.service.d"
+cat > "/etc/systemd/system/orbix@$INSTANCE.service.d/limits.conf" <<UNIT
+[Service]
+MemoryMax=$MEM_MAX
+CPUWeight=$CPU_WEIGHT
+UNIT
+systemctl daemon-reload
+systemctl enable -q --now "orbix-backup@$INSTANCE.timer"
+
+setup_site
+
+info "done. Next: copy $ENV_FILE and $KEYS/*.pem to the local secrets folder; restore the client's"
+info "database if any (orbix-restore); then deploy a release (GitHub Actions 'ERP deploy')."

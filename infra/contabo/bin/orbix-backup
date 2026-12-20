@@ -1,0 +1,44 @@
+#!/bin/bash
+# orbix-backup <instance> [tag]
+#   Back up one instance's database to /opt/orbix/<instance>/backups/.
+#   tag: nightly (default, kept 14 days) | predeploy (90 days) | prerestore (30) | manual (30)
+#   The path of the new backup is printed as the LAST line of stdout (orbix-deploy uses it).
+#   Off-server copies are not set up yet (owner: decide later) - see docs/ops/contabo-deploy.md.
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+INSTANCE=${1:-}
+TAG=${2:-nightly}
+require_instance "$INSTANCE"
+case "$TAG" in nightly|predeploy|prerestore|manual) ;; *) die "unknown backup tag '$TAG'" ;; esac
+
+DB=$(db_name "$INSTANCE")
+DIR=$ORBIX_ROOT/$INSTANCE/backups
+OUT="$DIR/${DB}_${TAG}_$(date +%Y%m%d-%H%M%S).dump"
+install -d -m 700 -o root -g root "$DIR"
+
+db_reachable "$INSTANCE" || die "database $DB is not reachable"
+
+# Dump as postgres (peer auth); write to .part first so a failed dump never looks like a backup.
+# shellcheck disable=SC2024  # intended: pg_dump runs as postgres, root writes the root-only file
+sudo -u postgres pg_dump -Fc -Z9 "$DB" > "$OUT.part"
+mv "$OUT.part" "$OUT"
+chmod 600 "$OUT"
+
+# The archive must be readable; if the database has tables, it must contain table data.
+# (Capture the listing first: `pg_restore | grep -q` under pipefail can fail on SIGPIPE.)
+LISTING=$(pg_restore --list "$OUT") || die "backup $OUT is unreadable"
+if [ "$(db_table_count "$INSTANCE")" -gt 0 ] && [[ "$LISTING" != *"TABLE DATA"* ]]; then
+  die "backup $OUT has no table data"
+fi
+
+case "$TAG" in
+  nightly)    keep=14 ;;
+  predeploy)  keep=90 ;;
+  *)          keep=30 ;;
+esac
+find "$DIR" -name "${DB}_${TAG}_*.dump" -mtime +"$keep" -delete
+
+echo "backup of $INSTANCE ($TAG): $(du -h "$OUT" | cut -f1)" >&2
+echo "$OUT"

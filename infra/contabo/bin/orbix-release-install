@@ -1,0 +1,66 @@
+#!/bin/bash
+# orbix-release-install <version> <sha256>
+#   Install an uploaded release archive (/opt/orbix/incoming/<version>.tar.gz, written by the
+#   'deploy' user through orbix-deploy-gate) into /opt/orbix/releases/<version>.
+#   - the archive is first copied somewhere only root can write, then checked against <sha256>
+#   - every entry must be a plain file or directory under '<version>/' (no links, no '..')
+#   - releases are immutable: the same version with different content is refused
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+VERSION=${1:-}
+SHA=${2:-}
+valid_version "$VERSION" || die "invalid version"
+[[ "$SHA" =~ ^[0-9a-f]{64}$ ]] || die "invalid sha256"
+
+SRC=$ORBIX_INCOMING/$VERSION.tar.gz
+[ -f "$SRC" ] || die "no uploaded archive for $VERSION"
+DEST=$ORBIX_RELEASES/$VERSION
+
+if [ -d "$DEST" ]; then
+  if [ "$(cat "$DEST/.sha256" 2>/dev/null || true)" = "$SHA" ]; then
+    rm -f "$SRC"
+    info "release $VERSION is already installed (same content)"
+    exit 0
+  fi
+  rm -f "$SRC"
+  die "release $VERSION already exists with different content - versions are immutable, build a new version"
+fi
+
+WORK=$(mktemp -d "$ORBIX_RELEASES/.install-$VERSION.XXXX")
+trap 'rm -rf "$WORK"' EXIT
+cp "$SRC" "$WORK/archive.tar.gz"
+rm -f "$SRC"
+
+[ "$(sha256sum "$WORK/archive.tar.gz" | cut -d' ' -f1)" = "$SHA" ] || die "checksum mismatch - upload corrupted or tampered"
+
+# Entry check: type (first char of the mode) must be '-' or 'd'; names under "<version>/" only.
+LISTING=$(tar -tvzf "$WORK/archive.tar.gz") || die "archive is unreadable"
+while IFS= read -r line; do
+  type=${line:0:1}
+  [ "$type" = "-" ] || [ "$type" = "d" ] || die "archive contains a link or special file"
+done <<< "$LISTING"
+NAMES=$(tar -tzf "$WORK/archive.tar.gz")
+while IFS= read -r name; do
+  case "$name" in
+    "$VERSION/"*) ;;
+    *) die "archive contains an entry outside '$VERSION/'" ;;
+  esac
+  case "/$name/" in
+    */../*) die "archive contains a '..' path" ;;
+  esac
+done <<< "$NAMES"
+
+tar -xzf "$WORK/archive.tar.gz" -C "$WORK" --no-same-owner --no-same-permissions
+release_dir=$WORK/$VERSION
+[ -f "$release_dir/api/orbixerp.jar" ] || die "archive has no api/orbixerp.jar"
+[ -f "$release_dir/web/index.html" ]   || die "archive has no web/index.html"
+
+echo "$SHA" > "$release_dir/.sha256"
+chown -R root:root "$release_dir"
+chmod -R u=rwX,go=rX "$release_dir"
+mv "$release_dir" "$DEST"
+
+log_event "release-install $VERSION sha256=$SHA"
+info "release $VERSION installed ($(du -sh "$DEST" | cut -f1))"

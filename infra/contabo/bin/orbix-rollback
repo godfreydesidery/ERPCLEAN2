@@ -1,0 +1,52 @@
+#!/bin/bash
+# orbix-rollback <instance>
+#   Switch an instance back to the release it ran before its last deploy - ONLY if that deploy
+#   applied no migration (the database is exactly as the previous release left it).
+#   Otherwise refuses and points to orbix-restore with the pre-deploy backup.
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+INSTANCE=${1:-}
+require_instance "$INSTANCE"
+lock_instance "$INSTANCE"
+
+CUR=$(current_release "$INSTANCE")
+PREV=$(state_get "$INSTANCE" PREVIOUS_RELEASE)
+PREV_RANK=$(state_get "$INSTANCE" PREVIOUS_SCHEMA_RANK)
+BACKUP=$(state_get "$INSTANCE" PREDEPLOY_BACKUP)
+
+[ -n "$PREV" ] || die "no previous release recorded for $INSTANCE - nothing to roll back to"
+release_ok "$PREV" || die "previous release $PREV is no longer on this server"
+[ "$CUR" != "$PREV" ] || die "$INSTANCE is already on $PREV"
+
+RANK_NOW=$(schema_rank "$INSTANCE")
+if [ "$RANK_NOW" != "$PREV_RANK" ]; then
+  echo "REFUSED  The database changed since $PREV was running (migrations ran during or after the deploy)."
+  echo "         Running $PREV on it is not safe. To go back, restore the pre-deploy backup on the server:"
+  echo "           orbix-restore $INSTANCE ${BACKUP:-<backup file>} --release $PREV --confirm $INSTANCE"
+  exit 1
+fi
+
+START=$SECONDS
+info "$INSTANCE: $CUR -> $PREV (no schema change, switching back)"
+maintenance_on "$INSTANCE"
+switch_release "$INSTANCE" "$PREV"
+systemctl restart "orbix@$INSTANCE"
+
+if wait_healthy "$INSTANCE" 600 && go_live "$INSTANCE"; then
+  state_write "$INSTANCE" \
+    "CURRENT_RELEASE=$PREV" "CURRENT_SCHEMA_RANK=$RANK_NOW" \
+    "PREVIOUS_RELEASE=$CUR" "PREVIOUS_SCHEMA_RANK=$RANK_NOW" \
+    "PREDEPLOY_BACKUP=$BACKUP" "ROLLED_BACK_AT=$(date '+%Y-%m-%d %H:%M:%S %z')"
+  log_event "rollback OK $INSTANCE $CUR -> $PREV"
+  echo
+  echo "OK  $INSTANCE rolled back: $CUR -> $PREV | healthy in $((SECONDS - START)) s"
+  exit 0
+fi
+
+APPLOG=$(save_app_log "$INSTANCE" "rollback-$PREV")
+log_event "rollback FAILED $INSTANCE $CUR -> $PREV"
+echo "FAILED  $INSTANCE is not healthy on $PREV. Log saved on the server (root only): $APPLOG"
+echo "        The 'updating' page stays on."
+exit 1

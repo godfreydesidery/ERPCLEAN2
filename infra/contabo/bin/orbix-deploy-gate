@@ -1,0 +1,56 @@
+#!/bin/bash
+# orbix-deploy-gate - the ONLY program the 'deploy' user's SSH key can run (forced command in
+# /home/deploy/.ssh/authorized_keys, with 'restrict': no shell, no tty, no forwarding).
+# GitHub Actions holds that key. Allowed requests (SSH_ORIGINAL_COMMAND):
+#   upload <version> <sha256>     release archive on stdin -> orbix-release-install
+#   deploy <instance> <version>   -> orbix-deploy
+#   rollback <instance>           -> orbix-rollback
+#   status                        -> orbix-status
+# Everything else is refused. Restore is deliberately NOT here (server only).
+set -euo pipefail
+
+MAX_UPLOAD=$((1024 * 1024 * 1024))   # 1 GiB
+INCOMING=/opt/orbix/incoming
+
+refuse() { echo "orbix-deploy-gate: $*" >&2; exit 2; }
+valid_version()  { [[ "${1:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || "${1:-}" =~ ^main-[0-9a-f]{8}$ ]]; }
+valid_instance() { [[ "${1:-}" =~ ^[a-z][a-z0-9-]{1,30}$ ]]; }
+
+read -r -a ARGS <<< "${SSH_ORIGINAL_COMMAND:-}"
+CMD=${ARGS[0]:-}
+
+case "$CMD" in
+  upload)
+    [ "${#ARGS[@]}" -eq 3 ] || refuse "usage: upload <version> <sha256>"
+    valid_version "${ARGS[1]}" || refuse "invalid version"
+    [[ "${ARGS[2]}" =~ ^[0-9a-f]{64}$ ]] || refuse "invalid sha256"
+    umask 077
+    part="$INCOMING/${ARGS[1]}.tar.gz.part"
+    head -c $((MAX_UPLOAD + 1)) > "$part"
+    size=$(stat -c %s "$part")
+    if [ "$size" -gt "$MAX_UPLOAD" ] || [ "$size" -eq 0 ]; then
+      rm -f "$part"
+      refuse "upload is empty or larger than 1 GiB"
+    fi
+    mv -f "$part" "$INCOMING/${ARGS[1]}.tar.gz"
+    exec sudo -n /usr/local/sbin/orbix-release-install "${ARGS[1]}" "${ARGS[2]}"
+    ;;
+  deploy)
+    [ "${#ARGS[@]}" -eq 3 ] || refuse "usage: deploy <instance> <version>"
+    valid_instance "${ARGS[1]}" || refuse "invalid instance"
+    valid_version "${ARGS[2]}" || refuse "invalid version"
+    exec sudo -n /usr/local/sbin/orbix-deploy "${ARGS[1]}" "${ARGS[2]}"
+    ;;
+  rollback)
+    [ "${#ARGS[@]}" -eq 2 ] || refuse "usage: rollback <instance>"
+    valid_instance "${ARGS[1]}" || refuse "invalid instance"
+    exec sudo -n /usr/local/sbin/orbix-rollback "${ARGS[1]}"
+    ;;
+  status)
+    [ "${#ARGS[@]}" -eq 1 ] || refuse "usage: status"
+    exec sudo -n /usr/local/sbin/orbix-status
+    ;;
+  *)
+    refuse "command not allowed"
+    ;;
+esac

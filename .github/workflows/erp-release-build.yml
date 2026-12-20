@@ -1,0 +1,126 @@
+name: ERP release build
+
+# Builds an OrbixERP release from main: backend unit + architecture tests, web unit tests, the
+# jar (without the web app inside) and the Angular production build, packaged as
+# orbixerp-<version>.tar.gz and kept as a workflow artifact for 90 days. Tags the commit
+# erp-v<version>. Deploying is a separate, manual step ("ERP deploy").
+# Runbook: docs/ops/contabo-deploy.md
+#
+# The repository is public: the artifact and this log are visible to signed-in GitHub users.
+# They contain only what the public source already holds - never put secrets in a release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version, e.g. 1.13.0 (must be new)'
+        required: true
+        type: string
+
+permissions:
+  contents: write   # push the erp-v<version> tag
+
+concurrency:
+  group: erp-release-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Test, build and package ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Check the request
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must look like 1.13.0"; exit 1
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are built from main only - run this workflow on main"; exit 1
+          fi
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # tags, to refuse a version that already exists
+
+      - name: Version must be new
+        run: |
+          if git rev-parse -q --verify "refs/tags/erp-v$VERSION" >/dev/null; then
+            echo "::error::erp-v$VERSION already exists. Versions are immutable - pick a new one."; exit 1
+          fi
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      # `package` runs surefire first: unit tests + ArchUnit boundary/authorization gates.
+      # (The Testcontainers integration suite runs in Backend CI on every push to main.)
+      - name: Backend - tests + jar
+        working-directory: backend
+        run: mvn -B -ntp clean package
+
+      - name: Web - install, unit tests, production build
+        working-directory: web
+        run: |
+          npm ci
+          npm test -- --watch=false
+          npm run build
+
+      - name: Package orbixerp-${{ inputs.version }}.tar.gz
+        run: |
+          set -euo pipefail
+          JAR=$(ls backend/target/erp-api-*.jar)
+          [ "$(echo "$JAR" | wc -l)" -eq 1 ] || { echo "::error::expected exactly one jar"; exit 1; }
+          JAR_LISTING=$(unzip -l "$JAR")   # captured: `unzip | grep -q` can fail on SIGPIPE under pipefail
+          if [[ "$JAR_LISTING" == *'BOOT-INF/classes/static/index.html'* ]]; then
+            echo "::error::the jar contains the web app - the web app must ship separately"; exit 1
+          fi
+          mkdir -p "out/$VERSION/api" "out/$VERSION/web"
+          cp "$JAR" "out/$VERSION/api/orbixerp.jar"
+          cp -R web/dist/web/browser/. "out/$VERSION/web/"
+          test -f "out/$VERSION/web/index.html"
+          printf 'release=%s\ncommit=%s\nbranch=main\nbuilt=%s\nrun=%s/%s/actions/runs/%s\n' \
+            "$VERSION" "$GITHUB_SHA" "$(date -u +%FT%TZ)" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" \
+            > "out/$VERSION/RELEASE.txt"
+          tar -C out -czf "orbixerp-$VERSION.tar.gz" "$VERSION"
+          sha256sum "orbixerp-$VERSION.tar.gz" > "orbixerp-$VERSION.tar.gz.sha256"
+          cat "orbixerp-$VERSION.tar.gz.sha256"
+
+      - name: Store the release
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbixerp-${{ inputs.version }}
+          path: |
+            orbixerp-${{ inputs.version }}.tar.gz
+            orbixerp-${{ inputs.version }}.tar.gz.sha256
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Tag the release commit erp-v${{ inputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "erp-v$VERSION" -m "OrbixERP $VERSION" "$GITHUB_SHA"
+          git push origin "erp-v$VERSION"
+
+      - name: Summary
+        run: |
+          {
+            echo "### OrbixERP $VERSION built"
+            echo "- commit \`${GITHUB_SHA:0:8}\`, tag \`erp-v$VERSION\`"
+            echo "- sha256 \`$(cut -d' ' -f1 "orbixerp-$VERSION.tar.gz.sha256")\`"
+            echo "- next: Actions -> **ERP deploy** -> version \`$VERSION\`, instance \`uat\`"
+          } >> "$GITHUB_STEP_SUMMARY"

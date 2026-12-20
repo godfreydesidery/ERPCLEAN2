@@ -1,0 +1,94 @@
+#!/bin/bash
+# orbix-deploy <instance> <version>
+#   Switch an instance to an installed release:
+#     checks -> pre-deploy backup -> "updating" page on -> switch -> restart -> health + smoke
+#     -> "updating" page off.
+#   On failure:
+#     - no migration ran  -> switches back to the previous release automatically
+#     - a migration ran   -> stops; restoring the pre-deploy backup is the owner's decision
+#   Output is public (GitHub Actions log): versions, timings, health only.
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+INSTANCE=${1:-}
+VERSION=${2:-}
+require_instance "$INSTANCE"
+valid_version "$VERSION" || die "invalid version"
+release_ok "$VERSION" || die "release $VERSION is not installed on this server (upload it first)"
+lock_instance "$INSTANCE"
+
+PREV=$(current_release "$INSTANCE")
+if [ "$PREV" = "$VERSION" ] && systemctl is-active -q "orbix@$INSTANCE"; then
+  info "$INSTANCE is already running $VERSION - nothing to do"
+  exit 0
+fi
+
+# --- checks -------------------------------------------------------------------------------------
+avail_kb=$(df --output=avail -k "$ORBIX_ROOT" | tail -n1 | tr -d ' ')
+(( avail_kb > 2 * 1024 * 1024 )) || die "less than 2 GB free disk space - deploy aborted, nothing changed"
+db_reachable "$INSTANCE" || die "database for $INSTANCE is not reachable - deploy aborted, nothing changed"
+
+RANK_BEFORE=$(schema_rank "$INSTANCE")
+SCHEMA_BEFORE=$(schema_version "$INSTANCE")
+info "$INSTANCE: ${PREV:-<none>} -> $VERSION (schema now $SCHEMA_BEFORE)"
+
+# --- backup -------------------------------------------------------------------------------------
+info "backing up the database"
+BACKUP=$(/usr/local/sbin/orbix-backup "$INSTANCE" predeploy | tail -n1) \
+  || die "backup failed - deploy aborted, nothing changed"
+
+# --- switch + restart ---------------------------------------------------------------------------
+START=$SECONDS
+maintenance_on "$INSTANCE"
+switch_release "$INSTANCE" "$VERSION"
+systemctl enable -q "orbix@$INSTANCE"
+info "restarting (migrations, if any, run now)"
+systemctl restart "orbix@$INSTANCE"
+
+if wait_healthy "$INSTANCE" 900 && go_live "$INSTANCE"; then
+  RANK_AFTER=$(schema_rank "$INSTANCE")
+  SCHEMA_AFTER=$(schema_version "$INSTANCE")
+  state_write "$INSTANCE" \
+    "CURRENT_RELEASE=$VERSION" "CURRENT_SCHEMA_RANK=$RANK_AFTER" \
+    "PREVIOUS_RELEASE=$PREV" "PREVIOUS_SCHEMA_RANK=$RANK_BEFORE" \
+    "PREDEPLOY_BACKUP=$BACKUP" "DEPLOYED_AT=$(date '+%Y-%m-%d %H:%M:%S %z')"
+  log_event "deploy OK $INSTANCE ${PREV:-none} -> $VERSION schema $SCHEMA_BEFORE -> $SCHEMA_AFTER $((SECONDS - START))s"
+  echo
+  echo "OK  $INSTANCE: ${PREV:-<none>} -> $VERSION | schema $SCHEMA_BEFORE -> $SCHEMA_AFTER | healthy in $((SECONDS - START)) s"
+  exit 0
+fi
+
+# --- failure ------------------------------------------------------------------------------------
+APPLOG=$(save_app_log "$INSTANCE" "failed-$VERSION")
+RANK_AFTER=$(schema_rank "$INSTANCE")
+echo
+echo "FAILED  $INSTANCE did not become healthy on $VERSION."
+echo "        Application log saved on the server (root only): $APPLOG"
+
+if [ "$RANK_AFTER" = "$RANK_BEFORE" ] && [ -n "$PREV" ] && release_ok "$PREV"; then
+  echo "        No migration ran - switching back to $PREV."
+  switch_release "$INSTANCE" "$PREV"
+  systemctl restart "orbix@$INSTANCE"
+  if wait_healthy "$INSTANCE" 600 && go_live "$INSTANCE"; then
+    log_event "deploy FAILED $INSTANCE $VERSION - rolled back to $PREV"
+    echo "        Back on $PREV and healthy. Nothing else changed."
+  else
+    log_event "deploy FAILED $INSTANCE $VERSION - rollback to $PREV ALSO unhealthy"
+    echo "        WARNING: $PREV is not healthy either. Check the server: orbix-status, journalctl -u orbix@$INSTANCE"
+  fi
+  exit 1
+fi
+
+if [ "$RANK_AFTER" = "$RANK_BEFORE" ]; then
+  log_event "deploy FAILED $INSTANCE $VERSION - no previous release to return to"
+  echo "        No migration ran, but there is no previous release to switch back to."
+  echo "        The 'updating' page stays on. Check the server: orbix-status, journalctl -u orbix@$INSTANCE"
+  exit 1
+fi
+
+log_event "deploy FAILED $INSTANCE ${PREV:-none} -> $VERSION after migrations; backup $BACKUP"
+echo "        Migrations ran ($SCHEMA_BEFORE -> $(schema_version "$INSTANCE")), so switching back alone is not safe."
+echo "        The 'updating' page stays on. To return to the state before this deploy, on the server run:"
+echo "          orbix-restore $INSTANCE $BACKUP --release ${PREV:-<previous>} --confirm $INSTANCE"
+exit 1

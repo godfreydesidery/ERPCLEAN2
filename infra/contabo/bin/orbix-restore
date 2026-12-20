@@ -1,0 +1,91 @@
+#!/bin/bash
+# orbix-restore <instance> <backup.dump> --confirm <instance> [--release <version>]
+#   REPLACE an instance's database with a backup (pg_dump custom format), optionally switching
+#   the instance to <version> at the same time (use the release that matches the backup).
+#   Steps: safety backup of the current DB -> "updating" page -> stop -> drop + recreate DB ->
+#   restore -> start -> health -> page off.
+#   SERVER ONLY on purpose: not reachable through GitHub Actions. Destructive: --confirm must
+#   repeat the instance name.
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+INSTANCE=${1:-}
+DUMP=${2:-}
+shift 2 || die "usage: orbix-restore <instance> <backup.dump> --confirm <instance> [--release <version>]"
+CONFIRM=""
+RELEASE=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --confirm) CONFIRM=${2:-}; shift 2 ;;
+    --release) RELEASE=${2:-}; shift 2 ;;
+    *) die "unknown option $1" ;;
+  esac
+done
+
+require_instance "$INSTANCE"
+[ "$CONFIRM" = "$INSTANCE" ] || die "add --confirm $INSTANCE to confirm replacing its database"
+[ -f "$DUMP" ] || die "backup file not found: $DUMP"
+if [ -n "$RELEASE" ]; then
+  valid_version "$RELEASE" || die "invalid release"
+  release_ok "$RELEASE" || die "release $RELEASE is not on this server"
+fi
+DUMP=$(readlink -f "$DUMP")
+pg_restore --list "$DUMP" > /dev/null || die "$DUMP is not a readable pg_dump archive"
+lock_instance "$INSTANCE"
+
+DB=$(db_name "$INSTANCE")
+ROLE=$(db_role "$INSTANCE")
+START=$SECONDS
+
+if [ "$(db_table_count "$INSTANCE")" -gt 0 ]; then
+  info "safety backup of the current database"
+  SAFETY=$(/usr/local/sbin/orbix-backup "$INSTANCE" prerestore | tail -n1) || die "safety backup failed - nothing changed"
+  info "current database saved to $SAFETY"
+fi
+
+maintenance_on "$INSTANCE"
+info "stopping orbix@$INSTANCE"
+systemctl stop "orbix@$INSTANCE"
+
+info "recreating database $DB (owner $ROLE)"
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -q <<SQL
+DROP DATABASE IF EXISTS "$DB" WITH (FORCE);
+CREATE DATABASE "$DB" OWNER "$ROLE" ENCODING 'UTF8' TEMPLATE template0;
+REVOKE ALL ON DATABASE "$DB" FROM PUBLIC;
+SQL
+
+# postgres cannot read under /root or /opt/orbix/*/backups (root-only): copy to its own area.
+STAGE=$(sudo -u postgres mktemp -d /var/lib/postgresql/orbix-restore.XXXX)
+trap 'rm -rf "$STAGE"' EXIT
+install -o postgres -g postgres -m 600 "$DUMP" "$STAGE/restore.dump"
+
+info "restoring (this can take a few minutes)"
+sudo -u postgres pg_restore --no-owner --no-acl --role="$ROLE" -d "$DB" -j 4 --exit-on-error "$STAGE/restore.dump"
+sudo -u postgres vacuumdb -q --analyze-only "$DB"
+
+if [ -n "$RELEASE" ]; then
+  info "switching to release $RELEASE"
+  switch_release "$INSTANCE" "$RELEASE"
+fi
+
+info "starting orbix@$INSTANCE (migrations run now if the backup is older than the release)"
+systemctl start "orbix@$INSTANCE"
+if wait_healthy "$INSTANCE" 900 && go_live "$INSTANCE"; then
+  CUR=$(current_release "$INSTANCE")
+  RANK=$(schema_rank "$INSTANCE")
+  state_write "$INSTANCE" \
+    "CURRENT_RELEASE=$CUR" "CURRENT_SCHEMA_RANK=$RANK" \
+    "PREVIOUS_RELEASE=" "PREVIOUS_SCHEMA_RANK=" \
+    "RESTORED_FROM=$DUMP" "RESTORED_AT=$(date '+%Y-%m-%d %H:%M:%S %z')"
+  log_event "restore OK $INSTANCE from $DUMP release $CUR"
+  echo
+  echo "OK  $INSTANCE restored from $(basename "$DUMP") | release $CUR | schema $(schema_version "$INSTANCE") | $((SECONDS - START)) s"
+  exit 0
+fi
+
+APPLOG=$(save_app_log "$INSTANCE" "restore")
+log_event "restore FAILED $INSTANCE from $DUMP"
+echo "FAILED  restored, but $INSTANCE is not healthy. Log (root only): $APPLOG"
+[ -n "${SAFETY:-}" ] && echo "        The database as it was before this restore: $SAFETY"
+exit 1

@@ -1,0 +1,26 @@
+#!/bin/bash
+# orbix-refresh-uat <source-instance | backup.dump>
+#   Load a client's data into UAT so a release can be rehearsed on real, current data before it
+#   goes to that client:
+#     orbix-refresh-uat kilimanjaro          fresh dump of erp_kilimanjaro (taken now, read-only)
+#     orbix-refresh-uat /path/to/file.dump   any pg_dump custom-format backup
+#   UAT keeps its own settings, JWT keys and release; only its database is replaced.
+#   Real client data then sits in UAT: its logins are the client's logins.
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+SRC=${1:-}
+[ -n "$SRC" ] || die "usage: orbix-refresh-uat <source-instance | backup.dump>"
+require_instance uat
+
+if [ -f "$SRC" ]; then
+  DUMP=$SRC
+else
+  require_instance "$SRC"
+  [ "$SRC" != uat ] || die "source must be another instance"
+  info "taking a fresh copy of $SRC (read-only for $SRC)"
+  DUMP=$(/usr/local/sbin/orbix-backup "$SRC" manual | tail -n1) || die "could not copy $SRC"
+fi
+
+exec /usr/local/sbin/orbix-restore uat "$DUMP" --confirm uat
