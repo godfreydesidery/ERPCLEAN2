@@ -1,0 +1,213 @@
+#!/bin/bash
+# orbix-setup-instance <instance> --api-port N --mgmt-port N --web-port N --memory SIZE --xmx SIZE
+#                      [--host NAME] [--jwt-keys-from DIR] [--settings-from ENVFILE] [--nginx-only]
+#
+# Prepares an instance; does NOT start it (the first orbix-deploy does). Safe to re-run: existing
+# keys, database, password and Coolify settings are kept (the compose file is re-rendered).
+#   - folders /opt/orbix/<instance>/{keys,backups}
+#   - JWT keys: copied from --jwt-keys-from (a client moving here keeps its keys, so nobody is
+#     logged out) or newly generated
+#   - PostgreSQL role + database erp_<instance> with a random password
+#   - Coolify service OrbixERP -> <instance> (api + web containers) and its settings
+#     (Environment Variables). --settings-from imports an existing env file instead of defaults
+#     (bootstrap stays OFF: the database is expected to be restored from the client's backup)
+#   - /etc/orbix/<instance>.conf (ports, host, Coolify service id - no secrets)
+#   - nightly backup timer
+#   - Let's Encrypt certificate + nginx site for <host> (default erp-<instance>.orbixsystems.app)
+# --nginx-only re-renders just the certificate + nginx site (e.g. after a template change).
+#
+# Ports used on this server (all on 127.0.0.1):
+#   kilimanjaro 8081/9101/8181   group 8082/9102/8182   uat 8083/9103/8183
+# Example (UAT):
+#   orbix-setup-instance uat --api-port 8083 --mgmt-port 9103 --web-port 8183 --memory 1800m --xmx 1024m
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+INSTANCE=${1:-}
+valid_instance_name "$INSTANCE" || die "usage: orbix-setup-instance <instance> --api-port N --mgmt-port N --web-port N --memory SIZE --xmx SIZE [...]"
+shift
+API_PORT="" MGMT_PORT="" WEB_PORT="" MEMORY="" XMX="" HOST="" KEYS_FROM="" SETTINGS_FROM="" NGINX_ONLY=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --api-port)      API_PORT=${2:-};      shift 2 ;;
+    --mgmt-port)     MGMT_PORT=${2:-};     shift 2 ;;
+    --web-port)      WEB_PORT=${2:-};      shift 2 ;;
+    --memory)        MEMORY=${2:-};        shift 2 ;;
+    --xmx)           XMX=${2:-};           shift 2 ;;
+    --host)          HOST=${2:-};          shift 2 ;;
+    --jwt-keys-from) KEYS_FROM=${2:-};     shift 2 ;;
+    --settings-from) SETTINGS_FROM=${2:-}; shift 2 ;;
+    --nginx-only)    NGINX_ONLY=1;         shift ;;
+    *) die "unknown option $1" ;;
+  esac
+done
+[[ "$API_PORT" =~ ^[0-9]{4,5}$ ]] || die "--api-port is required"
+[[ "$WEB_PORT" =~ ^[0-9]{4,5}$ ]] || die "--web-port is required"
+HOST=${HOST:-erp-$INSTANCE.$ORBIX_DOMAIN_SUFFIX}
+[[ "$HOST" =~ ^[a-z0-9.-]+$ ]] || die "invalid --host"
+
+setup_site() {
+  info "certificate for $HOST"
+  if [ ! -f "/etc/letsencrypt/live/$HOST/fullchain.pem" ]; then
+    certbot certonly --nginx -d "$HOST" --non-interactive --agree-tos --register-unsafely-without-email
+  fi
+  info "nginx site $HOST"
+  sed -e "s/__INSTANCE__/$INSTANCE/g" -e "s/__HOST__/$HOST/g" \
+      -e "s/__API_PORT__/$API_PORT/g" -e "s/__WEB_PORT__/$WEB_PORT/g" \
+    /usr/local/share/orbix/instance.conf.template > "/etc/nginx/sites-available/$HOST.new"
+  mv -f "/etc/nginx/sites-available/$HOST.new" "/etc/nginx/sites-available/$HOST"
+  ln -sfn "/etc/nginx/sites-available/$HOST" "/etc/nginx/sites-enabled/$HOST"
+  nginx -t -q || die "nginx config test failed - check /etc/nginx/sites-available/$HOST"
+  systemctl reload nginx
+}
+
+if [ "$NGINX_ONLY" = 1 ]; then
+  setup_site
+  info "done (nginx only)"
+  exit 0
+fi
+
+[[ "$MGMT_PORT" =~ ^[0-9]{4,5}$ ]] || die "--mgmt-port is required"
+[[ "$MEMORY"    =~ ^[0-9]+[mg]$ ]]  || die "--memory is required (container limit), e.g. 2560m"
+[[ "$XMX"       =~ ^[0-9]+[mg]$ ]]  || die "--xmx is required (Java heap, below --memory), e.g. 2048m"
+[ -z "$SETTINGS_FROM" ] || [ -f "$SETTINGS_FROM" ] || die "--settings-from file not found"
+[ -r "$COOLIFY_TOKEN_FILE" ] || die "Coolify API token missing ($COOLIFY_TOKEN_FILE) - see the server runbook"
+[ -r "$ORBIX_ETC/coolify-project.uuid" ] && [ -r "$ORBIX_ETC/coolify-server.uuid" ] \
+  || die "Coolify project/server ids missing in $ORBIX_ETC - see the server runbook"
+
+DB=$(db_name "$INSTANCE")
+ROLE=$(db_role "$INSTANCE")
+CONF=$(conf_file "$INSTANCE")
+KEYS=$ORBIX_ROOT/$INSTANCE/keys
+UUID=""
+[ -f "$CONF" ] && UUID=$(conf_value "$INSTANCE" COOLIFY_SERVICE_UUID)
+
+info "folders"
+install -d -m 755 -o orbix -g orbix "$ORBIX_ROOT/$INSTANCE"
+install -d -m 700 -o orbix -g orbix "$KEYS"
+install -d -m 700 -o root  -g root  "$ORBIX_ROOT/$INSTANCE/backups"
+install -d -m 750 -o root  -g orbix "$ORBIX_ETC"
+
+info "JWT keys"
+if [ -n "$KEYS_FROM" ]; then
+  [ -f "$KEYS_FROM/private.pem" ] && [ -f "$KEYS_FROM/public.pem" ] || die "--jwt-keys-from needs private.pem and public.pem"
+  if [ -f "$KEYS/private.pem" ] && ! cmp -s "$KEYS_FROM/private.pem" "$KEYS/private.pem"; then
+    die "$INSTANCE already has different JWT keys - remove them by hand first if you really mean to replace them"
+  fi
+  install -m 600 -o orbix -g orbix "$KEYS_FROM/private.pem" "$KEYS/private.pem"
+  install -m 644 -o orbix -g orbix "$KEYS_FROM/public.pem"  "$KEYS/public.pem"
+  echo "copied from $KEYS_FROM"
+elif [ ! -f "$KEYS/private.pem" ]; then
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEYS/private.pem" 2>/dev/null
+  openssl pkey -pubout -in "$KEYS/private.pem" -out "$KEYS/public.pem"
+  chown orbix:orbix "$KEYS"/*.pem
+  chmod 600 "$KEYS/private.pem"
+  chmod 644 "$KEYS/public.pem"
+  echo "generated"
+else
+  echo "kept existing"
+fi
+
+# --- settings for a NEW Coolify service: defaults, or imported from --settings-from -------------
+SETTINGS=$(mktemp); trap 'rm -f "$SETTINGS"' EXIT; chmod 600 "$SETTINGS"
+ROLE_EXISTS=$(sudo -u postgres psql -X -tAc "select 1 from pg_roles where rolname='$ROLE'")
+
+info "database $DB"
+if [ -n "$ROLE_EXISTS" ]; then
+  echo "role $ROLE exists - kept"
+  [ -n "$UUID" ] || [ -n "$SETTINGS_FROM" ] \
+    || die "role $ROLE exists but there is no Coolify service and no --settings-from (its password is unknown here)"
+else
+  DB_PASS=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32)
+  # password over stdin, never on a command line
+  sudo -u postgres psql -X -v ON_ERROR_STOP=1 -q <<SQL
+CREATE ROLE "$ROLE" LOGIN PASSWORD '$DB_PASS';
+CREATE DATABASE "$DB" OWNER "$ROLE" ENCODING 'UTF8' TEMPLATE template0;
+REVOKE ALL ON DATABASE "$DB" FROM PUBLIC;
+SQL
+  echo "created role + database $DB"
+fi
+
+if [ -n "$SETTINGS_FROM" ]; then
+  # Import everything except what the compose file fixes; point the database URL at the host.
+  grep -E '^[A-Z][A-Z0-9_]*=' "$SETTINGS_FROM" \
+    | grep -vE '^(SPRING_PROFILES_ACTIVE|SERVER_ADDRESS|MANAGEMENT_SERVER_ADDRESS|ERP_API_PORT|ERP_MANAGEMENT_PORT|ERP_JWT_[A-Z_]*|ORBIX_PUBLIC_HOST|ORBIX_VERSION)=' \
+    | sed -E 's#^(ERP_DB_URL=jdbc:postgresql://)(127\.0\.0\.1|localhost)(:5432/)#\1host.docker.internal\3#' > "$SETTINGS"
+  if [ -z "$ROLE_EXISTS" ]; then   # new role: its new password replaces the imported one
+    # (passed through the environment, never on a command line)
+    DB_PASS=$DB_PASS awk '/^ERP_DB_PASSWORD=/ { print "ERP_DB_PASSWORD=" ENVIRON["DB_PASS"]; next } { print }' \
+      "$SETTINGS" > "$SETTINGS.new" && mv -f "$SETTINGS.new" "$SETTINGS"
+  fi
+else
+  [ -n "${DB_PASS:-}" ] || [ -n "$UUID" ] || die "no database password available"
+  cat > "$SETTINGS" <<ENV
+ERP_DB_URL=jdbc:postgresql://host.docker.internal:5432/$DB
+ERP_DB_USER=$ROLE
+ERP_DB_PASSWORD=${DB_PASS:-}
+JAVA_OPTS=-Xms256m -Xmx$XMX -XX:+UseG1GC -Duser.timezone=Africa/Dar_es_Salaam
+SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=10
+ERP_SWAGGER_ENABLED=false
+ERP_BOOTSTRAP_ENABLED=false
+ERP_BOOTSTRAP_TIME_ZONE=Africa/Dar_es_Salaam
+ERP_BOOTSTRAP_CURRENCY_BASE=TZS
+ERP_BOOTSTRAP_CURRENCY_DEFAULT=TZS
+ENV
+fi
+
+# --- Coolify service ----------------------------------------------------------------------------
+info "Coolify service OrbixERP -> $INSTANCE"
+COMPOSE=$(sed -e "s/__INSTANCE__/$INSTANCE/g" -e "s/__API_PORT__/$API_PORT/g" \
+              -e "s/__MGMT_PORT__/$MGMT_PORT/g" -e "s/__WEB_PORT__/$WEB_PORT/g" \
+              -e "s/__MEMORY__/$MEMORY/g" -e "s/__UID__/$(id -u orbix)/g" -e "s/__GID__/$(id -g orbix)/g" \
+              /usr/local/share/orbix/instance-compose.yml | base64 -w0)
+if [ -n "$UUID" ]; then
+  coolify PATCH "/services/$UUID" "{\"docker_compose_raw\":\"$COMPOSE\"}" >/dev/null \
+    || die "could not update the Coolify service"
+  echo "compose file updated; settings kept (change them in the panel)"
+else
+  PROJECT=$(cat "$ORBIX_ETC/coolify-project.uuid")
+  SERVER=$(cat "$ORBIX_ETC/coolify-server.uuid")
+  # The Coolify environment named like the instance holds its service (created if missing).
+  coolify POST "/projects/$PROJECT/environments" "{\"name\":\"$INSTANCE\"}" >/dev/null 2>&1 || true
+  RESP=$(coolify POST /services "{\"name\":\"$INSTANCE\",\"description\":\"OrbixERP $INSTANCE - deploy new versions only from GitHub - github.com/godfreydesidery/ERPCLEAN2/actions (ERP deploy). Restart and logs here are fine.\",\"project_uuid\":\"$PROJECT\",\"environment_name\":\"$INSTANCE\",\"server_uuid\":\"$SERVER\",\"docker_compose_raw\":\"$COMPOSE\",\"instant_deploy\":false}") \
+    || die "could not create the Coolify service"
+  UUID=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["uuid"])')
+  BULK=$(python3 - "$SETTINGS" <<'PY'
+import json, sys
+data = []
+for line in open(sys.argv[1], encoding="utf-8"):
+    line = line.rstrip("\n")
+    if not line or line.startswith("#") or "=" not in line:
+        continue
+    k, v = line.split("=", 1)
+    if len(v) >= 2 and v[0] == v[-1] and v[0] in "\"'":
+        v = v[1:-1]
+    data.append({"key": k, "value": v, "is_literal": True})
+print(json.dumps({"data": data}))
+PY
+)
+  coolify PATCH "/services/$UUID/envs/bulk" "$BULK" >/dev/null || die "could not store the settings in Coolify"
+  echo "created service $UUID with $(grep -c . "$SETTINGS") settings"
+fi
+
+info "$CONF"
+cat > "$CONF.new" <<CONF
+# OrbixERP instance '$INSTANCE' - facts the orbix-* scripts need. No secrets here: the app's
+# settings are Coolify Environment Variables (panel: OrbixERP -> $INSTANCE -> $INSTANCE).
+COOLIFY_SERVICE_UUID=$UUID
+PUBLIC_HOST=$HOST
+API_PORT=$API_PORT
+MGMT_PORT=$MGMT_PORT
+WEB_PORT=$WEB_PORT
+CONF
+chmod 644 "$CONF.new"
+mv -f "$CONF.new" "$CONF"
+
+systemctl enable -q --now "orbix-backup@$INSTANCE.timer"
+
+setup_site
+
+info "done. Next: restore the client's database if any (orbix-restore), deploy a version"
+info "(GitHub Actions 'ERP deploy'), then copy /data/coolify/services/$UUID/.env and"
+info "$KEYS/*.pem to the local secrets folder."

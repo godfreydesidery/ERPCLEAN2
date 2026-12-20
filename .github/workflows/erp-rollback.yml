@@ -1,0 +1,69 @@
+name: ERP rollback
+
+# Switches an instance back to the release it ran before its last deploy. The server refuses if
+# that deploy applied a migration (then only a restore of the pre-deploy backup is safe - done
+# on the server, deliberately not from here). Same environments/approvals as "ERP deploy".
+# Runbook: docs/runbooks/contabo-deploy.md
+
+on:
+  workflow_dispatch:
+    inputs:
+      instance:
+        description: 'Instance to roll back'
+        required: true
+        type: choice
+        options:
+          - uat
+          - kilimanjaro
+          - group
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erp-deploy-${{ inputs.instance }}
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Roll back ${{ inputs.instance }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: ${{ inputs.instance }}
+      url: https://erp-${{ inputs.instance }}.orbixsystems.app
+    env:
+      INSTANCE: ${{ inputs.instance }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+    steps:
+      - name: Prepare SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Rollbacks run from main only"; exit 1
+          fi
+          if [ -z "$KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$DEPLOY_HOST" ]; then
+            echo "::error::Environment '$INSTANCE' is not set up. See docs/runbooks/contabo-deploy.md"; exit 1
+          fi
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Roll back ${{ inputs.instance }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "deploy@$DEPLOY_HOST" "rollback $INSTANCE"
+
+      - name: Server status
+        if: always()
+        run: |
+          [ -f ~/.ssh/deploy_key ] || exit 0
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "deploy@$DEPLOY_HOST" "status" || true
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

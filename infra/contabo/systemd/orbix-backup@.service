@@ -1,0 +1,7 @@
+[Unit]
+Description=OrbixERP nightly database backup (%i)
+After=postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/orbix-backup %i nightly

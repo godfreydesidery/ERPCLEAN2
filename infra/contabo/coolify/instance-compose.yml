@@ -1,0 +1,58 @@
+# OrbixERP instance in Coolify (one "service" per instance: OrbixERP -> <instance>).
+# Rendered by orbix-setup-instance: __INSTANCE__, __API_PORT__, __MGMT_PORT__, __WEB_PORT__,
+# __MEMORY__, __UID__, __GID__ are replaced; ${...} values are Coolify settings.
+#
+# What is where:
+#   - Fixed here (same for every instance, not editable in the panel): ports inside the container,
+#     listen address, key paths, profile.
+#   - Coolify settings (Environment Variables, editable in the panel; Coolify writes them to
+#     /data/coolify/services/<uuid>/.env and passes all of them to the containers):
+#     ORBIX_VERSION (set by deploys - do not edit by hand), ERP_DB_URL, ERP_DB_USER,
+#     ERP_DB_PASSWORD, JAVA_OPTS, SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE, ERP_SWAGGER_ENABLED,
+#     ERP_BOOTSTRAP_*.
+#   - The database is PostgreSQL on the host, reached as host.docker.internal (10.0.0.1).
+#   - Ports are published on 127.0.0.1 only; the host nginx is the only way in from outside.
+#
+# Images are immutable per version (a version is built once), so a local copy is never re-pulled.
+services:
+  api:
+    image: "ghcr.io/godfreydesidery/orbixerp-api:${ORBIX_VERSION}"
+    pull_policy: missing
+    user: "__UID__:__GID__"
+    ports:
+      - "127.0.0.1:__API_PORT__:8081"
+      - "127.0.0.1:__MGMT_PORT__:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      SERVER_ADDRESS: 0.0.0.0
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      ERP_API_PORT: "8081"
+      ERP_MANAGEMENT_PORT: "9090"
+      ERP_JWT_SIGNING_MODE: file
+      ERP_JWT_PRIVATE_KEY: /run/orbix/keys/private.pem
+      ERP_JWT_PUBLIC_KEY: /run/orbix/keys/public.pem
+    volumes:
+      - "/opt/orbix/__INSTANCE__/keys:/run/orbix/keys:ro"
+    mem_limit: __MEMORY__
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9090/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      start_period: 900s
+      retries: 3
+
+  web:
+    image: "ghcr.io/godfreydesidery/orbixerp-web:${ORBIX_VERSION}"
+    pull_policy: missing
+    ports:
+      - "127.0.0.1:__WEB_PORT__:8080"
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/index.html >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 3s
+      start_period: 10s
+      retries: 3

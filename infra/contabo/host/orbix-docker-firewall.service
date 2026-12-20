@@ -1,0 +1,13 @@
+[Unit]
+Description=Block internal Docker ports (Coolify 8000/6001/6002, proxy 8080) from the internet
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/orbix-docker-firewall.sh
+
+[Install]
+WantedBy=multi-user.target docker.service

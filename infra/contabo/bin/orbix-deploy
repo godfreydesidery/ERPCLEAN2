@@ -1,0 +1,91 @@
+#!/bin/bash
+# orbix-deploy <instance> <version>
+#   Move an instance (a Coolify service) to the images of <version>:
+#     checks -> pre-deploy backup -> "updating" page on -> ORBIX_VERSION=<version> in Coolify ->
+#     Coolify deploy -> new containers + health + smoke -> "updating" page off.
+#   On failure:
+#     - no migration ran  -> goes back to the previous version automatically
+#     - a migration ran   -> stops; restoring the pre-deploy backup is the owner's decision
+#   Output is public (GitHub Actions log): versions, timings, health only.
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+INSTANCE=${1:-}
+VERSION=${2:-}
+require_instance "$INSTANCE"
+valid_version "$VERSION" || die "invalid version"
+lock_instance "$INSTANCE"
+
+PREV=$(current_release "$INSTANCE")
+if [ "$PREV" = "$VERSION" ] && [ "$(container_state "$(api_container "$INSTANCE")")" = running ]; then
+  info "$INSTANCE is already running $VERSION - nothing to do"
+  exit 0
+fi
+
+# --- checks -------------------------------------------------------------------------------------
+avail_kb=$(df --output=avail -k /var/lib/docker | tail -n1 | tr -d ' ')
+(( avail_kb > 2 * 1024 * 1024 )) || die "less than 2 GB free disk space - deploy aborted, nothing changed"
+db_reachable "$INSTANCE" || die "database for $INSTANCE is not reachable - deploy aborted, nothing changed"
+info "fetching images for $VERSION"
+image_available "$VERSION" || die "images for $VERSION are not in the registry (was it built?) - deploy aborted, nothing changed"
+
+RANK_BEFORE=$(schema_rank "$INSTANCE")
+SCHEMA_BEFORE=$(schema_version "$INSTANCE")
+info "$INSTANCE: ${PREV:-<none>} -> $VERSION (schema now $SCHEMA_BEFORE)"
+
+# --- backup -------------------------------------------------------------------------------------
+info "backing up the database"
+BACKUP=$(/usr/local/sbin/orbix-backup "$INSTANCE" predeploy | tail -n1) \
+  || die "backup failed - deploy aborted, nothing changed"
+
+# --- switch -------------------------------------------------------------------------------------
+START=$SECONDS
+maintenance_on "$INSTANCE"
+info "switching containers (migrations, if any, run now)"
+
+if switch_to "$INSTANCE" "$VERSION"; then
+  RANK_AFTER=$(schema_rank "$INSTANCE")
+  SCHEMA_AFTER=$(schema_version "$INSTANCE")
+  state_write "$INSTANCE" \
+    "CURRENT_RELEASE=$VERSION" "CURRENT_SCHEMA_RANK=$RANK_AFTER" \
+    "PREVIOUS_RELEASE=$PREV" "PREVIOUS_SCHEMA_RANK=$RANK_BEFORE" \
+    "PREDEPLOY_BACKUP=$BACKUP" "DEPLOYED_AT=$(date '+%Y-%m-%d %H:%M:%S %z')"
+  log_event "deploy OK $INSTANCE ${PREV:-none} -> $VERSION schema $SCHEMA_BEFORE -> $SCHEMA_AFTER $((SECONDS - START))s"
+  echo
+  echo "OK  $INSTANCE: ${PREV:-<none>} -> $VERSION | schema $SCHEMA_BEFORE -> $SCHEMA_AFTER | live in $((SECONDS - START)) s"
+  exit 0
+fi
+
+# --- failure ------------------------------------------------------------------------------------
+APPLOG=$(save_app_log "$INSTANCE" "failed-$VERSION")
+RANK_AFTER=$(schema_rank "$INSTANCE")
+echo
+echo "FAILED  $INSTANCE did not become healthy on $VERSION."
+echo "        Application log saved on the server (root only): $APPLOG"
+
+if [ "$RANK_AFTER" = "$RANK_BEFORE" ] && [ -n "$PREV" ] && image_available "$PREV"; then
+  echo "        No migration ran - going back to $PREV."
+  maintenance_on "$INSTANCE"
+  if switch_to "$INSTANCE" "$PREV"; then
+    log_event "deploy FAILED $INSTANCE $VERSION - rolled back to $PREV"
+    echo "        Back on $PREV and healthy. Nothing else changed."
+  else
+    log_event "deploy FAILED $INSTANCE $VERSION - rollback to $PREV ALSO unhealthy"
+    echo "        WARNING: $PREV is not healthy either. Check the server: orbix-status, Coolify logs."
+  fi
+  exit 1
+fi
+
+if [ "$RANK_AFTER" = "$RANK_BEFORE" ]; then
+  log_event "deploy FAILED $INSTANCE $VERSION - no previous version to return to"
+  echo "        No migration ran, but there is no previous version to go back to."
+  echo "        The 'updating' page stays on. Check the server: orbix-status, Coolify logs."
+  exit 1
+fi
+
+log_event "deploy FAILED $INSTANCE ${PREV:-none} -> $VERSION after migrations; backup $BACKUP"
+echo "        Migrations ran ($SCHEMA_BEFORE -> $(schema_version "$INSTANCE")), so going back alone is not safe."
+echo "        The 'updating' page stays on. To return to the state before this deploy, on the server run:"
+echo "          orbix-restore $INSTANCE $BACKUP --release ${PREV:-<previous>} --confirm $INSTANCE"
+exit 1

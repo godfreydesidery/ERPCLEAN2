@@ -34,6 +34,9 @@ Caddyfile   text eol=lf
 # Force LF in the working tree too for these — never CRLF, on any platform.
 *.sql   text eol=lf
 *.sh    text eol=lf
+# Server toolkit for the jar deployment (scripts without an extension, systemd units, nginx
+# templates, sudoers): everything there is installed onto Linux as-is.
+infra/contabo/**   text eol=lf
 *.yml   text eol=lf
 *.yaml  text eol=lf
 

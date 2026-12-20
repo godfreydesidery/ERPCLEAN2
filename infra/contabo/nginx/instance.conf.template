@@ -1,0 +1,75 @@
+# OrbixERP instance __INSTANCE__ - rendered by orbix-setup-instance from
+# infra/contabo/nginx/instance.conf.template. Re-render instead of editing by hand.
+#   /       -> web container (Angular files) on 127.0.0.1:__WEB_PORT__
+#   /api/   -> API container on 127.0.0.1:__API_PORT__
+#   /opt/orbix/__INSTANCE__/maintenance.flag present -> "updating" page (pages) / JSON 503 (API)
+#   A container that is down or restarting shows the same page / JSON 503.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __HOST__;
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __HOST__;
+
+    ssl_certificate     /etc/letsencrypt/live/__HOST__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__HOST__/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    client_max_body_size 32m;          # the API accepts uploads up to 32 MB
+    server_tokens off;
+
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    set $orbix_maintenance 0;
+    if (-f /opt/orbix/__INSTANCE__/maintenance.flag) {
+        set $orbix_maintenance 1;
+    }
+
+    location /api/ {
+        error_page 502 503 504 = @api_unavailable;
+        if ($orbix_maintenance) {
+            return 503;
+        }
+        proxy_pass http://127.0.0.1:__API_PORT__;
+        proxy_read_timeout 300s;       # long reports / exports
+    }
+
+    # API while it is restarting or being updated: the normal ApiResponse envelope.
+    location @api_unavailable {
+        default_type application/json;
+        add_header Retry-After 60 always;
+        add_header Cache-Control "no-store" always;
+        return 503 '{"data":null,"errors":["The system is being updated. Please try again in a minute."],"meta":null}';
+    }
+
+    # Pages and files: the web container sets the cache headers (index.html never cached,
+    # hashed bundles cached for 30 days).
+    location / {
+        error_page 502 503 504 @maintenance_page;
+        if ($orbix_maintenance) {
+            return 503;
+        }
+        proxy_pass http://127.0.0.1:__WEB_PORT__;
+    }
+
+    location @maintenance_page {
+        root /opt/orbix/shared;
+        default_type text/html;
+        add_header Retry-After 60 always;
+        add_header Cache-Control "no-store" always;
+        try_files /maintenance.html =503;
+    }
+}
