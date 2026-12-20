@@ -258,7 +258,8 @@ orbix-setup-instance uat --api-port 8083 --mgmt-port 9103 --web-port 8183 --memo
 This creates the database and role, the JWT keys, the Coolify service with its settings, the
 nginx site and certificate, and the nightly backup timer. It does not start anything; the first
 "ERP deploy" does. UAT was moved to containers this way on 2026-12-20, importing its existing
-settings with `--settings-from /etc/orbix/uat.env` (that file is now only a record).
+settings with `--settings-from /etc/orbix/uat.env`. That file was removed on 2026-12-21, so the
+settings now live only in Coolify (and the owner's local secrets copy).
 
 ### 7.3 GitHub (repository Settings)
 1. **Environments → New environment:** `uat`, `kilimanjaro`, `group`.
