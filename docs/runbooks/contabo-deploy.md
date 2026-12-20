@@ -252,6 +252,13 @@ To be planned per client. The order is:
   Until then the nightly backup timer keeps 14 days on this server only. The pre-deploy backup is
   part of every deploy, separate from that plan.
 - **Uptime alerts** per site, and an alert when a nightly backup is missing.
-- **Slow starts:** a deploy takes 5–8 minutes on this server, most of it the app starting. During
-  the 2026-12-20 tests Coolify itself was using several CPUs at the same time; check whether
-  Coolify's own activity can be reduced, and whether the api container needs a CPU allowance.
+- **Slow starts:** a deploy took 5–8 minutes on this server, most of it the app starting. Measured
+  2026-12-20:
+  - Coolify's activity accounts for about 40 s of it: a quiet restart with no deploy still took
+    374 s, against 412 s during a deploy. The container has no CPU limit and is never throttled.
+  - The Alpine base image cost about a minute. On a copy of the UAT database it started in 193 s,
+    against 137 s for the Ubuntu-based image, which the api image now uses.
+  - Still unexplained: the real UAT container took 374 s where the same Alpine image took 193 s on
+    the copy, and used more CPU (783 s against 477 s). Time the next deploy with the Ubuntu image
+    first; if it is still well over 2½ minutes, compare its start-up log with a test start on a
+    copy.
