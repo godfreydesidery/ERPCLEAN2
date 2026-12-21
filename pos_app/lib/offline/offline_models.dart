@@ -507,6 +507,11 @@ class SyncSaleResult {
 
   bool get isHeld => status == 'HELD';
 
+  /// ERP ADR-0075 D-8: sold after the tenant went read-only for an overdue
+  /// subscription. Not settled: the till keeps it and sends it again, and it
+  /// posts by itself once the subscription is paid.
+  bool get isDeferred => status == 'DEFERRED';
+
   /// True for every status the contract defines. An unknown status is NOT
   /// treated as settled: the sale stays queued and is sent again, which is safe
   /// because the server is idempotent on the key.

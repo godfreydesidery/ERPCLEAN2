@@ -77,6 +77,21 @@ public enum PlanModule {
         return addOn;
     }
 
+    /** Patterns ending in '.' match by prefix; the others match exactly. */
+    public List<String> patterns() {
+        return patterns;
+    }
+
+    /** Codes a pattern would claim that stay outside this module. */
+    public List<String> exceptions() {
+        return exceptions;
+    }
+
+    /** The lowest plan (or the add-on) a client should name: "available on Premium". */
+    public String availableOn() {
+        return addOn != null ? addOn.displayName() + " add-on" : minPlan.displayName() + " plan";
+    }
+
     /** The module a permission code belongs to. */
     public static PlanModule of(String permissionCode) {
         if (permissionCode == null) {

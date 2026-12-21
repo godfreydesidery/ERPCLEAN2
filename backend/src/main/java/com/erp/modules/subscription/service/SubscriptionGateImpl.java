@@ -34,6 +34,9 @@ public class SubscriptionGateImpl implements SubscriptionGate {
     private final com.erp.platform.security.CompanyTenantIndex companyTenants;
     private final ConcurrentHashMap<Long, Cached> cache = new ConcurrentHashMap<>();
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
     private record Cached(Optional<Entitlement> entitlement, long expiresAt) {
     }
 
@@ -90,7 +93,7 @@ public class SubscriptionGateImpl implements SubscriptionGate {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public void assertCanAdd(Long organisationId, CapResource resource) {
         Optional<Entitlement> entitlement = entitlementOf(organisationId);
         if (entitlement.isEmpty()) {
@@ -100,14 +103,16 @@ public class SubscriptionGateImpl implements SubscriptionGate {
         if (cap == null) {
             return;
         }
+        // ADR-0075 D-4: count under the tenant's lock, so two adds at once cannot both pass.
+        subscriptions.lockForCapCheck(organisationId);
         long inUse = count(organisationId, resource);
         if (inUse >= cap) {
-            throw new ConflictException(capMessage(entitlement.get(), resource, cap));
+            throw new ConflictException(capMessage(entitlement.get(), resource, cap, inUse));
         }
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public void assertCanAddInCompany(Long companyId, CapResource resource) {
         assertCanAdd(companyTenants.organisationOf(companyId), resource);
     }
@@ -127,21 +132,63 @@ public class SubscriptionGateImpl implements SubscriptionGate {
     /** How many of {@code resource} the tenant has now (what a cap is checked against). */
     long count(Long organisationId, CapResource resource) {
         return switch (resource) {
-            case USERS -> subscriptions.countActiveUsers(organisationId);
+            case USERS -> subscriptions.countSeats(organisationId);
             case BRANCHES -> subscriptions.countBranches(organisationId);
             case TILLS -> subscriptions.countActiveTills(organisationId);
             case COMPANIES -> subscriptions.countCompanies(organisationId);
+            case PRODUCTS -> subscriptions.countProducts(organisationId);
         };
     }
 
-    static String capMessage(Entitlement e, CapResource resource, int cap) {
+    @Override
+    @Transactional(readOnly = true)
+    public long inUse(Long organisationId, CapResource resource) {
+        return count(organisationId, resource);
+    }
+
+    @Override
+    @Transactional
+    public Long seatsBefore(Long organisationId) {
+        Optional<Entitlement> entitlement = entitlementOf(organisationId);
+        if (entitlement.isEmpty() || entitlement.get().cap(CapResource.USERS) == null) {
+            return null;
+        }
+        subscriptions.lockForCapCheck(organisationId);
+        return subscriptions.countSeats(organisationId);
+    }
+
+    @Override
+    @Transactional
+    public void assertSeatsAfter(Long organisationId, Long before) {
+        if (before == null) {
+            return;
+        }
+        Optional<Entitlement> entitlement = entitlementOf(organisationId);
+        Integer cap = entitlement.map(e -> e.cap(CapResource.USERS)).orElse(null);
+        if (cap == null) {
+            return;
+        }
+        // The change is still unflushed in the caller's persistence context; the count is SQL.
+        entityManager.flush();
+        long after = subscriptions.countSeats(organisationId);
+        if (after > before && after > cap) {
+            throw new ConflictException(capMessage(entitlement.get(), CapResource.USERS, cap,
+                    before));
+        }
+    }
+
+    /**
+     * The refusal, with the numbers (ADR-0075): "Your Basic plan allows up to 5 users, and 5 are in
+     * use." {@code inUse} may exceed the cap after a downgrade; the wording still holds.
+     */
+    static String capMessage(Entitlement e, CapResource resource, int cap, long inUse) {
         String plan = e.plan().displayName();
+        String ask = "Ask your provider to upgrade your plan or raise the limit.";
         return cap == 1
                 ? "Your " + plan + " plan allows 1 " + singular(resource) + ", and it is in use. "
-                        + "Ask your provider to upgrade your plan or raise the limit."
+                        + ask
                 : "Your " + plan + " plan allows up to " + cap + " " + resource.noun()
-                        + ", and all of them are in use. "
-                        + "Ask your provider to upgrade your plan or raise the limit.";
+                        + ", and " + inUse + " are in use. " + ask;
     }
 
     private static String singular(CapResource resource) {
@@ -150,6 +197,7 @@ public class SubscriptionGateImpl implements SubscriptionGate {
             case BRANCHES -> "branch";
             case TILLS -> "POS till";
             case COMPANIES -> "company";
+            case PRODUCTS -> "product";
         };
     }
 
@@ -180,7 +228,8 @@ public class SubscriptionGateImpl implements SubscriptionGate {
         return e.today(clock);
     }
 
-    private ZoneId zoneOf(Long organisationId) {
+    @Override
+    public ZoneId zoneOf(Long organisationId) {
         // Scoped finder: the id is the caller's own organisation (from its principal) or one the
         // platform operator already loaded by uid — never raw request input.
         return organisations.findScopedById(organisationId)

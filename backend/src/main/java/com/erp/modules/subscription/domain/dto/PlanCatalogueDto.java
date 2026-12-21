@@ -12,7 +12,8 @@ public record PlanCatalogueDto(List<Plan> plans, List<AddOnDto> addOns) {
 
     /** A {@code null} cap means unlimited. */
     public record Plan(String code, String name, int rank, Integer maxUsers, Integer maxBranches,
-                       Integer maxTills, Integer maxCompanies, List<ModuleDto> modules) {
+                       Integer maxTills, Integer maxCompanies, List<ModuleDto> modules,
+                       Integer maxProducts) {
     }
 
     public record ModuleDto(String code, String name) {
@@ -30,7 +31,8 @@ public record PlanCatalogueDto(List<Plan> plans, List<AddOnDto> addOns) {
                 .map(p -> new Plan(p.name(), p.displayName(), p.rank(),
                         p.cap(CapResource.USERS), p.cap(CapResource.BRANCHES),
                         p.cap(CapResource.TILLS), p.cap(CapResource.COMPANIES),
-                        p.modules().stream().map(ModuleDto::of).toList()))
+                        p.modules().stream().map(ModuleDto::of).toList(),
+                        p.cap(CapResource.PRODUCTS)))
                 .toList();
         List<AddOnDto> addOns = Arrays.stream(AddOn.values())
                 .map(a -> new AddOnDto(a.name(), a.displayName()))

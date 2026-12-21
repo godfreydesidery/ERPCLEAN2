@@ -24,13 +24,16 @@ public record TenantSubscriptionDto(
         int graceDays,
         int readOnlyDays,
         String notes,
+        java.math.BigDecimal contractAmount,
+        String contractCurrency,
         String stage,
         LocalDate dueDate,
         LocalDate readOnlyFrom,
         LocalDate suspendedFrom,
         List<CapUsage> caps,
         List<PlanCatalogueDto.ModuleDto> modules,
-        List<Payment> payments) {
+        List<Payment> payments,
+        List<SubscriptionInvoiceDto> invoices) {
 
     /**
      * {@code planLimit}/{@code effectiveLimit} null = unlimited; {@code override} null = none.

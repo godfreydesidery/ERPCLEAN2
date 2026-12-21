@@ -51,3 +51,30 @@ describe('SessionStore.hasPermission', () => {
     expect(store.hasPermission('COMPANY.VIEW')).toBe(false);
   });
 });
+
+describe('SessionStore.subscription', () => {
+  const user: AuthUser = {
+    uid: 'U1', username: 'alice', displayName: 'Alice',
+    isRoot: false, activeCompanyUid: 'C1', activeBranchUid: 'B1', hasBranch: true,
+  };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    TestBed.inject(SessionStore).clear();
+  });
+
+  it('survives a reload so the route guards can see the locked modules before /auth/me returns', () => {
+    const store = TestBed.inject(SessionStore);
+    store.setSession('tok', 'ref', user);
+    const summary = { lockedModules: [{ code: 'GENERAL_LEDGER', prefixes: ['GL.'] }] };
+    store.setSubscription(summary as never);
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({});
+    const reloaded = TestBed.inject(SessionStore);
+    expect(reloaded.subscription()?.lockedModules?.[0]?.code).toBe('GENERAL_LEDGER');
+
+    reloaded.clear();
+    expect(sessionStorage.getItem('erp.subscription')).toBeNull();
+  });
+});

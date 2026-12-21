@@ -105,6 +105,11 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
                       BranchFallbackBanner(app.context!.branch.name),
                     ],
                     const OfflineStatusStrip(padding: EdgeInsets.only(top: 14)),
+                    if (app.me?.subscription?.bannerMessage() != null) ...[
+                      const SizedBox(height: 14),
+                      SubscriptionStrip(app.me!.subscription!.bannerMessage()!,
+                          severe: app.me!.subscription!.readOnly),
+                    ],
                     if (app.notice != null) ...[
                       const SizedBox(height: 14),
                       NoticeStrip(app.notice!,

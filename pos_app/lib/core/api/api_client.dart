@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../version.dart';
 import 'api_exception.dart';
 import 'api_response.dart';
 import 'erp_tls.dart';
@@ -61,6 +62,10 @@ class ApiClient {
     final reqId = (options.extra['xRequestId'] as String?) ?? _uuid.v4();
     options.extra['xRequestId'] = reqId;
     options.headers['X-Request-Id'] = reqId;
+    // ERP ADR-0075 D-9: say which app and build is calling, so the server can tell the till from
+    // an unidentified client (logged today; refusable later by an operator switch).
+    options.headers['X-Client-App'] = 'pos';
+    options.headers['X-Client-Version'] = kAppVersion;
 
     final idem = options.extra['idempotencyKey'] as String?;
     if (idem != null) options.headers['Idempotency-Key'] = idem;

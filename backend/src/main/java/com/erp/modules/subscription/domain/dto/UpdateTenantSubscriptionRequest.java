@@ -31,5 +31,12 @@ public record UpdateTenantSubscriptionRequest(
         @Min(0) Integer maxBranchesOverride,
         @Min(0) Integer maxTillsOverride,
         @Min(0) Integer maxCompaniesOverride,
-        @Size(max = 500) String notes) {
+        @Size(max = 500) String notes,
+        /** ADR-0075: a negotiated price per period, excl. VAT; null (both) = the price list. */
+        @jakarta.validation.constraints.DecimalMin("0.00")
+        @jakarta.validation.constraints.Digits(integer = 17, fraction = 2)
+        java.math.BigDecimal contractAmount,
+        @jakarta.validation.constraints.Pattern(regexp = "[A-Za-z]{3}") String contractCurrency,
+        /** ADR-0075: null = the plan's products cap. */
+        @Min(0) Integer maxProductsOverride) {
 }

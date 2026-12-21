@@ -311,7 +311,12 @@ class PlatformOrganisationIT extends PostgresIntegrationTest {
     private static boolean isPlatformAdministration(String pattern) {
         for (String p : List.of("/api/v1/auth", "/api/v1/organisations", "/api/v1/users",
                 "/api/v1/user-roles", "/api/v1/user-branches", "/api/v1/user-companies",
-                "/api/v1/roles")) {
+                "/api/v1/roles",
+                // Subscription billing is the operator's own work (ADR-0075), done at the Platform
+                // home; every write here needs ORG.CREATE / ORG.SUSPEND, which the seed keeps out of
+                // tenant roles. Mirrors PlatformOrganisationWriteGuard.ALLOWED_PREFIXES.
+                "/api/v1/subscription-prices", "/api/v1/subscription-invoices",
+                "/api/v1/subscriptions")) {
             if (pattern.equals(p) || pattern.startsWith(p + "/")) {
                 return true;
             }

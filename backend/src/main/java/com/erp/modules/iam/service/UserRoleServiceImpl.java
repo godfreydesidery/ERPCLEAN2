@@ -48,6 +48,7 @@ public class UserRoleServiceImpl implements UserRoleService {
     private final PermissionResolver permissionResolver;
     private final AuditService audit;
     private final UserCompanyService userCompanyService;
+    private final com.erp.modules.subscription.service.SubscriptionGate subscriptionGate;
 
     public UserRoleServiceImpl(UserRoleRepository userRoles,
                                AppUserRepository users,
@@ -58,7 +59,8 @@ public class UserRoleServiceImpl implements UserRoleService {
                                AuthorityCeiling authorityCeiling,
                                PermissionResolver permissionResolver,
                                AuditService audit,
-                               UserCompanyService userCompanyService) {
+                               UserCompanyService userCompanyService,
+                               com.erp.modules.subscription.service.SubscriptionGate subscriptionGate) {
         this.userRoles = userRoles;
         this.users = users;
         this.roles = roles;
@@ -69,6 +71,7 @@ public class UserRoleServiceImpl implements UserRoleService {
         this.permissionResolver = permissionResolver;
         this.audit = audit;
         this.userCompanyService = userCompanyService;
+        this.subscriptionGate = subscriptionGate;
     }
 
     @Override
@@ -121,7 +124,14 @@ public class UserRoleServiceImpl implements UserRoleService {
 
         Long grantedBy = RequestContext.get().userId();
         UserRole ur = new UserRole(user.getId(), role, company.getId(), branchId, grantedBy);
+        // ADR-0075 D-4: a role beyond the waiter bundle is what makes a user take a seat, so the user
+        // cap is checked here - refused only when this grant raises the seats in use past the cap.
+        Long orgId = user.getOrganisationId();
+        Long seatsBefore = orgId == null ? null : subscriptionGate.seatsBefore(orgId);
         userRoles.save(ur);
+        if (seatsBefore != null) {
+            subscriptionGate.assertSeatsAfter(orgId, seatsBefore);
+        }
 
         // ADR-0046: membership is a prerequisite (asserted above), no longer auto-created here.
         // Evict only THIS user's cached permission sets, and again once the transaction commits —

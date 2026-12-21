@@ -1,0 +1,227 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { environment } from '../../../../environments/environment';
+import { SessionStore } from '../../../core/auth/session.store';
+import { assertA11y } from '../../../../testing/a11y.helper';
+import { MySubscription } from '../platform/subscription.model';
+import { MySubscriptionComponent } from './my-subscription.component';
+import { NotInPlanComponent } from './not-in-plan.component';
+import { UPGRADE_SENT_MESSAGE } from './upgrade-request';
+
+const api = environment.apiBaseUrl;
+
+const mine = (over: Partial<MySubscription> = {}): MySubscription => ({
+  planCode: 'STANDARD',
+  planName: 'Standard',
+  stage: 'ACTIVE',
+  billingCycle: 'MONTHLY',
+  trialEndsOn: null,
+  paidUntil: '2026-12-31',
+  dueDate: '2026-12-31',
+  readOnlyFrom: '2027-01-08',
+  suspendedFrom: '2027-01-15',
+  addOnRestaurant: false,
+  addOnOrbixHq: false,
+  addOnMobilePos: false,
+  caps: [
+    { resource: 'USERS', planLimit: 10, override: null, effectiveLimit: 10, inUse: 10 },
+    { resource: 'PRODUCTS', planLimit: 2000, override: null, effectiveLimit: 2000, inUse: 120 },
+    { resource: 'COMPANIES', planLimit: null, override: null, effectiveLimit: null, inUse: 1 },
+  ],
+  modules: [{ code: 'POS', name: 'Point of sale' }],
+  lockedModules: [
+    { code: 'MANUFACTURING', name: 'Manufacturing', availableOn: 'Premium plan', prefixes: ['MFG.'], codes: [], exceptions: [] },
+  ],
+  invoices: [
+    {
+      uid: 'I1', invoiceNo: 'SUB-000001', organisationUid: 'T1', organisationName: 'Acme', planCode: 'STANDARD',
+      planName: 'Standard', billingCycle: 'MONTHLY', periodStart: '2027-01-01', periodEnd: '2027-01-31',
+      issuedOn: '2026-12-20', dueOn: '2027-01-01', currencyCode: 'TZS', subtotal: 100000, vatRate: 18,
+      vatAmount: 18000, total: 118000, status: 'OPEN', paidOn: null, voidReason: null,
+      seller: { name: 'Orbix', tin: '1', vrn: '2' }, buyer: { name: 'Acme', tin: '3', vrn: null },
+      lines: [{ lineNo: 1, itemCode: 'STANDARD', description: 'Standard plan', amount: 100000 }],
+    },
+  ],
+  payments: [
+    { uid: 'P1', amount: 118000, currencyCode: 'TZS', paidOn: '2026-11-30', paidUntil: '2026-12-31', reference: 'MP-1', note: null, recordedAt: '2026-11-30T08:00:00Z', recordedBy: null },
+  ],
+  upgradeRequestOpen: false,
+  catalogue: { plans: [], addOns: [] },
+  ...over,
+});
+
+describe('MySubscriptionComponent', () => {
+  let fixture: ComponentFixture<MySubscriptionComponent>;
+  let comp: MySubscriptionComponent;
+  let http: HttpTestingController;
+
+  function setup(s: MySubscription): void {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    TestBed.inject(SessionStore).clear();
+    fixture = TestBed.createComponent(MySubscriptionComponent);
+    comp = fixture.componentInstance;
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(`${api}/my-subscription`).flush(s);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => http.verify({ ignoreCancelled: true }));
+
+  const el = (): HTMLElement => fixture.nativeElement;
+  const q = (id: string): HTMLElement | null => el().querySelector(`[data-testid="${id}"]`);
+  const upgradeButton = (): HTMLButtonElement | undefined =>
+    Array.from(el().querySelectorAll('button[type="submit"]') as NodeListOf<HTMLButtonElement>).find((b) =>
+      b.textContent!.includes('Request upgrade'),
+    );
+
+  it('shows the error state with Retry', () => {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
+    fixture = TestBed.createComponent(MySubscriptionComponent);
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+    http.expectOne(`${api}/my-subscription`).flush({ errors: ['x'] }, { status: 500, statusText: 'Err' });
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Could not load your subscription');
+  });
+
+  it('shows plan, usage against limits (Products included), and modules in / not in the plan', () => {
+    setup(mine());
+    expect(q('my-current')!.textContent).toContain('Standard');
+    const caps = q('my-caps')!.textContent!;
+    expect(caps).toContain('Products');
+    expect(caps).toContain('120 of 2000');
+    expect(caps).toContain('1 (no limit)');
+    expect(caps).toContain('At limit'); // users 10 of 10
+    expect(q('my-modules')!.textContent).toContain('Point of sale');
+    expect(q('my-locked')!.textContent).toContain('Manufacturing: available on Premium plan');
+  });
+
+  it('lists invoices and opens the detail', () => {
+    setup(mine());
+    expect(q('my-invoices')!.textContent).toContain('SUB-000001');
+    comp.viewedInvoice.set(mine().invoices[0]);
+    fixture.detectChanges();
+    expect(q('invoice-detail')!.textContent).toContain('118,000.00');
+  });
+
+  it('shows payments', () => {
+    setup(mine());
+    expect(q('my-payments')!.textContent).toContain('MP-1');
+  });
+
+  it('Request upgrade posts the chosen module and note', () => {
+    setup(mine());
+    comp.moduleCode.set('MANUFACTURING');
+    comp.note.set(' we need it ');
+    upgradeButton()!.click();
+    const post = http.expectOne(`${api}/my-subscription/upgrade-requests`);
+    expect(post.request.body).toEqual({ moduleCode: 'MANUFACTURING', note: 'we need it' });
+    post.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(q('upgrade-sent')!.textContent).toContain(UPGRADE_SENT_MESSAGE);
+    expect(upgradeButton()).toBeUndefined();
+  });
+
+  it('with no module or note, posts an empty body', () => {
+    setup(mine());
+    comp.requestUpgrade();
+    expect(http.expectOne(`${api}/my-subscription/upgrade-requests`).request.body).toEqual({});
+  });
+
+  it('when a request is already open: no button, only the sent text', () => {
+    setup(mine({ upgradeRequestOpen: true }));
+    expect(upgradeButton()).toBeUndefined();
+    expect(q('upgrade-sent')!.textContent).toContain('Your request has been sent; your provider will contact you.');
+    comp.requestUpgrade();
+    http.expectNone(`${api}/my-subscription/upgrade-requests`);
+  });
+
+  it('a 409 shows the server message and switches to the sent state', () => {
+    setup(mine());
+    comp.requestUpgrade();
+    http.expectOne(`${api}/my-subscription/upgrade-requests`).flush(
+      { errors: ['A request is already open.'] },
+      { status: 409, statusText: 'Conflict' },
+    );
+    expect(comp.requestError()).toBe('A request is already open.');
+    expect(comp.requestOpen()).toBe(true);
+  });
+
+  it('with no plan: says unrestricted, no usage, no upgrade form', () => {
+    setup(mine({ planCode: null, planName: null, stage: 'UNRESTRICTED', caps: [], modules: [], lockedModules: [] }));
+    expect(q('my-unrestricted')).not.toBeNull();
+    expect(q('my-caps')).toBeNull();
+    expect(upgradeButton()).toBeUndefined();
+  });
+
+  it('has no axe violations', async () => {
+    setup(mine());
+    comp.viewedInvoice.set(mine().invoices[0]);
+    fixture.detectChanges();
+    await assertA11y(fixture);
+  }, 20_000);
+});
+
+describe('NotInPlanComponent', () => {
+  const locked = {
+    code: 'MANUFACTURING', name: 'Manufacturing', availableOn: 'Premium plan', prefixes: ['MFG.'], codes: [], exceptions: [],
+  };
+  let fixture: ComponentFixture<NotInPlanComponent>;
+  let http: HttpTestingController;
+
+  function setup(perms: string[]): void {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const session = TestBed.inject(SessionStore);
+    session.clear();
+    session.setPermissions(perms);
+    session.setSubscription({
+      planCode: 'STANDARD', planName: 'Standard', stage: 'ACTIVE', dueDate: null, readOnlyFrom: null,
+      suspendedFrom: null, addOnRestaurant: false, addOnOrbixHq: false, addOnMobilePos: false,
+      lockedModules: [locked], openInvoiceNo: null, openInvoiceTotal: null, openInvoiceCurrency: null,
+    });
+    fixture = TestBed.createComponent(NotInPlanComponent);
+    fixture.componentRef.setInput('module', 'MANUFACTURING');
+    http = TestBed.inject(HttpTestingController);
+    fixture.detectChanges();
+  }
+
+  afterEach(() => {
+    http.verify({ ignoreCancelled: true });
+    TestBed.inject(SessionStore).clear();
+  });
+
+  const text = (): string => fixture.nativeElement.textContent as string;
+
+  it('names the module, the plan and where it is available', () => {
+    setup(['STOCK.VIEW']);
+    expect(text()).toContain('Manufacturing is not part of your Standard plan. It is available on Premium plan.');
+  });
+
+  it('non-admins are told to ask their administrator, with no button', () => {
+    setup(['STOCK.VIEW']);
+    expect(text()).toContain('Ask your administrator to request it.');
+    expect(fixture.nativeElement.querySelector('button')).toBeNull();
+  });
+
+  it('administrators can request the upgrade for that module', () => {
+    setup(['COMPANY.MANAGE']);
+    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    const post = http.expectOne(`${api}/my-subscription/upgrade-requests`);
+    expect(post.request.body).toEqual({ moduleCode: 'MANUFACTURING' });
+    post.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(text()).toContain(UPGRADE_SENT_MESSAGE);
+  });
+
+  it('has no axe violations', async () => {
+    setup(['COMPANY.MANAGE']);
+    await assertA11y(fixture);
+  }, 20_000);
+});
