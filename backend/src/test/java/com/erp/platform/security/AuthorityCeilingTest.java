@@ -17,7 +17,7 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for the {@link AuthorityCeiling} invariant (ADR-0059). The caller's effective permission
+ * Unit tests for the {@link AuthorityCeiling} invariant (ADR-0059). The caller's granted permission
  * set is provided by a mocked {@link PermissionResolver}; the tests exercise the subset rule, the
  * reserved-permission floor, the root exemption, the fail-closed defaults and the system-role block.
  */
@@ -35,7 +35,7 @@ class AuthorityCeilingTest {
     }
 
     private void callerHolds(String... codes) {
-        when(resolver.resolve(anyLong(), anyLong(), any(), anyLong())).thenReturn(Set.of(codes));
+        when(resolver.resolveGranted(anyLong(), anyLong(), any(), anyLong())).thenReturn(Set.of(codes));
     }
 
     // ---- subset rule -------------------------------------------------------
@@ -57,10 +57,31 @@ class AuthorityCeilingTest {
     }
 
     @Test
+    @DisplayName("a code the tenant's plan locks is measured by the grant, not by the plan (ADR-0069)")
+    void confer_planLockedCodeTheCallerWasGranted_passes() {
+        // Granted (raw) the restaurant code; the plan-filtered set would not carry it.
+        callerHolds("POS.SALE.CREATE", "RESTAURANT.ORDER.MANAGE");
+        when(resolver.resolve(anyLong(), anyLong(), any(), anyLong()))
+                .thenReturn(Set.of("POS.SALE.CREATE"));
+        assertThatCode(() -> ceiling.assertCanConfer(nonRoot(),
+                List.of("POS.SALE.CREATE", "RESTAURANT.ORDER.MANAGE")))
+                .doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("a code the caller was never granted is still refused, plan or no plan")
+    void confer_codeNeverGranted_stillRefused() {
+        callerHolds("POS.SALE.CREATE");
+        assertThatThrownBy(() -> ceiling.assertCanConfer(nonRoot(),
+                List.of("POS.SALE.CREATE", "RESTAURANT.ORDER.MANAGE")))
+                .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
     void confer_emptyCodes_alwaysAllowed_withoutResolving() {
         assertThatCode(() -> ceiling.assertCanConfer(nonRoot(), List.of()))
                 .doesNotThrowAnyException();
-        verify(resolver, never()).resolve(anyLong(), anyLong(), any(), anyLong());
+        verify(resolver, never()).resolveGranted(anyLong(), anyLong(), any(), anyLong());
     }
 
     // ---- root exemption / fail-closed --------------------------------------
@@ -69,7 +90,7 @@ class AuthorityCeilingTest {
     void confer_rootCaller_isExempt_evenForReserved() {
         assertThatCode(() -> ceiling.assertCanConfer(root(), List.of("ROLE.MANAGE", "USER.MANAGE")))
                 .doesNotThrowAnyException();
-        verify(resolver, never()).resolve(anyLong(), anyLong(), any(), anyLong());
+        verify(resolver, never()).resolveGranted(anyLong(), anyLong(), any(), anyLong());
     }
 
     @Test

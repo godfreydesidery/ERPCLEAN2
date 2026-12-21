@@ -17,9 +17,17 @@ import org.springframework.stereotype.Component;
  * powers but never the power to administer users or roles.
  *
  * <p>Root ({@code is_root}) is exempt everywhere, consistent with {@link PermissionResolver} and
- * ADR-0001 D-E. The caller's effective set is resolved by the same {@link PermissionResolver} the
- * {@code @perm} gate uses, so the ceiling can never diverge from what the caller can actually do. It
- * fails closed: a caller with no active company / no resolved permissions can confer nothing.
+ * ADR-0001 D-E. The caller's set is resolved by the same {@link PermissionResolver} the
+ * {@code @perm} gate uses, from the same role grants in the same active scope. It fails closed: a
+ * caller with no active company / no resolved permissions can confer nothing.
+ *
+ * <p><b>Subscription plans (ADR-0069).</b> The ceiling compares GRANTS with GRANTS: the caller's
+ * role grants before the tenant's plan is applied ({@link PermissionResolver#resolveGranted}),
+ * against a role's own codes or a target user's own grants, which are raw as well. Comparing them
+ * with the plan-filtered set instead refused every shipped bundle on a plan without the restaurant
+ * add-on - even Waiter and Cashier carry a restaurant code - so a tenant's administrator could grant
+ * no standard role at all. Nothing widens: the plan still hides a locked code from the grantee just
+ * as it hides it from the administrator, and a code the caller was never granted is still refused.
  *
  * <p>Called from the three authority-conferring boundaries — {@code UserRoleServiceImpl.grant}
  * (assign a role), {@code RoleServiceImpl.setPermissions} (author what a role confers), and
@@ -75,7 +83,7 @@ public class AuthorityCeiling {
     /**
      * Assert the caller may confer every code in {@code codes}. Root is exempt. Otherwise:
      * <ol>
-     *   <li><b>subset</b> — every code must be in the caller's effective permission set; you cannot
+     *   <li><b>subset</b> — every code must be among the caller's role grants in scope; you cannot
      *       confer a permission you do not hold;</li>
      *   <li><b>reserved floor</b> — if any code is reserved, the caller must hold ALL reserved codes.</li>
      * </ol>
@@ -89,7 +97,7 @@ public class AuthorityCeiling {
         if (codes == null || codes.isEmpty()) {
             return; // conferring nothing is always permitted
         }
-        Set<String> callerCodes = callerEffectivePermissions(principal);
+        Set<String> callerCodes = callerGrantedPermissions(principal);
         if (!callerCodes.containsAll(codes)) {
             throw ForbiddenException.notPermitted(); // (1) subset
         }
@@ -146,11 +154,12 @@ public class AuthorityCeiling {
         assertCanConfer(principal, roleCodes);
     }
 
-    private Set<String> callerEffectivePermissions(RequestContext.Principal principal) {
+    /** The caller's role grants in scope, before the tenant's plan (see the class note). */
+    private Set<String> callerGrantedPermissions(RequestContext.Principal principal) {
         if (principal == null) {
             return Set.of();
         }
-        return permissionResolver.resolve(
+        return permissionResolver.resolveGranted(
                 principal.userId(), principal.companyId(), principal.branchId(), System.currentTimeMillis());
     }
 }
