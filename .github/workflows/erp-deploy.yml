@@ -6,6 +6,10 @@ name: ERP deploy
 # ran. Manual only. kilimanjaro and group wait for the owner's approval (GitHub Environments
 # with required reviewers). Runbook: docs/runbooks/contabo-deploy.md
 #
+# Version left blank: uat gets the newest release; kilimanjaro and group get the version uat is
+# running now - what was tested is what goes out. Type a version only to deploy something else,
+# e.g. to go back to an older release.
+#
 # Safety: the SSH key is an ENVIRONMENT secret, so an environment that was never set up (and so
 # has no approval rule) has no key and the job stops. The key can only run orbix-deploy-gate on
 # the server (deploy / rollback / status). The log is public: the server prints versions,
@@ -23,9 +27,11 @@ on:
           - kilimanjaro
           - group
       version:
-        description: 'Release version, e.g. 1.13.0 (built by "ERP release build")'
-        required: true
+        description: 'Version - leave blank: uat gets the newest release, others get what uat runs'
+        required: false
         type: string
+
+run-name: Deploy ${{ inputs.version || (inputs.instance == 'uat' && 'the newest release' || 'the version on uat') }} to ${{ inputs.instance }}
 
 permissions:
   contents: read
@@ -36,7 +42,7 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy ${{ inputs.version }} to ${{ inputs.instance }}
+    name: Deploy ${{ inputs.version || (inputs.instance == 'uat' && 'the newest release' || 'the version on uat') }} to ${{ inputs.instance }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment:
@@ -44,7 +50,8 @@ jobs:
       url: https://erp-${{ inputs.instance }}.orbixsystems.app
     env:
       INSTANCE: ${{ inputs.instance }}
-      VERSION: ${{ inputs.version }}
+      # The input. The version itself is worked out below and handed on as $VERSION.
+      REQUESTED: ${{ inputs.version }}
       DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
     steps:
       - name: Check the request
@@ -52,8 +59,8 @@ jobs:
           KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version must look like 1.13.0"; exit 1
+          if [ -n "$REQUESTED" ] && [[ ! "$REQUESTED" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must look like 1.13.0, or be left blank"; exit 1
           fi
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::Deploys run from main only"; exit 1
@@ -63,10 +70,50 @@ jobs:
             exit 1
           fi
 
+      - name: Prepare SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      # The server's status table has one line per instance: INSTANCE VERSION ...
+      - name: Work out the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          STATUS=$(ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "deploy@$DEPLOY_HOST" "status")
+          running() { awk -v i="$1" '$1 == i { print $2 }' <<< "$STATUS"; }
+          FROM=$(running "$INSTANCE")
+          if [ -n "$REQUESTED" ]; then
+            VERSION=$REQUESTED
+          elif [ "$INSTANCE" = "uat" ]; then
+            VERSION=$(gh api --paginate "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/erp-v" --jq '.[].ref' \
+              | sed -n 's#^refs/tags/erp-v##p' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+            [ -n "$VERSION" ] || { echo "::error::No release found - run 'ERP release build' first"; exit 1; }
+          else
+            VERSION=$(running uat)
+            if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::uat is not running a release (${VERSION:-nothing found}) - type the version to deploy"; exit 1
+            fi
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "$INSTANCE: ${FROM:-unknown} -> $VERSION"
+          {
+            echo "### $INSTANCE: ${FROM:-unknown} -> $VERSION"
+            [ "$FROM" != "$VERSION" ] || echo "$INSTANCE already runs $VERSION - deploying it again."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # Only a finished release can be deployed: "ERP release build" pushes the erp-v tag last,
       # after both images. Then the images are checked without logging in - exactly what the
       # server can see (the images are public).
-      - name: ${{ inputs.version }} is a finished release, images public
+      - name: The version is a finished release, images public
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -82,18 +129,7 @@ jobs:
             fi
           done
 
-      - name: Prepare SSH
-        env:
-          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
-
-      - name: Deploy ${{ inputs.version }} to ${{ inputs.instance }}
+      - name: Deploy
         run: |
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
             -o ServerAliveInterval=30 "deploy@$DEPLOY_HOST" "deploy $INSTANCE $VERSION"

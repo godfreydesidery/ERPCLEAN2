@@ -60,16 +60,31 @@ Consequences:
 1. Code reaches `main` the usual way: a PR into `develop`, then `develop` → `main`. Before
    building, run the release build's checks on your own machine (see
    [Before you start a release build](#before-you-start-a-release-build) below).
-2. **Actions → "ERP release build" → Run workflow** (branch `main`) → version `1.13.0`.
+2. **Actions → "ERP release build" → Run workflow** (branch `main`) → pick **patch**, **minor** or
+   **major**. The workflow works out the number from the newest `erp-v` tag: from `1.13.2`, patch
+   gives `1.13.3`, minor `1.14.0`, major `2.0.0`.
+   - **patch** = fixes only. **minor** = new features, new screens, or a database migration.
+     **major** = a big change clients must prepare for. A patch that adds a migration is refused
+     with a message to run it again as minor; a patch with a `feat` pull request gets a warning.
+   - The run's summary lists the pull requests in the release and any new migrations, so there is
+     nothing to remember from the last release.
+   - Typing an exact version in the second box still works (it must be newer than the newest
+     release). Leave it blank otherwise.
    - Runs the backend unit and architecture tests and the web tests, then builds the jar and Angular.
-   - Builds and pushes the two images `orbixerp-api:1.13.0` and `orbixerp-web:1.13.0`, and tags the
-     commit `erp-v1.13.0`.
+   - Builds and pushes the two images `orbixerp-api:<version>` and `orbixerp-web:<version>`, and tags
+     the commit `erp-v<version>`.
    - A finished version (its `erp-v` tag exists) cannot be built again. Fix forward with a new
-     version. A build that failed before the tag can be run again with the same version.
-3. **Actions → "ERP deploy"** → version `1.13.0`, instance `uat` → Run.
+     version. A build that failed before the tag can be run again: choose the same bump (the tag
+     was never pushed, so the same number comes out) or type the version. A `main` commit that is
+     already a release is refused - merge something new first.
+3. **Actions → "ERP deploy"** → instance `uat`, version **blank** → Run. Blank on `uat` means the
+   newest release.
 4. Test on UAT. To rehearse on a client's current data first, see section 5.
-5. **Actions → "ERP deploy"** → `1.13.0`, `kilimanjaro`. The job waits for approval: open the run,
-   choose **Review deployments**, then **Approve**. Do the same for `group`.
+5. **Actions → "ERP deploy"** → instance `kilimanjaro`, version **blank**. Blank on a client instance
+   means **the version UAT is running now**, so what was tested is what goes out. The job waits for
+   approval: open the run, choose **Review deployments**, then **Approve**. Do the same for `group`.
+   - Type a version only to deploy something else, e.g. to go back to an older release.
+   - The run's summary shows the change, e.g. `kilimanjaro: 1.13.2 -> 1.14.0`.
 
 Nothing ever deploys by itself. A merge to `main` does not touch the server. The GitHub mobile app
 can run and approve these workflows too.
@@ -92,7 +107,7 @@ git status --short --untracked-files=no   # must print nothing (no changed track
 | 3 | `web/` | `npm test -- --watch=false` | "… unit tests …" |
 | 4 | `web/` | `npm run build` | "… production build" |
 
-All four must finish green. Then start "ERP release build" with the version. On GitHub these
+All four must finish green. Then start "ERP release build". On GitHub these
 steps took about 3 minutes for 1.13.0 (backend 1½, web 1¼); a first local run is slower while Maven
 and npm fill their caches.
 
