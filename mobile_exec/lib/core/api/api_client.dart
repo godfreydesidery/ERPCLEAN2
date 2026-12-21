@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../app/version.dart';
 import 'api_exception.dart';
 import 'api_response.dart';
 import 'erp_tls.dart';
@@ -53,6 +54,9 @@ class ApiClient {
     options.headers['X-Request-Id'] = reqId;
     // ADR-0069 D-9: the server gates the OrbixHQ add-on on this header.
     options.headers['X-Client-App'] = 'orbixhq';
+    // ERP ADR-0075 D-9: the version lets the server refuse an out-of-date app if the operator
+    // ever switches that on.
+    options.headers['X-Client-Version'] = kAppVersion;
 
     final idem = options.extra['idempotencyKey'] as String?;
     if (idem != null) options.headers['Idempotency-Key'] = idem;

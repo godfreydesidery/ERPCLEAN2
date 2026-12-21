@@ -1,0 +1,227 @@
+<section class="admin-page">
+  <header class="page-head d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+      <h1 class="h4 mb-1">Subscriptions desk</h1>
+      <p class="text-muted mb-0">Revenue, tenants that are due, and upgrade requests.</p>
+    </div>
+    <div class="d-flex gap-2">
+      <a class="btn btn-outline-secondary" routerLink="/admin/platform/subscription-prices">Price list</a>
+      <a class="btn btn-outline-secondary" routerLink="/admin/platform/tenants">Tenants</a>
+    </div>
+  </header>
+
+  <!-- Overview -->
+  <div class="erp-card mb-3" aria-labelledby="deskOverviewTitle">
+    <div class="erp-card__head"><h2 id="deskOverviewTitle">Overview</h2></div>
+    <div class="erp-card__body">
+      @switch (overviewState()) {
+        @case ('loading') {
+          <p class="text-muted mb-0" aria-live="polite">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading overview…
+          </p>
+        }
+        @case ('error') {
+          <p class="text-danger mb-0" role="alert">
+            Could not load the overview.
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="loadOverview()">Retry</button>
+          </p>
+        }
+        @default {
+          @if (overview(); as o) {
+            <dl class="row mb-0" data-testid="overview">
+              <dt class="col-sm-4">Monthly recurring revenue</dt>
+              <dd class="col-sm-8" data-testid="mrr">
+                @for (m of o.monthlyRecurringRevenue; track m.currencyCode) {
+                  <div>{{ formatMoney(m.currencyCode, m.amount) }}</div>
+                } @empty { None }
+              </dd>
+              <dt class="col-sm-4">Outstanding invoices</dt>
+              <dd class="col-sm-8" data-testid="outstanding">
+                @for (m of o.outstanding; track m.currencyCode) {
+                  <div>{{ formatMoney(m.currencyCode, m.amount) }}</div>
+                } @empty { None }
+              </dd>
+              <dt class="col-sm-4">Tenants by status</dt>
+              <dd class="col-sm-8" data-testid="by-stage">
+                @for (s of stageCounts(); track s.stage) {
+                  <span class="status-tag me-2" [class]="'status-tag ' + stageTagClass(s.stage)">{{ stageLabel(s.stage) }}: {{ s.count }}</span>
+                } @empty { None }
+              </dd>
+              <dt class="col-sm-4">Open upgrade requests</dt>
+              <dd class="col-sm-8" data-testid="open-requests">{{ o.openUpgradeRequests }}</dd>
+              <dt class="col-sm-4">Tenants without a price</dt>
+              <dd class="col-sm-8" data-testid="without-price">
+                {{ o.tenantsWithoutPrice }}
+                @if (o.tenantsWithoutPrice > 0) {
+                  <span class="text-muted small">(no list price or contract price, so no invoice can be issued)</span>
+                }
+              </dd>
+            </dl>
+          }
+        }
+      }
+    </div>
+  </div>
+
+  <!-- Due list -->
+  <div class="erp-card mb-3" aria-labelledby="deskDueTitle">
+    <div class="erp-card__head d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h2 id="deskDueTitle">Due soon</h2>
+      <div>
+        <label class="form-label small mb-0 me-2" for="deskDays">Look ahead</label>
+        <select id="deskDays" class="form-select form-select-sm d-inline-block w-auto"
+                [ngModel]="days()" (ngModelChange)="setDays($event)">
+          @for (d of dayOptions; track d) { <option [value]="d">{{ d }} days</option> }
+        </select>
+      </div>
+    </div>
+    <div class="erp-card__body">
+      @switch (dueState()) {
+        @case ('loading') {
+          <p class="text-muted mb-0" aria-live="polite">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…
+          </p>
+        }
+        @case ('error') {
+          <p class="text-danger mb-0" role="alert">
+            Could not load the due list.
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="loadDue()">Retry</button>
+          </p>
+        }
+        @default {
+          @if (due().length === 0) {
+            <p class="text-muted mb-0" data-testid="no-due">No tenants are due within {{ days() }} days.</p>
+          } @else {
+            <div class="erp-table-wrap">
+              <table class="erp-table" data-testid="due-list">
+                <caption class="sr-only">Tenants due within {{ days() }} days or already lapsing</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Tenant</th>
+                    <th scope="col">Plan</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Due</th>
+                    <th scope="col">Open invoice</th>
+                    <th scope="col">Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (t of due(); track t.organisationUid) {
+                    <tr>
+                      <th scope="row">
+                        <a [routerLink]="['/admin/platform/tenants/uid', t.organisationUid, 'subscription']">{{ t.organisationName }}</a>
+                      </th>
+                      <td>{{ t.planName }}</td>
+                      <td><span class="status-tag" [class]="'status-tag ' + stageTagClass(t.stage)">{{ stageLabel(t.stage) }}</span></td>
+                      <td>
+                        @if (t.dueDate) {
+                          {{ t.dueDate | date: 'mediumDate' }}
+                          @if (t.daysToDue !== null) {
+                            <span class="text-muted small">({{ t.daysToDue < 0 ? (-t.daysToDue) + ' days overdue' : t.daysToDue === 0 ? 'today' : 'in ' + t.daysToDue + ' days' }})</span>
+                          }
+                        } @else { — }
+                      </td>
+                      <td>
+                        @if (t.openInvoiceNo) {
+                          {{ t.openInvoiceNo }}
+                          @if (t.openInvoiceTotal !== null && t.openInvoiceCurrency) {
+                            ({{ formatMoney(t.openInvoiceCurrency, t.openInvoiceTotal) }})
+                          }
+                        } @else { None }
+                      </td>
+                      <td>
+                        @if (t.problem) { <span class="text-danger" data-testid="due-problem">{{ t.problem }}</span> } @else { — }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      }
+    </div>
+  </div>
+
+  <!-- Upgrade requests -->
+  <div class="erp-card mb-3" aria-labelledby="deskReqTitle">
+    <div class="erp-card__head d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h2 id="deskReqTitle">Upgrade requests</h2>
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" id="deskShowHandled"
+               [ngModel]="showHandled()" (ngModelChange)="setShowHandled($event)" />
+        <label class="form-check-label" for="deskShowHandled">Include handled requests</label>
+      </div>
+    </div>
+    <div class="erp-card__body">
+      <div aria-live="polite">
+        @if (handleOk(); as msg) { <p class="text-success mb-2" role="status">{{ msg }}</p> }
+      </div>
+      @if (handleError(); as msg) { <p class="text-danger mb-2" role="alert">{{ msg }}</p> }
+      @switch (requestsState()) {
+        @case ('loading') {
+          <p class="text-muted mb-0" aria-live="polite">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…
+          </p>
+        }
+        @case ('error') {
+          <p class="text-danger mb-0" role="alert">
+            Could not load the upgrade requests.
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="loadRequests()">Retry</button>
+          </p>
+        }
+        @default {
+          @if (requests().length === 0) {
+            <p class="text-muted mb-0" data-testid="no-requests">No upgrade requests.</p>
+          } @else {
+            <div class="erp-table-wrap">
+              <table class="erp-table" data-testid="requests">
+                <caption class="sr-only">Upgrade requests from tenant administrators</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Tenant</th>
+                    <th scope="col">Wants</th>
+                    <th scope="col">Note</th>
+                    <th scope="col">Requested</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of requests(); track r.uid) {
+                    <tr>
+                      <th scope="row">
+                        <a [routerLink]="['/admin/platform/tenants/uid', r.organisationUid, 'subscription']">{{ r.organisationName }}</a>
+                      </th>
+                      <td>{{ r.moduleName || 'A plan upgrade' }}</td>
+                      <td>{{ r.note || '—' }}</td>
+                      <td>{{ r.createdAt | date: 'medium' }}{{ r.requestedBy ? ' by ' + r.requestedBy : '' }}</td>
+                      <td>
+                        {{ r.status }}
+                        @if (r.status !== 'OPEN') {
+                          <div class="small text-muted">{{ r.handledBy }} {{ r.handledAt | date: 'medium' }}{{ r.handledNote ? ': ' + r.handledNote : '' }}</div>
+                        }
+                      </td>
+                      <td>
+                        @if (r.status === 'OPEN' && canEdit()) {
+                          <label class="sr-only" [for]="'reqNote-' + r.uid">Note for {{ r.organisationName }}</label>
+                          <input [id]="'reqNote-' + r.uid" type="text" maxlength="500" class="form-control form-control-sm mb-1"
+                                 placeholder="Note (optional)"
+                                 [ngModel]="noteFor(r.uid)" (ngModelChange)="setNote(r.uid, $event)" />
+                          <button type="button" class="btn btn-sm btn-outline-primary me-1" [disabled]="handlingUid() !== null"
+                                  (click)="handle(r, 'DONE')" [attr.aria-label]="'Mark request from ' + r.organisationName + ' done'">Done</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="handlingUid() !== null"
+                                  (click)="handle(r, 'DECLINED')" [attr.aria-label]="'Decline request from ' + r.organisationName">Declined</button>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      }
+    </div>
+  </div>
+</section>

@@ -14,6 +14,7 @@ import {
   PlanDefinition,
   RecordPaymentRequest,
   SaveSubscriptionRequest,
+  SubscriptionInvoice,
   TenantSubscription,
   addCycle,
   localToday,
@@ -21,8 +22,9 @@ import {
   stageTagClass,
 } from './subscription.model';
 import { SubscriptionService } from './subscription.service';
+import { SubscriptionInvoiceComponent } from './subscription-invoice.component';
 
-const CAP_ORDER: CapResource[] = ['USERS', 'BRANCHES', 'TILLS', 'COMPANIES'];
+const CAP_ORDER: CapResource[] = ['USERS', 'BRANCHES', 'TILLS', 'COMPANIES', 'PRODUCTS'];
 
 /**
  * Platform console: one tenant's subscription (ADR-0069). Reading needs ORG.CREATE (the route
@@ -31,7 +33,7 @@ const CAP_ORDER: CapResource[] = ['USERS', 'BRANCHES', 'TILLS', 'COMPANIES'];
  */
 @Component({
   selector: 'app-tenant-subscription',
-  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink],
+  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, SubscriptionInvoiceComponent],
   templateUrl: './tenant-subscription.component.html',
   styleUrl: './tenant-list.component.scss',
 })
@@ -69,7 +71,11 @@ export class TenantSubscriptionComponent implements OnInit {
     BRANCHES: signal<number | null>(null),
     TILLS: signal<number | null>(null),
     COMPANIES: signal<number | null>(null),
+    PRODUCTS: signal<number | null>(null),
   };
+  /** Negotiated price per period excluding VAT (replaces the price list). Both or neither. */
+  readonly contractAmount = signal<number | null>(null);
+  readonly contractCurrency = signal('');
   readonly planSubmitted = signal(false);
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
@@ -86,6 +92,21 @@ export class TenantSubscriptionComponent implements OnInit {
   readonly paying = signal(false);
   readonly payError = signal<string | null>(null);
   readonly payOk = signal(false);
+  /** Set while the payment is against an invoice (amount and currency come from it). */
+  readonly payInvoice = signal<SubscriptionInvoice | null>(null);
+  /** True once the operator is asked to confirm moving paid-until earlier. */
+  readonly earlierPending = signal(false);
+
+  // ── Invoices ──
+  readonly viewedInvoice = signal<SubscriptionInvoice | null>(null);
+  readonly issuePeriodEnd = signal('');
+  readonly issuing = signal(false);
+  readonly invoiceError = signal<string | null>(null);
+  readonly invoiceOk = signal<string | null>(null);
+  readonly voidTarget = signal<SubscriptionInvoice | null>(null);
+  readonly voidReason = signal('');
+  readonly voidSubmitted = signal(false);
+  readonly voiding = signal(false);
 
   /** The catalogue entry for the plan chosen in the form (not yet saved), if any. */
   readonly selectedPlan = computed<PlanDefinition | null>(
@@ -115,6 +136,13 @@ export class TenantSubscriptionComponent implements OnInit {
         errors.push(`${CAP_LABELS[r]} override must be a whole number, 0 or more.`);
       }
     }
+    const amt = this.contractAmount();
+    const cur = this.contractCurrency().trim();
+    if ((amt === null) !== (cur === '')) {
+      errors.push('Enter both the contract amount and its currency, or leave both empty.');
+    } else if (amt !== null && !(amt > 0)) {
+      errors.push('The contract amount must be more than 0.');
+    }
     return errors;
   });
 
@@ -124,7 +152,8 @@ export class TenantSubscriptionComponent implements OnInit {
     if (amount === null || !(amount >= 0)) errors.push('Enter the amount paid.');
     if (!this.payCurrency().trim()) errors.push('Enter the currency.');
     if (!this.payPaidOn()) errors.push('Enter the date paid.');
-    if (!this.payPaidUntil()) errors.push('Enter the new paid-until date.');
+    if (!this.payInvoice() && !this.payPaidUntil()) errors.push('Enter the new paid-until date.');
+    if (this.payPaidOn() > localToday()) errors.push('The date paid cannot be in the future.');
     return errors;
   });
 
@@ -165,6 +194,8 @@ export class TenantSubscriptionComponent implements OnInit {
     this.graceDays.set(sub.assigned ? sub.graceDays : 7);
     this.readOnlyDays.set(sub.assigned ? sub.readOnlyDays : 7);
     this.notes.set(sub.notes ?? '');
+    this.contractAmount.set(sub.contractAmount ?? null);
+    this.contractCurrency.set(sub.contractCurrency ?? '');
     for (const r of CAP_ORDER) {
       this.overrides[r].set(sub.caps.find((c) => c.resource === r)?.override ?? null);
     }
@@ -181,6 +212,31 @@ export class TenantSubscriptionComponent implements OnInit {
     this.payReference.set('');
     this.payNote.set('');
     this.paySubmitted.set(false);
+    this.payInvoice.set(null);
+    this.earlierPending.set(false);
+  }
+
+  /** Starts a payment against an invoice: amount and currency pre-filled from it, paid-until implied. */
+  payAgainstInvoice(inv: SubscriptionInvoice): void {
+    this.prefillPayment();
+    this.payInvoice.set(inv);
+    this.payAmount.set(inv.total);
+    this.payCurrency.set(inv.currencyCode);
+    this.payPaidUntil.set('');
+    this.payOk.set(false);
+    this.payError.set(null);
+  }
+
+  /** Back to a free-form payment. */
+  clearPayInvoice(): void {
+    this.prefillPayment();
+  }
+
+  /** True when the typed paid-until is before the current one (needs explicit confirmation). */
+  movesPaidUntilEarlier(): boolean {
+    const current = this.subscription()?.paidUntil;
+    const next = this.payPaidUntil();
+    return !this.payInvoice() && !!current && !!next && next < current;
   }
 
   buildSaveRequest(): SaveSubscriptionRequest {
@@ -199,6 +255,9 @@ export class TenantSubscriptionComponent implements OnInit {
       maxBranchesOverride: this.overrides.BRANCHES(),
       maxTillsOverride: this.overrides.TILLS(),
       maxCompaniesOverride: this.overrides.COMPANIES(),
+      maxProductsOverride: this.overrides.PRODUCTS(),
+      contractAmount: this.contractAmount(),
+      contractCurrency: this.contractAmount() === null ? null : this.contractCurrency().trim().toUpperCase(),
       notes: opt(this.notes()),
     };
   }
@@ -223,25 +282,34 @@ export class TenantSubscriptionComponent implements OnInit {
     });
   }
 
-  buildPaymentRequest(): RecordPaymentRequest {
+  buildPaymentRequest(allowEarlier = false): RecordPaymentRequest {
     const opt = (s: string): string | null => s.trim() || null;
+    const inv = this.payInvoice();
     return {
       amount: this.payAmount() ?? 0,
       currencyCode: this.payCurrency().trim().toUpperCase(),
       paidOn: this.payPaidOn(),
-      paidUntil: this.payPaidUntil(),
+      paidUntil: inv ? null : this.payPaidUntil(),
       reference: opt(this.payReference()),
       note: opt(this.payNote()),
+      ...(inv ? { invoiceUid: inv.uid } : {}),
+      ...(allowEarlier ? { allowEarlierPaidUntil: true } : {}),
     };
   }
 
-  recordPayment(): void {
+  /** Submit. Moving paid-until earlier first asks for confirmation (see confirmEarlierPayment). */
+  recordPayment(allowEarlier = false): void {
     this.paySubmitted.set(true);
     this.payError.set(null);
     this.payOk.set(false);
     if (this.paying() || !this.subscription()?.assigned || this.payErrors().length > 0) return;
+    if (!allowEarlier && this.movesPaidUntilEarlier()) {
+      this.earlierPending.set(true);
+      return;
+    }
+    this.earlierPending.set(false);
     this.paying.set(true);
-    this.service.recordPayment(this.uid(), this.buildPaymentRequest()).subscribe({
+    this.service.recordPayment(this.uid(), this.buildPaymentRequest(allowEarlier)).subscribe({
       next: (sub) => {
         this.paying.set(false);
         this.apply(sub);
@@ -250,6 +318,88 @@ export class TenantSubscriptionComponent implements OnInit {
       error: (err) => {
         this.paying.set(false);
         this.payError.set(this.messageFrom(err, 'Could not record the payment.'));
+      },
+    });
+  }
+
+  confirmEarlierPayment(): void {
+    this.recordPayment(true);
+  }
+
+  cancelEarlierPayment(): void {
+    this.earlierPending.set(false);
+  }
+
+  /** Re-reads the subscription (invoices included) after an invoice action. */
+  private refresh(): void {
+    this.service.get(this.uid()).subscribe({
+      next: (sub) => {
+        const keepPay = this.payInvoice();
+        this.apply(sub);
+        // Keep an in-progress invoice payment only if that invoice is still open.
+        const still = keepPay && sub.invoices.find((i) => i.uid === keepPay.uid && i.status === 'OPEN');
+        if (still) this.payAgainstInvoice(still);
+      },
+    });
+  }
+
+  issueInvoice(): void {
+    const sub = this.subscription();
+    this.invoiceError.set(null);
+    this.invoiceOk.set(null);
+    const custom = sub?.billingCycle === 'CUSTOM';
+    if (this.issuing() || !sub?.assigned) return;
+    if (custom && !this.issuePeriodEnd()) {
+      this.invoiceError.set('Enter the period end date for a custom billing cycle.');
+      return;
+    }
+    this.issuing.set(true);
+    this.service.issueInvoice(this.uid(), custom ? this.issuePeriodEnd() : undefined).subscribe({
+      next: (inv) => {
+        this.issuing.set(false);
+        this.invoiceOk.set(`Invoice ${inv.invoiceNo} issued.`);
+        this.refresh();
+      },
+      error: (err) => {
+        this.issuing.set(false);
+        this.invoiceError.set(this.messageFrom(err, 'Could not issue the invoice.'));
+      },
+    });
+  }
+
+  viewInvoice(inv: SubscriptionInvoice): void {
+    this.viewedInvoice.set(inv);
+  }
+
+  startVoid(inv: SubscriptionInvoice): void {
+    this.voidTarget.set(inv);
+    this.voidReason.set('');
+    this.voidSubmitted.set(false);
+    this.invoiceError.set(null);
+  }
+
+  cancelVoid(): void {
+    this.voidTarget.set(null);
+  }
+
+  confirmVoid(): void {
+    const inv = this.voidTarget();
+    this.voidSubmitted.set(true);
+    const reason = this.voidReason().trim();
+    if (!inv || !reason || this.voiding()) return;
+    this.voiding.set(true);
+    this.service.voidInvoice(inv.uid, reason).subscribe({
+      next: () => {
+        this.voiding.set(false);
+        this.voidTarget.set(null);
+        if (this.viewedInvoice()?.uid === inv.uid) this.viewedInvoice.set(null);
+        if (this.payInvoice()?.uid === inv.uid) this.prefillPayment();
+        this.invoiceOk.set(`Invoice ${inv.invoiceNo} voided.`);
+        this.refresh();
+      },
+      error: (err) => {
+        this.voiding.set(false);
+        this.invoiceError.set(this.messageFrom(err, 'Could not void the invoice.'));
       },
     });
   }
@@ -266,7 +416,8 @@ export class TenantSubscriptionComponent implements OnInit {
       case 'USERS': return plan.maxUsers;
       case 'BRANCHES': return plan.maxBranches;
       case 'TILLS': return plan.maxTills;
-      default: return plan.maxCompanies;
+      case 'COMPANIES': return plan.maxCompanies;
+      default: return plan.maxProducts ?? null;
     }
   }
 

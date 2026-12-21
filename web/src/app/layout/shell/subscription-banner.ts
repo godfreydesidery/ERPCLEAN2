@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   SubscriptionSummary,
   daysBetween,
+  formatMoney,
   localToday,
 } from '../../features/admin/platform/subscription.model';
 
@@ -18,15 +19,30 @@ function readable(iso: string): string {
   return new DatePipe('en-US').transform(iso, 'd MMM y') ?? iso;
 }
 
+/** " Invoice SUB-000012 (TZS 82,600.00) is open." or '' when none is open. */
+function invoiceSentence(sub: SubscriptionSummary): string {
+  if (!sub.openInvoiceNo) return '';
+  const total =
+    sub.openInvoiceTotal !== null && sub.openInvoiceTotal !== undefined && sub.openInvoiceCurrency
+      ? ` (${formatMoney(sub.openInvoiceCurrency, sub.openInvoiceTotal)})`
+      : '';
+  return ` Invoice ${sub.openInvoiceNo}${total} is open.`;
+}
+
 /**
  * The banner a tenant user sees for their subscription, or null when there is nothing to say
- * (unrestricted, suspended, or still far from the date). `today` is the browser's local date.
+ * (unrestricted, or still far from the due date). `today` is the browser's local date.
  * The wording is the owner's (ADR-0069).
  */
 export function subscriptionBanner(
   sub: SubscriptionSummary | null,
   today: string = localToday(),
 ): SubscriptionBanner | null {
+  const b = baseBanner(sub, today);
+  return b && sub ? { ...b, message: b.message + invoiceSentence(sub) } : b;
+}
+
+function baseBanner(sub: SubscriptionSummary | null, today: string): SubscriptionBanner | null {
   if (!sub) return null;
   switch (sub.stage) {
     case 'TRIAL':
@@ -51,6 +67,13 @@ export function subscriptionBanner(
           'Your subscription is overdue, so the system is read-only. ' +
           (sub.suspendedFrom ? `It will be suspended on ${readable(sub.suspendedFrom)}. ` : '') +
           'Payment restores full access.',
+      };
+    case 'SUSPENDED':
+      return {
+        severity: 'error',
+        message:
+          'Your subscription has lapsed and access is suspended. You can read and export; ' +
+          'ask your provider to restore it.',
       };
     default:
       return null;

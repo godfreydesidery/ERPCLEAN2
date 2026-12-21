@@ -27,9 +27,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class TenantSubscriptionController {
 
     private final SubscriptionService subscriptions;
+    private final com.erp.modules.subscription.service.SubscriptionBillingService billing;
 
-    public TenantSubscriptionController(SubscriptionService subscriptions) {
+    public TenantSubscriptionController(SubscriptionService subscriptions,
+            com.erp.modules.subscription.service.SubscriptionBillingService billing) {
         this.subscriptions = subscriptions;
+        this.billing = billing;
     }
 
     @GetMapping
@@ -53,5 +56,15 @@ public class TenantSubscriptionController {
     public TenantSubscriptionDto recordPayment(
             @PathVariable String uid, @Valid @RequestBody RecordSubscriptionPaymentRequest request) {
         return subscriptions.recordPayment(uid, request);
+    }
+
+    @PostMapping("/invoices")
+    @Operation(summary = "Issue the tenant's next invoice now (ADR-0075); refused while one is open")
+    @PreAuthorize("@perm.has('ORG.SUSPEND')")
+    public com.erp.modules.subscription.domain.dto.SubscriptionInvoiceDto issueInvoice(
+            @PathVariable String uid,
+            @Valid @RequestBody(required = false)
+            com.erp.modules.subscription.domain.dto.IssueInvoiceRequest request) {
+        return billing.issueInvoice(uid, request);
     }
 }

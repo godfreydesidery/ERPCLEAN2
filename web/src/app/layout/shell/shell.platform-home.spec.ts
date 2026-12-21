@@ -41,7 +41,8 @@ describe('ShellComponent — at home in the platform organisation', () => {
   it('shows only platform administration and says why', () => {
     const f = shell('platform');
     expect(new Set(routes(f))).toEqual(
-      new Set(['/admin/platform/tenants', '/admin/users', '/admin/roles', '/admin/audit']));
+      new Set(['/admin/platform/tenants', '/admin/platform/subscriptions',
+        '/admin/platform/subscription-prices', '/admin/users', '/admin/roles', '/admin/audit']));
     expect(f.nativeElement.querySelector('[data-testid="platform-home-banner"]')).not.toBeNull();
   });
 

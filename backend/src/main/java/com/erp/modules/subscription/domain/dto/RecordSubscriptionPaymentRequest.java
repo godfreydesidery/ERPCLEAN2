@@ -9,12 +9,21 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** A payment the operator records; {@code paidUntil} becomes the subscription's (ADR-0069 D-8). */
+/**
+ * A payment the operator records; {@code paidUntil} becomes the subscription's (ADR-0069 D-8).
+ *
+ * <p>ADR-0075: with {@code invoiceUid} the payment settles that open invoice - the amount and
+ * currency must be the invoice's, and paid-until becomes the invoice's period end ({@code paidUntil}
+ * may then be left out). Without it {@code paidUntil} is required, and a date earlier than the
+ * current paid-until is refused unless {@code allowEarlierPaidUntil} is true.
+ */
 public record RecordSubscriptionPaymentRequest(
         @NotNull @DecimalMin("0.00") @Digits(integer = 17, fraction = 2) BigDecimal amount,
         @NotBlank @Pattern(regexp = "[A-Za-z]{3}") String currencyCode,
         @NotNull LocalDate paidOn,
-        @NotNull LocalDate paidUntil,
+        LocalDate paidUntil,
         @Size(max = 100) String reference,
-        @Size(max = 500) String note) {
+        @Size(max = 500) String note,
+        @Size(max = 26) String invoiceUid,
+        Boolean allowEarlierPaidUntil) {
 }

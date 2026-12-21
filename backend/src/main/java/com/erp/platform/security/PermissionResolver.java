@@ -93,8 +93,17 @@ public class PermissionResolver {
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    /** The user's role grants in scope, before the tenant's plan is applied (cached). */
-    private Set<String> resolveGranted(Long userId, Long companyId, Long branchId, long nowMillis) {
+    /**
+     * The user's role grants in scope, BEFORE the tenant's plan is applied (cached).
+     *
+     * <p>This is the measure {@link AuthorityCeiling} uses for "may this caller confer that?". The
+     * question is about delegation, not about what the plan lets anyone run today: a role's codes
+     * and a grantee's grants are both raw, so the caller's side must be raw too. Measuring against
+     * {@link #resolve} instead (plan-filtered) made every bundle carrying a code outside the plan
+     * ungrantable by the tenant's own administrator, although the plan hides that code from the
+     * grantee exactly as it hides it from the administrator.
+     */
+    public Set<String> resolveGranted(Long userId, Long companyId, Long branchId, long nowMillis) {
         if (userId == null || companyId == null) {
             // No active company scope (e.g. a user with no branch) → no resolved permissions.
             return Set.of();

@@ -18,14 +18,25 @@ public record Entitlement(PlanCode plan, boolean restaurant, boolean orbixHq, bo
                           Integer maxUsersOverride, Integer maxBranchesOverride,
                           Integer maxTillsOverride, Integer maxCompaniesOverride,
                           LocalDate trialEndsOn, LocalDate paidUntil, int graceDays,
-                          int readOnlyDays, ZoneId zone) {
+                          int readOnlyDays, ZoneId zone, Integer maxProductsOverride) {
+
+    /** Without a products override (the plan's products cap). */
+    public Entitlement(PlanCode plan, boolean restaurant, boolean orbixHq, boolean mobilePos,
+                       Integer maxUsersOverride, Integer maxBranchesOverride,
+                       Integer maxTillsOverride, Integer maxCompaniesOverride,
+                       LocalDate trialEndsOn, LocalDate paidUntil, int graceDays,
+                       int readOnlyDays, ZoneId zone) {
+        this(plan, restaurant, orbixHq, mobilePos, maxUsersOverride, maxBranchesOverride,
+                maxTillsOverride, maxCompaniesOverride, trialEndsOn, paidUntil, graceDays,
+                readOnlyDays, zone, null);
+    }
 
     public static Entitlement of(OrganisationSubscription s, ZoneId zone) {
         return new Entitlement(s.getPlanCode(), s.isAddOnRestaurant(), s.isAddOnOrbixHq(),
                 s.isAddOnMobilePos(),
                 s.getMaxUsersOverride(), s.getMaxBranchesOverride(), s.getMaxTillsOverride(),
                 s.getMaxCompaniesOverride(), s.getTrialEndsOn(), s.getPaidUntil(),
-                s.getGraceDays(), s.getReadOnlyDays(), zone);
+                s.getGraceDays(), s.getReadOnlyDays(), zone, s.getMaxProductsOverride());
     }
 
     // -------------------------------------------------------------------------
@@ -60,6 +71,7 @@ public record Entitlement(PlanCode plan, boolean restaurant, boolean orbixHq, bo
             case BRANCHES -> maxBranchesOverride;
             case TILLS -> maxTillsOverride;
             case COMPANIES -> maxCompaniesOverride;
+            case PRODUCTS -> maxProductsOverride;
         };
     }
 

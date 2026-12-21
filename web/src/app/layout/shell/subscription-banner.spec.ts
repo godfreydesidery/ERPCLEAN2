@@ -20,6 +20,10 @@ const sub = (over: Partial<SubscriptionSummary> = {}): SubscriptionSummary => ({
   addOnRestaurant: false,
   addOnOrbixHq: false,
   addOnMobilePos: false,
+  lockedModules: [],
+  openInvoiceNo: null,
+  openInvoiceTotal: null,
+  openInvoiceCurrency: null,
   ...over,
 });
 
@@ -67,6 +71,36 @@ describe('subscriptionBanner (ADR-0069)', () => {
     expect(b?.message).toBe(
       'Your subscription is overdue, so the system is read-only. It will be suspended on 27 Nov 2026. Payment restores full access.',
     );
+  });
+
+  it('appends the open invoice to the due-date, grace and read-only messages', () => {
+    const inv = { openInvoiceNo: 'SUB-000012', openInvoiceTotal: 82600, openInvoiceCurrency: 'TZS' };
+    expect(subscriptionBanner(sub({ dueDate: '2026-11-18', ...inv }), today)?.message).toBe(
+      'Subscription due on 18 Nov 2026. Invoice SUB-000012 (TZS 82,600.00) is open.',
+    );
+    expect(subscriptionBanner(sub({ stage: 'GRACE', readOnlyFrom: '2026-11-20', ...inv }), today)?.message).toContain(
+      'Invoice SUB-000012 (TZS 82,600.00) is open.',
+    );
+    expect(subscriptionBanner(sub({ stage: 'READ_ONLY', ...inv }), today)?.message).toMatch(
+      /Payment restores full access\. Invoice SUB-000012/,
+    );
+    // Still silent far from the due date, invoice or not.
+    expect(subscriptionBanner(sub({ dueDate: '2026-12-31', ...inv }), today)).toBeNull();
+  });
+
+  it('SUSPENDED: error banner, with the open invoice when there is one', () => {
+    const b = subscriptionBanner(sub({ stage: 'SUSPENDED' }), today);
+    expect(b).toEqual({
+      severity: 'error',
+      message:
+        'Your subscription has lapsed and access is suspended. You can read and export; ask your provider to restore it.',
+    });
+    expect(
+      subscriptionBanner(
+        sub({ stage: 'SUSPENDED', openInvoiceNo: 'SUB-000003', openInvoiceTotal: 100, openInvoiceCurrency: 'TZS' }),
+        today,
+      )?.message,
+    ).toContain('Invoice SUB-000003 (TZS 100.00) is open.');
   });
 });
 

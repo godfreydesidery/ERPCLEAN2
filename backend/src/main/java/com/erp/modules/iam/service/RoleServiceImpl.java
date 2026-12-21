@@ -31,10 +31,14 @@ public class RoleServiceImpl implements RoleService {
     private final PermissionResolver permissionResolver;
     private final AuthorityCeiling authorityCeiling;
 
+    private final com.erp.modules.subscription.service.SubscriptionGate subscriptionGate;
+
     public RoleServiceImpl(RoleRepository roles,
                            PermissionRepository permissions,
                            PermissionResolver permissionResolver,
-                           AuthorityCeiling authorityCeiling) {
+                           AuthorityCeiling authorityCeiling,
+                           com.erp.modules.subscription.service.SubscriptionGate subscriptionGate) {
+        this.subscriptionGate = subscriptionGate;
         this.roles = roles;
         this.permissions = permissions;
         this.permissionResolver = permissionResolver;
@@ -143,7 +147,13 @@ public class RoleServiceImpl implements RoleService {
         // permissions the author does not possess. Root is exempt.
         authorityCeiling.assertCanConfer(RequestContext.get(), requestedCodes);
 
+        // ADR-0075 D-4: widening a tenant role past the waiter bundle turns its holders into seats.
+        Long orgId = role.getOrganisationId();
+        Long seatsBefore = orgId == null ? null : subscriptionGate.seatsBefore(orgId);
         role.setPermissions(new LinkedHashSet<>(found));
+        if (seatsBefore != null) {
+            subscriptionGate.assertSeatsAfter(orgId, seatsBefore);
+        }
         // The grants are unchanged but what they confer is not: evict every current holder of this
         // role (and again after commit), rather than clearing the cache for the whole tenant.
         permissionResolver.invalidateRole(role.getId());

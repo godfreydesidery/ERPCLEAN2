@@ -55,6 +55,10 @@ public class SubscriptionPayment {
     @Column(name = "created_by", updatable = false)
     private Long createdBy;
 
+    /** ADR-0075: the invoice this payment settles; null for a payment recorded without one. */
+    @Column(name = "invoice_id", updatable = false)
+    private Long invoiceId;
+
     protected SubscriptionPayment() {
         // JPA
     }
@@ -70,6 +74,14 @@ public class SubscriptionPayment {
         this.reference = reference;
         this.note = note;
         this.createdBy = createdBy;
+    }
+
+    /** A payment that settles {@code invoiceId} (ADR-0075). */
+    public SubscriptionPayment(Long organisationId, BigDecimal amount, String currencyCode,
+                               LocalDate paidOn, LocalDate paidUntil, String reference, String note,
+                               Long createdBy, Long invoiceId) {
+        this(organisationId, amount, currencyCode, paidOn, paidUntil, reference, note, createdBy);
+        this.invoiceId = invoiceId;
     }
 
     @PrePersist

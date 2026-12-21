@@ -73,8 +73,11 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
     /** ADR-0069 D-6: which offline sales a read-only tenant may still sync. */
     private final com.erp.modules.subscription.service.SubscriptionGate subscriptionGate;
 
+    /** ADR-0075 D-8: the status of a sale the till keeps until the subscription is paid. */
+    static final String DEFERRED = "DEFERRED";
     static final String SOLD_WHILE_READ_ONLY = "Sold after the system became read-only for an "
-            + "overdue subscription.";
+            + "overdue subscription. It stays on this till and is sent again once the "
+            + "subscription is paid.";
 
     public PosOfflineSyncServiceImpl(PosTillRepository tills, PosSessionRepository sessions,
                                      PosOfflineReviewRepository reviews,
@@ -131,7 +134,9 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
 
         // 2 — Sales, each on its own. ADR-0069 D-6: a tenant that has gone read-only for an overdue
         // subscription still gets the sales its tills made BEFORE that moment - they really
-        // happened while it was allowed to sell. Later ones are held (kept, not lost) for review.
+        // happened while it was allowed to sell. Later ones are DEFERRED (ADR-0075 D-8): nothing is
+        // written, the till keeps them (an unknown status never settles a sale there) and sends
+        // them again on every sync, so they post by themselves once the subscription is paid.
         java.time.Instant readOnlySince = principal == null ? null
                 : subscriptionGate.readOnlySince(principal.organisationId());
         List<SaleResult> saleResults = new ArrayList<>();
@@ -139,8 +144,8 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
             Long sessionId = resolveSessionId(till, sale.sessionUid(), sale.sessionClientKey(),
                     sessionIdByKey);
             if (readOnlySince != null && !sale.soldAt().isBefore(readOnlySince)) {
-                saleResults.add(ingestor.hold(till, sale, sessionId, SOLD_WHILE_READ_ONLY,
-                        asJson(sale), actorId));
+                saleResults.add(new SaleResult(sale.offlineNumber(), sale.idempotencyKey(),
+                        DEFERRED, null, null, List.of(), SOLD_WHILE_READ_ONLY));
                 continue;
             }
             try {

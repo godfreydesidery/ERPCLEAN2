@@ -172,6 +172,14 @@ export class ShellComponent {
           permission: 'ROLE.VIEW',
         },
         { label: 'Audit', route: '/admin/audit', icon: 'bi-clipboard-data', available: true, permission: 'AUDIT.VIEW' },
+        {
+          label: 'My subscription',
+          route: '/admin/my-subscription',
+          icon: 'bi-credit-card-2-front',
+          available: true,
+          permission: 'COMPANY.MANAGE',
+          keywords: ['plan', 'invoice', 'billing', 'upgrade', 'subscription'],
+        },
       ],
     },
     // Platform operator only: ORG.CREATE is a platform permission (root holds it implicitly).
@@ -185,6 +193,22 @@ export class ShellComponent {
           available: true,
           permission: 'ORG.CREATE',
           keywords: ['organisations', 'organizations', 'new tenant', 'suspend', 'platform'],
+        },
+        {
+          label: 'Subscriptions desk',
+          route: '/admin/platform/subscriptions',
+          icon: 'bi-receipt-cutoff',
+          available: true,
+          permission: 'ORG.CREATE',
+          keywords: ['due', 'invoices', 'upgrade requests', 'revenue', 'billing'],
+        },
+        {
+          label: 'Price list',
+          route: '/admin/platform/subscription-prices',
+          icon: 'bi-tags',
+          available: true,
+          permission: 'ORG.CREATE',
+          keywords: ['prices', 'plans', 'pricing', 'subscription'],
         },
       ],
     },
@@ -585,6 +609,8 @@ export class ShellComponent {
   /** What platform administration consists of; everything else is a tenant's business. */
   private static readonly PLATFORM_HOME_ROUTES = new Set([
     '/admin/platform/tenants',
+    '/admin/platform/subscriptions',
+    '/admin/platform/subscription-prices',
     '/admin/users',
     '/admin/roles',
     '/admin/audit',
