@@ -49,13 +49,26 @@ if [ "$(db_table_count "$INSTANCE")" -gt 0 ]; then
 fi
 
 maintenance_on "$INSTANCE"
-info "stopping the $INSTANCE containers"
-service_stop "$INSTANCE"
-for _ in $(seq 1 60); do
-  [ "$(container_state "$API")" = running ] || break
-  sleep 2
-done
-[ "$(container_state "$API")" != running ] || die "the api container did not stop - nothing restored"
+# A new instance whose app was never started has no api container, and Coolify refuses to stop
+# a service that is not running. Stop only when the api is up (or trying to come up); otherwise
+# there is nothing holding the database and the restore can go straight on.
+API_STATE=$(container_state "$API")
+case "$API_STATE" in
+  running | restarting | paused)
+    info "stopping the $INSTANCE containers"
+    service_stop "$INSTANCE"
+    for _ in $(seq 1 60); do
+      case "$(container_state "$API")" in running | restarting) ;; *) break ;; esac
+      sleep 2
+    done
+    case "$(container_state "$API")" in
+      running | restarting) die "the api container did not stop - nothing restored" ;;
+    esac
+    ;;
+  *)
+    info "the $INSTANCE api is not running ($API_STATE) - nothing to stop"
+    ;;
+esac
 
 info "recreating database $DB (owner $ROLE)"
 sudo -u postgres psql -X -v ON_ERROR_STOP=1 -q <<SQL
