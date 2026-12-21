@@ -22,6 +22,42 @@ defaults:
     working-directory: backend
 
 jobs:
+  # ── Job 0: did the backend change? ─────────────────────────────────────────────────────
+  # The integration suite takes about an hour. It runs only when the change touches the backend
+  # (or this workflow, or the migration checker) - a docs- or web-only change has nothing for it
+  # to test. A pull request compares its merge commit with the base it merges into; a push
+  # compares with the commit before it. When the base cannot be found (a new branch, a forced
+  # push), it counts as changed: the suite runs rather than being skipped by mistake.
+  changes:
+    name: Backend changed?
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then BASE=$(git rev-parse HEAD^1); else BASE=$BEFORE; fi
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            echo "No base to compare with - treating the backend as changed"
+            echo "backend=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          FILES=$(git diff --name-only "$BASE" HEAD)
+          if grep -qE '^(backend/|scripts/check-migrations\.sh$|\.github/workflows/backend-ci\.yml$)' <<< "$FILES"; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No backend change - the integration suite is skipped"
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+
   # ── Job 1: REQUIRED — compile + unit tests + ArchUnit boundary/auth gates ──────────────
   # surefire phase only (no Testcontainers); fast (~2-3 min). This is the PR gate.
   fast-check:
@@ -48,8 +84,17 @@ jobs:
   # job that exercises real Postgres behaviour — including the keep-data forward-migration test
   # (MigrationKeepDataIT) that proves migrations apply onto a populated, pre-existing DB.
   # Promoted from observe-only to a required gate (ADR-0038 follow-up: migration/seeding hardening).
+  #
+  # When it runs: on pull requests, and on pushes to main (the record on the exact commit a release
+  # is built from). A push to develop or feat/** would test the same code its pull request already
+  # tested, so it is left out. And only when the backend changed (job 0). A skipped job counts as
+  # passed, so it never holds up a pull request.
   integration-test:
     name: Integration tests (Testcontainers)
+    needs: changes
+    if: >-
+      needs.changes.outputs.backend == 'true' &&
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
