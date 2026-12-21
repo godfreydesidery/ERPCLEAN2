@@ -13,6 +13,7 @@ import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.VoidInvoiceRequest;
 import com.erp.modules.sales.domain.entity.PosSaleIdempotency;
 import com.erp.modules.sales.domain.entity.PosSession;
+import com.erp.modules.sales.domain.entity.PosTill;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
 import com.erp.modules.sales.domain.enums.DocumentOrigin;
 import com.erp.modules.sales.domain.enums.PosSaleLookupVerdict;
@@ -21,6 +22,7 @@ import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.repository.PosSaleIdempotencyRepository;
 import com.erp.modules.sales.repository.PosSessionRepository;
+import com.erp.modules.sales.repository.PosTillRepository;
 import com.erp.modules.sales.repository.SalesInvoiceRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -28,6 +30,7 @@ import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.common.domain.MasterStatus;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.service.StepUpAuthService;
 import com.erp.modules.parties.repository.CustomerRepository;
@@ -132,6 +135,7 @@ public class PosSaleServiceImpl implements PosSaleService {
     /** ADR-0074 D-2. */
     private final MobileTillGuard mobileTillGuard;
     private final BranchMenuService   branchMenu;
+    private final PosTillRepository   tills;
 
     public PosSaleServiceImpl(PosSessionRepository posSessionRepo,
                                SalesInvoiceRepository invoiceRepo,
@@ -152,8 +156,10 @@ public class PosSaleServiceImpl implements PosSaleService {
                                @Value("${erp.pos.sale.max-age:PT12H}") Duration saleMaxAge,
                                PosSessionAgePolicy sessionAgePolicy,
                                BranchMenuService branchMenu,
-                               MobileTillGuard mobileTillGuard) {
+                               MobileTillGuard mobileTillGuard,
+                               PosTillRepository tills) {
         this.mobileTillGuard   = mobileTillGuard;
+        this.tills             = tills;
         this.agents            = agents;
         this.posSessionRepo    = posSessionRepo;
         this.invoiceRepo       = invoiceRepo;
@@ -598,13 +604,26 @@ public class PosSaleServiceImpl implements PosSaleService {
     }
 
     /**
-     * The session must be open, and it must not have been open so long that ringing into it would
-     * drop a sale into a different trading day from the one the session (and its Z-read) covers.
+     * The till must be switched on, the session must be open, and it must not have been open so long
+     * that ringing into it would drop a sale into a different trading day from the one the session
+     * (and its Z-read) covers.
      */
     private void requireUsableSession(PosSession session) {
+        // All checks sit below the idempotency check, so an already-posted sale is still answered.
+        PosTill till = tills.findByCompanyIdAndId(session.getCompanyId(), session.getPosTillId())
+                .orElse(null);
+        // A till a manager has deactivated takes no new sales, even on a shift that was already open
+        // when it was switched off. Returns, reversals, cash movements and closing that shift still
+        // work, so it can be counted and settled. Offline sales captured before the switch-off sync
+        // through PosOfflineSaleIngestor and are not refused here.
+        if (till != null && till.getStatus() != MasterStatus.ACTIVE) {
+            throw PosSaleFlowException.rejected(
+                    "This till has been switched off, so it cannot take new sales."
+                    + " Close the shift, or ask your manager to switch the till back on.",
+                    "TILL_INACTIVE");
+        }
         // ADR-0074 D-2: a phone till sells only for its own user, and only on the Mobile POS add-on.
-        // Here, below the idempotency check, so an already-posted sale is still answered.
-        MobileTillGuard.Refusal refusal = mobileTillGuard.refusal(session, RequestContext.get());
+        MobileTillGuard.Refusal refusal = mobileTillGuard.refusal(till, RequestContext.get());
         if (refusal != null) {
             throw PosSaleFlowException.rejected(refusal.message(), "MOBILE_TILL_" + refusal.name());
         }
