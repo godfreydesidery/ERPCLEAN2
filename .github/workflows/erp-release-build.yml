@@ -7,16 +7,32 @@ name: ERP release build
 # and tags the commit erp-v<version>. Deploying is a separate, manual step ("ERP deploy").
 # Runbook: docs/runbooks/contabo-deploy.md
 #
+# The version is worked out from the newest erp-v tag: pick patch (1.13.2 -> 1.13.3), minor
+# (-> 1.14.0) or major (-> 2.0.0). A patch is fixes only; new screens or a database migration make
+# it a minor, and a patch that adds a migration is refused. Typing an exact version still works.
+# The run's summary lists the pull requests the release contains.
+#
 # The repository and the images are public: they contain only what the public source already
 # holds - never put secrets in a release or an image. Settings live in Coolify on the server.
 
 on:
   workflow_dispatch:
     inputs:
-      version:
-        description: 'Release version, e.g. 1.13.0 (must be new)'
+      bump:
+        description: 'Next version: patch = fixes only, minor = new features or a migration, major = big change'
         required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+      version:
+        description: 'Or an exact version, e.g. 1.14.0 (leave blank to use the choice above)'
+        required: false
         type: string
+
+run-name: Release build (${{ inputs.version || inputs.bump }})
 
 permissions:
   contents: write   # push the erp-v<version> tag
@@ -28,30 +44,92 @@ concurrency:
 
 jobs:
   build:
-    name: Test, build and publish ${{ inputs.version }}
+    name: Test, build and publish (${{ inputs.version || inputs.bump }})
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      VERSION: ${{ inputs.version }}
+      # The inputs. The version itself is worked out below and handed on as $VERSION.
+      REQUESTED: ${{ inputs.version }}
+      BUMP: ${{ inputs.bump }}
     steps:
       - name: Check the request
         run: |
-          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::Version must look like 1.13.0"; exit 1
-          fi
           if [ "$GITHUB_REF" != "refs/heads/main" ]; then
             echo "::error::Releases are built from main only - run this workflow on main"; exit 1
           fi
 
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # tags, to refuse a version that already exists
+          fetch-depth: 0   # tags: the previous release, and to refuse a version that already exists
+
+      # Newest erp-v tag + the choice = the next version. A typed version must be newer than the
+      # newest release, because "ERP deploy" takes the newest one when its version is left blank.
+      - name: Work out the version
+        run: |
+          set -euo pipefail
+          LAST=$(git tag -l 'erp-v*' --sort=-v:refname | sed -n 's/^erp-v//p' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
+          if [ -n "$REQUESTED" ]; then
+            VERSION=$REQUESTED
+            if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Version must look like 1.14.0"; exit 1
+            fi
+            if [ -n "$LAST" ] && [ "$(printf '%s\n%s\n' "$LAST" "$VERSION" | sort -V | tail -1)" != "$VERSION" -o "$LAST" = "$VERSION" ]; then
+              echo "::error::$VERSION is not newer than the latest release $LAST"; exit 1
+            fi
+          else
+            if [ -z "$LAST" ]; then
+              echo "::error::No earlier release tag - type the first version"; exit 1
+            fi
+            IFS=. read -r MAJ MIN PAT <<< "$LAST"
+            case "$BUMP" in
+              major) VERSION="$((MAJ + 1)).0.0" ;;
+              minor) VERSION="$MAJ.$((MIN + 1)).0" ;;
+              *)     VERSION="$MAJ.$MIN.$((PAT + 1))" ;;
+            esac
+          fi
+          if [ -n "$LAST" ] && git tag --points-at HEAD | grep -q '^erp-v'; then
+            echo "::error::main ($(git rev-parse --short HEAD)) is already released as $(git tag --points-at HEAD | grep '^erp-v' | head -1). Merge something new first."; exit 1
+          fi
+          {
+            echo "VERSION=$VERSION"
+            echo "LAST=$LAST"
+          } >> "$GITHUB_ENV"
+          echo "Previous release: ${LAST:-none}. This release: $VERSION"
+
+      # What the release contains: the pull requests merged since the previous release (release
+      # PRs from develop are left out - they only carry the others). A new migration in a patch is
+      # refused: a patch should be safe to take without a schema change.
+      - name: What is in it
+        run: |
+          set -euo pipefail
+          RANGE=${LAST:+erp-v$LAST..}HEAD
+          PRS=$(git log --merges --format='%s%x09%b' "$RANGE" \
+                | grep -E '^Merge pull request #[0-9]+ from ' | grep -v ' from [^/]*/develop' \
+                | sed -E 's/^Merge pull request (#[0-9]+) from [^\t]*\t?(.*)$/- \1 \2/' || true)
+          MIGRATIONS=$(git diff --name-only --diff-filter=A "$RANGE" -- 'backend/src/main/resources/db/migration/V*.sql' \
+                       | sed 's#.*/##' || true)
+          {
+            echo "### OrbixERP $VERSION (previous: ${LAST:-none})"
+            echo
+            echo "**Pull requests:**"
+            echo "${PRS:-- none found}"
+            echo
+            echo "**New database migrations:** ${MIGRATIONS:-none}" | tr '\n' ' '
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$MIGRATIONS" ] && [ -z "$REQUESTED" ] && [ "$BUMP" = "patch" ]; then
+            echo "::error::This release adds a database migration ($(echo $MIGRATIONS)) - run it again with minor."; exit 1
+          fi
+          if [ -z "$REQUESTED" ] && [ "$BUMP" = "patch" ] && echo "$PRS" | grep -qE '^- #[0-9]+ feat'; then
+            echo "::warning::A new feature is in this release - minor may suit it better than patch."
+          fi
+
+      - name: Version must be new
 
       # The erp-v<version> tag is the record of a finished release: it is pushed only after BOTH
       # images are pushed. So a released version is refused, while a build that failed halfway
       # (e.g. one image pushed, the other refused by the registry) can be run again with the same
       # version - its images are simply replaced before anything could have deployed them.
-      - name: Version must be new
         run: |
           if git rev-parse -q --verify "refs/tags/erp-v$VERSION" >/dev/null; then
             echo "::error::erp-v$VERSION already exists. Versions are immutable - pick a new one."; exit 1
@@ -136,7 +214,7 @@ jobs:
           push "$IMAGE_API:$VERSION"
           push "$IMAGE_WEB:$VERSION"
 
-      - name: Tag the release commit erp-v${{ inputs.version }}
+      - name: Tag the release commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -149,5 +227,5 @@ jobs:
             echo "### OrbixERP $VERSION built"
             echo "- commit \`${GITHUB_SHA:0:8}\`, tag \`erp-v$VERSION\`"
             echo "- images \`$IMAGE_API:$VERSION\`, \`$IMAGE_WEB:$VERSION\`"
-            echo "- next: Actions -> **ERP deploy** -> version \`$VERSION\`, instance \`uat\`"
+            echo "- next: Actions -> **ERP deploy** -> instance \`uat\`, version blank (= this one)"
           } >> "$GITHUB_STEP_SUMMARY"
