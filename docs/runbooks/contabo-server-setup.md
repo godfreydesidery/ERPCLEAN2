@@ -383,6 +383,7 @@ Values are never written in the repository.
 | Coolify GET on action endpoints | `deploy`, `stop`, `start` answer "This endpoint has changed to a POST request" | Use POST |
 | `${VAR}` in a compose `image:` | Coolify does not create that setting by itself | The deploy script creates `ORBIX_VERSION` when missing (a 404 warning on the first deploy is expected) |
 | Coolify keeps stopped containers | A start after a stop does not re-create them, so "created after" checks miss it | Scripts compare the later of created/started time |
+| Restore into a never-started instance | Coolify refuses to stop a service that was never started (HTTP 400), so `orbix-restore` stopped before touching the database (the first migration worked around it by deploying to the empty database first) | `orbix-restore` stops only when the api container is running or restarting |
 | A crashing container is rarely "running" | Waiting for `running` before checking health would hang | Wait for the new container to exist; health check stops after 3 restarts |
 | `curl -H @<(...)` inside an array | The pipe is closed before curl runs ("error encountered when reading a file") | Token header in a root-only temp file, deleted after the call |
 | Alpine Java image (`eclipse-temurin:21-jre-alpine`) | Spring start-up was about 3½ times slower (412 s against 117 s on UAT), with about a third of the CPU in the kernel (musl) | API image uses Ubuntu-based `eclipse-temurin:21-jre` (from 1.13.1). Do not switch back to `-alpine` to save space |
