@@ -104,6 +104,34 @@ class SubscriptionIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("on Basic the tenant's admin can still grant the shipped bundles to staff")
+    void basicAdminCanGrantBundles() throws Exception {
+        // Cashier and Waiter both carry a restaurant code, which Basic locks. The grant is measured
+        // by what the admin was granted, so the plan must not make the bundles ungrantable.
+        assign(terms("BASIC", null, null));
+        String userUid = data(call(MockMvcRequestBuilders.post("/api/v1/users")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("username", "till1",
+                        "displayName", "Till One", "password", "TillPass12345"))),
+                tenant.token())).path("uid").asText();
+        assertThat(userUid).isNotBlank();
+
+        for (String role : List.of("CASHIER", "WAITER")) {
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM role_permission rp"
+                    + " JOIN roles r ON r.id = rp.role_id JOIN permissions p ON p.id = rp.permission_id"
+                    + " WHERE r.code = ? AND p.code LIKE 'RESTAURANT.%'", Long.class, role))
+                    .as(role + " carries a code Basic locks").isPositive();
+            String roleUid = jdbc.queryForObject(
+                    "SELECT uid FROM roles WHERE code = ? AND organisation_id IS NULL", String.class, role);
+            MvcResult grant = call(MockMvcRequestBuilders.post("/api/v1/user-roles")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("userUid", userUid, "roleUid", roleUid,
+                            "companyUid", tenant.companyUid()))), tenant.token());
+            assertThat(grant.getResponse().getStatus()).as(role + ": " + body(grant)).isIn(200, 201);
+        }
+    }
+
+    @Test
     @DisplayName("Basic allows one branch: the second is refused with the plan's name")
     void branchCapIsEnforced() throws Exception {
         assign(terms("BASIC", null, null));
