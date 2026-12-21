@@ -43,9 +43,10 @@ import org.springframework.stereotype.Service;
  *       a purge silently: the parent's DELETE would violate it and the whole transaction rolls
  *       back.
  *   <li><b>Global</b> - everything else: {@code permissions}, {@code currencies},
- *       {@code processed_events}, {@code flyway_schema_history}. Product-defined or infrastructure,
- *       one copy for all tenants; never exported, never deleted. A global table by definition
- *       references no tenant table (otherwise it would have been classified a child).
+ *       {@code processed_events}, {@code subscription_prices}, {@code flyway_schema_history}.
+ *       Product-defined or infrastructure, one copy for all tenants; never exported, never deleted.
+ *       A global table by definition references no tenant table (otherwise it would have been
+ *       classified a child).
  * </ul>
  *
  * <h2>Deletion order</h2>
