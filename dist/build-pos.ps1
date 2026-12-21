@@ -5,6 +5,9 @@
       .\dist\build-pos.ps1 -SkipTests    # skip `flutter test` (not for a release)
       .\dist\build-pos.ps1 -Force        # overwrite an existing zip of this version
       .\dist\build-pos.ps1 -Notes x.txt  # use another notes file (e.g. a throwaway test build)
+      .\dist\build-pos.ps1 -Tag kilimanjaro -Server https://erp-kilimanjaro.orbixsystems.app
+                                         # a client build: fresh installs start on that server;
+                                         # files OrbixPOS-<version>-kilimanjaro-windows.zip / -setup.exe
 
     Steps: read the version from pos_app\pubspec.yaml, run `flutter test`, run
     `flutter build windows --release`, check pos_app.exe is there and carries that version, then
@@ -49,7 +52,13 @@ param(
     # Skip `flutter test`. For a quick local build only - never for a release.
     [switch] $SkipTests,
     # Overwrite dist\OrbixPOS-<version>-windows.zip if it already exists.
-    [switch] $Force
+    [switch] $Force,
+    # Server address a fresh install starts with (POS_HOST), e.g. https://erp-kilimanjaro.orbixsystems.app.
+    # A till that already has a server keeps its own; only a new install or a settings reset uses it.
+    # Needs -Tag, so a client build can never be mistaken for the general one.
+    [string] $Server,
+    # File-name tag for a client build: OrbixPOS-<version>-<tag>-windows.zip / -setup.exe.
+    [string] $Tag
 )
 
 $ErrorActionPreference = 'Stop'
@@ -95,8 +104,15 @@ $VersionLine = Select-String -Path $Pubspec -Pattern '^version:\s*(\S+)' | Selec
 if ($null -eq $VersionLine) { Stop-WithError "No 'version:' line found in $Pubspec." }
 $Version = $VersionLine.Matches[0].Groups[1].Value
 $BuildName = ($Version -split '\+')[0]      # 1.5.3+11 -> 1.5.3 (what the exe is stamped with)
-$ZipPath = Join-Path $ScriptDir "OrbixPOS-$Version-windows.zip"
+if ($Server -and -not $Tag) { Stop-WithError '-Server needs -Tag (e.g. -Tag kilimanjaro), so the build is named for its client.' }
+if ($Tag -and $Tag -notmatch '^[a-z0-9]+$') { Stop-WithError "-Tag must be lower-case letters and digits only, not '$Tag'." }
+if ($Server -and $Server -notmatch '^https?://[^/\s]+$') {
+    Stop-WithError "-Server must be like https://erp.example.com (no path, no /api/v1), not '$Server'."
+}
+$Suffix  = if ($Tag) { "-$Tag" } else { '' }
+$ZipPath = Join-Path $ScriptDir "OrbixPOS-$Version$Suffix-windows.zip"
 Write-Ok "version $Version"
+if ($Server) { Write-Ok "fresh installs start on $Server (tag $Tag)" }
 
 if ((Test-Path $ZipPath) -and -not $Force) {
     Stop-WithError ("$ZipPath already exists.`n`n" +
@@ -197,9 +213,11 @@ if ($SkipTests) {
 Write-Step 'Building the Windows release'
 # Clear the old output so a file the new build no longer produces cannot ride along into the zip.
 if (Test-Path $ReleaseDir) { Remove-Item -Recurse -Force $ReleaseDir }
-# The one --dart-define is the version the app shows on screen. Never POS_ALLOW_INSECURE_TLS:
-# a till shipped with it accepts any certificate.
-Invoke-In $PosDir 'flutter build windows' { & flutter build windows --release "--dart-define=POS_VERSION=$Version" }
+# --dart-define: the version the app shows on screen, and for a client build the server a fresh
+# install starts with. Never POS_ALLOW_INSECURE_TLS: a till shipped with it accepts any certificate.
+$Defines = @("--dart-define=POS_VERSION=$Version")
+if ($Server) { $Defines += "--dart-define=POS_HOST=$Server" }
+Invoke-In $PosDir 'flutter build windows' { & flutter build windows --release @Defines }
 
 $Exe = Join-Path $ReleaseDir 'pos_app.exe'
 if (-not (Test-Path $Exe)) { Stop-WithError "The build produced no pos_app.exe under $ReleaseDir." }
@@ -256,7 +274,7 @@ Write-Ok "SHA-256 $Sha"
 
 # ---------------------------------------------------------------------------
 Write-Step 'Building the installer'
-$SetupPath = Join-Path $ScriptDir "OrbixPOS-$Version-setup.exe"
+$SetupPath = Join-Path $ScriptDir "OrbixPOS-$Version$Suffix-setup.exe"
 $InstallerScript = Join-Path $ScriptDir 'build-pos-installer.ps1'
 $HaveInno = ($null -ne (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) -or @(
     (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),

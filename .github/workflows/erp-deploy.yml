@@ -1,0 +1,110 @@
+name: ERP deploy
+
+# Deploys a version built by "ERP release build" to one instance on the Contabo server. The
+# server pulls the version's images and runs orbix-deploy: backup, "updating" page, switch the
+# Coolify service to the new images, health + smoke check, automatic switch-back if no migration
+# ran. Manual only. kilimanjaro and group wait for the owner's approval (GitHub Environments
+# with required reviewers). Runbook: docs/runbooks/contabo-deploy.md
+#
+# Safety: the SSH key is an ENVIRONMENT secret, so an environment that was never set up (and so
+# has no approval rule) has no key and the job stops. The key can only run orbix-deploy-gate on
+# the server (deploy / rollback / status). The log is public: the server prints versions,
+# timings and health only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      instance:
+        description: 'Where to deploy'
+        required: true
+        type: choice
+        options:
+          - uat
+          - kilimanjaro
+          - group
+      version:
+        description: 'Release version, e.g. 1.13.0 (built by "ERP release build")'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: erp-deploy-${{ inputs.instance }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.version }} to ${{ inputs.instance }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: ${{ inputs.instance }}
+      url: https://erp-${{ inputs.instance }}.orbixsystems.app
+    env:
+      INSTANCE: ${{ inputs.instance }}
+      VERSION: ${{ inputs.version }}
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+    steps:
+      - name: Check the request
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version must look like 1.13.0"; exit 1
+          fi
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Deploys run from main only"; exit 1
+          fi
+          if [ -z "$KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$DEPLOY_HOST" ]; then
+            echo "::error::Environment '$INSTANCE' is not set up (DEPLOY_SSH_KEY / DEPLOY_KNOWN_HOSTS secrets, DEPLOY_HOST variable). See docs/runbooks/contabo-deploy.md"
+            exit 1
+          fi
+
+      # Only a finished release can be deployed: "ERP release build" pushes the erp-v tag last,
+      # after both images. Then the images are checked without logging in - exactly what the
+      # server can see (the images are public).
+      - name: ${{ inputs.version }} is a finished release, images public
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/erp-v$VERSION" >/dev/null 2>&1; then
+            echo "::error::$VERSION is not a finished release (no erp-v$VERSION tag). Run 'ERP release build' for it first."
+            exit 1
+          fi
+          OWNER=${GITHUB_REPOSITORY_OWNER,,}
+          for img in orbixerp-api orbixerp-web; do
+            if ! docker manifest inspect "ghcr.io/$OWNER/$img:$VERSION" >/dev/null 2>&1; then
+              echo "::error::ghcr.io/$OWNER/$img:$VERSION not found. Run 'ERP release build' for $VERSION first; if it ran, make the $img package public (runbook section 7.3)."
+              exit 1
+            fi
+          done
+
+      - name: Prepare SSH
+        env:
+          KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy ${{ inputs.version }} to ${{ inputs.instance }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 "deploy@$DEPLOY_HOST" "deploy $INSTANCE $VERSION"
+
+      - name: Server status
+        if: always()
+        run: |
+          [ -f ~/.ssh/deploy_key ] || exit 0
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "deploy@$DEPLOY_HOST" "status" || true
+
+      - name: Remove the key from the runner
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
