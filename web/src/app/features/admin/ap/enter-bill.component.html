@@ -394,6 +394,30 @@
               the match check the quantity billed against the quantity actually received — without it
               the line goes on hold and can only be released by an override.
             </p>
+            @if (selectedSupplier()) {
+              <div class="d-flex flex-wrap gap-3 align-items-end mt-2">
+                <div style="min-width:220px">
+                  <label for="grSearch" class="form-label small text-muted mb-1">Search receipts by GRN number</label>
+                  <input id="grSearch" type="search" class="form-control form-control-sm" autocomplete="off"
+                         placeholder="e.g. GRN-0042"
+                         [ngModel]="grSearchQ()" (ngModelChange)="onGrSearchChange($event)"
+                         [ngModelOptions]="{ standalone: true }" />
+                </div>
+                @if (fillReceiptOptions().length > 0) {
+                  <div style="min-width:280px">
+                    <span id="fillReceiptLabel" class="form-label small text-muted mb-1 d-block">Fill lines from receipt</span>
+                    <app-uid-picker [options]="fillReceiptOptions()" placeholder="Select goods receipt"
+                                    [id]="'fillReceipt'" [ariaLabelledby]="'fillReceiptLabel'"
+                                    [ngModel]="fillReceiptUid()" (ngModelChange)="fillReceiptUid.set($event ?? '')"
+                                    [ngModelOptions]="{ standalone: true }" />
+                  </div>
+                  <button type="button" class="btn btn-sm btn-outline-primary"
+                          [disabled]="!fillReceiptUid()" (click)="fillFromReceipt()">
+                    <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Fill from receipt
+                  </button>
+                }
+              </div>
+            }
             @switch (grLookupState()) {
               @case ('loading') {
                 <p class="form-text mb-0 d-flex align-items-center gap-2" aria-live="polite">
