@@ -92,6 +92,24 @@ void main() {
         isEmpty);
   });
 
+  testWidgets('a scanner wedge does not read stock per keystroke (POS-G08)',
+      (tester) async {
+    await pumpRegister(tester);
+
+    // A wedge types the symbol a character at a time, then presses Enter.
+    const code = '1111111111111';
+    for (var i = 1; i <= code.length; i++) {
+      await tester.enterText(find.byType(TextField).first, code.substring(0, i));
+      await tester.pump(const Duration(milliseconds: 5));
+    }
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await settle(tester);
+
+    expect(cartNames(tester), ['Product A']);
+    expect(catalog.stockQueries, [a.code],
+        reason: 'one stock read, for the item added — none while typing');
+  });
+
   testWidgets('back-to-back scans each add the item that was scanned',
       (tester) async {
     await pumpRegister(tester);
@@ -238,10 +256,15 @@ class _FakeCatalog implements CatalogService {
     ];
   }
 
+  /// Every stock query the register made, by its `q`.
+  final stockQueries = <String?>[];
+
   @override
   Future<Map<String, StockLevel>> stockByProduct(
-          {String? q, int page = 0, int size = 200}) async =>
-      const {};
+      {String? q, int page = 0, int size = 200}) async {
+    stockQueries.add(q);
+    return const {};
+  }
 
   @override
   Future<List<ResolvedUnitPrice>> resolvePrices(List<String> productUids,

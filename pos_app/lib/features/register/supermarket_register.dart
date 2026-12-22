@@ -218,6 +218,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     if (overridePrice == null && lineId != null) {
       _priceLine(lineId, p, chosen);
     }
+    // One stock read for the item just added, so its line can warn when the
+    // branch is short — the only stock query a scan makes (POS-G08).
+    _refreshStock(p.code);
   }
 
   /// Patch a line's preview price for the unit it is being sold in. The lookup
@@ -368,7 +371,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       return;
     }
     // Debounced fresh server search (no local cache — results are always live).
-    _refreshStock(q);
+    // Stock is read only once the typing settles (POS-G08): it used to run on
+    // every keystroke, so a scanner wedge typing a 13-digit barcode fired about
+    // thirteen stock queries before Enter. [_serverSearch] reads it with the
+    // results, and a resolved scan reads it for the item added.
     _debounce = Timer(const Duration(milliseconds: 250), () => _serverSearch(q));
   }
 
