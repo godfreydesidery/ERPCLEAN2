@@ -6,6 +6,7 @@ import '../app/theme.dart';
 import '../core/scope.dart';
 import '../services/approvals_service.dart';
 import '../services/notifications_service.dart';
+import 'sales_by_branch_screen.dart' show kSalesByBranchPermission;
 import '../services/sales_service.dart';
 import '../services/stock_service.dart';
 import '../widgets/async_view.dart';
@@ -161,7 +162,27 @@ class DashboardScreen extends StatelessWidget {
                   text: 'You do not have permission to see sales figures.',
                 )
               else
-                _SalesHero(today: data.today!, month: data.month),
+                _SalesHero(
+                  today: data.today!,
+                  month: data.month,
+                  // Margin is cost data: shown only to users who may see
+                  // cost, and only when the server did not withhold it.
+                  showMargin: session.can('INVENTORY.VALUATION.VIEW'),
+                ),
+              // The all-branches view adds the branches into one total;
+              // this opens them side by side.
+              if (session.allBranches &&
+                  data.today != null &&
+                  session.can(kSalesByBranchPermission)) ...[
+                const SizedBox(height: 14),
+                ActionTile(
+                  icon: Icons.storefront_outlined,
+                  title: 'Sales by branch',
+                  subtitle: 'Which branch sold what, side by side',
+                  tint: const Color(0xFF0E9F6E),
+                  onTap: () => onNavigate('sales-by-branch'),
+                ),
+              ],
               if (session.can(kApprovalsDecide)) ...[
                 const SizedBox(height: 14),
                 _ApprovalsCard(
@@ -316,13 +337,60 @@ class _Greeting extends StatelessWidget {
 }
 
 class _SalesHero extends StatelessWidget {
-  const _SalesHero({required this.today, this.month});
+  const _SalesHero({
+    required this.today,
+    this.month,
+    this.showMargin = false,
+  });
 
   final SalesReport today;
   final SalesReport? month;
+  final bool showMargin;
+
+  /// "TZS 120,000", or a dash when no sold item has a recorded cost.
+  static String _margin(SalesReport r) => r.marginUnknown ? '—' : tzs(r.margin);
 
   @override
   Widget build(BuildContext context) {
+    final m = month;
+    final margin = showMargin && today.costVisible && (m?.costVisible ?? true);
+    final partial =
+        margin && (today.marginIsPartial || (m?.marginIsPartial ?? false));
+    return _hero(
+      margin: margin
+          ? [
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: _HeroFigure(
+                      label: 'Gross margin today',
+                      value: _margin(today),
+                    ),
+                  ),
+                  Container(width: 1, height: 30, color: HqOnDark.hairline),
+                  Expanded(
+                    child: _HeroFigure(
+                      label: 'Gross margin this month',
+                      value: m == null ? '—' : _margin(m),
+                    ),
+                  ),
+                ],
+              ),
+              if (partial) ...[
+                const SizedBox(height: 8),
+                const Text(
+                  'Partial: sales of items with no recorded cost are left '
+                  'out of the margin.',
+                  style: TextStyle(fontSize: 10.5, color: HqOnDark.tertiary),
+                ),
+              ],
+            ]
+          : const [],
+    );
+  }
+
+  Widget _hero({required List<Widget> margin}) {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -380,6 +448,7 @@ class _SalesHero extends StatelessWidget {
               ),
             ],
           ),
+          ...margin,
         ],
       ),
     );

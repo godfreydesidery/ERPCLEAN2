@@ -24,9 +24,11 @@ import 'package:orbix_hq/features/pack_sizes.dart';
 import 'package:orbix_hq/features/products_screen.dart';
 import 'package:orbix_hq/features/quick_sale_screen.dart';
 import 'package:orbix_hq/features/receive_goods_screen.dart';
+import 'package:orbix_hq/features/reorder_screen.dart';
 import 'package:orbix_hq/features/restaurant_dashboard_screen.dart';
 import 'package:orbix_hq/features/restaurant_reports_screen.dart';
 import 'package:orbix_hq/features/reports_screen.dart';
+import 'package:orbix_hq/features/sales_by_branch_screen.dart';
 import 'package:orbix_hq/features/sales_report_screen.dart';
 import 'package:orbix_hq/features/settings_screen.dart';
 import 'package:orbix_hq/features/sign_in_screen.dart';
@@ -68,6 +70,8 @@ Map<String, Widget> buildScreens() => <String, Widget>{
       'approvals': const ApprovalsScreen(),
       'approval detail': ApprovalDetailScreen(request: _approval),
       'notifications': const NotificationsScreen(),
+      'sales by branch': const SalesByBranchScreen(),
+      'reorder list': const ReorderScreen(),
     };
 
 // Long names on purpose: the approval must not overflow on a small phone.
