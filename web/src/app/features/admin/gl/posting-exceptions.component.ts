@@ -10,7 +10,13 @@ import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { GlService } from './gl.service';
-import { GlPostingExceptionDto, GlSalesTieOutDto } from './models/gl.model';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import {
+  GlPostingExceptionDto,
+  GlSalesTieOutDto,
+  StuckDomainEventDto,
+  StuckDomainEventSummaryDto,
+} from './models/gl.model';
 
 const DEFAULT_SIZE = 20;
 
@@ -42,7 +48,7 @@ function isoDate(d: Date): string {
  */
 @Component({
   selector: 'app-posting-exceptions',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [FormsModule, RouterLink, PaginatorComponent, AppDatePipe],
   templateUrl: './posting-exceptions.component.html',
   styleUrl: './posting-exceptions.component.scss',
 })
@@ -72,6 +78,17 @@ export class PostingExceptionsComponent {
 
   readonly tieOut = signal<GlSalesTieOutDto | null>(null);
   readonly tieOutState = signal<'loading' | 'idle' | 'error'>('idle');
+
+  // Undelivered background events (INT-G01) — read-only; nothing here replays or changes one.
+  readonly eventSummary = signal<StuckDomainEventSummaryDto | null>(null);
+  readonly eventSummaryState = signal<'loading' | 'idle' | 'error'>('idle');
+  readonly eventRows = signal<StuckDomainEventDto[]>([]);
+  readonly eventMeta = signal<PageMeta>({ page: 0, size: DEFAULT_SIZE, totalElements: 0, totalPages: 0, hasNext: false });
+  readonly eventState = signal<'hidden' | 'loading' | 'idle' | 'error'>('hidden');
+  readonly eventTotal = computed(() => {
+    const s = this.eventSummary();
+    return s ? Number(s.failed) + Number(s.retrying) : 0;
+  });
 
   // Re-post panel
   readonly repostTarget = signal<GlPostingExceptionDto | null>(null);
@@ -121,6 +138,51 @@ export class PostingExceptionsComponent {
   refresh(): void {
     this.load(0);
     this.loadTieOut();
+    this.loadEventSummary();
+  }
+
+  loadEventSummary(): void {
+    const companyId = this.selectedCompanyId();
+    if (!companyId) return;
+    this.eventSummaryState.set('loading');
+    this.eventState.set('hidden');
+    this.eventRows.set([]);
+    this.glService.getFailedEventsSummary(companyId).subscribe({
+      next: (s) => {
+        this.eventSummary.set(s);
+        this.eventSummaryState.set('idle');
+      },
+      error: () => {
+        this.eventSummary.set(null);
+        this.eventSummaryState.set('error');
+      },
+    });
+  }
+
+  /** Show the undelivered events themselves (FAILED and still-retrying), newest first. */
+  loadEvents(page = 0): void {
+    const companyId = this.selectedCompanyId();
+    if (!companyId) return;
+    this.eventState.set('loading');
+    this.glService.listFailedEvents(companyId, true, page, DEFAULT_SIZE).subscribe({
+      next: ({ rows, meta }) => {
+        this.eventRows.set(rows);
+        this.eventMeta.set(meta);
+        this.eventState.set('idle');
+      },
+      error: () => this.eventState.set('error'),
+    });
+  }
+
+  hideEvents(): void {
+    this.eventState.set('hidden');
+  }
+
+  /** "SALE.POSTED" → "Sale posted" — the event type as a person reads it. */
+  eventLabel(type: string | null | undefined): string {
+    if (!type) return '—';
+    const words = type.replace(/[._]+/g, ' ').trim().toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
   }
 
   load(page: number): void {

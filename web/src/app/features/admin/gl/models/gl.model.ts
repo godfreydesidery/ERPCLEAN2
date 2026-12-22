@@ -262,3 +262,26 @@ export interface GlSalesTieOutDto {
   revenueDifference: number | string;
   vatDifference: number | string;
 }
+
+// ── Undelivered outbox events (INT-G01) ──────────────────────────────────────
+
+/**
+ * A cross-module background event that could not be delivered: FAILED after the retry cap, or
+ * PENDING and still retrying after a failure. Read-only; the server never exposes error text.
+ */
+export interface StuckDomainEventDto {
+  uid: string;
+  eventType: string;
+  aggregateType: string;
+  aggregateUid: string;
+  status: 'FAILED' | 'PENDING' | 'DISPATCHED';
+  attemptCount: number;
+  occurredAt: string;
+}
+
+export interface StuckDomainEventSummaryDto {
+  /** Wire: number (long) */
+  failed: number;
+  /** Wire: number (long) */
+  retrying: number;
+}

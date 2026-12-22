@@ -21,6 +21,8 @@ import {
   OpenFiscalYearRequest,
   PostJournalRequest,
   SetGlConfigRequest,
+  StuckDomainEventDto,
+  StuckDomainEventSummaryDto,
   TrialBalanceDto,
   TrialBalanceRangeDto,
   TrialBalanceRangeFilter,
@@ -39,6 +41,11 @@ export interface JournalPage {
 
 export interface PostingExceptionPage {
   rows: GlPostingExceptionDto[];
+  meta: PageMeta;
+}
+
+export interface StuckEventPage {
+  rows: StuckDomainEventDto[];
   meta: PageMeta;
 }
 
@@ -216,6 +223,37 @@ export class GlService {
       { postingDate: postingDate || null },
       { params: { companyId } },
     );
+  }
+
+  /** Counts of the company's undelivered background events (INT-G01). GL.VIEW; read-only. */
+  getFailedEventsSummary(companyId: string): Observable<StuckDomainEventSummaryDto> {
+    return this.http.get<StuckDomainEventSummaryDto>(
+      `${this.base}/posting-exceptions/failed-events/summary`,
+      { params: { companyId } },
+    );
+  }
+
+  /** The company's undelivered background events, newest first (INT-G01). GL.VIEW; read-only. */
+  listFailedEvents(
+    companyId: string,
+    includeRetrying = true,
+    page = 0,
+    size = 20,
+  ): Observable<StuckEventPage> {
+    const params = new HttpParams()
+      .set('companyId', companyId)
+      .set('includeRetrying', String(includeRetrying))
+      .set('page', String(page))
+      .set('size', String(size));
+    const context = new HttpContext().set(SKIP_UNWRAP, true);
+    return this.http
+      .get<ApiResponse<StuckDomainEventDto[]>>(`${this.base}/posting-exceptions/failed-events`, { params, context })
+      .pipe(
+        map((env) => ({
+          rows: env.data ?? [],
+          meta: env.meta ?? { page, size, totalElements: env.data?.length ?? 0, totalPages: 1, hasNext: false },
+        })),
+      );
   }
 
   getSalesTieOut(companyId: string, from?: string, to?: string): Observable<GlSalesTieOutDto> {

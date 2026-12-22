@@ -121,6 +121,95 @@
       </div>
     </div>
 
+    <!-- Undelivered background events (INT-G01) — read-only -->
+    <div class="card mb-3" aria-labelledby="peEventsTitle">
+      <div class="card-body">
+        <h2 id="peEventsTitle" class="h6 mb-2">Background updates not delivered</h2>
+        @switch (eventSummaryState()) {
+          @case ('loading') {
+            <p class="text-muted small mb-0" aria-live="polite">Checking background updates…</p>
+          }
+          @case ('error') {
+            <p class="text-danger small mb-0" role="alert">Could not check background updates.</p>
+          }
+          @default {
+            @if (eventSummary(); as es) {
+              @if (eventTotal() === 0) {
+                <p class="small text-success mb-0" role="status">
+                  All background updates between modules have been delivered.
+                </p>
+              } @else {
+                <p class="small mb-2" role="status">
+                  <span class="status-tag status-tag--danger me-1">
+                    <span class="status-tag__dot" aria-hidden="true"></span>{{ es.failed }} failed
+                  </span>
+                  @if (+es.retrying > 0) {
+                    <span class="status-tag status-tag--warn me-1">
+                      <span class="status-tag__dot" aria-hidden="true"></span>{{ es.retrying }} retrying
+                    </span>
+                  }
+                  Updates that one module sends another (stock, ledger, receivables…) after a sale,
+                  receipt or posting. Failed ones are not retried automatically — share the
+                  reference with support. Figures that depend on them may be incomplete.
+                </p>
+                @if (eventState() === 'hidden') {
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadEvents(0)">
+                    <i class="bi bi-list-ul me-1" aria-hidden="true"></i>Show details
+                  </button>
+                } @else {
+                  <button type="button" class="btn btn-sm btn-link px-0 mb-2" (click)="hideEvents()">Hide details</button>
+                  @switch (eventState()) {
+                    @case ('loading') {
+                      <p class="text-muted small mb-0" aria-live="polite">Loading…</p>
+                    }
+                    @case ('error') {
+                      <p class="text-danger small mb-0" role="alert">Could not load the background updates.</p>
+                    }
+                    @default {
+                      <div class="erp-table-wrap">
+                        <table class="erp-table">
+                          <caption class="visually-hidden">Background updates not delivered</caption>
+                          <thead>
+                            <tr>
+                              <th scope="col">Raised</th>
+                              <th scope="col">Update</th>
+                              <th scope="col">Record</th>
+                              <th scope="col">Status</th>
+                              <th scope="col" class="num">Attempts</th>
+                              <th scope="col">Reference</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            @for (ev of eventRows(); track ev.uid) {
+                              <tr>
+                                <td class="small text-nowrap">{{ ev.occurredAt | appDate: 'datetime' }}</td>
+                                <td>{{ eventLabel(ev.eventType) }}</td>
+                                <td class="small">{{ eventLabel(ev.aggregateType) }}</td>
+                                <td>
+                                  <span class="status-tag"
+                                        [class.status-tag--danger]="ev.status === 'FAILED'"
+                                        [class.status-tag--warn]="ev.status !== 'FAILED'">
+                                    {{ ev.status === 'FAILED' ? 'Failed' : 'Retrying' }}
+                                  </span>
+                                </td>
+                                <td class="num mono small">{{ ev.attemptCount }}</td>
+                                <td class="mono small">{{ ev.uid }}</td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                      <app-paginator [meta]="eventMeta()" [label]="'Background updates'" (pageChange)="loadEvents($event)" />
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      </div>
+    </div>
+
     @if (notice()) {
       <div class="alert alert-success" role="status">{{ notice() }}</div>
     }

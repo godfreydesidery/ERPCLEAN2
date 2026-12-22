@@ -28,15 +28,23 @@ const ROW: GlPostingExceptionDto = {
   journalEntryUid: null, batchNumber: null,
 };
 
+const EVENT = {
+  uid: '01HEVENTUIDXXXXXXXXXXXXXXX', eventType: 'SALE.POSTED', aggregateType: 'SALES_INVOICE',
+  aggregateUid: '01HAGGXXXXXXXXXXXXXXXXXXXX', status: 'FAILED' as const, attemptCount: 5,
+  occurredAt: '2026-01-05T10:00:00Z',
+};
+
 const TIE_OUT = {
   from: '2026-01-01', to: '2026-01-31', salesNet: 1000, salesVat: 180, glRevenue: 900, glVat: 162,
   revenueDifference: 100, vatDifference: 18,
 };
 
-function makeBed(opts: { canPost?: boolean; repost?: () => unknown } = {}) {
+function makeBed(opts: { canPost?: boolean; repost?: () => unknown; summary?: { failed: number; retrying: number } } = {}) {
   const { canPost = true } = opts;
   const listSpy = vi.fn(() => of({ rows: [ROW], meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false } }));
   const tieSpy = vi.fn(() => of(TIE_OUT));
+  const summarySpy = vi.fn(() => of(opts.summary ?? { failed: 0, retrying: 0 }));
+  const eventsSpy = vi.fn(() => of({ rows: [EVENT], meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false } }));
   const repostSpy = vi.fn(opts.repost ?? (() => of({
     exceptionUid: 'EX1', outcome: 'REPOSTED', journalEntryUid: 'JE1', batchNumber: 'JB-0009', postingDate: '2026-01-05',
   })));
@@ -46,7 +54,10 @@ function makeBed(opts: { canPost?: boolean; repost?: () => unknown } = {}) {
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       {
         provide: GlService,
-        useValue: { listPostingExceptions: listSpy, getSalesTieOut: tieSpy, repostPostingException: repostSpy },
+        useValue: {
+          listPostingExceptions: listSpy, getSalesTieOut: tieSpy, repostPostingException: repostSpy,
+          getFailedEventsSummary: summarySpy, listFailedEvents: eventsSpy,
+        },
       },
       { provide: OrganisationService, useValue: { current: vi.fn(() => of({ uid: 'ORG1', id: '1', name: 'Acme' })) } },
       { provide: CompanyService, useValue: { list: vi.fn(() => of([{ uid: 'CO1', id: '10', name: 'Main Co' }])) } },
@@ -59,7 +70,7 @@ function makeBed(opts: { canPost?: boolean; repost?: () => unknown } = {}) {
       },
     ],
   });
-  return { listSpy, tieSpy, repostSpy };
+  return { listSpy, tieSpy, repostSpy, summarySpy, eventsSpy };
 }
 
 describe('PostingExceptionsComponent', () => {
@@ -135,6 +146,40 @@ describe('PostingExceptionsComponent', () => {
     const fixture = TestBed.createComponent(PostingExceptionsComponent);
     fixture.detectChanges();
     fixture.componentInstance.openRepost(ROW);
+    fixture.detectChanges();
+    await assertA11y(fixture);
+  }, 20_000);
+
+  it('reports that every background update was delivered when none failed (INT-G01)', () => {
+    const { summarySpy, eventsSpy } = makeBed();
+    const fixture = TestBed.createComponent(PostingExceptionsComponent);
+    fixture.detectChanges();
+    expect(summarySpy).toHaveBeenCalledWith('10');
+    expect(eventsSpy).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('have been delivered');
+  });
+
+  it('shows the failed count and lists the events read-only on request (INT-G01)', () => {
+    const { eventsSpy } = makeBed({ summary: { failed: 3, retrying: 1 } });
+    const fixture = TestBed.createComponent(PostingExceptionsComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    expect(c.eventTotal()).toBe(4);
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('3 failed');
+    expect(el.textContent).toContain('1 retrying');
+    c.loadEvents(0);
+    fixture.detectChanges();
+    expect(eventsSpy).toHaveBeenCalledWith('10', true, 0, 20);
+    expect(el.textContent).toContain('Sale posted');
+    expect(el.textContent).toContain('01HEVENTUIDXXXXXXXXXXXXXXX');
+  });
+
+  it('has no axe violations with the background-updates list open', async () => {
+    makeBed({ summary: { failed: 1, retrying: 0 } });
+    const fixture = TestBed.createComponent(PostingExceptionsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.loadEvents(0);
     fixture.detectChanges();
     await assertA11y(fixture);
   }, 20_000);
