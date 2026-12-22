@@ -330,4 +330,11 @@ public class DepreciationRunServiceImpl implements DepreciationRunService {
                         l.getChargeAmount(), l.getAccumDepAfter(), l.getNbvAfter()))
                         .toList());
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean existsForPeriod(Long companyId, Long fiscalPeriodId) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        return runs.existsByCompanyIdAndFiscalPeriodId(companyId, fiscalPeriodId);
+    }
 }

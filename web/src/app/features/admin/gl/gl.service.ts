@@ -19,6 +19,7 @@ import {
   JournalEntryDto,
   JournalFilter,
   OpenFiscalYearRequest,
+  PeriodCloseCheckDto,
   PostJournalRequest,
   SetGlConfigRequest,
   StuckDomainEventDto,
@@ -269,6 +270,11 @@ export class GlService {
     return this.http.get<FiscalPeriodDto[]>(`${this.base}/periods`, {
       params: { companyId },
     });
+  }
+
+  /** Advisory pre-close checklist for a period (G-32). GL.VIEW; read-only, never blocks a close. */
+  getCloseCheck(uid: string): Observable<PeriodCloseCheckDto> {
+    return this.http.get<PeriodCloseCheckDto>(`${this.base}/periods/uid/${uid}/close-check`);
   }
 
   closePeriod(uid: string): Observable<FiscalPeriodDto> {

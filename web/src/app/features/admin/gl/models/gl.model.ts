@@ -285,3 +285,27 @@ export interface StuckDomainEventSummaryDto {
   /** Wire: number (long) */
   retrying: number;
 }
+
+// ── Period-close pre-check (G-32) ────────────────────────────────────────────
+
+export type CloseCheckSeverity = 'OK' | 'WARNING' | 'INFO';
+
+export interface PeriodCloseCheckItemDto {
+  /** Stable code: POSTING_EXCEPTIONS, FAILED_EVENTS, POS_SESSIONS_UNRECONCILED, … */
+  code: string;
+  severity: CloseCheckSeverity;
+  /** User-safe sentence. */
+  message: string;
+  /** Wire: number (long) */
+  count: number;
+}
+
+/** Advisory pre-close checklist; never blocks the close. */
+export interface PeriodCloseCheckDto {
+  periodUid: string;
+  startDate: string;
+  endDate: string;
+  items: PeriodCloseCheckItemDto[];
+  warnings: number;
+}
+
