@@ -104,7 +104,8 @@ window reads as a crashed one.
 ## Building the LAN / Windows-service jar
 
 The LAN package (`dist/lan/`, gitignored) runs OrbixERP as one jar with the web app inside it —
-no Docker. To rebuild that jar from the current checkout:
+no Docker. Its `run\` scripts and [lan/BACKUPS.md](lan/BACKUPS.md) (nightly `pg_dump` task, retention,
+manual restore) are tracked despite the folder ignore. To rebuild that jar from the current checkout:
 
 ```powershell
 .\dist\build-lan-jar.ps1              # build and drop into dist\lan\resources\orbixerp.jar
