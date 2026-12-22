@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
@@ -222,6 +223,11 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// receipt; travels as the tender's reference.
   String? _compGivenTo;
 
+  /// Mobile-money / card references already given, by tender slot, so a Retry
+  /// of this sale does not ask again and sends the same body ('' = the card
+  /// reference was skipped).
+  final Map<String, String> _refAnswers = {};
+
   @override
   void dispose() {
     _amountCtrl.dispose();
@@ -408,6 +414,21 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       }
       tenders = [PosTender(tenderType: _type, amount: amt)];
       tendered = null;
+    }
+
+    // POS-G02: a mobile-money tender carries its transaction reference (as the
+    // offline path always required) and a card tender its approval number when
+    // the cashier has it, so a fake "I've paid" SMS can be traced and the
+    // wallet statement matched to the sale.
+    if (tenders != null) {
+      final withRefs = await _withReferences(tenders);
+      if (!mounted) return;
+      if (withRefs == null) {
+        showToast(context,
+            'Sale not completed — no payment reference. Press Complete sale when you have it.');
+        return;
+      }
+      tenders = withRefs;
     }
 
     // Complimentary names who it was given to, and needs a manager unless the
@@ -716,6 +737,34 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     });
     showToast(context, 'Approved by ${approval.approverLabel}.', ok: true);
     await _complete();
+  }
+
+  /// [tenders] with a reference on each mobile-money (required) and card
+  /// (optional) tender, asking for any not given yet. Null when the cashier
+  /// cancelled a required one — nothing is posted then.
+  Future<List<PosTender>?> _withReferences(List<PosTender> tenders) async {
+    final out = <PosTender>[];
+    for (var i = 0; i < tenders.length; i++) {
+      final t = tenders[i];
+      final required = tenderReferenceRequired(t.tenderType);
+      if (required == null || tenderReferenceOf(t) != null) {
+        out.add(t);
+        continue;
+      }
+      final key = '${t.tenderType.wire}|${t.amount}|$i';
+      var answer = _refAnswers[key];
+      if (answer == null) {
+        answer = await askTenderReference(context,
+            type: t.tenderType,
+            amount: t.amount,
+            currency: ref.read(cartProvider).currency,
+            required: required);
+        if (answer == null || !mounted) return null;
+        _refAnswers[key] = answer;
+      }
+      out.add(answer.isEmpty ? t : withTenderReference(t, answer));
+    }
+    return out;
   }
 
   double? _cashPortion() {
@@ -1610,6 +1659,116 @@ Future<String?> askComplimentaryGivenTo(BuildContext context) {
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
             OrbixButton(label: 'Continue', onPressed: value.isEmpty ? null : done),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// Whether a tender of type [t] takes a transaction reference at the till
+/// (POS-G02): true = required (mobile money — the offline path already insists
+/// on it), false = asked for but optional (card approval number), null = none.
+bool? tenderReferenceRequired(TenderType t) => switch (t) {
+      TenderType.mobileMoney => true,
+      TenderType.card => false,
+      _ => null,
+    };
+
+/// The reference already on [t], or null when it has none.
+String? tenderReferenceOf(PosTender t) {
+  final r = switch (t.tenderType) {
+    TenderType.mobileMoney => t.mobileMoneyRef,
+    TenderType.card => t.cardRef,
+    _ => null,
+  };
+  return (r == null || r.trim().isEmpty) ? null : r;
+}
+
+/// [t] with [reference] in its own field — `mobileMoneyRef` or `cardRef`, the
+/// structured columns the ERP stores per payment (80 characters at most).
+PosTender withTenderReference(PosTender t, String reference) {
+  final r = reference.trim();
+  final v = r.length > kTenderReferenceMax ? r.substring(0, kTenderReferenceMax) : r;
+  return PosTender(
+    tenderType: t.tenderType,
+    amount: t.amount,
+    reference: t.reference,
+    cashBankAccountId: t.cashBankAccountId,
+    chequeId: t.chequeId,
+    mobileMoneyRef: t.tenderType == TenderType.mobileMoney ? v : t.mobileMoneyRef,
+    cardRef: t.tenderType == TenderType.card ? v : t.cardRef,
+    authorisedByUid: t.authorisedByUid,
+  );
+}
+
+/// The ERP's column width for a tender reference.
+const int kTenderReferenceMax = 80;
+
+/// Asks for a tender's transaction reference. Returns the trimmed text, '' when
+/// an optional one was skipped, or null when the cashier cancelled.
+Future<String?> askTenderReference(
+  BuildContext context, {
+  required TenderType type,
+  required double amount,
+  required String currency,
+  required bool required,
+}) {
+  final ctrl = TextEditingController();
+  final mobile = type == TenderType.mobileMoney;
+  return showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) {
+        // Read the box at the moment of Enter, not at the last rebuild: a fast
+        // Enter can land before the frame that follows the last keystroke.
+        bool blank() => ctrl.text.trim().isEmpty;
+        void done() {
+          if (required && blank()) return;
+          Navigator.pop(context, ctrl.text.trim());
+        }
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
+          title: Text(mobile ? 'Mobile money reference' : 'Card approval number'),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                    '${type.label} ${formatMoneyParts(amount, currency)}. '
+                    '${mobile ? 'Key the transaction ID from the payment message.' : 'Key the approval number from the card slip, or skip.'}',
+                    style: const TextStyle(color: AppColors.ink2, fontSize: 13)),
+                const SizedBox(height: 10),
+                TextField(
+                  key: const Key('tender-reference'),
+                  controller: ctrl,
+                  autofocus: true,
+                  textCapitalization: TextCapitalization.characters,
+                  inputFormatters: [
+                    LengthLimitingTextInputFormatter(kTenderReferenceMax),
+                  ],
+                  decoration: InputDecoration(
+                    labelText: mobile
+                        ? 'Transaction reference (required)'
+                        : 'Approval number (optional)',
+                  ),
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => done(),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            if (!required)
+              TextButton(
+                  onPressed: () => Navigator.pop(context, ''), child: const Text('Skip')),
+            OrbixButton(
+                label: 'Continue',
+                onPressed: (required && blank()) ? null : done),
           ],
         );
       },
