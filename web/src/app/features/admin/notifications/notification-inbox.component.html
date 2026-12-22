@@ -94,7 +94,13 @@
                       {{ n.severity | enumLabel }}
                     </span>
                   </td>
-                  <td>{{ n.title }}</td>
+                  <td>
+                    @if (linkFor(n); as link) {
+                      <a [routerLink]="link" [attr.aria-label]="'Open the document for: ' + n.title">{{ n.title }}</a>
+                    } @else {
+                      {{ n.title }}
+                    }
+                  </td>
                   <td class="text-muted" style="max-width:300px;white-space:normal">{{ n.body }}</td>
                   <td class="text-muted">{{ n.createdAt | slice:0:16 }}</td>
                   <td>

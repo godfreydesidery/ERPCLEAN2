@@ -177,3 +177,47 @@ describe('NotificationInboxComponent — severity pill class bindings', () => {
     });
   }
 });
+
+import { notificationLink } from './notification-link.util';
+
+describe('notificationLink', () => {
+  it('maps a source aggregate to the web route of its document', () => {
+    expect(notificationLink({ sourceAggregateType: 'AR_RECEIPT', sourceUid: 'R1' }))
+      .toEqual(['/admin/ar/receipts/uid', 'R1']);
+    expect(notificationLink({ sourceAggregateType: 'GOODS_RECEIPT', sourceUid: 'G1' }))
+      .toEqual(['/admin/goods-receipts/uid', 'G1']);
+    expect(notificationLink({ sourceAggregateType: 'DELIVERY', sourceUid: 'D1' }))
+      .toEqual(['/admin/deliveries/uid', 'D1']);
+    expect(notificationLink({ sourceAggregateType: 'APPROVAL_REQUEST', sourceUid: 'A1' }))
+      .toEqual(['/admin/approvals/requests/uid', 'A1']);
+  });
+
+  it('falls back to a list for types without a detail screen and to null for unknown types', () => {
+    expect(notificationLink({ sourceAggregateType: 'AR_INVOICE', sourceUid: 'I1' })).toEqual(['/admin/ar/invoices']);
+    expect(notificationLink({ sourceAggregateType: 'PRODUCT', sourceUid: 'P1' })).toBeNull();
+    expect(notificationLink({ sourceAggregateType: 'DELIVERY', sourceUid: '' })).toBeNull();
+  });
+});
+
+describe('NotificationInboxComponent — source links', () => {
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('renders the title as a link only when the notification has a source document', async () => {
+    vi.useFakeTimers();
+    makeBed({
+      listImpl: () => of({
+        rows: [
+          { ...stubNotif, uid: 'N2', title: 'Receipt in', sourceAggregateType: 'AR_RECEIPT', sourceUid: 'R1' },
+          { ...stubNotif, uid: 'N3', title: 'No source', sourceAggregateType: 'PRODUCT', sourceUid: 'P1' },
+        ],
+        meta: { page: 0, size: 20, totalElements: 2, totalPages: 1, hasNext: false },
+      }),
+    });
+    const fixture = TestBed.createComponent(NotificationInboxComponent);
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    const links = (fixture.nativeElement as HTMLElement).querySelectorAll('tbody a');
+    expect(links.length).toBe(1);
+    expect(links[0].getAttribute('href')).toBe('/admin/ar/receipts/uid/R1');
+  });
+});
