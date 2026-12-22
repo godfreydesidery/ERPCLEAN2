@@ -40,7 +40,7 @@ class _PendingSales implements SaleService {
 
   @override
   Future<List<SalesInvoice>> listTodaysSales(String companyId,
-          {required String branchId, DateTime? now, int size = 0}) =>
+          {required String branchId, DateTime? now, int page = 0, int size = 0}) =>
       Completer<List<SalesInvoice>>().future;
 
   @override
