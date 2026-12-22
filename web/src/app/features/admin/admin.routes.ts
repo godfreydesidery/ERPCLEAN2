@@ -527,6 +527,13 @@ export const ADMIN_ROUTES: Routes = [
       import('./ar/customer-statement.component').then((m) => m.CustomerStatementComponent),
   },
   {
+    // F-33: customer sub-ledger vs the AR control account. Gate = GET /ar/reconciliation (AR.VIEW).
+    path: 'ar/reconciliation',
+    canActivate: [requirePermission('AR.VIEW')],
+    loadComponent: () =>
+      import('./ar/ar-reconciliation.component').then((m) => m.ArReconciliationComponent),
+  },
+  {
     path: 'ar/opening-balance',
     canActivate: [requirePermission('AR.OPENING.SET')],
     loadComponent: () =>
