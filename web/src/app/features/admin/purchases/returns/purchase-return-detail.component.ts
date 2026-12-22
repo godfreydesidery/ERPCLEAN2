@@ -7,6 +7,7 @@ import { AlertService } from '../../../../core/feedback/alert.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { blobErrorMessage } from '../../../../core/api/blob-error';
 import { PurchaseReturnDto } from '../../models/purchases.model';
+import { DocumentsService } from '../../documents/documents.service';
 import { PurchaseReturnExportFormat, PurchaseReturnService } from './purchase-return.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
@@ -22,6 +23,7 @@ const EXTENSIONS: Record<PurchaseReturnExportFormat, string> = { PDF: 'pdf', XLS
 })
 export class PurchaseReturnDetailComponent {
   private readonly returnService = inject(PurchaseReturnService);
+  private readonly documentsService = inject(DocumentsService);
   private readonly alerts = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly session = inject(SessionStore);
@@ -46,6 +48,14 @@ export class PurchaseReturnDetailComponent {
    */
   readonly canPrint = computed(() => this.session.hasPermission('DOCUMENT.RENDER'));
   readonly isDraft = computed(() => this.entity()?.status === 'DRAFT');
+
+  // ── AP debit note raised on confirm (P-22) ──────────────────────────────────
+  /** The server renders DEBIT_NOTE only for callers holding AP.VIEW as well as DOCUMENT.RENDER. */
+  readonly canPrintDebitNote = computed(
+    () => this.session.hasPermission('DOCUMENT.RENDER') && this.session.hasPermission('AP.VIEW'),
+  );
+  readonly printingDebitNote = signal(false);
+  readonly debitNoteError = signal<string | null>(null);
 
   constructor() {
     queueMicrotask(() => this.load());
@@ -95,6 +105,30 @@ export class PurchaseReturnDetailComponent {
           const fallback = format === 'PDF' ? 'Could not generate the PDF.' : 'Could not export the return.';
           // Error body is a Blob (responseType: 'blob') — surface the friendly server message.
           void blobErrorMessage(err, fallback).then((m) => this.exportError.set(m));
+        },
+      });
+  }
+
+  /** Download the AP debit note this return raised, as a PDF (documents pipeline, DEBIT_NOTE). */
+  printDebitNote(): void {
+    const debitNoteUid = this.entity()?.debitNoteUid;
+    if (!debitNoteUid || this.printingDebitNote()) return;
+    this.printingDebitNote.set(true);
+    this.debitNoteError.set(null);
+    this.documentsService
+      .renderBlob('DEBIT_NOTE', debitNoteUid)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          this.printingDebitNote.set(false);
+          const number = this.entity()?.returnNumber ?? this.uid();
+          triggerBlobDownload(blob, `debit-note-${number}.pdf`);
+        },
+        error: (err) => {
+          this.printingDebitNote.set(false);
+          void blobErrorMessage(err, 'Could not generate the debit note PDF.').then((m) =>
+            this.debitNoteError.set(m),
+          );
         },
       });
   }

@@ -1,6 +1,7 @@
 package com.erp.modules.ap.service;
 
 import com.erp.modules.ap.domain.dto.ApDebitNoteDto;
+import com.erp.modules.ap.domain.dto.ApDebitNotePrintDto;
 import com.erp.modules.ap.domain.dto.ApplyDebitNoteRequest;
 import com.erp.modules.ap.domain.dto.RaiseDebitNoteRequest;
 import org.springframework.data.domain.Page;
@@ -40,6 +41,13 @@ public interface ApDebitNoteService {
     ApDebitNoteDto reapply(ApplyDebitNoteRequest req);
 
     ApDebitNoteDto getByUid(String uid);
+
+    /**
+     * The printable debit note (P-22): the note plus the supplier's name, TIN, VRN and address and
+     * the bill / purchase return it references. Same tenant check as {@link #getByUid}; the
+     * caller's AP.VIEW is enforced by the document render path.
+     */
+    ApDebitNotePrintDto printByUid(String uid);
 
     Page<ApDebitNoteDto> listByCompany(Long companyId, Pageable pageable);
 

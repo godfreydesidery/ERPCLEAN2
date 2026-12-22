@@ -13,6 +13,7 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
+import { DocumentsService } from '../documents/documents.service';
 import {
   BillComparisonState,
   DirectReceiptRatificationState,
@@ -244,5 +245,76 @@ describe('SupplierBillsListComponent — three-way check column and filter', () 
     const label = host.querySelector<HTMLLabelElement>('label[for="uncomparedOnly"]')!;
     expect(checkbox).not.toBeNull();
     expect(label.textContent).toContain('Only bills not fully checked');
+  });
+});
+
+/** P-22 — the debit note just raised from this screen can be printed straight away. */
+describe('SupplierBillsListComponent — print the debit note just raised', () => {
+  let renderBlob: ReturnType<typeof vi.fn>;
+  let raiseDebitNote: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderBlob = vi.fn(() => of(new Blob(['%PDF'])));
+    raiseDebitNote = vi.fn(() => of({ uid: 'dn-uid-1', debitNoteNumber: 'DN-0009' }));
+    TestBed.configureTestingModule({
+      imports: [SupplierBillsListComponent],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: SessionStore, useValue: makeSession() },
+        {
+          provide: OrganisationService,
+          useValue: { current: () => of({ uid: 'org-1', name: 'Test Org' }) },
+        },
+        {
+          provide: CompanyService,
+          useValue: { list: () => of([{ id: '1', uid: 'co-1', name: 'Acme' }]) },
+        },
+        {
+          provide: ApService,
+          useValue: { listBills: vi.fn(() => of({ rows: [], meta: META })), raiseDebitNote },
+        },
+        { provide: SupplierService, useValue: { list: vi.fn(() => of({ rows: [], meta: META })) } },
+        { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: DocumentsService, useValue: { renderBlob } },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('offers the raised note for printing and renders it as DEBIT_NOTE', async () => {
+    const api = TestBed.inject(ApService) as unknown as { listBills: ReturnType<typeof vi.fn> };
+    api.listBills.mockReturnValue(of({ rows: [makeBill(1)], meta: META }));
+    const fixture = TestBed.createComponent(SupplierBillsListComponent);
+    fixture.detectChanges();
+    await vi.runAllTimersAsync();
+    const comp = fixture.componentInstance;
+
+    comp.openDebitNote(makeBill(1));
+    comp.debitNoteNet.set('1000');
+    comp.debitNoteReason.set('Short delivery');
+    comp.submitDebitNote();
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('DN-0009');
+    const print = Array.from(host.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Print debit note'),
+    );
+    expect(print).toBeDefined();
+    print!.click();
+    await vi.runAllTimersAsync();
+
+    expect(renderBlob).toHaveBeenCalledWith('DEBIT_NOTE', 'dn-uid-1');
   });
 });

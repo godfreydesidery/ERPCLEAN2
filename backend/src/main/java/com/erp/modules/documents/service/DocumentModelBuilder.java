@@ -1,5 +1,6 @@
 package com.erp.modules.documents.service;
 
+import com.erp.modules.ap.domain.dto.ApDebitNotePrintDto;
 import com.erp.modules.ar.domain.dto.ArCreditNoteDto;
 import com.erp.modules.ar.domain.dto.ArInvoiceDto;
 import com.erp.modules.ar.domain.dto.ArStatementDto;
@@ -12,6 +13,7 @@ import com.erp.modules.documents.render.DocumentRenderModel.MetaPair;
 import com.erp.modules.documents.render.DocumentRenderModel.PartyBlock;
 import com.erp.modules.documents.render.DocumentRenderModel.TaxRow;
 import com.erp.modules.documents.render.DocumentRenderModel.TotalRow;
+import com.erp.modules.hr.domain.dto.PayslipPrintDto;
 import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.purchases.domain.dto.GoodsReceiptPrintDto;
@@ -38,6 +40,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.time.format.TextStyle;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -279,12 +282,13 @@ public class DocumentModelBuilder {
     //
     // Same renderer and the same face as the GRN it reverses: letterhead, the meta block beside the
     // supplier block, priced lines with the item code, the Net / VAT / Total foot and a ruled
-    // sign-off row. It is never logged to generated_documents (the DEBIT_NOTE type has no seeded
-    // template) — the purchase-return export endpoint streams it and stores nothing.
+    // sign-off row. It is never logged to generated_documents — the purchase-return export endpoint
+    // streams it and stores nothing. (The AP debit note the return raises prints separately, as the
+    // DEBIT_NOTE document type — buildDebitNote.)
     // Every figure is copied from PurchaseReturnPrintDto (BR-DOC-02 / BR-DOC-09).
     // -------------------------------------------------------------------------
 
-    /** Title printed on the purchase return. Fixed: there is no DEBIT_NOTE template row to read. */
+    /** Title printed on the purchase return. Fixed: the stream-only print reads no template row. */
     public static final String PURCHASE_RETURN_TITLE = "PURCHASE RETURN / DEBIT NOTE";
 
     private static final DateTimeFormatter PRINT_DATE =
@@ -471,6 +475,126 @@ public class DocumentModelBuilder {
 
         return new DocumentRenderModel(title, brand, meta, party, docLines,
                 List.of(), totals, cn.currency(), printedNow(branding), null, Layout.plain());
+    }
+
+    // -------------------------------------------------------------------------
+    // PAYSLIP (P-06) — handed to the employee
+    //
+    // The line table lists what was earned and what was taken off, one row each, with the code
+    // column naming the kind ("Earning" / "Deduction") so the two read apart; the foot carries the
+    // gross, total deductions and net pay. Employer contributions are information, not deductions,
+    // so they sit in the header block with the year-to-date figures — never in the table the net
+    // pay is read off. Every figure is copied from PayslipPrintDto (BR-DOC-02 / BR-DOC-09).
+    // -------------------------------------------------------------------------
+
+    public DocumentRenderModel buildPayslip(PayslipPrintDto p, DocumentBranding branding, String title) {
+        BrandingBlock brand = toBrandingBlock(branding);
+
+        List<MetaPair> meta = new ArrayList<>();
+        meta.add(new MetaPair("Payslip No.", p.payslipNumber()));
+        String period = payPeriod(p.periodYear(), p.periodMonth());
+        if (period != null) meta.add(new MetaPair("Pay Period", period));
+        if (p.payDate() != null) meta.add(new MetaPair("Pay Date", when(p.payDate(), zoneFor(branding))));
+        if (p.runNumber() != null) meta.add(new MetaPair("Payroll Run", p.runNumber()));
+        if (p.currency() != null) meta.add(new MetaPair("Currency", p.currency()));
+        if (p.payeeMethod() != null) {
+            meta.add(new MetaPair("Paid By", p.payeeBankName() != null
+                    ? p.payeeMethod() + " — " + p.payeeBankName() : p.payeeMethod()));
+        }
+        for (PayslipPrintDto.Item e : p.employerContributions()) {
+            meta.add(new MetaPair("Employer " + e.label(), money(e.amount())));
+        }
+        if (p.ytdGross() != null) meta.add(new MetaPair("YTD Gross", money(p.ytdGross())));
+        if (p.ytdPaye() != null) meta.add(new MetaPair("YTD PAYE", money(p.ytdPaye())));
+        if (p.ytdNssfEmployee() != null) meta.add(new MetaPair("YTD NSSF", money(p.ytdNssfEmployee())));
+        if (p.ytdNet() != null) meta.add(new MetaPair("YTD Net", money(p.ytdNet())));
+
+        List<String> employeeLines = new ArrayList<>();
+        if (p.employeeNumber() != null) employeeLines.add("Employee No.: " + p.employeeNumber());
+        if (p.departmentName() != null) employeeLines.add("Department: " + p.departmentName());
+        PartyBlock party = new PartyBlock(p.employeeName() != null ? p.employeeName() : "",
+                employeeLines, null);
+
+        List<DocLine> docLines = new ArrayList<>();
+        int n = 0;
+        for (PayslipPrintDto.Item e : p.earnings()) {
+            docLines.add(new DocLine(++n, "Earning", e.label(), null, null, null, null, null, e.amount()));
+        }
+        for (PayslipPrintDto.Item d : p.deductions()) {
+            docLines.add(new DocLine(++n, "Deduction", d.label(), null, null, null, null, null, d.amount()));
+        }
+
+        List<TotalRow> totals = new ArrayList<>();
+        totals.add(new TotalRow("Gross Pay", p.grossAmount(), false));
+        totals.add(new TotalRow("Total Deductions", p.deductionAmount(), false));
+        totals.add(new TotalRow("Net Pay", p.netAmount(), true));
+
+        Layout layout = new Layout(true, List.of("Employee Signature", "Authorised By"), null,
+                "Type", "Description");
+        return new DocumentRenderModel(title, brand, meta, party, docLines,
+                List.of(), totals, p.currency(), printedNow(branding),
+                "REVERSED".equals(p.runStatus()) ? "REVERSED" : null, layout);
+    }
+
+    /** "June 2026" — the month the payroll run covers; null when the run is unknown. */
+    static String payPeriod(Short year, Short month) {
+        if (year == null || month == null || month < 1 || month > 12) {
+            return null;
+        }
+        return java.time.Month.of(month).getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " " + year;
+    }
+
+    private static String money(BigDecimal amount) {
+        return amount == null ? "" : String.format("%,.2f", amount);
+    }
+
+    // -------------------------------------------------------------------------
+    // DEBIT_NOTE — AP debit note (P-22 / S-05)
+    //
+    // The supplier-facing note: who it is to (name, address, TIN, VRN), what it refers to (the bill
+    // it was raised against, the purchase return it came from, the bills it has been applied to)
+    // and the amount, with VAT shown only when the note carries some. A debit note stores no lines —
+    // one amount and a reason — so it prints as one line, like the credit note. The purchase return
+    // itself prints its own itemised "PURCHASE RETURN / DEBIT NOTE" (buildPurchaseReturn).
+    // Every figure is copied from ApDebitNotePrintDto (BR-DOC-02 / BR-DOC-09).
+    // -------------------------------------------------------------------------
+
+    public DocumentRenderModel buildDebitNote(ApDebitNotePrintDto dn, DocumentBranding branding,
+                                              String title) {
+        BrandingBlock brand = toBrandingBlock(branding);
+
+        List<MetaPair> meta = new ArrayList<>();
+        meta.add(new MetaPair("Debit Note No.", dn.debitNoteNumber()));
+        if (dn.noteDate() != null) meta.add(new MetaPair("Date", when(dn.noteDate(), zoneFor(branding))));
+        if (dn.currency() != null) meta.add(new MetaPair("Currency", dn.currency()));
+        if (dn.billNumber() != null) meta.add(new MetaPair("Bill No.", dn.billNumber()));
+        if (dn.supplierInvoiceNo() != null) meta.add(new MetaPair("Your Invoice No.", dn.supplierInvoiceNo()));
+        if (dn.purchaseReturnNumber() != null) meta.add(new MetaPair("Purchase Return", dn.purchaseReturnNumber()));
+        List<String> applied = dn.appliedToBills().stream()
+                .filter(b -> !b.equals(dn.billNumber())).toList();
+        if (!applied.isEmpty()) meta.add(new MetaPair("Applied To", String.join(", ", applied)));
+
+        List<String> supplierLines = new ArrayList<>(dn.supplierAddressLines());
+        if (dn.supplierVrn() != null) supplierLines.add("VRN: " + dn.supplierVrn());
+        PartyBlock party = new PartyBlock(dn.supplierName() != null ? dn.supplierName() : "",
+                supplierLines, dn.supplierTin());
+
+        List<DocLine> docLines = List.of(new DocLine(1, null,
+                dn.reason() != null && !dn.reason().isBlank() ? dn.reason() : "Debit note",
+                null, null, null, null, null, dn.netAmount()));
+
+        List<TotalRow> totals = new ArrayList<>();
+        totals.add(new TotalRow("Net Amount", dn.netAmount(), false));
+        // No VAT row when the note carries none — "VAT 0.00" reads as a fault, not a fact.
+        if (dn.vatAmount() != null && dn.vatAmount().signum() != 0) {
+            totals.add(new TotalRow("VAT Amount", dn.vatAmount(), false));
+        }
+        totals.add(new TotalRow("Total Amount", dn.amount(), true));
+
+        Layout layout = new Layout(false, List.of("Prepared By", "Authorised By"), null,
+                null, "Description");
+        return new DocumentRenderModel(title, brand, meta, party, docLines,
+                List.of(), totals, dn.currency(), printedNow(branding), null, layout);
     }
 
     // -------------------------------------------------------------------------

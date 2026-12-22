@@ -13,6 +13,23 @@
         @if (payslip(); as p) { Payslip {{ p.payslipNumber }} } @else { Payslip }
       </h1>
     </div>
+    @if (payslip() && canPrint()) {
+      <div class="erp-page-head__actions d-flex gap-2 align-items-center">
+        <button type="button" class="btn btn-outline-secondary"
+                [disabled]="printing()"
+                (click)="downloadPdf()">
+          @if (printing()) {
+            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+          } @else {
+            <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
+          }
+          Download PDF
+        </button>
+        @if (printError(); as msg) {
+          <span class="text-danger small" role="alert">{{ msg }}</span>
+        }
+      </div>
+    }
   </header>
 
   @switch (state()) {
