@@ -339,7 +339,16 @@ class StockService {
   /// This used to read one page of 200: past 200 lines the dashboard's item
   /// count stopped at 200 and anything low on stock beyond the first page was
   /// never flagged. [maxPages] only bounds a runaway loop.
-  Future<List<StockRow>> onHand({String? search, int maxPages = 50}) async {
+  Future<List<StockRow>> onHand({String? search, int maxPages = 50}) async =>
+      (await onHandCapped(search: search, maxPages: maxPages)).rows;
+
+  /// Stock on hand, at most [maxPages] pages of 200 lines, saying whether it
+  /// stopped at that cap. The dashboard reads a few pages for its item count
+  /// instead of every line, and shows a capped count as "at least".
+  Future<({List<StockRow> rows, bool truncated})> onHandCapped({
+    String? search,
+    int maxPages = 50,
+  }) async {
     if (session.allBranches) throw const AllBranchesUnavailable();
     const size = 200;
     final all = <StockRow>[];
@@ -352,9 +361,9 @@ class StockService {
       });
       final rows = asList(res, StockRow.fromJson);
       all.addAll(rows);
-      if (rows.length < size) break;
+      if (rows.length < size) return (rows: all, truncated: false);
     }
-    return all;
+    return (rows: all, truncated: true);
   }
 
   /// Signed delta — positive adds, negative removes.

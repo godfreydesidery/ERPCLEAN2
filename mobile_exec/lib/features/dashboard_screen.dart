@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../app/app_scope.dart';
 import '../app/format.dart';
 import '../app/theme.dart';
-import '../core/scope.dart';
 import '../services/approvals_service.dart';
 import '../services/notifications_service.dart';
 import 'sales_by_branch_screen.dart' show kSalesByBranchPermission;
@@ -13,27 +12,55 @@ import '../widgets/async_view.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
 
+/// One line of "needs attention": an item at or below its reorder level, or
+/// below zero.
+class _Attention {
+  const _Attention({
+    required this.name,
+    required this.quantity,
+    required this.negative,
+    this.where,
+  });
+
+  final String name;
+  final double quantity;
+  final bool negative;
+
+  /// Branch (in the all-branches view) or location, when known.
+  final String? where;
+}
+
 /// What the dashboard needs, loaded in one pass.
 class _Overview {
   const _Overview({
     required this.today,
     required this.month,
-    required this.stock,
     required this.valuation,
-    this.stockByBranchOnly = false,
+    this.reorder,
+    this.onHand = const [],
+    this.onHandTruncated = false,
+    this.stockAlertsFailed = false,
     this.pendingApprovals,
     this.unreadNotifications,
   });
 
   final SalesReport? today;
   final SalesReport? month;
-  final List<StockRow> stock;
   final ValuationResult? valuation;
 
-  /// All-branches view: stock on hand exists per branch only on the server,
-  /// so the low-stock list (and, without valuation, the item count) is shown
-  /// as not available rather than guessed.
-  final bool stockByBranchOnly;
+  /// Lines at or below their reorder level (`/reports/reorder`): one call,
+  /// for one branch or every branch. Null without STOCK.VIEW or on failure.
+  final ReorderReport? reorder;
+
+  /// A capped read of stock on hand, made only when there is no valuation to
+  /// count items from (one branch only — the server has no all-branches one).
+  final List<StockRow> onHand;
+
+  /// [onHand] stopped at its page cap: counts from it are "at least".
+  final bool onHandTruncated;
+
+  /// The low-stock list could not be read; the rest of the page still shows.
+  final bool stockAlertsFailed;
 
   /// Requests waiting for this user's approval; null when the user does not
   /// approve, or the count could not be read.
@@ -56,82 +83,123 @@ class _Overview {
           .toSet()
           .length;
     }
-    if (stockByBranchOnly) return null;
-    return stock
+    if (onHand.isEmpty) return null;
+    return onHand
         .where((r) => r.quantity > 0)
         .map((r) => r.productCode.isNotEmpty ? r.productCode : r.uid)
         .toSet()
         .length;
   }
 
-  List<StockRow> get needsAttention {
-    final rows = stock.where((r) => r.low || r.negative).toList()
-      ..sort((a, b) => a.quantity.compareTo(b.quantity));
-    return rows.take(5).toList();
+  /// Everything that needs attention: the reorder lines, plus anything below
+  /// zero that has no reorder level (the reorder report cannot list those) —
+  /// from stock on hand when it was read, else from the valuation's products.
+  List<_Attention> get attention {
+    final out = <_Attention>[];
+    final seen = <String>{};
+    for (final r in reorder?.rows ?? const <ReorderLine>[]) {
+      seen.add(r.productCode);
+      out.add(_Attention(
+        name: r.productName,
+        quantity: r.onHand,
+        negative: r.negative,
+        where: r.branchName != null && reorder?.branchName == null
+            ? r.branchName
+            : r.locationName,
+      ));
+    }
+    if (onHand.isNotEmpty) {
+      for (final r in onHand) {
+        if (r.negative && !seen.contains(r.productCode)) {
+          seen.add(r.productCode);
+          out.add(_Attention(
+            name: r.productName,
+            quantity: r.quantity,
+            negative: true,
+            where: r.locationName,
+          ));
+        }
+      }
+    } else {
+      for (final r in valuation?.rows ?? const <ValuationRowData>[]) {
+        if (r.quantity < 0 && !seen.contains(r.code)) {
+          seen.add(r.code);
+          out.add(_Attention(name: r.label, quantity: r.quantity, negative: true));
+        }
+      }
+    }
+    out.sort((a, b) => a.quantity.compareTo(b.quantity));
+    return out;
   }
 }
+
+/// A best-effort figure: a failure reads as "not available" instead of
+/// blanking the whole dashboard.
+Future<T?> _soft<T>(Future<T> f) async {
+  try {
+    return await f;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// How many stock-on-hand pages (of 200 lines) the dashboard reads, at most,
+/// to count items when there is no valuation to count them from.
+const _onHandPages = 5;
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key, required this.onNavigate});
 
   final void Function(String route) onNavigate;
 
+  /// Every figure is asked for at once: the calls do not depend on each
+  /// other, so the page takes as long as the slowest one, not their sum.
   Future<_Overview> _load(BuildContext context) async {
     final scope = AppScope.of(context);
     final session = scope.session;
     final now = DateTime.now();
+    final canSales = session.can('SALES.INVOICE.VIEW');
+    final canStock = session.can('STOCK.VIEW');
+    final canValue = session.can('INVENTORY.VALUATION.VIEW');
 
-    SalesReport? today;
-    SalesReport? month;
-    if (session.can('SALES.INVOICE.VIEW')) {
-      today = await scope.sales.today();
-      month = await scope.sales.report(
-        from: DateTime(now.year, now.month, 1),
-        to: DateTime(now.year, now.month, now.day),
-      );
-    }
+    final sales = canSales
+        ? Future.wait([
+            scope.sales.today(),
+            scope.sales.report(
+              from: DateTime(now.year, now.month, 1),
+              to: DateTime(now.year, now.month, now.day),
+            ),
+          ])
+        : null;
+    // A valuation failure must not blank the dashboard; nor may the rest.
+    final valuation = canValue ? _soft(scope.stock.valuation()) : null;
+    final reorder = canStock ? _soft(scope.stock.reorder()) : null;
+    final onHand = canStock && !canValue && !session.allBranches
+        ? _soft(scope.stock.onHandCapped(maxPages: _onHandPages))
+        : null;
+    final approvals = session.can(kApprovalsDecide)
+        ? _soft(scope.approvals.pendingCount())
+        : null;
+    final unread = session.can(kNotificationView)
+        ? _soft(scope.notifications.unreadCount())
+        : null;
 
-    var stock = <StockRow>[];
-    final byBranchOnly = session.allBranches;
-    if (session.can('STOCK.VIEW') && !byBranchOnly) {
-      stock = await scope.stock.onHand();
-    }
-
-    ValuationResult? valuation;
-    if (session.can('INVENTORY.VALUATION.VIEW')) {
-      try {
-        valuation = await scope.stock.valuation();
-      } catch (_) {
-        valuation = null; // a valuation failure must not blank the dashboard
-      }
-    }
-
-    int? pendingApprovals;
-    if (session.can(kApprovalsDecide)) {
-      try {
-        pendingApprovals = await scope.approvals.pendingCount();
-      } catch (_) {
-        pendingApprovals = null; // the badge is a hint; never blank the page
-      }
-    }
-
-    int? unreadNotifications;
-    if (session.can(kNotificationView)) {
-      try {
-        unreadNotifications = await scope.notifications.unreadCount();
-      } catch (_) {
-        unreadNotifications = null;
-      }
-    }
+    // Sales errors still surface as the page's error, as before. The other
+    // calls are already running and never throw.
+    final salesPair = sales == null ? null : await sales;
+    final stockRead = await onHand;
+    final reorderReport = await reorder;
 
     return _Overview(
-      pendingApprovals: pendingApprovals,
-      unreadNotifications: unreadNotifications,
-      today: today,
-      month: month,
-      stock: stock,
-      valuation: valuation,
-      stockByBranchOnly: byBranchOnly,
+      today: salesPair?[0],
+      month: salesPair?[1],
+      valuation: await valuation,
+      reorder: reorderReport,
+      onHand: stockRead?.rows ?? const [],
+      onHandTruncated: stockRead?.truncated ?? false,
+      stockAlertsFailed: canStock && reorderReport == null,
+      pendingApprovals: await approvals,
+      unreadNotifications: await unread,
     );
   }
 
@@ -196,26 +264,32 @@ class DashboardScreen extends StatelessWidget {
               _StockCard(
                 valuation: data.valuation,
                 itemCount: data.itemsOnHand,
+                itemCountPartial: data.valuation == null && data.onHandTruncated,
                 onTap: () => onNavigate('valuation'),
               ),
-              if (data.stockByBranchOnly &&
-                  session.can('STOCK.VIEW')) ...[
+              if (data.stockAlertsFailed) ...[
                 const SizedBox(height: 22),
                 const SectionLabel(text: 'NEEDS ATTENTION'),
                 const SizedBox(height: 10),
                 const _Locked(
-                  text: '$kAllBranchesUnavailable. '
-                      '$kAllBranchesUnavailableDetail',
-                  icon: Icons.account_tree_outlined,
+                  text: 'Low stock could not be loaded. Pull down to try '
+                      'again.',
+                  icon: Icons.cloud_off_rounded,
                 ),
-              ] else if (data.needsAttention.isNotEmpty) ...[
+              ] else if (data.attention.isNotEmpty) ...[
                 const SizedBox(height: 22),
                 SectionLabel(
                   text: 'NEEDS ATTENTION',
-                  trailing: '${data.needsAttention.length} ITEMS',
+                  trailing: data.onHandTruncated
+                      ? 'AT LEAST ${data.attention.length} ITEMS'
+                      : '${data.attention.length} ITEMS',
                 ),
                 const SizedBox(height: 10),
-                _LowStockCard(rows: data.needsAttention),
+                _LowStockCard(
+                  rows: data.attention.take(5).toList(),
+                  more: data.attention.length - 5,
+                  onTap: () => onNavigate('reorder'),
+                ),
               ],
               const SizedBox(height: 22),
               const SectionLabel(text: 'QUICK ACTIONS'),
@@ -494,7 +568,11 @@ class _StockCard extends StatelessWidget {
     required this.valuation,
     required this.itemCount,
     required this.onTap,
+    this.itemCountPartial = false,
   });
+
+  /// The count stopped at the dashboard's read cap: shown as "N+".
+  final bool itemCountPartial;
 
   /// Null when the user may not see valuation, or it failed to load.
   final ValuationResult? valuation;
@@ -563,7 +641,8 @@ class _StockCard extends StatelessWidget {
 
   String _footer(ValuationResult? v) {
     final parts = <String>[
-      if (itemCount != null) '$itemCount items on hand',
+      if (itemCount != null)
+        '${groupDigits(itemCount!)}${itemCountPartial ? '+' : ''} items on hand',
     ];
     final profit = v?.potentialProfit;
     if (profit != null) parts.add('profit on shelf ${tzs(profit)}');
@@ -614,13 +693,20 @@ class _StockFigure extends StatelessWidget {
 }
 
 class _LowStockCard extends StatelessWidget {
-  const _LowStockCard({required this.rows});
+  const _LowStockCard({required this.rows, required this.more, this.onTap});
 
-  final List<StockRow> rows;
+  final List<_Attention> rows;
+
+  /// How many more there are beyond [rows]; 0 or less for none.
+  final int more;
+
+  /// Opens the full reorder list.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return HqCard(
+      onTap: onTap,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Column(
         children: [
@@ -644,7 +730,7 @@ class _LowStockCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          rows[i].productName,
+                          rows[i].name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -659,6 +745,8 @@ class _LowStockCard extends StatelessWidget {
                             rows[i].negative
                                 ? 'Below zero — needs a count'
                                 : 'Below reorder level',
+                            if ((rows[i].where ?? '').isNotEmpty)
+                              rows[i].where!,
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -677,6 +765,21 @@ class _LowStockCard extends StatelessWidget {
                           rows[i].negative ? HqColors.bad : HqColors.ink2,
                     ),
                   ),
+                ],
+              ),
+            ),
+          ],
+          if (more > 0) ...[
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('$more more in the reorder list',
+                        style: HqText.label),
+                  ),
+                  const Icon(Icons.chevron_right, color: HqColors.ink3),
                 ],
               ),
             ),
