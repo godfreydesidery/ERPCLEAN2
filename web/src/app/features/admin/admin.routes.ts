@@ -1570,6 +1570,19 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./ar/ar-receipt-detail.component').then((m) => m.ArReceiptDetailComponent),
   },
+  // ── AR credit notes + write-offs lists (S-43) ─────────────────────────────
+  {
+    path: 'ar/credit-notes',
+    canActivate: [requirePermission('AR.VIEW')],
+    loadComponent: () =>
+      import('./ar/ar-credit-notes-list.component').then((m) => m.ArCreditNotesListComponent),
+  },
+  {
+    path: 'ar/write-offs',
+    canActivate: [requirePermission('AR.VIEW')],
+    loadComponent: () =>
+      import('./ar/ar-write-offs-list.component').then((m) => m.ArWriteOffsListComponent),
+  },
   // ── AR Ageing + Balance ───────────────────────────────────────────────────
   {
     path: 'ar/ageing',

@@ -24,6 +24,11 @@ export interface ArInvoicePage {
   meta: PageMeta;
 }
 
+export interface ArPage<T> {
+  rows: T[];
+  meta: PageMeta;
+}
+
 export interface ArReceiptPage {
   rows: ArReceiptDto[];
   meta: PageMeta;
@@ -148,6 +153,33 @@ export class ArService {
 
   raiseCreditNote(request: RaiseCreditNoteRequest): Observable<ArCreditNoteDto> {
     return this.http.post<ArCreditNoteDto>(`${this.base}/credit-notes`, request);
+  }
+
+  listCreditNotes(companyId: string, page = 0, size = 100): Observable<ArPage<ArCreditNoteDto>> {
+    return this.listPaged<ArCreditNoteDto>(`${this.base}/credit-notes`, companyId, page, size);
+  }
+
+  /** Apply a credit note to open invoices: POST /ar/credit-notes/uid/{uid}/apply (AR.CREDITNOTE). */
+  applyCreditNote(uid: string, allocations: AllocationLineRequest[]): Observable<ArCreditNoteDto> {
+    return this.http.post<ArCreditNoteDto>(`${this.base}/credit-notes/uid/${uid}/apply`, { allocations });
+  }
+
+  listWriteOffs(companyId: string, page = 0, size = 100): Observable<ArPage<ArWriteOffDto>> {
+    return this.listPaged<ArWriteOffDto>(`${this.base}/write-offs`, companyId, page, size);
+  }
+
+  private listPaged<T>(url: string, companyId: string, page: number, size: number): Observable<ArPage<T>> {
+    const params = new HttpParams()
+      .set('companyId', companyId)
+      .set('page', String(page))
+      .set('size', String(size));
+    const context = new HttpContext().set(SKIP_UNWRAP, true);
+    return this.http.get<ApiResponse<T[]>>(url, { params, context }).pipe(
+      map((env) => ({
+        rows: env.data ?? [],
+        meta: env.meta ?? { page, size, totalElements: env.data?.length ?? 0, totalPages: 1, hasNext: false },
+      })),
+    );
   }
 
   // ── Opening balances ──────────────────────────────────────────────────────

@@ -1,0 +1,228 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-file-earmark-minus me-2" aria-hidden="true"></i>AR Credit Notes</h1>
+      <p class="subtitle">Credit notes raised to customers. Apply a note's unused balance to open invoices.</p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <p class="text-muted d-flex align-items-center gap-2 mt-3" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view credit notes.
+    </p>
+  } @else {
+    @switch (companyState()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2 mb-3" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading companies…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger mb-3" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load companies.
+        </p>
+      }
+      @default {
+        <div class="d-flex flex-wrap gap-3 mb-3 align-items-end">
+          @if (companies().length > 1) {
+            <div style="min-width:220px">
+              <label for="cnCompany" class="form-label small text-muted mb-1">Company</label>
+              <select id="cnCompany" class="form-select form-select-sm"
+                      [ngModel]="selectedCompanyId()" (ngModelChange)="onCompanyChange($event)">
+                @for (c of companies(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select>
+            </div>
+          }
+          <div style="min-width:260px">
+            <label id="cnCustomerLabel" class="form-label small text-muted mb-1">Customer</label>
+            <app-uid-picker [options]="customerOptions()" placeholder="All customers"
+                            [id]="'cnCustomer'" [ariaLabelledby]="'cnCustomerLabel'"
+                            [ngModel]="fCustomerUid()" (ngModelChange)="fCustomerUid.set($event ?? '')" />
+          </div>
+          <div>
+            <label for="cnStatus" class="form-label small text-muted mb-1">Status</label>
+            <select id="cnStatus" class="form-select form-select-sm"
+                    [ngModel]="fStatus()" (ngModelChange)="fStatus.set($event)">
+              <option value="">All</option>
+              <option value="UNAPPLIED">Unapplied</option>
+              <option value="PARTIAL">Partially applied</option>
+              <option value="APPLIED">Applied</option>
+            </select>
+          </div>
+          <div>
+            <label for="cnFrom" class="form-label small text-muted mb-1">From date</label>
+            <input id="cnFrom" type="date" class="form-control form-control-sm"
+                   [ngModel]="fFrom()" (ngModelChange)="fFrom.set($event)" />
+          </div>
+          <div>
+            <label for="cnTo" class="form-label small text-muted mb-1">To date</label>
+            <input id="cnTo" type="date" class="form-control form-control-sm"
+                   [ngModel]="fTo()" (ngModelChange)="fTo.set($event)" />
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="clearFilters()">
+            Clear filters
+          </button>
+        </div>
+        <p class="small text-muted">Filters narrow the page of notes shown below.</p>
+      }
+    }
+
+    @if (applyNote(); as note) {
+      <div class="erp-card mb-3">
+        <div class="erp-card__head">
+          <h2>Apply {{ fmtMoney(unapplied()) }} of {{ note.creditNoteNumber }} to invoices</h2>
+          <span class="spacer"></span>
+          @if (applyRows().length > 0) {
+            <button type="button" class="btn btn-sm btn-outline-primary" (click)="fillOldestFirst()"
+                    [disabled]="applying()">
+              <i class="bi bi-sort-numeric-down me-1" aria-hidden="true"></i>Oldest first
+            </button>
+          }
+        </div>
+        <div class="erp-card__body p-0">
+          @switch (applyState()) {
+            @case ('loading') {
+              <p class="text-muted small p-3 mb-0" aria-live="polite">Loading open invoices…</p>
+            }
+            @case ('error') {
+              <p class="text-danger small p-3 mb-0" role="alert">Could not load this customer's open invoices.</p>
+            }
+            @default {
+              @if (applyRows().length === 0) {
+                <div class="erp-empty">This customer has no open invoices.</div>
+              } @else {
+                <div class="erp-table-wrap">
+                  <table class="erp-table">
+                    <caption class="visually-hidden">Open invoices to apply the credit note to</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Document No.</th>
+                        <th scope="col">Date</th>
+                        <th scope="col">Due</th>
+                        <th scope="col" class="num">Outstanding</th>
+                        <th scope="col" class="num" style="min-width:140px">Apply</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (row of applyRows(); track row.invoice.uid) {
+                        <tr>
+                          <td class="mono fw-semibold">{{ row.invoice.documentNo }}</td>
+                          <td>{{ row.invoice.invoiceDate }}</td>
+                          <td>{{ row.invoice.dueDate ?? '—' }}</td>
+                          <td class="num">{{ fmtMoney(row.invoice.outstandingAmount) }}</td>
+                          <td>
+                            <label [for]="'cnApply_' + row.invoice.uid" class="visually-hidden">
+                              Amount to apply to invoice {{ row.invoice.documentNo }}
+                            </label>
+                            <input [id]="'cnApply_' + row.invoice.uid" type="text" inputmode="decimal"
+                                   autocomplete="off" placeholder="0.00"
+                                   class="form-control form-control-sm text-end font-monospace"
+                                   [ngModel]="row.applyInput"
+                                   (ngModelChange)="updateApply(row.invoice.uid, $event)"
+                                   [disabled]="applying()" />
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            }
+          }
+          <div class="border-top p-3 d-flex flex-wrap gap-3 align-items-center">
+            <span class="small">Applying <strong class="mono">{{ fmtMoney(applyTotal()) }}</strong>
+              of <span class="mono">{{ fmtMoney(unapplied()) }}</span> unapplied</span>
+            @if (applyInvalid()) {
+              <span class="text-danger small" role="alert">
+                Check the amounts: each must be a number, no more than the invoice outstanding, and
+                together no more than the unapplied balance.
+              </span>
+            }
+            @if (applyError(); as msg) {
+              <span class="text-danger small" role="alert">{{ msg }}</span>
+            }
+            <span class="ms-auto d-flex gap-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closeApply()"
+                      [disabled]="applying()">Cancel</button>
+              <button type="button" class="btn btn-sm btn-primary" (click)="saveApply()"
+                      [disabled]="applyDisabled()">
+                @if (applying()) {
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                }
+                Apply
+              </button>
+            </span>
+          </div>
+        </div>
+      </div>
+    }
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading credit notes…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+          Could not load credit notes. Please try again.
+        </p>
+      }
+      @case ('forbidden') {
+        <p class="text-muted" role="alert">
+          <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+          You don't have permission to view credit notes.
+        </p>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty"><i class="bi bi-inbox"></i> No credit notes found for the selected filters.</div>
+        } @else {
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">AR credit notes</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Credit note #</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col" class="num">Amount</th>
+                  <th scope="col" class="num">Unapplied</th>
+                  <th scope="col">Status</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of filtered(); track row.uid) {
+                  <tr>
+                    <td class="mono fw-semibold">{{ row.creditNoteNumber }}</td>
+                    <td>{{ row.noteDate }}</td>
+                    <td>{{ customerLabel(row) }}</td>
+                    <td class="num">{{ row.currency }} {{ fmtMoney(row.amount) }}</td>
+                    <td class="num">{{ fmtMoney(row.unappliedAmount) }}</td>
+                    <td>{{ row.status }}</td>
+                    <td>{{ row.reason }}</td>
+                    <td class="text-end">
+                      @if (canApplyRow(row)) {
+                        <button type="button" class="btn btn-outline-primary btn-sm" (click)="openApply(row)"
+                                [attr.aria-label]="'Apply credit note ' + row.creditNoteNumber + ' to invoices'">
+                          <i class="bi bi-list-check me-1" aria-hidden="true"></i>Apply
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-paginator [meta]="meta()" label="Credit notes" (pageChange)="goToPage($event)" />
+        }
+      }
+    }
+  }
+</section>

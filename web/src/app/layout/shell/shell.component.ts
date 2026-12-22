@@ -372,6 +372,8 @@ export class ShellComponent {
         { label: 'Receivables', route: '/admin/ar/invoices', icon: 'bi-cash-coin', available: true, permission: 'AR.VIEW' },
         { label: 'Record Receipt', route: '/admin/ar/receipts/record', icon: 'bi-receipt', available: true, permission: 'AR.RECEIPT.RECORD' },
         { label: 'Receipts', route: '/admin/ar/receipts', icon: 'bi-cash-coin', available: true, permission: 'AR.VIEW' },
+        { label: 'Credit Notes', route: '/admin/ar/credit-notes', icon: 'bi-file-earmark-minus', available: true, permission: 'AR.VIEW' },
+        { label: 'Write-offs', route: '/admin/ar/write-offs', icon: 'bi-x-octagon', available: true, permission: 'AR.VIEW' },
         { label: 'AR Ageing', route: '/admin/ar/ageing', icon: 'bi-bar-chart-steps', available: true, permission: 'AR.STATEMENT.VIEW' },
         { label: 'Customer Statement', route: '/admin/ar/statement', icon: 'bi-file-earmark-text', available: true, permission: 'AR.STATEMENT.VIEW' },
         { label: 'AR Opening Balance', route: '/admin/ar/opening-balance', icon: 'bi-pencil-square', available: true, permission: 'AR.OPENING.SET' },
