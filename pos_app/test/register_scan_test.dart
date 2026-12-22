@@ -23,6 +23,9 @@ void main() {
   final pcs = Unit(
       id: '1', uid: 'U-PCS', code: 'PCS', name: 'Pieces', symbol: 'pc',
       decimalPlaces: 0, fractional: false);
+  final ctn = Unit(
+      id: '2', uid: 'U-CTN', code: 'CTN', name: 'Carton', symbol: null,
+      decimalPlaces: 0, fractional: false);
 
   Product product(String n) => Product(
       id: n, uid: 'P-$n', code: 'CODE-$n', name: 'Product $n', sellable: true,
@@ -32,7 +35,8 @@ void main() {
 
   final a = product('A');
   final b = product('B');
-  final byBarcode = {'1111111111111': a, '2222222222222': b};
+  final c = product('1'); // code CODE-1: has a digit, so it may be a barcode
+  final byBarcode = {'1111111111111': a, '2222222222222': b, '5555555555555': c};
 
   late _FakeCatalog catalog;
 
@@ -44,7 +48,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         catalogServiceProvider.overrideWithValue(catalog),
-        appControllerProvider.overrideWith(() => _TestApp(pcs)),
+        appControllerProvider.overrideWith(() => _TestApp(pcs, ctn)),
       ],
       child: const MaterialApp(home: Scaffold(body: SupermarketRegister())),
     ));
@@ -108,6 +112,39 @@ void main() {
     expect(cartNames(tester), ['Product A']);
     expect(catalog.stockQueries, [a.code],
         reason: 'one stock read, for the item added — none while typing');
+  });
+
+  testWidgets('an alphanumeric carton label rings the carton (POS-G27)',
+      (tester) async {
+    await pumpRegister(tester);
+    catalog.cartonLabels['CTN-A24'] = (a, ctn.id);
+    catalog.packs[a.uid] = [
+      ProductPack(uid: 'PK-1', unitUid: ctn.uid, unitCode: 'CTN', unitName: 'Carton',
+          factorToBase: 24, barcode: 'CTN-A24', saleDefault: false),
+    ];
+
+    await scan(tester, 'CTN-A24');
+    await settle(tester);
+
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(SupermarketRegister)));
+    final lines = container.read(cartProvider).activeLines;
+    expect(lines, hasLength(1));
+    expect(lines.single.product.uid, a.uid);
+    expect(lines.single.unit.code, 'CTN', reason: 'the label names a carton');
+    expect(lines.single.unitFactor, 24);
+  });
+
+  testWidgets('a product code typed by hand still adds that product',
+      (tester) async {
+    await pumpRegister(tester);
+
+    await scan(tester, 'CODE-1');
+    await settle(tester);
+
+    expect(cartNames(tester), ['Product 1']);
+    expect(catalog.lookups, isEmpty,
+        reason: 'an exact product code wins without a barcode lookup');
   });
 
   testWidgets('back-to-back scans each add the item that was scanned',
@@ -183,8 +220,9 @@ void main() {
 }
 
 class _TestApp extends AppController {
-  _TestApp(this.pcs);
+  _TestApp(this.pcs, this.ctn);
   final Unit pcs;
+  final Unit ctn;
 
   @override
   AppData build() => AppData(
@@ -195,7 +233,7 @@ class _TestApp extends AppController {
               id: '1', uid: 'B-1', companyId: '1', companyUid: 'C-1',
               code: 'HQ', name: 'HQ', isDefault: true, status: 'ACTIVE'),
         ),
-        unitsByUid: {pcs.uid: pcs},
+        unitsByUid: {pcs.uid: pcs, ctn.uid: ctn},
       );
 }
 
@@ -218,9 +256,26 @@ class _FakeCatalog implements CatalogService {
   /// "This item is not sold at this branch." (ERP ADR-0073).
   final refusals = <String, String>{};
 
+  /// Alphanumeric carton labels: barcode → (product, pack unit id).
+  final cartonLabels = <String, (Product, String)>{};
+
+  /// Packs per product uid.
+  final packs = <String, List<ProductPack>>{};
+
+  /// Every barcode the register looked up.
+  final lookups = <String>[];
+
   @override
   Future<ProductBarcode> lookupBarcode(String companyId, String barcode) async {
+    lookups.add(barcode);
     await Future<void>.delayed(const Duration(milliseconds: 40));
+    final carton = cartonLabels[barcode];
+    if (carton != null) {
+      return ProductBarcode(
+          uid: 'BC-$barcode', productId: carton.$1.id, productUid: carton.$1.uid,
+          barcode: barcode, barcodeType: 'CODE128', uomId: carton.$2, primary: false,
+          derivedQuantity: null, derivedAmount: null, valueKind: null);
+    }
     final refusal = refusals[barcode];
     if (refusal != null) {
       throw ApiException(statusCode: 404, message: refusal, errors: [ApiError('', refusal)]);
@@ -275,7 +330,8 @@ class _FakeCatalog implements CatalogService {
   Future<List<ProductPrice>> listPrices(String productUid) async => const [];
 
   @override
-  Future<List<ProductPack>> listPacks(String productUid) async => const [];
+  Future<List<ProductPack>> listPacks(String productUid) async =>
+      packs[productUid] ?? const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

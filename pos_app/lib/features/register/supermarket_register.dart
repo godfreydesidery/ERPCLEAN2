@@ -259,6 +259,51 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     if (lineId != null) _priceLine(lineId, line.product, picked);
   }
 
+  /// Resolves [value] through the barcode lookup (exact, or embedded
+  /// weight/price) and adds what it names. The product is then fetched FRESH by
+  /// uid (no local catalogue).
+  ///
+  /// `handled` is true when the input was dealt with here — added, or refused
+  /// as a price label. A 404 is not an error: `handled` is false and `refusal`
+  /// carries the server's own words when it gave any ("This item is not sold
+  /// at this branch.", ERP ADR-0073). Any other failure is rethrown.
+  Future<({bool handled, String? refusal})> _addByBarcode(String value) async {
+    try {
+      final bc =
+          await ref.read(catalogServiceProvider).lookupBarcode(_companyId, value);
+      if (!mounted) return (handled: true, refusal: null);
+      final product = await _cache.productByUid(bc.productUid);
+      if (!mounted) return (handled: true, refusal: null);
+      if (product == null) return (handled: false, refusal: null);
+      // Embedded-PRICE labels carry an absolute amount the server cannot
+      // honour (POS pricing is server-authoritative; unitPrice is ignored),
+      // so adding the line would post at the catalogue price — a wrong
+      // charge. Refuse it instead. Embedded-WEIGHT is fine (qty is linear).
+      if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
+        showToast(context,
+            "Price-embedded labels aren't supported yet — enter ${product.name} manually.");
+        _resetSearch();
+        return (handled: true, refusal: null);
+      }
+      // A barcode may address a pack rather than the base unit (a carton
+      // label). Honour that unit when it is a configured one for this
+      // product; anything else falls back to the base unit.
+      SaleUnit? scanned;
+      final uomId = bc.uomId;
+      if (uomId != null) {
+        scanned = await _cache.sellableUnitById(
+            product, uomId, ref.read(appControllerProvider).unitsByUid);
+        if (!mounted) return (handled: true, refusal: null);
+      }
+      _addProduct(product, fixedQuantity: bc.derivedQuantity, saleUnit: scanned);
+      _resetSearch();
+      return (handled: true, refusal: null);
+    } on ApiException catch (e) {
+      if (!e.isNotFound) rethrow;
+      return (handled: false, refusal: e.errors.isNotEmpty ? e.message : null);
+    }
+  }
+
   Future<void> _onSubmit(String raw) async {
     final value = raw.trim();
     if (value.isEmpty) return;
@@ -279,44 +324,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       // nothing either (it only searches this branch's menu).
       String? scanRefusal;
       if (looksLikeBarcode(value)) {
-        try {
-          final bc = await ref
-              .read(catalogServiceProvider)
-              .lookupBarcode(_companyId, value);
-          if (!mounted) return;
-          final product = await _cache.productByUid(bc.productUid);
-          if (!mounted) return;
-          if (product != null) {
-            // Embedded-PRICE labels carry an absolute amount the server cannot
-            // honour (POS pricing is server-authoritative; unitPrice is ignored),
-            // so adding the line would post at the catalogue price — a wrong
-            // charge. Refuse it instead. Embedded-WEIGHT is fine (qty is linear).
-            if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
-              showToast(context,
-                  "Price-embedded labels aren't supported yet — enter ${product.name} manually.");
-              _resetSearch();
-              return;
-            }
-            // A barcode may address a pack rather than the base unit (a carton
-            // label). Honour that unit when it is a configured one for this
-            // product; anything else falls back to the base unit.
-            SaleUnit? scanned;
-            final uomId = bc.uomId;
-            if (uomId != null) {
-              scanned = await _cache.sellableUnitById(
-                  product, uomId, ref.read(appControllerProvider).unitsByUid);
-              if (!mounted) return;
-            }
-            _addProduct(product,
-                fixedQuantity: bc.derivedQuantity, saleUnit: scanned);
-            _resetSearch();
-            return;
-          }
-        } on ApiException catch (e) {
-          if (!e.isNotFound) rethrow;
-          if (e.errors.isNotEmpty) scanRefusal = e.message;
-        }
-        if (!mounted) return;
+        final found = await _addByBarcode(value);
+        if (found.refusal != null) scanRefusal = found.refusal;
+        if (!mounted || found.handled) return;
       }
       // 2) fresh server search. An exact product-code match wins (a keyed code);
       // otherwise a single hit auto-adds and multiple hits open the dropdown.
@@ -341,7 +351,17 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       if (exact != null) {
         _addProduct(exact);
         _resetSearch();
-      } else if (hits.length == 1) {
+        return;
+      }
+      // 3) POS-G27: an alphanumeric or short code that is not a product code
+      // may be a carton label. Ask the barcode lookup before the search hits, so
+      // the label's pack unit is kept instead of ringing one base unit.
+      if (mayBeBarcode(value)) {
+        final found = await _addByBarcode(value);
+        if (found.refusal != null) scanRefusal = found.refusal;
+        if (!mounted || found.handled) return;
+      }
+      if (hits.length == 1) {
         _addProduct(hits.first);
         _resetSearch();
       } else if (hits.isEmpty) {

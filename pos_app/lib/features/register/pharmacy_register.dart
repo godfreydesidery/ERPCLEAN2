@@ -153,6 +153,54 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     if (id != null) _priceLine(id, line.product, picked);
   }
 
+  /// Resolves [v] through the barcode lookup and adds what it names (fetched
+  /// fresh by uid — no local catalogue).
+  ///
+  /// `handled` is true when the input was dealt with here: added, refused as a
+  /// price label, or the till could not reach the server (POS-17: never fall
+  /// through to "No match" when offline). On a 404 `refusal` carries the
+  /// server's own words when it gave any ("not sold at this branch", ERP
+  /// ADR-0073), for when the branch-menu search finds nothing either.
+  Future<({bool handled, String? refusal})> _addByBarcode(String v) async {
+    try {
+      final bc = await ref.read(catalogServiceProvider).lookupBarcode(_companyId, v);
+      if (!mounted) return (handled: true, refusal: null);
+      final p = await _cache.productByUid(bc.productUid);
+      if (!mounted) return (handled: true, refusal: null);
+      if (p == null) return (handled: false, refusal: null);
+      // Embedded-PRICE labels carry an amount the server cannot honour — adding
+      // the line would charge the catalogue price. Refuse it (weight is fine).
+      if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
+        showToast(context,
+            "Price-embedded labels aren't supported yet — enter ${p.name} manually.");
+        _reset();
+        return (handled: true, refusal: null);
+      }
+      // A barcode may address a pack (a box) rather than the base unit.
+      // Honour it when it is a configured unit for this product.
+      SaleUnit? scanned;
+      final uomId = bc.uomId;
+      if (uomId != null) {
+        scanned = await _cache.sellableUnitById(
+            p, uomId, ref.read(appControllerProvider).unitsByUid);
+        if (!mounted) return (handled: true, refusal: null);
+      }
+      _add(p, fixedQty: bc.derivedQuantity, saleUnit: scanned);
+      _reset();
+      return (handled: true, refusal: null);
+    } on ApiException catch (e) {
+      if (e.isUnreachable) {
+        if (mounted) showToast(context, ApiException.unreachableMessage);
+        return (handled: true, refusal: null);
+      }
+      if (!e.isNotFound && mounted) showToast(context, e.message);
+      return (
+        handled: false,
+        refusal: e.isNotFound && e.errors.isNotEmpty ? e.message : null,
+      );
+    }
+  }
+
   Future<void> _onSearch(String raw) async {
     final v = raw.trim();
     if (v.isEmpty) return;
@@ -163,42 +211,9 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     // branch-menu search below finds nothing either.
     String? scanRefusal;
     if (looksLikeBarcode(v)) {
-      try {
-        final bc = await ref.read(catalogServiceProvider).lookupBarcode(_companyId, v);
-        if (!mounted) return;
-        final p = await _cache.productByUid(bc.productUid);
-        if (!mounted) return;
-        if (p != null) {
-          // Embedded-PRICE labels carry an amount the server cannot honour — adding
-          // the line would charge the catalogue price. Refuse it (weight is fine).
-          if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
-            showToast(context,
-                "Price-embedded labels aren't supported yet — enter ${p.name} manually.");
-            _reset();
-            return;
-          }
-          // A barcode may address a pack (a box) rather than the base unit.
-          // Honour it when it is a configured unit for this product.
-          SaleUnit? scanned;
-          final uomId = bc.uomId;
-          if (uomId != null) {
-            scanned = await _cache.sellableUnitById(
-                p, uomId, ref.read(appControllerProvider).unitsByUid);
-            if (!mounted) return;
-          }
-          _add(p, fixedQty: bc.derivedQuantity, saleUnit: scanned);
-          _reset();
-          return;
-        }
-      } on ApiException catch (e) {
-        if (e.isUnreachable) {
-          if (mounted) showToast(context, ApiException.unreachableMessage);
-          return; // POS-17: never fall through to "No match" when offline
-        }
-        if (!e.isNotFound && mounted) showToast(context, e.message);
-        if (e.isNotFound && e.errors.isNotEmpty) scanRefusal = e.message;
-      }
-      if (!mounted) return;
+      final found = await _addByBarcode(v);
+      if (found.refusal != null) scanRefusal = found.refusal;
+      if (!mounted || found.handled) return;
     }
     // Fresh server search — an exact product-code match wins, else the first hit.
     List<Product> hits;
@@ -222,6 +237,14 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
         exact = p;
         break;
       }
+    }
+    // POS-G27: an alphanumeric or short code that is not a product code may be
+    // a box label — ask the barcode lookup before taking the first hit, so the
+    // label's pack unit is kept.
+    if (exact == null && mayBeBarcode(v)) {
+      final found = await _addByBarcode(v);
+      if (found.refusal != null) scanRefusal = found.refusal;
+      if (!mounted || found.handled) return;
     }
     final pick = exact ?? (hits.isNotEmpty ? hits.first : null);
     if (pick != null) {
