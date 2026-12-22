@@ -177,6 +177,26 @@ void main() {
     await tester.pump(const Duration(seconds: 4)); // let any toast expire
   });
 
+  testWidgets('a fraction of a piece, or a barcode in Qty, is refused (POS-G23)',
+      (tester) async {
+    await pumpRegister(tester);
+    await scan(tester, '1111111111111');
+    await settle(tester);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(SupermarketRegister)));
+
+    for (final keyed in ['1.5', '6001234567']) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).at(1), keyed);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(container.read(cartProvider).activeLines.single.quantity, 1,
+          reason: '$keyed must not be rung');
+      await tester.pump(const Duration(seconds: 4)); // let the toast expire
+    }
+  });
+
   testWidgets('back-to-back scans each add the item that was scanned',
       (tester) async {
     await pumpRegister(tester);

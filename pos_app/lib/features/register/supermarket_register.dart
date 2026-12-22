@@ -525,7 +525,15 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     if (val == null) return;
     final ctrl = ref.read(cartProvider.notifier);
     if (_target == _NumTarget.qty) {
-      ctrl.setQuantity(id, val);
+      // POS-G23: no fraction of a piece, and nothing absurd (a barcode keyed
+      // into the Qty box). The box is cleared for the right figure.
+      final problem = ctrl.setQuantity(id, val);
+      if (problem != null) {
+        showToast(context, problem);
+        _numCtrl.clear();
+        _numFocus.requestFocus();
+        return;
+      }
     } else if (ref.read(offlineControllerProvider).offline && val > 0) {
       // ERP ADR-0068 D-3: no discounts offline — nobody can approve one.
       showToast(context, 'Discounts cannot be given while the till is offline.');
