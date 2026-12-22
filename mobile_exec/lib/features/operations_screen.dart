@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
 import '../app/theme.dart';
+import '../services/approvals_service.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
 
@@ -22,6 +23,18 @@ class OperationsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
+          if (AppScope.of(context).session.can(kApprovalsDecide)) ...[
+            const SectionLabel(text: 'APPROVE'),
+            const SizedBox(height: 10),
+            ActionTile(
+              icon: Icons.fact_check_rounded,
+              title: 'Approvals',
+              subtitle: 'Purchase orders and other documents waiting for you',
+              tint: const Color(0xFF0E9F6E),
+              onTap: () => onNavigate('approvals'),
+            ),
+            const SizedBox(height: 22),
+          ],
           if (AppScope.of(context).session.can('POS.SALE.CREATE')) ...[
             const SectionLabel(text: 'SELL'),
             const SizedBox(height: 10),

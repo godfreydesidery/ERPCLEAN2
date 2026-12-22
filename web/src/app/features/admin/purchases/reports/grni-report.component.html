@@ -1,0 +1,236 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>
+        <i class="bi bi-receipt-cutoff me-2" aria-hidden="true"></i>Goods Received Not Invoiced
+      </h1>
+      <p class="subtitle">
+        Goods that arrived on a GRN but no supplier bill has claimed yet: what was received, what
+        was billed, what is still unbilled, and how long it has waited. Chase these bills — input
+        VAT is only claimed once the bill is entered.
+      </p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view Goods Received Not Invoiced.
+    </div>
+  } @else {
+    <div class="erp-card mb-3">
+      <div class="erp-card__head">
+        <h2>Filters</h2>
+      </div>
+      <div class="erp-card__body">
+        <div class="row g-3 align-items-end">
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="grni-from">
+              Received from <span class="text-muted small">(optional)</span>
+            </label>
+            <input id="grni-from" name="grni-from" type="date" class="form-control"
+                   [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="grni-to">
+              Received to <span class="text-muted small">(optional)</span>
+            </label>
+            <input id="grni-to" name="grni-to" type="date" class="form-control"
+                   [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="grni-branch">
+              Branch <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="grni-branch" name="grni-branch"
+                            [(ngModel)]="branchUid"
+                            [options]="branchOptions()"
+                            placeholder="All branches" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="grni-supplier">
+              Supplier <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="grni-supplier" name="grni-supplier"
+                            [(ngModel)]="supplierUid"
+                            [options]="supplierOptions()"
+                            [search]="pickers.searchSuppliers"
+                            placeholder="All suppliers" />
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-primary"
+                    (click)="run()" [disabled]="state() === 'loading'">
+              @if (state() === 'loading') {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Running…
+              } @else {
+                <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run report
+              }
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Finding unbilled receipts…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+          {{ loadError() ?? 'Could not build Goods Received Not Invoiced. Please try again.' }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          {{ loadError() || "You don't have permission to view this report." }}
+        </div>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty">
+            <i class="bi bi-receipt-cutoff" aria-hidden="true"></i>
+            Click Run report.
+          </div>
+        }
+
+        @if (report(); as r) {
+          @if (canExport()) {
+            <div class="erp-page-head mb-3">
+              <div class="erp-page-head__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Export Excel
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('CSV')" [disabled]="exporting()">
+                  <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV
+                </button>
+              </div>
+            </div>
+          }
+
+          <div class="erp-card mb-3 report-header">
+            <div class="erp-card__body">
+              <p class="fw-semibold mb-1">{{ r.company.name }}</p>
+              @if (addressLine(r.company)) {
+                <p class="small mb-1">{{ addressLine(r.company) }}</p>
+              }
+              <p class="small text-muted mb-0 d-flex flex-wrap gap-3">
+                @if (r.company.contactPhone) { <span>Tel: {{ r.company.contactPhone }}</span> }
+                @if (r.company.taxId) { <span>TIN: {{ r.company.taxId }}</span> }
+                @if (r.company.vrn) { <span>VRN: {{ r.company.vrn }}</span> }
+              </p>
+            </div>
+          </div>
+
+          <h2 class="h5">Goods Received Not Invoiced</h2>
+          <p class="text-muted small mb-1">
+            @if (r.fromDate) { Received from {{ r.fromDate }} } @else { Received }
+            to {{ r.toDate ?? 'today' }}
+            @if (r.branchName) { · Branch: {{ r.branchName }} } @else { · All branches }
+            @if (r.supplierName) { · Supplier: {{ r.supplierName }} }
+            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+          </p>
+          <p class="text-muted small mb-3">
+            Unbilled = received − returned − billed on supplier bills past draft. Quantities are in
+            the GRN unit; values exclude VAT.
+            @if (staleCount() > 0) { {{ staleCount() }} line(s) have waited more than 30 days. }
+          </p>
+
+          @if (!r.valuesShown) {
+            <div class="alert alert-info" role="status">
+              Values are not shown: they need stock valuation view access.
+            </div>
+          } @else if (r.otherCurrencyRows > 0) {
+            <div class="alert alert-warning" role="status">
+              {{ r.otherCurrencyRows }} line(s) are in another currency and are not included in the
+              {{ r.currency }} total.
+            </div>
+          }
+
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">
+                Goods received not invoiced — unbilled quantity and value per receipt line
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">GRN</th>
+                  <th scope="col">Received</th>
+                  <th scope="col">Supplier</th>
+                  <th scope="col">Branch</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">Description</th>
+                  <th scope="col">Unit</th>
+                  <th scope="col" class="num">Received qty</th>
+                  <th scope="col" class="num">Returned</th>
+                  <th scope="col" class="num">Billed</th>
+                  <th scope="col" class="num">Unbilled</th>
+                  @if (r.valuesShown) {
+                    <th scope="col" class="num">Unbilled value</th>
+                  }
+                  <th scope="col" class="num">Age (days)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (r.rows.length === 0) {
+                  <tr>
+                    <td [attr.colspan]="r.valuesShown ? 13 : 12" class="text-center text-muted py-4">
+                      Every received line has been billed.
+                    </td>
+                  </tr>
+                }
+                @for (row of r.rows; track $index) {
+                  <tr>
+                    <td class="mono">
+                      <a [routerLink]="['/admin/goods-receipts/uid', row.grnUid]">{{ row.grnNumber }}</a>
+                    </td>
+                    <td class="small">{{ row.receivedDate ?? '—' }}</td>
+                    <td>{{ row.supplierName }}</td>
+                    <td class="small">{{ row.branchName }}</td>
+                    <td class="mono">{{ row.productCode }}</td>
+                    <td>{{ row.productName }}</td>
+                    <td class="small text-muted">{{ row.unitName ?? '—' }}</td>
+                    <td class="num mono">{{ fmtQty(row.receivedQty) }}</td>
+                    <td class="num mono">{{ fmtQty(row.returnedQty) }}</td>
+                    <td class="num mono">{{ fmtQty(row.billedQty) }}</td>
+                    <td class="num mono fw-semibold">{{ fmtQty(row.unbilledQty) }}</td>
+                    @if (r.valuesShown) {
+                      <td class="num mono">
+                        {{ fmtMoney(row.unbilledValue) }}
+                        @if (row.currency !== r.currency) { <span class="small text-muted">{{ row.currency }}</span> }
+                      </td>
+                    }
+                    <td class="num mono">
+                      {{ row.ageDays }}
+                      @if (row.ageDays > 30) { <span class="status-tag status-tag--warn ms-1">Old</span> }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="fw-semibold">
+                  <td colspan="11" class="text-end">
+                    Total — {{ r.receipts }} GRN(s), {{ r.rows.length }} line(s)
+                  </td>
+                  @if (r.valuesShown) {
+                    <td class="num mono">{{ fmtMoney(r.unbilledValue) }} {{ r.currency }}</td>
+                  }
+                  <td></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        }
+      }
+    }
+  }
+</section>

@@ -58,7 +58,9 @@ public class DocumentBrandingSeeder {
             DocumentType.GOODS_RECEIPT,   new String[]{TXN,  "GOODS RECEIVED NOTE"},
             DocumentType.DELIVERY_NOTE,   new String[]{TXN,  "DELIVERY NOTE"},
             DocumentType.CREDIT_NOTE,     new String[]{TXN,  "CREDIT NOTE"},
-            DocumentType.QUOTATION,       new String[]{TXN,  "PROFORMA INVOICE"}
+            DocumentType.QUOTATION,       new String[]{TXN,  "PROFORMA INVOICE"},
+            DocumentType.PAYSLIP,         new String[]{TXN,  "PAYSLIP"},
+            DocumentType.DEBIT_NOTE,      new String[]{TXN,  "DEBIT NOTE"}
     );
 
     private final DocumentBrandingRepository  brandings;

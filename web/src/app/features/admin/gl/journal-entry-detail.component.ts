@@ -7,6 +7,7 @@ import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { JournalEntryDto } from './models/gl.model';
 import { GlService } from './gl.service';
+import { shortRef, sourceDocumentRoute } from './journal-source-link';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -52,6 +53,17 @@ export class JournalEntryDetailComponent {
   // ── Derived state ──────────────────────────────────────────────────────────
   readonly isManual = computed(() => this.entry()?.sourceType === 'MANUAL');
   readonly isAlreadyReversal = computed(() => !!this.entry()?.reversalOfId);
+
+  /** Router commands for the source document (F-32); null when it has no detail screen. */
+  readonly sourceRoute = computed(() => {
+    const e = this.entry();
+    return e ? sourceDocumentRoute(e.sourceType, e.sourceRef) : null;
+  });
+  /** The document a person recognises: its number when known, else the shortened ref. */
+  readonly sourceLabel = computed(() => {
+    const e = this.entry();
+    return e ? (e.documentRef || shortRef(e.sourceRef)) : '—';
+  });
 
   readonly canReverse = computed(() =>
     this.canPost() && this.isManual() && !this.isAlreadyReversal() && !this.entry()?.reversed,

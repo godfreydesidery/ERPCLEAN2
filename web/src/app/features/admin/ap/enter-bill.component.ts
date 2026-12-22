@@ -13,6 +13,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { SupplierModel } from '../models/party.model';
 import { SupplierService } from '../parties/supplier.service';
 import { PurchasesService } from '../purchases/purchases.service';
+import { GoodsReceiptDto } from '../models/purchases.model';
 import { GlService } from '../gl/gl.service';
 import {
   BillLineRequest,
@@ -106,6 +107,22 @@ export class EnterBillComponent {
    */
   readonly grLineOptions = signal<UidOption[]>([]);
   readonly grLookupState = signal<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
+  /** B-14: the receipts behind `grLineOptions` — the source for "Fill from receipt". */
+  readonly grReceipts = signal<GoodsReceiptDto[]>([]);
+  /** B-14: GRN-number search, sent to the server (`q` on the goods-receipt list). */
+  readonly grSearchQ = signal('');
+  /** B-14: the receipt chosen in the "Fill from receipt" picker (uid). */
+  readonly fillReceiptUid = signal('');
+  readonly fillReceiptOptions = computed<UidOption[]>(() =>
+    this.grReceipts()
+      .filter((gr) => (gr.lines ?? []).length > 0)
+      .map((gr) => ({
+        uid: gr.uid,
+        label: gr.receiptNumber,
+        hint: [gr.supplierName, gr.receivedAt?.slice(0, 10)].filter(Boolean).join(' · '),
+      })),
+  );
+  private readonly grSearch$ = new Subject<string>();
 
   // ── Company context ────────────────────────────────────────────────────────
   readonly companies = signal<Company[]>([]);
@@ -184,6 +201,10 @@ export class EnterBillComponent {
           this.supplierLookup.set(lookupFailure(err));
         },
       });
+
+    this.grSearch$
+      .pipe(debounceTime(300), distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => this.loadGrLineOptions());
 
     this.loadCompanies();
   }
@@ -306,11 +327,15 @@ export class EnterBillComponent {
     const supplier = this.selectedSupplier();
     if (!companyId || !supplier) {
       this.grLineOptions.set([]);
+      this.grReceipts.set([]);
       this.grLookupState.set('idle');
       return;
     }
     this.grLookupState.set('loading');
-    this.purchasesService.listReceipts(companyId, undefined, 0, 100).subscribe({
+    // B-14: a typed GRN number is searched on the server, so an older receipt is reachable even when
+    // it is not among the latest 100. Narrowing to this supplier / order still happens below.
+    const q = this.grSearchQ().trim();
+    this.purchasesService.listReceipts(companyId, q || undefined, 0, 100).subscribe({
       next: ({ rows }) => {
         const poUid = String(this.purchaseOrderUid() ?? '').trim();
         const forSupplier = rows.filter(
@@ -334,10 +359,13 @@ export class EnterBillComponent {
           }
         }
         this.grLineOptions.set(options);
+        this.grReceipts.set(chosen);
+        if (!chosen.some((gr) => gr.uid === this.fillReceiptUid())) this.fillReceiptUid.set('');
         this.grLookupState.set('ready');
       },
       error: () => {
         this.grLineOptions.set([]);
+        this.grReceipts.set([]);
         this.grLookupState.set('unavailable');
       },
     });
@@ -381,8 +409,40 @@ export class EnterBillComponent {
     this.supplierSearchQ.set('');
     this.supplierResults.set([]);
     this.grLineOptions.set([]);
+    this.grReceipts.set([]);
+    this.fillReceiptUid.set('');
     this.grLookupState.set('idle');
     this.clearLineLinks({ po: false, gr: true });
+  }
+
+  onGrSearchChange(q: string): void {
+    this.grSearchQ.set(q);
+    this.grSearch$.next(q.trim());
+  }
+
+  /**
+   * B-14: "Fill from receipt" — turn the chosen goods receipt's lines into bill lines (product,
+   * received qty, receipt unit cost, link to the receipt line). The user edits them afterwards.
+   * Blank rows are dropped; rows already typed are kept and the receipt lines are appended.
+   * The bill currency follows the receipt's when it names one.
+   */
+  fillFromReceipt(): void {
+    const gr = this.grReceipts().find((r) => r.uid === this.fillReceiptUid());
+    if (!gr) return;
+    const added: LineRow[] = (gr.lines ?? []).map((l) => ({
+      description: `${l.productCode} — ${l.productName}`,
+      billedQty: this.fmtQty(l.receivedQty),
+      unitCostAmount: String(+(l.unitCostAmount ?? 0) || 0),
+      poLineUid: '',
+      grLineUid: l.uid,
+      glAccountUid: '',
+    }));
+    if (added.length === 0) return;
+    const isBlank = (r: LineRow) =>
+      !r.description.trim() && !r.billedQty.trim() && !r.unitCostAmount.trim() && !r.grLineUid.trim();
+    this.lines.update((rows) => [...rows.filter((r) => !isBlank(r)), ...added]);
+    if (gr.currency) this.currency.set(gr.currency);
+    this.fillReceiptUid.set('');
   }
 
   // ── Line editor ────────────────────────────────────────────────────────────

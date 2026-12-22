@@ -19,8 +19,11 @@ import {
   JournalEntryDto,
   JournalFilter,
   OpenFiscalYearRequest,
+  PeriodCloseCheckDto,
   PostJournalRequest,
   SetGlConfigRequest,
+  StuckDomainEventDto,
+  StuckDomainEventSummaryDto,
   TrialBalanceDto,
   TrialBalanceRangeDto,
   TrialBalanceRangeFilter,
@@ -39,6 +42,11 @@ export interface JournalPage {
 
 export interface PostingExceptionPage {
   rows: GlPostingExceptionDto[];
+  meta: PageMeta;
+}
+
+export interface StuckEventPage {
+  rows: StuckDomainEventDto[];
   meta: PageMeta;
 }
 
@@ -135,6 +143,29 @@ export class GlService {
       );
   }
 
+  /**
+   * The journal day book (F-37): every journal in [from, to] with all its lines, oldest first, as
+   * a file. Same optional filters as the list. Server-gated GL.VIEW + REPORT.EXPORT; raw bytes
+   * (responseType 'blob' bypasses the envelope unwrap, like the trial-balance export).
+   */
+  exportDayBook(
+    companyId: string,
+    from: string,
+    to: string,
+    format: ExportFormat,
+    filter: JournalFilter = {},
+  ): Observable<Blob> {
+    let params = new HttpParams()
+      .set('companyId', companyId)
+      .set('from', from)
+      .set('to', to)
+      .set('format', format);
+    if (filter.sourceType) params = params.set('sourceType', filter.sourceType);
+    if (filter.accountUid) params = params.set('accountUid', filter.accountUid);
+    if (filter.q?.trim()) params = params.set('q', filter.q.trim());
+    return this.http.get(`${this.base}/journals/export`, { params, responseType: 'blob' });
+  }
+
   getJournalByUid(uid: string): Observable<JournalEntryDto> {
     return this.http.get<JournalEntryDto>(`${this.base}/journals/uid/${uid}`);
   }
@@ -195,6 +226,37 @@ export class GlService {
     );
   }
 
+  /** Counts of the company's undelivered background events (INT-G01). GL.VIEW; read-only. */
+  getFailedEventsSummary(companyId: string): Observable<StuckDomainEventSummaryDto> {
+    return this.http.get<StuckDomainEventSummaryDto>(
+      `${this.base}/posting-exceptions/failed-events/summary`,
+      { params: { companyId } },
+    );
+  }
+
+  /** The company's undelivered background events, newest first (INT-G01). GL.VIEW; read-only. */
+  listFailedEvents(
+    companyId: string,
+    includeRetrying = true,
+    page = 0,
+    size = 20,
+  ): Observable<StuckEventPage> {
+    const params = new HttpParams()
+      .set('companyId', companyId)
+      .set('includeRetrying', String(includeRetrying))
+      .set('page', String(page))
+      .set('size', String(size));
+    const context = new HttpContext().set(SKIP_UNWRAP, true);
+    return this.http
+      .get<ApiResponse<StuckDomainEventDto[]>>(`${this.base}/posting-exceptions/failed-events`, { params, context })
+      .pipe(
+        map((env) => ({
+          rows: env.data ?? [],
+          meta: env.meta ?? { page, size, totalElements: env.data?.length ?? 0, totalPages: 1, hasNext: false },
+        })),
+      );
+  }
+
   getSalesTieOut(companyId: string, from?: string, to?: string): Observable<GlSalesTieOutDto> {
     let params = new HttpParams().set('companyId', companyId);
     if (from) params = params.set('from', from);
@@ -208,6 +270,11 @@ export class GlService {
     return this.http.get<FiscalPeriodDto[]>(`${this.base}/periods`, {
       params: { companyId },
     });
+  }
+
+  /** Advisory pre-close checklist for a period (G-32). GL.VIEW; read-only, never blocks a close. */
+  getCloseCheck(uid: string): Observable<PeriodCloseCheckDto> {
+    return this.http.get<PeriodCloseCheckDto>(`${this.base}/periods/uid/${uid}/close-check`);
   }
 
   closePeriod(uid: string): Observable<FiscalPeriodDto> {

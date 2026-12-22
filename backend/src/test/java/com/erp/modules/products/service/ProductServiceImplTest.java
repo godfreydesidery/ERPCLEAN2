@@ -602,4 +602,13 @@ class ProductServiceImplTest {
         assertThat(dto.branchPrice()).isEqualByComparingTo("2500");
         assertThat(dto.reorderLevel()).isNull();
     }
+
+    @Test
+    void listCategories_keepsTheSameSpelling_whateverOrderTheDatabaseReturns() {
+        when(products.findCategories(COMPANY_ID)).thenReturn(List.of("drinks", "Food", "Drinks"));
+        assertThat(service.listCategories(COMPANY_ID)).containsExactly("Drinks", "Food");
+
+        when(products.findCategories(COMPANY_ID)).thenReturn(List.of("Drinks", "Food", "drinks"));
+        assertThat(service.listCategories(COMPANY_ID)).containsExactly("Drinks", "Food");
+    }
 }

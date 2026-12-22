@@ -1,5 +1,7 @@
 package com.erp.api;
 
+import com.erp.modules.bi.domain.dto.PeriodCloseCheckDto;
+import com.erp.modules.bi.service.PeriodCloseCheckService;
 import com.erp.modules.gl.domain.dto.FiscalPeriodDto;
 import com.erp.modules.gl.domain.dto.FiscalYearDto;
 import com.erp.modules.gl.domain.dto.OpenFiscalYearRequest;
@@ -26,9 +28,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class FiscalPeriodController {
 
     private final FiscalCalendarService service;
+    private final PeriodCloseCheckService closeCheck;
 
-    public FiscalPeriodController(FiscalCalendarService service) {
-        this.service = service;
+    public FiscalPeriodController(FiscalCalendarService service,
+                                  PeriodCloseCheckService closeCheck) {
+        this.service    = service;
+        this.closeCheck = closeCheck;
     }
 
     // -------------------------------------------------------------------------
@@ -68,6 +73,17 @@ public class FiscalPeriodController {
     @PreAuthorize("@perm.has('GL.VIEW')")
     public FiscalPeriodDto getPeriod(@PathVariable String uid) {
         return service.getPeriodByUid(uid);
+    }
+
+    /**
+     * Pre-close checklist for the period (G-32 / INT-G26 / F-05): open posting exceptions, failed
+     * background updates, unreconciled till sessions, held offline sales, the depreciation run and
+     * the VAT return. Read-only and advisory — it never blocks {@code /close}.
+     */
+    @GetMapping("/uid/{uid}/close-check")
+    @PreAuthorize("@perm.scoped(#uid,'fiscalperiod','GL.VIEW')")
+    public PeriodCloseCheckDto closeCheck(@PathVariable String uid) {
+        return closeCheck.check(uid);
     }
 
     @PostMapping("/uid/{uid}/close")

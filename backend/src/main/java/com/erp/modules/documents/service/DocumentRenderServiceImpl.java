@@ -1,5 +1,7 @@
 package com.erp.modules.documents.service;
 
+import com.erp.modules.ap.domain.dto.ApDebitNotePrintDto;
+import com.erp.modules.ap.service.ApDebitNoteService;
 import com.erp.modules.ar.domain.dto.ArCreditNoteDto;
 import com.erp.modules.ar.domain.dto.ArStatementDto;
 import com.erp.modules.ar.service.ArAgeingQuery;
@@ -17,6 +19,8 @@ import com.erp.modules.documents.render.DocumentRenderModel;
 import com.erp.modules.documents.repository.DocumentBrandingRepository;
 import com.erp.modules.documents.repository.DocumentTemplateRepository;
 import com.erp.modules.documents.repository.GeneratedDocumentRepository;
+import com.erp.modules.hr.domain.dto.PayslipPrintDto;
+import com.erp.modules.hr.service.PayslipService;
 import com.erp.modules.purchases.domain.dto.GoodsReceiptPrintDto;
 import com.erp.modules.purchases.domain.dto.PurchaseOrderDto;
 import com.erp.modules.purchases.domain.dto.PurchaseOrderLineDto;
@@ -34,10 +38,12 @@ import com.erp.modules.sales.service.QuotationService;
 import com.erp.modules.sales.service.SalesInvoiceService;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
+import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.MasterStatus;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
+import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -74,6 +80,10 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
     private static final Logger log = LoggerFactory.getLogger(DocumentRenderServiceImpl.class);
     private static final String DOCUMENT_RENDER = "DOCUMENT.RENDER";
 
+    /** Source-module read permissions a confidential document type also requires. */
+    private static final String PAYSLIP_VIEW = "HR.PAYROLL.VIEW";
+    private static final String AP_VIEW      = "AP.VIEW";
+
     /** Source-status name shared by every "not issued yet, so not printable" guard below. */
     private static final String DRAFT = "DRAFT";
 
@@ -89,6 +99,9 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
     private final ArCreditNoteService  arCreditNoteService;
     private final ArAgeingQuery        arAgeingQuery;
     private final QuotationService     quotationService;
+    private final PayslipService       payslipService;
+    private final ApDebitNoteService   apDebitNoteService;
+    private final PermissionResolver   permissionResolver;
 
     private final DocumentNumberGenerator  numberGenerator;
     private final DocumentModelBuilder     modelBuilder;
@@ -117,7 +130,10 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
             ScopeGuard scopeGuard,
             OutboxPublisher outboxPublisher,
             AuditService audit,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            PayslipService payslipService,
+            ApDebitNoteService apDebitNoteService,
+            PermissionResolver permissionResolver) {
         this.templates            = templates;
         this.brandings            = brandings;
         this.generatedDocs        = generatedDocs;
@@ -136,6 +152,9 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
         this.outboxPublisher      = outboxPublisher;
         this.audit                = audit;
         this.objectMapper         = objectMapper;
+        this.payslipService       = payslipService;
+        this.apDebitNoteService   = apDebitNoteService;
+        this.permissionResolver   = permissionResolver;
     }
 
     // -------------------------------------------------------------------------
@@ -360,6 +379,25 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
                         modelBuilder.buildQuotation(quote, quoteLines, branding, title);
                 yield new RenderResult(pdfRenderer.render(model), "QUOTATION");
             }
+            case PAYSLIP -> {
+                // P-06. Pay is confidential: DOCUMENT.RENDER alone (held by every role that prints
+                // an invoice) must not open anyone's payslip, so the payroll read permission is
+                // required too — on render AND on every re-download of a logged copy.
+                assertSourceUidPresent(req);
+                assertHolds(PAYSLIP_VIEW);
+                PayslipPrintDto slip = payslipService.printByUid(req.sourceUid());
+                DocumentRenderModel model = modelBuilder.buildPayslip(slip, branding, title);
+                yield new RenderResult(pdfRenderer.render(model), "PAYSLIP");
+            }
+            case DEBIT_NOTE -> {
+                // P-22 / S-05: the AP debit note. Same stance as the payslip — the AP read permission
+                // is required on top of DOCUMENT.RENDER.
+                assertSourceUidPresent(req);
+                assertHolds(AP_VIEW);
+                ApDebitNotePrintDto dn = apDebitNoteService.printByUid(req.sourceUid());
+                DocumentRenderModel model = modelBuilder.buildDebitNote(dn, branding, title);
+                yield new RenderResult(pdfRenderer.render(model), "AP_DEBIT_NOTE");
+            }
             case AR_STATEMENT -> {
                 if (req.sourceParams() == null) {
                     throw new IllegalArgumentException(
@@ -405,6 +443,8 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
             case GOODS_RECEIPT  -> "goodsreceipt";
             case DELIVERY_NOTE  -> "delivery";
             case QUOTATION      -> "quotation";
+            case PAYSLIP        -> "payslip";
+            case DEBIT_NOTE     -> "apdebitnote";
             default -> throw new IllegalArgumentException("Not renderable in v1: " + type);
         };
 
@@ -466,6 +506,14 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
     }
 
     // -------------------------------------------------------------------------
+
+    /** Refuses the render unless the caller also holds the source module's read permission. */
+    private void assertHolds(String permission) {
+        if (!permissionResolver.hasPermission(RequestContext.get(), permission,
+                System.currentTimeMillis())) {
+            throw new ForbiddenException("You do not have permission to print this document.");
+        }
+    }
 
     private void assertSourceUidPresent(RenderDocumentRequest req) {
         if (req.sourceUid() == null || req.sourceUid().isBlank()) {

@@ -23,6 +23,7 @@ import java.math.BigDecimal;
  * @param reason             adjustment reason code, falling back to the free-text note
  * @param sourceDocumentType originating aggregate kind (SALES_INVOICE / GOODS_RECEIPT / …); null for manual
  * @param sourceDocumentUid  originating aggregate uid; null for manual movements
+ * @param userName           who posted it (B-26); null for a system / event-driven movement
  */
 public record StockMovementDetailRowDto(
         String     movementUid,
@@ -36,5 +37,6 @@ public record StockMovementDetailRowDto(
         BigDecimal runningBalance,
         String     reason,
         String     sourceDocumentType,
-        String     sourceDocumentUid) {
+        String     sourceDocumentUid,
+        String     userName) {
 }

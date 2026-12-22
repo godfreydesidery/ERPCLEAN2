@@ -90,6 +90,29 @@
       }
     </form>
 
+    <!-- Journal day book export (F-37) — GL.VIEW + REPORT.EXPORT -->
+    @if (canExport()) {
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="small text-muted">
+          Day book {{ exportFrom() | appDate }} – {{ exportTo() | appDate }}:
+        </span>
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+                (click)="exportDayBook('XLSX')" [disabled]="exporting()">
+          <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Export Excel
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+                (click)="exportDayBook('CSV')" [disabled]="exporting()">
+          <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV
+        </button>
+        @if (exporting()) {
+          <span class="small text-muted" aria-live="polite">Preparing the file…</span>
+        }
+        @if (exportError(); as msg) {
+          <span class="small text-danger" role="alert">{{ msg }}</span>
+        }
+      </div>
+    }
+
     <!-- List states -->
     @switch (state()) {
       @case ('loading') {

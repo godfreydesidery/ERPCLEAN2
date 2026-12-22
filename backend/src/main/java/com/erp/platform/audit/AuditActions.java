@@ -660,6 +660,10 @@ public final class AuditActions {
     /** An order moved to another waiter, or a move refused for want of authority (ADR-0067). */
     public static final String RESTAURANT_ORDER_TRANSFER = "RESTAURANT.ORDER.TRANSFER";
     public static final String RESTAURANT_ORDER_FIRE     = "RESTAURANT.ORDER.FIRE";
+    /** An unsent item was taken off an order (no approval needed; RST-G19 trace). */
+    public static final String RESTAURANT_ORDER_LINE_REMOVE = "RESTAURANT.ORDER.LINE_REMOVE";
+    /** An unsent item's quantity was cut (no approval needed; RST-G19 trace). */
+    public static final String RESTAURANT_ORDER_LINE_REDUCE = "RESTAURANT.ORDER.LINE_REDUCE";
     public static final String RESTAURANT_KITCHEN_READY  = "RESTAURANT.KITCHEN.READY";
     public static final String RESTAURANT_KITCHEN_RECALL = "RESTAURANT.KITCHEN.RECALL";
     public static final String MODIFIER_GROUP_CREATE     = "RESTAURANT.MODIFIER.CREATE";

@@ -146,9 +146,17 @@ export interface RecordReceiptRequest {
 
 export interface ArWriteOffDto {
   uid: string;
-  arInvoiceUid: string;
+  id?: string;
+  companyId?: string;
+  customerId?: string;
+  arInvoiceId?: string;
+  arInvoiceUid?: string;
   writeOffDate: string;
+  /** Wire: number or string */
+  amount?: number | string;
+  currency?: string;
   reason: string;
+  glEntryUid?: string | null;
 }
 
 export interface WriteOffRequest {
@@ -159,9 +167,22 @@ export interface WriteOffRequest {
 
 // ── Credit note ───────────────────────────────────────────────────────────────
 
+export type ArCreditNoteStatus = 'UNAPPLIED' | 'PARTIAL' | 'APPLIED';
+
 export interface ArCreditNoteDto {
   uid: string;
-  arInvoiceUid: string | null;
+  id?: string;
+  companyId?: string;
+  customerId?: string;
+  creditNoteNumber?: string;
+  arInvoiceId?: string | null;
+  arInvoiceUid?: string | null;
+  /** Wire: number or string */
+  amount?: number | string;
+  /** Wire: number or string */
+  unappliedAmount?: number | string;
+  status?: ArCreditNoteStatus;
+  origin?: string;
   noteDate: string;
   /** Wire: number or string */
   netAmount: number | string;
@@ -259,6 +280,23 @@ export interface ArUnconvertedAmountDto {
   itemCount: number;
 }
 
+/**
+ * Customer sub-ledger vs the AR control account, company-wide (F-33). All figures in the company
+ * base currency; `difference` = subLedgerTotal − glControlBalance (zero when reconciled).
+ */
+export interface ArReconciliationDto {
+  companyId: string;
+  /** Wire: number — coerce with +v */
+  subLedgerTotal: number | string;
+  /** Wire: number — coerce with +v */
+  glControlBalance: number | string;
+  /** Wire: number — coerce with +v */
+  difference: number | string;
+  currency: string;
+  /** Foreign amounts EXCLUDED from the base comparison (per currency). */
+  unconverted?: ArUnconvertedAmountDto[];
+}
+
 export interface ArBalanceDto {
   customerId: string;
   /** Base-currency total over reliable rows. Wire: number or string */
@@ -266,4 +304,9 @@ export interface ArBalanceDto {
   currency: string;
   /** Foreign amounts left out of balance (per currency). Absent on older servers. */
   unconverted?: ArUnconvertedAmountDto[];
+}
+
+/** Body of POST /ar/credit-notes/uid/{uid}/apply (the uid in the body is overridden by the path). */
+export interface ApplyCreditNoteRequest {
+  allocations: AllocationLineRequest[];
 }

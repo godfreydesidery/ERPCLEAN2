@@ -1,7 +1,9 @@
 package com.erp.modules.sales.service;
 
 import com.erp.modules.parties.repository.CustomerRepository;
+import com.erp.modules.products.domain.dto.SellingPriceQuery;
 import com.erp.modules.products.domain.dto.UnitListPriceDto;
+import com.erp.modules.products.domain.dto.UnitPriceQuoteDto;
 import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.domain.entity.UnitOfMeasure;
 import com.erp.modules.products.repository.ProductRepository;
@@ -65,6 +67,17 @@ class RestaurantBillCalculator {
         this.customers = customers;
         this.taxRates  = taxRates;
         this.calendar  = calendar;
+    }
+
+    /**
+     * The list price one unit of an item sells for at this branch (any currency, no customer), for
+     * the audit trail only. Uses the resolver's non-throwing path, so an unpriced item yields
+     * {@code null} instead of failing — or poisoning — the caller's transaction.
+     */
+    BigDecimal listUnitPriceOrNull(Long companyId, Long branchId, Long productId, Long unitId) {
+        return prices.findSellingPriceQuote(new SellingPriceQuery(companyId, productId, unitId,
+                        null, null, null, null, null, branchId))
+                .quote().map(UnitPriceQuoteDto::amount).orElse(null);
     }
 
     /**

@@ -259,11 +259,16 @@ public class ProductServiceImpl implements ProductService {
         return distinctCategories(products.findCategories(companyId));
     }
 
-    /** One entry per category however it was typed ("Drinks", "drinks"), sorted by name. */
+    /**
+     * One entry per category however it was typed ("Drinks", "drinks"), sorted by name. The
+     * spelling shown is the same every time (the lowest in natural order, so "Drinks" over
+     * "drinks"): SELECT DISTINCT returns the variants in no fixed order.
+     */
     private static List<String> distinctCategories(List<String> raw) {
         Map<String, String> byKey = new java.util.TreeMap<>();
         for (String c : raw) {
-            byKey.putIfAbsent(c.toLowerCase(java.util.Locale.ROOT), c);
+            byKey.merge(c.toLowerCase(java.util.Locale.ROOT), c,
+                    (kept, other) -> kept.compareTo(other) <= 0 ? kept : other);
         }
         return List.copyOf(byKey.values());
     }

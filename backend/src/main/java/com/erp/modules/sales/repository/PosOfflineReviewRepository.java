@@ -21,4 +21,8 @@ public interface PosOfflineReviewRepository extends JpaRepository<PosOfflineRevi
     /** A HELD sale is kept once per offline number, so a repeated sync does not list it twice. */
     boolean existsByCompanyIdAndOfflineNumberAndKind(Long companyId, String offlineNumber,
                                                      OfflineReviewKind kind);
+
+    /** Review rows of a company in a status and kind — the period-close pre-check. */
+    long countByCompanyIdAndStatusAndKind(Long companyId, OfflineReviewStatus status,
+                                          OfflineReviewKind kind);
 }

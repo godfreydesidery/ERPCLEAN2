@@ -346,7 +346,9 @@ public class RestaurantReportQuery {
                          WHERE l.restaurant_order_id = o.id
                            AND l.status <> 'VOIDED'
                            AND l.parent_line_id IS NULL) AS items,
-                       o.billed_total_amount
+                       o.billed_total_amount,
+                       GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - o.opened_at)) / 60))
+                           AS age_minutes
                 FROM restaurant_orders o
                 JOIN app_users u              ON u.id = COALESCE(o.served_by, o.opened_by)
                 LEFT JOIN restaurant_tables t ON t.id = o.restaurant_table_id
@@ -361,7 +363,7 @@ public class RestaurantReportQuery {
                         rs.getString("served_at"), rs.getString("waiter_name"),
                         rs.getString("status"), when(rs, "opened_at", zone),
                         when(rs, "billed_at", zone), rs.getBigDecimal("items"),
-                        rs.getBigDecimal("billed_total_amount")),
+                        rs.getBigDecimal("billed_total_amount"), rs.getLong("age_minutes")),
                 params.toArray());
 
         long open = 0;

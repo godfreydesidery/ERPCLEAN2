@@ -33,4 +33,29 @@ void main() {
       expect(looksLikeBarcode('12 34 56'), isFalse);
     });
   });
+
+  group('mayBeBarcode (POS-G27)', () {
+    test('alphanumeric labels may be barcodes', () {
+      expect(mayBeBarcode('CTN-4471A'), isTrue);
+      expect(mayBeBarcode('ABC123'), isTrue);
+      expect(mayBeBarcode('123456A'), isTrue);
+    });
+
+    test('short numeric codes may be barcodes', () {
+      expect(mayBeBarcode('123'), isTrue);
+      expect(mayBeBarcode('12345'), isTrue);
+    });
+
+    test('words, phrases and blanks are not', () {
+      expect(mayBeBarcode('oil'), isFalse);
+      expect(mayBeBarcode('cooking oil 5L'), isFalse);
+      expect(mayBeBarcode(''), isFalse);
+      expect(mayBeBarcode('   '), isFalse);
+    });
+
+    test('numeric barcodes stay with looksLikeBarcode', () {
+      expect(mayBeBarcode('5901234123457'), isFalse);
+      expect(mayBeBarcode('  5901234123457 '), isFalse);
+    });
+  });
 }

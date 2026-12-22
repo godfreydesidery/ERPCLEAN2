@@ -22,6 +22,7 @@ import '../../state/price_cache.dart';
 import '../../state/providers.dart';
 import '../../state/stock_cache.dart';
 import '../../widgets/category_bar.dart';
+import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../payment/payment_sheet.dart';
@@ -218,6 +219,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     if (overridePrice == null && lineId != null) {
       _priceLine(lineId, p, chosen);
     }
+    // One stock read for the item just added, so its line can warn when the
+    // branch is short — the only stock query a scan makes (POS-G08).
+    _refreshStock(p.code);
   }
 
   /// Patch a line's preview price for the unit it is being sold in. The lookup
@@ -256,6 +260,51 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     if (lineId != null) _priceLine(lineId, line.product, picked);
   }
 
+  /// Resolves [value] through the barcode lookup (exact, or embedded
+  /// weight/price) and adds what it names. The product is then fetched FRESH by
+  /// uid (no local catalogue).
+  ///
+  /// `handled` is true when the input was dealt with here — added, or refused
+  /// as a price label. A 404 is not an error: `handled` is false and `refusal`
+  /// carries the server's own words when it gave any ("This item is not sold
+  /// at this branch.", ERP ADR-0073). Any other failure is rethrown.
+  Future<({bool handled, String? refusal})> _addByBarcode(String value) async {
+    try {
+      final bc =
+          await ref.read(catalogServiceProvider).lookupBarcode(_companyId, value);
+      if (!mounted) return (handled: true, refusal: null);
+      final product = await _cache.productByUid(bc.productUid);
+      if (!mounted) return (handled: true, refusal: null);
+      if (product == null) return (handled: false, refusal: null);
+      // Embedded-PRICE labels carry an absolute amount the server cannot
+      // honour (POS pricing is server-authoritative; unitPrice is ignored),
+      // so adding the line would post at the catalogue price — a wrong
+      // charge. Refuse it instead. Embedded-WEIGHT is fine (qty is linear).
+      if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
+        showToast(context,
+            "Price-embedded labels aren't supported yet — enter ${product.name} manually.");
+        _resetSearch();
+        return (handled: true, refusal: null);
+      }
+      // A barcode may address a pack rather than the base unit (a carton
+      // label). Honour that unit when it is a configured one for this
+      // product; anything else falls back to the base unit.
+      SaleUnit? scanned;
+      final uomId = bc.uomId;
+      if (uomId != null) {
+        scanned = await _cache.sellableUnitById(
+            product, uomId, ref.read(appControllerProvider).unitsByUid);
+        if (!mounted) return (handled: true, refusal: null);
+      }
+      _addProduct(product, fixedQuantity: bc.derivedQuantity, saleUnit: scanned);
+      _resetSearch();
+      return (handled: true, refusal: null);
+    } on ApiException catch (e) {
+      if (!e.isNotFound) rethrow;
+      return (handled: false, refusal: e.errors.isNotEmpty ? e.message : null);
+    }
+  }
+
   Future<void> _onSubmit(String raw) async {
     final value = raw.trim();
     if (value.isEmpty) return;
@@ -276,44 +325,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       // nothing either (it only searches this branch's menu).
       String? scanRefusal;
       if (looksLikeBarcode(value)) {
-        try {
-          final bc = await ref
-              .read(catalogServiceProvider)
-              .lookupBarcode(_companyId, value);
-          if (!mounted) return;
-          final product = await _cache.productByUid(bc.productUid);
-          if (!mounted) return;
-          if (product != null) {
-            // Embedded-PRICE labels carry an absolute amount the server cannot
-            // honour (POS pricing is server-authoritative; unitPrice is ignored),
-            // so adding the line would post at the catalogue price — a wrong
-            // charge. Refuse it instead. Embedded-WEIGHT is fine (qty is linear).
-            if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
-              showToast(context,
-                  "Price-embedded labels aren't supported yet — enter ${product.name} manually.");
-              _resetSearch();
-              return;
-            }
-            // A barcode may address a pack rather than the base unit (a carton
-            // label). Honour that unit when it is a configured one for this
-            // product; anything else falls back to the base unit.
-            SaleUnit? scanned;
-            final uomId = bc.uomId;
-            if (uomId != null) {
-              scanned = await _cache.sellableUnitById(
-                  product, uomId, ref.read(appControllerProvider).unitsByUid);
-              if (!mounted) return;
-            }
-            _addProduct(product,
-                fixedQuantity: bc.derivedQuantity, saleUnit: scanned);
-            _resetSearch();
-            return;
-          }
-        } on ApiException catch (e) {
-          if (!e.isNotFound) rethrow;
-          if (e.errors.isNotEmpty) scanRefusal = e.message;
-        }
-        if (!mounted) return;
+        final found = await _addByBarcode(value);
+        if (found.refusal != null) scanRefusal = found.refusal;
+        if (!mounted || found.handled) return;
       }
       // 2) fresh server search. An exact product-code match wins (a keyed code);
       // otherwise a single hit auto-adds and multiple hits open the dropdown.
@@ -338,7 +352,17 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       if (exact != null) {
         _addProduct(exact);
         _resetSearch();
-      } else if (hits.length == 1) {
+        return;
+      }
+      // 3) POS-G27: an alphanumeric or short code that is not a product code
+      // may be a carton label. Ask the barcode lookup before the search hits, so
+      // the label's pack unit is kept instead of ringing one base unit.
+      if (mayBeBarcode(value)) {
+        final found = await _addByBarcode(value);
+        if (found.refusal != null) scanRefusal = found.refusal;
+        if (!mounted || found.handled) return;
+      }
+      if (hits.length == 1) {
         _addProduct(hits.first);
         _resetSearch();
       } else if (hits.isEmpty) {
@@ -368,7 +392,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       return;
     }
     // Debounced fresh server search (no local cache — results are always live).
-    _refreshStock(q);
+    // Stock is read only once the typing settles (POS-G08): it used to run on
+    // every keystroke, so a scanner wedge typing a 13-digit barcode fired about
+    // thirteen stock queries before Enter. [_serverSearch] reads it with the
+    // results, and a resolved scan reads it for the item added.
     _debounce = Timer(const Duration(milliseconds: 250), () => _serverSearch(q));
   }
 
@@ -498,7 +525,15 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     if (val == null) return;
     final ctrl = ref.read(cartProvider.notifier);
     if (_target == _NumTarget.qty) {
-      ctrl.setQuantity(id, val);
+      // POS-G23: no fraction of a piece, and nothing absurd (a barcode keyed
+      // into the Qty box). The box is cleared for the right figure.
+      final problem = ctrl.setQuantity(id, val);
+      if (problem != null) {
+        showToast(context, problem);
+        _numCtrl.clear();
+        _numFocus.requestFocus();
+        return;
+      }
     } else if (ref.read(offlineControllerProvider).offline && val > 0) {
       // ERP ADR-0068 D-3: no discounts offline — nobody can approve one.
       showToast(context, 'Discounts cannot be given while the till is offline.');
@@ -598,15 +633,98 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     _refocusSearch();
   }
 
+  /// True while the payment sheet is open, so a second Pay (F12 pressed twice
+  /// before the sheet takes the focus) cannot open another.
+  bool _paying = false;
+
   Future<void> _pay() async {
+    if (_paying) return;
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) {
       showToast(context, 'Add an item first.');
       return;
     }
-    await openPaymentSheet(context, ref);
+    _paying = true;
+    try {
+      await openPaymentSheet(context, ref);
+    } finally {
+      _paying = false;
+    }
     if (mounted) _refocusSearch();
   }
+
+  // ------------------------------------------------------------ F-key shortcuts
+
+  /// The selected basket line, if it is still in the basket and not voided.
+  CartLine? _selectedActiveLine() {
+    final cart = ref.read(cartProvider);
+    final id = cart.selectedId;
+    if (id == null) return null;
+    for (final l in cart.lines) {
+      if (l.localId == id) return l.voided ? null : l;
+    }
+    return null;
+  }
+
+  /// F4: key a quantity for the selected line (the last line when none is).
+  void _keyQuantity() {
+    final cart = ref.read(cartProvider);
+    final line = _selectedActiveLine() ??
+        (cart.activeLines.isEmpty ? null : cart.activeLines.last);
+    if (line == null) {
+      showToast(context, 'Add an item first.');
+      return;
+    }
+    ref.read(cartProvider.notifier).select(line.localId);
+    setState(() {
+      _target = _NumTarget.qty;
+      _phoneKeys = true;
+    });
+    _numFocus.requestFocus();
+  }
+
+  /// F6: change the selected line's unit (base ⇄ pack).
+  void _keyUnit() {
+    final line = _selectedActiveLine();
+    if (line == null) {
+      showToast(context, 'Select a line first.');
+      return;
+    }
+    _pickUnit(line);
+  }
+
+  /// F8: void the selected line — the same toggle as the line's V box.
+  void _keyVoid() {
+    final id = ref.read(cartProvider).selectedId;
+    if (id == null) {
+      showToast(context, 'Select a line first.');
+      return;
+    }
+    ref.read(cartProvider.notifier).toggleVoid(id);
+    _refocusSearch();
+  }
+
+  Map<ShortcutActivator, VoidCallback> get _shortcuts => {
+        RegisterKeys.search: _refocusSearch,
+        RegisterKeys.quantity: _keyQuantity,
+        RegisterKeys.unit: _keyUnit,
+        RegisterKeys.voidLine: _keyVoid,
+        RegisterKeys.hold: () {
+          if (!ref.read(cartProvider).isEmpty) _hold();
+        },
+        RegisterKeys.recall: _recall,
+        RegisterKeys.pay: _pay,
+      };
+
+  static const _legend = [
+    ('F2', 'Search'),
+    ('F4', 'Qty'),
+    ('F6', 'Unit'),
+    ('F8', 'Void line'),
+    ('F9', 'Hold'),
+    ('F7', 'Recall'),
+    ('F12', 'Pay'),
+  ];
 
   // --------------------------------------------------------------- build
 
@@ -616,17 +734,20 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth < _phoneBelow) return _phone(box);
-      // A 1024 x 768 till has ~1000 px: a narrower pad leaves the basket its room.
-      final side = box.maxWidth >= 1180 ? 340.0 : 290.0;
-      return Row(
-        children: [
-          Expanded(child: _left()),
-          SizedBox(width: side, child: _numpadPanel()),
-        ],
-      );
-    });
+    return CallbackShortcuts(
+      bindings: _shortcuts,
+      child: LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < _phoneBelow) return _phone(box);
+        // A 1024 x 768 till has ~1000 px: a narrower pad leaves the basket its room.
+        final side = box.maxWidth >= 1180 ? 340.0 : 290.0;
+        return Row(
+          children: [
+            Expanded(child: _left()),
+            SizedBox(width: side, child: _numpadPanel()),
+          ],
+        );
+      }),
+    );
   }
 
   // --------------------------------------------------------------- phone
@@ -934,6 +1055,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               SlowWaitHint(active: _busyScan),
               const SizedBox(height: 12),
               Expanded(child: _grid()),
+              if (RegisterKeys.showHints)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Align(
+                      alignment: Alignment.centerLeft, child: KeyLegend(_legend)),
+                ),
             ],
           ),
           // The search-results dropdown must paint ON TOP of the grid, so it is
@@ -972,13 +1099,15 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                   keyboardType: _android && !_typing ? TextInputType.none : null,
                   onTap: _typeInSearch,
                   textInputAction: TextInputAction.go,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
                     filled: false,
-                    hintText: 'Scan a barcode or search by code / name…',
-                    contentPadding: EdgeInsets.symmetric(vertical: 14),
+                    hintText: RegisterKeys.showHints
+                        ? 'Scan a barcode or search by code / name…  (F2)'
+                        : 'Scan a barcode or search by code / name…',
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onChanged: _onChanged,
                   onSubmitted: (v) {
@@ -1567,7 +1696,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                 child: OutlinedButton.icon(
                   onPressed: cart.isEmpty ? null : _hold,
                   icon: const Icon(Icons.pause_circle_outline, size: 18),
-                  label: const Text('Hold'),
+                  label: _withKey(const Text('Hold'), 'F9'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1575,9 +1704,11 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                 child: OutlinedButton.icon(
                   onPressed: _recall,
                   icon: const Icon(Icons.restore, size: 18),
-                  label: Text(_parkedCount > 0
-                      ? 'Recall ($_parkedCount)'
-                      : 'Recall'),
+                  label: _withKey(
+                      Text(_parkedCount > 0
+                          ? 'Recall ($_parkedCount)'
+                          : 'Recall'),
+                      'F7'),
                 ),
               ),
             ],
@@ -1586,7 +1717,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           SizedBox(
             width: double.infinity,
             child: PayButton(
-              label: 'PAY',
+              label: RegisterKeys.showHints ? 'PAY  ·  F12' : 'PAY',
               amount: formatAmount(cart.previewSubtotal),
               onPressed: cart.isEmpty ? null : _pay,
             ),
@@ -1680,6 +1811,14 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
+  /// A button label with its F-key cap beside it, where keys are expected.
+  Widget _withKey(Widget label, String key) => RegisterKeys.showHints
+      ? Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: label),
+          KeyCap(key),
+        ])
+      : label;
+
   Widget _targetToggle() {
     Widget seg(String label, _NumTarget t) {
       final active = _target == t;
@@ -1714,7 +1853,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         borderRadius: AppRadii.brSm,
         border: Border.all(color: AppColors.line),
       ),
-      child: Row(children: [seg('× Qty', _NumTarget.qty), seg('− Disc', _NumTarget.disc)]),
+      child: Row(children: [seg(RegisterKeys.showHints ? '× Qty  F4' : '× Qty', _NumTarget.qty), seg('− Disc', _NumTarget.disc)]),
     );
   }
 

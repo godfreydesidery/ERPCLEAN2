@@ -312,6 +312,18 @@ export interface ApDebitNoteDto {
   currency: string;
   reason: string;
   glEntryUid: string | null;
+  /** Wire: number — coerce with +v. Absent on older servers. */
+  unappliedAmount?: number | string;
+  status?: ApDebitNoteStatus;
+}
+
+export type ApDebitNoteStatus = 'UNAPPLIED' | 'PARTIAL' | 'APPLIED';
+
+/** One slice of an apply request: how much of the debit note reduces one open bill. */
+export interface ApplyDebitNoteLine {
+  supplierBillUid: string;
+  /** Send as string. */
+  allocatedAmount: string;
 }
 
 export interface RaiseDebitNoteRequest {

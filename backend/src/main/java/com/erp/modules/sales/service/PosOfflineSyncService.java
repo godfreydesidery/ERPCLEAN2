@@ -25,4 +25,10 @@ public interface PosOfflineSyncService {
 
     /** Offline periods of the caller's active branch, newest first. */
     Page<PosOfflinePeriodDto> listPeriods(int page, int size);
+
+    /**
+     * Offline sales HELD (not posted) and still awaiting a manager's review, company-wide, any
+     * date. Read-only; the period-close pre-check.
+     */
+    long countOpenHeldSales(Long companyId);
 }

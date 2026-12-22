@@ -2,7 +2,7 @@
   <header class="erp-page-head">
     <div class="erp-page-head__titles">
       <h1><i class="bi bi-bar-chart-steps me-2" aria-hidden="true"></i>AR Ageing</h1>
-      <p class="subtitle">Company-wide customer ageing buckets and per-customer balance lookup.</p>
+      <p class="subtitle">Customer ageing buckets (company-wide or for one branch) and per-customer balance lookup.</p>
     </div>
   </header>
 
@@ -39,6 +39,20 @@
           </div>
         }
       }
+    }
+
+    <!-- S-44: optional branch narrowing (only branches the caller may read are offered) -->
+    @if (branchOptions().length > 0) {
+      <div class="mb-3" style="max-width:320px">
+        <label for="arAgeingBranch" class="form-label fw-semibold">
+          Branch <span class="text-muted small fw-normal">(optional)</span>
+        </label>
+        <app-uid-picker id="arAgeingBranch" name="arAgeingBranch"
+                        [ngModel]="branchUid()" (ngModelChange)="onBranchChange($event)"
+                        [options]="branchOptions()"
+                        placeholder="All branches (company-wide)" />
+        <p class="form-text small mb-0">Open invoices raised at the chosen branch.</p>
+      </div>
     }
 
     <!-- Ageing table -->

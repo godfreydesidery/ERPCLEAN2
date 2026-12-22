@@ -25,6 +25,7 @@ const SALE: JournalEntryDto = {
 
 function makeBed() {
   const listSpy = vi.fn(() => of({ rows: [SALE], meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false } }));
+  const exportSpy = vi.fn(() => of(new Blob(['x'])));
   TestBed.configureTestingModule({
     imports: [JournalEntryListComponent],
     providers: [
@@ -33,6 +34,7 @@ function makeBed() {
         provide: GlService,
         useValue: {
           listJournals: listSpy,
+          exportDayBook: exportSpy,
           listAllActiveAccounts: vi.fn(() => of([{ id: '5', uid: 'ACC5', companyId: '10', accountCode: '1300', name: 'Inventory', accountType: 'ASSET', normalBalance: 'DEBIT', active: true, status: 'ACTIVE' }])),
         },
       },
@@ -47,7 +49,7 @@ function makeBed() {
       },
     ],
   });
-  return { listSpy };
+  return { listSpy, exportSpy };
 }
 
 describe('JournalEntryListComponent', () => {
@@ -89,6 +91,37 @@ describe('JournalEntryListComponent', () => {
     const c = fixture.componentInstance;
     expect(c.documentLabel({ ...SALE, documentRef: null })).toBe('01HZZZZZZZZZ…');
     expect(c.documentLabel({ ...SALE, documentRef: null, sourceRef: null })).toBe('—');
+  });
+
+  it('exports the day book for the From/To range with the other filters (F-37)', () => {
+    const { exportSpy } = makeBed();
+    const fixture = TestBed.createComponent(JournalEntryListComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    c.fromDate.set('2026-01-01');
+    c.toDate.set('2026-01-31');
+    c.sourceType.set('SALES');
+    c.exportDayBook('XLSX');
+    expect(exportSpy).toHaveBeenCalledWith('10', '2026-01-01', '2026-01-31', 'XLSX', {
+      from: '2026-01-01', to: '2026-01-31', sourceType: 'SALES', accountUid: undefined, q: undefined,
+    });
+    expect(c.exporting()).toBe(false);
+    createUrl.mockRestore();
+    revokeUrl.mockRestore();
+  });
+
+  it('refuses a day-book range that ends before it starts, without calling the API', () => {
+    const { exportSpy } = makeBed();
+    const fixture = TestBed.createComponent(JournalEntryListComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.fromDate.set('2026-02-01');
+    c.toDate.set('2026-01-01');
+    c.exportDayBook('CSV');
+    expect(exportSpy).not.toHaveBeenCalled();
+    expect(c.exportError()).toContain('on or after');
   });
 
   it('has no axe violations with the filter bar', async () => {

@@ -248,7 +248,8 @@ class DocumentHttpIT extends PostgresIntegrationTest {
     // ===================================================================
     // Test 8 — Root lists templates → 200 array with every seeded type
     //          (INVOICE, AR_STATEMENT, PURCHASE_ORDER, GOODS_RECEIPT,
-    //           DELIVERY_NOTE, CREDIT_NOTE, QUOTATION/"PROFORMA INVOICE")
+    //           DELIVERY_NOTE, CREDIT_NOTE, QUOTATION/"PROFORMA INVOICE",
+    //           PAYSLIP, DEBIT_NOTE)
     // ===================================================================
 
     @Test
@@ -257,7 +258,11 @@ class DocumentHttpIT extends PostgresIntegrationTest {
                         .header("Authorization", "Bearer " + rootToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isArray())
-                .andExpect(jsonPath("$.data.length()").value(7))
+                .andExpect(jsonPath("$.data.length()").value(9))
+                .andExpect(jsonPath("$.data[?(@.documentType == 'PAYSLIP')].title")
+                        .value(hasItem("PAYSLIP")))
+                .andExpect(jsonPath("$.data[?(@.documentType == 'DEBIT_NOTE')].title")
+                        .value(hasItem("DEBIT NOTE")))
                 // The proforma template must exist for a company that was provisioned normally —
                 // that is the whole reason a quotation could not be printed before (K5).
                 .andExpect(jsonPath("$.data[?(@.documentType == 'QUOTATION')].title")

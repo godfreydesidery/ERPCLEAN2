@@ -166,6 +166,52 @@ describe('CustomerListComponent — BR-PARTY-04 client-side guard', () => {
     expect(createSpy).toHaveBeenCalledOnce();
   });
 
+  it('PSL-01: sends contact, address and credit terms with the create for a credit account', async () => {
+    const comp = TestBed.createComponent(CustomerListComponent).componentInstance;
+    await vi.runAllTimersAsync();
+
+    comp.newDisplayName.set('Credit Co');
+    comp.newCustomerKind.set('CREDIT_ACCOUNT');
+    comp.newPhone.set(' 0712 000 111 ');
+    comp.newEmail.set('ap@credit.co');
+    comp.newPhysicalAddress.set('Plot 5');
+    comp.newRegion.set('Dar es Salaam');
+    comp.newCreditAmount.set('500000.00');
+    comp.newCreditCurrency.set('TZS');
+    comp.newPaymentTermsDays.set('30');
+    comp.create();
+
+    const req = createSpy.mock.calls[0][0];
+    expect(req.phone).toBe('0712 000 111');
+    expect(req.email).toBe('ap@credit.co');
+    expect(req.physicalAddress).toBe('Plot 5');
+    expect(req.region).toBe('Dar es Salaam');
+    expect(req.creditLimit).toEqual({ amount: '500000.00', currency: 'TZS' });
+    expect(req.paymentTermsDays).toBe(30);
+  });
+
+  it('PSL-01: a cash customer never sends a credit limit or terms, and a bad limit is rejected', async () => {
+    const comp = TestBed.createComponent(CustomerListComponent).componentInstance;
+    await vi.runAllTimersAsync();
+
+    comp.newDisplayName.set('Walk In');
+    comp.newCustomerKind.set('CASH_WALK_IN');
+    comp.newCreditAmount.set('999');
+    comp.newPaymentTermsDays.set('30');
+    comp.create();
+    const req = createSpy.mock.calls[0][0];
+    expect(req.creditLimit).toBeUndefined();
+    expect(req.paymentTermsDays).toBeUndefined();
+
+    createSpy.mockClear();
+    comp.newDisplayName.set('Walk In');
+    comp.newCustomerKind.set('CREDIT_ACCOUNT');
+    comp.newCreditAmount.set('abc');
+    comp.create();
+    expect(createSpy).not.toHaveBeenCalled();
+    expect(comp.formError()).toContain('Credit limit');
+  });
+
   it('clears VRN when VAT registered is unchecked (BR-PARTY-06)', async () => {
     const fixture = TestBed.createComponent(CustomerListComponent);
     const comp = fixture.componentInstance;

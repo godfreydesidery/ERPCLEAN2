@@ -11,6 +11,7 @@ import { SessionStore } from '../../../../core/auth/session.store';
 import { ReportCompanyHeaderDto } from '../../models/report-company-header.model';
 import {
   GoodsReceivedRegisterDto,
+  GrniReportDto,
   OpenPurchaseOrdersDto,
   PurchasePriceVarianceDto,
   PurchasesBySupplierDto,
@@ -37,6 +38,8 @@ export function reportServiceMock(overrides: Partial<ReportServiceMock> = {}): R
     exportOpenOrders: vi.fn(() => of(new Blob())),
     priceVariance: vi.fn(),
     exportPriceVariance: vi.fn(() => of(new Blob())),
+    grni: vi.fn(),
+    exportGrni: vi.fn(() => of(new Blob())),
     ...overrides,
   } as ReportServiceMock;
 }
@@ -201,6 +204,32 @@ export function varianceDto(overrides: Partial<PurchasePriceVarianceDto> = {}): 
     ],
     totals: { lines: 2, receiptVarianceTotal: 8, billVarianceTotal: 20, rowsInOtherCurrency: 0 },
     generatedAt: '2026-04-01T08:00:00Z',
+    ...overrides,
+  };
+}
+
+export function grniDto(overrides: Partial<GrniReportDto> = {}): GrniReportDto {
+  return {
+    company: COMPANY,
+    fromDate: null,
+    toDate: null,
+    branchName: null,
+    supplierName: null,
+    currency: 'TZS',
+    valuesShown: true,
+    rows: [
+      {
+        grnNumber: 'GRN-0001', grnUid: 'GR1', receivedDate: '2026-11-01',
+        supplierCode: 'S1', supplierName: 'Alpha Traders', branchName: 'Main',
+        productCode: 'K1', productName: 'Konyagi', unitName: 'PCS',
+        receivedQty: 10, returnedQty: 0, billedQty: 6, unbilledQty: 4,
+        unitCost: 100, unbilledValue: 400, currency: 'TZS', ageDays: 51,
+      },
+    ],
+    receipts: 1,
+    unbilledValue: 400,
+    otherCurrencyRows: 0,
+    generatedAt: '2026-12-22T08:00:00Z',
     ...overrides,
   };
 }

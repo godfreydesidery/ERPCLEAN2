@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -15,6 +15,7 @@ import { GlService } from '../gl/gl.service';
 import { AccountDto } from '../gl/models/gl.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { todayLocal } from '../../../shared/date.util';
+import { shortRef } from '../gl/journal-source-link';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -26,7 +27,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-account-ledger',
-  imports: [FormsModule, PaginatorComponent, UidPickerComponent],
+  imports: [FormsModule, PaginatorComponent, UidPickerComponent, RouterLink],
   templateUrl: './account-ledger.component.html',
   styleUrl: './account-ledger.component.scss',
 })
@@ -70,6 +71,9 @@ export class AccountLedgerComponent implements OnInit {
     this.session.hasPermission('REPORT.LEDGER.VIEW') || this.session.hasPermission('REPORT.VIEW'),
   );
   readonly canExport = computed(() => this.session.hasPermission('REPORT.EXPORT'));
+  /** Ledger rows open their journal (F-32) — the journal screen's own gate is GL.VIEW. */
+  readonly canOpenJournal = computed(() => this.session.hasPermission('GL.VIEW'));
+  protected readonly shortRef = shortRef;
 
   readonly isEmpty = computed(() => this.state() === 'idle' && this.ledger() === null);
 

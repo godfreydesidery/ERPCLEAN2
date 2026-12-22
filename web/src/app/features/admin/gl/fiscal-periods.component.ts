@@ -11,6 +11,7 @@ import {
   FiscalPeriodDto,
   FiscalYearDto,
   OpenFiscalYearRequest,
+  PeriodCloseCheckDto,
 } from './models/gl.model';
 import { GlService } from './gl.service';
 
@@ -45,6 +46,11 @@ export class FiscalPeriodsComponent {
   readonly periods = signal<FiscalPeriodDto[]>([]);
   readonly periodsState = signal<LoadState>('idle');
   readonly rowBusyUid = signal<string | null>(null);
+
+  // ── Pre-close checklist (G-32) — advisory: closing stays allowed whatever it says ──
+  readonly closeCheckTarget = signal<FiscalPeriodDto | null>(null);
+  readonly closeCheck = signal<PeriodCloseCheckDto | null>(null);
+  readonly closeCheckState = signal<'loading' | 'idle' | 'error'>('idle');
 
   // ── Fiscal years ──────────────────────────────────────────────────────────
   readonly fiscalYears = signal<FiscalYearDto[]>([]);
@@ -130,15 +136,50 @@ export class FiscalPeriodsComponent {
 
   // ── Period actions ─────────────────────────────────────────────────────────
 
-  async closePeriod(period: FiscalPeriodDto): Promise<void> {
+  /**
+   * Step 1 of closing: run the pre-close checklist and show it above the table. Warnings are
+   * advisory only — "Close period" stays available (G-32 / INT-G26 / F-05).
+   */
+  closePeriod(period: FiscalPeriodDto): void {
+    this.closeCheckTarget.set(period);
+    this.closeCheck.set(null);
+    this.closeCheckState.set('loading');
+    this.glService.getCloseCheck(period.uid).subscribe({
+      next: (c) => {
+        if (this.closeCheckTarget()?.uid !== period.uid) return;
+        this.closeCheck.set(c);
+        this.closeCheckState.set('idle');
+      },
+      error: () => {
+        if (this.closeCheckTarget()?.uid !== period.uid) return;
+        this.closeCheckState.set('error');
+      },
+    });
+  }
+
+  cancelClose(): void {
+    this.closeCheckTarget.set(null);
+    this.closeCheck.set(null);
+    this.closeCheckState.set('idle');
+  }
+
+  /** Step 2: the existing confirmation, then the close itself. */
+  async confirmClose(): Promise<void> {
+    const period = this.closeCheckTarget();
+    if (!period) return;
+    const warnings = this.closeCheck()?.warnings ?? 0;
     const ok = await this.confirmDialog.confirm({
       title: `Close period ${period.periodNo}?`,
-      message: 'Postings to this period are blocked until it is reopened. Make sure all journals for the period are entered.',
+      message: (warnings > 0
+        ? `The pre-close check found ${warnings} warning${warnings === 1 ? '' : 's'}. `
+        : '')
+        + 'Postings to this period are blocked until it is reopened. Make sure all journals for the period are entered.',
       confirmLabel: 'Close period',
       tone: 'danger',
     });
     if (!ok) return;
     if (this.rowBusyUid() !== null) return;
+    this.cancelClose();
     this.rowBusyUid.set(period.uid);
     this.glService.closePeriod(period.uid).subscribe({
       next: (updated) => {

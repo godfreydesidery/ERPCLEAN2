@@ -23,4 +23,7 @@ public interface DepreciationRunService {
     DepreciationRunDto getByUid(String uid);
 
     Page<DepreciationRunDto> listByCompany(Long companyId, Pageable pageable);
+
+    /** Whether a depreciation run is posted for the fiscal period (read-only; period-close check). */
+    boolean existsForPeriod(Long companyId, Long fiscalPeriodId);
 }

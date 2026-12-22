@@ -14,12 +14,14 @@ import com.erp.modules.sales.domain.dto.RestaurantDashboardDto;
 import com.erp.modules.sales.domain.dto.RestaurantDaypartDto;
 import com.erp.modules.sales.domain.dto.RestaurantPaymentsReportDto;
 import com.erp.modules.sales.domain.dto.RestaurantPendingBillRowDto;
+import com.erp.modules.sales.domain.dto.RestaurantKitchenSpeedDto;
 import com.erp.modules.sales.domain.dto.RestaurantPendingBillsReportDto;
 import com.erp.modules.sales.domain.dto.RestaurantPendingSummaryDto;
 import com.erp.modules.sales.domain.dto.WaiterItemsReportDto;
 import com.erp.modules.sales.domain.dto.WaiterSalesReportDto;
 import com.erp.modules.sales.domain.dto.WaiterSalesRowDto;
 import com.erp.modules.sales.service.RestaurantInsightsQuery;
+import com.erp.modules.sales.service.RestaurantKitchenSpeedQuery;
 import com.erp.modules.sales.service.RestaurantReportQuery;
 import com.erp.modules.sales.service.RestaurantReportQuery.ItemFilter;
 import com.erp.platform.security.BranchReadGuard;
@@ -66,6 +68,14 @@ public class RestaurantReportController {
         this.insights    = insights;
         this.exporter    = exporter;
         this.branchGuard = branchGuard;
+    }
+
+    /** RST-G27 kitchen speed (setter-injected so hand-built controllers keep compiling). */
+    private RestaurantKitchenSpeedQuery kitchenSpeed;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setKitchenSpeed(RestaurantKitchenSpeedQuery kitchenSpeed) {
+        this.kitchenSpeed = kitchenSpeed;
     }
 
     // ---------------------------------------------------------------- waiter sales
@@ -200,17 +210,76 @@ public class RestaurantReportController {
             rows.add(List.of(text(r.openedAt()), text(r.orderNumber()), text(r.servedAt()),
                     text(r.waiterName()),
                     "BILLED".equals(r.status()) ? "Bill printed" : "Open",
-                    qty(r.items()), r.billedAmount() == null ? "" : amt(r.billedAmount())));
+                    qty(r.items()), r.billedAmount() == null ? "" : amt(r.billedAmount()),
+                    age(r.ageMinutes())));
         }
         return download(exporter.export(new TabularRenderModel("Pending Bills", header,
                 dto.generatedAt(),
                 List.of(new Column("Opened", Align.LEFT), new Column("Order", Align.LEFT),
                         new Column("Table", Align.LEFT), new Column("Waiter", Align.LEFT),
                         new Column("Status", Align.LEFT), new Column("Items", Align.RIGHT),
-                        new Column("Bill", Align.RIGHT)),
+                        new Column("Bill", Align.RIGHT), new Column("Waiting", Align.RIGHT)),
                 rows,
                 List.of("", "TOTAL", "", "", dto.openCount() + " open, " + dto.billedCount()
-                        + " billed", "", amt(dto.billedAmount()))), format));
+                        + " billed", "", amt(dto.billedAmount()), "")), format));
+    }
+
+    // ---------------------------------------------------------------- kitchen speed (RST-G27)
+
+    @GetMapping("/kitchen-speed")
+    @PreAuthorize("@perm.has('SALES.INVOICE.VIEW')")
+    public RestaurantKitchenSpeedDto kitchenSpeed(
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) String branchUid) {
+        return kitchenSpeed.kitchenSpeed(companyId(), fromDate, toDate, branchUid);
+    }
+
+    @GetMapping("/kitchen-speed/export")
+    @PreAuthorize("@perm.has('SALES.INVOICE.VIEW') and @perm.has('REPORT.EXPORT')")
+    public ResponseEntity<byte[]> exportKitchenSpeed(
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) String branchUid,
+            @RequestParam(defaultValue = "PDF") ExportFormat format) {
+        Long companyId = companyId();
+        RestaurantKitchenSpeedDto dto = kitchenSpeed.kitchenSpeed(companyId, fromDate, toDate,
+                branchUid);
+        List<String> header = header(dto.company(), dto.fromDate(), dto.toDate(),
+                branchGuard.scopeHeaderLine(companyId, branchUid), null, null, false, List.of());
+        header.add("Minutes from sent to the kitchen/bar until marked ready. Items never marked"
+                + " ready cannot be timed.");
+        List<List<String>> rows = new ArrayList<>();
+        for (RestaurantKitchenSpeedDto.Row r : dto.stations()) {
+            rows.add(speedLine("Station", r));
+        }
+        for (RestaurantKitchenSpeedDto.Row r : dto.days()) {
+            rows.add(speedLine("Day", r));
+        }
+        return download(exporter.export(new TabularRenderModel("Kitchen Speed", header,
+                dto.generatedAt(),
+                List.of(new Column("By", Align.LEFT), new Column("Station / day", Align.LEFT),
+                        new Column("Items sent", Align.RIGHT),
+                        new Column("Marked ready", Align.RIGHT),
+                        new Column("Average (min)", Align.RIGHT),
+                        new Column("Median (min)", Align.RIGHT),
+                        new Column("Slowest (min)", Align.RIGHT)),
+                rows, speedLine("", dto.total())), format));
+    }
+
+    private static List<String> speedLine(String by, RestaurantKitchenSpeedDto.Row r) {
+        return List.of(by, text(r.label()), count(r.linesSent()), count(r.linesReady()),
+                minutes(r.avgMinutes()), minutes(r.medianMinutes()), minutes(r.maxMinutes()));
+    }
+
+    private static String minutes(BigDecimal v) {
+        return v != null ? v.stripTrailingZeros().toPlainString() : "";
+    }
+
+    /** 135 -> "2 h 15 min". */
+    static String age(long minutes) {
+        long m = Math.max(0, minutes);
+        return m >= 60 ? (m / 60) + " h " + (m % 60) + " min" : m + " min";
     }
 
     // ---------------------------------------------------------------- waiter items (detail)

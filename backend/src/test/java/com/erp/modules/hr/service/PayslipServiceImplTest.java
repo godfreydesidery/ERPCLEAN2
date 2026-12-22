@@ -11,10 +11,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.erp.modules.hr.domain.dto.PayslipDto;
+import com.erp.modules.hr.domain.dto.PayslipPrintDto;
+import com.erp.modules.hr.domain.entity.PayrollLine;
+import com.erp.modules.hr.domain.entity.PayrollLineItem;
 import com.erp.modules.hr.domain.entity.Employee;
 import com.erp.modules.hr.domain.entity.PayrollRun;
 import com.erp.modules.hr.domain.entity.Payslip;
 import com.erp.modules.hr.repository.EmployeeRepository;
+import com.erp.modules.hr.repository.PayrollLineItemRepository;
+import com.erp.modules.hr.repository.PayrollLineRepository;
 import com.erp.modules.hr.repository.PayrollRunRepository;
 import com.erp.modules.hr.repository.PayslipRepository;
 import com.erp.platform.common.api.ForbiddenException;
@@ -38,6 +43,8 @@ class PayslipServiceImplTest {
     private PayrollRunRepository runs;
     private EmployeeRepository   employees;
     private ScopeGuard           scopeGuard;
+    private PayrollLineRepository     lines;
+    private PayrollLineItemRepository lineItems;
 
     private PayslipServiceImpl service;
 
@@ -47,8 +54,10 @@ class PayslipServiceImplTest {
         runs       = mock(PayrollRunRepository.class);
         employees  = mock(EmployeeRepository.class);
         scopeGuard = mock(ScopeGuard.class);
+        lines      = mock(PayrollLineRepository.class);
+        lineItems  = mock(PayrollLineItemRepository.class);
 
-        service = new PayslipServiceImpl(payslips, runs, employees, scopeGuard);
+        service = new PayslipServiceImpl(payslips, runs, employees, scopeGuard, lines, lineItems);
 
         RequestContext.set(new RequestContext.Principal(1L, "test@erp.com", false, 10L, null, null));
     }
@@ -156,6 +165,64 @@ class PayslipServiceImplTest {
                 .isInstanceOf(ForbiddenException.class);
 
         verify(employees, never()).findById(any());
+    }
+
+    // ---- printByUid (P-06) ----
+
+    @Test
+    void printByUid_itemisesEarningsAndDeductions_copiedFromTheRun() {
+        Payslip slip = makePayslip("SLIP-P", 10L, 100L, 5L);   // payroll line id 1
+        when(payslips.findByUid("SLIP-P")).thenReturn(Optional.of(slip));
+        when(employees.findById(5L)).thenReturn(Optional.empty());
+        when(runs.findByCompanyIdAndId(10L, 100L)).thenReturn(Optional.of(makeRun("RUN-P", 10L, 100L)));
+
+        PayrollLine line = new PayrollLine(100L, 10L, 5L, "EMP-005", "Carol King", "Finance", "TZS", 1L);
+        setField(line, "id", 1L);
+        line.setPayeAmount(new BigDecimal("120000"));
+        line.setNssfEmployeeAmount(new BigDecimal("100000"));
+        line.setHeslbAmount(BigDecimal.ZERO);            // not a borrower: no HESLB line
+        line.setNssfEmployerAmount(new BigDecimal("100000"));
+        line.setWcfEmployerAmount(new BigDecimal("5000"));
+        line.setSdlEmployerAmount(BigDecimal.ZERO);
+        when(lines.findByCompanyIdAndId(10L, 1L)).thenReturn(Optional.of(line));
+        when(lineItems.findByPayrollLineIdOrderByItemKindAscLabelAsc(1L)).thenReturn(List.of(
+                new PayrollLineItem(1L, 10L, null, "DEDUCTION", "Loan Repayment: LN-0001",
+                        new BigDecimal("30000"), null, 1L),
+                new PayrollLineItem(1L, 10L, null, "EARNING", "Basic Salary",
+                        new BigDecimal("900000"), null, 1L),
+                new PayrollLineItem(1L, 10L, 7L, "EARNING", "Housing",
+                        new BigDecimal("100000"), null, 1L)));
+
+        PayslipPrintDto p = service.printByUid("SLIP-P");
+
+        assertThat(p.employeeName()).isEqualTo("Carol King");
+        assertThat(p.departmentName()).isEqualTo("Finance");
+        assertThat(p.currency()).isEqualTo("TZS");
+        assertThat(p.periodYear()).isEqualTo((short) 2024);
+        assertThat(p.periodMonth()).isEqualTo((short) 6);
+        assertThat(p.earnings()).extracting(PayslipPrintDto.Item::label)
+                .containsExactly("Basic Salary", "Housing");
+        assertThat(p.deductions()).extracting(PayslipPrintDto.Item::label)
+                .containsExactly("PAYE", "NSSF (Employee)", "Loan Repayment: LN-0001");
+        assertThat(p.employerContributions()).extracting(PayslipPrintDto.Item::label)
+                .containsExactly("NSSF (Employer)", "WCF");
+        // Totals are the payslip's own stored figures, never re-added.
+        assertThat(p.grossAmount()).isEqualByComparingTo("1000000");
+        assertThat(p.deductionAmount()).isEqualByComparingTo("200000");
+        assertThat(p.netAmount()).isEqualByComparingTo("800000");
+        verify(scopeGuard).assertCanActIn(any(), eq(10L));
+    }
+
+    @Test
+    void printByUid_crossCompanyPayslip_deniedBeforeAnythingIsRead() {
+        Payslip foreignSlip = makePayslip("SLIP-F", 30L, 500L, 7L);
+        when(payslips.findByUid("SLIP-F")).thenReturn(Optional.of(foreignSlip));
+        doThrow(ForbiddenException.notPermitted())
+                .when(scopeGuard).assertCanActIn(any(), eq(30L));
+
+        assertThatThrownBy(() -> service.printByUid("SLIP-F"))
+                .isInstanceOf(ForbiddenException.class);
+        verify(lines, never()).findByCompanyIdAndId(any(), any());
     }
 
     // ---- helpers ----

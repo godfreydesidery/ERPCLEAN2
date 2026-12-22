@@ -46,6 +46,14 @@ export interface StockMovementDetailRowDto {
   reason: string | null;
   sourceDocumentType: string | null;
   sourceDocumentUid: string | null;
+  /** Who posted it (B-26); null for a system / event-driven movement. */
+  userName: string | null;
+}
+
+/** Someone who posted a movement in the period — the "Posted by" filter's options (B-26). */
+export interface StockMovementUserDto {
+  uid: string;
+  name: string;
 }
 
 /** Period totals across every matching product — not just the current page. */
@@ -77,6 +85,8 @@ export interface StockMovementReportDto {
   totalElements: number;
   totalPages: number;
   generatedAt: string;
+  /** DETAIL mode: everyone who posted in the period (filter options); empty in SUMMARY. */
+  users?: StockMovementUserDto[];
 }
 
 /** Query filter for GET /api/v1/reports/stock-movement (and its /export counterpart). */
@@ -86,4 +96,11 @@ export interface StockMovementReportFilter {
   mode: StockMovementReportMode;
   branchUid?: string | null;
   productUid?: string | null;
+  /**
+   * B-26 row filters — DETAIL only. They narrow the rows listed, never the balances: the running
+   * balance and closing still count every movement.
+   */
+  movementType?: string | null;
+  reason?: string | null;
+  userUid?: string | null;
 }

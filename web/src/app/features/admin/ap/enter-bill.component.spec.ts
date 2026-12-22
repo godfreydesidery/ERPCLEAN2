@@ -597,6 +597,43 @@ describe('EnterBillComponent', () => {
     expect(comp.lines()[0].grLineUid).toBe('');
   });
 
+  it('B-14: a typed GRN number is searched on the server', () => {
+    vi.useFakeTimers();
+    makeBed();
+    const comp = TestBed.createComponent(EnterBillComponent).componentInstance as any;
+    const purchases = TestBed.inject(PurchasesService) as unknown as { listReceipts: ReturnType<typeof vi.fn> };
+    comp.selectedCompanyId.set('10');
+    comp.selectSupplier({ id: 'SUP-ID-1', uid: 'SUP1', code: 'S001', displayName: 'Acme Supplies' });
+    comp.onGrSearchChange('GRN-0001');
+    vi.advanceTimersByTime(400);
+    expect(purchases.listReceipts).toHaveBeenLastCalledWith('10', 'GRN-0001', 0, 100);
+  });
+
+  it('B-14: Fill from receipt turns the receipt lines into editable bill lines linked to the receipt line', () => {
+    vi.useFakeTimers();
+    makeBed();
+    const comp = TestBed.createComponent(EnterBillComponent).componentInstance as any;
+    comp.selectedCompanyId.set('10');
+    comp.selectSupplier({ id: 'SUP-ID-1', uid: 'SUP1', code: 'S001', displayName: 'Acme Supplies' });
+    // The blank starter row is replaced; the receipt line carries the costed figures.
+    comp.grReceipts.set([
+      { ...MOCK_GOODS_RECEIPTS[0], currency: 'USD',
+        lines: [{ ...MOCK_GOODS_RECEIPTS[0].lines[0], unitCostAmount: '4500.00' }] },
+    ]);
+    comp.fillReceiptUid.set('GR-UID-1');
+    comp.fillFromReceipt();
+    const lines = comp.lines();
+    expect(lines.length).toBe(1);
+    expect(lines[0].description).toBe('WID-1 — Widget');
+    expect(lines[0].billedQty).toBe('10');
+    expect(lines[0].unitCostAmount).toBe('4500');
+    expect(lines[0].grLineUid).toBe('GRL-UID-1');
+    expect(comp.currency()).toBe('USD');
+    // Still editable afterwards.
+    comp.updateLine(0, 'billedQty', '8');
+    expect(comp.lines()[0].billedQty).toBe('8');
+  });
+
   it('a failed receipt lookup leaves the form usable and says so calmly', () => {
     vi.useFakeTimers();
     TestBed.configureTestingModule({

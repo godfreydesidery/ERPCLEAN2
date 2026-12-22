@@ -2,9 +2,9 @@ package com.erp.modules.documents.domain.enums;
 
 /**
  * The set of renderable document types (ADR-0023 D-3).
- * The renderable set: INVOICE, AR_STATEMENT, PURCHASE_ORDER, GOODS_RECEIPT,
- * DELIVERY_NOTE, CREDIT_NOTE, QUOTATION. The remaining values are reserved for future modules
- * and are NOT rendered (OQ-DOC-08).
+ * Every value is renderable: INVOICE, AR_STATEMENT, PURCHASE_ORDER, GOODS_RECEIPT,
+ * DELIVERY_NOTE, CREDIT_NOTE, QUOTATION, and (P-06 / P-22) PAYSLIP and DEBIT_NOTE. Their template
+ * rows are seeded by {@code DocumentBrandingSeeder} — no migration.
  *
  * <p>Persisted as {@code EnumType.STRING} in {@code document_templates.document_type} and
  * {@code generated_documents.document_type}, both of which carry a V19 CHECK constraint listing
@@ -44,11 +44,12 @@ public enum DocumentType {
      */
     QUOTATION,
 
-    // -- reserved, NOT rendered (OQ-DOC-08) ----------------------------------
-
-    /** Payroll payslip — HR not built; enum slot reserved. */
+    /**
+     * Payroll payslip (payslips + its payroll line). Rendered by TRANSACTIONAL_PDF. Also requires
+     * HR.PAYROLL.VIEW, not just DOCUMENT.RENDER — pay is confidential.
+     */
     PAYSLIP,
 
-    /** AP debit note — deferred. */
+    /** AP debit note (ap_debit_notes). Rendered by TRANSACTIONAL_PDF. Also requires AP.VIEW. */
     DEBIT_NOTE
 }

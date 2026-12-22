@@ -60,6 +60,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -320,6 +321,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
         if (req.supplierUid() != null && !req.supplierUid().isBlank()) {
             Supplier supplier = resolveSupplier(po.getCompanyId(), req.supplierUid());
+            if (!Objects.equals(supplier.getCode(), po.getSupplierCode())) {
+                assertNotUnderApproval(po);   // B-01: notes / expected date stay editable
+            }
             // Update scalar FK and snapshot fields
             // supplier_id is set-once on header construct; update via reflection-free setter approach:
             // The entity's supplierId is private with no setter by design (immutable after non-DRAFT).
@@ -353,6 +357,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         PurchaseOrder po = requireOrder(purchaseOrderUid);
         scopeGuard.assertCanActIn(RequestContext.get(), po.getCompanyId());
         assertDraft(po, "add a line to");
+        assertNotUnderApproval(po);
 
         PurchaseOrderLine saved = addLineInternal(po, req);
         recomputeTotals(po);
@@ -374,6 +379,10 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         assertDraft(po, "update a line on");
 
         PurchaseOrderLine line = requireLine(lineUid, po.getId());
+        if (!sameAmount(line.getOrderedQty(), req.orderedQty())
+                || !sameAmount(line.getUnitCostAmount(), req.unitCostAmount())) {
+            assertNotUnderApproval(po);
+        }
         assertPositiveQty(req.orderedQty());
         assertCostValid(req.unitCostAmount(), req.note());
 
@@ -405,6 +414,7 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         PurchaseOrder po = requireOrder(purchaseOrderUid);
         scopeGuard.assertCanActIn(RequestContext.get(), po.getCompanyId());
         assertDraft(po, "remove a line from");
+        assertNotUnderApproval(po);
 
         PurchaseOrderLine line = requireLine(lineUid, po.getId());
         lines.delete(line);
@@ -694,6 +704,45 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
                     "Cannot " + operation + " a purchase order in " + po.getStatus()
                             + " status. Only draft purchase orders can be modified.");
         }
+    }
+
+    /**
+     * B-01: refuses a change to what an approver is reviewing, or has approved.
+     *
+     * <p>Editing an APPROVED draft used to leave it APPROVED, so a buyer could get a small order
+     * approved, then raise its quantities, prices, lines or supplier and place it unreviewed. The
+     * approval cannot simply be reset for a fresh review: the approvals engine keeps exactly one
+     * request per document ({@code uq_approval_request_document}) and refuses to reopen a resolved
+     * one (BR-APR-08 — "create a new version of the document"), which is also why
+     * {@link #submitForApproval} answers a closed request with "raise a new purchase order".
+     * So once an order is in the approval chain, its supplier and lines are frozen; notes and the
+     * expected date stay editable. Companies that do not use PO approval are unaffected.
+     */
+    private void assertNotUnderApproval(PurchaseOrder po) {
+        PoApprovalStatus status = po.getApprovalStatus();
+        if (po.getApprovalRequestUid() == null
+                || (status != PoApprovalStatus.PENDING && status != PoApprovalStatus.APPROVED)) {
+            return;
+        }
+        // Approval switched off since: placing no longer checks it, so an edit cannot bypass it.
+        if (approvalGate.evaluate(po).requirement()
+                == PoApprovalGate.ApprovalRequirement.DISABLED_COMPANY_WIDE) {
+            return;
+        }
+        if (status == PoApprovalStatus.APPROVED) {
+            throw new IllegalStateException(
+                    "This purchase order has already been approved, so its supplier, lines, "
+                            + "quantities and prices can no longer be changed. To order something "
+                            + "different, raise a new purchase order and submit it for approval.");
+        }
+        throw new IllegalStateException(
+                "This purchase order is waiting for approval, so its supplier, lines, quantities "
+                        + "and prices cannot be changed while it is reviewed. To change it, have "
+                        + "the request rejected or recall it, then raise a new purchase order.");
+    }
+
+    private static boolean sameAmount(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
     }
 
     private void assertPositiveQty(BigDecimal qty) {

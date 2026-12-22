@@ -251,6 +251,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 customer.getId(), agentId, req.currency(), actorId());
         inv.setNotes(req.notes());
         inv.setRouteId(routeId);
+        // S-09: the customer's own LPO / PO reference (blank → null).
+        String customerPo = req.customerPoNumber() == null ? "" : req.customerPoNumber().trim();
+        inv.setCustomerPoNumber(customerPo.isEmpty() ? null : customerPo);
 
         // ADR-0041 D1 — early payment-terms override on a DIRECT invoice (optional). When present,
         // resolve scoped to this company and stamp it now; a finalise-time override still wins.

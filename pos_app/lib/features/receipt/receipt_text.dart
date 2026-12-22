@@ -156,6 +156,10 @@ typedef ServedBy = ({String waiter, String where, String order});
 /// totals block) — only item names and quantities remain, as a returns slip.
 /// When [reversed] is true a `*** REVERSED ***` banner is appended, followed by
 /// the approver when [reversedBy] is given.
+///
+/// [copy] marks a reprint (`*** COPY ***` under the header), so a second
+/// receipt can never pass as a second sale for a return or an expense claim
+/// (POS-G19). The first print of a sale is unchanged.
 String buildReceiptText({
   required Receipt receipt,
   required String companyName,
@@ -163,6 +167,7 @@ String buildReceiptText({
   required String cashierName,
   required int width,
   required bool gift,
+  bool copy = false,
   bool reversed = false,
   String? reversedBy,
   DateTime? now,
@@ -192,6 +197,11 @@ String buildReceiptText({
   if (inv.soldOffline) {
     lines.add(doubleRule(width));
     lines.add(centered('*** OFFLINE SALE ***', width));
+  }
+
+  if (copy) {
+    lines.add(doubleRule(width));
+    lines.add(centered('*** COPY ***', width));
   }
 
   // Customer block
@@ -410,6 +420,7 @@ List<int> buildReceiptBytes({
   required int width,
   required String mode,
   required bool gift,
+  bool copy = false,
   bool reversed = false,
   String? reversedBy,
   bool kickDrawer = false,
@@ -424,6 +435,7 @@ List<int> buildReceiptBytes({
     cashierName: cashierName,
     width: width,
     gift: gift,
+    copy: copy,
     reversed: reversed,
     reversedBy: reversedBy,
     now: now,

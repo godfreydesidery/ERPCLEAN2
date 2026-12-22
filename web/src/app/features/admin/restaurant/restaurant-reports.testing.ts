@@ -55,9 +55,11 @@ export const PENDING: RestaurantPendingBillsReportDto = {
   company: COMPANY, waiterName: null, currency: 'TZS',
   rows: [
     { orderUid: 'O3', orderNumber: 'ORD-0015', servedAt: 'T4', waiterName: 'Neema Ali', status: 'BILLED',
-      openedAt: '2026-10-30 19:00', billedAt: '2026-10-30 19:30', items: 3, billedAmount: 27000 },
+      openedAt: '2026-10-30 19:00', billedAt: '2026-10-30 19:30', items: 3, billedAmount: 27000,
+      ageMinutes: 160 },
     { orderUid: 'O4', orderNumber: 'ORD-0016', servedAt: 'T7', waiterName: 'Baraka Juma', status: 'OPEN',
-      openedAt: '2026-10-30 19:20', billedAt: null, items: 2, billedAmount: null },
+      openedAt: '2026-10-30 19:20', billedAt: null, items: 2, billedAmount: null,
+      ageMinutes: 20 },
   ],
   openCount: 1, billedCount: 1, billedAmount: 27000, generatedAt: '2026-10-30T19:40:00Z',
 };

@@ -25,6 +25,30 @@
     </div>
   } @else {
 
+    @if (lastDebitNote(); as dn) {
+      <div class="alert alert-success d-flex flex-wrap align-items-center gap-2 py-2" role="status">
+        <i class="bi bi-check-circle" aria-hidden="true"></i>
+        <span>Debit note <span class="mono">{{ dn.number }}</span> raised.</span>
+        @if (canPrintDebitNote()) {
+          <button type="button" class="btn btn-sm btn-outline-secondary"
+                  [disabled]="printingDebitNote()"
+                  (click)="printDebitNote()">
+            @if (printingDebitNote()) {
+              <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+            } @else {
+              <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
+            }
+            Print debit note
+          </button>
+        }
+        @if (debitNotePrintError(); as msg) {
+          <span class="text-danger small" role="alert">{{ msg }}</span>
+        }
+        <button type="button" class="btn-close ms-auto" aria-label="Dismiss"
+                (click)="lastDebitNote.set(null)"></button>
+      </div>
+    }
+
     <!-- Company selector -->
     @switch (companyState()) {
       @case ('loading') {
