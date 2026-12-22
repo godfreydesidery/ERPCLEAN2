@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'api/api_client.dart';
@@ -316,7 +318,16 @@ class Session extends ChangeNotifier {
     }
   }
 
+  /// Sign out on this phone, and end the session on the server too.
+  ///
+  /// The refresh token is revoked server-side (`/auth/logout`) without waiting
+  /// for the answer: local storage is cleared at once whether or not the
+  /// server can be reached, so sign-out never hangs on a weak network.
   Future<void> signOut() async {
+    final refresh = _tokens.bundle?.refreshToken;
+    if (refresh != null && refresh.isNotEmpty) {
+      unawaited(_tokens.revoke(refresh));
+    }
     await _tokens.clear();
     _api = null;
     userUid = null;
