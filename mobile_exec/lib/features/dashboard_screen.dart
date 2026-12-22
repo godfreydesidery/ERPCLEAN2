@@ -5,6 +5,7 @@ import '../app/format.dart';
 import '../app/theme.dart';
 import '../core/scope.dart';
 import '../services/approvals_service.dart';
+import '../services/notifications_service.dart';
 import '../services/sales_service.dart';
 import '../services/stock_service.dart';
 import '../widgets/async_view.dart';
@@ -20,6 +21,7 @@ class _Overview {
     required this.valuation,
     this.stockByBranchOnly = false,
     this.pendingApprovals,
+    this.unreadNotifications,
   });
 
   final SalesReport? today;
@@ -35,6 +37,10 @@ class _Overview {
   /// Requests waiting for this user's approval; null when the user does not
   /// approve, or the count could not be read.
   final int? pendingApprovals;
+
+  /// Unread in-app notifications; null without NOTIFICATION.VIEW or when the
+  /// count could not be read.
+  final int? unreadNotifications;
 
   /// Products with stock, counted from the same report as the stock value
   /// beside it so the two always describe the same shelf (one branch, or every
@@ -108,8 +114,18 @@ class DashboardScreen extends StatelessWidget {
       }
     }
 
+    int? unreadNotifications;
+    if (session.can(kNotificationView)) {
+      try {
+        unreadNotifications = await scope.notifications.unreadCount();
+      } catch (_) {
+        unreadNotifications = null;
+      }
+    }
+
     return _Overview(
       pendingApprovals: pendingApprovals,
+      unreadNotifications: unreadNotifications,
       today: today,
       month: month,
       stock: stock,
@@ -134,6 +150,10 @@ class DashboardScreen extends StatelessWidget {
               _Greeting(
                 name: session.displayName ?? session.username ?? 'there',
                 branch: session.scopeLabel,
+                unread: data.unreadNotifications,
+                onBell: session.can(kNotificationView)
+                    ? () => onNavigate('notifications')
+                    : null,
               ),
               const SizedBox(height: 18),
               if (data.today == null)
@@ -200,10 +220,21 @@ class DashboardScreen extends StatelessWidget {
 }
 
 class _Greeting extends StatelessWidget {
-  const _Greeting({required this.name, required this.branch});
+  const _Greeting({
+    required this.name,
+    required this.branch,
+    this.unread,
+    this.onBell,
+  });
 
   final String name;
   final String branch;
+
+  /// Unread notifications for the bell's badge.
+  final int? unread;
+
+  /// Opens the notifications; null hides the bell (no NOTIFICATION.VIEW).
+  final VoidCallback? onBell;
 
   String get _initials {
     final parts = name.trim().split(RegExp(r'\s+'));
@@ -259,6 +290,26 @@ class _Greeting extends StatelessWidget {
             ],
           ),
         ),
+        if (onBell != null)
+          IconButton(
+            tooltip: (unread ?? 0) > 0
+                ? 'Notifications, $unread unread'
+                : 'Notifications',
+            onPressed: onBell,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_none_rounded,
+                    color: HqColors.ink2),
+                if ((unread ?? 0) > 0)
+                  Positioned(
+                    right: -8,
+                    top: -6,
+                    child: CountBadge(count: unread!),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }

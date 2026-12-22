@@ -18,6 +18,7 @@ import 'package:orbix_hq/features/create_item_screen.dart';
 import 'package:orbix_hq/features/create_supplier_screen.dart';
 import 'package:orbix_hq/features/dashboard_screen.dart';
 import 'package:orbix_hq/features/edit_item_screen.dart';
+import 'package:orbix_hq/features/notifications_screen.dart';
 import 'package:orbix_hq/features/operations_screen.dart';
 import 'package:orbix_hq/features/pack_sizes.dart';
 import 'package:orbix_hq/features/products_screen.dart';
@@ -66,6 +67,7 @@ Map<String, Widget> buildScreens() => <String, Widget>{
       'receipt printer': const ReceiptPrinterScreen(),
       'approvals': const ApprovalsScreen(),
       'approval detail': ApprovalDetailScreen(request: _approval),
+      'notifications': const NotificationsScreen(),
     };
 
 // Long names on purpose: the approval must not overflow on a small phone.

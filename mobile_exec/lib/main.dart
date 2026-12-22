@@ -11,6 +11,7 @@ import 'features/pack_sizes.dart';
 import 'features/products_screen.dart';
 import 'features/quick_sale_screen.dart';
 import 'features/dashboard_screen.dart';
+import 'features/notifications_screen.dart';
 import 'features/operations_screen.dart';
 import 'features/receive_goods_screen.dart';
 import 'features/reports_screen.dart';
@@ -167,6 +168,7 @@ class _ShellState extends State<_Shell> {
       'products' => const ProductsScreen(),
       'till' => const TillReportScreen(),
       'approvals' => const ApprovalsScreen(),
+      'notifications' => const NotificationsScreen(),
       'quicksale' => const QuickSaleScreen(),
       'restaurant' => RestaurantDashboardScreen(
           onOpenReports: () => _navigate('restaurant-reports')),
