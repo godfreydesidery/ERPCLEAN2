@@ -16,6 +16,7 @@ import {
   RestaurantBillsSummaryDto,
   RestaurantDaypartDto,
   RestaurantPaymentsReportDto,
+  RestaurantPendingBillRowDto,
   RestaurantPendingBillsReportDto,
   RestaurantPendingSummaryDto,
   RestaurantReportFilter,
@@ -122,6 +123,10 @@ export class RestaurantReportsComponent implements OnInit {
   readonly payments = signal<RestaurantPaymentsReportDto | null>(null);
   readonly state = signal<LoadState>('idle');
   readonly exporting = signal(false);
+
+  /** RST-G21: pending bills waiting longer than this many hours are flagged. */
+  readonly staleHours = signal(2);
+  readonly staleHourChoices = [1, 2, 3, 4, 6, 8, 12];
 
   readonly canView = computed(() => this.session.hasPermission('SALES.INVOICE.VIEW'));
   readonly canExport = computed(() => this.session.hasPermission('REPORT.EXPORT'));
@@ -346,6 +351,21 @@ export class RestaurantReportsComponent implements OnInit {
     if (v === null || v === undefined) return '—';
     const n = +v;
     return Number.isFinite(n) ? `${n.toLocaleString('en-US', { maximumFractionDigits: 1 })}%` : '—';
+  }
+
+  /** A pending bill that has waited longer than the chosen hours (walk-out risk). */
+  isStale(row: RestaurantPendingBillRowDto): boolean {
+    return +(row.ageMinutes ?? 0) > this.staleHours() * 60;
+  }
+
+  staleCount(r: RestaurantPendingBillsReportDto): number {
+    return r.rows.filter((row) => this.isStale(row)).length;
+  }
+
+  /** 135 -> "2 h 15 min". */
+  fmtAge(minutes: number | null | undefined): string {
+    const m = Math.max(0, Math.floor(+(minutes ?? 0)));
+    return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`;
   }
 
   tenderLabel(tender: string): string {

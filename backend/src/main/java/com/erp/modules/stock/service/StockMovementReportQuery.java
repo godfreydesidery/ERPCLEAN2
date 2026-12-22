@@ -6,6 +6,7 @@ import com.erp.modules.stock.domain.dto.StockMovementReportDto;
 import com.erp.modules.stock.domain.dto.StockMovementReportFiltersDto;
 import com.erp.modules.stock.domain.dto.StockMovementReportTotalsDto;
 import com.erp.modules.stock.domain.dto.StockMovementSummaryRowDto;
+import com.erp.modules.stock.domain.dto.StockMovementUserDto;
 import com.erp.modules.stock.domain.enums.StockMovementReportMode;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.BranchReadGuard;
@@ -180,16 +181,40 @@ public class StockMovementReportQuery {
 
         String baseCte = baseCte(filterSql.toString());
 
+        // B-26: row filters narrow the DETAIL rows listed, never the balances (see the filters DTO).
+        StringBuilder rowFilterSql = new StringBuilder();
+        List<Object> rowFilterParams = new ArrayList<>();
+        if (filters.movementType() != null) {
+            rowFilterSql.append(" AND d.movement_type = ?");
+            rowFilterParams.add(filters.movementType().name());
+        }
+        if (filters.reason() != null) {
+            rowFilterSql.append(" AND d.reason_code = ?");
+            rowFilterParams.add(filters.reason().name());
+        }
+        if (filters.userUid() != null && !filters.userUid().isBlank()) {
+            List<Long> userIds = jdbc.queryForList(
+                    "SELECT id FROM app_users WHERE uid = ?", Long.class, filters.userUid());
+            if (userIds.isEmpty()) {
+                throw NotFoundException.of("User", filters.userUid());
+            }
+            rowFilterSql.append(" AND d.created_by = ?");
+            rowFilterParams.add(userIds.get(0));
+        }
+
         // Totals always cover the whole matching set (page-independent footer).
         StockMovementReportTotalsDto totals = queryTotals(baseCte, baseParams);
 
         List<StockMovementSummaryRowDto> summaryRows = List.of();
         List<StockMovementDetailRowDto>  detailRows  = List.of();
+        List<StockMovementUserDto>       users       = List.of();
         int totalElements;
 
         if (effectiveMode == StockMovementReportMode.DETAIL) {
-            totalElements = countDetail(baseCte, baseParams);
-            detailRows    = queryDetailPage(baseCte, baseParams, safePage, safeSize, zone);
+            totalElements = countDetail(baseCte, baseParams, rowFilterSql.toString(), rowFilterParams);
+            detailRows    = queryDetailPage(baseCte, baseParams, rowFilterSql.toString(),
+                    rowFilterParams, safePage, safeSize, zone);
+            users         = queryUsers(baseCte, baseParams);
         } else {
             totalElements = countSummary(baseCte, baseParams);
             summaryRows   = querySummaryPage(baseCte, baseParams, safePage, safeSize);
@@ -215,7 +240,7 @@ public class StockMovementReportQuery {
                 header.baseCurrency() != null ? header.baseCurrency() : CURRENCY_FALLBACK,
                 summaryRows, detailRows, totals,
                 safePage, safeSize, totalElements, totalPages,
-                Instant.now().toString());
+                Instant.now().toString(), users);
     }
 
     // -------------------------------------------------------------------------
@@ -240,6 +265,7 @@ public class StockMovementReportQuery {
                            sm.note                 AS note,
                            sm.source_document_type AS source_document_type,
                            sm.source_document_uid  AS source_document_uid,
+                           sm.created_by           AS created_by,
                            (sm.occurred_at < ?)    AS in_opening
                     FROM stock_movements sm
                     WHERE sm.company_id = ?
@@ -328,10 +354,27 @@ public class StockMovementReportQuery {
         return found.isEmpty() ? StockMovementReportTotalsDto.zero() : found.get(0);
     }
 
-    private int countDetail(String baseCte, List<Object> baseParams) {
-        String sql = baseCte + "\nSELECT COUNT(*) FROM m WHERE NOT m.in_opening";
-        Integer count = jdbc.queryForObject(sql, Integer.class, baseParams.toArray());
+    private int countDetail(String baseCte, List<Object> baseParams, String rowFilterSql,
+                            List<Object> rowFilterParams) {
+        String sql = baseCte + "\nSELECT COUNT(*) FROM m d WHERE NOT d.in_opening" + rowFilterSql;
+        List<Object> params = new ArrayList<>(baseParams);
+        params.addAll(rowFilterParams);
+        Integer count = jdbc.queryForObject(sql, Integer.class, params.toArray());
         return count != null ? count : 0;
+    }
+
+    /** Everyone who posted an in-period movement — the "Posted by" filter's options (B-26). */
+    private List<StockMovementUserDto> queryUsers(String baseCte, List<Object> baseParams) {
+        String sql = baseCte + """
+
+                SELECT DISTINCT au.uid AS uid, au.display_name AS name
+                FROM m
+                JOIN app_users au ON au.id = m.created_by
+                WHERE NOT m.in_opening
+                ORDER BY au.display_name""";
+        return jdbc.query(sql,
+                (rs, rowNum) -> new StockMovementUserDto(rs.getString("uid"), rs.getString("name")),
+                baseParams.toArray());
     }
 
     /**
@@ -340,6 +383,8 @@ public class StockMovementReportQuery {
      * so page 7's opening row continues exactly where page 6 stopped.
      */
     private List<StockMovementDetailRowDto> queryDetailPage(String baseCte, List<Object> baseParams,
+                                                             String rowFilterSql,
+                                                             List<Object> rowFilterParams,
                                                              int page, int size, ZoneId zone) {
         String sql = baseCte + """
                 ,
@@ -370,15 +415,20 @@ public class StockMovementReportQuery {
                        p.code                                  AS product_code,
                        p.name                                  AS product_name,
                        COALESCE(NULLIF(u.symbol, ''), u.code)  AS unit_label,
-                       COALESCE(o.opening_qty, 0) + d.cum_qty  AS running_balance
+                       COALESCE(o.opening_qty, 0) + d.cum_qty  AS running_balance,
+                       au.display_name                         AS user_name
                 FROM d
                 LEFT JOIN products p ON p.id = d.product_id
                 LEFT JOIN units_of_measure u ON u.id = p.base_unit_id
                 LEFT JOIN opening o ON o.product_id = d.product_id
+                LEFT JOIN app_users au ON au.id = d.created_by
+                WHERE TRUE""" + rowFilterSql + """
+
                 ORDER BY product_code NULLS LAST, d.occurred_at, d.movement_id
                 LIMIT ? OFFSET ?""";
 
         List<Object> params = new ArrayList<>(baseParams);
+        params.addAll(rowFilterParams);
         params.add(size);
         params.add((long) page * size);
 
@@ -407,7 +457,8 @@ public class StockMovementReportQuery {
                             // when there IS an explanation.
                             reasonCode != null ? reasonCode : rs.getString("note"),
                             rs.getString("source_document_type"),
-                            rs.getString("source_document_uid"));
+                            rs.getString("source_document_uid"),
+                            rs.getString("user_name"));
                 },
                 params.toArray());
     }

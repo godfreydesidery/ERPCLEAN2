@@ -458,6 +458,13 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.PurchasePriceVarianceComponent,
       ),
   },
+  {
+    // GRNI (B-15): receipts beside the supplier bills that claim them — both codes, as the endpoint.
+    path: 'reports/purchases/grni',
+    canActivate: [requireAllPermissions('PURCHASE.GOODS_RECEIPT.VIEW', 'AP.VIEW')],
+    loadComponent: () =>
+      import('./purchases/reports/grni-report.component').then((m) => m.GrniReportComponent),
+  },
   // ── General Ledger (Accounting) ───────────────────────────────────────────
   {
     path: 'gl/accounts',
@@ -741,6 +748,22 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.ProfitabilityReportComponent,
       ),
   },
+  {
+    // PSL-09 — same code as GET /reports/sales-fulfilment/backorders and the nav entry.
+    path: 'reports/sales/backorders',
+    canActivate: [requirePermission('SALES.ORDER.VIEW')],
+    loadComponent: () =>
+      import('./sales/reports/backorders.component').then((m) => m.BackordersComponent),
+  },
+  {
+    // S-02 — same code as GET /reports/sales-fulfilment/delivered-not-invoiced and the nav entry.
+    path: 'reports/sales/delivered-not-invoiced',
+    canActivate: [requirePermission('SALES.DELIVERY.VIEW')],
+    loadComponent: () =>
+      import('./sales/reports/delivered-not-invoiced.component').then(
+        (m) => m.DeliveredNotInvoicedComponent,
+      ),
+  },
   // Sales Summary (sales by customer / agent / route / branch / day / cashier) — same guard as the
   // Sales Report, which already discloses margin at it; equal to the endpoint's @PreAuthorize.
   {
@@ -749,6 +772,16 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./reporting/sales-summary-report.component').then(
         (m) => m.SalesSummaryReportComponent,
+      ),
+  },
+  // G-29 Cashier exceptions — same code as GET /reports/cashier-exceptions and the nav entry
+  // (POS.CASHUP.VIEW, managers: it shows every cashier's till).
+  {
+    path: 'reports/cashier-exceptions',
+    canActivate: [requirePermission('POS.CASHUP.VIEW')],
+    loadComponent: () =>
+      import('./reporting/cashier-exceptions-report.component').then(
+        (m) => m.CashierExceptionsReportComponent,
       ),
   },
   // Daily cash-up by payment method — POS.CASHUP.VIEW (managers): it shows every cashier's takings.
@@ -1258,6 +1291,16 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('RESTAURANT.KITCHEN.MANAGE')],
     loadComponent: () =>
       import('./restaurant/restaurant-kitchen.component').then((m) => m.RestaurantKitchenComponent),
+  },
+  // RST-G27 Kitchen speed — SALES.INVOICE.VIEW, the same code as GET
+  // /reports/restaurant/kitchen-speed and the nav entry.
+  {
+    path: 'restaurant/kitchen-speed',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/kitchen-speed-report.component').then(
+        (m) => m.KitchenSpeedReportComponent,
+      ),
   },
   // Reports per waiter (J COB 2026-10-30) — the Sales Report's code, equal to the endpoints.
   {

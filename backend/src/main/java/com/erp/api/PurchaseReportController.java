@@ -3,6 +3,8 @@ package com.erp.api;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.modules.purchases.domain.dto.GoodsReceivedRegisterDto;
 import com.erp.modules.purchases.domain.dto.GoodsReceivedRegisterRowDto;
+import com.erp.modules.purchases.domain.dto.GrniReportDto;
+import com.erp.modules.purchases.domain.dto.GrniRowDto;
 import com.erp.modules.purchases.domain.dto.OpenPurchaseOrderRowDto;
 import com.erp.modules.purchases.domain.dto.OpenPurchaseOrdersDto;
 import com.erp.modules.purchases.domain.dto.PurchasePriceVarianceDto;
@@ -10,6 +12,7 @@ import com.erp.modules.purchases.domain.dto.PurchasePriceVarianceRowDto;
 import com.erp.modules.purchases.domain.dto.PurchasesBySupplierDto;
 import com.erp.modules.purchases.domain.dto.PurchasesBySupplierRowDto;
 import com.erp.modules.purchases.service.GoodsReceivedRegisterQuery;
+import com.erp.modules.purchases.service.GrniReportQuery;
 import com.erp.modules.purchases.service.OpenPurchaseOrdersQuery;
 import com.erp.modules.purchases.service.PurchasePriceVarianceQuery;
 import com.erp.modules.purchases.service.PurchasesBySupplierQuery;
@@ -57,6 +60,10 @@ import org.springframework.web.bind.annotation.RestController;
  * screens' code); purchase-return figures need {@code PURCHASE.RETURN.VIEW}. Every export also needs
  * {@code REPORT.EXPORT} on top of the on-screen code. There is no dedicated purchase-report
  * permission — adding one would be a seed change.
+ *
+ * <p>Goods Received Not Invoiced (GRNI, B-15) — {@code PURCHASE.GOODS_RECEIPT.VIEW} AND {@code
+ * AP.VIEW}: it sets receipts beside the supplier bills that claim them. Its unit cost and values are
+ * shown only to a holder of {@code INVENTORY.VALUATION.VIEW} (the stock-value code).
  */
 @RestController
 @RequestMapping("/api/v1/reports/purchases")
@@ -174,6 +181,44 @@ public class PurchaseReportController {
         OpenPurchaseOrdersDto dto = openOrdersQuery.report(companyId(), asOfDate, branchUid, supplierUid);
         return download(exporter.export(
                 BranchScopeHeader.apply(flattenOpenOrders(dto), branchGuard, branchUid), format));
+    }
+
+    // =========================================================================
+    // Goods Received Not Invoiced (GRNI, B-15)
+    // =========================================================================
+
+    /** GRNI query (setter-injected so the existing constructor and hand-built tests are unchanged). */
+    private GrniReportQuery grniQuery;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setGrniQuery(GrniReportQuery grniQuery) {
+        this.grniQuery = grniQuery;
+    }
+
+    @GetMapping("/grni")
+    @PreAuthorize("@perm.has('PURCHASE.GOODS_RECEIPT.VIEW') and @perm.has('AP.VIEW')")
+    public GrniReportDto grni(
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) String branchUid,
+            @RequestParam(required = false) String supplierUid) {
+        return grniQuery.report(companyId(), fromDate, toDate, branchUid, supplierUid,
+                perm.has("INVENTORY.VALUATION.VIEW"));
+    }
+
+    @GetMapping("/grni/export")
+    @PreAuthorize("@perm.has('PURCHASE.GOODS_RECEIPT.VIEW') and @perm.has('AP.VIEW')"
+            + " and @perm.has('REPORT.EXPORT')")
+    public ResponseEntity<byte[]> exportGrni(
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = ISO.DATE) LocalDate toDate,
+            @RequestParam(required = false) String branchUid,
+            @RequestParam(required = false) String supplierUid,
+            @RequestParam(defaultValue = "PDF") ExportFormat format) {
+        GrniReportDto dto = grniQuery.report(companyId(), fromDate, toDate, branchUid, supplierUid,
+                perm.has("INVENTORY.VALUATION.VIEW"));
+        return download(exporter.export(
+                BranchScopeHeader.apply(flattenGrni(dto), branchGuard, branchUid), format));
     }
 
     // =========================================================================
@@ -350,6 +395,66 @@ public class PurchaseReportController {
         List<String> totals = List.of("TOTAL", dto.totals().orders() + " order(s)", "", "", "",
                 dto.totals().lines() + " line(s)", "", "", "", amt(dto.totals().outstandingValue()), "");
         return new TabularRenderModel("Open Purchase Orders", head, dto.generatedAt(),
+                columns, rows, totals);
+    }
+
+    static TabularRenderModel flattenGrni(GrniReportDto dto) {
+        List<String> head = companyLines(dto.company());
+        head.add("Received " + (dto.fromDate() != null ? "from " + dto.fromDate() + " " : "")
+                + "to " + (dto.toDate() != null ? dto.toDate() : "today"));
+        head.add(dto.branchName() != null ? "Branch: " + dto.branchName() : "All branches");
+        if (dto.supplierName() != null) head.add("Supplier: " + dto.supplierName());
+        head.add("Unbilled = received - returned - billed on supplier bills past draft. "
+                + "Quantities are in the GRN unit. Values exclude VAT.");
+        if (!dto.valuesShown()) {
+            head.add("Values are not shown: they need stock valuation view access.");
+        } else if (dto.otherCurrencyRows() > 0) {
+            head.add(dto.otherCurrencyRows() + " line(s) in another currency are not in the "
+                    + dto.currency() + " total.");
+        }
+
+        List<Column> columns = new ArrayList<>(List.of(
+                new Column("GRN", Align.LEFT),
+                new Column("Date", Align.LEFT),
+                new Column("Supplier", Align.LEFT),
+                new Column("Branch", Align.LEFT),
+                new Column("Code", Align.LEFT),
+                new Column("Description", Align.LEFT),
+                new Column("Received", Align.RIGHT),
+                new Column("Returned", Align.RIGHT),
+                new Column("Billed", Align.RIGHT),
+                new Column("Unbilled", Align.RIGHT)));
+        if (dto.valuesShown()) {
+            columns.add(new Column("Unbilled value", Align.RIGHT));
+        }
+        columns.add(new Column("Age (days)", Align.RIGHT));
+
+        List<List<String>> rows = new ArrayList<>(dto.rows().size());
+        for (GrniRowDto r : dto.rows()) {
+            List<String> row = new ArrayList<>(List.of(
+                    nz(r.grnNumber()),
+                    nz(r.receivedDate()),
+                    nz(r.supplierName()),
+                    nz(r.branchName()),
+                    nz(r.productCode()),
+                    nz(r.productName()) + (r.unitName() != null ? " (" + r.unitName() + ")" : ""),
+                    qty(r.receivedQty()),
+                    qty(r.returnedQty()),
+                    qty(r.billedQty()),
+                    qty(r.unbilledQty())));
+            if (dto.valuesShown()) {
+                row.add(amt(r.unbilledValue()) + ccySuffix(r.currency(), dto.currency()));
+            }
+            row.add(String.valueOf(r.ageDays()));
+            rows.add(row);
+        }
+        List<String> totals = new ArrayList<>(List.of("TOTAL", dto.receipts() + " GRN(s)", "", "", "",
+                dto.rows().size() + " line(s)", "", "", "", ""));
+        if (dto.valuesShown()) {
+            totals.add(amt(dto.unbilledValue()));
+        }
+        totals.add("");
+        return new TabularRenderModel("Goods Received Not Invoiced", head, dto.generatedAt(),
                 columns, rows, totals);
     }
 

@@ -309,6 +309,23 @@
             Orders not yet paid, as of {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
             · Waiter: {{ r.waiterName ?? 'All waiters' }} · Currency: {{ r.currency }}
           </p>
+          <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
+            <div>
+              <label class="form-label small mb-0" for="rr-stale-hours">Flag bills waiting longer than</label>
+              <select id="rr-stale-hours" name="rr-stale-hours" class="form-select form-select-sm"
+                      [ngModel]="staleHours()" (ngModelChange)="staleHours.set(+$event)">
+                @for (h of staleHourChoices; track h) {
+                  <option [value]="h">{{ h }} hour{{ h === 1 ? '' : 's' }}</option>
+                }
+              </select>
+            </div>
+            @if (staleCount(r) > 0) {
+              <p class="small mb-1" role="status">
+                <span class="badge text-bg-warning">{{ staleCount(r) }}</span>
+                waiting longer than {{ staleHours() }} hour{{ staleHours() === 1 ? '' : 's' }}.
+              </p>
+            }
+          </div>
           <div class="erp-table-wrap">
             <table class="erp-table">
               <caption class="visually-hidden">Restaurant orders not yet paid</caption>
@@ -321,11 +338,12 @@
                   <th scope="col">Status</th>
                   <th scope="col" class="num">Items</th>
                   <th scope="col" class="num">Bill</th>
+                  <th scope="col" class="num">Waiting</th>
                 </tr>
               </thead>
               <tbody>
                 @for (row of r.rows; track row.orderUid) {
-                  <tr>
+                  <tr [class.table-warning]="isStale(row)">
                     <td class="mono">{{ row.openedAt }}</td>
                     <td class="mono">{{ row.orderNumber }}</td>
                     <td>{{ row.servedAt }}</td>
@@ -333,9 +351,13 @@
                     <td>{{ row.status === 'BILLED' ? 'Bill printed' : 'Open' }}</td>
                     <td class="num mono">{{ fmtCount(row.items) }}</td>
                     <td class="num mono">{{ row.billedAmount === null ? '—' : fmtMoney(row.billedAmount) }}</td>
+                    <td class="num mono" [class.fw-semibold]="isStale(row)">
+                      {{ fmtAge(row.ageMinutes) }}
+                      @if (isStale(row)) { <span class="visually-hidden">(over the limit)</span> }
+                    </td>
                   </tr>
                 } @empty {
-                  <tr><td colspan="7" class="text-center text-muted py-4">No pending bills.</td></tr>
+                  <tr><td colspan="8" class="text-center text-muted py-4">No pending bills.</td></tr>
                 }
               </tbody>
               <tfoot>
@@ -344,6 +366,7 @@
                     {{ fmtCount(r.openCount) }} open · {{ fmtCount(r.billedCount) }} bills printed
                   </td>
                   <td class="num mono">{{ fmtMoney(r.billedAmount) }}</td>
+                  <td></td>
                 </tr>
               </tfoot>
             </table>

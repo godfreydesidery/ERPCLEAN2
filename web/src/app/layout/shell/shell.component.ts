@@ -267,11 +267,14 @@ export class ShellComponent {
         { label: 'Quotations', route: '/admin/quotations', icon: 'bi-file-earmark-text', available: true, permission: 'SALES.QUOTE.VIEW' },
         { label: 'Sales Orders', route: '/admin/sales-orders', icon: 'bi-bag-check', available: true, permission: 'SALES.ORDER.VIEW' },
         { label: 'Deliveries', route: '/admin/deliveries', icon: 'bi-truck', available: true, permission: 'SALES.DELIVERY.VIEW' },
+        { label: 'Backorders', route: '/admin/reports/sales/backorders', icon: 'bi-hourglass-split', available: true, permission: 'SALES.ORDER.VIEW', keywords: ['backorder', 'back order', 'outstanding orders', 'undelivered', 'not delivered', 'to deliver', 'pending delivery'] },
+        { label: 'Delivered Not Invoiced', route: '/admin/reports/sales/delivered-not-invoiced', icon: 'bi-truck-flatbed', available: true, permission: 'SALES.DELIVERY.VIEW', keywords: ['uninvoiced', 'not invoiced', 'not billed', 'delivered not billed', 'deliveries to invoice', 'bado kutoza'] },
         { label: 'Invoices', route: '/admin/sales-invoices', icon: 'bi-receipt', available: true, permission: 'SALES.INVOICE.VIEW' },
         { label: 'Sales Returns', route: '/admin/sales-returns', icon: 'bi-arrow-return-left', available: true, permission: 'SALES.RETURN.VIEW' },
         // One grouped report behind five questions people ask by name — the keywords carry those
         // names (and the Swahili) so the Ctrl+K palette finds it whichever one is typed.
         { label: 'Sales Summary', route: '/admin/reports/sales-summary', icon: 'bi-people', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['sales by customer', 'customer sales', 'sales by route', 'route sales', 'agent performance', 'sales by agent', 'daily sales', 'sales per day', 'cashier sales', 'sales by cashier', 'sales by branch', 'margin', 'mauzo kwa mteja', 'mauzo ya kila siku', 'mauzo ya wakala'] },
+        { label: 'Cashier Exceptions', route: '/admin/reports/cashier-exceptions', icon: 'bi-exclamation-diamond', available: true, permission: 'POS.CASHUP.VIEW', keywords: ['exceptions', 'voids', 'voided sales', 'returns', 'refunds', 'discounts', 'complimentary', 'comps', 'paid out', 'over short', 'till short', 'leakage', 'theft', 'upotevu'] },
         { label: 'Payment Summary (Cash-up)', route: '/admin/reports/payment-summary', icon: 'bi-wallet2', available: true, permission: 'POS.CASHUP.VIEW', keywords: ['cash up', 'cash-up', 'daily cash', 'takings', 'payment method', 'mobile money', 'm-pesa', 'card', 'cashier takings', 'end of day', 'makusanyo', 'pesa taslimu'] },
         { label: 'Tax Rates', route: '/admin/tax-rates', icon: 'bi-percent', available: true, permission: 'TAXRATE.VIEW' },
         { label: 'Blanket Orders', route: '/admin/blanket-orders', icon: 'bi-file-earmark-ruled', available: true, permission: 'SALES.BLANKET.VIEW' },
@@ -356,6 +359,7 @@ export class ShellComponent {
         { label: 'Purchases by Supplier', route: '/admin/reports/purchases/by-supplier', icon: 'bi-people', available: true, permission: 'PURCHASE.GOODS_RECEIPT.VIEW', keywords: ['supplier purchases', 'supplier wise', 'top suppliers', 'purchase returns', 'net purchases', 'manunuzi kwa msambazaji'] },
         { label: 'Open Purchase Orders', route: '/admin/reports/purchases/open-orders', icon: 'bi-hourglass-split', available: true, permission: 'PURCHASE.ORDER.VIEW', keywords: ['open lpo', 'pending orders', 'outstanding orders', 'not yet received', 'still to come', 'oda zilizobaki'] },
         { label: 'Purchase Price Variance', route: '/admin/reports/purchases/price-variance', icon: 'bi-arrow-down-up', available: true, allPermissions: ['PURCHASE.ORDER.VIEW', 'PURCHASE.GOODS_RECEIPT.VIEW'], keywords: ['ppv', 'price difference', 'price change', 'bill price', 'cost variance', 'tofauti ya bei'] },
+        { label: 'Goods Received Not Invoiced', route: '/admin/reports/purchases/grni', icon: 'bi-receipt-cutoff', available: true, allPermissions: ['PURCHASE.GOODS_RECEIPT.VIEW', 'AP.VIEW'], keywords: ['grni', 'unbilled', 'not invoiced', 'received not billed', 'missing bills', 'bills to chase', 'input vat', 'hazijalipiwa'] },
         { label: 'Purchase Settings', route: '/admin/purchase-settings', icon: 'bi-gear', available: true, permission: 'PURCHASE.SETTINGS.MANAGE' },
       ],
     },
@@ -601,6 +605,7 @@ export class ShellComponent {
         { label: 'Restaurant Dashboard', route: '/admin/restaurant/dashboard', icon: 'bi-speedometer2', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['flash report', 'daily summary', 'restaurant sales', 'busy hours'] },
         { label: 'Session Reports', route: '/admin/restaurant/sessions', icon: 'bi-journal-text', available: true, permission: 'POS.SESSION.VIEW', keywords: ['session report', 'shift report', 'till session', 'z report', 'items sold', 'waiter', 'open bills'] },
         { label: 'Restaurant Reports', route: '/admin/restaurant/reports', icon: 'bi-person-badge', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['waiter', 'waiter sales', 'bills', 'pending bills', 'sales by hour', 'payments', 'cancelled orders', 'voided items'] },
+        { label: 'Kitchen Speed', route: '/admin/restaurant/kitchen-speed', icon: 'bi-stopwatch', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['kitchen speed', 'ticket time', 'prep time', 'slow kitchen', 'bar speed', 'ready time', 'muda wa jikoni'] },
       ],
     },
   ];

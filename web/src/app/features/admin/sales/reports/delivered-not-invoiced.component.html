@@ -1,0 +1,164 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-truck me-2" aria-hidden="true"></i>Delivered Not Invoiced</h1>
+      <p class="subtitle">
+        Goods that left on a confirmed delivery but have not all been invoiced yet. Invoice these
+        before the customer forgets they owe you.
+      </p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view deliveries.
+    </div>
+  } @else {
+    <div class="erp-card mb-3">
+      <div class="erp-card__head"><h2>Filters</h2></div>
+      <div class="erp-card__body">
+        <div class="row g-3 align-items-end">
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="dni-from">
+              Delivered from <span class="text-muted small">(optional)</span>
+            </label>
+            <input id="dni-from" name="dni-from" type="date" class="form-control"
+                   [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="dni-to">
+              Delivered to <span class="text-muted small">(optional)</span>
+            </label>
+            <input id="dni-to" name="dni-to" type="date" class="form-control"
+                   [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="dni-branch">
+              Branch <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="dni-branch" name="dni-branch" [(ngModel)]="branchUid"
+                            [options]="branchOptions()" placeholder="All branches" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="dni-customer">
+              Customer <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="dni-customer" name="dni-customer" [(ngModel)]="customerUid"
+                            [search]="pickers.searchCustomers"
+                            placeholder="All customers" />
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-primary" (click)="run()"
+                    [disabled]="state() === 'loading'">
+              <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run report
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Finding uninvoiced deliveries…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ loadError() }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>{{ loadError() }}
+        </div>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty"><i class="bi bi-truck" aria-hidden="true"></i>Click Run report.</div>
+        }
+        @if (report(); as r) {
+          @if (canExport()) {
+            <div class="erp-page-head mb-3">
+              <div class="erp-page-head__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Export Excel
+                </button>
+              </div>
+            </div>
+          }
+          <p class="text-muted small mb-3">
+            @if (r.branchName) { Branch: {{ r.branchName }} } @else { All branches }
+            @if (r.customerName) { · Customer: {{ r.customerName }} }
+            · Uninvoiced = delivered − invoiced; quantities in each product's base unit
+            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+          </p>
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">Delivery lines delivered but not yet invoiced</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Delivery</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Order</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Branch</th>
+                  <th scope="col">Product</th>
+                  <th scope="col" class="num">Delivered</th>
+                  <th scope="col" class="num">Invoiced</th>
+                  <th scope="col" class="num">Uninvoiced</th>
+                  <th scope="col" class="num">Age (days)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (r.rows.length === 0) {
+                  <tr>
+                    <td colspan="10" class="text-center text-muted py-4">
+                      Every delivery has been invoiced.
+                    </td>
+                  </tr>
+                }
+                @for (row of r.rows; track $index) {
+                  <tr>
+                    <td class="mono">
+                      <a [routerLink]="['/admin/deliveries/uid', row.deliveryUid]">{{ row.deliveryNumber }}</a>
+                    </td>
+                    <td class="small">{{ row.deliveryDate ?? '—' }}</td>
+                    <td class="mono">
+                      @if (row.orderUid) {
+                        <a [routerLink]="['/admin/sales-orders/uid', row.orderUid]">{{ row.orderNumber }}</a>
+                      } @else { — }
+                    </td>
+                    <td>{{ row.customerName }}</td>
+                    <td class="small">{{ row.branchName }}</td>
+                    <td>
+                      <span class="mono">{{ row.productCode }}</span> {{ row.productName }}
+                      @if (row.unitLabel) { <span class="small text-muted">({{ row.unitLabel }})</span> }
+                    </td>
+                    <td class="num mono">{{ fmtQty(row.deliveredQty) }}</td>
+                    <td class="num mono">{{ fmtQty(row.invoicedQty) }}</td>
+                    <td class="num mono fw-semibold">{{ fmtQty(row.uninvoicedQty) }}</td>
+                    <td class="num mono">{{ row.ageDays }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="fw-semibold">
+                  <td colspan="10" class="text-end">
+                    {{ r.deliveries }} delivery(ies), {{ r.rows.length }} line(s)
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        }
+      }
+    }
+  }
+</section>

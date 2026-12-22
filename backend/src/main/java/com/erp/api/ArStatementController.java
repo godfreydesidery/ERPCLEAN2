@@ -120,6 +120,14 @@ public class ArStatementController {
                 flattenStatement(sections, head, letterhead.now(companyId)), format));
     }
 
+    /** S-44: names the branch on a branch-filtered export (setter-injected; null in hand-built tests). */
+    private com.erp.platform.security.BranchReadGuard branchGuard;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setBranchGuard(com.erp.platform.security.BranchReadGuard branchGuard) {
+        this.branchGuard = branchGuard;
+    }
+
     /**
      * Ageing breakdown by bucket (CURRENT / 1-30 / 31-60 / 61-90 / 90+) as at a given date.
      * When {@code customerId} is omitted the report covers ALL customers for the company
@@ -131,9 +139,10 @@ public class ArStatementController {
             @RequestParam Long companyId,
             @RequestParam(required = false) Long customerId,
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt) {
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt,
+            @RequestParam(required = false) String branchUid) {
         return ageingQuery.ageing(companyId, customerId,
-                asAt != null ? asAt : calendar.today(companyId));
+                asAt != null ? asAt : calendar.today(companyId), branchUid);
     }
 
     /**
@@ -146,8 +155,10 @@ public class ArStatementController {
     public List<ArCustomerAgeingRowDto> ageingByCustomer(
             @RequestParam Long companyId,
             @RequestParam(required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt) {
-        return ageingQuery.customerAgeing(companyId, asAt != null ? asAt : calendar.today(companyId));
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt,
+            @RequestParam(required = false) String branchUid) {
+        return ageingQuery.customerAgeing(companyId,
+                asAt != null ? asAt : calendar.today(companyId), branchUid);
     }
 
     /**
@@ -160,13 +171,19 @@ public class ArStatementController {
             @RequestParam Long companyId,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asAt,
+            @RequestParam(required = false) String branchUid,
             @RequestParam(defaultValue = "PDF") ExportFormat format) {
         LocalDate at = asAt != null ? asAt : calendar.today(companyId);
         // The read runs (and passes its tenant check) BEFORE the letterhead is loaded.
-        List<ArCustomerAgeingRowDto> rows = ageingQuery.customerAgeing(companyId, at);
+        List<ArCustomerAgeingRowDto> rows = ageingQuery.customerAgeing(companyId, at, branchUid);
         ExportLetterhead.Letterhead head = letterhead.forCompany(companyId);
-        return ExportLetterhead.download(exporter.export(
-                flattenAgeing(rows, at, head, letterhead.now(companyId)), format));
+        TabularRenderModel model = flattenAgeing(rows, at, head, letterhead.now(companyId));
+        if (branchUid != null && !branchUid.isBlank()) {
+            // S-44: a branch-filtered ageing says which branch it covers. No branch = company-wide,
+            // as it always was, so no line is added then.
+            model = BranchScopeHeader.apply(model, branchGuard, branchUid);
+        }
+        return ExportLetterhead.download(exporter.export(model, format));
     }
 
     /**

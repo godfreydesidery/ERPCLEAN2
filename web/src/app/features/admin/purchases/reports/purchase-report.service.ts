@@ -6,6 +6,8 @@ import { ExportFormat } from '../../reporting/models/reporting.model';
 import {
   GoodsReceivedRegisterDto,
   GoodsReceivedRegisterFilter,
+  GrniFilter,
+  GrniReportDto,
   OpenPurchaseOrdersDto,
   OpenPurchaseOrdersFilter,
   PeriodBranchFilter,
@@ -75,6 +77,28 @@ export class PurchaseReportService {
       supplierUid: f.supplierUid,
     });
     return this.http.get(`${this.base}/open-orders/export`, { params, responseType: 'blob' });
+  }
+
+  /** Goods Received Not Invoiced (B-15). Every filter is optional. */
+  grni(f: GrniFilter): Observable<GrniReportDto> {
+    return this.http.get<GrniReportDto>(`${this.base}/grni`, {
+      params: this.optional(new HttpParams(), {
+        fromDate: f.fromDate,
+        toDate: f.toDate,
+        branchUid: f.branchUid,
+        supplierUid: f.supplierUid,
+      }),
+    });
+  }
+
+  exportGrni(f: GrniFilter, format: ExportFormat): Observable<Blob> {
+    const params = this.optional(new HttpParams().set('format', format), {
+      fromDate: f.fromDate,
+      toDate: f.toDate,
+      branchUid: f.branchUid,
+      supplierUid: f.supplierUid,
+    });
+    return this.http.get(`${this.base}/grni/export`, { params, responseType: 'blob' });
   }
 
   priceVariance(f: PeriodBranchSupplierFilter): Observable<PurchasePriceVarianceDto> {

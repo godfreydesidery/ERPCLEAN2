@@ -65,6 +65,13 @@ describe('Purchase report navigation', () => {
     expect(both?.allPermissions).toEqual([PO, GRN]);
   });
 
+  it('shows GRNI only to a holder of the receipt AND payables codes (B-15)', () => {
+    const route = '/admin/reports/purchases/grni';
+    expect(navFor([GRN]).find((i) => i.route === route)).toBeUndefined();
+    const both = navFor([GRN, 'AP.VIEW']).find((i) => i.route === route);
+    expect(both?.allPermissions).toEqual([GRN, 'AP.VIEW']);
+  });
+
   it('hides all four from a user with neither code', () => {
     const routes = navFor(['STOCK.VIEW']).map((i) => i.route);
     expect(routes.filter((r) => r.startsWith('/admin/reports/purchases/'))).toEqual([]);

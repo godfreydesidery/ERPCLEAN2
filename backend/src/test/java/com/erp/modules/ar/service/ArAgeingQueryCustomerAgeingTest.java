@@ -34,6 +34,8 @@ class ArAgeingQueryCustomerAgeingTest {
     private CustomerRepository customers;
     private CompanyRepository companies;
     private ScopeGuard scopeGuard;
+    private com.erp.platform.security.BranchReadGuard branchGuard;
+    private org.springframework.jdbc.core.JdbcTemplate jdbc;
     private ArAgeingQuery query;
 
     private static final Long COMPANY_ID = 10L;
@@ -48,9 +50,13 @@ class ArAgeingQueryCustomerAgeingTest {
         customers   = mock(CustomerRepository.class);
         scopeGuard  = mock(ScopeGuard.class);
 
+        branchGuard = mock(com.erp.platform.security.BranchReadGuard.class);
+        jdbc        = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+
         query = new ArAgeingQuery(invoices, receipts, allocations, companies, customers, scopeGuard,
                 new ArDocumentNumberResolver(org.mockito.Mockito.mock(
-                        org.springframework.jdbc.core.JdbcTemplate.class)));
+                        org.springframework.jdbc.core.JdbcTemplate.class)),
+                branchGuard, jdbc);
 
         RequestContext.set(new RequestContext.Principal(
                 1L, "user@test.com", false, COMPANY_ID, 20L, null));
@@ -140,6 +146,43 @@ class ArAgeingQueryCustomerAgeingTest {
         List<ArCustomerAgeingRowDto> rows = query.customerAgeing(COMPANY_ID, AS_AT);
 
         assertThat(rows).isEmpty();
+    }
+
+    /** S-44: a branch filter keeps only the open items raised at that branch. */
+    @Test
+    void customerAgeing_branchFilter_keepsOnlyThatBranchesOpenItems() {
+        Long custId = 404L;
+        ArInvoice here  = invoiceOf(custId, new BigDecimal("300.00"), AS_AT);
+        ArInvoice there = invoiceOf(custId, new BigDecimal("900.00"), AS_AT);
+        when(here.getBranchId()).thenReturn(20L);
+        when(there.getBranchId()).thenReturn(21L);
+        when(invoices.findOpenForCompany(COMPANY_ID)).thenReturn(List.of(here, there));
+        when(customers.findById(custId)).thenReturn(Optional.empty());
+        when(jdbc.queryForList(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(Long.class),
+                org.mockito.ArgumentMatchers.eq("BRANCH-UID"),
+                org.mockito.ArgumentMatchers.eq(COMPANY_ID))).thenReturn(List.of(20L));
+
+        List<ArCustomerAgeingRowDto> rows = query.customerAgeing(COMPANY_ID, AS_AT, "BRANCH-UID");
+
+        assertThat(rows).hasSize(1);
+        assertThat(rows.get(0).total()).isEqualByComparingTo("300.00");
+        // The report branch rule is applied to the chosen branch (refuses an unassigned one).
+        org.mockito.Mockito.verify(branchGuard).readScope(
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq(COMPANY_ID),
+                org.mockito.ArgumentMatchers.eq(20L));
+    }
+
+    @Test
+    void customerAgeing_unknownBranch_isNotFound() {
+        when(jdbc.queryForList(org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.eq(Long.class),
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenReturn(List.of());
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> query.customerAgeing(COMPANY_ID, AS_AT, "NOPE"))
+                .isInstanceOf(com.erp.platform.common.api.NotFoundException.class);
     }
 
     // -------------------------------------------------------------------------
