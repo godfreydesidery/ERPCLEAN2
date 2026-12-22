@@ -352,4 +352,12 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
     private static <T> List<T> nullSafe(List<T> list) {
         return list == null ? List.of() : list;
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countOpenHeldSales(Long companyId) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        return reviews.countByCompanyIdAndStatusAndKind(companyId, OfflineReviewStatus.OPEN,
+                com.erp.modules.sales.domain.enums.OfflineReviewKind.HELD);
+    }
 }

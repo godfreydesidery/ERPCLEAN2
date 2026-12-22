@@ -1498,4 +1498,13 @@ public class PosSessionServiceImpl implements PosSessionService {
             return branchId == null ? null : branchNames.get(branchId);
         }
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countClosedNotReconciled(Long companyId, LocalDate from, LocalDate to) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        return sessions.countByCompanyIdAndStatusAndClosedAtGreaterThanEqualAndClosedAtLessThan(
+                companyId, PosSessionStatus.CLOSED,
+                calendar.startOfDay(companyId, from), calendar.endOfDayExclusive(companyId, to));
+    }
 }

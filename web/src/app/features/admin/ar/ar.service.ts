@@ -10,6 +10,7 @@ import {
   ArInvoiceDto,
   ArAgeingRowDto,
   ArReceiptDto,
+  ArReconciliationDto,
   ArStatementDto,
   ArWriteOffDto,
   ArCreditNoteDto,
@@ -241,6 +242,15 @@ export class ArService {
   getBalance(companyId: string, customerUid: string): Observable<ArBalanceDto> {
     return this.http.get<ArBalanceDto>(`${this.base}/balance`, {
       params: { companyId, customerUid },
+    });
+  }
+
+  // ── Reconciliation ────────────────────────────────────────────────────────
+
+  /** Customer sub-ledger vs the AR control account for the whole company (AR.VIEW). */
+  getReconciliation(companyId: string): Observable<ArReconciliationDto> {
+    return this.http.get<ArReconciliationDto>(`${this.base}/reconciliation`, {
+      params: { companyId },
     });
   }
 }

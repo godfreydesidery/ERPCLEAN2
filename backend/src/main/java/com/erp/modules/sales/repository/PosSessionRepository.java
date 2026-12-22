@@ -67,4 +67,8 @@ public interface PosSessionRepository extends JpaRepository<PosSession, Long> {
     List<PosSession> findByCompanyIdAndStatus(
             @Param("companyId") Long companyId,
             @Param("status") PosSessionStatus status);
+
+    /** Sessions in a status closed inside [from, to) — the period-close pre-check. */
+    long countByCompanyIdAndStatusAndClosedAtGreaterThanEqualAndClosedAtLessThan(
+            Long companyId, PosSessionStatus status, java.time.Instant from, java.time.Instant to);
 }

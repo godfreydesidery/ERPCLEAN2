@@ -280,6 +280,23 @@ export interface ArUnconvertedAmountDto {
   itemCount: number;
 }
 
+/**
+ * Customer sub-ledger vs the AR control account, company-wide (F-33). All figures in the company
+ * base currency; `difference` = subLedgerTotal − glControlBalance (zero when reconciled).
+ */
+export interface ArReconciliationDto {
+  companyId: string;
+  /** Wire: number — coerce with +v */
+  subLedgerTotal: number | string;
+  /** Wire: number — coerce with +v */
+  glControlBalance: number | string;
+  /** Wire: number — coerce with +v */
+  difference: number | string;
+  currency: string;
+  /** Foreign amounts EXCLUDED from the base comparison (per currency). */
+  unconverted?: ArUnconvertedAmountDto[];
+}
+
 export interface ArBalanceDto {
   customerId: string;
   /** Base-currency total over reliable rows. Wire: number or string */

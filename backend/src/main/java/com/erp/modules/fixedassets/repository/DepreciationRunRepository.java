@@ -19,4 +19,7 @@ public interface DepreciationRunRepository extends JpaRepository<DepreciationRun
 
     @Query("SELECT dr.companyId FROM DepreciationRun dr WHERE dr.uid = :uid")
     Optional<Long> findCompanyIdByUid(@Param("uid") String uid);
+
+    /** Whether the period already has its (single) depreciation run — the close pre-check. */
+    boolean existsByCompanyIdAndFiscalPeriodId(Long companyId, Long fiscalPeriodId);
 }

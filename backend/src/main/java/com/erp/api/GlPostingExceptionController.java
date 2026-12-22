@@ -7,6 +7,9 @@ import com.erp.modules.gl.domain.dto.GlSalesTieOutDto;
 import com.erp.modules.gl.service.GlPostingExceptionService;
 import com.erp.platform.common.api.ApiResponse;
 import com.erp.platform.common.api.PageMeta;
+import com.erp.platform.events.StuckDomainEventDto;
+import com.erp.platform.events.StuckDomainEventService;
+import com.erp.platform.events.StuckDomainEventSummaryDto;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -32,9 +35,35 @@ import org.springframework.web.bind.annotation.RestController;
 public class GlPostingExceptionController {
 
     private final GlPostingExceptionService service;
+    private final StuckDomainEventService stuckEvents;
 
-    public GlPostingExceptionController(GlPostingExceptionService service) {
-        this.service = service;
+    public GlPostingExceptionController(GlPostingExceptionService service,
+                                        StuckDomainEventService stuckEvents) {
+        this.service     = service;
+        this.stuckEvents = stuckEvents;
+    }
+
+    /**
+     * Cross-module events of the company that could not be delivered (INT-G01): parked FAILED
+     * after the retry cap and, with {@code includeRetrying}, PENDING ones that already failed.
+     * Read-only — nothing here replays or changes an event. Same gate as this page (GL.VIEW).
+     */
+    @GetMapping("/failed-events")
+    @PreAuthorize("@perm.has('GL.VIEW')")
+    public ApiResponse<List<StuckDomainEventDto>> failedEvents(
+            @RequestParam Long companyId,
+            @RequestParam(defaultValue = "false") boolean includeRetrying,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        Page<StuckDomainEventDto> result = stuckEvents.list(companyId, includeRetrying, page, size);
+        return ApiResponse.ok(result.getContent(), PageMeta.from(result));
+    }
+
+    /** How many of the company's events are FAILED / still retrying (INT-G01). GL.VIEW. */
+    @GetMapping("/failed-events/summary")
+    @PreAuthorize("@perm.has('GL.VIEW')")
+    public StuckDomainEventSummaryDto failedEventsSummary(@RequestParam Long companyId) {
+        return stuckEvents.summary(companyId);
     }
 
     /**

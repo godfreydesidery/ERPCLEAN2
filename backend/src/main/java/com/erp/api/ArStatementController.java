@@ -9,11 +9,13 @@ import com.erp.modules.ar.domain.dto.ArBalanceDto;
 import com.erp.modules.ar.domain.dto.ArCustomerAgeingRowDto;
 import com.erp.modules.ar.domain.dto.ArCustomerLedgerDto;
 import com.erp.modules.ar.domain.dto.ArCustomerLedgerRowDto;
+import com.erp.modules.ar.domain.dto.ArReconciliationDto;
 import com.erp.modules.ar.domain.dto.ArStatementDto;
 import com.erp.modules.ar.domain.enums.ArLedgerEntryType;
 import com.erp.modules.ar.service.ArAgeingQuery;
 import com.erp.modules.ar.service.ArBalanceService;
 import com.erp.modules.ar.service.ArCustomerLedgerQuery;
+import com.erp.modules.ar.service.ArReconciliationQuery;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.reporting.domain.enums.ExportFormat;
 import com.erp.modules.reporting.export.TabularExporter;
@@ -55,17 +57,20 @@ public class ArStatementController {
     private final TabularExporter       exporter;
     private final ExportLetterhead      letterhead;
     private final CompanyCalendar calendar;
+    private final ArReconciliationQuery reconciliationQuery;
 
     public ArStatementController(ArAgeingQuery ageingQuery, ArBalanceService balanceService,
                                  ArCustomerLedgerQuery ledgerQuery, TabularExporter exporter,
                                  ExportLetterhead letterhead,
-                                 CompanyCalendar calendar) {
+                                 CompanyCalendar calendar,
+                                 ArReconciliationQuery reconciliationQuery) {
         this.ageingQuery    = ageingQuery;
         this.balanceService = balanceService;
         this.ledgerQuery    = ledgerQuery;
         this.exporter       = exporter;
         this.letterhead     = letterhead;
         this.calendar       = calendar;
+        this.reconciliationQuery = reconciliationQuery;
     }
 
     /**
@@ -176,6 +181,16 @@ public class ArStatementController {
             @RequestParam(required = false) String customerUid) {
         return balanceService.currentBalance(companyId,
                 customerIdOf(companyId, customerId, customerUid));
+    }
+
+    /**
+     * Customer sub-ledger vs the AR control account, company-wide (F-33, ADR-0014 D-8, FR-AR-18).
+     * Read-only; same gate as its AP twin {@code /ap/statement/reconciliation} (the module's VIEW).
+     */
+    @GetMapping("/reconciliation")
+    @PreAuthorize("@perm.has('AR.VIEW')")
+    public ArReconciliationDto reconcile(@RequestParam Long companyId) {
+        return reconciliationQuery.reconcile(companyId);
     }
 
     // -------------------------------------------------------------------------

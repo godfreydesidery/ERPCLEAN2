@@ -376,6 +376,7 @@ export class ShellComponent {
         { label: 'Write-offs', route: '/admin/ar/write-offs', icon: 'bi-x-octagon', available: true, permission: 'AR.VIEW' },
         { label: 'AR Ageing', route: '/admin/ar/ageing', icon: 'bi-bar-chart-steps', available: true, permission: 'AR.STATEMENT.VIEW' },
         { label: 'Customer Statement', route: '/admin/ar/statement', icon: 'bi-file-earmark-text', available: true, permission: 'AR.STATEMENT.VIEW' },
+        { label: 'AR Reconciliation', route: '/admin/ar/reconciliation', icon: 'bi-bank', available: true, permission: 'AR.VIEW', keywords: ['ar control', 'debtors control', 'receivables reconciliation', 'sub-ledger', 'subledger', 'tie-out', '1200'] },
         { label: 'AR Opening Balance', route: '/admin/ar/opening-balance', icon: 'bi-pencil-square', available: true, permission: 'AR.OPENING.SET' },
         { label: 'Payables', route: '/admin/ap/supplier-bills', icon: 'bi-receipt-cutoff', available: true, permission: 'AP.VIEW' },
         { label: 'Enter Bill', route: '/admin/ap/supplier-bills/enter', icon: 'bi-file-earmark-plus', available: true, permission: 'AP.BILL.ENTER' },
