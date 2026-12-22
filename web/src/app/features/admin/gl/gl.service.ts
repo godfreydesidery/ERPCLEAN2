@@ -135,6 +135,29 @@ export class GlService {
       );
   }
 
+  /**
+   * The journal day book (F-37): every journal in [from, to] with all its lines, oldest first, as
+   * a file. Same optional filters as the list. Server-gated GL.VIEW + REPORT.EXPORT; raw bytes
+   * (responseType 'blob' bypasses the envelope unwrap, like the trial-balance export).
+   */
+  exportDayBook(
+    companyId: string,
+    from: string,
+    to: string,
+    format: ExportFormat,
+    filter: JournalFilter = {},
+  ): Observable<Blob> {
+    let params = new HttpParams()
+      .set('companyId', companyId)
+      .set('from', from)
+      .set('to', to)
+      .set('format', format);
+    if (filter.sourceType) params = params.set('sourceType', filter.sourceType);
+    if (filter.accountUid) params = params.set('accountUid', filter.accountUid);
+    if (filter.q?.trim()) params = params.set('q', filter.q.trim());
+    return this.http.get(`${this.base}/journals/export`, { params, responseType: 'blob' });
+  }
+
   getJournalByUid(uid: string): Observable<JournalEntryDto> {
     return this.http.get<JournalEntryDto>(`${this.base}/journals/uid/${uid}`);
   }
