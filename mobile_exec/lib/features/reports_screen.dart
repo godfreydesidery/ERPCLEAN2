@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/app_scope.dart';
 import '../app/theme.dart';
 import '../widgets/common.dart';
+import 'sales_by_branch_screen.dart' show kSalesByBranchPermission;
 
 /// The report list. Each one runs against the live ERP and can be exported
 /// and shared. Reports the signed-in user cannot see are shown locked rather
@@ -33,6 +34,20 @@ class ReportsScreen extends StatelessWidget {
             allowed: session.can('SALES.INVOICE.VIEW'),
             onTap: () => onNavigate('sales'),
           ),
+          // Only with more than one branch in this company: with one, the
+          // comparison is the same single figure as the sales report.
+          if (session.companyUid != null &&
+              session.canSeeAllBranchesOf(session.companyUid!)) ...[
+            const SizedBox(height: 12),
+            _ReportTile(
+              icon: Icons.storefront_outlined,
+              tint: const Color(0xFF0E9F6E),
+              title: 'Sales by branch',
+              subtitle: 'Every branch side by side, today or this month',
+              allowed: session.can(kSalesByBranchPermission),
+              onTap: () => onNavigate('sales-by-branch'),
+            ),
+          ],
           const SizedBox(height: 12),
           _ReportTile(
             icon: Icons.inventory_outlined,
@@ -41,6 +56,15 @@ class ReportsScreen extends StatelessWidget {
             subtitle: 'What is on hand right now',
             allowed: session.can('STOCK.VIEW'),
             onTap: () => onNavigate('stock'),
+          ),
+          const SizedBox(height: 12),
+          _ReportTile(
+            icon: Icons.production_quantity_limits_rounded,
+            tint: const Color(0xFFB45309),
+            title: 'Reorder list',
+            subtitle: 'At or below reorder level — what to order, from whom',
+            allowed: session.can('STOCK.VIEW'),
+            onTap: () => onNavigate('reorder'),
           ),
           const SizedBox(height: 12),
           _ReportTile(

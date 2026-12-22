@@ -53,6 +53,23 @@ class TokenManager {
     await _store.clear();
   }
 
+  /// Asks the server to revoke [refreshToken] (`POST /auth/logout`), so a copy
+  /// of it left on the phone, or lifted from it, stops working at sign-out
+  /// rather than living out its seven days.
+  ///
+  /// Best-effort and silent: sign-out must never wait on, or fail because of,
+  /// the network. A token the server already forgot is fine too.
+  Future<void> revoke(String refreshToken) async {
+    if (refreshToken.isEmpty) return;
+    try {
+      await _bare
+          .post('/auth/logout', data: {'refreshToken': refreshToken})
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Offline, server down, or already revoked: nothing to do.
+    }
+  }
+
   /// Returns a usable access token, refreshing proactively if it is within the
   /// skew of expiry. Null when there is no session at all.
   Future<String?> accessTokenForRequest() async {

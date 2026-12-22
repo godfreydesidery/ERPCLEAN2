@@ -221,6 +221,98 @@ class ProductListReport {
   final String? generatedAt;
 }
 
+/// One line of the Reorder Report (`ReorderRowDto`): a product at or below
+/// its reorder level at one branch and location.
+class ReorderLine {
+  const ReorderLine({
+    required this.productCode,
+    required this.productName,
+    required this.onHand,
+    required this.reorderLevel,
+    required this.shortfall,
+    required this.suggestedQty,
+    this.unitName,
+    this.branchName,
+    this.locationName,
+    this.supplierName,
+    this.lastCost,
+    this.orderValue,
+  });
+
+  factory ReorderLine.fromJson(Map<String, dynamic> j) => ReorderLine(
+        productCode: asStrOr(j['productCode']),
+        productName: asStrOr(j['productName'], asStrOr(j['productCode'])),
+        unitName: asStr(j['unitName']),
+        branchName: asStr(j['branchName']),
+        locationName: asStr(j['locationName']),
+        onHand: asNumOr(j['onHand']),
+        reorderLevel: asNumOr(j['reorderLevel']),
+        shortfall: asNumOr(j['shortfall']),
+        suggestedQty: asNumOr(j['suggestedOrderQty']),
+        supplierName: asStr(j['supplierName']),
+        lastCost: asNum(j['lastCost']),
+        orderValue: asNum(j['estimatedOrderValue']),
+      );
+
+  final String productCode;
+  final String productName;
+  final String? unitName;
+  final String? branchName;
+  final String? locationName;
+  final double onHand;
+  final double reorderLevel;
+
+  /// Reorder level minus on hand.
+  final double shortfall;
+
+  /// What to order to get back up (to the maximum level when one is set).
+  final double suggestedQty;
+  final String? supplierName;
+
+  /// Last price paid; null when hidden from this caller or never received.
+  final double? lastCost;
+  final double? orderValue;
+
+  bool get negative => onHand < 0;
+}
+
+/// The Reorder Report (`/reports/reorder`).
+class ReorderReport {
+  const ReorderReport({
+    required this.rows,
+    required this.costVisible,
+    required this.currency,
+    this.branchName,
+    this.orderValue,
+    this.rowsWithoutCost = 0,
+  });
+
+  factory ReorderReport.fromJson(Map<String, dynamic> map) => ReorderReport(
+        rows: asList(map['rows'], ReorderLine.fromJson),
+        costVisible: asBool(map['costVisible']),
+        currency: asStrOr(map['currency'], 'TZS'),
+        branchName: asStr(map['branchName']),
+        orderValue: asNum(map['estimatedOrderValue']),
+        rowsWithoutCost: asIntOr(map['rowsWithoutCost']),
+      );
+
+  final List<ReorderLine> rows;
+
+  /// False when the server withheld buying prices from this caller — the
+  /// cost figures are then hidden, not missing.
+  final bool costVisible;
+  final String currency;
+
+  /// Null for every branch.
+  final String? branchName;
+
+  /// Sum of the order values that are known; null when cost is hidden.
+  final double? orderValue;
+
+  /// Lines left out of [orderValue] because the item was never received.
+  final int rowsWithoutCost;
+}
+
 /// The reason codes the backend accepts (`AdjustmentReason`), with the wording
 /// a storekeeper would use.
 const Map<String, String> kAdjustReasons = <String, String>{
@@ -247,7 +339,16 @@ class StockService {
   /// This used to read one page of 200: past 200 lines the dashboard's item
   /// count stopped at 200 and anything low on stock beyond the first page was
   /// never flagged. [maxPages] only bounds a runaway loop.
-  Future<List<StockRow>> onHand({String? search, int maxPages = 50}) async {
+  Future<List<StockRow>> onHand({String? search, int maxPages = 50}) async =>
+      (await onHandCapped(search: search, maxPages: maxPages)).rows;
+
+  /// Stock on hand, at most [maxPages] pages of 200 lines, saying whether it
+  /// stopped at that cap. The dashboard reads a few pages for its item count
+  /// instead of every line, and shows a capped count as "at least".
+  Future<({List<StockRow> rows, bool truncated})> onHandCapped({
+    String? search,
+    int maxPages = 50,
+  }) async {
     if (session.allBranches) throw const AllBranchesUnavailable();
     const size = 200;
     final all = <StockRow>[];
@@ -260,9 +361,9 @@ class StockService {
       });
       final rows = asList(res, StockRow.fromJson);
       all.addAll(rows);
-      if (rows.length < size) break;
+      if (rows.length < size) return (rows: all, truncated: false);
     }
-    return all;
+    return (rows: all, truncated: true);
   }
 
   /// Signed delta — positive adds, negative removes.
@@ -302,6 +403,18 @@ class StockService {
       priceIncludesVat: asBool(map['priceIncludesVat']),
       generatedAt: asStr(map['generatedAt']),
     );
+  }
+
+  /// Reorder Report — `/reports/reorder` (STOCK.VIEW).
+  ///
+  /// Every stock line at or below its reorder level, in one call. Unlike stock
+  /// on hand it has an all-branches version: [branchUid] defaults to what the
+  /// user picked, null meaning every branch they may read.
+  Future<ReorderReport> reorder({String? branchUid}) async {
+    final res = await session.api.get('/reports/reorder', query: {
+      'branchUid': branchUid ?? session.reportBranchUid,
+    });
+    return ReorderReport.fromJson(asMap(res));
   }
 
   /// Stock valuation — `/stock/reports/stock-value`.
