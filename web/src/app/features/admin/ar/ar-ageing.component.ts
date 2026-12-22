@@ -2,7 +2,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, of, Subject, switchMap } from 'rxjs';
+import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
+import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
@@ -24,7 +26,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-ar-ageing',
-  imports: [FormsModule],
+  imports: [FormsModule, UidPickerComponent],
   templateUrl: './ar-ageing.component.html',
   styleUrl: './ar-ageing.component.scss',
 })
@@ -33,11 +35,15 @@ export class ArAgeingComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly customerService = inject(CustomerService);
+  private readonly filterOptions = inject(ReportFilterOptionsService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ────────────────────────────────────────────────────────
   readonly companies = signal<Company[]>([]);
   readonly selectedCompanyId = signal('');
+  /** S-44: optional branch narrowing — the open items raised at that branch. Empty = company-wide. */
+  readonly branchUid = signal('');
+  readonly branchOptions = signal<UidOption[]>([]);
   readonly companyState = signal<'loading' | 'idle' | 'error'>('loading');
 
   // ── Ageing data ────────────────────────────────────────────────────────────
@@ -93,6 +99,7 @@ export class ArAgeingComponent {
             this.companyState.set('idle');
             if (list.length > 0) {
               this.selectedCompanyId.set(list[0].id);
+              this.loadBranchOptions(list[0]);
               this.loadAgeing();
             }
           },
@@ -103,8 +110,22 @@ export class ArAgeingComponent {
     });
   }
 
+  /** Only the branches the caller may read (the server refuses any other branch filter). */
+  private loadBranchOptions(company: Company): void {
+    this.filterOptions.branchOptions(of(company)).subscribe((opts) => this.branchOptions.set(opts));
+  }
+
+  onBranchChange(uid: string): void {
+    this.branchUid.set(uid ?? '');
+    this.loadAgeing();
+  }
+
   onCompanyChange(id: string): void {
     this.selectedCompanyId.set(id);
+    this.branchUid.set('');
+    this.branchOptions.set([]);
+    const company = this.companies().find((c) => c.id === id);
+    if (company) this.loadBranchOptions(company);
     this.ageingRows.set([]);
     this.balance.set(null);
     this.selectedBalanceCustomer.set(null);
@@ -116,7 +137,7 @@ export class ArAgeingComponent {
     const companyId = this.selectedCompanyId();
     if (!companyId) return;
     this.state.set('loading');
-    this.arService.getAgeing(companyId).subscribe({
+    this.arService.getAgeing(companyId, this.branchUid() || null).subscribe({
       next: (rows) => { this.ageingRows.set(rows); this.state.set('idle'); },
       error: (err) =>
         this.state.set(err instanceof HttpErrorResponse && err.status === 403 ? 'forbidden' : 'error'),
@@ -129,7 +150,7 @@ export class ArAgeingComponent {
     if (!companyId || this.exporting()) return;
     this.exporting.set(true);
     this.exportError.set(null);
-    this.arService.exportAgeing(companyId, format).subscribe({
+    this.arService.exportAgeing(companyId, format, undefined, this.branchUid() || null).subscribe({
       next: (blob) => {
         downloadBlob(blob, `ar-ageing_${todayIso()}.${format.toLowerCase()}`);
         this.exporting.set(false);

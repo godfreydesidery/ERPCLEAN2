@@ -51,6 +51,25 @@ describe('ArService', () => {
     ]);
   });
 
+  it('getAgeing() sends branchUid only when a branch is chosen (S-44)', () => {
+    service.getAgeing('10', 'BR1').subscribe();
+    const req = httpMock.expectOne((r) => r.url.includes('/ar/ageing/by-customer'));
+    expect(req.request.params.get('branchUid')).toBe('BR1');
+    req.flush([]);
+
+    service.getAgeing('10', null).subscribe();
+    const all = httpMock.expectOne((r) => r.url.includes('/ar/ageing/by-customer'));
+    expect(all.request.params.has('branchUid')).toBe(false);
+    all.flush([]);
+  });
+
+  it('exportAgeing() carries the branch filter to the download (S-44)', () => {
+    service.exportAgeing('10', 'PDF', undefined, 'BR1').subscribe();
+    const req = httpMock.expectOne((r) => r.url.includes('/ar/ageing/by-customer/export'));
+    expect(req.request.params.get('branchUid')).toBe('BR1');
+    req.flush(new Blob());
+  });
+
   it('listOpenInvoices() GETs /ar/invoices/open for ONE customer (ARC-02)', () => {
     service.listOpenInvoices('10', 'CUST1').subscribe();
 

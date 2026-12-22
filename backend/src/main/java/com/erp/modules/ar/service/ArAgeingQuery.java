@@ -14,6 +14,7 @@ import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.parties.domain.entity.Customer;
 import com.erp.modules.parties.repository.CustomerRepository;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -28,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,6 +55,8 @@ public class ArAgeingQuery {
     private final CustomerRepository customers;
     private final ScopeGuard scopeGuard;
     private final ArDocumentNumberResolver documentNumbers;
+    private final BranchReadGuard branchGuard;
+    private final JdbcTemplate jdbc;
 
     public ArAgeingQuery(ArInvoiceRepository invoices,
                           ArReceiptRepository receipts,
@@ -60,8 +64,12 @@ public class ArAgeingQuery {
                           CompanyRepository companies,
                           CustomerRepository customers,
                           ScopeGuard scopeGuard,
-                          ArDocumentNumberResolver documentNumbers) {
+                          ArDocumentNumberResolver documentNumbers,
+                          BranchReadGuard branchGuard,
+                          JdbcTemplate jdbc) {
         this.documentNumbers = documentNumbers;
+        this.branchGuard = branchGuard;
+        this.jdbc        = jdbc;
         this.invoices    = invoices;
         this.receipts    = receipts;
         this.allocations = allocations;
@@ -76,14 +84,25 @@ public class ArAgeingQuery {
      * the company — used by the AR Ageing screen when no specific customer is selected (bug #5 fix).
      */
     public List<ArAgeingRowDto> ageing(Long companyId, Long customerId, LocalDate asAt) {
+        return ageing(companyId, customerId, asAt, null);
+    }
+
+    /**
+     * {@link #ageing(Long, Long, LocalDate)} narrowed to the open items raised at one branch (S-44).
+     *
+     * @param branchUid optional; null/blank keeps the company-wide ageing unchanged
+     */
+    public List<ArAgeingRowDto> ageing(Long companyId, Long customerId, LocalDate asAt,
+                                       String branchUid) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String currency = companies.findById(companyId)
                 .map(c -> c.getBaseCurrency())
                 .orElseThrow(() -> NotFoundException.of("Company", String.valueOf(companyId)));
 
-        List<ArInvoice> openItems = (customerId != null)
+        Long branchId = resolveBranch(companyId, branchUid);
+        List<ArInvoice> openItems = onBranch((customerId != null)
                 ? invoices.findOpenForStatement(companyId, customerId)
-                : invoices.findOpenForCompany(companyId);
+                : invoices.findOpenForCompany(companyId), branchId);
 
         // One five-bucket block PER CURRENCY: an open item is aged in its own currency and is never
         // added to an amount in another one. The base-currency block always comes first and is
@@ -147,12 +166,24 @@ public class ArAgeingQuery {
      * returns one row per customer that has open items, each carrying all five bucket amounts.
      */
     public List<ArCustomerAgeingRowDto> customerAgeing(Long companyId, LocalDate asAt) {
+        return customerAgeing(companyId, asAt, null);
+    }
+
+    /**
+     * {@link #customerAgeing(Long, LocalDate)} narrowed to the open items raised at one branch
+     * (S-44): what this branch's customers owe this branch.
+     *
+     * @param branchUid optional; null/blank keeps the company-wide ageing unchanged
+     */
+    public List<ArCustomerAgeingRowDto> customerAgeing(Long companyId, LocalDate asAt,
+                                                       String branchUid) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String currency = companies.findById(companyId)
                 .map(c -> c.getBaseCurrency())
                 .orElseThrow(() -> NotFoundException.of("Company", String.valueOf(companyId)));
 
-        List<ArInvoice> openItems = invoices.findOpenForCompany(companyId);
+        Long branchId = resolveBranch(companyId, branchUid);
+        List<ArInvoice> openItems = onBranch(invoices.findOpenForCompany(companyId), branchId);
 
         // One row per (customer, currency): a customer owing in two currencies gets two rows, each
         // in its own currency; the amounts are never added together under one label.
@@ -208,6 +239,32 @@ public class ArAgeingQuery {
     }
 
     // -------------------------------------------------------------------------
+
+    /**
+     * Resolves the optional branch filter inside the company, then applies the report branch rule
+     * ({@link BranchReadGuard}): a branch-limited caller may only filter to a branch they are
+     * assigned to. Null when no branch was asked for.
+     */
+    private Long resolveBranch(Long companyId, String branchUid) {
+        if (branchUid == null || branchUid.isBlank()) {
+            return null;
+        }
+        List<Long> ids = jdbc.queryForList(
+                "SELECT id FROM branches WHERE uid = ? AND company_id = ?",
+                Long.class, branchUid, companyId);
+        if (ids.isEmpty()) {
+            throw NotFoundException.of("Branch", branchUid);
+        }
+        branchGuard.readScope(RequestContext.get(), companyId, ids.get(0));
+        return ids.get(0);
+    }
+
+    private static List<ArInvoice> onBranch(List<ArInvoice> items, Long branchId) {
+        if (branchId == null) {
+            return items;
+        }
+        return items.stream().filter(inv -> branchId.equals(inv.getBranchId())).toList();
+    }
 
     /** Grouping key of the per-customer ageing: one row per customer per currency. */
     private record CustomerCurrency(Long customerId, String currency) {}

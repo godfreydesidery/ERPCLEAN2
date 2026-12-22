@@ -169,9 +169,11 @@ export class ArService {
   /**
    * Per-customer ageing (one row per customer with open items).
    * Backed by GET /api/v1/ar/ageing/by-customer — company-wide, not per-customer-filtered.
+   * `branchUid` (S-44) narrows it to the open items raised at that branch; omitted = company-wide.
    */
-  getAgeing(companyId: string): Observable<ArAgeingRowDto[]> {
-    const params = new HttpParams().set('companyId', companyId);
+  getAgeing(companyId: string, branchUid?: string | null): Observable<ArAgeingRowDto[]> {
+    let params = new HttpParams().set('companyId', companyId);
+    if (branchUid) params = params.set('branchUid', branchUid);
     return this.http.get<ArAgeingRowDto[]>(`${this.base}/ageing/by-customer`, { params });
   }
 
@@ -198,9 +200,15 @@ export class ArService {
   }
 
   /** Per-customer ageing document (buckets per customer + totals). */
-  exportAgeing(companyId: string, format: ExportFormat, asAt?: string): Observable<Blob> {
+  exportAgeing(
+    companyId: string,
+    format: ExportFormat,
+    asAt?: string,
+    branchUid?: string | null,
+  ): Observable<Blob> {
     let params = new HttpParams().set('companyId', companyId).set('format', format);
     if (asAt) params = params.set('asAt', asAt);
+    if (branchUid) params = params.set('branchUid', branchUid);
     return this.http.get(`${this.base}/ageing/by-customer/export`, { params, responseType: 'blob' });
   }
 
