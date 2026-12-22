@@ -34,6 +34,14 @@ class SalesPaymentTermsAndTenderDtoTest {
     }
 
     @Test
+    void createSalesInvoiceRequest_customerPoNumber_nullByDefaultAndCarriedWhenGiven() {
+        assertThat(new CreateSalesInvoiceRequest("co", "cust", "agent", "TZS", "n", "r", "T").customerPoNumber())
+                .isNull();
+        assertThat(new CreateSalesInvoiceRequest("co", "cust", "agent", "TZS", "n", "r", null, "LPO-7")
+                .customerPoNumber()).isEqualTo("LPO-7");
+    }
+
+    @Test
     void finaliseInvoiceRequest_noArgCtor_paymentTermsUidNull() {
         assertThat(new FinaliseInvoiceRequest().paymentTermsUid()).isNull();
     }

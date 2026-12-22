@@ -50,6 +50,10 @@
                   {{ inv.routeCode }}{{ inv.routeName ? ' — ' + inv.routeName : '' }}
                 </dd>
               }
+              @if (inv.customerPoNumber) {
+                <dt class="col-sm-3 text-muted fw-normal">Customer LPO / PO</dt>
+                <dd class="col-sm-9 mb-0">{{ inv.customerPoNumber }}</dd>
+              }
               @if (inv.notes) {
                 <dt class="col-sm-3 text-muted fw-normal">Notes</dt>
                 <dd class="col-sm-9 mb-0">{{ inv.notes }}</dd>

@@ -76,6 +76,7 @@ export class SalesInvoiceListComponent {
   readonly showCreateForm = signal(false);
   readonly newCurrency = signal('TZS');
   readonly newNotes = signal('');
+  readonly newCustomerPo = signal('');
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
 
@@ -322,6 +323,7 @@ export class SalesInvoiceListComponent {
   private resetCreateForm(): void {
     this.newCurrency.set('TZS');
     this.newNotes.set('');
+    this.newCustomerPo.set('');
     this.selectedCustomer.set(null);
     this.customerSearchQ.set('');
     this.customerResults.set([]);
@@ -358,6 +360,7 @@ export class SalesInvoiceListComponent {
       customerUid: selectedCustomer.uid,
       currency,
       notes: this.newNotes().trim() || undefined,
+      customerPoNumber: this.newCustomerPo().trim() || undefined,
       agentUid: this.selectedAgent()?.uid || undefined,
       routeUid: this.selectedRouteUid() || undefined,
     };

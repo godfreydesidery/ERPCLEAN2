@@ -265,6 +265,26 @@ describe('SalesInvoiceListComponent — create form', () => {
     expect(req.agentUid).toBe('AGT1');
   });
 
+  it('create() sends the customer LPO number trimmed, and omits it when blank (S-09)', async () => {
+    const comp = TestBed.createComponent(SalesInvoiceListComponent).componentInstance;
+    const svc = TestBed.inject(SalesService) as any;
+    await vi.runAllTimersAsync();
+
+    comp.selectedCustomer.set({ uid: 'CUST1', label: 'Customer A' });
+    comp.newCurrency.set('TZS');
+    comp.newCustomerPo.set('  LPO-77 ');
+    comp.create();
+    expect(svc.create.mock.calls[0][0].customerPoNumber).toBe('LPO-77');
+
+    // The first create resets the form, so pick the customer / currency again.
+    svc.create.mockClear();
+    comp.selectedCustomer.set({ uid: 'CUST1', label: 'Customer A' });
+    comp.newCurrency.set('TZS');
+    comp.newCustomerPo.set('   ');
+    comp.create();
+    expect(svc.create.mock.calls[0][0].customerPoNumber).toBeUndefined();
+  });
+
   it('create() without agent sends no agentUid', async () => {
     const comp = TestBed.createComponent(SalesInvoiceListComponent).componentInstance;
     const svc = TestBed.inject(SalesService) as any;
