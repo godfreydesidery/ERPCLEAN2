@@ -68,6 +68,8 @@ export interface RestaurantPendingBillRowDto {
   billedAt: string | null;
   items: number;
   billedAmount: number | null;
+  /** Minutes since the order was opened, as of the report (RST-G21). */
+  ageMinutes: number;
 }
 
 export interface RestaurantPendingBillsReportDto {

@@ -601,6 +601,7 @@ export class ShellComponent {
         { label: 'Restaurant Dashboard', route: '/admin/restaurant/dashboard', icon: 'bi-speedometer2', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['flash report', 'daily summary', 'restaurant sales', 'busy hours'] },
         { label: 'Session Reports', route: '/admin/restaurant/sessions', icon: 'bi-journal-text', available: true, permission: 'POS.SESSION.VIEW', keywords: ['session report', 'shift report', 'till session', 'z report', 'items sold', 'waiter', 'open bills'] },
         { label: 'Restaurant Reports', route: '/admin/restaurant/reports', icon: 'bi-person-badge', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['waiter', 'waiter sales', 'bills', 'pending bills', 'sales by hour', 'payments', 'cancelled orders', 'voided items'] },
+        { label: 'Kitchen Speed', route: '/admin/restaurant/kitchen-speed', icon: 'bi-stopwatch', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['kitchen speed', 'ticket time', 'prep time', 'slow kitchen', 'bar speed', 'ready time', 'muda wa jikoni'] },
       ],
     },
   ];

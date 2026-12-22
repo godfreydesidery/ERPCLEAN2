@@ -1285,6 +1285,16 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./restaurant/restaurant-kitchen.component').then((m) => m.RestaurantKitchenComponent),
   },
+  // RST-G27 Kitchen speed — SALES.INVOICE.VIEW, the same code as GET
+  // /reports/restaurant/kitchen-speed and the nav entry.
+  {
+    path: 'restaurant/kitchen-speed',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/kitchen-speed-report.component').then(
+        (m) => m.KitchenSpeedReportComponent,
+      ),
+  },
   // Reports per waiter (J COB 2026-10-30) — the Sales Report's code, equal to the endpoints.
   {
     path: 'restaurant/reports',
