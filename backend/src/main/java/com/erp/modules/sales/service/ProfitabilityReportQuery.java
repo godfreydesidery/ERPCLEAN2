@@ -59,6 +59,11 @@ import org.springframework.transaction.annotation.Transactional;
  * profit are both null here, and the totals count them, exactly as the ratified honest-margin rule
  * on the Sales Report requires. A profit report that quietly overstates profit is worse than none.
  *
+ * <p><b>Recipe dishes and kits carry their ingredients' cost (G-08).</b> A line sold with a recipe
+ * is exploded at sale, so its SALE_ISSUE movements are on the ingredients. Those invoices (and every
+ * POS return) go through {@link RecipeCostAttributor}, which gives the ingredients' cost to the line
+ * that consumed them — exactly, or as unknown; never a dish at cost 0 and 100% margin.
+ *
  * <p>Cross-module reads (products, branches, companies) are scalar native-SQL joins — no entity or
  * service crosses the module boundary.
  */
@@ -223,7 +228,7 @@ public class ProfitabilityReportQuery {
                 """;
         params.add(companyId);
 
-        List<Object[]> raw = jdbc.query(sql,
+        List<Object[]> raw = new ArrayList<>(jdbc.query(sql,
                 (rs, rowNum) -> new Object[]{
                         rs.getLong("product_id"),
                         rs.getString("product_code"),
@@ -239,9 +244,25 @@ public class ProfitabilityReportQuery {
                         rs.getBigDecimal("zero_rated_portion"),
                         rs.getString("base_unit")
                 },
-                params.toArray());
+                params.toArray()));
 
         Map<Long, Cogs> cogsByProduct = queryCogsByProduct(companyId, from, to, filterSql, filterParams);
+
+        // G-08: cost attributed to a product that sold nothing in the window (an ingredient whose
+        // invoice had no recipe line left to carry it) still gets a row, so it is never silently
+        // dropped from the totals.
+        java.util.Set<Long> shown = new java.util.HashSet<>();
+        for (Object[] r : raw) {
+            shown.add((Long) r[0]);
+        }
+        List<Long> leftover = cogsByProduct.entrySet().stream()
+                .filter(e -> !shown.contains(e.getKey()))
+                .filter(e -> e.getValue().unvaluedMovements() > 0
+                        || zeroIfNull(e.getValue().value()).signum() != 0)
+                .map(Map.Entry::getKey)
+                .sorted()
+                .toList();
+        raw.addAll(costOnlyRows(companyId, leftover));
 
         List<ProfitabilityRowDto> rows = new ArrayList<>(raw.size());
         Map<String, DeptAcc> dept = new java.util.LinkedHashMap<>();
@@ -346,6 +367,29 @@ public class ProfitabilityReportQuery {
      */
     private record Cogs(BigDecimal value, long unvaluedMovements) {}
 
+    /**
+     * Does this line product explode into components at issue (ADR-0058, mirrors
+     * {@code RecipeExplosionResolver.shouldExplodeAtIssue})? A point-of-sale recipe, or a
+     * non-stockable phantom with an ACTIVE manufacturing BOM.
+     */
+    private static String explodes(String productIdCol) {
+        return "(EXISTS (SELECT 1 FROM product_components xpc WHERE xpc.composed_product_id = "
+                + productIdCol + ") OR EXISTS (SELECT 1 FROM products xp JOIN boms xb"
+                + " ON xb.parent_product_id = xp.id AND xb.status = 'ACTIVE'"
+                + " WHERE xp.id = " + productIdCol + " AND xp.stockable = false))";
+    }
+
+    /**
+     * An invoice whose movements cannot simply be grouped by their own product (G-08): it sold a
+     * recipe line, or something moved on it that is not one of its line products. Alias {@code i}.
+     */
+    private static final String RECIPE_INVOICE = "(EXISTS (SELECT 1 FROM sales_invoice_lines cl"
+            + " WHERE cl.invoice_id = i.id AND " + explodes("cl.product_id") + ")"
+            + " OR EXISTS (SELECT 1 FROM stock_movements cm WHERE cm.source_document_uid = i.uid"
+            + " AND cm.company_id = i.company_id AND cm.movement_type = 'SALE_ISSUE'"
+            + " AND NOT EXISTS (SELECT 1 FROM sales_invoice_lines cl2 WHERE cl2.invoice_id = i.id"
+            + " AND cl2.product_id = cm.product_id)))";
+
     private Map<Long, Cogs> queryCogsByProduct(Long companyId, OffsetDateTime from, OffsetDateTime to,
                                                 String filterSql, List<Object> filterParams) {
         List<Object> params = new ArrayList<>();
@@ -354,6 +398,8 @@ public class ProfitabilityReportQuery {
         params.add(to);
         params.addAll(filterParams);
 
+        // Invoices that sold only products issued as themselves: the movement's product IS the sold
+        // product, so cost groups straight onto it in SQL (the bulk of the volume).
         String sql = """
                 SELECT sm.product_id AS product_id,
                        COALESCE(SUM(ABS(sm.value_amount)), 0) AS cogs,
@@ -365,7 +411,7 @@ public class ProfitabilityReportQuery {
                   AND i.status = 'FINALISED'
                   AND i.finalised_at >= ?
                   AND i.finalised_at <  ?
-                """ + filterSql + """
+                """ + filterSql + " AND NOT " + RECIPE_INVOICE + """
 
                 GROUP BY sm.product_id
                 """;
@@ -380,31 +426,144 @@ public class ProfitabilityReportQuery {
                 },
                 params.toArray());
 
+        // G-08: invoices that sold a recipe dish or kit. Their SALE_ISSUE movements are on the
+        // ingredients, so the cost is attributed back to the sold line (RecipeCostAttributor) —
+        // exactly, or as unknown, never as a zero cost on the dish.
+        List<RecipeCostAttributor.DocLine> lines = jdbc.query(
+                "SELECT i.id AS doc_id, l.product_id AS product_id, SUM(l.qty_in_base) AS qty, "
+                        + explodes("l.product_id") + " AS composed "
+                        + "FROM sales_invoice_lines l JOIN sales_invoices i ON i.id = l.invoice_id "
+                        + "WHERE i.company_id = ? AND i.status = 'FINALISED' "
+                        + "AND i.finalised_at >= ? AND i.finalised_at < ? " + filterSql
+                        + " AND " + RECIPE_INVOICE + " GROUP BY i.id, l.product_id",
+                (rs, n) -> new RecipeCostAttributor.DocLine(rs.getLong("doc_id"),
+                        rs.getLong("product_id"), rs.getBigDecimal("qty"), rs.getBoolean("composed")),
+                params.toArray());
+        List<RecipeCostAttributor.DocMove> moves = jdbc.query(
+                "SELECT i.id AS doc_id, sm.product_id AS product_id, SUM(ABS(sm.quantity)) AS qty, "
+                        + "COALESCE(SUM(ABS(sm.value_amount)), 0) AS cogs, "
+                        + "COUNT(*) FILTER (WHERE sm.value_amount IS NULL) AS unvalued "
+                        + "FROM stock_movements sm JOIN sales_invoices i ON i.uid = sm.source_document_uid "
+                        + "WHERE sm.company_id = ? AND sm.movement_type = 'SALE_ISSUE' "
+                        + "AND i.status = 'FINALISED' AND i.finalised_at >= ? AND i.finalised_at < ? "
+                        + filterSql + " AND " + RECIPE_INVOICE + " GROUP BY i.id, sm.product_id",
+                docMoveMapper(),
+                params.toArray());
+        mergeInto(result, attributed(lines, moves), BigDecimal.ONE);
+
         // ADR-0072: cost put back by POS item returns - the SALE_REVERSAL movements
         // PosSaleReturnStockHandler posts at the ORIGINAL issue cost, source document = the return -
         // comes off the product's cost in the window of the return, matching its revenue above.
         // (Taken from the movements rather than pro-rated from the sold line's issue so a kit's
         // exploded components and a changed average cost are exact, and the figure equals what the
         // GL's Dr Inventory / Cr COGS carried.) A reversal with no value means the issue had no
-        // cost either, so the product's cost is unknown, like a sale.
-        String reversalSql = "SELECT sm.product_id AS product_id, "
-                + "COALESCE(SUM(ABS(sm.value_amount)), 0) AS cogs, "
-                + "COUNT(*) FILTER (WHERE sm.value_amount IS NULL) AS unvalued "
-                + PosReturnSql.COST_REVERSAL_FROM
-                + " WHERE sm.company_id = ? AND " + PosReturnSql.COST_REVERSAL_WHERE
-                + " AND rt.created_at >= ? AND rt.created_at < ? "
-                + filterSql + " GROUP BY sm.product_id";
-        jdbc.query(reversalSql,
+        // cost either, so the product's cost is unknown, like a sale. The return explodes a recipe
+        // line into its ingredients exactly as the sale did, so the put-back cost is attributed to
+        // the returned line by the same rule (G-08) — a dish's return reverses the dish's cost.
+        List<RecipeCostAttributor.DocLine> returnedLines = jdbc.query(
+                "SELECT rt.id AS doc_id, l.product_id AS product_id, "
+                        + "SUM(rl.qty_returned_base) AS qty, "
+                        + explodes("l.product_id") + " AS composed "
+                        + PosReturnSql.RETURNED_FROM
+                        + " WHERE rt.company_id = ? AND rt.created_at >= ? AND rt.created_at < ? "
+                        + filterSql + " GROUP BY rt.id, l.product_id",
+                (rs, n) -> new RecipeCostAttributor.DocLine(rs.getLong("doc_id"),
+                        rs.getLong("product_id"), rs.getBigDecimal("qty"), rs.getBoolean("composed")),
+                params.toArray());
+        List<RecipeCostAttributor.DocMove> reversals = jdbc.query(
+                "SELECT rt.id AS doc_id, sm.product_id AS product_id, SUM(ABS(sm.quantity)) AS qty, "
+                        + "COALESCE(SUM(ABS(sm.value_amount)), 0) AS cogs, "
+                        + "COUNT(*) FILTER (WHERE sm.value_amount IS NULL) AS unvalued "
+                        + PosReturnSql.COST_REVERSAL_FROM
+                        + " WHERE sm.company_id = ? AND " + PosReturnSql.COST_REVERSAL_WHERE
+                        + " AND rt.created_at >= ? AND rt.created_at < ? "
+                        + filterSql + " GROUP BY rt.id, sm.product_id",
+                docMoveMapper(),
+                params.toArray());
+        mergeInto(result, attributed(returnedLines, reversals), BigDecimal.ONE.negate());
+        return result;
+    }
+
+    private static org.springframework.jdbc.core.RowMapper<RecipeCostAttributor.DocMove>
+            docMoveMapper() {
+        return (rs, n) -> new RecipeCostAttributor.DocMove(rs.getLong("doc_id"),
+                rs.getLong("product_id"), rs.getBigDecimal("qty"), rs.getBigDecimal("cogs"),
+                rs.getLong("unvalued"));
+    }
+
+    /** Runs the attribution, loading the recipes of the recipe lines involved. */
+    private Map<Long, RecipeCostAttributor.Cost> attributed(List<RecipeCostAttributor.DocLine> lines,
+                                                           List<RecipeCostAttributor.DocMove> moves) {
+        if (lines.isEmpty() && moves.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> dishes = lines.stream().filter(RecipeCostAttributor.DocLine::composed)
+                .map(RecipeCostAttributor.DocLine::productId).distinct().toList();
+        return RecipeCostAttributor.attribute(lines, moves, loadRecipes(dishes));
+    }
+
+    /**
+     * The recipe each dish explodes into, per one unit sold: its ACTIVE BOM when it has one (the
+     * resolver prefers it), scaled by output, yield and scrap exactly as single-level explosion does;
+     * otherwise its point-of-sale {@code product_components}.
+     */
+    private Map<Long, Map<Long, BigDecimal>> loadRecipes(List<Long> dishes) {
+        Map<Long, Map<Long, BigDecimal>> recipes = new HashMap<>();
+        if (dishes.isEmpty()) {
+            return recipes;
+        }
+        String in = String.join(",", java.util.Collections.nCopies(dishes.size(), "?"));
+        List<Object> params = new ArrayList<>(dishes);
+        params.addAll(dishes);
+        jdbc.query("SELECT pc.composed_product_id AS dish, pc.component_product_id AS comp, "
+                        + "pc.quantity AS per_unit FROM product_components pc "
+                        + "WHERE pc.composed_product_id IN (" + in + ") AND NOT EXISTS ("
+                        + "SELECT 1 FROM boms b WHERE b.parent_product_id = pc.composed_product_id "
+                        + "AND b.status = 'ACTIVE') "
+                        + "UNION ALL SELECT b.parent_product_id, bc.component_product_id, "
+                        + "bc.qty_per / b.output_qty * 100 / b.yield_percent * 100 "
+                        + "/ (100 - bc.scrap_percent) "
+                        + "FROM boms b JOIN bom_components bc ON bc.bom_id = b.id "
+                        + "WHERE b.status = 'ACTIVE' AND b.parent_product_id IN (" + in + ")",
                 rs -> {
-                    Long productId = rs.getLong("product_id");
-                    Cogs sold = result.get(productId);
-                    BigDecimal soldValue = sold == null ? BigDecimal.ZERO : zeroIfNull(sold.value());
-                    long soldUnvalued = sold == null ? 0L : sold.unvaluedMovements();
-                    result.put(productId, new Cogs(soldValue.subtract(rs.getBigDecimal("cogs")),
-                            soldUnvalued + rs.getLong("unvalued")));
+                    recipes.computeIfAbsent(rs.getLong("dish"), k -> new HashMap<>())
+                            .put(rs.getLong("comp"), rs.getBigDecimal("per_unit"));
                 },
                 params.toArray());
-        return result;
+        return recipes;
+    }
+
+    private static void mergeInto(Map<Long, Cogs> result,
+                                  Map<Long, RecipeCostAttributor.Cost> add, BigDecimal sign) {
+        add.forEach((productId, c) -> {
+            Cogs prior = result.get(productId);
+            BigDecimal priorValue = prior == null ? BigDecimal.ZERO : zeroIfNull(prior.value());
+            long priorUnvalued = prior == null ? 0L : prior.unvaluedMovements();
+            result.put(productId, new Cogs(priorValue.add(c.value().multiply(sign)),
+                    priorUnvalued + c.unvalued()));
+        });
+    }
+
+    /** Rows for products that carry cost but sold nothing in the window (see the caller). */
+    private List<Object[]> costOnlyRows(Long companyId, List<Long> productIds) {
+        if (productIds.isEmpty()) {
+            return List.of();
+        }
+        String in = String.join(",", java.util.Collections.nCopies(productIds.size(), "?"));
+        List<Object> params = new ArrayList<>(productIds);
+        params.add(companyId);
+        return jdbc.query("SELECT p.id, p.code, p.name, "
+                        + "COALESCE(NULLIF(TRIM(p.category), ''), '(no department)') AS department, "
+                        + "COALESCE(NULLIF(TRIM(u.symbol), ''), u.code) AS base_unit "
+                        + "FROM products p LEFT JOIN units_of_measure u ON u.id = p.base_unit_id "
+                        + "WHERE p.id IN (" + in + ") AND p.company_id = ? ORDER BY p.code",
+                (rs, n) -> new Object[]{
+                        rs.getLong("id"), rs.getString("code"), rs.getString("name"),
+                        BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                        rs.getString("department"),
+                        BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                        rs.getString("base_unit")},
+                params.toArray());
     }
 
     /**
