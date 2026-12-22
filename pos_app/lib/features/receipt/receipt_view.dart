@@ -95,6 +95,13 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
   /// the original receipt. Printing a second copy does not open it again.
   bool _drawerOpened = false;
 
+  /// The receipt has printed once. Every later print — and every print of a
+  /// receipt reopened from Today's sales or Recent receipts — is a COPY
+  /// (POS-G19), so a duplicate cannot back a second return or expense claim.
+  bool _printedOnce = false;
+
+  bool get _copy => widget.reprint || _printedOnce;
+
   /// Who approved the reversal, for the on-screen stamp. Display only — the
   /// authoritative record is the server's audit row.
   String? _reversedBy;
@@ -405,6 +412,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
       cashierName: _cashierName(app),
       width: kCols80mm,
       gift: _gift,
+      copy: _copy,
       reversed: _reversed || r.invoice.status.isVoid,
       reversedBy: _reversedBy,
       companyDetailLines:
@@ -456,6 +464,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
       width: cfg.receiptWidthCols,
       mode: cfg.printMode,
       gift: _gift,
+      copy: _copy,
       reversed: reversed,
       reversedBy: _reversedBy,
       kickDrawer: kick,
@@ -466,6 +475,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
     try {
       await const ReceiptPrinter().printRaw(printer, bytes);
       if (kick) _drawerOpened = true;
+      _printedOnce = true;
       if (mounted) showToast(context, 'Printed.', ok: true);
     } on ReceiptPrinterException catch (e) {
       if (mounted) showToast(context, e.message);
