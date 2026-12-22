@@ -57,7 +57,16 @@ public class ArAgeingQuery {
     private final ArDocumentNumberResolver documentNumbers;
     private final BranchReadGuard branchGuard;
     private final JdbcTemplate jdbc;
+    /**
+     * S-44: the branch the ageing is narrowed to; null on the Spring bean (company-wide). A
+     * branch-filtered call runs on a copy carrying it ({@link #onBranchId}), so the frozen
+     * company/customer lookups stay in the original methods (TenantScopingRulesTest pins them by
+     * signature).
+     */
+    private final Long branchFilter;
 
+    /** The bean constructor (the private copy constructor below is for branch filtering). */
+    @org.springframework.beans.factory.annotation.Autowired
     public ArAgeingQuery(ArInvoiceRepository invoices,
                           ArReceiptRepository receipts,
                           ArReceiptAllocationRepository allocations,
@@ -76,6 +85,25 @@ public class ArAgeingQuery {
         this.companies   = companies;
         this.customers   = customers;
         this.scopeGuard  = scopeGuard;
+        this.branchFilter = null;
+    }
+
+    private ArAgeingQuery(ArAgeingQuery base, Long branchFilter) {
+        this.documentNumbers = base.documentNumbers;
+        this.branchGuard     = base.branchGuard;
+        this.jdbc            = base.jdbc;
+        this.invoices        = base.invoices;
+        this.receipts        = base.receipts;
+        this.allocations     = base.allocations;
+        this.companies       = base.companies;
+        this.customers       = base.customers;
+        this.scopeGuard      = base.scopeGuard;
+        this.branchFilter    = branchFilter;
+    }
+
+    /** This query narrowed to {@code branchId}; itself when there is no branch filter. */
+    private ArAgeingQuery onBranchId(Long branchId) {
+        return branchId == null ? this : new ArAgeingQuery(this, branchId);
     }
 
     /**
@@ -84,25 +112,14 @@ public class ArAgeingQuery {
      * the company — used by the AR Ageing screen when no specific customer is selected (bug #5 fix).
      */
     public List<ArAgeingRowDto> ageing(Long companyId, Long customerId, LocalDate asAt) {
-        return ageing(companyId, customerId, asAt, null);
-    }
-
-    /**
-     * {@link #ageing(Long, Long, LocalDate)} narrowed to the open items raised at one branch (S-44).
-     *
-     * @param branchUid optional; null/blank keeps the company-wide ageing unchanged
-     */
-    public List<ArAgeingRowDto> ageing(Long companyId, Long customerId, LocalDate asAt,
-                                       String branchUid) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String currency = companies.findById(companyId)
                 .map(c -> c.getBaseCurrency())
                 .orElseThrow(() -> NotFoundException.of("Company", String.valueOf(companyId)));
 
-        Long branchId = resolveBranch(companyId, branchUid);
         List<ArInvoice> openItems = onBranch((customerId != null)
                 ? invoices.findOpenForStatement(companyId, customerId)
-                : invoices.findOpenForCompany(companyId), branchId);
+                : invoices.findOpenForCompany(companyId), branchFilter);
 
         // One five-bucket block PER CURRENCY: an open item is aged in its own currency and is never
         // added to an amount in another one. The base-currency block always comes first and is
@@ -123,6 +140,16 @@ public class ArAgeingQuery {
             }
         }
         return rows;
+    }
+    /**
+     * {@link #ageing(Long, Long, LocalDate)} narrowed to the open items raised at one branch (S-44).
+     *
+     * @param branchUid optional; null/blank keeps the company-wide ageing unchanged
+     */
+    public List<ArAgeingRowDto> ageing(Long companyId, Long customerId, LocalDate asAt,
+                                       String branchUid) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        return onBranchId(resolveBranch(companyId, branchUid)).ageing(companyId, customerId, asAt);
     }
 
     /** Full customer statement as at a given date. */
@@ -166,24 +193,12 @@ public class ArAgeingQuery {
      * returns one row per customer that has open items, each carrying all five bucket amounts.
      */
     public List<ArCustomerAgeingRowDto> customerAgeing(Long companyId, LocalDate asAt) {
-        return customerAgeing(companyId, asAt, null);
-    }
-
-    /**
-     * {@link #customerAgeing(Long, LocalDate)} narrowed to the open items raised at one branch
-     * (S-44): what this branch's customers owe this branch.
-     *
-     * @param branchUid optional; null/blank keeps the company-wide ageing unchanged
-     */
-    public List<ArCustomerAgeingRowDto> customerAgeing(Long companyId, LocalDate asAt,
-                                                       String branchUid) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String currency = companies.findById(companyId)
                 .map(c -> c.getBaseCurrency())
                 .orElseThrow(() -> NotFoundException.of("Company", String.valueOf(companyId)));
 
-        Long branchId = resolveBranch(companyId, branchUid);
-        List<ArInvoice> openItems = onBranch(invoices.findOpenForCompany(companyId), branchId);
+        List<ArInvoice> openItems = onBranch(invoices.findOpenForCompany(companyId), branchFilter);
 
         // One row per (customer, currency): a customer owing in two currencies gets two rows, each
         // in its own currency; the amounts are never added together under one label.
@@ -224,6 +239,18 @@ public class ArAgeingQuery {
                 .thenComparing(ArCustomerAgeingRowDto::currency, baseFirst(currency)));
 
         return rows;
+    }
+
+    /**
+     * {@link #customerAgeing(Long, LocalDate)} narrowed to the open items raised at one branch
+     * (S-44): what this branch's customers owe this branch.
+     *
+     * @param branchUid optional; null/blank keeps the company-wide ageing unchanged
+     */
+    public List<ArCustomerAgeingRowDto> customerAgeing(Long companyId, LocalDate asAt,
+                                                       String branchUid) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        return onBranchId(resolveBranch(companyId, branchUid)).customerAgeing(companyId, asAt);
     }
 
     /**
