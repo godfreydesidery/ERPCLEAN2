@@ -67,6 +67,44 @@ export class StockMovementReportComponent implements OnInit {
   readonly mode = signal<StockMovementReportMode>('SUMMARY');
   readonly branchUid = signal('');
   readonly productUid = signal('');
+  // B-26 row filters (DETAIL only): movement type, adjustment reason, who posted it.
+  readonly movementType = signal('');
+  readonly reason = signal('');
+  readonly userUid = signal('');
+  /** "Posted by" options, from the report itself — no user-administration permission needed. */
+  readonly userOptions = signal<UidOption[]>([]);
+
+  /** The movement types an operator filters by; values are the server's MovementType names. */
+  readonly movementTypes: readonly { value: string; label: string }[] = [
+    { value: 'ADJUSTMENT', label: 'Adjustment' },
+    { value: 'GOODS_RECEIPT', label: 'Goods receipt' },
+    { value: 'GOODS_RECEIPT_REVERSAL', label: 'Goods receipt reversal' },
+    { value: 'PURCHASE_RETURN', label: 'Purchase return' },
+    { value: 'SALE_ISSUE', label: 'Sale' },
+    { value: 'SALE_REVERSAL', label: 'Sale reversal / return' },
+    { value: 'TRANSFER_OUT', label: 'Transfer out' },
+    { value: 'TRANSFER_IN', label: 'Transfer in' },
+    { value: 'OPENING_BALANCE', label: 'Opening balance' },
+    { value: 'ISSUE_TO_PROJECT', label: 'Issue to project' },
+    { value: 'PRODUCTION_ISSUE', label: 'Production issue' },
+    { value: 'PRODUCTION_RECEIPT', label: 'Production receipt' },
+  ];
+
+  /** Adjustment reasons; values are the server's AdjustmentReason names. */
+  readonly reasons: readonly { value: string; label: string }[] = [
+    { value: 'COUNT_CORRECTION', label: 'Count correction' },
+    { value: 'DAMAGE', label: 'Damage' },
+    { value: 'SHRINKAGE', label: 'Shrinkage' },
+    { value: 'EXPIRY', label: 'Expiry' },
+    { value: 'RECEIPT_CORRECTION', label: 'Receipt correction' },
+    { value: 'OPENING_STOCK', label: 'Opening stock' },
+    { value: 'OTHER', label: 'Other' },
+  ];
+
+  /** True when any B-26 row filter narrows the DETAIL rows (the balances still count everything). */
+  readonly rowFiltered = computed(
+    () => this.mode() === 'DETAIL' && !!(this.movementType() || this.reason() || this.userUid()),
+  );
   /** Company whose catalogue backs the product picker — kept so searchProducts can scope its query. */
   private readonly companyId = signal('');
 
@@ -185,6 +223,7 @@ export class StockMovementReportComponent implements OnInit {
     this.reportService.report(filter, page, StockMovementReportComponent.PAGE_SIZE).subscribe({
       next: (dto) => {
         this.report.set(dto);
+        this.mergeUserOptions(dto.users ?? []);
         this.state.set('idle');
       },
       error: (err: unknown) => {
@@ -239,7 +278,22 @@ export class StockMovementReportComponent implements OnInit {
       mode: this.mode(),
       branchUid: this.branchUid() || null,
       productUid: this.productUid() || null,
+      movementType: this.movementType() || null,
+      reason: this.reason() || null,
+      userUid: this.userUid() || null,
     };
+  }
+
+  /**
+   * Keeps every user seen so far as an option: a run filtered to one user returns only that user,
+   * and the picker must not shrink to them alone.
+   */
+  private mergeUserOptions(users: readonly { uid: string; name: string }[]): void {
+    const known = new Map(this.userOptions().map((o) => [o.uid, o]));
+    for (const u of users) {
+      if (!known.has(u.uid)) known.set(u.uid, { uid: u.uid, label: u.name });
+    }
+    this.userOptions.set([...known.values()].sort((a, b) => a.label.localeCompare(b.label)));
   }
 
   // ── Display helpers ────────────────────────────────────────────────────────

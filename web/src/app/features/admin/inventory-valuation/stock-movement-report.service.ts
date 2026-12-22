@@ -43,6 +43,12 @@ export class StockMovementReportService {
       .set('mode', filter.mode);
     if (filter.branchUid) params = params.set('branchUid', filter.branchUid);
     if (filter.productUid) params = params.set('productUid', filter.productUid);
+    // B-26 row filters only mean something in DETAIL mode; the server ignores them in SUMMARY.
+    if (filter.mode === 'DETAIL') {
+      if (filter.movementType) params = params.set('movementType', filter.movementType);
+      if (filter.reason) params = params.set('reason', filter.reason);
+      if (filter.userUid) params = params.set('userUid', filter.userUid);
+    }
     return params;
   }
 }

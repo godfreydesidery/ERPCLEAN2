@@ -83,6 +83,52 @@
           </div>
         </div>
 
+        @if (mode() === 'DETAIL') {
+          <!-- B-26: narrow the listed movements (an adjustment register); balances count everything. -->
+          <div class="row g-3 align-items-end mt-1">
+            <div class="col-sm-6 col-lg-2">
+              <label class="form-label" for="smr-type">
+                Movement type <span class="text-muted small">(optional)</span>
+              </label>
+              <select id="smr-type" name="smr-type" class="form-select"
+                      [ngModel]="movementType()" (ngModelChange)="movementType.set($event)">
+                <option value="">All types</option>
+                @for (t of movementTypes; track t.value) {
+                  <option [value]="t.value">{{ t.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+              <label class="form-label" for="smr-reason">
+                Adjustment reason <span class="text-muted small">(optional)</span>
+              </label>
+              <select id="smr-reason" name="smr-reason" class="form-select"
+                      [ngModel]="reason()" (ngModelChange)="reason.set($event)">
+                <option value="">All reasons</option>
+                @for (r of reasons; track r.value) {
+                  <option [value]="r.value">{{ r.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="col-sm-6 col-lg-2">
+              <label class="form-label" for="smr-user">
+                Posted by <span class="text-muted small">(optional)</span>
+              </label>
+              <app-uid-picker id="smr-user" name="smr-user"
+                              [(ngModel)]="userUid"
+                              [options]="userOptions()"
+                              placeholder="Anyone" />
+            </div>
+            <div class="col-lg-6">
+              <p class="form-text small mb-0">
+                These narrow the movements listed. The balance column still counts every movement,
+                so each row shows the true stock on hand. "Posted by" lists people who posted in
+                the period once the report has run; system postings (sales, receipts) have no user.
+              </p>
+            </div>
+          </div>
+        }
+
         @if (filterError(); as msg) {
           <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
         }
@@ -247,12 +293,13 @@
                     <th scope="col" class="num">Balance</th>
                     <th scope="col">Reason</th>
                     <th scope="col">Source</th>
+                    <th scope="col">User</th>
                   </tr>
                 </thead>
                 <tbody>
                   @if (r.detailRows.length === 0) {
                     <tr>
-                      <td colspan="10" class="text-center text-muted py-4">
+                      <td colspan="11" class="text-center text-muted py-4">
                         No stock moved in this period.
                       </td>
                     </tr>
@@ -277,14 +324,17 @@
                       <td class="small text-muted">
                         {{ sourceLabel(row.sourceDocumentType, row.sourceDocumentUid) }}
                       </td>
+                      <td class="small">{{ row.userName ?? '—' }}</td>
                     </tr>
                   }
                 </tbody>
                 <tfoot>
                   <tr class="fw-semibold">
-                    <td colspan="7" class="text-end">Closing balance (all pages)</td>
+                    <td colspan="7" class="text-end">
+                      Closing balance (all pages{{ rowFiltered() ? ', every movement' : '' }})
+                    </td>
                     <td class="num mono">{{ fmtQty(r.totals.closingQty) }}</td>
-                    <td colspan="2"></td>
+                    <td colspan="3"></td>
                   </tr>
                 </tfoot>
               </table>
