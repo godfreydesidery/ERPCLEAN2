@@ -1570,6 +1570,13 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./ar/ar-receipt-detail.component').then((m) => m.ArReceiptDetailComponent),
   },
+  // ── AP debit notes list + apply (B-18) ────────────────────────────────────
+  {
+    path: 'ap/debit-notes',
+    canActivate: [requirePermission('AP.VIEW')],
+    loadComponent: () =>
+      import('./ap/debit-notes-list.component').then((m) => m.DebitNotesListComponent),
+  },
   // ── AR credit notes + write-offs lists (S-43) ─────────────────────────────
   {
     path: 'ar/credit-notes',
