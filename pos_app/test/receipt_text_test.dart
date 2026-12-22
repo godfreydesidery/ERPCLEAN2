@@ -84,6 +84,43 @@ String _text({
     );
 
 void main() {
+  group('reprint is marked COPY (POS-G19)', () {
+    String receipt({bool copy = false}) => buildReceiptText(
+          receipt: _receipt(),
+          companyName: 'Tembo Group',
+          branchName: 'Dar HQ',
+          cashierName: 'Amina Mwanga',
+          width: kCols80mm,
+          gift: false,
+          copy: copy,
+        );
+
+    test('the first print carries no COPY mark', () {
+      expect(receipt(), isNot(contains('COPY')));
+    });
+
+    test('a reprint says COPY under the header, before the receipt number', () {
+      final lines = receipt(copy: true).split('\n');
+      final copy = lines.indexWhere((l) => l.trim() == '*** COPY ***');
+      expect(copy, greaterThan(0));
+      expect(copy, lessThan(lines.indexWhere((l) => l.startsWith('RECEIPT NO:'))));
+    });
+
+    test('the printed bytes carry it too', () {
+      final b = buildReceiptBytes(
+        receipt: _receipt(),
+        companyName: 'X',
+        branchName: '',
+        cashierName: '',
+        width: 32,
+        mode: 'plain',
+        gift: false,
+        copy: true,
+      );
+      expect(String.fromCharCodes(b), contains('*** COPY ***'));
+    });
+  });
+
   group('restaurant receipt (J COB 2026-10-30)', () {
     test('names the waiter and the table under the cashier', () {
       final t = buildReceiptText(

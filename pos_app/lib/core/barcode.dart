@@ -13,3 +13,23 @@ bool looksLikeBarcode(String input) {
   }
   return true;
 }
+
+/// Whether [input] could still be a barcode although [looksLikeBarcode] says
+/// no: an alphanumeric label (Code 39 / Code 128 cartons often carry letters,
+/// e.g. `CTN-4471A`) or a short numeric code (POS-G27).
+///
+/// Such input is ambiguous — it may equally be a product code typed by hand —
+/// so the registers search first and let an exact product-code match win, and
+/// only then ask the barcode lookup, which is what keeps a carton label's pack
+/// unit. A plain word ("oil", "sugar") has no digit and never qualifies, so
+/// name searches still skip the lookup round-trip.
+bool mayBeBarcode(String input) {
+  final s = input.trim();
+  if (s.isEmpty || s.length > 64 || looksLikeBarcode(s)) return false;
+  var digit = false;
+  for (final unit in s.codeUnits) {
+    if (unit <= 0x20 || unit > 0x7E) return false; // whitespace / non-ASCII
+    if (unit >= 0x30 && unit <= 0x39) digit = true;
+  }
+  return digit;
+}

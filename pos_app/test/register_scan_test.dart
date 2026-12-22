@@ -23,6 +23,9 @@ void main() {
   final pcs = Unit(
       id: '1', uid: 'U-PCS', code: 'PCS', name: 'Pieces', symbol: 'pc',
       decimalPlaces: 0, fractional: false);
+  final ctn = Unit(
+      id: '2', uid: 'U-CTN', code: 'CTN', name: 'Carton', symbol: null,
+      decimalPlaces: 0, fractional: false);
 
   Product product(String n) => Product(
       id: n, uid: 'P-$n', code: 'CODE-$n', name: 'Product $n', sellable: true,
@@ -32,7 +35,8 @@ void main() {
 
   final a = product('A');
   final b = product('B');
-  final byBarcode = {'1111111111111': a, '2222222222222': b};
+  final c = product('1'); // code CODE-1: has a digit, so it may be a barcode
+  final byBarcode = {'1111111111111': a, '2222222222222': b, '5555555555555': c};
 
   late _FakeCatalog catalog;
 
@@ -44,7 +48,7 @@ void main() {
     await tester.pumpWidget(ProviderScope(
       overrides: [
         catalogServiceProvider.overrideWithValue(catalog),
-        appControllerProvider.overrideWith(() => _TestApp(pcs)),
+        appControllerProvider.overrideWith(() => _TestApp(pcs, ctn)),
       ],
       child: const MaterialApp(home: Scaffold(body: SupermarketRegister())),
     ));
@@ -90,6 +94,107 @@ void main() {
         reason: 'the debounced search must not re-open the dropdown');
     expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         isEmpty);
+  });
+
+  testWidgets('a scanner wedge does not read stock per keystroke (POS-G08)',
+      (tester) async {
+    await pumpRegister(tester);
+
+    // A wedge types the symbol a character at a time, then presses Enter.
+    const code = '1111111111111';
+    for (var i = 1; i <= code.length; i++) {
+      await tester.enterText(find.byType(TextField).first, code.substring(0, i));
+      await tester.pump(const Duration(milliseconds: 5));
+    }
+    await tester.testTextInput.receiveAction(TextInputAction.go);
+    await settle(tester);
+
+    expect(cartNames(tester), ['Product A']);
+    expect(catalog.stockQueries, [a.code],
+        reason: 'one stock read, for the item added — none while typing');
+  });
+
+  testWidgets('an alphanumeric carton label rings the carton (POS-G27)',
+      (tester) async {
+    await pumpRegister(tester);
+    catalog.cartonLabels['CTN-A24'] = (a, ctn.id);
+    catalog.packs[a.uid] = [
+      ProductPack(uid: 'PK-1', unitUid: ctn.uid, unitCode: 'CTN', unitName: 'Carton',
+          factorToBase: 24, barcode: 'CTN-A24', saleDefault: false),
+    ];
+
+    await scan(tester, 'CTN-A24');
+    await settle(tester);
+
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(SupermarketRegister)));
+    final lines = container.read(cartProvider).activeLines;
+    expect(lines, hasLength(1));
+    expect(lines.single.product.uid, a.uid);
+    expect(lines.single.unit.code, 'CTN', reason: 'the label names a carton');
+    expect(lines.single.unitFactor, 24);
+  });
+
+  testWidgets('a product code typed by hand still adds that product',
+      (tester) async {
+    await pumpRegister(tester);
+
+    await scan(tester, 'CODE-1');
+    await settle(tester);
+
+    expect(cartNames(tester), ['Product 1']);
+    expect(catalog.lookups, isEmpty,
+        reason: 'an exact product code wins without a barcode lookup');
+  });
+
+  testWidgets('F-keys: F4 keys the quantity, F8 voids the line, F2 back to search (POS-G21)',
+      (tester) async {
+    await pumpRegister(tester);
+    await scan(tester, '1111111111111');
+    await settle(tester);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(SupermarketRegister)));
+    TextField field(int i) => tester.widget<TextField>(find.byType(TextField).at(i));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+    await tester.pump();
+    expect(field(1).focusNode!.hasFocus, isTrue, reason: 'F4 focuses the quantity box');
+    await tester.enterText(find.byType(TextField).at(1), '3');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(container.read(cartProvider).activeLines.single.quantity, 3);
+    expect(field(0).focusNode!.hasFocus, isTrue, reason: 'back to the scanner');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f8);
+    await tester.pump();
+    expect(container.read(cartProvider).lines.single.voided, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await tester.pump();
+    expect(field(0).focusNode!.hasFocus, isTrue, reason: 'F2 focuses the search box');
+    await tester.pump(const Duration(seconds: 4)); // let any toast expire
+  });
+
+  testWidgets('a fraction of a piece, or a barcode in Qty, is refused (POS-G23)',
+      (tester) async {
+    await pumpRegister(tester);
+    await scan(tester, '1111111111111');
+    await settle(tester);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(SupermarketRegister)));
+
+    for (final keyed in ['1.5', '6001234567']) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).at(1), keyed);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(container.read(cartProvider).activeLines.single.quantity, 1,
+          reason: '$keyed must not be rung');
+      await tester.pump(const Duration(seconds: 4)); // let the toast expire
+    }
   });
 
   testWidgets('back-to-back scans each add the item that was scanned',
@@ -165,8 +270,9 @@ void main() {
 }
 
 class _TestApp extends AppController {
-  _TestApp(this.pcs);
+  _TestApp(this.pcs, this.ctn);
   final Unit pcs;
+  final Unit ctn;
 
   @override
   AppData build() => AppData(
@@ -177,7 +283,7 @@ class _TestApp extends AppController {
               id: '1', uid: 'B-1', companyId: '1', companyUid: 'C-1',
               code: 'HQ', name: 'HQ', isDefault: true, status: 'ACTIVE'),
         ),
-        unitsByUid: {pcs.uid: pcs},
+        unitsByUid: {pcs.uid: pcs, ctn.uid: ctn},
       );
 }
 
@@ -200,9 +306,26 @@ class _FakeCatalog implements CatalogService {
   /// "This item is not sold at this branch." (ERP ADR-0073).
   final refusals = <String, String>{};
 
+  /// Alphanumeric carton labels: barcode → (product, pack unit id).
+  final cartonLabels = <String, (Product, String)>{};
+
+  /// Packs per product uid.
+  final packs = <String, List<ProductPack>>{};
+
+  /// Every barcode the register looked up.
+  final lookups = <String>[];
+
   @override
   Future<ProductBarcode> lookupBarcode(String companyId, String barcode) async {
+    lookups.add(barcode);
     await Future<void>.delayed(const Duration(milliseconds: 40));
+    final carton = cartonLabels[barcode];
+    if (carton != null) {
+      return ProductBarcode(
+          uid: 'BC-$barcode', productId: carton.$1.id, productUid: carton.$1.uid,
+          barcode: barcode, barcodeType: 'CODE128', uomId: carton.$2, primary: false,
+          derivedQuantity: null, derivedAmount: null, valueKind: null);
+    }
     final refusal = refusals[barcode];
     if (refusal != null) {
       throw ApiException(statusCode: 404, message: refusal, errors: [ApiError('', refusal)]);
@@ -238,10 +361,15 @@ class _FakeCatalog implements CatalogService {
     ];
   }
 
+  /// Every stock query the register made, by its `q`.
+  final stockQueries = <String?>[];
+
   @override
   Future<Map<String, StockLevel>> stockByProduct(
-          {String? q, int page = 0, int size = 200}) async =>
-      const {};
+      {String? q, int page = 0, int size = 200}) async {
+    stockQueries.add(q);
+    return const {};
+  }
 
   @override
   Future<List<ResolvedUnitPrice>> resolvePrices(List<String> productUids,
@@ -252,7 +380,8 @@ class _FakeCatalog implements CatalogService {
   Future<List<ProductPrice>> listPrices(String productUid) async => const [];
 
   @override
-  Future<List<ProductPack>> listPacks(String productUid) async => const [];
+  Future<List<ProductPack>> listPacks(String productUid) async =>
+      packs[productUid] ?? const [];
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>

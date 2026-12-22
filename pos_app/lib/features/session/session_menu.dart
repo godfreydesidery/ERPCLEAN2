@@ -1390,14 +1390,100 @@ class _TodaysSalesDialog extends ConsumerStatefulWidget {
 }
 
 class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
-  late Future<List<SalesInvoice>> _future;
+  /// Sales per page read from the server.
+  static const int _pageSize = 100;
+
+  /// How many pages a receipt-number search reads before giving up — about
+  /// 2,000 sales, more than a busy lane rings in a day.
+  static const int _searchPageCap = 20;
+
+  final _query = TextEditingController();
+  final _queryFocus = FocusNode();
+
+  /// Every sale read so far, newest first (drafts included; filtered on show).
+  final List<SalesInvoice> _rows = [];
+  int _nextPage = 0;
+  bool _more = true;
+  bool _loading = false;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
-    _future = ref
-        .read(saleServiceProvider)
-        .listTodaysSales(widget.companyId, branchId: widget.branchId);
+    _loadMore();
+  }
+
+  @override
+  void dispose() {
+    _query.dispose();
+    _queryFocus.dispose();
+    super.dispose();
+  }
+
+  /// The page read in flight, so a search that asks while one is loading waits
+  /// for it instead of skipping ahead.
+  Future<void>? _inFlight;
+
+  /// Reads the next page (POS-G20: the list used to stop at the first 100).
+  Future<void> _loadMore() {
+    if (!_more) return Future<void>.value();
+    return _inFlight ??= _fetchPage().whenComplete(() => _inFlight = null);
+  }
+
+  Future<void> _fetchPage() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final got = await ref.read(saleServiceProvider).listTodaysSales(
+          widget.companyId,
+          branchId: widget.branchId,
+          page: _nextPage,
+          size: _pageSize);
+      if (!mounted) return;
+      setState(() {
+        _rows.addAll(got);
+        _nextPage++;
+        _more = got.length >= _pageSize;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Today's finalised sales and the ones reversed since, narrowed by the
+  /// search box (receipt number or customer). A reversed sale stays in the list
+  /// (marked, and reprinting as REVERSED) so a refund never makes a sale vanish
+  /// from the day. Drafts never appear.
+  List<SalesInvoice> get _shown {
+    final q = _query.text.trim().toLowerCase();
+    return _rows.where((i) {
+      if (!(i.status.isFinalised || i.status.isVoid)) return false;
+      if (q.isEmpty) return true;
+      return i.invoiceNumber.toLowerCase().contains(q) ||
+          (i.customerName ?? '').toLowerCase().contains(q);
+    }).toList();
+  }
+
+  /// Enter in the search box (a typed or scanned receipt number): read further
+  /// pages until it turns up, then open it when it is the only match.
+  Future<void> _search() async {
+    if (_query.text.trim().isEmpty) return;
+    var pages = 0;
+    while (_shown.isEmpty && _more && _error == null && pages < _searchPageCap) {
+      await _loadMore();
+      if (!mounted) return;
+      pages++;
+    }
+    final hits = _shown;
+    if (hits.length == 1) {
+      await _reprint(hits.single);
+    } else if (hits.isEmpty && mounted && _error == null) {
+      showToast(context, 'No sale today matches "${_query.text.trim()}".');
+    }
   }
 
   Future<void> _reprint(SalesInvoice inv) async {
@@ -1417,6 +1503,69 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
   @override
   Widget build(BuildContext context) {
     final df = DateFormat('HH:mm');
+    final list = _shown;
+    final Widget body;
+    if (_rows.isEmpty && _loading) {
+      body = const Padding(
+          padding: EdgeInsets.all(40),
+          child: Center(child: CircularProgressIndicator()));
+    } else if (_rows.isEmpty && _error != null) {
+      final e = _error;
+      body = Padding(
+          padding: const EdgeInsets.all(40),
+          child: Center(
+              child: Text(e is ApiException ? e.message : 'Could not load sales.')));
+    } else if (list.isEmpty && !_more) {
+      body = Padding(
+          padding: const EdgeInsets.all(40),
+          child: Center(
+              child: Text(_query.text.trim().isEmpty
+                  ? 'No sales at this branch today.'
+                  : 'No sale today matches "${_query.text.trim()}".')));
+    } else {
+      body = ListView.separated(
+        shrinkWrap: true,
+        itemCount: list.length + (_more ? 1 : 0),
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, i) {
+          if (i == list.length) {
+            return Padding(
+              padding: const EdgeInsets.all(8),
+              child: Center(
+                child: _loading
+                    ? const SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.4))
+                    : TextButton.icon(
+                        key: const Key('todays-sales-more'),
+                        onPressed: _loadMore,
+                        icon: const Icon(Icons.expand_more),
+                        label: Text(_error == null
+                            ? 'Load earlier sales'
+                            : 'Could not load. Try again')),
+              ),
+            );
+          }
+          final inv = list[i];
+          final when = inv.finalisedAt == null
+              ? (inv.customerName ?? '')
+              : df.format(inv.finalisedAt!.toLocal());
+          final who = inv.createdByName?.trim() ?? '';
+          return ListTile(
+            title: Text(inv.status.isVoid
+                ? '${inv.invoiceNumber}  ·  Reversed'
+                : inv.hasReturns
+                    ? '${inv.invoiceNumber}  ·  Items returned'
+                    : inv.invoiceNumber),
+            subtitle: Text(who.isEmpty ? when : '$when  ·  $who'),
+            trailing: Text(formatMoneyParts(inv.grossTotalAmount, inv.currency),
+                style: numStyle(weight: FontWeight.w700)),
+            onTap: () => _reprint(inv),
+          );
+        },
+      );
+    }
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
       child: ConstrainedBox(
@@ -1425,7 +1574,7 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 12),
+              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: Text("Today's sales",
@@ -1433,66 +1582,26 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
                         TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               ),
             ),
-            const Divider(height: 1),
-            Flexible(
-              child: FutureBuilder<List<SalesInvoice>>(
-                future: _future,
-                builder: (context, snap) {
-                  if (snap.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                        padding: EdgeInsets.all(40),
-                        child: Center(child: CircularProgressIndicator()));
-                  }
-                  if (snap.hasError) {
-                    final e = snap.error;
-                    return Padding(
-                        padding: const EdgeInsets.all(40),
-                        child: Center(
-                            child: Text(e is ApiException
-                                ? e.message
-                                : 'Could not load sales.')));
-                  }
-                  // Today's finalised sales and the ones reversed since. A
-                  // reversed sale stays in the list (marked, and reprinting as
-                  // REVERSED) so a refund never makes a sale vanish from the
-                  // day. Drafts never appear.
-                  final list = (snap.data ?? const <SalesInvoice>[])
-                      .where((i) => i.status.isFinalised || i.status.isVoid)
-                      .toList();
-                  if (list.isEmpty) {
-                    return const Padding(
-                        padding: EdgeInsets.all(40),
-                        child: Center(
-                            child: Text('No sales at this branch today.')));
-                  }
-                  return ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: list.length,
-                    separatorBuilder: (_, _) => const Divider(height: 1),
-                    itemBuilder: (context, i) {
-                      final inv = list[i];
-                      final when = inv.finalisedAt == null
-                          ? (inv.customerName ?? '')
-                          : df.format(inv.finalisedAt!.toLocal());
-                      final who = inv.createdByName?.trim() ?? '';
-                      return ListTile(
-                        title: Text(inv.status.isVoid
-                            ? '${inv.invoiceNumber}  ·  Reversed'
-                            : inv.hasReturns
-                                ? '${inv.invoiceNumber}  ·  Items returned'
-                                : inv.invoiceNumber),
-                        subtitle: Text(who.isEmpty ? when : '$when  ·  $who'),
-                        trailing: Text(
-                            formatMoneyParts(
-                                inv.grossTotalAmount, inv.currency),
-                            style: numStyle(weight: FontWeight.w700)),
-                        onTap: () => _reprint(inv),
-                      );
-                    },
-                  );
-                },
+            // POS-G20: find a receipt by number (typed, or scanned with a
+            // wedge scanner) instead of scrolling the day.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: TextField(
+                key: const Key('todays-sales-search'),
+                controller: _query,
+                focusNode: _queryFocus,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  isDense: true,
+                  prefixIcon: Icon(Icons.search, size: 20),
+                  hintText: 'Receipt number or customer',
+                ),
+                onChanged: (_) => setState(() {}),
+                onSubmitted: (_) => _search(),
               ),
             ),
+            const Divider(height: 1),
+            Flexible(child: body),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Align(

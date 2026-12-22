@@ -134,6 +134,18 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('COPY mark (POS-G19)', () {
+    testWidgets('a receipt reopened to reprint shows COPY', (tester) async {
+      await open(tester, const Size(1366, 768), reprint: true);
+      expect(receiptText(tester), contains('*** COPY ***'));
+    });
+
+    testWidgets('the receipt straight after the sale does not', (tester) async {
+      await open(tester, const Size(1366, 768));
+      expect(receiptText(tester), isNot(contains('COPY')));
+    });
+  });
+
   group('CASHIER line', () {
     testWidgets('names the person who rang the sale, not the one reprinting it',
         (tester) async {

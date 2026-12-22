@@ -14,6 +14,7 @@ import '../../state/cart_controller.dart';
 import '../../state/catalog_cache.dart';
 import '../../state/providers.dart';
 import '../../state/stock_cache.dart';
+import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
@@ -153,6 +154,54 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     if (id != null) _priceLine(id, line.product, picked);
   }
 
+  /// Resolves [v] through the barcode lookup and adds what it names (fetched
+  /// fresh by uid — no local catalogue).
+  ///
+  /// `handled` is true when the input was dealt with here: added, refused as a
+  /// price label, or the till could not reach the server (POS-17: never fall
+  /// through to "No match" when offline). On a 404 `refusal` carries the
+  /// server's own words when it gave any ("not sold at this branch", ERP
+  /// ADR-0073), for when the branch-menu search finds nothing either.
+  Future<({bool handled, String? refusal})> _addByBarcode(String v) async {
+    try {
+      final bc = await ref.read(catalogServiceProvider).lookupBarcode(_companyId, v);
+      if (!mounted) return (handled: true, refusal: null);
+      final p = await _cache.productByUid(bc.productUid);
+      if (!mounted) return (handled: true, refusal: null);
+      if (p == null) return (handled: false, refusal: null);
+      // Embedded-PRICE labels carry an amount the server cannot honour — adding
+      // the line would charge the catalogue price. Refuse it (weight is fine).
+      if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
+        showToast(context,
+            "Price-embedded labels aren't supported yet — enter ${p.name} manually.");
+        _reset();
+        return (handled: true, refusal: null);
+      }
+      // A barcode may address a pack (a box) rather than the base unit.
+      // Honour it when it is a configured unit for this product.
+      SaleUnit? scanned;
+      final uomId = bc.uomId;
+      if (uomId != null) {
+        scanned = await _cache.sellableUnitById(
+            p, uomId, ref.read(appControllerProvider).unitsByUid);
+        if (!mounted) return (handled: true, refusal: null);
+      }
+      _add(p, fixedQty: bc.derivedQuantity, saleUnit: scanned);
+      _reset();
+      return (handled: true, refusal: null);
+    } on ApiException catch (e) {
+      if (e.isUnreachable) {
+        if (mounted) showToast(context, ApiException.unreachableMessage);
+        return (handled: true, refusal: null);
+      }
+      if (!e.isNotFound && mounted) showToast(context, e.message);
+      return (
+        handled: false,
+        refusal: e.isNotFound && e.errors.isNotEmpty ? e.message : null,
+      );
+    }
+  }
+
   Future<void> _onSearch(String raw) async {
     final v = raw.trim();
     if (v.isEmpty) return;
@@ -163,42 +212,9 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     // branch-menu search below finds nothing either.
     String? scanRefusal;
     if (looksLikeBarcode(v)) {
-      try {
-        final bc = await ref.read(catalogServiceProvider).lookupBarcode(_companyId, v);
-        if (!mounted) return;
-        final p = await _cache.productByUid(bc.productUid);
-        if (!mounted) return;
-        if (p != null) {
-          // Embedded-PRICE labels carry an amount the server cannot honour — adding
-          // the line would charge the catalogue price. Refuse it (weight is fine).
-          if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
-            showToast(context,
-                "Price-embedded labels aren't supported yet — enter ${p.name} manually.");
-            _reset();
-            return;
-          }
-          // A barcode may address a pack (a box) rather than the base unit.
-          // Honour it when it is a configured unit for this product.
-          SaleUnit? scanned;
-          final uomId = bc.uomId;
-          if (uomId != null) {
-            scanned = await _cache.sellableUnitById(
-                p, uomId, ref.read(appControllerProvider).unitsByUid);
-            if (!mounted) return;
-          }
-          _add(p, fixedQty: bc.derivedQuantity, saleUnit: scanned);
-          _reset();
-          return;
-        }
-      } on ApiException catch (e) {
-        if (e.isUnreachable) {
-          if (mounted) showToast(context, ApiException.unreachableMessage);
-          return; // POS-17: never fall through to "No match" when offline
-        }
-        if (!e.isNotFound && mounted) showToast(context, e.message);
-        if (e.isNotFound && e.errors.isNotEmpty) scanRefusal = e.message;
-      }
-      if (!mounted) return;
+      final found = await _addByBarcode(v);
+      if (found.refusal != null) scanRefusal = found.refusal;
+      if (!mounted || found.handled) return;
     }
     // Fresh server search — an exact product-code match wins, else the first hit.
     List<Product> hits;
@@ -222,6 +238,14 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
         exact = p;
         break;
       }
+    }
+    // POS-G27: an alphanumeric or short code that is not a product code may be
+    // a box label — ask the barcode lookup before taking the first hit, so the
+    // label's pack unit is kept.
+    if (exact == null && mayBeBarcode(v)) {
+      final found = await _addByBarcode(v);
+      if (found.refusal != null) scanRefusal = found.refusal;
+      if (!mounted || found.handled) return;
     }
     final pick = exact ?? (hits.isNotEmpty ? hits.first : null);
     if (pick != null) {
@@ -267,13 +291,23 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     );
   }
 
+  /// True while the payment sheet is open, so a second Pay (F12 pressed twice
+  /// before the sheet takes the focus) cannot open another.
+  bool _paying = false;
+
   Future<void> _pay() async {
+    if (_paying) return;
     if (ref.read(cartProvider).isEmpty) {
       showToast(context, 'Add an item first.');
       return;
     }
     _syncNotes();
-    await openPaymentSheet(context, ref);
+    _paying = true;
+    try {
+      await openPaymentSheet(context, ref);
+    } finally {
+      _paying = false;
+    }
     if (mounted) {
       _prescriber.clear();
       _rxNo.clear();
@@ -281,8 +315,19 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     }
   }
 
+  /// POS-G21: F2 finds the search box, F12 pays (see [RegisterKeys]).
   @override
   Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: {
+        RegisterKeys.search: _refocusSearch,
+        RegisterKeys.pay: _pay,
+      },
+      child: _layout(),
+    );
+  }
+
+  Widget _layout() {
     return LayoutBuilder(builder: (context, box) {
       // A phone or a tablet in portrait: the totals and PAY sit under the lines.
       // A phone held sideways: the totals beside the lines, not on top of them.
@@ -344,13 +389,15 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                     focusNode: _searchFocus,
                     keyboardType: _android && !_typing ? TextInputType.none : null,
                     onTap: _typeInSearch,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       filled: false,
-                      hintText: 'Scan or search a drug…',
-                      contentPadding: EdgeInsets.symmetric(vertical: 14),
+                      hintText: RegisterKeys.showHints
+                          ? 'Scan or search a drug…  (F2)'
+                          : 'Scan or search a drug…',
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onSubmitted: _onSearch,
                   ),
@@ -582,7 +629,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                 SizedBox(
                   width: double.infinity,
                   child: PayButton(
-                    label: 'PAY',
+                    label: RegisterKeys.showHints ? 'PAY  ·  F12' : 'PAY',
                     amount: formatAmount(cart.previewSubtotal),
                     onPressed: cart.isEmpty ? null : _pay,
                   ),
