@@ -767,6 +767,16 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.SalesSummaryReportComponent,
       ),
   },
+  // G-29 Cashier exceptions — same code as GET /reports/cashier-exceptions and the nav entry
+  // (POS.CASHUP.VIEW, managers: it shows every cashier's till).
+  {
+    path: 'reports/cashier-exceptions',
+    canActivate: [requirePermission('POS.CASHUP.VIEW')],
+    loadComponent: () =>
+      import('./reporting/cashier-exceptions-report.component').then(
+        (m) => m.CashierExceptionsReportComponent,
+      ),
+  },
   // Daily cash-up by payment method — POS.CASHUP.VIEW (managers): it shows every cashier's takings.
   {
     path: 'reports/payment-summary',
