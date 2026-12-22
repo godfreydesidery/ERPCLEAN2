@@ -84,3 +84,23 @@ describe('JournalEntryDetailComponent — reversal', () => {
     await assertA11y(fixture);
   }, 20_000);
 });
+
+describe('JournalEntryDetailComponent — source document link (F-32)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('links a sale journal to its sales invoice, labelled with the document number', async () => {
+    const { fixture } = await create({
+      ...MANUAL, sourceType: 'SALES', sourceRef: '01HZZZZZZZZZZZZZZZZZZZZZZZ', documentRef: 'INV-0453',
+    });
+    const link = (fixture.nativeElement as HTMLElement)
+      .querySelector('a[href="/admin/sales-invoices/uid/01HZZZZZZZZZZZZZZZZZZZZZZZ"]');
+    expect(link).not.toBeNull();
+    expect(link?.textContent).toContain('INV-0453');
+  });
+
+  it('shows plain text, no link, for a source with no detail screen', async () => {
+    const { fixture } = await create({ ...MANUAL, sourceType: 'SALES_REVERSAL', sourceRef: '01HZZZZZZZZZZZZZZZZZZZZZZZ' });
+    expect(fixture.componentInstance.sourceRoute()).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('01HZZZZZZZZZ…');
+  });
+});

@@ -169,7 +169,14 @@
                   <tr>
                     <td class="text-nowrap">{{ row.postingDate }}</td>
                     <td>{{ row.sourceType }}</td>
-                    <td class="mono">{{ row.sourceRef ? (row.sourceRef.length > 12 ? (row.sourceRef.slice(0, 12) + '…') : row.sourceRef) : '—' }}</td>
+                    <td class="mono" [attr.title]="row.sourceRef">
+                      @if (canOpenJournal() && row.entryUid) {
+                        <a [routerLink]="['/admin/gl/journals/uid', row.entryUid]"
+                           [attr.aria-label]="'Open journal entry ' + (row.sourceRef ? shortRef(row.sourceRef) : 'for ' + row.postingDate)">{{ row.sourceRef ? shortRef(row.sourceRef) : 'View' }}</a>
+                      } @else {
+                        {{ shortRef(row.sourceRef) }}
+                      }
+                    </td>
                     <td class="text-muted">{{ row.lineMemo ?? '' }}</td>
                     <td class="num">
                       @if (+(row.debit ?? 0) !== 0) {

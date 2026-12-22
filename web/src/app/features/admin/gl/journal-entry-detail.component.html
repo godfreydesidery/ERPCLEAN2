@@ -55,8 +55,17 @@
               <dd class="col-sm-4 font-monospace">{{ e.batchNumber }}</dd>
 
               @if (e.sourceRef) {
-                <dt class="col-sm-2 text-muted">Source Ref</dt>
-                <dd class="col-sm-4 font-monospace">{{ e.sourceRef.length > 12 ? (e.sourceRef.slice(0, 12) + '…') : e.sourceRef }}</dd>
+                <dt class="col-sm-2 text-muted">Source Document</dt>
+                <dd class="col-sm-4 font-monospace" [attr.title]="e.sourceRef">
+                  @if (sourceRoute(); as route) {
+                    <a [routerLink]="route"
+                       [attr.aria-label]="'Open source document ' + sourceLabel()">
+                      {{ sourceLabel() }}<i class="bi bi-box-arrow-up-right ms-1" aria-hidden="true"></i>
+                    </a>
+                  } @else {
+                    {{ sourceLabel() }}
+                  }
+                </dd>
               }
               @if (e.reversalOfId) {
                 <dt class="col-sm-2 text-muted">Reversal of</dt>
