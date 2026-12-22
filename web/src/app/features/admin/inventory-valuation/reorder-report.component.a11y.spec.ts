@@ -7,6 +7,10 @@ import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { SessionStore } from '../../../core/auth/session.store';
 import { assertA11y } from '../../../../testing/a11y.helper';
+import { provideRouter } from '@angular/router';
+import { AlertService } from '../../../core/feedback/alert.service';
+import { ProductService } from '../products/product.service';
+import { PurchaseRequisitionService } from '../purchases/requisition/purchase-requisition.service';
 import { SupplierService } from '../parties/supplier.service';
 import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
 import { ReorderReportDto } from './models/reorder-report.model';
@@ -59,6 +63,10 @@ function makeBed(dto: ReorderReportDto) {
         },
       },
       { provide: SupplierService, useValue: { list: vi.fn(() => of({ rows: [], meta: {} })) } },
+      provideRouter([]),
+      { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
+      { provide: ProductService, useValue: { getByUid: vi.fn(), listProductUnits: vi.fn() } },
+      { provide: PurchaseRequisitionService, useValue: { create: vi.fn() } },
       {
         provide: SessionStore,
         useValue: { hasPermission: vi.fn(() => true), user: signal({ isRoot: false }) },
