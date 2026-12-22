@@ -48,6 +48,8 @@ export interface SalesInvoiceDto {
   voidedBy: string | null;
   voidReason: string | null;
   notes: string | null;
+  /** S-09: the customer's own LPO / PO reference. Absent on older servers. */
+  customerPoNumber?: string | null;
   version: string | null;
   createdAt: string | null;
   createdBy: string | null;
@@ -145,6 +147,8 @@ export interface CreateSalesInvoiceRequest {
   routeUid?: string;
   currency: string;
   notes?: string;
+  /** S-09: the customer's LPO / PO number (max 60). */
+  customerPoNumber?: string;
 }
 
 export interface FinaliseInvoiceRequest {

@@ -3,11 +3,13 @@ import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, map, merge, skip, Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { NotificationDto } from './models/notifications.model';
+import { notificationLink } from './notification-link.util';
 import { NotificationsService, NotificationPage } from './notifications.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
@@ -22,7 +24,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-notification-inbox',
-  imports: [EnumLabelPipe, FormsModule, SlicePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe, PaginatorComponent],
   templateUrl: './notification-inbox.component.html',
   styleUrl: './notification-inbox.component.scss',
 })
@@ -43,6 +45,9 @@ export class NotificationInboxComponent {
   // ── Busy row tracking ────────────────────────────────────────────────────────
   readonly busyUid = signal<string | null>(null);
   readonly markingAll = signal(false);
+
+  /** Where the notification's source document lives in the web app (null = no link). */
+  protected readonly linkFor = notificationLink;
 
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
   readonly canView = computed(() => this.session.hasPermission('NOTIFICATION.VIEW'));

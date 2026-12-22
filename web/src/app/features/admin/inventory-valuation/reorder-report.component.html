@@ -113,6 +113,27 @@
             · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
           </p>
 
+          @if (canCreateRequisition() && r.rows.length > 0) {
+            <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+              <button type="button" class="btn btn-sm btn-primary"
+                      [disabled]="selectedCount() === 0 || creatingRequisition()"
+                      (click)="createRequisition()">
+                @if (creatingRequisition()) {
+                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Creating…
+                } @else {
+                  <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>Create purchase requisition
+                }
+              </button>
+              <span class="small text-muted" aria-live="polite">
+                {{ selectedCount() }} item(s) selected. A draft is created with the suggested quantities;
+                you can review and edit it before submitting.
+              </span>
+              @if (requisitionError(); as msg) {
+                <span class="text-danger small" role="alert">{{ msg }}</span>
+              }
+            </div>
+          }
+
           <div class="erp-table-wrap">
             <table class="erp-table">
               <caption class="visually-hidden">
@@ -120,6 +141,15 @@
               </caption>
               <thead>
                 <tr>
+                  @if (canCreateRequisition()) {
+                    <th scope="col">
+                      <input type="checkbox" class="form-check-input"
+                             aria-label="Select all items for a purchase requisition"
+                             [checked]="allSelected()"
+                             [disabled]="selectableRows().length === 0"
+                             (change)="toggleAll($any($event.target).checked)" />
+                    </th>
+                  }
                   <th scope="col">Code</th>
                   <th scope="col">Description</th>
                   <th scope="col">Branch / location</th>
@@ -137,6 +167,15 @@
               <tbody>
                 @for (row of r.rows; track $index) {
                   <tr>
+                    @if (canCreateRequisition()) {
+                      <td>
+                        <input type="checkbox" class="form-check-input"
+                               [attr.aria-label]="'Select ' + row.productCode + ' ' + row.productName + ' at ' + row.locationName + ' for a purchase requisition'"
+                               [checked]="isSelected(row)"
+                               [disabled]="row.suggestedOrderQty <= 0"
+                               (change)="toggleRow(row, $any($event.target).checked)" />
+                      </td>
+                    }
                     <td class="mono">{{ row.productCode }}</td>
                     <td>{{ row.productName }}</td>
                     <td>{{ row.branchName }} / {{ row.locationName }}</td>
@@ -161,7 +200,7 @@
               @if (costVisible() && r.rows.length > 0) {
                 <tfoot>
                   <tr class="fw-semibold totals-row">
-                    <td colspan="9">Estimated order value ({{ r.currency }})</td>
+                    <td [attr.colspan]="columnCount() - 1">Estimated order value ({{ r.currency }})</td>
                     <td class="num">{{ fmtAmount(r.estimatedOrderValue) }}</td>
                   </tr>
                 </tfoot>

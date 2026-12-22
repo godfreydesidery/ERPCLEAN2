@@ -6,10 +6,16 @@
  *     LEFT OUT (not shown blank, which would read as "no cost on record").
  *  3. The supplier picker searches the server, scoped to the caller's company.
  *  4. Export sends the same filter.
+ *  5. B-13: ticked rows become a DRAFT requisition (base unit, summed per product), gated
+ *     PURCHASE.REQUISITION.CREATE.
  */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { firstValueFrom, of } from 'rxjs';
+import { AlertService } from '../../../core/feedback/alert.service';
+import { ProductService } from '../products/product.service';
+import { PurchaseRequisitionService } from '../purchases/requisition/purchase-requisition.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { SupplierService } from '../parties/supplier.service';
 import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
@@ -48,7 +54,9 @@ function makeBed(o: {
   exportSpy?: ReturnType<typeof vi.fn>;
   supplierList?: ReturnType<typeof vi.fn>;
   hasPermission?: (code: string) => boolean;
+  createSpy?: ReturnType<typeof vi.fn>;
 } = {}) {
+  const createSpy = o.createSpy ?? vi.fn(() => of({ uid: 'REQ1', requisitionNumber: null }));
   const reportSpy = o.reportSpy ?? vi.fn(() => of(report(true)));
   const exportSpy = o.exportSpy ?? vi.fn(() => of(new Blob(['x'])));
   const supplierList = o.supplierList ?? vi.fn(() => of({
@@ -67,6 +75,19 @@ function makeBed(o: {
         },
       },
       { provide: SupplierService, useValue: { list: supplierList } },
+      provideRouter([]),
+      { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
+      {
+        provide: ProductService,
+        useValue: {
+          getByUid: vi.fn(() => of({ id: '77', uid: 'P1', baseUnitUid: 'U-PCS' })),
+          listProductUnits: vi.fn(() => of([
+            { id: '5', uid: 'U-CASE', name: 'CASE' },
+            { id: '6', uid: 'U-PCS', name: 'PCS' },
+          ])),
+        },
+      },
+      { provide: PurchaseRequisitionService, useValue: { create: createSpy } },
       {
         provide: SessionStore,
         useValue: {
@@ -76,7 +97,7 @@ function makeBed(o: {
       },
     ],
   });
-  return { reportSpy, exportSpy, supplierList };
+  return { reportSpy, exportSpy, supplierList, createSpy };
 }
 
 describe('ReorderReportComponent', () => {
@@ -104,10 +125,10 @@ describe('ReorderReportComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelectorAll('thead th').length).toBe(10);
+    expect(el.querySelectorAll('thead th').length).toBe(11); // + the selection column
     const cells = el.querySelectorAll('tbody tr')[0].querySelectorAll('td');
-    expect(cells[6].textContent?.trim()).toBe('25');
-    expect(cells[8].textContent?.trim()).toBe('110.00');
+    expect(cells[7].textContent?.trim()).toBe('25');
+    expect(cells[9].textContent?.trim()).toBe('110.00');
     expect(el.querySelector('tfoot')?.textContent).toContain('2,750.00');
   });
 
@@ -117,7 +138,7 @@ describe('ReorderReportComponent', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
-    expect(el.querySelectorAll('thead th').length).toBe(8);
+    expect(el.querySelectorAll('thead th').length).toBe(9);
     expect(el.textContent).not.toContain('Last cost');
     expect(el.querySelector('tfoot')).toBeNull();
   });
@@ -144,5 +165,45 @@ describe('ReorderReportComponent', () => {
     const [f, fmt] = exportSpy.mock.calls[0] as [{ supplierUid: string }, string];
     expect(f.supplierUid).toBe('S1');
     expect(fmt).toBe('CSV');
+  });
+
+  it('B-13: creates a DRAFT requisition from the ticked rows in the base unit, then opens it', () => {
+    const { createSpy } = makeBed();
+    const fixture = TestBed.createComponent(ReorderReportComponent);
+    const comp = fixture.componentInstance;
+    const router = TestBed.inject(Router);
+    const nav = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    fixture.detectChanges();
+
+    expect(comp.selectedCount()).toBe(0);
+    comp.toggleAll(true);
+    expect(comp.selectedCount()).toBe(1);
+    comp.createRequisition();
+
+    expect(createSpy).toHaveBeenCalledOnce();
+    const req = createSpy.mock.calls[0][0];
+    expect(req.companyUid).toBe('CO1');
+    expect(req.lines).toEqual([
+      { productId: '77', unitId: '6', requestedQty: '25', estimatedUnitCost: '110' },
+    ]);
+    expect(nav).toHaveBeenCalledWith(['/admin/purchase-requisitions/uid', 'REQ1']);
+  });
+
+  it('B-13: no checkboxes or action without PURCHASE.REQUISITION.CREATE', () => {
+    makeBed({ hasPermission: (c) => c !== 'PURCHASE.REQUISITION.CREATE' });
+    const fixture = TestBed.createComponent(ReorderReportComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('tbody input[type=checkbox]')).toBeNull();
+    expect(el.textContent).not.toContain('Create purchase requisition');
+    expect(el.querySelectorAll('thead th').length).toBe(10);
+  });
+
+  it('B-13: creates nothing when no row is ticked', () => {
+    const { createSpy } = makeBed();
+    const fixture = TestBed.createComponent(ReorderReportComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.createRequisition();
+    expect(createSpy).not.toHaveBeenCalled();
   });
 });
