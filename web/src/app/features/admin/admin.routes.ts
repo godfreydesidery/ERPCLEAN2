@@ -741,6 +741,15 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.ProfitabilityReportComponent,
       ),
   },
+  {
+    // S-02 — same code as GET /reports/sales-fulfilment/delivered-not-invoiced and the nav entry.
+    path: 'reports/sales/delivered-not-invoiced',
+    canActivate: [requirePermission('SALES.DELIVERY.VIEW')],
+    loadComponent: () =>
+      import('./sales/reports/delivered-not-invoiced.component').then(
+        (m) => m.DeliveredNotInvoicedComponent,
+      ),
+  },
   // Sales Summary (sales by customer / agent / route / branch / day / cashier) — same guard as the
   // Sales Report, which already discloses margin at it; equal to the endpoint's @PreAuthorize.
   {

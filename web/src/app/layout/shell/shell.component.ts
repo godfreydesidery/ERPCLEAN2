@@ -267,6 +267,7 @@ export class ShellComponent {
         { label: 'Quotations', route: '/admin/quotations', icon: 'bi-file-earmark-text', available: true, permission: 'SALES.QUOTE.VIEW' },
         { label: 'Sales Orders', route: '/admin/sales-orders', icon: 'bi-bag-check', available: true, permission: 'SALES.ORDER.VIEW' },
         { label: 'Deliveries', route: '/admin/deliveries', icon: 'bi-truck', available: true, permission: 'SALES.DELIVERY.VIEW' },
+        { label: 'Delivered Not Invoiced', route: '/admin/reports/sales/delivered-not-invoiced', icon: 'bi-truck-flatbed', available: true, permission: 'SALES.DELIVERY.VIEW', keywords: ['uninvoiced', 'not invoiced', 'not billed', 'delivered not billed', 'deliveries to invoice', 'bado kutoza'] },
         { label: 'Invoices', route: '/admin/sales-invoices', icon: 'bi-receipt', available: true, permission: 'SALES.INVOICE.VIEW' },
         { label: 'Sales Returns', route: '/admin/sales-returns', icon: 'bi-arrow-return-left', available: true, permission: 'SALES.RETURN.VIEW' },
         // One grouped report behind five questions people ask by name — the keywords carry those
