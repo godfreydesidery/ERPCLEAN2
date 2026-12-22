@@ -22,6 +22,7 @@ import '../../state/price_cache.dart';
 import '../../state/providers.dart';
 import '../../state/stock_cache.dart';
 import '../../widgets/category_bar.dart';
+import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../payment/payment_sheet.dart';
@@ -624,15 +625,98 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     _refocusSearch();
   }
 
+  /// True while the payment sheet is open, so a second Pay (F12 pressed twice
+  /// before the sheet takes the focus) cannot open another.
+  bool _paying = false;
+
   Future<void> _pay() async {
+    if (_paying) return;
     final cart = ref.read(cartProvider);
     if (cart.isEmpty) {
       showToast(context, 'Add an item first.');
       return;
     }
-    await openPaymentSheet(context, ref);
+    _paying = true;
+    try {
+      await openPaymentSheet(context, ref);
+    } finally {
+      _paying = false;
+    }
     if (mounted) _refocusSearch();
   }
+
+  // ------------------------------------------------------------ F-key shortcuts
+
+  /// The selected basket line, if it is still in the basket and not voided.
+  CartLine? _selectedActiveLine() {
+    final cart = ref.read(cartProvider);
+    final id = cart.selectedId;
+    if (id == null) return null;
+    for (final l in cart.lines) {
+      if (l.localId == id) return l.voided ? null : l;
+    }
+    return null;
+  }
+
+  /// F4: key a quantity for the selected line (the last line when none is).
+  void _keyQuantity() {
+    final cart = ref.read(cartProvider);
+    final line = _selectedActiveLine() ??
+        (cart.activeLines.isEmpty ? null : cart.activeLines.last);
+    if (line == null) {
+      showToast(context, 'Add an item first.');
+      return;
+    }
+    ref.read(cartProvider.notifier).select(line.localId);
+    setState(() {
+      _target = _NumTarget.qty;
+      _phoneKeys = true;
+    });
+    _numFocus.requestFocus();
+  }
+
+  /// F6: change the selected line's unit (base ⇄ pack).
+  void _keyUnit() {
+    final line = _selectedActiveLine();
+    if (line == null) {
+      showToast(context, 'Select a line first.');
+      return;
+    }
+    _pickUnit(line);
+  }
+
+  /// F8: void the selected line — the same toggle as the line's V box.
+  void _keyVoid() {
+    final id = ref.read(cartProvider).selectedId;
+    if (id == null) {
+      showToast(context, 'Select a line first.');
+      return;
+    }
+    ref.read(cartProvider.notifier).toggleVoid(id);
+    _refocusSearch();
+  }
+
+  Map<ShortcutActivator, VoidCallback> get _shortcuts => {
+        RegisterKeys.search: _refocusSearch,
+        RegisterKeys.quantity: _keyQuantity,
+        RegisterKeys.unit: _keyUnit,
+        RegisterKeys.voidLine: _keyVoid,
+        RegisterKeys.hold: () {
+          if (!ref.read(cartProvider).isEmpty) _hold();
+        },
+        RegisterKeys.recall: _recall,
+        RegisterKeys.pay: _pay,
+      };
+
+  static const _legend = [
+    ('F2', 'Search'),
+    ('F4', 'Qty'),
+    ('F6', 'Unit'),
+    ('F8', 'Void line'),
+    ('F9', 'Hold'),
+    ('F7', 'Recall'),
+    ('F12', 'Pay'),
+  ];
 
   // --------------------------------------------------------------- build
 
@@ -642,17 +726,20 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      if (box.maxWidth < _phoneBelow) return _phone(box);
-      // A 1024 x 768 till has ~1000 px: a narrower pad leaves the basket its room.
-      final side = box.maxWidth >= 1180 ? 340.0 : 290.0;
-      return Row(
-        children: [
-          Expanded(child: _left()),
-          SizedBox(width: side, child: _numpadPanel()),
-        ],
-      );
-    });
+    return CallbackShortcuts(
+      bindings: _shortcuts,
+      child: LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < _phoneBelow) return _phone(box);
+        // A 1024 x 768 till has ~1000 px: a narrower pad leaves the basket its room.
+        final side = box.maxWidth >= 1180 ? 340.0 : 290.0;
+        return Row(
+          children: [
+            Expanded(child: _left()),
+            SizedBox(width: side, child: _numpadPanel()),
+          ],
+        );
+      }),
+    );
   }
 
   // --------------------------------------------------------------- phone
@@ -960,6 +1047,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               SlowWaitHint(active: _busyScan),
               const SizedBox(height: 12),
               Expanded(child: _grid()),
+              if (RegisterKeys.showHints)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Align(
+                      alignment: Alignment.centerLeft, child: KeyLegend(_legend)),
+                ),
             ],
           ),
           // The search-results dropdown must paint ON TOP of the grid, so it is
@@ -998,13 +1091,15 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                   keyboardType: _android && !_typing ? TextInputType.none : null,
                   onTap: _typeInSearch,
                   textInputAction: TextInputAction.go,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
                     filled: false,
-                    hintText: 'Scan a barcode or search by code / name…',
-                    contentPadding: EdgeInsets.symmetric(vertical: 14),
+                    hintText: RegisterKeys.showHints
+                        ? 'Scan a barcode or search by code / name…  (F2)'
+                        : 'Scan a barcode or search by code / name…',
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
                   onChanged: _onChanged,
                   onSubmitted: (v) {
@@ -1593,7 +1688,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                 child: OutlinedButton.icon(
                   onPressed: cart.isEmpty ? null : _hold,
                   icon: const Icon(Icons.pause_circle_outline, size: 18),
-                  label: const Text('Hold'),
+                  label: _withKey(const Text('Hold'), 'F9'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1601,9 +1696,11 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                 child: OutlinedButton.icon(
                   onPressed: _recall,
                   icon: const Icon(Icons.restore, size: 18),
-                  label: Text(_parkedCount > 0
-                      ? 'Recall ($_parkedCount)'
-                      : 'Recall'),
+                  label: _withKey(
+                      Text(_parkedCount > 0
+                          ? 'Recall ($_parkedCount)'
+                          : 'Recall'),
+                      'F7'),
                 ),
               ),
             ],
@@ -1612,7 +1709,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           SizedBox(
             width: double.infinity,
             child: PayButton(
-              label: 'PAY',
+              label: RegisterKeys.showHints ? 'PAY  ·  F12' : 'PAY',
               amount: formatAmount(cart.previewSubtotal),
               onPressed: cart.isEmpty ? null : _pay,
             ),
@@ -1706,6 +1803,14 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
+  /// A button label with its F-key cap beside it, where keys are expected.
+  Widget _withKey(Widget label, String key) => RegisterKeys.showHints
+      ? Row(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(child: label),
+          KeyCap(key),
+        ])
+      : label;
+
   Widget _targetToggle() {
     Widget seg(String label, _NumTarget t) {
       final active = _target == t;
@@ -1740,7 +1845,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         borderRadius: AppRadii.brSm,
         border: Border.all(color: AppColors.line),
       ),
-      child: Row(children: [seg('× Qty', _NumTarget.qty), seg('− Disc', _NumTarget.disc)]),
+      child: Row(children: [seg(RegisterKeys.showHints ? '× Qty  F4' : '× Qty', _NumTarget.qty), seg('− Disc', _NumTarget.disc)]),
     );
   }
 

@@ -147,6 +147,36 @@ void main() {
         reason: 'an exact product code wins without a barcode lookup');
   });
 
+  testWidgets('F-keys: F4 keys the quantity, F8 voids the line, F2 back to search (POS-G21)',
+      (tester) async {
+    await pumpRegister(tester);
+    await scan(tester, '1111111111111');
+    await settle(tester);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(SupermarketRegister)));
+    TextField field(int i) => tester.widget<TextField>(find.byType(TextField).at(i));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+    await tester.pump();
+    expect(field(1).focusNode!.hasFocus, isTrue, reason: 'F4 focuses the quantity box');
+    await tester.enterText(find.byType(TextField).at(1), '3');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(container.read(cartProvider).activeLines.single.quantity, 3);
+    expect(field(0).focusNode!.hasFocus, isTrue, reason: 'back to the scanner');
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f8);
+    await tester.pump();
+    expect(container.read(cartProvider).lines.single.voided, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.f4);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.f2);
+    await tester.pump();
+    expect(field(0).focusNode!.hasFocus, isTrue, reason: 'F2 focuses the search box');
+    await tester.pump(const Duration(seconds: 4)); // let any toast expire
+  });
+
   testWidgets('back-to-back scans each add the item that was scanned',
       (tester) async {
     await pumpRegister(tester);

@@ -14,6 +14,7 @@ import '../../state/cart_controller.dart';
 import '../../state/catalog_cache.dart';
 import '../../state/providers.dart';
 import '../../state/stock_cache.dart';
+import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
@@ -290,13 +291,23 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     );
   }
 
+  /// True while the payment sheet is open, so a second Pay (F12 pressed twice
+  /// before the sheet takes the focus) cannot open another.
+  bool _paying = false;
+
   Future<void> _pay() async {
+    if (_paying) return;
     if (ref.read(cartProvider).isEmpty) {
       showToast(context, 'Add an item first.');
       return;
     }
     _syncNotes();
-    await openPaymentSheet(context, ref);
+    _paying = true;
+    try {
+      await openPaymentSheet(context, ref);
+    } finally {
+      _paying = false;
+    }
     if (mounted) {
       _prescriber.clear();
       _rxNo.clear();
@@ -304,8 +315,19 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     }
   }
 
+  /// POS-G21: F2 finds the search box, F12 pays (see [RegisterKeys]).
   @override
   Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: {
+        RegisterKeys.search: _refocusSearch,
+        RegisterKeys.pay: _pay,
+      },
+      child: _layout(),
+    );
+  }
+
+  Widget _layout() {
     return LayoutBuilder(builder: (context, box) {
       // A phone or a tablet in portrait: the totals and PAY sit under the lines.
       // A phone held sideways: the totals beside the lines, not on top of them.
@@ -367,13 +389,15 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                     focusNode: _searchFocus,
                     keyboardType: _android && !_typing ? TextInputType.none : null,
                     onTap: _typeInSearch,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       filled: false,
-                      hintText: 'Scan or search a drug…',
-                      contentPadding: EdgeInsets.symmetric(vertical: 14),
+                      hintText: RegisterKeys.showHints
+                          ? 'Scan or search a drug…  (F2)'
+                          : 'Scan or search a drug…',
+                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onSubmitted: _onSearch,
                   ),
@@ -605,7 +629,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                 SizedBox(
                   width: double.infinity,
                   child: PayButton(
-                    label: 'PAY',
+                    label: RegisterKeys.showHints ? 'PAY  ·  F12' : 'PAY',
                     amount: formatAmount(cart.previewSubtotal),
                     onPressed: cart.isEmpty ? null : _pay,
                   ),
