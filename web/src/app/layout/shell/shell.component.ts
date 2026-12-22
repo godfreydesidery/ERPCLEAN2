@@ -356,6 +356,7 @@ export class ShellComponent {
         { label: 'Purchases by Supplier', route: '/admin/reports/purchases/by-supplier', icon: 'bi-people', available: true, permission: 'PURCHASE.GOODS_RECEIPT.VIEW', keywords: ['supplier purchases', 'supplier wise', 'top suppliers', 'purchase returns', 'net purchases', 'manunuzi kwa msambazaji'] },
         { label: 'Open Purchase Orders', route: '/admin/reports/purchases/open-orders', icon: 'bi-hourglass-split', available: true, permission: 'PURCHASE.ORDER.VIEW', keywords: ['open lpo', 'pending orders', 'outstanding orders', 'not yet received', 'still to come', 'oda zilizobaki'] },
         { label: 'Purchase Price Variance', route: '/admin/reports/purchases/price-variance', icon: 'bi-arrow-down-up', available: true, allPermissions: ['PURCHASE.ORDER.VIEW', 'PURCHASE.GOODS_RECEIPT.VIEW'], keywords: ['ppv', 'price difference', 'price change', 'bill price', 'cost variance', 'tofauti ya bei'] },
+        { label: 'Goods Received Not Invoiced', route: '/admin/reports/purchases/grni', icon: 'bi-receipt-cutoff', available: true, allPermissions: ['PURCHASE.GOODS_RECEIPT.VIEW', 'AP.VIEW'], keywords: ['grni', 'unbilled', 'not invoiced', 'received not billed', 'missing bills', 'bills to chase', 'input vat', 'hazijalipiwa'] },
         { label: 'Purchase Settings', route: '/admin/purchase-settings', icon: 'bi-gear', available: true, permission: 'PURCHASE.SETTINGS.MANAGE' },
       ],
     },

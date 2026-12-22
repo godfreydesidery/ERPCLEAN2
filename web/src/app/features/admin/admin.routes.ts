@@ -458,6 +458,13 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.PurchasePriceVarianceComponent,
       ),
   },
+  {
+    // GRNI (B-15): receipts beside the supplier bills that claim them — both codes, as the endpoint.
+    path: 'reports/purchases/grni',
+    canActivate: [requireAllPermissions('PURCHASE.GOODS_RECEIPT.VIEW', 'AP.VIEW')],
+    loadComponent: () =>
+      import('./purchases/reports/grni-report.component').then((m) => m.GrniReportComponent),
+  },
   // ── General Ledger (Accounting) ───────────────────────────────────────────
   {
     path: 'gl/accounts',
