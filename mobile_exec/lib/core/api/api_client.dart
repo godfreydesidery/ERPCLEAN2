@@ -100,6 +100,25 @@ class ApiClient {
     return _send(() => _dio.get(path, queryParameters: _clean(query)));
   }
 
+  /// GET for a paged list, returning `data` together with the envelope's
+  /// `meta` (page, size, totalElements, hasNext) — which [get] drops. Used
+  /// where the total matters more than the rows, like a badge count.
+  Future<({dynamic data, Map<String, dynamic> meta})> getPage(
+    String path, {
+    Map<String, dynamic>? query,
+  }) async {
+    try {
+      final res = await _dio.get(path, queryParameters: _clean(query));
+      final body = res.data;
+      final meta = body is Map && body['meta'] is Map
+          ? (body['meta'] as Map).cast<String, dynamic>()
+          : const <String, dynamic>{};
+      return (data: unwrapData(body), meta: meta);
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+
   /// POST, returning the unwrapped `data`. Pass [idempotencyKey] for the sale
   /// path and [xRequestId] to correlate retries of one logical operation.
   Future<dynamic> post(

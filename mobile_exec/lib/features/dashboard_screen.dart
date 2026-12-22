@@ -4,6 +4,7 @@ import '../app/app_scope.dart';
 import '../app/format.dart';
 import '../app/theme.dart';
 import '../core/scope.dart';
+import '../services/approvals_service.dart';
 import '../services/sales_service.dart';
 import '../services/stock_service.dart';
 import '../widgets/async_view.dart';
@@ -18,6 +19,7 @@ class _Overview {
     required this.stock,
     required this.valuation,
     this.stockByBranchOnly = false,
+    this.pendingApprovals,
   });
 
   final SalesReport? today;
@@ -29,6 +31,10 @@ class _Overview {
   /// so the low-stock list (and, without valuation, the item count) is shown
   /// as not available rather than guessed.
   final bool stockByBranchOnly;
+
+  /// Requests waiting for this user's approval; null when the user does not
+  /// approve, or the count could not be read.
+  final int? pendingApprovals;
 
   /// Products with stock, counted from the same report as the stock value
   /// beside it so the two always describe the same shelf (one branch, or every
@@ -93,7 +99,17 @@ class DashboardScreen extends StatelessWidget {
       }
     }
 
+    int? pendingApprovals;
+    if (session.can(kApprovalsDecide)) {
+      try {
+        pendingApprovals = await scope.approvals.pendingCount();
+      } catch (_) {
+        pendingApprovals = null; // the badge is a hint; never blank the page
+      }
+    }
+
     return _Overview(
+      pendingApprovals: pendingApprovals,
       today: today,
       month: month,
       stock: stock,
@@ -126,6 +142,13 @@ class DashboardScreen extends StatelessWidget {
                 )
               else
                 _SalesHero(today: data.today!, month: data.month),
+              if (session.can(kApprovalsDecide)) ...[
+                const SizedBox(height: 14),
+                _ApprovalsCard(
+                  count: data.pendingApprovals,
+                  onTap: () => onNavigate('approvals'),
+                ),
+              ],
               const SizedBox(height: 22),
               const SectionLabel(text: 'STOCK'),
               const SizedBox(height: 10),
@@ -587,6 +610,61 @@ class _Locked extends StatelessWidget {
           Icon(icon, size: 20, color: HqColors.ink3),
           const SizedBox(width: 12),
           Expanded(child: Text(text, style: HqText.body)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The approvals inbox on the dashboard, with how many wait for this user.
+class _ApprovalsCard extends StatelessWidget {
+  const _ApprovalsCard({required this.count, required this.onTap});
+
+  /// Null when it could not be read: the card still opens the inbox.
+  final int? count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = count;
+    final waiting = n != null && n > 0;
+    return HqCard(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Icon(
+            Icons.fact_check_rounded,
+            size: 22,
+            color: waiting ? HqColors.warn : HqColors.ink3,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Approvals',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: HqColors.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  n == null
+                      ? 'Open your inbox'
+                      : waiting
+                          ? '$n waiting for your decision'
+                          : 'Nothing waiting for you',
+                  style: HqText.tiny,
+                ),
+              ],
+            ),
+          ),
+          if (waiting) CountBadge(count: n),
+          const SizedBox(width: 6),
+          const Icon(Icons.chevron_right, color: HqColors.ink3),
         ],
       ),
     );

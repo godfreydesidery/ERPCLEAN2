@@ -4,6 +4,7 @@ import 'app/app_scope.dart';
 import 'app/brand.dart';
 import 'app/theme.dart';
 import 'core/session.dart';
+import 'features/approvals_screen.dart';
 import 'features/create_item_screen.dart';
 import 'features/create_supplier_screen.dart';
 import 'features/pack_sizes.dart';
@@ -165,6 +166,7 @@ class _ShellState extends State<_Shell> {
       'packs' => const PackSizesScreen(),
       'products' => const ProductsScreen(),
       'till' => const TillReportScreen(),
+      'approvals' => const ApprovalsScreen(),
       'quicksale' => const QuickSaleScreen(),
       'restaurant' => RestaurantDashboardScreen(
           onOpenReports: () => _navigate('restaurant-reports')),

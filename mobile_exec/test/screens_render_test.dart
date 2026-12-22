@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:orbix_hq/app/app_scope.dart';
 import 'package:orbix_hq/app/theme.dart';
 import 'package:orbix_hq/core/session.dart';
+import 'package:orbix_hq/features/approvals_screen.dart';
 import 'package:orbix_hq/features/close_till_screen.dart';
 import 'package:orbix_hq/features/create_item_screen.dart';
 import 'package:orbix_hq/features/create_supplier_screen.dart';
@@ -33,6 +34,7 @@ import 'package:orbix_hq/features/stock_report_screen.dart';
 import 'package:orbix_hq/features/stock_valuation_screen.dart';
 import 'package:orbix_hq/features/till_history_screen.dart';
 import 'package:orbix_hq/features/till_report_screen.dart';
+import 'package:orbix_hq/services/approvals_service.dart';
 import 'package:orbix_hq/services/operations_service.dart';
 import 'package:orbix_hq/services/quick_sale_service.dart';
 
@@ -62,7 +64,28 @@ Map<String, Widget> buildScreens() => <String, Widget>{
           QuickSaleScreen(home: true, onSignOut: () {}, onOpenFullApp: () {}),
       'quick sale receipt': QuickSaleReceiptScreen(receipt: _receipt),
       'receipt printer': const ReceiptPrinterScreen(),
+      'approvals': const ApprovalsScreen(),
+      'approval detail': ApprovalDetailScreen(request: _approval),
     };
+
+// Long names on purpose: the approval must not overflow on a small phone.
+final _approval = ApprovalRequest.fromJson(const {
+  'uid': 'A1',
+  'requestNumber': 'APR-2026-000123456',
+  'documentType': 'PURCHASE_ORDER',
+  'amount': 123456789.5,
+  'currency': 'TZS',
+  'status': 'PENDING',
+  'summary': 'Maziwa fresh full cream milk and assorted dairy for the Mbezi '
+      'branch, December restock before the holidays',
+  'submittedByName': 'Neema Kileo-Mwakalukwa',
+  'submittedAt': '2026-12-20T06:15:00Z',
+  'branchName': 'Mbezi Beach Shoppers Plaza',
+  'steps': [
+    {'sequence': '2', 'approverRoleName': 'General Manager', 'status': 'PENDING'},
+    {'sequence': '1', 'approverRoleName': 'Procurement Manager', 'status': 'APPROVED'},
+  ],
+});
 
 // Long names on purpose: the receipt must not overflow on a small phone.
 final _receipt = QsReceipt(

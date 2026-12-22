@@ -968,3 +968,43 @@ class DrillButton extends StatelessWidget {
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// Count badge
+// ---------------------------------------------------------------------------
+
+/// A small red pill with a count — "3", or "99+" past ninety-nine. Used for
+/// what is waiting: approvals, unread notifications.
+class CountBadge extends StatelessWidget {
+  const CountBadge({super.key, required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = count > 99 ? '99+' : '$count';
+    return Semantics(
+      label: '$text waiting',
+      excludeSemantics: true,
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 20),
+        height: 20,
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: HqColors.bad,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: Colors.white,
+            height: 1,
+          ),
+        ),
+      ),
+    );
+  }
+}
