@@ -10,7 +10,7 @@ import { vi } from 'vitest';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { ReportCompanyHeaderDto } from '../../models/report-company-header.model';
 import { FulfilmentPickersService } from './fulfilment-pickers.service';
-import { DeliveredNotInvoicedDto } from './fulfilment-report.model';
+import { BackorderReportDto, DeliveredNotInvoicedDto } from './fulfilment-report.model';
 import { FulfilmentReportService } from './fulfilment-report.service';
 
 export const COMPANY: ReportCompanyHeaderDto = {
@@ -30,6 +30,8 @@ export function fulfilmentServiceMock(
   return {
     deliveredNotInvoiced: vi.fn(),
     exportDeliveredNotInvoiced: vi.fn(() => of(new Blob())),
+    backorders: vi.fn(),
+    exportBackorders: vi.fn(() => of(new Blob())),
     ...overrides,
   } as FulfilmentServiceMock;
 }
@@ -83,6 +85,33 @@ export function deliveredNotInvoicedDto(
       },
     ],
     deliveries: 1,
+    generatedAt: '2026-12-22T08:00:00Z',
+    ...overrides,
+  };
+}
+
+export function backorderDto(overrides: Partial<BackorderReportDto> = {}): BackorderReportDto {
+  return {
+    company: COMPANY,
+    branchName: null,
+    customerName: null,
+    rows: [
+      {
+        orderNumber: 'SO-0001', orderUid: 'SO-UID-1', orderDate: '2026-12-12',
+        requestedDate: '2026-12-15', status: 'PARTIALLY_FULFILLED',
+        customerCode: 'C1', customerName: 'Duka la Mama', branchName: 'Branch A',
+        productCode: 'W1', productName: 'Widget', unitLabel: 'pcs',
+        orderedQty: 10, deliveredQty: 6, outstandingQty: 4, onHandQty: 2, ageDays: 10,
+      },
+      {
+        orderNumber: 'SO-0002', orderUid: 'SO-UID-2', orderDate: '2026-12-20',
+        requestedDate: null, status: 'CONFIRMED',
+        customerCode: 'C2', customerName: 'Hoteli Bora', branchName: 'Branch A',
+        productCode: 'G1', productName: 'Gadget', unitLabel: 'pcs',
+        orderedQty: 3, deliveredQty: 0, outstandingQty: 3, onHandQty: null, ageDays: 2,
+      },
+    ],
+    orders: 2,
     generatedAt: '2026-12-22T08:00:00Z',
     ...overrides,
   };

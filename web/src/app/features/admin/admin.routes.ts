@@ -742,6 +742,13 @@ export const ADMIN_ROUTES: Routes = [
       ),
   },
   {
+    // PSL-09 — same code as GET /reports/sales-fulfilment/backorders and the nav entry.
+    path: 'reports/sales/backorders',
+    canActivate: [requirePermission('SALES.ORDER.VIEW')],
+    loadComponent: () =>
+      import('./sales/reports/backorders.component').then((m) => m.BackordersComponent),
+  },
+  {
     // S-02 — same code as GET /reports/sales-fulfilment/delivered-not-invoiced and the nav entry.
     path: 'reports/sales/delivered-not-invoiced',
     canActivate: [requirePermission('SALES.DELIVERY.VIEW')],

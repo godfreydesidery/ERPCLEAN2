@@ -37,6 +37,37 @@ export interface DeliveredNotInvoicedDto {
   generatedAt: string;
 }
 
+// ── Backorders (PSL-09) ─────────────────────────────────────────────────────
+
+export interface BackorderRowDto {
+  orderNumber: string | null;
+  orderUid: string;
+  orderDate: string | null;
+  requestedDate: string | null;
+  status: string;
+  customerCode: string | null;
+  customerName: string | null;
+  branchName: string | null;
+  productCode: string | null;
+  productName: string | null;
+  unitLabel: string | null;
+  orderedQty: number;
+  deliveredQty: number;
+  outstandingQty: number;
+  /** Stock at the order's branch now; null on a drop-ship line (the supplier ships it). */
+  onHandQty: number | null;
+  ageDays: number;
+}
+
+export interface BackorderReportDto {
+  company: ReportCompanyHeaderDto;
+  branchName: string | null;
+  customerName: string | null;
+  rows: BackorderRowDto[];
+  orders: number;
+  generatedAt: string;
+}
+
 /** Shared filter of the fulfilment lists; every field optional. */
 export interface FulfilmentFilter {
   fromDate?: string | null;

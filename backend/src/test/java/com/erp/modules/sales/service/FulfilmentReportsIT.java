@@ -1,8 +1,12 @@
 package com.erp.modules.sales.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.erp.modules.sales.domain.dto.BackorderReportDto;
+import com.erp.modules.sales.domain.dto.BackorderRowDto;
 import com.erp.modules.sales.domain.dto.DeliveredNotInvoicedDto;
+import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.domain.Ulid;
 import com.erp.support.ReportQueryTestBase;
 import java.math.BigDecimal;
@@ -18,11 +22,14 @@ import org.springframework.beans.factory.annotation.Autowired;
  *   SO-1 (own branch, CONFIRMED)  line 1: 10 ordered, 6 delivered on DN-1, 2 of them invoiced
  *                                 line 2:  5 ordered, 5 delivered on DN-1, all invoiced
  *   SO-2 (other branch)           line 1:  3 ordered, 3 delivered on DN-2, none invoiced
+ *   SO-3 (own branch, DRAFT)      line 1:  7 ordered, nothing delivered — not a backorder yet
+ *   Own branch holds 2 widgets (two locations, 1 each).
  * </pre>
  */
 class FulfilmentReportsIT extends ReportQueryTestBase {
 
     @Autowired protected DeliveredNotInvoicedQuery deliveredNotInvoiced;
+    @Autowired protected BackorderReportQuery backorders;
 
     protected long unit;
     protected long widget;
@@ -50,6 +57,49 @@ class FulfilmentReportsIT extends ReportQueryTestBase {
         long so2l1 = orderLine(so2, otherBranch.getId(), 1, widget, "3", "3");
         long dn2 = delivery(so2, otherBranch.getId(), "DN-2", today().minusDays(2));
         deliveryLine(dn2, so2l1, otherBranch.getId(), 1, widget, "3", "0");
+
+        long so3 = order(ownBranch.getId(), "SO-3", "DRAFT", today());
+        orderLine(so3, ownBranch.getId(), 1, widget, "7", "0");
+
+        long locA = seed.location(companyId, ownBranch.getId(), "A");
+        long locB = seed.location(companyId, ownBranch.getId(), "B");
+        seed.onHand(companyId, ownBranch.getId(), locA, widget, bd("1"), bd("0"), bd("0"), null, null);
+        seed.onHand(companyId, ownBranch.getId(), locB, widget, bd("1"), bd("0"), bd("0"), null, null);
+    }
+
+    @Test
+    void backorders_listOnlyTheUndeliveredBalanceOfOpenOrders() {
+        BackorderReportDto r = backorders.report(company.getId(), null, null);
+
+        assertThat(r.rows()).hasSize(1);
+        BackorderRowDto row = r.rows().get(0);
+        assertThat(row.orderNumber()).isEqualTo("SO-1");
+        assertThat(row.orderedQty()).isEqualByComparingTo("10");
+        assertThat(row.deliveredQty()).isEqualByComparingTo("6");
+        assertThat(row.outstandingQty()).isEqualByComparingTo("4");
+        assertThat(row.onHandQty()).isEqualByComparingTo("2");
+        assertThat(row.ageDays()).isEqualTo(10);
+        assertThat(r.orders()).isEqualTo(1);
+    }
+
+    @Test
+    void backorders_branchLimitedCallerCannotAskForAnotherBranch() {
+        asClerk();
+        String other = jdbc.queryForObject("SELECT uid FROM branches WHERE id = ?", String.class,
+                otherBranch.getId());
+        assertThatThrownBy(() -> backorders.report(company.getId(), other, null))
+                .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void backorders_branchLimitedCallerSeesOnlyTheirBranch() {
+        long so4 = order(otherBranch.getId(), "SO-4", "PARTIALLY_FULFILLED", today().minusDays(1));
+        orderLine(so4, otherBranch.getId(), 1, gadget, "8", "1");
+        assertThat(backorders.report(company.getId(), null, null).rows()).hasSize(2);
+
+        asClerk();
+        assertThat(backorders.report(company.getId(), null, null).rows()).singleElement()
+                .satisfies(row -> assertThat(row.orderNumber()).isEqualTo("SO-1"));
     }
 
     @Test

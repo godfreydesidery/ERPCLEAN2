@@ -7,8 +7,11 @@ import com.erp.modules.reporting.export.TabularExporter;
 import com.erp.modules.reporting.export.TabularRenderModel;
 import com.erp.modules.reporting.export.TabularRenderModel.Align;
 import com.erp.modules.reporting.export.TabularRenderModel.Column;
+import com.erp.modules.sales.domain.dto.BackorderReportDto;
+import com.erp.modules.sales.domain.dto.BackorderRowDto;
 import com.erp.modules.sales.domain.dto.DeliveredNotInvoicedDto;
 import com.erp.modules.sales.domain.dto.DeliveredNotInvoicedRowDto;
+import com.erp.modules.sales.service.BackorderReportQuery;
 import com.erp.modules.sales.service.DeliveredNotInvoicedQuery;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.RequestContext;
@@ -33,6 +36,9 @@ import org.springframework.web.bind.annotation.RestController;
  * <ul>
  *   <li>Delivered not invoiced (S-02) — {@code SALES.DELIVERY.VIEW}, the deliveries screens' code:
  *       it lists delivery lines with their delivered and invoiced counters, which that screen shows.</li>
+ *   <li>Backorders (PSL-09) — {@code SALES.ORDER.VIEW}, the sales-order screens' code: it lists
+ *       order lines with their ordered and delivered counters, plus stock on hand (a quantity the
+ *       order screen's availability check already shows).</li>
  * </ul>
  * Quantities only — no prices or costs. Every export also needs {@code REPORT.EXPORT}.
  */
@@ -41,14 +47,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class SalesFulfilmentReportController {
 
     private final DeliveredNotInvoicedQuery deliveredNotInvoiced;
+    private final BackorderReportQuery      backorders;
     private final TabularExporter           exporter;
 
     /** RPT-05: export headers state the real branch scope (setter-injected). */
     private BranchReadGuard branchGuard;
 
     public SalesFulfilmentReportController(DeliveredNotInvoicedQuery deliveredNotInvoiced,
+                                           BackorderReportQuery backorders,
                                            TabularExporter exporter) {
         this.deliveredNotInvoiced = deliveredNotInvoiced;
+        this.backorders           = backorders;
         this.exporter             = exporter;
     }
 
@@ -118,6 +127,63 @@ public class SalesFulfilmentReportController {
                 dto.rows().size() + " line(s)", "", "", "", "", "");
         return new TabularRenderModel("Delivered Not Invoiced", head, dto.generatedAt(),
                 columns, rows, totals);
+    }
+
+    // =========================================================================
+    // Backorders (PSL-09)
+    // =========================================================================
+
+    @GetMapping("/backorders")
+    @PreAuthorize("@perm.has('SALES.ORDER.VIEW')")
+    public BackorderReportDto backorders(
+            @RequestParam(required = false) String branchUid,
+            @RequestParam(required = false) String customerUid) {
+        return backorders.report(companyId(), branchUid, customerUid);
+    }
+
+    @GetMapping("/backorders/export")
+    @PreAuthorize("@perm.has('SALES.ORDER.VIEW') and @perm.has('REPORT.EXPORT')")
+    public ResponseEntity<byte[]> exportBackorders(
+            @RequestParam(required = false) String branchUid,
+            @RequestParam(required = false) String customerUid,
+            @RequestParam(defaultValue = "PDF") ExportFormat format) {
+        BackorderReportDto dto = backorders.report(companyId(), branchUid, customerUid);
+        return download(exporter.export(BranchScopeHeader.apply(
+                flattenBackorders(dto), branchGuard, branchUid), format));
+    }
+
+    static TabularRenderModel flattenBackorders(BackorderReportDto dto) {
+        List<String> head = companyLines(dto.company());
+        head.add(dto.branchName() != null ? "Branch: " + dto.branchName() : "All branches");
+        if (dto.customerName() != null) head.add("Customer: " + dto.customerName());
+        head.add("Outstanding = ordered - delivered. On hand = stock at the order's branch now,"
+                + " before other orders' reservations. Quantities are in each product's base unit.");
+
+        List<Column> columns = List.of(
+                new Column("Order", Align.LEFT),
+                new Column("Order date", Align.LEFT),
+                new Column("Wanted by", Align.LEFT),
+                new Column("Customer", Align.LEFT),
+                new Column("Code", Align.LEFT),
+                new Column("Description", Align.LEFT),
+                new Column("Ordered", Align.RIGHT),
+                new Column("Delivered", Align.RIGHT),
+                new Column("Outstanding", Align.RIGHT),
+                new Column("On hand", Align.RIGHT),
+                new Column("Age (days)", Align.RIGHT));
+        List<List<String>> rows = new ArrayList<>(dto.rows().size());
+        for (BackorderRowDto r : dto.rows()) {
+            rows.add(List.of(
+                    nz(r.orderNumber()), nz(r.orderDate()), nz(r.requestedDate()),
+                    nz(r.customerName()), nz(r.productCode()),
+                    nz(r.productName()) + (r.unitLabel() != null ? " (" + r.unitLabel() + ")" : ""),
+                    qty(r.orderedQty()), qty(r.deliveredQty()), qty(r.outstandingQty()),
+                    r.onHandQty() != null ? qty(r.onHandQty()) : "drop-ship",
+                    String.valueOf(r.ageDays())));
+        }
+        List<String> totals = List.of("TOTAL", dto.orders() + " order(s)", "", "", "",
+                dto.rows().size() + " line(s)", "", "", "", "", "");
+        return new TabularRenderModel("Backorders", head, dto.generatedAt(), columns, rows, totals);
     }
 
     // =========================================================================

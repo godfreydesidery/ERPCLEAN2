@@ -3,12 +3,17 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
 import { ExportFormat } from '../../reporting/models/reporting.model';
-import { DeliveredNotInvoicedDto, FulfilmentFilter } from './fulfilment-report.model';
+import {
+  BackorderReportDto,
+  DeliveredNotInvoicedDto,
+  FulfilmentFilter,
+} from './fulfilment-report.model';
 
 /**
  * Order-fulfilment lists API client (read-only).
  *
  *   GET /api/v1/reports/sales-fulfilment/delivered-not-invoiced[/export]  SALES.DELIVERY.VIEW
+ *   GET /api/v1/reports/sales-fulfilment/backorders[/export]              SALES.ORDER.VIEW
  *
  * Company and branch scope come from the JWT + X-Branch-Uid; `branchUid` narrows within it.
  * Exports additionally need REPORT.EXPORT.
@@ -26,6 +31,17 @@ export class FulfilmentReportService {
 
   exportDeliveredNotInvoiced(f: FulfilmentFilter, format: ExportFormat): Observable<Blob> {
     return this.http.get(`${this.base}/delivered-not-invoiced/export`, {
+      params: this.params(f).set('format', format),
+      responseType: 'blob',
+    });
+  }
+
+  backorders(f: FulfilmentFilter): Observable<BackorderReportDto> {
+    return this.http.get<BackorderReportDto>(`${this.base}/backorders`, { params: this.params(f) });
+  }
+
+  exportBackorders(f: FulfilmentFilter, format: ExportFormat): Observable<Blob> {
+    return this.http.get(`${this.base}/backorders/export`, {
       params: this.params(f).set('format', format),
       responseType: 'blob',
     });
