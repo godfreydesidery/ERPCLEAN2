@@ -13,6 +13,7 @@ import '../../state/basket_pricer.dart';
 import '../../state/cart_controller.dart';
 import '../../state/catalog_cache.dart';
 import '../../state/providers.dart';
+import '../../state/scan_lookup.dart';
 import '../../state/stock_cache.dart';
 import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
@@ -101,7 +102,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   /// Add a line. [saleUnit] overrides the product's base unit — used when a
   /// scanned pack barcode names its own unit (a box rather than a strip).
   void _add(Product p,
-      {double? fixedQty, double? overridePrice, SaleUnit? saleUnit}) {
+      {double? fixedQty, double? overridePrice, SaleUnit? saleUnit, ScanHit? scanned}) {
     final app = ref.read(appControllerProvider);
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));
@@ -115,9 +116,12 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
         fixedQuantity: fixedQty,
         overridePrice: overridePrice);
     final id = ref.read(cartProvider).selectedId;
+    // A one-trip scan (G-54) already carries the price and the stock.
+    final quick = ref.read(scanLookupProvider);
     if (overridePrice == null && id != null) {
-      _priceLine(id, p, chosen);
+      if (scanned == null || !quick.applyPrice(id, scanned)) _priceLine(id, p, chosen);
     }
+    if (scanned != null && quick.applyStock(scanned)) setState(() {});
   }
 
   /// Patch a line's preview price for the unit it is being sold in — an explicit
@@ -162,8 +166,24 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   /// through to "No match" when offline). On a 404 `refusal` carries the
   /// server's own words when it gave any ("not sold at this branch", ERP
   /// ADR-0073), for when the branch-menu search finds nothing either.
+  /// Set when the last scan was answered in one trip with the branch stock,
+  /// so [_onSearch] does not read stock for it again.
+  bool _scanCarriedStock = false;
+
   Future<({bool handled, String? refusal})> _addByBarcode(String v) async {
     try {
+      // One round trip when the server offers it (G-54); null = the calls
+      // below. A refused price label also goes below, to its existing message.
+      final quick = await ref.read(scanLookupProvider).lookup(_companyId, v);
+      if (!mounted) return (handled: true, refusal: null);
+      final hit = quick?.hit;
+      if (quick != null && hit == null) return (handled: false, refusal: quick.refusal);
+      if (hit != null && !hit.priceLabel) {
+        _add(hit.product, fixedQty: hit.derivedQuantity, saleUnit: hit.unit, scanned: hit);
+        _scanCarriedStock = hit.stock != null;
+        _reset();
+        return (handled: true, refusal: null);
+      }
       final bc = await ref.read(catalogServiceProvider).lookupBarcode(_companyId, v);
       if (!mounted) return (handled: true, refusal: null);
       final p = await _cache.productByUid(bc.productUid);
@@ -205,16 +225,21 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   Future<void> _onSearch(String raw) async {
     final v = raw.trim();
     if (v.isEmpty) return;
-    _refreshStock(v);
+    // A scan answered in one trip brings its own stock (G-54); anything else
+    // reads stock for what was typed, as before.
+    if (!looksLikeBarcode(v)) _refreshStock(v);
     // Barcode lookup only for actual scans; a typed drug name always 404s here.
     // The product is fetched fresh by uid (no local catalogue). A refused scan's
     // own words ("not sold at this branch", ERP ADR-0073) are kept for when the
     // branch-menu search below finds nothing either.
     String? scanRefusal;
     if (looksLikeBarcode(v)) {
+      _scanCarriedStock = false;
       final found = await _addByBarcode(v);
+      if (!mounted) return;
+      if (!_scanCarriedStock) _refreshStock(v);
       if (found.refusal != null) scanRefusal = found.refusal;
-      if (!mounted || found.handled) return;
+      if (found.handled) return;
     }
     // Fresh server search — an exact product-code match wins, else the first hit.
     List<Product> hits;

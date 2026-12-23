@@ -1,0 +1,168 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>Till Health</h1>
+      <p class="subtitle">
+        <i class="bi bi-activity me-1" aria-hidden="true"></i>
+        Who is on shift, when each till was last heard from, and offline sales still waiting.
+      </p>
+    </div>
+    <div class="erp-toolbar">
+      <button type="button" class="btn btn-outline-secondary" (click)="load()" [disabled]="state() === 'loading'">
+        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh
+      </button>
+    </div>
+  </header>
+
+  <div class="d-flex flex-wrap gap-3 mb-3">
+    @if (companies().length > 1) {
+      <div style="min-width:240px">
+        <label class="form-label small text-muted mb-1" for="healthCompany">Company</label>
+        <select id="healthCompany" name="healthCompany" class="form-select"
+                [ngModel]="selectedCompanyId()" (ngModelChange)="onCompanyChange($event)">
+          @for (c of companies(); track c.uid) {
+            <option [value]="c.id">{{ c.name }}</option>
+          }
+        </select>
+      </div>
+    }
+    @if (branches().length > 1) {
+      <div style="min-width:240px">
+        <label class="form-label small text-muted mb-1" for="healthBranch">Branch</label>
+        <select id="healthBranch" name="healthBranch" class="form-select"
+                [ngModel]="selectedBranchId()" (ngModelChange)="onBranchChange($event)">
+          <option value="">All branches</option>
+          @for (b of branches(); track b.uid) {
+            <option [value]="b.id">{{ b.name }}</option>
+          }
+        </select>
+      </div>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <output class="text-muted d-flex align-items-center gap-2">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading tills…
+      </output>
+    }
+    @case ('error') {
+      <p class="text-danger" role="alert">
+        <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+        Could not load till health. Please try again.
+      </p>
+    }
+    @case ('forbidden') {
+      <p class="text-muted d-flex align-items-center gap-2">
+        <i class="bi bi-shield-lock" aria-hidden="true"></i>
+        You don't have permission to view POS tills.
+      </p>
+    }
+    @default {
+      @if (rows().length === 0) {
+        <div class="erp-empty">
+          <i class="bi bi-cash-register" aria-hidden="true"></i> No tills configured here yet.
+        </div>
+      } @else {
+        <p class="text-muted small mb-2" aria-live="polite">
+          {{ rows().length }} tills · {{ onShift() }} on shift · {{ waiting() }} offline sales waiting for review
+        </p>
+        <div class="erp-card">
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">Till sync health</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Till</th>
+                  @if (allBranches()) {
+                    <th scope="col">Branch</th>
+                  }
+                  <th scope="col">Shift</th>
+                  <th scope="col">Last contact</th>
+                  <th scope="col">Last sale</th>
+                  <th scope="col">Last offline upload</th>
+                  <th scope="col">Waiting review</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of rows(); track r.tillUid) {
+                  <tr>
+                    <td>
+                      {{ r.name }}
+                      @if (r.mobile) {
+                        <span class="status-tag status-tag--neutral ms-1">Phone</span>
+                      }
+                      @if (r.status !== 'ACTIVE') {
+                        <span class="status-tag status-tag--neutral ms-1">Inactive</span>
+                      }
+                    </td>
+                    @if (allBranches()) {
+                      <td class="text-muted">{{ r.branchName }}</td>
+                    }
+                    <td>
+                      @if (r.shiftOpen) {
+                        <span class="status-tag status-tag--ok"><span class="status-tag__dot"></span>Open</span>
+                        <div class="small text-muted">
+                          {{ r.openCashierName || 'Another cashier' }} · since {{ r.openSince | appDate:'datetime' }}
+                        </div>
+                      } @else {
+                        <span class="text-muted">No open shift</span>
+                        @if (r.lastShiftClosedAt) {
+                          <div class="small text-muted">Last closed {{ r.lastShiftClosedAt | appDate:'datetime' }}</div>
+                        }
+                      }
+                    </td>
+                    <td>
+                      @if (r.lastContactAt) {
+                        <span [title]="r.lastContactAt | appDate:'datetime'">{{ ago(r.lastContactAt) }}</span>
+                        @if (isQuiet(r)) {
+                          <div><span class="status-tag status-tag--warn small">
+                            <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>On shift but quiet — offline or idle?
+                          </span></div>
+                        }
+                      } @else {
+                        <span class="text-muted">Never</span>
+                      }
+                    </td>
+                    <td>
+                      @if (r.lastSaleAt) {
+                        <span [title]="r.lastSaleAt | appDate:'datetime'">{{ ago(r.lastSaleAt) }}</span>
+                      } @else {
+                        <span class="text-muted" aria-hidden="true">—</span><span class="visually-hidden">None this shift</span>
+                      }
+                    </td>
+                    <td>
+                      @if (r.lastSyncAt) {
+                        <span [title]="r.lastSyncAt | appDate:'datetime'">{{ ago(r.lastSyncAt) }}</span>
+                      } @else {
+                        <span class="text-muted" aria-hidden="true">—</span><span class="visually-hidden">Never</span>
+                      }
+                    </td>
+                    <td>
+                      @if (r.openReviewCount > 0) {
+                        @if (canReview()) {
+                          <a routerLink="/admin/pos/offline-review">{{ r.openReviewCount }}</a>
+                        } @else {
+                          {{ r.openReviewCount }}
+                        }
+                        @if (r.heldCount > 0) {
+                          <span class="status-tag status-tag--danger ms-1">{{ r.heldCount }} held</span>
+                        }
+                      } @else {
+                        <span class="text-muted">0</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <p class="text-muted small mt-2">
+          <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+          Last contact is the newest shift, sale or offline upload the server has from the till. Tills do not yet report a heartbeat, their app version or sales still waiting to be sent.
+        </p>
+      }
+    }
+  }
+</section>

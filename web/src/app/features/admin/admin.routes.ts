@@ -1277,6 +1277,13 @@ export const ADMIN_ROUTES: Routes = [
       import('./pos/pos-session-detail.component').then((m) => m.PosSessionDetailComponent),
   },
   {
+    // G-54: till sync health — POS.TILL.VIEW, the GET /pos/till-health code.
+    path: 'pos/till-health',
+    canActivate: [requirePermission('POS.TILL.VIEW')],
+    loadComponent: () =>
+      import('./pos/pos-till-health.component').then((m) => m.PosTillHealthComponent),
+  },
+  {
     path: 'pos/offline-review',
     canActivate: [requirePermission('POS.OFFLINE.REVIEW')],
     loadComponent: () =>

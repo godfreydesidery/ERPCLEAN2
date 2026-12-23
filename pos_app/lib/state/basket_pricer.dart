@@ -69,6 +69,22 @@ class BasketPricer {
     return ok;
   }
 
+  /// Applies a price the server already resolved for [lineId] — the one-trip
+  /// scan (ERP G-54) — exactly as [price] would write its own answer, under the
+  /// same guards: nothing is written if the customer changed since
+  /// [customerUid] was asked about, or the line's unit no longer matches.
+  ///
+  /// Returns false when [row] is not for the line's product and unit; the
+  /// caller then prices the line with [price] as before.
+  bool applyResolved(String lineId, ResolvedUnitPrice row, {String? customerUid}) {
+    final cart = _ref.read(cartProvider);
+    final line = cart.lines.where((l) => l.localId == lineId).firstOrNull;
+    if (line == null || line.voided) return false;
+    if (row.productUid != line.product.uid || row.unitUid != line.unit.uid) return false;
+    _apply([line], {row.productUid: row}, customerUid, minorUnitsFor(cart.currency));
+    return true;
+  }
+
   /// Writes the answers back, skipping any line that changed while the request
   /// was in flight (unit switched, removed, or the customer changed again —
   /// that newer change has its own pricing on the way).

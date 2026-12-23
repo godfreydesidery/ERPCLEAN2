@@ -19,6 +19,7 @@ import '../../state/cart_controller.dart';
 import '../../state/parked_sale_store.dart';
 import '../../state/catalog_cache.dart';
 import '../../state/price_cache.dart';
+import '../../state/scan_lookup.dart';
 import '../../state/providers.dart';
 import '../../state/stock_cache.dart';
 import '../../widgets/category_bar.dart';
@@ -202,7 +203,8 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       {double quantity = 1,
       double? fixedQuantity,
       double? overridePrice,
-      SaleUnit? saleUnit}) {
+      SaleUnit? saleUnit,
+      ScanHit? scanned}) {
     final app = ref.read(appControllerProvider);
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));
@@ -217,12 +219,17 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         fixedQuantity: fixedQuantity,
         overridePrice: overridePrice);
     final lineId = ref.read(cartProvider).selectedId;
+    // A one-trip scan (G-54) already carries the price and the stock; anything
+    // it could not answer is read as before.
+    final quick = ref.read(scanLookupProvider);
     if (overridePrice == null && lineId != null) {
-      _priceLine(lineId, p, chosen);
+      if (scanned == null || !quick.applyPrice(lineId, scanned)) {
+        _priceLine(lineId, p, chosen);
+      }
     }
     // One stock read for the item just added, so its line can warn when the
     // branch is short — the only stock query a scan makes (POS-G08).
-    _refreshStock(p.code);
+    if (scanned == null || !quick.applyStock(scanned)) _refreshStock(p.code);
   }
 
   /// Patch a line's preview price for the unit it is being sold in. The lookup
@@ -271,6 +278,18 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// at this branch.", ERP ADR-0073). Any other failure is rethrown.
   Future<({bool handled, String? refusal})> _addByBarcode(String value) async {
     try {
+      // One round trip when the server offers it (G-54); null = the calls
+      // below. A refused price label also goes below, to its existing message.
+      final quick = await ref.read(scanLookupProvider).lookup(_companyId, value);
+      if (!mounted) return (handled: true, refusal: null);
+      final hit = quick?.hit;
+      if (quick != null && hit == null) return (handled: false, refusal: quick.refusal);
+      if (hit != null && !hit.priceLabel) {
+        _addProduct(hit.product,
+            fixedQuantity: hit.derivedQuantity, saleUnit: hit.unit, scanned: hit);
+        _resetSearch();
+        return (handled: true, refusal: null);
+      }
       final bc =
           await ref.read(catalogServiceProvider).lookupBarcode(_companyId, value);
       if (!mounted) return (handled: true, refusal: null);
