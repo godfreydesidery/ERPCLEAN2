@@ -141,7 +141,8 @@ public class StockController {
             @RequestParam Long branchId,
             Pageable pageable) {
         Page<LocationOnHandRowDto> page =
-                locationOnHandQuery.queryForBranch(companyId, branchId, pageable);
+                locationOnHandQuery.queryForBranch(companyId, branchId, pageable,
+                        perm.has("INVENTORY.VALUATION.VIEW"));
         return ApiResponse.ok(page.getContent(), PageMeta.from(page));
     }
 
