@@ -12,6 +12,7 @@ import '../../core/money.dart';
 import '../../core/version.dart';
 import '../../models/auth.dart';
 import '../../models/context.dart';
+import '../../models/customer_account.dart';
 import '../../models/enums.dart';
 import '../../models/pos.dart';
 import '../../models/restaurant.dart';
@@ -25,6 +26,7 @@ import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../offline/sync_sheet.dart';
 import '../catalog/add_product_dialog.dart';
+import '../customer_account/customer_account.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../receipt/receipt_view.dart';
 import '../receipt/report_text.dart';
@@ -238,6 +240,18 @@ class _SessionDrawer extends ConsumerWidget {
           enabled: s != null && s.status.isOpen && !offline,
           disabledNote: offline ? needsServer : 'Only while the session is open',
           onTap: () => _expense(context, ref)));
+    }
+    // G-44: a named customer's balance, and taking a payment against what they
+    // owe. Needs the server: credit and debt payments are never taken offline.
+    if (!app.isWaiter && (app.can(Perms.arView) || app.can(Perms.arReceiptRecord))) {
+      out.add(_action(Icons.account_balance_wallet_outlined, 'Customer account',
+          'Balance owed · take a debt payment',
+          enabled: !offline,
+          disabledNote: kCreditNeedsOnline,
+          onTap: () {
+        Navigator.pop(context);
+        openCustomerAccount(context, ref);
+      }));
     }
     if (app.can(Perms.salesInvoiceView)) {
       out.add(_action(Icons.receipt_long_outlined, "Today's sales",

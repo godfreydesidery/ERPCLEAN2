@@ -9,7 +9,9 @@ import '../../core/api/api_exception.dart';
 import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
 import '../../models/auth.dart';
+import '../../models/customer_account.dart';
 import '../../models/enums.dart';
+import '../../models/parties.dart';
 import '../../models/restaurant.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
@@ -21,6 +23,7 @@ import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
+import '../customer_account/customer_account.dart';
 import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
 import '../receipt/receipt_view.dart';
@@ -223,6 +226,23 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// receipt; travels as the tender's reference.
   String? _compGivenTo;
 
+  /// G-44: the cashier chose to put what is not paid now on the customer's
+  /// account. Online only, named credit-account customers only — the server
+  /// re-checks both, and the credit limit and hold.
+  bool _onAccount = false;
+
+  /// The manager who approved going over the customer's credit limit, once
+  /// asked (`SALES.CREDIT.OVERRIDE`).
+  String? _creditAuthoriserUid;
+
+  /// The server refused the sale as over the credit limit, so the manager
+  /// approval path is worth offering.
+  bool _offerCreditApproval = false;
+
+  /// The on-account amount the cashier last confirmed, so a retry after a
+  /// manager's approval does not ask again for the same figure.
+  double? _onAccountConfirmed;
+
   /// Mobile-money / card references already given, by tender slot, so a Retry
   /// of this sale does not ask again and sends the same body ('' = the card
   /// reference was skipped).
@@ -247,6 +267,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   double get _remaining => (_gross - _paid).clamp(0, double.infinity);
 
   double get _typed => double.tryParse(_amountCtrl.text) ?? 0;
+
+  /// What goes on the customer's account if the sale completes now: the total
+  /// less the tenders (and the amount still in the box). 0 when not on account
+  /// or the total is not known yet.
+  double get _onAccountPreview {
+    if (!_onAccount || _hasUnpriced) return 0;
+    final paid = _paid + _typed;
+    return (_gross - paid).clamp(0, double.infinity);
+  }
 
   /// Sets the amount box (quick-cash presets) and keeps focus so the hardware
   /// keyboard can keep editing.
@@ -369,12 +398,17 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // Tender-coverage guard — only when the total is KNOWN (a fully-priced
     // basket). When a line has no preview price the total is indeterminate, so
     // we let the server price it rather than gate on a 0/partial preview.
-    if (knownGross && _tenders.isNotEmpty && _paid + 0.0001 < _gross) {
+    // G-44: on account the tenders may fall short — the rest is the credit.
+    if (_onAccount && ref.read(offlineControllerProvider).offline) {
+      showToast(context, kCreditNeedsOnline);
+      return;
+    }
+    if (!_onAccount && knownGross && _tenders.isNotEmpty && _paid + 0.0001 < _gross) {
       showToast(context, 'Tendered ${formatAmount(_paid)} is less than the '
           'total ${formatAmount(_gross)}.');
       return;
     }
-    if (knownGross && _tenders.isEmpty && _typed > 0 && _typed + 0.0001 < _gross) {
+    if (!_onAccount && knownGross && _tenders.isEmpty && _typed > 0 && _typed + 0.0001 < _gross) {
       showToast(context, 'Tendered ${formatAmount(_typed)} is less than the '
           'total ${formatAmount(_gross)}. Use Add tender to split, or key the full amount.');
       return;
@@ -400,7 +434,33 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // recorded as cash.
     List<PosTender>? tenders;
     double? tendered;
-    if (_tenders.isNotEmpty) {
+    var onAccount = false;
+    if (_onAccount) {
+      // On account: whatever is tendered now (possibly nothing), the rest on
+      // the customer's account. Never the single-exact-cash fast path.
+      if (_tenders.isNotEmpty) {
+        tenders = List.of(_tenders);
+      } else if (_typed > 0) {
+        tenders = [PosTender(tenderType: _type, amount: _typed)];
+      } else {
+        tenders = <PosTender>[];
+      }
+      final cash = tenders
+          .where((t) => t.tenderType == TenderType.cash)
+          .fold(0.0, (s, t) => s + t.amount);
+      tendered = cash > 0 ? cash : null;
+      final paidNow = tenders.fold(0.0, (s, t) => s + t.amount);
+      // Paid in full after all: an ordinary sale, nothing goes on account.
+      onAccount = !knownGross || paidNow + 0.0001 < _gross;
+      if (onAccount) {
+        final credit = knownGross ? _gross - paidNow : null;
+        if (credit == null || _onAccountConfirmed != credit) {
+          final ok = await _confirmOnAccount(credit, cart.customer?.displayName ?? '');
+          if (!ok || !mounted) return;
+          _onAccountConfirmed = credit;
+        }
+      }
+    } else if (_tenders.isNotEmpty) {
       tenders = _tenders;
       tendered = _cashPortion();
     } else if (_type == TenderType.cash) {
@@ -470,7 +530,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     final resto = _resto;
     if (resto != null) {
       await _payRestaurantOrder(resto, session.uid,
-          tenders: tenders, tendered: tendered, ageVerified: ageVerified);
+          tenders: tenders,
+          tendered: tendered,
+          ageVerified: ageVerified,
+          onAccount: onAccount);
       return;
     }
 
@@ -480,6 +543,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       tenderedAmount: tendered,
       ageVerified: ageVerified,
       capturedAt: _capturedAt,
+      onAccount: onAccount,
+      creditAuthorisedByUid: onAccount ? _creditAuthoriserUid : null,
     );
 
     setState(() {
@@ -488,6 +553,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _rejection = null;
       _serverDetail = null;
       _offerDiscountApproval = false;
+      _offerCreditApproval = false;
     });
     final pendingStore = ref.read(pendingSaleStoreProvider);
     try {
@@ -550,14 +616,20 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     required List<PosTender>? tenders,
     required double? tendered,
     required bool ageVerified,
+    bool onAccount = false,
   }) async {
     final cart = ref.read(cartProvider);
     final body = <String, dynamic>{
       'sessionUid': sessionUid,
       'customerId': cart.customer?.id,
       'currency': cart.currency,
-      if (tenders != null && tenders.isNotEmpty)
+      if (onAccount)
+        'tenders': (tenders ?? const <PosTender>[]).map((t) => t.toJson()).toList()
+      else if (tenders != null && tenders.isNotEmpty)
         'tenders': tenders.map((t) => t.toJson()).toList(),
+      // G-44: charge to the customer's account at bill payment.
+      if (onAccount) 'onAccount': true,
+      if (onAccount) 'creditAuthorisedByUid': ?_creditAuthoriserUid,
       'tenderedAmount': ?tendered,
       'expectedTotal': _quote?.grossTotal ?? resto.total,
       'ageVerified': ageVerified,
@@ -571,6 +643,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _rejection = null;
       _serverDetail = null;
       _offerDiscountApproval = false;
+      _offerCreditApproval = false;
     });
     try {
       final paid = await ref
@@ -650,6 +723,21 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // A refused complimentary approval is asked for again on the next attempt.
     if (!undecided) _compAuthoriserUid = null;
 
+    // G-44: credit refusals. Over the limit → a manager may approve it; an
+    // approval that did not check out is dropped so another can be asked for;
+    // a walk-in or an account on hold has no remedy at the till, so "On
+    // account" is switched off and the balance re-read.
+    final code = e.errorCode;
+    final canApproveCredit =
+        !undecided && refusalOffersCreditApproval(status: status, errorCode: code);
+    if (!undecided && code == kCreditApprovalRefused) _creditAuthoriserUid = null;
+    if (!undecided && (code == kCreditOnHold || code == kCreditWalkIn)) {
+      _onAccount = false;
+      _onAccountConfirmed = null;
+      final uid = ref.read(cartProvider).customer?.uid;
+      if (uid != null) ref.invalidate(customerAccountProvider(uid));
+    }
+
     setState(() {
       _busy = false;
       _ambiguous = undecided;
@@ -659,6 +747,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       // explanation that used to be dropped on the floor.
       _serverDetail = undecided ? e.message : null;
       _offerDiscountApproval = canApprove;
+      _offerCreditApproval = canApproveCredit;
     });
     if (status == PosSaleFlowStatus.staleReplay) {
       showToast(context,
@@ -734,6 +823,61 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _rejection = null;
       _serverDetail = null;
       _offerDiscountApproval = false;
+    });
+    showToast(context, 'Approved by ${approval.approverLabel}.', ok: true);
+    await _complete();
+  }
+
+  /// Confirms the amount going on the customer's account. [credit] is null
+  /// when the total is not known yet (an item has no preview price).
+  Future<bool> _confirmOnAccount(double? credit, String customer) async {
+    final cur = ref.read(cartProvider).currency;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
+        title: const Text('Put it on account?'),
+        content: Text(credit == null
+            ? 'Whatever is not paid now goes on ${customer.isEmpty ? "the customer" : customer}\'s '
+                'account, to be paid later.'
+            : '${formatMoneyParts(credit, cur)} goes on '
+                '${customer.isEmpty ? "the customer" : customer}\'s account, to be paid later.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          OrbixButton(
+              label: 'Put on account', onPressed: () => Navigator.pop(context, true)),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
+  /// Asks a manager to approve putting this sale on account although it takes
+  /// the customer over their credit limit (G-44), then retries under the SAME
+  /// key. The server re-checks the named manager against
+  /// `SALES.CREDIT.OVERRIDE` in this company; an account on hold has no
+  /// approval path at all.
+  Future<void> _approveCreditAndRetry() async {
+    if (_busy || !_offerCreditApproval) return;
+    setState(() => _offerCreditApproval = false);
+    final cart = ref.read(cartProvider);
+    final credit = _onAccountConfirmed;
+    final approval = await showManagerApproval(context, ref,
+        action: GatedAction.creditOverride,
+        detail: '${cart.customer?.displayName ?? 'Customer'}: '
+            '${credit == null ? 'the unpaid rest' : formatMoneyParts(credit, cart.currency)} on account',
+        correlationId: _txnId);
+    if (approval == null || !mounted) return;
+    final uid = approval.authoriserUid?.trim() ?? '';
+    if (uid.isEmpty) {
+      showToast(context, 'That approval could not be applied. Try again.');
+      return;
+    }
+    setState(() {
+      _creditAuthoriserUid = uid;
+      _rejection = null;
+      _serverDetail = null;
     });
     showToast(context, 'Approved by ${approval.approverLabel}.', ok: true);
     await _complete();
@@ -941,10 +1085,13 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             _tenderList(shrink: true)
           else
             Expanded(child: _tenderList()),
+          _accountSection(cart.customer),
           const Divider(),
           _summaryRow('Total', _gross, bold: true),
           _summaryRow('Paid', _paid),
-          if (_tenders.isNotEmpty && !_hasUnpriced && _remaining > 0)
+          if (_onAccount && _onAccountPreview > 0)
+            _summaryRow('On account', _onAccountPreview, bold: true)
+          else if (_tenders.isNotEmpty && !_hasUnpriced && _remaining > 0)
             _summaryRow('Remaining', _remaining, bold: true),
           if (change > 0) _summaryRow('Change', change, accent: true),
           if (_ambiguous) ...[
@@ -960,6 +1107,58 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             const SizedBox(height: 10),
             _rejectedBanner(_rejection!),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// G-44: the named customer's balance and the "On account" switch. Nothing
+  /// for the walk-in; a plain note when credit is not possible.
+  Widget _accountSection(Customer? customer) {
+    if (customer == null || customer.isWalkIn) return const SizedBox.shrink();
+    final offline = ref.watch(offlineControllerProvider).offline;
+    final account = (offline || customer.uid.isEmpty)
+        ? null
+        : ref.watch(customerAccountProvider(customer.uid)).value;
+    final verdict = onAccountAvailability(
+        offline: offline, customerKind: customer.customerKind, account: account);
+    // An option that disappeared (went offline, account put on hold) is off.
+    if (!verdict.available && _onAccount) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _onAccount = false);
+      });
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CustomerAccountStrip(customer: customer, allowPayment: false),
+          if (verdict.available)
+            SwitchListTile(
+              key: const Key('pay-on-account'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _onAccount,
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                        _onAccount = v;
+                        _onAccountConfirmed = null;
+                        _offerCreditApproval = false;
+                      }),
+              title: const Text('Put the unpaid rest on account',
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+              subtitle: const Text('Take part payment now, or none — the rest is owed.',
+                  style: TextStyle(fontSize: 11.5)),
+            )
+          else if (verdict.note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(verdict.note!,
+                  key: const Key('pay-on-account-note'),
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+            ),
         ],
       ),
     );
@@ -1179,6 +1378,16 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           // failure routes to the ambiguous banner, which says to press Retry.
           const Text('Nothing was charged. Fix it and try again.',
               style: TextStyle(color: AppColors.ink2, fontSize: 11.5)),
+          if (_offerCreditApproval) ...[
+            const SizedBox(height: 10),
+            OrbixButton(
+              label: 'Get manager approval to go over the limit',
+              icon: Icons.verified_user_outlined,
+              kind: BtnKind.ghost,
+              block: true,
+              onPressed: _busy ? null : _approveCreditAndRetry,
+            ),
+          ],
           if (_offerDiscountApproval) ...[
             const SizedBox(height: 10),
             OrbixButton(

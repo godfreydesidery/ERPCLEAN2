@@ -320,6 +320,17 @@ class Receipt {
     return (paid - invoice.grossTotalAmount).clamp(0, double.infinity);
   }
 
+  /// G-44: what this sale left on the customer's account — the total less the
+  /// payments net of change. 0 for a fully paid sale, and 0 when the lines were
+  /// not loaded (a receipt built from the header alone cannot tell an unloaded
+  /// payment list from a sale on account, so it claims nothing).
+  double get onAccountAmount {
+    if (lines.isEmpty || invoice.soldOffline) return 0;
+    final paid = payments.fold<double>(0, (s, p) => s + p.amount - p.changeAmount);
+    final owed = invoice.grossTotalAmount - paid;
+    return owed > 0.005 ? owed : 0;
+  }
+
   Map<String, dynamic> toJson() => {
         'invoice': invoice.toJson(),
         'lines': lines.map((l) => l.toJson()).toList(),

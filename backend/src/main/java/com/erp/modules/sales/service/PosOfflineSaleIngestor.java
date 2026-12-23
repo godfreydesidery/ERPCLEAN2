@@ -388,6 +388,13 @@ public class PosOfflineSaleIngestor {
             return "The sale's time is in the future; check the till's clock.";
         }
         var customer = customers.findByCompanyIdAndId(till.getCompanyId(), sale.customerId());
+        // G-44 (owner ruling 2026-12-23): credit at the till is online only. Named first so the
+        // manager's review list says why, rather than the generic walk-in sentence below.
+        if (customer.isPresent()
+                && customer.get().getCustomerKind() == CustomerKind.CREDIT_ACCOUNT) {
+            return "Sales on account need the till to be online, so this offline sale to a credit"
+                    + " customer was not posted.";
+        }
         if (customer.isEmpty() || customer.get().getCustomerKind() != CustomerKind.CASH_WALK_IN) {
             return "Offline sales must be to the walk-in customer.";
         }

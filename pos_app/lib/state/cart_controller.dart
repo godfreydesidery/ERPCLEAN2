@@ -224,6 +224,8 @@ class CartState {
     bool ageVerified = false,
     String? notes,
     DateTime? capturedAt,
+    bool onAccount = false,
+    String? creditAuthorisedByUid,
   }) {
     final reqLines = activeLines
         .map((l) => {
@@ -242,10 +244,16 @@ class CartState {
       'agentId': agent?.id,
       'currency': currency,
       'lines': reqLines,
-      if (tenders != null && tenders.isNotEmpty)
+      // G-44: on account the tenders may be fewer than the total, or none at
+      // all — sent explicitly, so the server never settles it as exact cash.
+      if (onAccount)
+        'tenders': (tenders ?? const <PosTender>[]).map((t) => t.toJson()).toList()
+      else if (tenders != null && tenders.isNotEmpty)
         'tenders': tenders.map((t) => t.toJson()).toList(),
       'tenderedAmount': ?tenderedAmount,
       'ageVerified': ageVerified,
+      if (onAccount) 'onAccount': true,
+      'creditAuthorisedByUid': ?creditAuthorisedByUid,
       'notes': ?(notes ?? this.notes),
       if (capturedAt != null) 'capturedAt': capturedAt.toUtc().toIso8601String(),
     };

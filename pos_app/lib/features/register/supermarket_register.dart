@@ -25,6 +25,7 @@ import '../../widgets/category_bar.dart';
 import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
+import '../customer_account/customer_account.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
 
@@ -1766,7 +1767,19 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
+  /// The customer chip, and under it a named customer's balance (G-44).
   Widget _customerChip(CartState cart) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _customerChipButton(cart),
+        CustomerAccountStrip(customer: cart.customer),
+      ],
+    );
+  }
+
+  Widget _customerChipButton(CartState cart) {
     return InkWell(
       borderRadius: AppRadii.brSm,
       onTap: () => showCustomerPicker(context, ref),
