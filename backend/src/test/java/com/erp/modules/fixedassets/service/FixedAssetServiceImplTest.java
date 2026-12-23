@@ -182,6 +182,58 @@ class FixedAssetServiceImplTest {
     }
 
     // -------------------------------------------------------------------------
+    // Acquire from bill: double-capitalisation guard + goods-line rejection
+    // -------------------------------------------------------------------------
+
+    private com.erp.modules.ap.domain.dto.SupplierBillDto billWith(String goodsGrUid, String... netByLine) {
+        var bill = mock(com.erp.modules.ap.domain.dto.SupplierBillDto.class);
+        when(bill.companyId()).thenReturn(COMPANY_ID);
+        when(bill.uid()).thenReturn("BILL1");
+        when(bill.status()).thenReturn(com.erp.modules.ap.domain.enums.SupplierBillStatus.MATCHED);
+        java.util.List<com.erp.modules.ap.domain.dto.SupplierBillLineDto> lines = new java.util.ArrayList<>();
+        for (int i = 0; i < netByLine.length; i++) {
+            var l = mock(com.erp.modules.ap.domain.dto.SupplierBillLineDto.class);
+            when(l.uid()).thenReturn("L" + (i + 1));
+            when(l.lineNetAmount()).thenReturn(new BigDecimal(netByLine[i]));
+            when(l.grLineUid()).thenReturn(i == 0 ? goodsGrUid : null);
+            lines.add(l);
+        }
+        when(bill.lines()).thenReturn(lines);
+        when(billService.getByUid("BILL1")).thenReturn(bill);
+        return bill;
+    }
+
+    private com.erp.modules.fixedassets.domain.dto.AcquireFromBillRequest acquire(String lineUid) {
+        return new com.erp.modules.fixedassets.domain.dto.AcquireFromBillRequest(
+                COMPANY_ID, BRANCH_ID, "BILL1", lineUid, CATEGORY_ID, "Truck", BigDecimal.ZERO,
+                DepreciationMethod.STRAIGHT_LINE, 36, null, ACQ_DATE, ACQ_DATE, null, null, null);
+    }
+
+    @Test
+    void acquireFromBill_secondCapitalisationOfSameBill_isRejected() {
+        billWith(null, "5000");
+        when(assetRepo.sumAcquisitionCostByBill(COMPANY_ID, "BILL1")).thenReturn(new BigDecimal("5000"));
+
+        assertThatThrownBy(() -> service.acquireFromBill(acquire("L1")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("already been registered");
+        verify(assetRepo, never()).save(any());
+        verify(glPoster, never()).postCapitalisation(any(), any(), any(), any(), any(),
+                org.mockito.ArgumentMatchers.anyBoolean(), any());
+    }
+
+    @Test
+    void acquireFromBill_goodsLine_isRejected() {
+        billWith("GRL1", "5000");
+        when(assetRepo.sumAcquisitionCostByBill(COMPANY_ID, "BILL1")).thenReturn(BigDecimal.ZERO);
+
+        assertThatThrownBy(() -> service.acquireFromBill(acquire("L1")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("received goods");
+        verify(assetRepo, never()).save(any());
+    }
+
+    // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
