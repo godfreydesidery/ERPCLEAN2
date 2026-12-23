@@ -58,6 +58,10 @@ ZReadBreakdown _b() => ZReadBreakdown.fromJson({
       'teamMembers': [
         {'name': 'Imani Samantar', 'amount': 888000, 'count': '40'},
       ],
+      'voidCount': '2',
+      'voidAmount': 23600,
+      'returnCount': '1',
+      'returnAmount': 5900,
     });
 
 void main() {
@@ -81,6 +85,43 @@ void main() {
     expect(t, contains('BURGER & WINGS'));
     expect(t, contains('KITCHEN'));
     expect(t, contains('Imani Samantar (40)'));
+  });
+
+  test('prints the shift\'s voids and returns with their values (G-29)', () {
+    for (final width in [kCols58mm, kCols80mm]) {
+      final lines =
+          buildZReadText(z: _z(breakdown: _b()), ctx: _ctx, width: width).split('\n');
+      final voids = lines.firstWhere((l) => l.startsWith('Voided sales (2)'));
+      expect(voids, endsWith(formatAmount(23600)));
+      final returns = lines.firstWhere((l) => l.startsWith('Returns (1)'));
+      expect(returns, endsWith(formatAmount(5900)));
+      expect(lines.indexOf(voids),
+          greaterThan(lines.indexWhere((l) => l.startsWith('Transactions'))));
+    }
+  });
+
+  test('a server that sends no void figures prints no void lines', () {
+    final z = ZRead.fromJson({
+      'sessionUid': 'S1',
+      'totalSalesAmount': 0,
+      'invoiceCount': '0',
+      'tenderSubtotals': [],
+      'breakdown': {
+        'grossSalesAmount': 0,
+        'discountAmount': 0,
+        'netSalesAmount': 0,
+        'vatAmount': 0,
+        'transactionCount': '0',
+        'categories': [],
+        'departments': [],
+        'teamMembers': [],
+      },
+    });
+    expect(z.breakdown!.voids, isNull);
+    final t = buildZReadText(z: z, ctx: _ctx, width: kCols80mm);
+    expect(t, contains('SUMMARY'));
+    expect(t, isNot(contains('Voided sales')));
+    expect(t, isNot(contains('Returns (')));
   });
 
   test('a long name is cut, never its amount', () {
