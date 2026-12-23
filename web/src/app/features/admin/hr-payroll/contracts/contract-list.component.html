@@ -168,6 +168,49 @@
       </app-modal>
     }
 
+    @if (terminating(); as tc) {
+      <app-modal title="Terminate contract" size="md" [busy]="tSaving()" (closed)="cancelTerminate()">
+        <form id="terminateContractForm" (ngSubmit)="confirmTerminate()" aria-label="Terminate employment contract">
+          <p class="text-muted small">
+            The employee is paid up to and including their last working day in that month's payroll
+            (pro-rated by calendar days) and is left out of later payrolls. Any loan balance is
+            deducted from that final pay. This cannot be undone.
+          </p>
+          <div class="erp-form-grid">
+            <div class="erp-field">
+              <label class="form-label" for="tLastDay">
+                Last working day <span class="text-danger" aria-hidden="true">*</span>
+              </label>
+              <input id="tLastDay" name="tLastDay" type="date" class="form-control" required
+                     [min]="tc.startDate"
+                     [ngModel]="tLastDay()" (ngModelChange)="tLastDay.set($event)" [disabled]="tSaving()" />
+            </div>
+            <div class="erp-field">
+              <label class="form-label" for="tReason">Reason</label>
+              <input id="tReason" name="tReason" type="text" class="form-control" maxlength="255"
+                     placeholder="e.g. Resignation, Redundancy, End of contract"
+                     [ngModel]="tReason()" (ngModelChange)="tReason.set($event)" [disabled]="tSaving()" />
+            </div>
+          </div>
+          @if (tError()) {
+            <div class="alert alert-danger mt-3 mb-0" role="alert">{{ tError() }}</div>
+          }
+          <div class="app-modal__actions">
+            <button type="button" class="btn btn-outline-secondary" [disabled]="tSaving()"
+                    (click)="cancelTerminate()">Cancel</button>
+            <button type="submit" class="btn btn-danger" [disabled]="tSaving()">
+              @if (tSaving()) {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                Terminating…
+              } @else {
+                Terminate contract
+              }
+            </button>
+          </div>
+        </form>
+      </app-modal>
+    }
+
     <!-- Contracts list -->
     @if (selectedEmployeeUid()) {
       @switch (state()) {

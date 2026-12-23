@@ -60,6 +60,9 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -207,26 +210,30 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                     existing.stream()
                             .flatMap(l -> lineItems.findByPayrollLineIdOrderByItemKindAscLabelAsc(l.getId()).stream())
                             .toList());
-            existing.forEach(l -> snapshots.findByPayrollLineId(l.getId()).ifPresent(snapshots::delete));
+            // In batch too: a plain delete() is write-behind, so it reached Postgres after the line
+            // DELETE and broke fk_payroll_statutory_snapshot_line on every recalculation.
+            snapshots.deleteAllInBatch(
+                    existing.stream()
+                            .flatMap(l -> snapshots.findByPayrollLineId(l.getId()).stream())
+                            .toList());
             lines.deleteAllInBatch(existing);
         }
 
-        // Collect active employees with active contracts
-        List<Employee> activeEmployees = employees.findByCompanyIdAndStatus(companyId, EmploymentStatus.ACTIVE);
-        int headcount = (int) activeEmployees.stream()
-                .filter(e -> contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(companyId, e.getId()).isPresent())
-                .count();
+        // Who is on this payroll (G-39): active staff with an active contract, plus leavers whose
+        // last day falls in (or after) this period — a leaver is paid for their last month and
+        // left out of every later one. Anyone employed on no day of the month is skipped.
+        List<PayrollMember> members = payrollMembers(companyId, periodStart, periodEnd);
+        int headcount = members.size();
+        int daysInMonth = ym.lengthOfMonth();
 
         BigDecimal grossRunTotal  = BigDecimal.ZERO;
         BigDecimal deductRunTotal = BigDecimal.ZERO;
         BigDecimal netRunTotal    = BigDecimal.ZERO;
         BigDecimal erCostTotal    = BigDecimal.ZERO;
 
-        for (Employee emp : activeEmployees) {
-            var contractOpt = contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(companyId, emp.getId());
-            if (contractOpt.isEmpty()) continue; // skip employees without active contract
-
-            EmploymentContract contract = contractOpt.get();
+        for (PayrollMember member : members) {
+            Employee emp = member.employee();
+            EmploymentContract contract = member.contract();
             BigDecimal basicSalary = contract.getBaseSalaryAmount();
             String currency = CurrencyCode.value(contract.getCurrency());
 
@@ -246,6 +253,13 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             BigDecimal grossAmount    = basicSalary;
             BigDecimal taxableAmount  = basicSalary;
             BigDecimal pensionable    = basicSalary;
+            // G-39: the parts of pay that follow the days employed (basic + pro-ratable earnings),
+            // and the one-off final-pay lines that never do.
+            BigDecimal proRatableGross       = basicSalary;
+            BigDecimal proRatableTaxable     = basicSalary;
+            BigDecimal proRatablePensionable = basicSalary;
+            BigDecimal finalPayGross         = BigDecimal.ZERO;
+            BigDecimal finalPayTaxable       = BigDecimal.ZERO;
 
             lineItems.save(new PayrollLineItem(line.getId(), companyId, null,
                     "EARNING", "Basic Salary", basicSalary, null, p.userId()));
@@ -269,6 +283,14 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                     grossAmount   = grossAmount.add(itemAmount);
                     if (pc.isTaxable())     taxableAmount = taxableAmount.add(itemAmount);
                     if (pc.isPensionable()) pensionable   = pensionable.add(itemAmount);
+                    if (FinalPayNotes.isFinalPay(ri)) {
+                        finalPayGross = finalPayGross.add(itemAmount);
+                        if (pc.isTaxable()) finalPayTaxable = finalPayTaxable.add(itemAmount);
+                    } else if (pc.isProRatable()) {
+                        proRatableGross = proRatableGross.add(itemAmount);
+                        if (pc.isTaxable())     proRatableTaxable     = proRatableTaxable.add(itemAmount);
+                        if (pc.isPensionable()) proRatablePensionable = proRatablePensionable.add(itemAmount);
+                    }
                     lineItems.save(new PayrollLineItem(line.getId(), companyId, pc.getId(),
                             "EARNING", pc.getName(), itemAmount, pc.getGlAccountId(), p.userId()));
                 } else {
@@ -284,17 +306,44 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                 }
             }
 
+            // --- Joiners and leavers: pro-rate by calendar days employed (G-39) ---
+            // Owner ruling 2026-12-23: calendar days employed in the month ÷ calendar days in the
+            // month, on basic pay and the pro-ratable earnings. Shown on the payslip as a negative
+            // earning, like unpaid leave, so earnings still add up to gross pay.
+            BigDecimal basicPaid = basicSalary;
+            BigDecimal employmentCut = BigDecimal.ZERO;
+            BigDecimal employmentTaxableCut = BigDecimal.ZERO;
+            int daysEmployed = member.daysEmployed();
+            if (daysEmployed < daysInMonth) {
+                employmentCut = proRatableGross.subtract(byDays(proRatableGross, daysEmployed, daysInMonth));
+                employmentTaxableCut = proRatableTaxable.subtract(
+                        byDays(proRatableTaxable, daysEmployed, daysInMonth));
+                pensionable = pensionable.subtract(proRatablePensionable.subtract(
+                        byDays(proRatablePensionable, daysEmployed, daysInMonth)));
+                basicPaid = byDays(basicSalary, daysEmployed, daysInMonth);
+                if (employmentCut.signum() > 0) {
+                    lineItems.save(new PayrollLineItem(line.getId(), companyId, null,
+                            "EARNING", "Pro-rated: " + daysEmployed + " of " + daysInMonth + " days",
+                            employmentCut.negate(), null, p.userId()));
+                }
+            }
+
             // --- Unpaid leave pro-rata (FR-HR-13) ---
             // The reduction is applied to the PAY itself (G-02), so gross pay, PAYE, SDL, WCF, the
             // payslip and the GL wages posting all use one reduced figure. Fixed 22-day month.
+            // Valued on the full month's pay (a day of unpaid leave costs the same for a joiner),
+            // and never on a leaver's one-off final-pay lines.
+            BigDecimal unpaidDeduction = BigDecimal.ZERO;
+            BigDecimal unpaidTaxableCut = BigDecimal.ZERO;
             BigDecimal unpaidLeaveDays = leaveRequests.sumApprovedUnpaidDaysOverlapping(
                     companyId, emp.getId(), periodStart, periodEnd);
             if (unpaidLeaveDays == null) unpaidLeaveDays = BigDecimal.ZERO;
             if (unpaidLeaveDays.signum() > 0) {
+                BigDecimal leaveBase = grossAmount.subtract(finalPayGross);
                 BigDecimal paidGross = StatutoryCalculator
-                        .proRate(grossAmount, unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS)
+                        .proRate(leaveBase, unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS)
                         .setScale(0, RoundingMode.HALF_UP);
-                BigDecimal unpaidDeduction = grossAmount.subtract(paidGross);
+                unpaidDeduction = leaveBase.subtract(paidGross);
                 if (unpaidDeduction.signum() > 0) {
                     // Shown on the payslip as a negative earning so earnings still add up to gross pay.
                     lineItems.save(new PayrollLineItem(line.getId(), companyId, null,
@@ -302,16 +351,19 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                                     + " of " + DEFAULT_PERIOD_WORKING_DAYS + " days)",
                             unpaidDeduction.negate(), null, p.userId()));
                 }
-                taxableAmount = StatutoryCalculator
-                        .proRate(taxableAmount, unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS)
-                        .setScale(0, RoundingMode.HALF_UP);
-                grossAmount = paidGross;
+                BigDecimal taxableBase = taxableAmount.subtract(finalPayTaxable);
+                unpaidTaxableCut = taxableBase.subtract(StatutoryCalculator
+                        .proRate(taxableBase, unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS)
+                        .setScale(0, RoundingMode.HALF_UP));
             }
+            grossAmount   = grossAmount.subtract(employmentCut).subtract(unpaidDeduction).max(BigDecimal.ZERO);
+            taxableAmount = taxableAmount.subtract(employmentTaxableCut).subtract(unpaidTaxableCut)
+                    .max(BigDecimal.ZERO);
 
             // --- STATUTORY DEDUCTIONS ---
             // PAYE base = taxable pay − employee NSSF (G-01); see StatutoryCalculator#computeForPeriod.
             StatutoryCalculator.StatutoryResult stat = calculator.computeForPeriod(
-                    companyId, payDate, grossAmount, taxableAmount, basicSalary, pensionable,
+                    companyId, payDate, grossAmount, taxableAmount, basicPaid, pensionable,
                     headcount, contract.isNssfMember());
 
             BigDecimal payeAmt    = contract.isPayeResident()  ? stat.paye()         : BigDecimal.ZERO;
@@ -322,14 +374,31 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             BigDecimal heslbAmt   = contract.isHeslbBorrower() ? stat.heslb()        : BigDecimal.ZERO;
 
             // --- LOAN DEDUCTIONS ---
+            // G-39: in a leaver's final month the whole outstanding balance is offset, up to the
+            // net pay left after the other deductions; what still remains is noted on the line
+            // (not flagged — it cannot be recovered through payroll, so it must not block the run).
             List<EmployeeLoan> activeLoans = loans.findActiveWithBalance(companyId, emp.getId());
             BigDecimal loanDeductTotal = BigDecimal.ZERO;
+            BigDecimal netRoom = grossAmount.subtract(payeAmt).subtract(nssfEmpAmt).subtract(heslbAmt)
+                    .subtract(voluntaryDeductTotal).max(BigDecimal.ZERO);
             for (EmployeeLoan loan : activeLoans) {
-                BigDecimal installment = loan.getInstallmentAmount()
-                        .min(loan.getOutstandingAmount());
+                BigDecimal installment;
+                if (member.finalMonth()) {
+                    installment = loan.getOutstandingAmount().min(netRoom);
+                    netRoom = netRoom.subtract(installment);
+                    BigDecimal stillOwed = loan.getOutstandingAmount().subtract(installment);
+                    if (stillOwed.signum() > 0) {
+                        noteLine(line, "Leaver: loan " + loan.getLoanNumber() + " still has "
+                                + stillOwed.setScale(0, RoundingMode.HALF_UP).toPlainString()
+                                + " owing after the final pay. Recover it outside payroll.");
+                    }
+                    if (installment.signum() <= 0) continue;
+                } else {
+                    installment = loan.getInstallmentAmount().min(loan.getOutstandingAmount());
+                }
                 loanDeductTotal = loanDeductTotal.add(installment);
                 lineItems.save(new PayrollLineItem(line.getId(), companyId, null,
-                        "DEDUCTION", "Loan Repayment: " + loan.getLoanNumber(),
+                        "DEDUCTION", LOAN_ITEM_PREFIX + loan.getLoanNumber(),
                         installment, loan.getGlAccountId(), p.userId()));
             }
 
@@ -409,6 +478,13 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                     .collect(Collectors.joining("; "));
             throw new ConflictException("Cannot approve run with FLAGGED payroll lines. Resolve: " + reasons);
         }
+
+        // G-31 maker-checker: the person who prepared the run — created it, calculated it, or
+        // confirmed a leaver's final-pay lines in it — cannot also approve it.
+        MakerChecker.requireSomeoneElse(p, preparedBy(run, p),
+                "Someone else must approve this run. You prepared it, so a second person has to"
+                        + " check it before it is approved.",
+                audit, "payroll_runs", run.getId(), run.getUid(), "PAYROLL_APPROVE_OWN_RUN");
 
         run.setStatus(PayrollRunStatus.APPROVED);
         run.setApprovedAt(Instant.now());
@@ -509,6 +585,12 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                     + " reversed here. Reverse the wage payment in Cash and Bank first, then ask your"
                     + " accountant to correct the payroll with a manual journal.");
         }
+
+        // G-31 maker-checker: reversing a posted run needs someone other than the person who posted it.
+        MakerChecker.requireSomeoneElse(p, MakerChecker.isMe(p, run.getPostedBy()),
+                "Someone else must reverse this run. You posted it, so a second person has to"
+                        + " confirm the reversal.",
+                audit, "payroll_runs", run.getId(), run.getUid(), "PAYROLL_REVERSE_OWN_POST");
 
         // G-03: put the loan instalments this run took back on the balances.
         restoreLoanRepayments(run, p.userId());
@@ -768,11 +850,90 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         }
     }
 
+    /**
+     * G-31. Did the caller prepare this run? The creator ({@code created_by}); the calculator
+     * ({@code updated_by} — only calculate moves a run to CALCULATED and nothing else touches it
+     * there — and each line's {@code created_by}); or whoever confirmed final-pay lines for an
+     * employee on the run (the recurring item's {@code created_by}).
+     */
+    private boolean preparedBy(PayrollRun run, RequestContext.Principal p) {
+        if (MakerChecker.isMe(p, run.getCreatedBy()) || MakerChecker.isMe(p, run.getUpdatedBy())) {
+            return true;
+        }
+        for (PayrollLine line : lines.findByPayrollRunIdOrderByEmployeeIdAsc(run.getId())) {
+            if (MakerChecker.isMe(p, line.getCreatedBy())) {
+                return true;
+            }
+            for (EmployeeRecurringItem item : recurringItems.findByCompanyIdAndEmployeeId(
+                    run.getCompanyId(), line.getEmployeeId())) {
+                if (FinalPayNotes.isFinalPay(item) && MakerChecker.isMe(p, item.getCreatedBy())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** A payroll line to calculate: who, under which contract, and how much of the month. */
+    private record PayrollMember(Employee employee, EmploymentContract contract,
+                                 int daysEmployed, boolean finalMonth) {}
+
+    /**
+     * G-39. Active employees with an active contract, plus leavers (TERMINATED, last day on or
+     * after the period start) under the contract that was in force on their last day. Each is
+     * paid for the calendar days from their hire date (or the 1st) to their last day (or the
+     * month end); someone employed on no day of the month is left out.
+     */
+    private List<PayrollMember> payrollMembers(Long companyId, LocalDate periodStart, LocalDate periodEnd) {
+        List<PayrollMember> members = new ArrayList<>();
+        for (Employee e : employees.findByCompanyIdAndStatus(companyId, EmploymentStatus.ACTIVE)) {
+            contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(companyId, e.getId())
+                    .ifPresent(c -> addMember(members, e, c, periodStart, periodEnd, null));
+        }
+        for (Employee e : employees.findByCompanyIdAndStatusAndTerminationDateGreaterThanEqual(
+                companyId, EmploymentStatus.TERMINATED, periodStart)) {
+            LocalDate lastDay = e.getTerminationDate();
+            contracts.findByCompanyIdAndEmployeeId(companyId, e.getId()).stream()
+                    .filter(c -> !c.getStartDate().isAfter(lastDay))
+                    .max(Comparator.comparing(EmploymentContract::getStartDate))
+                    .ifPresent(c -> addMember(members, e, c, periodStart, periodEnd, lastDay));
+        }
+        return members;
+    }
+
+    private static void addMember(List<PayrollMember> members, Employee e, EmploymentContract c,
+                                  LocalDate periodStart, LocalDate periodEnd, LocalDate lastDay) {
+        LocalDate from = e.getHireDate() != null && e.getHireDate().isAfter(periodStart)
+                ? e.getHireDate() : periodStart;
+        boolean finalMonth = lastDay != null && !lastDay.isAfter(periodEnd);
+        LocalDate to = finalMonth ? lastDay : periodEnd;
+        if (to.isBefore(from)) {
+            return; // not employed on any day of this month
+        }
+        members.add(new PayrollMember(e, c, (int) ChronoUnit.DAYS.between(from, to) + 1, finalMonth));
+    }
+
+    /** {@code amount × days ÷ daysInMonth}, to whole shillings. */
+    private static BigDecimal byDays(BigDecimal amount, int days, int daysInMonth) {
+        return amount.multiply(BigDecimal.valueOf(days))
+                .divide(BigDecimal.valueOf(daysInMonth), 0, RoundingMode.HALF_UP);
+    }
+
+    /** Adds a note to a line without flagging it (the run can still be approved). */
+    private static void noteLine(PayrollLine line, String note) {
+        line.setFlagReason(appendReason(line.getFlagReason(), note));
+    }
+
     /** Flags a payroll line, keeping any reason already recorded. */
     private static void flagLine(PayrollLine line, String reason) {
         line.setStatus(PayrollLineStatus.FLAGGED);
-        String existing = line.getFlagReason();
-        line.setFlagReason(existing == null || existing.isBlank() ? reason : existing + "; " + reason);
+        line.setFlagReason(appendReason(line.getFlagReason(), reason));
+    }
+
+    /** flag_reason is VARCHAR(255): keep what fits rather than fail the whole calculation. */
+    private static String appendReason(String existing, String reason) {
+        String joined = existing == null || existing.isBlank() ? reason : existing + "; " + reason;
+        return joined.length() <= 255 ? joined : joined.substring(0, 254) + "…";
     }
 
     private void requireStatus(PayrollRun run, PayrollRunStatus expected) {

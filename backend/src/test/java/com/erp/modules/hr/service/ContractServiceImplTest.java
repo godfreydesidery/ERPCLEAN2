@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.erp.modules.hr.domain.dto.TerminateContractRequest;
 import com.erp.modules.hr.domain.entity.Employee;
 import com.erp.modules.hr.domain.entity.EmploymentContract;
 import com.erp.modules.hr.domain.enums.ContractType;
@@ -135,6 +136,55 @@ class ContractServiceImplTest {
 
         assertThat(c.isActive()).isFalse();
         assertThat(emp.getStatus()).isEqualTo(EmploymentStatus.TERMINATED);
+    }
+
+    // -----------------------------------------------------------------------
+    // G-39 — terminate with a last working day
+    // -----------------------------------------------------------------------
+
+    @Test
+    void terminateOn_recordsLastDayOnEmployeeAndContract() {
+        EmploymentContract c = makeContract(true);
+        when(contracts.findByUid(CONTRACT_UID)).thenReturn(Optional.of(c));
+        when(contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(COMPANY_ID, 1L)).thenReturn(Optional.empty());
+        Employee emp = makeEmployee(EmploymentStatus.ACTIVE);
+        when(employees.findByCompanyIdAndId(COMPANY_ID, 1L)).thenReturn(Optional.of(emp));
+
+        service.terminate(CONTRACT_UID, new TerminateContractRequest(LocalDate.of(2024, 6, 12), " Redundancy "));
+
+        assertThat(c.isActive()).isFalse();
+        assertThat(c.getEndDate()).isEqualTo(LocalDate.of(2024, 6, 12));
+        assertThat(emp.getStatus()).isEqualTo(EmploymentStatus.TERMINATED);
+        assertThat(emp.getTerminationDate()).isEqualTo(LocalDate.of(2024, 6, 12));
+        assertThat(emp.getTerminationReason()).isEqualTo("Redundancy");
+    }
+
+    @Test
+    void terminateOn_beforeContractStart_isRefusedAndChangesNothing() {
+        EmploymentContract c = makeContract(true);
+        when(contracts.findByUid(CONTRACT_UID)).thenReturn(Optional.of(c));
+        Employee emp = makeEmployee(EmploymentStatus.ACTIVE);
+        when(employees.findByCompanyIdAndId(COMPANY_ID, 1L)).thenReturn(Optional.of(emp));
+
+        assertThatThrownBy(() -> service.terminate(CONTRACT_UID,
+                new TerminateContractRequest(LocalDate.of(2022, 12, 31), null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("cannot be before");
+        assertThat(c.isActive()).isTrue();
+        assertThat(emp.getStatus()).isEqualTo(EmploymentStatus.ACTIVE);
+    }
+
+    @Test
+    void terminate_withoutDate_recordsTodaySoTheLeaverIsPaidThisMonth() {
+        EmploymentContract c = makeContract(true);
+        when(contracts.findByUid(CONTRACT_UID)).thenReturn(Optional.of(c));
+        when(contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(COMPANY_ID, 1L)).thenReturn(Optional.empty());
+        Employee emp = makeEmployee(EmploymentStatus.ACTIVE);
+        when(employees.findById(1L)).thenReturn(Optional.of(emp));
+
+        service.terminate(CONTRACT_UID);
+
+        assertThat(emp.getTerminationDate()).isEqualTo(LocalDate.now());
     }
 
     // -----------------------------------------------------------------------
