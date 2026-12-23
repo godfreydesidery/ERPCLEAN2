@@ -13,6 +13,10 @@ import 'package:orbix_hq/app/app_scope.dart';
 import 'package:orbix_hq/app/theme.dart';
 import 'package:orbix_hq/core/session.dart';
 import 'package:orbix_hq/features/approvals_screen.dart';
+import 'package:orbix_hq/features/cash_position_screen.dart';
+import 'package:orbix_hq/features/change_password_screen.dart';
+import 'package:orbix_hq/features/expiry_screen.dart';
+import 'package:orbix_hq/features/sales_breakdown_screen.dart';
 import 'package:orbix_hq/features/close_till_screen.dart';
 import 'package:orbix_hq/features/create_item_screen.dart';
 import 'package:orbix_hq/features/create_supplier_screen.dart';
@@ -72,6 +76,14 @@ Map<String, Widget> buildScreens() => <String, Widget>{
       'notifications': const NotificationsScreen(),
       'sales by branch': const SalesByBranchScreen(),
       'reorder list': const ReorderScreen(),
+      'cash and bank': const CashPositionScreen(),
+      'sales breakdown by hour': const SalesBreakdownScreen(),
+      'sales breakdown by cashier': const SalesBreakdownScreen(initialView: 1),
+      'sales breakdown payments': const SalesBreakdownScreen(initialView: 2),
+      'expiring stock': const ExpiryScreen(),
+      'change password': const ChangePasswordScreen(),
+      'change password (forced)':
+          ChangePasswordScreen(forced: true, onSignOut: () {}),
     };
 
 // Long names on purpose: the approval must not overflow on a small phone.

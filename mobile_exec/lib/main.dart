@@ -5,6 +5,12 @@ import 'app/brand.dart';
 import 'app/theme.dart';
 import 'core/session.dart';
 import 'features/approvals_screen.dart';
+import 'features/cash_position_screen.dart';
+import 'features/change_password_screen.dart';
+import 'features/expiry_screen.dart';
+import 'features/lock/lock_gate.dart';
+import 'features/lock/pin_setup_screen.dart';
+import 'features/sales_breakdown_screen.dart';
 import 'features/create_item_screen.dart';
 import 'features/create_supplier_screen.dart';
 import 'features/pack_sizes.dart';
@@ -47,11 +53,23 @@ class OrbixHqApp extends StatelessWidget {
         title: Brand.appName,
         debugShowCheckedModeBanner: false,
         theme: buildHqTheme(),
+        navigatorKey: hqNavigatorKey,
+        // The app lock sits above the Navigator, so it covers every page
+        // and dialog, not just the home screen (G-33).
+        builder: (context, child) => LockGate(
+          session: session,
+          navigatorKey: hqNavigatorKey,
+          child: child ?? const SizedBox(),
+        ),
         home: const _Root(),
       ),
     );
   }
 }
+
+/// The app's root Navigator: signing out (or the lock signing the user out)
+/// closes every page that was open over the home screen.
+final hqNavigatorKey = GlobalKey<NavigatorState>();
 
 class _Root extends StatefulWidget {
   const _Root();
@@ -62,7 +80,6 @@ class _Root extends StatefulWidget {
 
 class _RootState extends State<_Root> {
   bool _checking = true;
-  bool _signedIn = false;
 
   @override
   void didChangeDependencies() {
@@ -71,13 +88,8 @@ class _RootState extends State<_Root> {
   }
 
   Future<void> _restore() async {
-    final ok = await AppScope.of(context).session.restore();
-    if (mounted) {
-      setState(() {
-        _signedIn = ok;
-        _checking = false;
-      });
-    }
+    await AppScope.of(context).session.restore();
+    if (mounted) setState(() => _checking = false);
   }
 
   @override
@@ -90,20 +102,38 @@ class _RootState extends State<_Root> {
         ),
       );
     }
-    if (!_signedIn) {
-      return SignInScreen(onSignedIn: () => setState(() => _signedIn = true));
-    }
-    Future<void> signOut() async {
-      await AppScope.of(context).session.signOut();
-      if (mounted) {
-        setState(() {
-          _signedIn = false;
-          _fullApp = false;
-        });
-      }
-    }
-
     final session = AppScope.of(context).session;
+    // Signed-in state comes from the session itself: the lock can sign the
+    // user out (too many wrong PINs) without going through this widget.
+    if (!session.signedIn) {
+      _fullApp = false;
+      return SignInScreen(onSignedIn: () => setState(() {}));
+    }
+    return ListenableBuilder(
+      listenable: session.lock,
+      builder: (context, _) => _signedIn(session),
+    );
+  }
+
+  Widget _signedIn(Session session) {
+    Future<void> signOut() => session.signOut();
+
+    // A temporary password from an administrator: replace it first (HQ-G24).
+    if (session.mustChangePassword) {
+      return ChangePasswordScreen(forced: true, onSignOut: signOut);
+    }
+    // No app PIN on this phone yet: choose one before anything shows (G-33).
+    if (session.lock.needsPin) {
+      return PinSetupScreen(
+        key: ValueKey('pin|${session.userUid}'),
+        session: session,
+        onSignOut: signOut,
+      );
+    }
+    return _home(session, signOut);
+  }
+
+  Widget _home(Session session, Future<void> Function() signOut) {
     // An attendant's phone is a till: it opens on Quick sale (ADR-0074 D-6).
     if (!_fullApp && opensOnQuickSale(session.can)) {
       return QuickSaleScreen(
@@ -173,6 +203,9 @@ class _ShellState extends State<_Shell> {
       'notifications' => const NotificationsScreen(),
       'sales-by-branch' => const SalesByBranchScreen(),
       'reorder' => const ReorderScreen(),
+      'cash' => const CashPositionScreen(),
+      'breakdown' => const SalesBreakdownScreen(),
+      'expiry' => const ExpiryScreen(),
       'quicksale' => const QuickSaleScreen(),
       'restaurant' => RestaurantDashboardScreen(
           onOpenReports: () => _navigate('restaurant-reports')),
