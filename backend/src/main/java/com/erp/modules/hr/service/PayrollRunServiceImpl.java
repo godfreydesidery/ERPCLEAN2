@@ -12,6 +12,7 @@ import com.erp.modules.hr.domain.dto.PayrollRunDto;
 import com.erp.modules.hr.domain.entity.Department;
 import com.erp.modules.hr.domain.entity.Employee;
 import com.erp.modules.hr.domain.entity.EmployeeLoan;
+import com.erp.modules.hr.domain.entity.EmployeeLoanInstallment;
 import com.erp.modules.hr.domain.entity.EmployeeRecurringItem;
 import com.erp.modules.hr.domain.entity.EmploymentContract;
 import com.erp.modules.hr.domain.entity.PayComponent;
@@ -21,6 +22,8 @@ import com.erp.modules.hr.domain.entity.PayrollRun;
 import com.erp.modules.hr.domain.entity.PayrollStatutorySnapshot;
 import com.erp.modules.hr.domain.entity.Payslip;
 import com.erp.modules.hr.domain.enums.EmploymentStatus;
+import com.erp.modules.hr.domain.enums.LoanInstallmentStatus;
+import com.erp.modules.hr.domain.enums.LoanStatus;
 import com.erp.modules.hr.domain.enums.PayComponentBasis;
 import com.erp.modules.hr.domain.enums.PayComponentKind;
 import com.erp.modules.hr.domain.enums.PaymentMethod;
@@ -29,6 +32,7 @@ import com.erp.modules.hr.domain.enums.PayrollRunStatus;
 import com.erp.modules.hr.domain.event.PayrollFinalisedPayload;
 import com.erp.modules.hr.domain.event.PayrollReversedPayload;
 import com.erp.modules.hr.repository.DepartmentRepository;
+import com.erp.modules.hr.repository.EmployeeLoanInstallmentRepository;
 import com.erp.modules.hr.repository.EmployeeLoanRepository;
 import com.erp.modules.hr.repository.EmployeeRecurringItemRepository;
 import com.erp.modules.hr.repository.EmployeeRepository;
@@ -88,6 +92,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     private final CashDirectEntryService              cashDirectEntryService;
     private final GLConfigResolver                    glConfigResolver;
     private final CompanyRepository                   companies;
+    private final EmployeeLoanInstallmentRepository   loanInstallments;
 
     /** Default working days per month (MONTHLY pay frequency, FR-HR-13). */
     private static final int DEFAULT_PERIOD_WORKING_DAYS = 22;
@@ -111,7 +116,8 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                                   AuditService audit,
                                   CashDirectEntryService cashDirectEntryService,
                                   GLConfigResolver glConfigResolver,
-                                  CompanyRepository companies) {
+                                  CompanyRepository companies,
+                                  EmployeeLoanInstallmentRepository loanInstallments) {
         this.runs                 = runs;
         this.lines                = lines;
         this.lineItems            = lineItems;
@@ -132,6 +138,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         this.cashDirectEntryService = cashDirectEntryService;
         this.glConfigResolver     = glConfigResolver;
         this.companies            = companies;
+        this.loanInstallments     = loanInstallments;
     }
 
     @Override
@@ -267,20 +274,45 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                 } else {
                     // Fix #2: DEDUCTION kind — reduce net, record as DEDUCTION line item
                     voluntaryDeductTotal = voluntaryDeductTotal.add(itemAmount);
+                    if (pc.getGlAccountId() == null && itemAmount.signum() > 0) {
+                        // G-13d: no GL account → the journal would silently drop this deduction.
+                        flagLine(line, "Deduction \"" + pc.getName() + "\" has no GL account."
+                                + " Set one on the pay component, then recalculate.");
+                    }
                     lineItems.save(new PayrollLineItem(line.getId(), companyId, pc.getId(),
                             "DEDUCTION", pc.getName(), itemAmount, pc.getGlAccountId(), p.userId()));
                 }
             }
 
-            // --- Fix #3: Unpaid leave pro-rata (FR-HR-13) ---
+            // --- Unpaid leave pro-rata (FR-HR-13) ---
+            // The reduction is applied to the PAY itself (G-02), so gross pay, PAYE, SDL, WCF, the
+            // payslip and the GL wages posting all use one reduced figure. Fixed 22-day month.
             BigDecimal unpaidLeaveDays = leaveRequests.sumApprovedUnpaidDaysOverlapping(
                     companyId, emp.getId(), periodStart, periodEnd);
             if (unpaidLeaveDays == null) unpaidLeaveDays = BigDecimal.ZERO;
+            if (unpaidLeaveDays.signum() > 0) {
+                BigDecimal paidGross = StatutoryCalculator
+                        .proRate(grossAmount, unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS)
+                        .setScale(0, RoundingMode.HALF_UP);
+                BigDecimal unpaidDeduction = grossAmount.subtract(paidGross);
+                if (unpaidDeduction.signum() > 0) {
+                    // Shown on the payslip as a negative earning so earnings still add up to gross pay.
+                    lineItems.save(new PayrollLineItem(line.getId(), companyId, null,
+                            "EARNING", "Unpaid leave (" + unpaidLeaveDays.stripTrailingZeros().toPlainString()
+                                    + " of " + DEFAULT_PERIOD_WORKING_DAYS + " days)",
+                            unpaidDeduction.negate(), null, p.userId()));
+                }
+                taxableAmount = StatutoryCalculator
+                        .proRate(taxableAmount, unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS)
+                        .setScale(0, RoundingMode.HALF_UP);
+                grossAmount = paidGross;
+            }
 
             // --- STATUTORY DEDUCTIONS ---
-            StatutoryCalculator.StatutoryResult stat = calculator.compute(
-                    companyId, payDate, grossAmount, basicSalary, pensionable, headcount,
-                    unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS);
+            // PAYE base = taxable pay − employee NSSF (G-01); see StatutoryCalculator#computeForPeriod.
+            StatutoryCalculator.StatutoryResult stat = calculator.computeForPeriod(
+                    companyId, payDate, grossAmount, taxableAmount, basicSalary, pensionable,
+                    headcount, contract.isNssfMember());
 
             BigDecimal payeAmt    = contract.isPayeResident()  ? stat.paye()         : BigDecimal.ZERO;
             BigDecimal nssfEmpAmt = contract.isNssfMember()    ? stat.nssfEmployee() : BigDecimal.ZERO;
@@ -307,8 +339,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             BigDecimal netAmount = grossAmount.subtract(totalDeductions);
             // Fix #7: preserve negative net amount — do NOT force to zero (ADR-0032 D-6 chk_payroll_line_net_nonneg)
             if (netAmount.compareTo(BigDecimal.ZERO) < 0) {
-                line.setStatus(PayrollLineStatus.FLAGGED);
-                line.setFlagReason("Net amount negative after deductions: " + netAmount.toPlainString());
+                flagLine(line, "Net amount negative after deductions: " + netAmount.toPlainString());
                 // netAmount stays negative — DB allows it on FLAGGED lines
             }
 
@@ -395,6 +426,13 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         scopeGuard.assertCanActIn(p, run.getCompanyId());
         requireStatus(run, PayrollRunStatus.APPROVED);
 
+        // G-13: refuse up front what the GL handler would otherwise fail on after the run already
+        // looks POSTED (unmapped posting accounts, deductions with no GL account).
+        assertPostable(run);
+
+        // G-03: deductions are final from here — take the loan instalments off the balances.
+        applyLoanRepayments(run, p.userId());
+
         // Publish outbox event; PayrollPostingHandler will post the GL journal and update glEntryUid
         outbox.publish(DomainEventType.PAYROLL_FINALISED, DomainEventType.AGG_PAYROLL_RUN,
                 run.getId(), run.getUid(), run.getCompanyId(), run.getBranchId(),
@@ -464,6 +502,16 @@ public class PayrollRunServiceImpl implements PayrollRunService {
         if (run.getStatus() != PayrollRunStatus.POSTED && run.getStatus() != PayrollRunStatus.PAID) {
             throw new ConflictException("Only POSTED or PAID payroll runs can be reversed.");
         }
+        if (run.getStatus() == PayrollRunStatus.PAID) {
+            // G-13c: the net wages have already left the bank/cash account and there is no
+            // disbursement reversal. Reversing only the journal would leave the payment standing.
+            throw new ConflictException("This payroll run has already been paid out, so it cannot be"
+                    + " reversed here. Reverse the wage payment in Cash and Bank first, then ask your"
+                    + " accountant to correct the payroll with a manual journal.");
+        }
+
+        // G-03: put the loan instalments this run took back on the balances.
+        restoreLoanRepayments(run, p.userId());
 
         outbox.publish(DomainEventType.PAYROLL_REVERSED, DomainEventType.AGG_PAYROLL_RUN,
                 run.getId(), run.getUid(), run.getCompanyId(), run.getBranchId(),
@@ -556,8 +604,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             case BANK_TRANSFER -> {
                 String acct = emp.getBankAccountNo();
                 if (acct == null || acct.isBlank()) {
-                    line.setStatus(PayrollLineStatus.FLAGGED);
-                    line.setFlagReason("Payment method is BANK_TRANSFER but bank_account_no is missing on employee "
+                    flagLine(line, "Payment method is BANK_TRANSFER but bank_account_no is missing on employee "
                             + emp.getEmployeeNumber());
                 } else {
                     line.setPayeeAccountRef(acct);
@@ -566,8 +613,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             case MOBILE_MONEY -> {
                 String mno = emp.getMobileMoneyNo();
                 if (mno == null || mno.isBlank()) {
-                    line.setStatus(PayrollLineStatus.FLAGGED);
-                    line.setFlagReason("Payment method is MOBILE_MONEY but mobile_money_no is missing on employee "
+                    flagLine(line, "Payment method is MOBILE_MONEY but mobile_money_no is missing on employee "
                             + emp.getEmployeeNumber());
                 } else {
                     line.setPayeeAccountRef(mno);
@@ -607,6 +653,126 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                     line.getGrossAmount(), totalDeduct, line.getNetAmount(), employerCost,
                     BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, userId));
         }
+    }
+
+    private static final String LOAN_ITEM_PREFIX = "Loan Repayment: ";
+
+    /**
+     * G-13a/d. Posting is asynchronous (outbox), so a gap found by the GL handler would leave a
+     * POSTED run with no journal. Refuse here instead, with a message the payroll officer can act on.
+     */
+    private void assertPostable(PayrollRun run) {
+        List<PayrollLine> runLines = lines.findByPayrollRunIdOrderByEmployeeIdAsc(run.getId());
+        BigDecimal gross = BigDecimal.ZERO, paye = BigDecimal.ZERO, nssf = BigDecimal.ZERO,
+                wcf = BigDecimal.ZERO, sdl = BigDecimal.ZERO, heslb = BigDecimal.ZERO,
+                net = BigDecimal.ZERO, employer = BigDecimal.ZERO;
+        for (PayrollLine line : runLines) {
+            gross    = gross.add(line.getGrossAmount());
+            paye     = paye.add(line.getPayeAmount());
+            nssf     = nssf.add(line.getNssfEmployeeAmount()).add(line.getNssfEmployerAmount());
+            wcf      = wcf.add(line.getWcfEmployerAmount());
+            sdl      = sdl.add(line.getSdlEmployerAmount());
+            heslb    = heslb.add(line.getHeslbAmount());
+            net      = net.add(line.getNetAmount());
+            employer = employer.add(line.getNssfEmployerAmount()).add(line.getWcfEmployerAmount())
+                    .add(line.getSdlEmployerAmount());
+            for (PayrollLineItem item : lineItems.findByPayrollLineIdOrderByItemKindAscLabelAsc(line.getId())) {
+                if ("DEDUCTION".equals(item.getItemKind()) && item.getGlAccountId() == null
+                        && item.getAmount() != null && item.getAmount().signum() > 0) {
+                    throw new ConflictException("The deduction \"" + item.getLabel() + "\" for "
+                            + line.getEmployeeName() + " has no GL account, so it cannot be posted."
+                            + " Set a GL account on the pay component, recalculate the run and"
+                            + " approve it again.");
+                }
+            }
+        }
+        Long companyId = run.getCompanyId();
+        if (gross.signum() > 0)    glConfigResolver.resolve(companyId, GlConfigKey.SALARY_EXPENSE);
+        if (employer.signum() > 0) glConfigResolver.resolve(companyId, GlConfigKey.EMPLOYER_STATUTORY_EXPENSE);
+        if (paye.signum() > 0)     glConfigResolver.resolve(companyId, GlConfigKey.PAYE_PAYABLE);
+        if (nssf.signum() > 0)     glConfigResolver.resolve(companyId, GlConfigKey.NSSF_PAYABLE);
+        if (wcf.signum() > 0)      glConfigResolver.resolve(companyId, GlConfigKey.WCF_PAYABLE);
+        if (sdl.signum() > 0)      glConfigResolver.resolve(companyId, GlConfigKey.SDL_PAYABLE);
+        if (heslb.signum() > 0)    glConfigResolver.resolve(companyId, GlConfigKey.HESLB_PAYABLE);
+        if (net.signum() > 0)      glConfigResolver.resolve(companyId, GlConfigKey.NET_WAGES_PAYABLE);
+    }
+
+    /**
+     * G-03. Reduces each loan's outstanding by what the run deducted and records a DEDUCTED
+     * instalment against the run. Idempotent: a loan that already has a DEDUCTED instalment for this
+     * run is skipped, so a retry never reduces twice. A loan reaching zero becomes SETTLED.
+     */
+    private void applyLoanRepayments(PayrollRun run, Long userId) {
+        Long companyId = run.getCompanyId();
+        String duePeriod = String.format("%04d-%02d", run.getPeriodYear(), run.getPeriodMonth());
+        Instant now = Instant.now();
+        var done = loanInstallments.findByCompanyIdAndDeductedInRunUidAndStatus(
+                companyId, run.getUid(), LoanInstallmentStatus.DEDUCTED);
+        for (PayrollLine line : lines.findByPayrollRunIdOrderByEmployeeIdAsc(run.getId())) {
+            for (PayrollLineItem item : lineItems.findByPayrollLineIdOrderByItemKindAscLabelAsc(line.getId())) {
+                if (!"DEDUCTION".equals(item.getItemKind()) || item.getLabel() == null
+                        || !item.getLabel().startsWith(LOAN_ITEM_PREFIX)
+                        || item.getAmount() == null || item.getAmount().signum() <= 0) {
+                    continue;
+                }
+                EmployeeLoan loan = loans.findByCompanyIdAndLoanNumber(companyId,
+                        item.getLabel().substring(LOAN_ITEM_PREFIX.length())).orElse(null);
+                if (loan == null || done.stream().anyMatch(i -> i.getEmployeeLoanId().equals(loan.getId()))) {
+                    continue;
+                }
+                BigDecimal amount = item.getAmount().min(loan.getOutstandingAmount());
+                if (amount.signum() <= 0) {
+                    continue;
+                }
+                Short last = loanInstallments.maxInstallmentNo(companyId, loan.getId());
+                EmployeeLoanInstallment inst = new EmployeeLoanInstallment(companyId, loan.getId(),
+                        (short) ((last == null ? 0 : last) + 1), loan.getInstallmentAmount(), duePeriod, userId);
+                inst.setDeductedInRunUid(run.getUid());
+                inst.setDeductedAmount(amount);
+                inst.setDueDate(run.getPayDate());
+                inst.setPaidAt(now);
+                inst.setStatus(LoanInstallmentStatus.DEDUCTED);
+                loanInstallments.save(inst);
+
+                loan.setOutstandingAmount(loan.getOutstandingAmount().subtract(amount));
+                if (loan.getOutstandingAmount().signum() == 0) {
+                    loan.setStatus(LoanStatus.SETTLED);
+                }
+                loan.setUpdatedAt(now);
+                loan.setUpdatedBy(userId);
+                loans.save(loan);
+            }
+        }
+    }
+
+    /** Undoes {@link #applyLoanRepayments}: balances restored, instalments CANCELLED (kept for audit). */
+    private void restoreLoanRepayments(PayrollRun run, Long userId) {
+        Instant now = Instant.now();
+        for (EmployeeLoanInstallment inst : loanInstallments.findByCompanyIdAndDeductedInRunUidAndStatus(
+                run.getCompanyId(), run.getUid(), LoanInstallmentStatus.DEDUCTED)) {
+            EmployeeLoan loan = loans.findByCompanyIdAndId(run.getCompanyId(), inst.getEmployeeLoanId())
+                    .orElse(null);
+            if (loan != null && inst.getDeductedAmount() != null) {
+                loan.setOutstandingAmount(loan.getOutstandingAmount().add(inst.getDeductedAmount()));
+                if (loan.getStatus() == LoanStatus.SETTLED) {
+                    loan.setStatus(LoanStatus.ACTIVE);
+                }
+                loan.setUpdatedAt(now);
+                loan.setUpdatedBy(userId);
+                loans.save(loan);
+            }
+            inst.setStatus(LoanInstallmentStatus.CANCELLED);
+            inst.setUpdatedAt(now);
+            inst.setUpdatedBy(userId);
+            loanInstallments.save(inst);
+        }
+    }
+
+    /** Flags a payroll line, keeping any reason already recorded. */
+    private static void flagLine(PayrollLine line, String reason) {
+        line.setStatus(PayrollLineStatus.FLAGGED);
+        String existing = line.getFlagReason();
+        line.setFlagReason(existing == null || existing.isBlank() ? reason : existing + "; " + reason);
     }
 
     private void requireStatus(PayrollRun run, PayrollRunStatus expected) {
