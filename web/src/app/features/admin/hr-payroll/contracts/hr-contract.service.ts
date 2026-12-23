@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../../environments/environment';
-import { ContractDto, CreateContractRequest } from '../models/hr-payroll.model';
+import { ContractDto, CreateContractRequest, TerminateContractRequest } from '../models/hr-payroll.model';
 
 /**
  * HR Contract API client.
@@ -30,8 +30,11 @@ export class HrContractService {
     return this.http.post<ContractDto>(`${this.base}/employee/${employeeUid}`, req);
   }
 
-  /** DELETE /api/v1/hr/contracts/uid/{uid}/terminate */
-  terminate(uid: string): Observable<void> {
-    return this.http.delete<void>(`${this.base}/uid/${uid}/terminate`);
+  /**
+   * POST /api/v1/hr/contracts/uid/{uid}/terminate — ends the contract on the employee's last
+   * working day (G-39). The leaver is paid, pro-rated, in that month's payroll and no later one.
+   */
+  terminate(uid: string, req: TerminateContractRequest): Observable<void> {
+    return this.http.post<void>(`${this.base}/uid/${uid}/terminate`, req);
   }
 }

@@ -1,0 +1,134 @@
+@if (canView()) {
+  <section class="mt-4" aria-labelledby="finalPayHeading">
+    <h2 id="finalPayHeading" class="erp-section-title">Final pay</h2>
+
+    <fieldset class="d-flex flex-wrap gap-3 mb-3">
+      <legend class="visually-hidden">How the employment ended</legend>
+      <div class="form-check">
+        <input id="fpNoticeServed" class="form-check-input" type="checkbox"
+               [checked]="noticeServed()" (change)="setFlag('noticeServed', $any($event.target).checked)" />
+        <label class="form-check-label" for="fpNoticeServed">Notice was served</label>
+      </div>
+      <div class="form-check">
+        <input id="fpResigned" class="form-check-input" type="checkbox"
+               [checked]="resigned()" (change)="setFlag('resigned', $any($event.target).checked)" />
+        <label class="form-check-label" for="fpResigned">Employee resigned</label>
+      </div>
+      <div class="form-check">
+        <input id="fpMisconduct" class="form-check-input" type="checkbox"
+               [checked]="misconduct()" (change)="setFlag('misconduct', $any($event.target).checked)" />
+        <label class="form-check-label" for="fpMisconduct">Dismissed for misconduct</label>
+      </div>
+    </fieldset>
+
+    @switch (state()) {
+      @case ('loading') {
+        <output class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Working out the final pay…
+        </output>
+      }
+      @case ('error') {
+        <div class="alert alert-warning" role="alert">{{ loadError() }}</div>
+      }
+      @default {
+        @if (data(); as d) {
+          <dl class="row small mb-3">
+            <dt class="col-sm-3">Last working day</dt><dd class="col-sm-3">{{ d.terminationDate }}</dd>
+            <dt class="col-sm-3">Final payroll</dt>
+            <dd class="col-sm-3">{{ d.finalPeriod }}@if (d.finalRunNumber) { · {{ d.finalRunNumber }} ({{ d.finalRunStatus }})}</dd>
+            <dt class="col-sm-3">Completed years</dt><dd class="col-sm-3">{{ d.completedYears }}</dd>
+            <dt class="col-sm-3">Basic salary</dt>
+            <dd class="col-sm-3">{{ d.currency }} {{ +d.monthlyBasic | number:'1.0-0' }}</dd>
+            <dt class="col-sm-3">Loan balance</dt>
+            <dd class="col-sm-3">{{ d.currency }} {{ +d.outstandingLoanTotal | number:'1.0-0' }}</dd>
+          </dl>
+
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">Suggested final-pay lines</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Pay</th>
+                  <th scope="col" class="num">Suggested</th>
+                  <th scope="col">How it was worked out</th>
+                  @if (canConfirm() && d.canConfirm) {
+                    <th scope="col">Add to final pay</th>
+                    <th scope="col">Pay component</th>
+                    <th scope="col" class="num">Amount</th>
+                  } @else {
+                    <th scope="col" class="num">Confirmed</th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of drafts(); track r.line.kind) {
+                  <tr>
+                    <td>{{ r.line.label }}</td>
+                    <td class="num mono">{{ +r.line.amount | number:'1.0-0' }}</td>
+                    <td class="small text-muted">{{ r.line.basis }}</td>
+                    @if (canConfirm() && d.canConfirm) {
+                      <td>
+                        <input type="checkbox" class="form-check-input" [id]="'fpInclude-' + r.line.kind"
+                               [attr.aria-label]="'Add ' + r.line.label + ' to the final pay'"
+                               [checked]="r.include"
+                               (change)="updateDraft(r.line.kind, { include: $any($event.target).checked })" />
+                      </td>
+                      <td>
+                        <select class="form-select form-select-sm" [id]="'fpComponent-' + r.line.kind"
+                                [attr.aria-label]="'Pay component for ' + r.line.label"
+                                [disabled]="!r.include"
+                                [ngModel]="r.payComponentUid"
+                                (ngModelChange)="updateDraft(r.line.kind, { payComponentUid: $event })">
+                          <option value="">Choose…</option>
+                          @for (c of earningComponents(); track c.uid) {
+                            <option [value]="c.uid">{{ c.name }}{{ c.taxable ? '' : ' (not taxable)' }}</option>
+                          }
+                        </select>
+                      </td>
+                      <td class="num">
+                        <input type="number" min="0" step="1" class="form-control form-control-sm text-end"
+                               [id]="'fpAmount-' + r.line.kind"
+                               [attr.aria-label]="'Amount for ' + r.line.label"
+                               [disabled]="!r.include"
+                               [ngModel]="r.amount"
+                               (ngModelChange)="updateDraft(r.line.kind, { amount: $event })" />
+                      </td>
+                    } @else {
+                      <td class="num mono">
+                        @if (r.line.confirmedAmount !== null) {
+                          {{ +r.line.confirmedAmount | number:'1.0-0' }}
+                          <span class="small text-muted d-block">{{ r.line.confirmedPayComponent }}</span>
+                        } @else {
+                          —
+                        }
+                      </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <ul class="small text-muted mt-3">
+            @for (n of d.notes; track $index) {
+              <li>{{ n }}</li>
+            }
+          </ul>
+
+          @if (saveError()) {
+            <div class="alert alert-danger" role="alert">{{ saveError() }}</div>
+          }
+          @if (canConfirm() && d.canConfirm) {
+            <button type="button" class="btn btn-primary" (click)="confirm()" [disabled]="saving()">
+              @if (saving()) {
+                <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Confirming…
+              } @else {
+                Confirm final pay
+              }
+            </button>
+          }
+        }
+      }
+    }
+  </section>
+}
