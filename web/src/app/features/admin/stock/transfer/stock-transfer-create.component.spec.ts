@@ -8,11 +8,13 @@
  *  4. No cost permission → no lookup, box stays blank; a 403 or a hidden cost also leaves it blank.
  *  5. The request carries enteredUnitCost only when the box has a value; a negative is refused.
  *  6. The cost input is labelled (WCAG 2.1 AA) and axe finds no serious/critical violations.
+ *  7. G-51: `?request=1` opens a stock request — destination preset to the active branch's
+ *     default location, mode IN_TRANSIT.
  */
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AlertService } from '../../../../core/feedback/alert.service';
 import { SessionStore } from '../../../../core/auth/session.store';
@@ -49,13 +51,18 @@ function inquiry(overrides: Partial<ItemInquiryDto> = {}, buyingPrice: number | 
 interface BedOpts {
   canSeeCost?: boolean;
   inquiryImpl?: () => unknown;
+  /** G-51: open as `?request=1` with this active branch. */
+  requestFrom?: string;
 }
 
 function makeBed(opts: BedOpts = {}) {
   const canSeeCost = opts.canSeeCost ?? true;
   const stock = { itemInquiry: vi.fn(opts.inquiryImpl ?? (() => of(inquiry()))) };
   const transfers = {
-    activeLocations: vi.fn(() => of([])),
+    activeLocations: vi.fn(() =>
+      of(opts.requestFrom
+        ? [{ uid: 'LOC-X', isDefault: false }, { uid: 'LOC-DEF', isDefault: true }]
+        : [])),
     create: vi.fn((_req: unknown) => of({ uid: 'TRF1', transferNumber: 'TRF-0001' })),
   };
   TestBed.configureTestingModule({
@@ -75,7 +82,18 @@ function makeBed(opts: BedOpts = {}) {
       },
       { provide: OrganisationService, useValue: { current: vi.fn(() => of({ uid: 'ORG1', id: '1', name: 'Acme' })) } },
       { provide: CompanyService, useValue: { list: vi.fn(() => of([{ uid: 'CO1', id: '10', name: 'Main Co' }])) } },
-      { provide: BranchService, useValue: { list: vi.fn(() => of([])) } },
+      {
+        provide: BranchService,
+        useValue: {
+          list: vi.fn(() => of(opts.requestFrom ? [{ uid: 'BR1' }, { uid: opts.requestFrom }] : [])),
+        },
+      },
+      ...(opts.requestFrom
+        ? [{
+            provide: ActivatedRoute,
+            useValue: { snapshot: { queryParamMap: convertToParamMap({ request: '1' }) } },
+          }]
+        : []),
       { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
       {
         provide: SessionStore,
@@ -85,7 +103,7 @@ function makeBed(opts: BedOpts = {}) {
           isAuthenticated: signal(true),
           user: signal({ activeCompanyUid: 'CO1', isRoot: false }),
           permissions: signal([]),
-          activeBranchUid: signal(null),
+          activeBranchUid: signal(opts.requestFrom ?? null),
         },
       },
     ],
@@ -245,5 +263,19 @@ describe('StockTransferCreateComponent — accessibility', () => {
     expect(input?.getAttribute('aria-describedby')).toBe('unitCostHelp');
 
     await assertA11y(fixture);
+  });
+
+  it('G-51: ?request=1 presets the destination to the active branch default location', () => {
+    const { transfers } = makeBed({ requestFrom: 'BR2' });
+    const fixture = create();
+    const comp = fixture.componentInstance;
+
+    expect(comp.requestMode()).toBe(true);
+    expect(comp.transferMode()).toBe('IN_TRANSIT');
+    expect(comp.destBranchUid()).toBe('BR2');
+    expect(transfers.activeLocations).toHaveBeenCalledWith('BR2');
+    expect(comp.destLocationUid()).toBe('LOC-DEF');
+    expect(comp.sourceBranchUid()).toBe('');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Request Stock From Another Branch');
   });
 });

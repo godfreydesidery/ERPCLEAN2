@@ -312,6 +312,15 @@ describe('StockTransferDetailComponent — branch gate (STK-05)', () => {
       .toContain('Switch to Head Office to dispatch this transfer.');
   });
 
+  it('G-51: a draft seen from its destination reads as a stock request to the source', async () => {
+    const atDest = await load({ transfer: draft(), activeBranchUid: 'BR-DST' });
+    expect(atDest.componentInstance.requestHint()).toContain('stock request to Head Office');
+    TestBed.resetTestingModule();
+
+    const atSource = await load({ transfer: draft(), activeBranchUid: 'BR-SRC' });
+    expect(atSource.componentInstance.requestHint()).toBeNull();
+  });
+
   it('offers Receive only at the destination branch', async () => {
     const atDest = await load({ transfer: dispatched(), activeBranchUid: 'BR-DST' });
     expect(atDest.componentInstance.canReceiveTransfer()).toBe(true);
