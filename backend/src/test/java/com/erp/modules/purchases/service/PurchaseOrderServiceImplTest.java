@@ -890,6 +890,7 @@ class PurchaseOrderServiceImplTest {
         when(other.getCode()).thenReturn("SUP-02");
         when(other.getDisplayName()).thenReturn("Other Supplier Ltd");
         when(other.getStatus()).thenReturn(MasterStatus.ACTIVE);
+        when(other.getPaymentTermsId()).thenReturn(7L);
         when(suppliers.findByCompanyIdAndUid(10L, "SUP-UID-2")).thenReturn(Optional.of(other));
 
         service.update("PO-UID-30", new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderRequest(
@@ -898,6 +899,7 @@ class PurchaseOrderServiceImplTest {
         verify(po).setSupplierId(2L);
         verify(po).setSupplierCode("SUP-02");
         verify(po).setSupplierName("Other Supplier Ltd");
+        verify(po).setPaymentTermsId(7L);   // payment terms follow the new supplier
     }
 
     @Test
@@ -928,6 +930,7 @@ class PurchaseOrderServiceImplTest {
 
         verify(po).setNotes("Deliver to gate 2");
         verify(line).setOrderedQty(new BigDecimal("10.000"));
+        verify(po, never()).setPaymentTermsId(any());   // same supplier keeps its terms
     }
 
     @Test
