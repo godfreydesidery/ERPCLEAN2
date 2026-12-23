@@ -459,7 +459,13 @@ class PosOfflineLateSalePostIT extends PostgresIntegrationTest {
         assertThat(unbalancedEntries()).isEmpty();
         assertThat(net(overAcct)).as("the shift's over is back").isEqualByComparingTo("-11800");
         assertThat(net(cashAcct)).as("cash is still exactly what was counted").isEqualByComparingTo("11800");
-        assertThat(salesRevenueAndVat()).as("the sale is cancelled").isEqualByComparingTo("0");
+        assertThat(jdbc.queryForObject("""
+                SELECT COALESCE(SUM(l.debit_amount - l.credit_amount), 0)
+                FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+                WHERE l.company_id = ? AND e.source_type IN ('SALES', 'SALES_REVERSAL')
+                  AND l.account_id NOT IN (?, ?, ?)""",
+                BigDecimal.class, company.getId(), cashAcct, overAcct, shortAcct))
+                .as("the sale is cancelled: revenue and VAT net to zero").isEqualByComparingTo("0");
 
         // Cash book: tender in, reclass out, refund out, reclass reversal in - nets to zero.
         List<CashTransaction> rows = cashTxns.findByCompanyIdAndSourceRef(company.getId(), posted.invoiceUid());
