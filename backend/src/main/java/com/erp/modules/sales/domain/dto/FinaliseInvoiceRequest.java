@@ -17,15 +17,28 @@ public record FinaliseInvoiceRequest(
          * {@code APPROVE}: the sale then goes through if this is {@code true} AND the caller holds
          * {@code SALES.BELOW_COST.OVERRIDE}. The flag on its own authorises nothing.
          */
-        Boolean belowCostApproved
+        Boolean belowCostApproved,
+        /**
+         * G-44 — optional manager approval for a credit sale over the customer's credit limit: the
+         * {@code authoriserUid} from a successful step-up for {@code SALES.CREDIT.OVERRIDE}. Only
+         * consulted when the limit is breached and the caller does not hold that authority; the
+         * server re-verifies that it names a real, active, different user who holds it in the
+         * invoice's company. Clients that omit it see exactly the previous behaviour.
+         */
+        @jakarta.validation.constraints.Size(max = 26) String creditOverrideAuthorisedByUid
 ) {
     /** Back-compat: finalise with no payment-terms override → use the customer default. */
     public FinaliseInvoiceRequest() {
-        this(null, null);
+        this(null, null, null);
     }
 
     /** Back-compat: callers that predate the below-cost policy (V93) supply no approval. */
     public FinaliseInvoiceRequest(String paymentTermsUid) {
-        this(paymentTermsUid, null);
+        this(paymentTermsUid, null, null);
+    }
+
+    /** Back-compat: callers that predate the credit-limit step-up (G-44) supply no approval. */
+    public FinaliseInvoiceRequest(String paymentTermsUid, Boolean belowCostApproved) {
+        this(paymentTermsUid, belowCostApproved, null);
     }
 }

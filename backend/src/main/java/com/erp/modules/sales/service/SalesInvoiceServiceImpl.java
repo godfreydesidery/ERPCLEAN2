@@ -147,6 +147,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     private final CompanyCalendar calendar;
     /** ADR-0072: a sale with item returns is not voided whole — that would refund the goods twice. */
     private final com.erp.modules.sales.repository.PosSaleReturnRepository posReturns;
+    /**
+     * G-44: re-verifies a manager's step-up for a credit sale over the limit. Reached through the IAM
+     * service interface and a DTO return type only, exactly as the POS reversal does.
+     */
+    private final com.erp.modules.iam.service.StepUpAuthService stepUpAuth;
 
     public SalesInvoiceServiceImpl(SalesInvoiceRepository invoices,
                                    SalesInvoiceLineRepository lines,
@@ -182,8 +187,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                    DeliveryService deliveryService,
                                    com.erp.modules.sales.repository.PosSessionRepository posSessions,
                                    CompanyCalendar calendar,
-                                   com.erp.modules.sales.repository.PosSaleReturnRepository posReturns) {
+                                   com.erp.modules.sales.repository.PosSaleReturnRepository posReturns,
+                                   com.erp.modules.iam.service.StepUpAuthService stepUpAuth) {
         this.posReturns = posReturns;
+        this.stepUpAuth = stepUpAuth;
         this.counterAgents = counterAgents;
         this.invoices = invoices;
         this.lines = lines;
@@ -505,21 +512,49 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 if (exposure.breached()) {
                     boolean hasOverride = permissionResolver.hasPermission(
                             RequestContext.get(), "SALES.CREDIT.OVERRIDE", System.currentTimeMillis());
+                    // G-44: a cashier without the authority may still go over the limit when a
+                    // manager approved it at the till. The approval is re-resolved here, never
+                    // trusted: a real, active, different user who holds SALES.CREDIT.OVERRIDE in
+                    // THIS invoice's company.
+                    String approvedBy = null;
+                    String approverUid = safeReq.creditOverrideAuthorisedByUid();
+                    if (!hasOverride && approverUid != null && !approverUid.isBlank()) {
+                        var verdict = stepUpAuth.verifyAuthoriserUid(
+                                approverUid.strip(), "SALES.CREDIT.OVERRIDE", inv.getCompanyId());
+                        if (!verdict.authorised()) {
+                            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                                    com.erp.modules.sales.domain.exception.CreditLimitException
+                                            .APPROVAL_REFUSED,
+                                    "The approval to go over this customer's credit limit could not"
+                                            + " be confirmed. Ask a manager who can approve credit to"
+                                            + " approve it, then try again.");
+                        }
+                        approvedBy = verdict.authoriserUsername();
+                        hasOverride = true;
+                    }
                     if (!hasOverride) {
                         // ADR-0014 D-9 / SALES.CREDIT.OVERRIDE permission required for override
                         if (exposure.rateMissing()) {
-                            throw new IllegalStateException(
+                            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                                    com.erp.modules.sales.domain.exception.CreditLimitException
+                                            .LIMIT_EXCEEDED,
                                     CreditExposureCalculator.missingRateSentence(
                                             exposure.missingRateCurrencies())
                                             + " You do not have permission to override the credit limit.");
                         }
                         // ARC-21: name the limit, the exposure and the shortfall so the counter can
                         // tell the customer exactly how much to pay to continue.
-                        throw new IllegalStateException(
+                        throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                                com.erp.modules.sales.domain.exception.CreditLimitException
+                                        .LIMIT_EXCEEDED,
                                 CreditExposureCalculator.breachSentence(exposure)
                                         + " You do not have permission to override the credit limit.");
                     }
                     Map<String, Object> detail = new java.util.LinkedHashMap<>();
+                    if (approvedBy != null) {
+                        detail.put("authorisedBy", approvedBy);
+                        detail.put("authorisedByUid", approverUid.strip());
+                    }
                     detail.put("customerUid", customer.getUid());
                     detail.put("creditLimit", creditLimit.getAmount().toPlainString());
                     detail.put("creditLimitCurrency", creditLimit.getCurrency().value());

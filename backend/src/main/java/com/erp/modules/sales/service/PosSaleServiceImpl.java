@@ -181,6 +181,12 @@ public class PosSaleServiceImpl implements PosSaleService {
         this.branchMenu        = branchMenu;
     }
 
+    /** G-44: an on-account sale to a customer without a credit account (e.g. the walk-in). */
+    public static final String CREDIT_WALK_IN = "CREDIT_WALK_IN";
+
+    /** G-44: an on-account sale to a customer whose account is on hold or stopped. */
+    public static final String CREDIT_ON_HOLD = "CREDIT_ON_HOLD";
+
     /** Error code of a till sale refused by the branch menu (ADR-0073) — no remedy at the till. */
     public static final String NOT_ON_BRANCH_MENU = "NOT_ON_BRANCH_MENU";
 
@@ -336,20 +342,32 @@ public class PosSaleServiceImpl implements PosSaleService {
                     .orElseThrow(() -> NotFoundException.of("SalesInvoice", invoiceUid));
             BigDecimal grossTotal = reloaded.getGrossTotalAmount();
             var tenders = req.tenders();
+            // G-44: a sale on account leaves part (or all) of the gross unpaid; finalise then raises
+            // it as an ordinary credit invoice and the AR open item carries the rest. Decided BEFORE
+            // any payment is written, from the tenders the till sent.
+            BigDecimal tendered = BigDecimal.ZERO;
+            if (tenders != null) {
+                for (var t : tenders) {
+                    tendered = tendered.add(t.amount());
+                }
+            }
+            BigDecimal onAccountAmount = req.isOnAccount()
+                    ? grossTotal.subtract(tendered).max(BigDecimal.ZERO) : BigDecimal.ZERO;
+            if (onAccountAmount.signum() > 0) {
+                refuseCreditUnlessAllowed(customer);
+            }
             if (tenders != null && !tenders.isEmpty()) {
                 authoriseComplimentary(companyId, reloaded, tenders);
-                BigDecimal tendered = BigDecimal.ZERO;
                 for (var t : tenders) {
                     invoiceService.addPayment(invoiceUid, new AddPaymentRequest(
                             t.tenderType(), t.amount(), req.currency(), t.reference(),
                             t.cashBankAccountId(), t.chequeId(), t.mobileMoneyRef(), t.cardRef()));
-                    tendered = tendered.add(t.amount());
                 }
-                if (tendered.compareTo(grossTotal) < 0) {
+                if (tendered.compareTo(grossTotal) < 0 && !req.isOnAccount()) {
                     throw new ConflictException("Tenders (" + tendered.toPlainString()
                             + ") do not cover the gross total (" + grossTotal.toPlainString() + ").");
                 }
-            } else {
+            } else if (!req.isOnAccount()) {
                 invoiceService.addPayment(invoiceUid,
                         new AddPaymentRequest(TenderType.CASH, grossTotal, req.currency(), null));
             }
@@ -358,7 +376,10 @@ public class PosSaleServiceImpl implements PosSaleService {
             // inside finalise (BelowCostGuard), which needs both the cashier's acknowledgement and
             // their SALES.BELOW_COST.OVERRIDE grant before an at-or-below-cost line will settle.
             boolean belowCostApproved = Boolean.TRUE.equals(req.belowCostApproved());
-            invoiceService.finalise(invoiceUid, new FinaliseInvoiceRequest(null, belowCostApproved));
+            // G-44: a manager's approval to go over the credit limit travels to finalise, which is
+            // where the limit is checked and where the approval is re-verified.
+            invoiceService.finalise(invoiceUid, new FinaliseInvoiceRequest(
+                    null, belowCostApproved, req.creditAuthorisedByUid()));
 
             // 12 — Stamp the created invoice onto the idempotency marker (same TX as the sale, so a
             // concurrent duplicate sees it the instant this transaction commits — ADR-0042 D-1).
@@ -384,7 +405,8 @@ public class PosSaleServiceImpl implements PosSaleService {
                                    "discountAuthorised", String.valueOf(discountAuthorised),
                                    "ageVerified", String.valueOf(ageVerified),
                                    "ageOverride", String.valueOf(ageOverride),
-                                   "belowCostApproved", String.valueOf(belowCostApproved))));
+                                   "belowCostApproved", String.valueOf(belowCostApproved),
+                                   "onAccount", onAccountAmount.toPlainString())));
 
             return invoiceService.getByUid(invoiceUid);
         } catch (PosSaleFlowException ex) {
@@ -694,6 +716,32 @@ public class PosSaleServiceImpl implements PosSaleService {
         }
     }
 
+    /**
+     * G-44 (owner ruling 2026-12-23): credit at the till is for a NAMED credit-account customer only,
+     * never the walk-in, and never for a customer whose account is on hold or stopped — at the till
+     * there is no override for a hold. The credit LIMIT is not checked here: finalise checks it, with
+     * the manager step-up, so the till and the web invoice share one implementation.
+     *
+     * <p>Takes the customer row already loaded by {@link #processSale} — no lookup here.
+     */
+    private static void refuseCreditUnlessAllowed(
+            com.erp.modules.parties.domain.entity.Customer customer) {
+        if (customer.getCustomerKind()
+                != com.erp.modules.parties.domain.enums.CustomerKind.CREDIT_ACCOUNT) {
+            throw PosSaleFlowException.rejected(
+                    "Only a customer with a credit account can buy on account. Choose the"
+                    + " customer's own account, or take full payment.", CREDIT_WALK_IN);
+        }
+        var status = customer.getCreditStatus();
+        if (customer.isManualHold()
+                || status == com.erp.modules.parties.domain.enums.CreditStatus.ON_HOLD
+                || status == com.erp.modules.parties.domain.enums.CreditStatus.STOPPED) {
+            throw PosSaleFlowException.rejected(
+                    "This customer's account is on hold, so they cannot buy on account."
+                    + " Take full payment for this sale.", CREDIT_ON_HOLD);
+        }
+    }
+
     /** Sum of the per-line discounts the till asked for, for the sale-level audit row. */
     private static BigDecimal totalLineDiscount(PosSaleRequest req) {
         BigDecimal total = BigDecimal.ZERO;
@@ -725,6 +773,9 @@ public class PosSaleServiceImpl implements PosSaleService {
      * would shift every one of them.
      */
     private static String refusalCodeOf(RuntimeException ex) {
+        if (ex instanceof com.erp.modules.sales.domain.exception.CreditLimitException credit) {
+            return credit.getCode();       // G-44: the till offers a manager step-up
+        }
         return ex instanceof com.erp.modules.sales.domain.exception.DiscountApprovalException discount
                 ? discount.getCode().name()
                 : null;

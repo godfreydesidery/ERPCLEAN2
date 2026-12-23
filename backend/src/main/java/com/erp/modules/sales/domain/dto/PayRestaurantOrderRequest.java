@@ -30,8 +30,28 @@ public record PayRestaurantOrderRequest(
         Boolean belowCostApproved,
         @DecimalMin("0") @DecimalMax("100") BigDecimal discountPercent,
         @DecimalMin("0") BigDecimal discountAmount,
-        @Size(max = 26) String discountAuthorisedByUid
+        @Size(max = 26) String discountAuthorisedByUid,
+        /**
+         * G-44 — charge the unpaid rest of the bill to the customer's account. Same meaning and same
+         * rules as {@link PosSaleRequest#onAccount()}: a named credit-account customer not on hold,
+         * online only, within the credit limit unless {@code creditAuthorisedByUid} carries a
+         * manager's approval.
+         */
+        Boolean onAccount,
+        /** G-44 — manager step-up for {@code SALES.CREDIT.OVERRIDE}; see {@link PosSaleRequest}. */
+        @Size(max = 26) String creditAuthorisedByUid
 ) {
+
+    /** Back-compat: a payment with an order discount but nothing on account (pre-G-44). */
+    public PayRestaurantOrderRequest(String sessionUid, Long customerId, String currency,
+                                     List<PosSaleRequest.PosTender> tenders, BigDecimal tenderedAmount,
+                                     BigDecimal expectedTotal, Boolean ageVerified,
+                                     Boolean belowCostApproved, BigDecimal discountPercent,
+                                     BigDecimal discountAmount, String discountAuthorisedByUid) {
+        this(sessionUid, customerId, currency, tenders, tenderedAmount, expectedTotal, ageVerified,
+                belowCostApproved, discountPercent, discountAmount, discountAuthorisedByUid,
+                null, null);
+    }
 
     /** Back-compat: a payment with no order discount. */
     public PayRestaurantOrderRequest(String sessionUid, Long customerId, String currency,

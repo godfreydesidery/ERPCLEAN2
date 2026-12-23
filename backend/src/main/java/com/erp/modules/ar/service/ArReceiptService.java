@@ -30,6 +30,13 @@ public interface ArReceiptService {
 
     ArReceiptDto getByUid(String uid);
 
+    /**
+     * G-44: total CASH received on live (not reversed) receipts that carry exactly
+     * {@code reference} — how a till session finds the debt payments it took in cash, so its
+     * expected drawer cash includes them. Company-scoped; zero when there are none.
+     */
+    java.math.BigDecimal sumLiveCashByReference(Long companyId, String reference);
+
     Page<ArReceiptDto> listByCompany(Long companyId, Pageable pageable);
 
     Page<ArReceiptDto> listByCustomer(Long companyId, Long customerId, Pageable pageable);

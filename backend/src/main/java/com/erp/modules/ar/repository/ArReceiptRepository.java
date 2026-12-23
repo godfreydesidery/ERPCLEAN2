@@ -58,6 +58,22 @@ public interface ArReceiptRepository extends JpaRepository<ArReceipt, Long> {
             """)
     BigDecimal sumUnallocatedByCompany(@Param("companyId") Long companyId);
 
+    /**
+     * G-44: cash taken at a till for customers' debts, recognised by the reference the till stamps
+     * on its receipts ({@code Till session <number>}). A reversed receipt is left out — its cash leg
+     * was reversed in the ledger, so the drawer is not expected to hold it.
+     */
+    @Query("""
+            SELECT COALESCE(SUM(r.amount), 0)
+            FROM ArReceipt r
+            WHERE r.companyId = :companyId
+              AND r.bankReference = :reference
+              AND r.tenderType = 'CASH'
+              AND r.reversedAt IS NULL
+            """)
+    BigDecimal sumLiveCashByReference(@Param("companyId") Long companyId,
+                                      @Param("reference") String reference);
+
     /** Sum of unallocated_amount for a customer — used in customer balance (D-7). */
     @Query("""
             SELECT COALESCE(SUM(r.unallocatedAmount), 0)
