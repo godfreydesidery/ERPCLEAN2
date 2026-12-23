@@ -148,6 +148,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     /** ADR-0072: a sale with item returns is not voided whole — that would refund the goods twice. */
     private final com.erp.modules.sales.repository.PosSaleReturnRepository posReturns;
 
+    private final LateOfflineSaleVoidReversal lateSaleVoidReversal;
+
     public SalesInvoiceServiceImpl(SalesInvoiceRepository invoices,
                                    SalesInvoiceLineRepository lines,
                                    SalesInvoicePaymentRepository payments,
@@ -182,7 +184,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                    DeliveryService deliveryService,
                                    com.erp.modules.sales.repository.PosSessionRepository posSessions,
                                    CompanyCalendar calendar,
-                                   com.erp.modules.sales.repository.PosSaleReturnRepository posReturns) {
+                                   com.erp.modules.sales.repository.PosSaleReturnRepository posReturns,
+                                   LateOfflineSaleVoidReversal lateSaleVoidReversal) {
+        this.lateSaleVoidReversal = lateSaleVoidReversal;
         this.posReturns = posReturns;
         this.counterAgents = counterAgents;
         this.invoices = invoices;
@@ -682,6 +686,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         inv.setVoidReason(req.reason());
         inv.setUpdatedAt(Instant.now());
         inv.setUpdatedBy(actorId());
+
+        // ADR-0076 (G-15): a late offline sale's cash reclass is reversed with the void.
+        lateSaleVoidReversal.reverseIfLate(inv);
 
         // Emit SALE.VOIDED in the same TX (ADR-0009 D-3) — Stock reverses the issued movements
         // for this invoice from its own ledger (OQ-STOCK-10). No-op if the invoice never issued
