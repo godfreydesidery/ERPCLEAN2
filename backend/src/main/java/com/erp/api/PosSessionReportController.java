@@ -143,6 +143,14 @@ public class PosSessionReportController {
         rows.add(List.of("Counted", ExportLetterhead.fmtAmt(z.countedCashAmount()), "",
                 z.countedCashAmount() == null ? "not counted yet" : ""));
         rows.add(row("Variance", z.varianceAmount(), null, ""));
+        // ADR-0076 D-6: offline sales that reached the server after the shift closed were posted
+        // into it; their cash was already counted, so it explains part of the over/short.
+        if (r.lateSyncedSales() != null) {
+            rows.add(row("Late synced sales (cash)", r.lateSyncedSales().cashAmount(),
+                    r.lateSyncedSales().count(), "sales"));
+            rows.add(row("Variance after late sales",
+                    r.lateSyncedSales().adjustedVarianceAmount(), null, ""));
+        }
         for (PayoutSubtotalDto p : z.payoutSubtotals()) {
             if (p.count() != null && p.count() > 0) {
                 rows.add(row("  " + label(p.payoutType().name()), p.amount(), p.count(), ""));

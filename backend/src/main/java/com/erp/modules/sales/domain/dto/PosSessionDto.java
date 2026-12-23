@@ -38,5 +38,10 @@ public record PosSessionDto(
         BigDecimal expectedCashAmount,
         BigDecimal varianceAmount,
         Long varianceJournalId,
-        String notes
+        String notes,
+        /**
+         * ADR-0076 D-6: late synced sales posted into this (closed) shift, and the over/short once
+         * their cash is explained. Derived; null on list rows, for an open shift, and when none.
+         */
+        LateSyncedSalesDto lateSyncedSales
 ) {}

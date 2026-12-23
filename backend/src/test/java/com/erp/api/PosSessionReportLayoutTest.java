@@ -3,6 +3,7 @@ package com.erp.api;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.erp.modules.reporting.export.TabularRenderModel;
+import com.erp.modules.sales.domain.dto.LateSyncedSalesDto;
 import com.erp.modules.sales.domain.dto.PayoutSubtotalDto;
 import com.erp.modules.sales.domain.dto.SessionReportDto;
 import com.erp.modules.sales.domain.dto.TenderSubtotalDto;
@@ -60,6 +61,26 @@ class PosSessionReportLayoutTest {
         assertThat(m.headerLines()).anyMatch(h -> h.contains("provisional"));
         assertThat(m.rows().stream().map(r -> r.get(0))).contains("BILLS OPEN NOW");
         assertThat(m.rows()).anyMatch(r -> r.get(0).equals("Counted") && r.get(3).equals("not counted yet"));
+    }
+
+    @Test
+    void lateSyncedSales_printUnderTheVariance_withTheAdjustedOverShort() {
+        SessionReportDto base = report(PosSessionStatus.RECONCILED, false, "2026-12-02T19:00:00Z");
+        SessionReportDto withLate = new SessionReportDto(base.sessionUid(), base.sessionNumber(),
+                base.status(), base.branchName(), base.tillName(), base.cashierName(),
+                base.openedAt(), base.closedAt(), base.reconciledAt(), base.provisional(),
+                base.zRead(), base.items(), base.waiters(), base.openBills(),
+                new LateSyncedSalesDto(1, new BigDecimal("11800"), new BigDecimal("11800"),
+                        BigDecimal.ZERO));
+
+        TabularRenderModel m = PosSessionReportController.sessionDocument(withLate, null, NOW);
+
+        List<String> labels = m.rows().stream().map(r -> r.get(0)).toList();
+        assertThat(labels).containsSubsequence("Variance", "Late synced sales (cash)",
+                "Variance after late sales");
+        assertThat(m.rows()).contains(List.of("Late synced sales (cash)", "11,800.00", "1", "sales"));
+        assertThat(PosSessionReportController.sessionDocument(base, null, NOW).rows().stream()
+                .map(r -> r.get(0))).doesNotContain("Late synced sales (cash)");
     }
 
     @Test

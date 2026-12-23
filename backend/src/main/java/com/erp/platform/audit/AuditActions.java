@@ -514,6 +514,10 @@ public final class AuditActions {
     public static final String POS_OFFLINE_SALE_HELD     = "POS.OFFLINE.SALE_HELD";
     /** A manager acknowledged an item on the offline review list. */
     public static final String POS_OFFLINE_REVIEW_ACK    = "POS.OFFLINE.REVIEW_ACK";
+    /** ADR-0076: a manager booked a held offline sale into its already-closed shift. */
+    public static final String POS_OFFLINE_SALE_POST_LATE = "POS.OFFLINE.SALE_POST_LATE";
+    /** ADR-0076: that sale's cash was moved out of the shift's cash over/short. */
+    public static final String POS_OFFLINE_CASH_RECLASS  = "POS.OFFLINE.CASH_RECLASS";
     // Pricing rules
     public static final String PRICING_TIER_CREATE       = "PRICING.TIER.CREATE";
     public static final String PRICING_TIER_UPDATE       = "PRICING.TIER.UPDATE";

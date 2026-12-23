@@ -39,6 +39,44 @@ public interface SalesInvoicePaymentRepository extends JpaRepository<SalesInvoic
     BigDecimal sumCashTenderByPosSession(@Param("sessionId") Long sessionId);
 
     /**
+     * ADR-0076 D-6: net CASH tender of the session's late synced sales - FINALISED offline sales
+     * linked to the session that reached the server after it closed. The cash was already in the
+     * drawer when it was counted; this is what explains the shift's over/short.
+     */
+    @Query("""
+            SELECT COALESCE(SUM(p.amount - COALESCE(p.changeAmount, 0)), 0)
+            FROM SalesInvoicePayment p
+            WHERE p.invoice.companyId = :companyId
+              AND p.invoice.posSessionId = :sessionId
+              AND p.invoice.status = 'FINALISED'
+              AND p.invoice.syncedAt > :closedAt
+              AND p.tenderType = 'CASH'
+            """)
+    BigDecimal sumLateSyncedCashByPosSession(@Param("companyId") Long companyId,
+                                             @Param("sessionId") Long sessionId,
+                                             @Param("closedAt") java.time.Instant closedAt);
+
+    /**
+     * ADR-0076 D-4: cash of the late sales ALREADY moved out of the shift's cash over - every late
+     * sale posted into it except {@code excludeInvoiceId} (the one being posted now). A late sale
+     * voided afterwards still counts: its cash reclass journal stays posted.
+     */
+    @Query("""
+            SELECT COALESCE(SUM(p.amount - COALESCE(p.changeAmount, 0)), 0)
+            FROM SalesInvoicePayment p
+            WHERE p.invoice.companyId = :companyId
+              AND p.invoice.posSessionId = :sessionId
+              AND p.invoice.status IN ('FINALISED', 'VOID')
+              AND p.invoice.syncedAt > :closedAt
+              AND p.invoice.id <> :excludeInvoiceId
+              AND p.tenderType = 'CASH'
+            """)
+    BigDecimal sumReclassedLateCashByPosSession(@Param("companyId") Long companyId,
+                                                @Param("sessionId") Long sessionId,
+                                                @Param("closedAt") java.time.Instant closedAt,
+                                                @Param("excludeInvoiceId") Long excludeInvoiceId);
+
+    /**
      * Per-tender-type net subtotal for a POS session (X/Z-read breakdown) — FINALISED invoices
      * only. See {@link TenderSubtotalDto} for the netting rule.
      */
