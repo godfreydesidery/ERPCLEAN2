@@ -132,7 +132,23 @@ public class ApOpeningBalanceServiceImpl implements ApOpeningBalanceService {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String baseCurrency = companies.findById(companyId)
                 .map(c -> c.getBaseCurrency()).orElse("TZS");
+        return book(req, companyId, baseCurrency, true);
+    }
 
+    @Override
+    public SupplierBillDto importOpeningItem(SetApOpeningBalanceRequest req, boolean postToGl) {
+        Long companyId = companies.findByUid(req.companyUid())
+                .map(c -> c.getId())
+                .orElseThrow(() -> new NotFoundException("Company not found."));
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        String baseCurrency = companies.findScopedById(companyId)
+                .map(c -> c.getBaseCurrency()).orElse("TZS");
+        return book(req, companyId, baseCurrency, postToGl);
+    }
+
+    /** The opening bill, and (when {@code postToGl}) its DR Opening Balance Equity / CR AP journal. */
+    private SupplierBillDto book(SetApOpeningBalanceRequest req, Long companyId, String baseCurrency,
+                                 boolean postToGl) {
         Long supplierId = suppliers.findByCompanyIdAndUid(companyId, req.supplierUid())
                 .map(s -> s.getId())
                 .orElseThrow(() -> new NotFoundException("Supplier not found."));
@@ -218,9 +234,12 @@ public class ApOpeningBalanceServiceImpl implements ApOpeningBalanceService {
                 bill.getUid(),
                 null, actorId(), glLines);
 
-        JournalEntryDto posted = glPosting.post(draft);
+        // G-52: once an opening trial balance holds the AP control, the bill is sub-ledger only.
+        JournalEntryDto posted = postToGl ? glPosting.post(draft) : null;
 
-        bill.setPostedGlEntryUid(posted.uid());
+        if (posted != null) {
+            bill.setPostedGlEntryUid(posted.uid());
+        }
         // matched_at / matched_by stay NULL on purpose (UAT 2026-08-12) — they are the 3-way match's
         // audit trail, and no comparison ran here. See the class javadoc.
         bill.setOutstandingAmount(req.grossAmount());
@@ -233,7 +252,8 @@ public class ApOpeningBalanceServiceImpl implements ApOpeningBalanceService {
                         bill.getId(), bill.getUid())
                 .detail(Map.of("supplierId", String.valueOf(supplierId),
                         "grossAmount", req.grossAmount().toPlainString(),
-                        "glEntryUid", posted.uid(),
+                        "glEntryUid", posted != null ? posted.uid()
+                                : "none — the opening trial balance holds the AP control",
                         "threeWayMatch", "NOT_PERFORMED",
                         "threeWayMatchReason",
                         "Opening balance — pre-go-live liability; no purchase order or goods "
