@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.erp.modules.gl.domain.dto.JournalEntryDto;
 import com.erp.modules.gl.domain.enums.JournalSourceType;
 import com.erp.modules.gl.service.GLPostingService;
+import com.erp.modules.gl.service.GlPostingExceptionDismissalService;
 import com.erp.modules.sales.domain.dto.PosCashMovedPayload;
 import com.erp.modules.sales.domain.entity.PosSession;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
@@ -41,10 +42,12 @@ class LateOfflineSaleVoidReversalTest {
     private final GLPostingService glPosting = mock(GLPostingService.class);
     private final OutboxPublisher outbox = mock(OutboxPublisher.class);
     private final AuditService audit = mock(AuditService.class);
+    private final GlPostingExceptionDismissalService dismissal =
+            mock(GlPostingExceptionDismissalService.class);
     private final CompanyCalendar calendar = CompanyCalendar.fixed(BusinessZone.DEFAULT,
             Clock.fixed(Instant.parse("2026-12-23T10:00:00Z"), java.time.ZoneOffset.UTC));
     private final LateOfflineSaleVoidReversal reversal =
-            new LateOfflineSaleVoidReversal(sessions, glPosting, calendar, outbox, audit);
+            new LateOfflineSaleVoidReversal(sessions, glPosting, calendar, outbox, audit, dismissal);
 
     private final PosSession session = mock(PosSession.class);
 
@@ -119,6 +122,32 @@ class LateOfflineSaleVoidReversalTest {
         assertThat(reversal.reverseIfLate(inv)).isFalse();
 
         verify(outbox, never()).publish(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void lateSaleWithNoLiveReclass_closesAPendingReclassExceptionAsNotNeeded() {
+        SalesInvoice inv = invoice(CLOSED.plusSeconds(60));
+        when(glPosting.findLiveEntry(anyLong(), any(), any())).thenReturn(Optional.empty());
+
+        reversal.reverseIfLate(inv);
+
+        verify(dismissal).dismissOpenBySource(eq(1L), eq(JournalSourceType.POS_VARIANCE),
+                eq("INVUID"), any(String.class));
+    }
+
+    @Test
+    void lateSaleWithALiveReclass_dismissesNothing() {
+        SalesInvoice inv = invoice(CLOSED.plusSeconds(60));
+        JournalEntryDto reclass = journal("RECLASS1");
+        JournalEntryDto rev = journal("REV1");
+        when(glPosting.findLiveEntry(anyLong(), any(), any()))
+                .thenReturn(Optional.of(reclass));
+        when(glPosting.postReversal(any(), any(), any(), any(), any(), any(String.class)))
+                .thenReturn(rev);
+
+        reversal.reverseIfLate(inv);
+
+        verify(dismissal, never()).dismissOpenBySource(any(), any(), any(), any());
     }
 
     @Test

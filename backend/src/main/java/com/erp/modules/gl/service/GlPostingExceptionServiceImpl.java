@@ -13,6 +13,7 @@ import com.erp.modules.gl.repository.JournalBatchRepository;
 import com.erp.modules.gl.repository.JournalEntryRepository;
 import com.erp.modules.gl.repository.JournalLineRepository;
 import com.erp.modules.sales.domain.dto.VatOutputSummaryDto;
+import com.erp.modules.sales.domain.enums.InvoiceStatus;
 import com.erp.modules.sales.service.SalesInvoiceService;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -71,6 +72,9 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     static final String RESOLVED = "RESOLVED";
     static final String REPOSTED = "REPOSTED";
     static final String ALREADY_POSTED = "ALREADY_POSTED";
+    /** User-safe reason shown on a reclass closed because its sale was voided. */
+    static final String VOIDED_NOTE = "Not needed: the sale was voided, so its cash no longer "
+            + "needs to be moved out of the shift's cash over/short. Nothing was posted.";
 
     private final AuditOpenItemsQuery openItems;
     private final AuditService audit;
@@ -85,6 +89,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     private final JournalLineRepository lines;
     private final CompanyCalendar calendar;
     private final OutboxPublisher outbox;
+    private final GlPostingExceptionDismissalService dismissal;
 
     public GlPostingExceptionServiceImpl(AuditOpenItemsQuery openItems, AuditService audit,
                                          JournalEntryRepository entries,
@@ -96,7 +101,9 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                                          GlConfigRepository glConfigs,
                                          JournalLineRepository lines,
                                          CompanyCalendar calendar,
-                                         OutboxPublisher outbox) {
+                                         OutboxPublisher outbox,
+                                         GlPostingExceptionDismissalService dismissal) {
+        this.dismissal = dismissal;
         this.outbox = outbox;
         this.calendar = calendar;
         this.salesInvoices = salesInvoices;
@@ -170,6 +177,15 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
         if (kind == null || effectiveDate == null) {
             throw new ConflictException("This posting exception cannot be re-posted automatically. "
                     + "Post a manual journal for it instead.");
+        }
+
+        // (2b) G-15: a late offline sale's cash reclass waiting here for a closed period is not
+        // needed once the sale is voided - there is no cash left to move. Close it without posting.
+        if (kind == GlPostingFailureKind.JOURNAL_DRAFT && sourceType == JournalSourceType.POS_VARIANCE
+                && sourceRef != null && saleIsVoid(sourceRef)) {
+            dismissal.dismissOpenBySource(companyId, sourceType, sourceRef, VOIDED_NOTE);
+            return new GlPostingRepostResultDto(exceptionUid,
+                    GlPostingExceptionDismissalService.NOT_NEEDED, null, null, null);
         }
 
         // (3) idempotency: has a journal for this source appeared since the failure?
@@ -278,6 +294,14 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
 
     // -------------------------------------------------------------------------
 
+    private boolean saleIsVoid(String invoiceUid) {
+        try {
+            return salesInvoices.getByUid(invoiceUid).status() == InvoiceStatus.VOID;
+        } catch (RuntimeException ex) {
+            return false;   // cannot tell - fall through to the normal re-post
+        }
+    }
+
     private GlPostingRepostResultDto resolve(Long companyId, AuditLog failed,
                                              RequestContext.Principal caller, String outcome,
                                              JournalEntry journal) {
@@ -359,7 +383,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                 text(d, "documentNumber"),
                 dateOrNull(text(d, "postingDate")),
                 amount != null ? new BigDecimal(amount) : null,
-                text(d, "reason"),
+                resolution != null && text(r, "note") != null ? text(r, "note") : text(d, "reason"),
                 row.getAt(),
                 resolution != null ? RESOLVED : OPEN,
                 resolution != null ? resolution.getAt() : null,
