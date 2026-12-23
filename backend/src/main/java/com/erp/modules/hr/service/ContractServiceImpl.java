@@ -2,6 +2,7 @@ package com.erp.modules.hr.service;
 
 import com.erp.modules.hr.domain.dto.ContractDto;
 import com.erp.modules.hr.domain.dto.CreateContractRequest;
+import com.erp.modules.hr.domain.dto.TerminateContractRequest;
 import com.erp.modules.hr.domain.entity.Employee;
 import com.erp.modules.hr.domain.entity.EmploymentContract;
 import com.erp.modules.hr.domain.enums.EmploymentStatus;
@@ -16,7 +17,9 @@ import com.erp.platform.common.money.CurrencyCode;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -117,12 +120,62 @@ public class ContractServiceImpl implements ContractService {
         if (!hasOtherActiveContract) {
             employees.findById(c.getEmployeeId()).ifPresent(emp -> {
                 emp.setStatus(EmploymentStatus.TERMINATED);
+                // G-39: no date given here, so today is the last day — the leaver stays on this
+                // month's payroll (pro-rated) instead of dropping out of it.
+                if (emp.getTerminationDate() == null) {
+                    emp.setTerminationDate(LocalDate.now());
+                }
                 emp.setUpdatedAt(Instant.now());
                 emp.setUpdatedBy(RequestContext.get().userId());
             });
         }
 
         audit.record(AuditEvent.of(AuditActions.HR_CONTRACT_TERMINATE, "employment_contracts", c.getId(), null));
+    }
+
+    @Override
+    public void terminate(String uid, TerminateContractRequest req) {
+        RequestContext.Principal p = RequestContext.get();
+        EmploymentContract c = requireByUid(uid);
+        scopeGuard.assertCanActIn(p, c.getCompanyId());
+        if (!c.isActive()) {
+            throw new ConflictException("Contract is already terminated.");
+        }
+        Employee emp = employees.findByCompanyIdAndId(c.getCompanyId(), c.getEmployeeId())
+                .orElseThrow(() -> NotFoundException.of("Employee", c.getEmployeeId().toString()));
+        LocalDate lastDay = req != null && req.terminationDate() != null
+                ? req.terminationDate() : LocalDate.now();
+        if (lastDay.isBefore(c.getStartDate()) || lastDay.isBefore(emp.getHireDate())) {
+            throw new IllegalArgumentException(
+                    "The last working day cannot be before the employee was hired or the contract started.");
+        }
+        String reason = req == null || req.reason() == null || req.reason().isBlank()
+                ? null : req.reason().trim();
+
+        Instant now = Instant.now();
+        c.setActive(false);
+        c.setEndDate(lastDay);
+        c.setUpdatedAt(now);
+        c.setUpdatedBy(p.userId());
+
+        // HR-5: no other active contract → the employee has left. G-39: record the last day, which
+        // keeps them on that month's payroll (pro-rated) and off every later one.
+        boolean hasOtherActiveContract = contracts
+                .findByCompanyIdAndEmployeeIdAndActiveTrue(c.getCompanyId(), c.getEmployeeId())
+                .isPresent();
+        if (!hasOtherActiveContract) {
+            emp.setStatus(EmploymentStatus.TERMINATED);
+            emp.setTerminationDate(lastDay);
+            if (reason != null) {
+                emp.setTerminationReason(reason);
+            }
+            emp.setUpdatedAt(now);
+            emp.setUpdatedBy(p.userId());
+        }
+
+        audit.record(AuditEvent.of(AuditActions.HR_CONTRACT_TERMINATE, "employment_contracts", c.getId(), c.getUid())
+                .detail(Map.of("terminationDate", lastDay.toString(),
+                        "employeeTerminated", !hasOtherActiveContract)));
     }
 
     private EmploymentContract requireByUid(String uid) {

@@ -451,6 +451,8 @@ public final class AuditActions {
     public static final String HR_PAYROLL_RUN_POST     = "HR.PAYROLL.RUN.POST";
     public static final String HR_PAYROLL_RUN_DISBURSE = "HR.PAYROLL.RUN.DISBURSE";
     public static final String HR_PAYROLL_RUN_REVERSE  = "HR.PAYROLL.RUN.REVERSE";
+    /** G-39: HR confirmed a leaver's final-pay lines (notice pay, leave encashment, severance). */
+    public static final String HR_FINAL_PAY_CONFIRM    = "HR.FINAL_PAY.CONFIRM";
     /** ACC-07: PAYE / NSSF / WCF / SDL / HESLB paid to the authority from a cash/bank account. */
     public static final String HR_STATUTORY_PAY        = "HR.PAYROLL.STATUTORY.PAY";
 
