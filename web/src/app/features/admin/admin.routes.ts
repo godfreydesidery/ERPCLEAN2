@@ -784,6 +784,14 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.CashierExceptionsReportComponent,
       ),
   },
+  // G-29 Leakage feed — same code as GET /reports/leakage and the nav entry (POS.CASHUP.VIEW, the
+  // cashier exceptions code: it shows every cashier's till).
+  {
+    path: 'reports/leakage',
+    canActivate: [requirePermission('POS.CASHUP.VIEW')],
+    loadComponent: () =>
+      import('./reporting/leakage-feed.component').then((m) => m.LeakageFeedComponent),
+  },
   // Daily cash-up by payment method — POS.CASHUP.VIEW (managers): it shows every cashier's takings.
   {
     path: 'reports/payment-summary',

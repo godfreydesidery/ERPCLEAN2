@@ -1,0 +1,184 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-droplet-half me-2" aria-hidden="true"></i>Leakage Feed</h1>
+      <p class="subtitle">
+        Everything that can let money or stock slip away, newest first: voided sales, returns,
+        discounts, complimentary items, cash paid out, till over/short, kitchen voids, price and
+        cost changes and stock written off. Till events count against the cashier whose shift they
+        happened in; changes and write-offs against the person who made them. Company-wide price
+        and cost changes show only to users who can see every branch.
+      </p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view the leakage feed.
+    </div>
+  } @else {
+    <div class="erp-card mb-3">
+      <div class="erp-card__head"><h2>Filters</h2></div>
+      <div class="erp-card__body">
+        <div class="row g-3 align-items-end">
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="lk-from">From</label>
+            <input id="lk-from" name="lk-from" type="date" class="form-control"
+                   [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="lk-to">To</label>
+            <input id="lk-to" name="lk-to" type="date" class="form-control"
+                   [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="lk-branch">
+              Branch <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="lk-branch" name="lk-branch" [(ngModel)]="branchUid"
+                            [options]="branchOptions()" placeholder="All branches" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="lk-type">Show</label>
+            <select id="lk-type" name="lk-type" class="form-select"
+                    [ngModel]="typeFilter()" (ngModelChange)="typeFilter.set($event)">
+              <option value="">Every type</option>
+              @for (t of typeKeys; track t) {
+                <option [value]="t">{{ typeLabels[t] }}</option>
+              }
+            </select>
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-primary" (click)="run()"
+                    [disabled]="state() === 'loading' || !datesValid()">
+              <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run report
+            </button>
+          </div>
+        </div>
+        @if (!datesValid()) {
+          <p class="text-danger small mb-0 mt-2" role="alert">
+            Choose a start date and an end date, with the end date on or after the start.
+          </p>
+        }
+      </div>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Building the feed…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ loadError() }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>{{ loadError() || "You don't have access to this branch." }}
+        </div>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty"><i class="bi bi-droplet-half" aria-hidden="true"></i>Click Run report.</div>
+        }
+        @if (report(); as r) {
+          @if (canExport()) {
+            <div class="erp-page-head mb-3">
+              <div class="erp-page-head__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Excel
+                </button>
+              </div>
+            </div>
+          }
+          <p class="text-muted small mb-3">
+            {{ r.fromDate }} to {{ r.toDate }}
+            · {{ r.scope || 'All branches' }}
+            · @if (r.type) { {{ label(r.type) }} } @else { Every type }
+            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+          </p>
+
+          @if (r.totals.length > 0) {
+            <ul class="list-unstyled d-flex flex-wrap gap-2 mb-3" aria-label="Events per type">
+              @for (t of r.totals; track t.type) {
+                <li>
+                  <button type="button" class="btn btn-sm"
+                          [class.btn-primary]="typeFilter() === t.type"
+                          [class.btn-outline-secondary]="typeFilter() !== t.type"
+                          [attr.aria-pressed]="typeFilter() === t.type"
+                          (click)="showType(t.type)">
+                    {{ label(t.type) }}: {{ t.count }}
+                    @if (t.amount !== null) { · {{ fmtAmount(t.amount) }} }
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+
+          @if (r.eventsTruncated) {
+            <p class="text-warning small" role="status">
+              Only the latest {{ r.eventLimit }} events are listed. Narrow the dates, the branch or
+              the type to see the rest; the counts above include every event.
+            </p>
+          }
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">Leakage events, newest first</caption>
+              <thead>
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Who</th>
+                  <th scope="col">Branch</th>
+                  <th scope="col">Reference</th>
+                  <th scope="col" class="num">Value</th>
+                  <th scope="col">Reason / note</th>
+                  <th scope="col">Done by</th>
+                  <th scope="col">Authorised by</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (r.events.length === 0) {
+                  <tr>
+                    <td colspan="9" class="text-center text-muted py-4">Nothing in this period.</td>
+                  </tr>
+                }
+                @for (e of r.events; track $index) {
+                  <tr>
+                    <td class="small">{{ e.at | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td>{{ label(e.type) }}</td>
+                    <td>{{ e.personName }}</td>
+                    <td class="small">{{ e.branchName }}</td>
+                    <td class="mono">{{ e.reference }}</td>
+                    <td class="num mono">
+                      @if (isChange(e)) {
+                        @if (e.previousAmount !== null) { {{ fmtAmount(e.previousAmount) }} → }
+                        {{ e.amount !== null ? fmtAmount(e.amount) : 'removed' }}
+                      } @else if (e.amount !== null) {
+                        {{ fmtAmount(e.amount) }}
+                        @if (e.quantity !== null) { <span class="text-muted small">(qty {{ e.quantity }})</span> }
+                      } @else if (e.quantity !== null) {
+                        qty {{ e.quantity }}
+                      }
+                    </td>
+                    <td class="small">{{ e.reason }}</td>
+                    <td class="small">{{ e.actorName }}</td>
+                    <td class="small">{{ e.authorisedBy }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    }
+  }
+</section>
