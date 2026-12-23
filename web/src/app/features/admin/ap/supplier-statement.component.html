@@ -92,6 +92,15 @@
           </button>
         </div>
         <div class="erp-card__body">
+          <div class="erp-field mb-3" style="max-width:220px">
+            <label class="form-label small text-muted mb-1" for="apReconAsAt">As at</label>
+            <input id="apReconAsAt" name="apReconAsAt" type="date" class="form-control"
+                   aria-describedby="apReconAsAtHint"
+                   [ngModel]="reconAsAt()" (ngModelChange)="onReconAsAtChange($event)" />
+            <div id="apReconAsAtHint" class="form-text">
+              Supplier balances and the GL control account at the end of this day.
+            </div>
+          </div>
           @switch (reconState()) {
             @case ('loading') {
               <p class="text-muted d-flex align-items-center gap-2 mb-0" aria-live="polite">
@@ -135,6 +144,8 @@
                   }
                 </p>
                 <dl class="row mb-0">
+                  <dt class="col-sm-4">As at</dt>
+                  <dd class="col-sm-8">{{ rec.asAt ?? reconAsAt() }}</dd>
                   <dt class="col-sm-4">Supplier sub-ledger total</dt>
                   <dd class="col-sm-8 mono">{{ rec.currency }} {{ fmtMoney(rec.subLedgerTotal) }}</dd>
                   <dt class="col-sm-4">GL control account balance</dt>

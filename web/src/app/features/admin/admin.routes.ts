@@ -502,6 +502,13 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./gl/posting-exceptions.component').then((m) => m.PostingExceptionsComponent),
   },
+  // G-59: the audit pack workbook. Gate = GET /api/v1/gl/audit-pack/export (GL.VIEW AND REPORT.EXPORT).
+  {
+    path: 'gl/audit-pack',
+    canActivate: [requireAllPermissions('GL.VIEW', 'REPORT.EXPORT')],
+    loadComponent: () =>
+      import('./gl/audit-pack.component').then((m) => m.AuditPackComponent),
+  },
   {
     path: 'gl/periods',
     canActivate: [requirePermission('GL.VIEW')],
@@ -1123,6 +1130,15 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./hr-payroll/payroll-statutory-report.component').then(
         (m) => m.PayrollStatutoryReportComponent,
+      ),
+  },
+  // G-59: payroll runs vs their GL journals. Same pair as GET /api/v1/reports/payroll-gl-reconciliation.
+  {
+    path: 'reports/payroll-gl-reconciliation',
+    canActivate: [requireAllPermissions('HR.PAYROLL.VIEW', 'GL.VIEW')],
+    loadComponent: () =>
+      import('./hr-payroll/payroll-gl-reconciliation.component').then(
+        (m) => m.PayrollGlReconciliationComponent,
       ),
   },
   {

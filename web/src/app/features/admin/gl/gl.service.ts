@@ -168,6 +168,17 @@ export class GlService {
     return this.http.get(`${this.base}/journals/export`, { params, responseType: 'blob' });
   }
 
+  /**
+   * The audit pack (G-59): one Excel workbook for [from, to] — trial balance, journal day book,
+   * AR/AP control reconciliations as at `to`, fixed assets, inventory vs GL, payroll vs GL and the
+   * posting exceptions, read as one snapshot. Server-gated GL.VIEW + REPORT.EXPORT; each further
+   * section only when the caller also holds that report's own view permission. Raw bytes.
+   */
+  exportAuditPack(companyId: string, from: string, to: string): Observable<Blob> {
+    const params = new HttpParams().set('companyId', companyId).set('from', from).set('to', to);
+    return this.http.get(`${this.base}/audit-pack/export`, { params, responseType: 'blob' });
+  }
+
   getJournalByUid(uid: string): Observable<JournalEntryDto> {
     return this.http.get<JournalEntryDto>(`${this.base}/journals/uid/${uid}`);
   }

@@ -7,12 +7,15 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { ArReconciliationDto } from './models/ar.model';
 import { ArService } from './ar.service';
+import { todayLocal } from '../../../shared/date.util';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 /**
  * AR control reconciliation (F-33): the customer sub-ledger total vs the balance of the AR control
- * account mapped under Posting Accounts, for the whole company. Read-only.
+ * account mapped under Posting Accounts, for the whole company, as at a chosen date (G-59 — default
+ * today: the sub-ledger at the end of that day against the journals posted on or before it).
+ * Read-only.
  * Route: /admin/ar/reconciliation. Gate: AR.VIEW (= GET /api/v1/ar/reconciliation).
  */
 @Component({
@@ -32,6 +35,8 @@ export class ArReconciliationComponent {
   readonly companyState = signal<'loading' | 'idle' | 'error'>('loading');
 
   readonly reconciliation = signal<ArReconciliationDto | null>(null);
+  /** yyyy-MM-dd; both sides are read as at the end of this day. */
+  readonly asAt = signal(todayLocal());
   readonly state = signal<LoadState>('idle');
 
   readonly canView = computed(() => this.session.hasPermission('AR.VIEW'));
@@ -71,11 +76,18 @@ export class ArReconciliationComponent {
     if (id) this.load();
   }
 
+  onAsAtChange(value: string): void {
+    this.asAt.set(value);
+    this.reconciliation.set(null);
+    if (value) this.load();
+  }
+
   load(): void {
     const companyId = this.selectedCompanyId();
-    if (!companyId) return;
+    const asAt = this.asAt();
+    if (!companyId || !asAt) return;
     this.state.set('loading');
-    this.arService.getReconciliation(companyId).subscribe({
+    this.arService.getReconciliation(companyId, asAt).subscribe({
       next: (r) => {
         this.reconciliation.set(r);
         this.state.set('idle');

@@ -1,0 +1,121 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-file-earmark-zip me-2" aria-hidden="true"></i>Audit Pack</h1>
+      <p class="subtitle">
+        One Excel file for the auditors: the trial balance, journal day book and the control
+        account reconciliations for a period, all taken from the same moment of the books.
+      </p>
+    </div>
+  </header>
+
+  @if (!canExport()) {
+    <div class="erp-empty mt-3" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to export the audit pack. It needs general ledger view and report
+      export access.
+    </div>
+  } @else {
+    @switch (companyState()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2 mb-3" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading companies…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger mb-3" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load companies.
+        </p>
+      }
+      @default {
+        <div class="erp-card mb-4">
+          <div class="erp-card__head">
+            <h2 class="erp-section-title mb-0">Period</h2>
+          </div>
+          <div class="erp-card__body">
+            <div class="row g-3 align-items-end">
+              @if (companies().length > 1) {
+                <div class="col-sm-6 col-lg-3">
+                  <label class="form-label" for="apCompany">Company</label>
+                  <select id="apCompany" name="apCompany" class="form-select"
+                          [ngModel]="selectedCompanyId()"
+                          (ngModelChange)="selectedCompanyId.set($event)">
+                    @for (c of companies(); track c.uid) {
+                      <option [value]="c.id">{{ c.name }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="apFrom">
+                  From <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                <input id="apFrom" name="apFrom" type="date" class="form-control" required
+                       [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="apTo">
+                  To <span class="text-danger" aria-hidden="true">*</span>
+                </label>
+                <input id="apTo" name="apTo" type="date" class="form-control" required
+                       [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+              </div>
+              <div class="col-auto">
+                <button type="button" class="btn btn-primary" (click)="download()"
+                        [disabled]="downloading() || !selectedCompanyId() || !fromDate() || !toDate()">
+                  @if (downloading()) {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Preparing…
+                  } @else {
+                    <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Download audit pack
+                  }
+                </button>
+              </div>
+            </div>
+            @if (error(); as msg) {
+              <p class="text-danger small mt-3 mb-0" role="alert">{{ msg }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <div class="erp-card__head">
+            <h2 class="erp-section-title mb-0">What the file contains</h2>
+          </div>
+          <div class="erp-card__body">
+            <div class="erp-table-wrap">
+              <table class="erp-table">
+                <caption class="visually-hidden">Sections of the audit pack and whether yours will include them</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Sheet</th>
+                    <th scope="col">Basis</th>
+                    <th scope="col">In your file</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (s of sections; track s.title) {
+                    <tr>
+                      <td>{{ s.title }}</td>
+                      <td>{{ s.basis }}</td>
+                      <td>
+                        @if (included(s)) {
+                          Yes
+                        } @else {
+                          <span class="text-muted">No (needs view access to this report)</span>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <p class="small text-muted mt-2 mb-0">
+              The first sheet, Contents, lists every section with its basis, and says why any
+              section was left out.
+            </p>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

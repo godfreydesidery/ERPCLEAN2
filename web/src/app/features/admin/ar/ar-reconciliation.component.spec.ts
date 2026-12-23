@@ -47,7 +47,7 @@ describe('ArReconciliationComponent', () => {
     makeBed(get);
     const fixture = TestBed.createComponent(ArReconciliationComponent);
     fixture.detectChanges();
-    expect(get).toHaveBeenCalledWith('10');
+    expect(get).toHaveBeenCalledWith('10', fixture.componentInstance.asAt());
     expect(fixture.componentInstance.reconciled()).toBe(true);
     expect(fixture.nativeElement.textContent).toContain('Reconciled');
   });
@@ -60,6 +60,20 @@ describe('ArReconciliationComponent', () => {
     const text = fixture.nativeElement.textContent as string;
     expect(text).toContain('Out by TZS 150.00');
     expect(text).toContain('GL control account is higher');
+  });
+
+  it('re-reads the reconciliation as at the chosen date', () => {
+    const get = vi.fn(() => of({ ...RECON, asAt: '2026-11-30' }));
+    makeBed(get);
+    const fixture = TestBed.createComponent(ArReconciliationComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.onAsAtChange('2026-11-30');
+    fixture.detectChanges();
+    expect(get).toHaveBeenLastCalledWith('10', '2026-11-30');
+    expect(fixture.nativeElement.textContent).toContain('2026-11-30');
+    const input = fixture.nativeElement.querySelector('#arReconAsAt') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('label[for="arReconAsAt"]')).not.toBeNull();
   });
 
   it('shows a permission message on 403 instead of an error', () => {

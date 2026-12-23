@@ -28,6 +28,7 @@ import {
   StatutoryLiabilityBalanceDto,
   StatutoryPaymentResultDto,
 } from './models/payroll-statutory.model';
+import { PayrollGlReconciliationDto } from './models/payroll-gl-reconciliation.model';
 
 export interface EmployeePage {
   rows: EmployeeDto[];
@@ -66,6 +67,7 @@ export class HrPayrollService {
   private readonly loanBase = `${environment.apiBaseUrl}/hr/loans`;
   private readonly payslipBase = `${environment.apiBaseUrl}/hr/payslips`;
   private readonly statutoryReportBase = `${environment.apiBaseUrl}/reports/payroll-statutory`;
+  private readonly payrollGlReconBase = `${environment.apiBaseUrl}/reports/payroll-gl-reconciliation`;
   private readonly statutoryPaymentBase = `${environment.apiBaseUrl}/hr/payroll/statutory-payments`;
 
   // ── Employees ─────────────────────────────────────────────────────────────────
@@ -204,6 +206,15 @@ export class HrPayrollService {
   getStatutoryPeriodReport(fromDate: string, toDate: string): Observable<PayrollStatutoryPeriodReportDto> {
     const params = new HttpParams().set('fromDate', fromDate).set('toDate', toDate);
     return this.http.get<PayrollStatutoryPeriodReportDto>(this.statutoryReportBase, { params });
+  }
+
+  /**
+   * Payroll-to-GL reconciliation over a pay-date range (G-59). Server gate: HR.PAYROLL.VIEW AND
+   * GL.VIEW. The company comes from the session server-side.
+   */
+  getPayrollGlReconciliation(fromDate: string, toDate: string): Observable<PayrollGlReconciliationDto> {
+    const params = new HttpParams().set('fromDate', fromDate).set('toDate', toDate);
+    return this.http.get<PayrollGlReconciliationDto>(this.payrollGlReconBase, { params });
   }
 
   exportStatutoryPeriodReport(

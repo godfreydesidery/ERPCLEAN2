@@ -5,8 +5,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellStyle;
@@ -17,6 +19,7 @@ import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
+import org.apache.poi.ss.util.WorkbookUtil;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 
@@ -43,26 +46,29 @@ public class TabularXlsxRenderer {
     private static final int MAX_NUMERIC_DIGITS = 15;
 
     public byte[] render(TabularRenderModel model) {
-        try (Workbook wb = new XSSFWorkbook()) {
-            writeSheet(wb, wb.createSheet("Report"), model);
-            ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            wb.write(baos);
-            return baos.toByteArray();
-        } catch (IOException e) {
-            throw new IllegalStateException("XLSX generation failed", e);
-        }
+        return renderWorkbook(List.of(new NamedSheet("Report", model)));
     }
+
+    /** One sheet of a multi-sheet workbook: its tab name and its table. */
+    public record NamedSheet(String name, TabularRenderModel model) {}
 
     /**
-     * Several reports in ONE workbook, one sheet each, named after the report title (made safe and
-     * unique) — the management-accounts pack (G-60).
+     * Several tables as one workbook, one sheet each, in the order given (the audit pack, G-59).
+     * Each sheet is laid out exactly like a single-report export. Tab names are made Excel-safe
+     * (31 characters, no {@code []:*?/\}) and de-duplicated.
      */
-    public byte[] renderAll(List<TabularRenderModel> models) {
+    public byte[] renderWorkbook(List<NamedSheet> sheets) {
         try (Workbook wb = new XSSFWorkbook()) {
-            java.util.Set<String> used = new java.util.HashSet<>();
-            for (TabularRenderModel model : models) {
-                writeSheet(wb, wb.createSheet(sheetName(model.title(), used)), model);
+            CellStyle titleStyle  = boldStyle(wb, false, null);
+            CellStyle normalStyle = wb.createCellStyle();
+            CellStyle headerStyle = boldStyle(wb, true, IndexedColors.GREY_25_PERCENT);
+
+            Set<String> used = new HashSet<>();
+            for (NamedSheet named : sheets) {
+                Sheet sheet = wb.createSheet(uniqueSheetName(named.name(), used));
+                writeSheet(wb, sheet, named.model(), titleStyle, normalStyle, headerStyle);
             }
+
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             wb.write(baos);
             return baos.toByteArray();
@@ -71,26 +77,8 @@ public class TabularXlsxRenderer {
         }
     }
 
-    /** A legal (≤31 chars, no []:*?/\\), case-insensitively unique sheet name. */
-    static String sheetName(String title, java.util.Set<String> used) {
-        String base = org.apache.poi.ss.util.WorkbookUtil.createSafeSheetName(
-                title == null || title.isBlank() ? "Report" : title, '-');
-        if (base.length() > 28) {
-            base = base.substring(0, 28).strip();
-        }
-        String name = base;
-        for (int i = 2; used.contains(name.toLowerCase(java.util.Locale.ROOT)); i++) {
-            name = base + " " + i;
-        }
-        used.add(name.toLowerCase(java.util.Locale.ROOT));
-        return name;
-    }
-
-    private void writeSheet(Workbook wb, Sheet sheet, TabularRenderModel model) {
-        CellStyle titleStyle  = boldStyle(wb, false, null);
-        CellStyle normalStyle = wb.createCellStyle();
-        CellStyle headerStyle = boldStyle(wb, true, IndexedColors.GREY_25_PERCENT);
-
+    private void writeSheet(Workbook wb, Sheet sheet, TabularRenderModel model,
+                            CellStyle titleStyle, CellStyle normalStyle, CellStyle headerStyle) {
         int columnCount = model.columns().size();
 
         int rowIdx = 0;
@@ -153,6 +141,49 @@ public class TabularXlsxRenderer {
         if (columnCount > 1) {
             sheet.setColumnWidth(1, 12000);
         }
+    }
+
+    /**
+     * Several reports in ONE workbook, one sheet each, named after the report title (made safe and
+     * unique) — the management-accounts pack (G-60). Built on {@link #renderWorkbook}.
+     */
+    public byte[] renderAll(List<TabularRenderModel> models) {
+        Set<String> used = new HashSet<>();
+        List<NamedSheet> sheets = new java.util.ArrayList<>(models.size());
+        for (TabularRenderModel model : models) {
+            sheets.add(new NamedSheet(sheetName(model.title(), used), model));
+        }
+        return renderWorkbook(sheets);
+    }
+
+    /** A legal (≤31 chars, no []:*?/\\), case-insensitively unique sheet name (G-60 pack). */
+    static String sheetName(String title, Set<String> used) {
+        String base = WorkbookUtil.createSafeSheetName(
+                title == null || title.isBlank() ? "Report" : title, '-');
+        if (base.length() > 28) {
+            base = base.substring(0, 28).strip();
+        }
+        String name = base;
+        for (int i = 2; used.contains(name.toLowerCase(java.util.Locale.ROOT)); i++) {
+            name = base + " " + i;
+        }
+        used.add(name.toLowerCase(java.util.Locale.ROOT));
+        return name;
+    }
+
+    /** Excel-safe, unique tab name: at most 31 characters, none of []:*?/\ . */
+    static String uniqueSheetName(String wanted, Set<String> used) {
+        String base = WorkbookUtil.createSafeSheetName(
+                wanted == null || wanted.isBlank() ? "Sheet" : wanted.trim());
+        String name = base;
+        int n = 2;
+        while (used.contains(name.toLowerCase())) {
+            String suffix = " (" + n++ + ")";
+            name = (base.length() + suffix.length() > 31
+                    ? base.substring(0, 31 - suffix.length()) : base) + suffix;
+        }
+        used.add(name.toLowerCase());
+        return name;
     }
 
     // -------------------------------------------------------------------------
