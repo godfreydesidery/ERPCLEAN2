@@ -4,6 +4,7 @@ import '../app/app_scope.dart';
 import '../app/format.dart';
 import '../app/theme.dart';
 import '../services/approvals_service.dart';
+import '../services/money_service.dart';
 import '../services/notifications_service.dart';
 import 'sales_by_branch_screen.dart' show kSalesByBranchPermission;
 import '../services/sales_service.dart';
@@ -42,7 +43,12 @@ class _Overview {
     this.stockAlertsFailed = false,
     this.pendingApprovals,
     this.unreadNotifications,
+    this.expiring,
   });
+
+  /// Batches expired or expiring within [kDashboardExpiryDays] days; null
+  /// without INVENTORY.EXPIRY.VIEW or when it could not be read.
+  final ExpiryReport? expiring;
 
   final SalesReport? today;
   final SalesReport? month;
@@ -143,6 +149,9 @@ Future<T?> _soft<T>(Future<T> f) async {
   }
 }
 
+/// The dashboard's expiry alert looks this many days ahead.
+const kDashboardExpiryDays = 30;
+
 /// How many stock-on-hand pages (of 200 lines) the dashboard reads, at most,
 /// to count items when there is no valuation to count them from.
 const _onHandPages = 5;
@@ -183,6 +192,11 @@ class DashboardScreen extends StatelessWidget {
     final unread = session.can(kNotificationView)
         ? _soft(scope.notifications.unreadCount())
         : null;
+    final expiring = session.can(kExpiryView)
+        ? _soft(scope.money
+            .expiring(
+                days: kDashboardExpiryDays, withNames: false, maxPages: 2))
+        : null;
 
     // Sales errors still surface as the page's error, as before. The other
     // calls are already running and never throw.
@@ -200,6 +214,7 @@ class DashboardScreen extends StatelessWidget {
       stockAlertsFailed: canStock && reorderReport == null,
       pendingApprovals: await approvals,
       unreadNotifications: await unread,
+      expiring: await expiring,
     );
   }
 
@@ -258,6 +273,31 @@ class DashboardScreen extends StatelessWidget {
                   onTap: () => onNavigate('approvals'),
                 ),
               ],
+              if (session.can(kCashView) ||
+                  session.can(kSalesView) ||
+                  session.can(kCashUpView)) ...[
+                const SizedBox(height: 22),
+                const SectionLabel(text: 'MONEY'),
+                const SizedBox(height: 10),
+                if (session.can(kCashView)) ...[
+                  ActionTile(
+                    icon: Icons.account_balance_outlined,
+                    title: 'Cash and bank',
+                    subtitle: 'Balances of every cash box and bank account',
+                    tint: const Color(0xFF15803D),
+                    onTap: () => onNavigate('cash'),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                if (session.can(kSalesView) || session.can(kCashUpView))
+                  ActionTile(
+                    icon: Icons.schedule_rounded,
+                    title: 'Sales breakdown',
+                    subtitle: 'Busy hours, cashiers, cash or mobile money',
+                    tint: const Color(0xFF0E7490),
+                    onTap: () => onNavigate('breakdown'),
+                  ),
+              ],
               const SizedBox(height: 22),
               const SectionLabel(text: 'STOCK'),
               const SizedBox(height: 10),
@@ -267,6 +307,17 @@ class DashboardScreen extends StatelessWidget {
                 itemCountPartial: data.valuation == null && data.onHandTruncated,
                 onTap: () => onNavigate('valuation'),
               ),
+              if ((data.expiring?.batches.length ?? 0) > 0) ...[
+                const SizedBox(height: 14),
+                ActionTile(
+                  icon: Icons.event_busy_outlined,
+                  title: _expiryTitle(data.expiring!),
+                  subtitle: 'Expired, or expiring within '
+                      '$kDashboardExpiryDays days — see which',
+                  tint: HqColors.bad,
+                  onTap: () => onNavigate('expiry'),
+                ),
+              ],
               if (data.stockAlertsFailed) ...[
                 const SizedBox(height: 22),
                 const SectionLabel(text: 'NEEDS ATTENTION'),
@@ -305,6 +356,14 @@ class DashboardScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _expiryTitle(ExpiryReport r) {
+    final n = r.batches.length;
+    final more = r.truncated ? '+' : '';
+    return r.expiredCount > 0
+        ? '$n$more batches expired or expiring'
+        : '$n$more batches expiring soon';
   }
 
   static String _clock() {

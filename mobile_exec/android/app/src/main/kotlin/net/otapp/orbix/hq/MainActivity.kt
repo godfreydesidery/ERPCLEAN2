@@ -11,7 +11,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.IOException
@@ -36,7 +36,9 @@ import java.util.concurrent.Executors
  * No third-party library: the platform API is enough, and a printing dependency would sit between
  * the till and every receipt it prints.
  */
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity, not FlutterActivity: the app lock's fingerprint prompt (local_auth,
+// G-33) needs a FragmentActivity.
+class MainActivity : FlutterFragmentActivity() {
     private val channelName = "orbix/bt_printer"
     private val io = Executors.newSingleThreadExecutor()
 

@@ -9,6 +9,7 @@ import 'api/token_manager.dart';
 import 'config/hq_config.dart';
 import 'json.dart';
 import 'jwt.dart';
+import 'lock/app_lock.dart';
 import 'scope.dart';
 import 'storage/secure_store.dart';
 
@@ -25,15 +26,21 @@ export 'scope.dart'
 /// Every screen reads this. Nothing here is cached across sign-outs: the token
 /// manager clears storage and this object resets with it.
 class Session extends ChangeNotifier {
-  Session._(this._config, this._tokens, this._store);
-
-  static Future<Session> create() async {
-    final config = await HqConfig.load();
-    final store = SecureStore();
-    final tokens = TokenManager(apiBase: config.apiBase, store: store);
-    await tokens.load();
-    return Session._(config, tokens, store);
+  Session._(this._config, this._tokens, this._store, this.lock) {
+    lock.onLockout = signOut;
   }
+
+  /// [store] and [lock] are for tests; the app takes the platform's own.
+  static Future<Session> create({SecureStore? store, AppLock? lock}) async {
+    final config = await HqConfig.load();
+    final s = store ?? SecureStore();
+    final tokens = TokenManager(apiBase: config.apiBase, store: s);
+    await tokens.load();
+    return Session._(config, tokens, s, lock ?? AppLock(store: s));
+  }
+
+  /// The PIN / idle lock over the app (G-33).
+  final AppLock lock;
 
   HqConfig _config;
   final TokenManager _tokens;
@@ -52,6 +59,11 @@ class Session extends ChangeNotifier {
   int? companyId;
 
   List<String> permissions = const [];
+
+  /// An administrator set a temporary password: the user must choose their
+  /// own before using the app (HQ-G24). From `/auth/me`.
+  bool mustChangePassword = false;
+
   List<BranchRef> branches = const [];
   BranchRef? activeBranch;
 
@@ -146,6 +158,38 @@ class Session extends ChangeNotifier {
 
     _buildClient();
     await _loadIdentity();
+    final uid = userUid;
+    if (uid != null) await lock.attach(uid, restored: false);
+  }
+
+  /// Changes the user's own password (`POST /auth/me/password`). The server
+  /// signs out every other session and returns a fresh one for this phone.
+  /// Throws [ApiException] — a wrong current password or a weak new one
+  /// comes back with the server's own user-safe message.
+  Future<void> changePassword(String current, String next) async {
+    final res = await api.post('/auth/me/password',
+        body: {'currentPassword': current, 'newPassword': next});
+    await _tokens.setSession(TokenBundle.fromJson(asMap(res)));
+    mustChangePassword = false;
+    notifyListeners();
+  }
+
+  /// Confirms the signed-in user's password (`POST /auth/me/confirm-password`)
+  /// — before choosing a PIN on a phone that was signed in without one. A
+  /// wrong password counts towards the account's lockout, like a sign-in.
+  Future<void> confirmPassword(String password) async {
+    await api.post('/auth/me/confirm-password', body: {'password': password});
+  }
+
+  /// "Sign out all devices" (G-33): the server revokes every session this
+  /// user has, on every phone and browser, then this phone signs out too.
+  ///
+  /// Unlike [signOut] this waits for the server and throws [ApiException]
+  /// when it cannot be reached: the point is the other devices, so it must
+  /// not look done when it is not.
+  Future<void> signOutEverywhere() async {
+    await api.post('/auth/me/logout-all');
+    await signOut();
   }
 
   Future<void> _loadIdentity() async {
@@ -154,6 +198,7 @@ class Session extends ChangeNotifier {
     username = asStr(me['username']);
     displayName = asStr(me['displayName']);
     isRoot = asBool(me['isRoot']);
+    mustChangePassword = asBool(me['mustChangePassword']);
     companyUid = asStr(me['activeCompanyUid']);
     permissions = (me['permissions'] as List?)
             ?.map((e) => e.toString())
@@ -266,6 +311,24 @@ class Session extends ChangeNotifier {
   Future<String?> activeBranchId() async {
     final uid = activeBranch?.uid;
     if (uid == null) return null;
+    return branchIdOf(uid);
+  }
+
+  /// Numeric ids of the user's branches in the active company, keyed by id,
+  /// valued by branch name — for lists that carry only a branch id. Branches
+  /// whose id cannot be read are left out.
+  Future<Map<String, String>> branchNamesById() async {
+    final out = <String, String>{};
+    for (final b in branchesInCompany) {
+      final id = await branchIdOf(b.uid);
+      if (id != null) out[id] = b.name;
+    }
+    return out;
+  }
+
+  /// Numeric id of branch [uid] (`GET /branches/uid/{uid}`), cached; null
+  /// when it cannot be read.
+  Future<String?> branchIdOf(String uid) async {
     final known = _branchIds[uid];
     if (known != null) return known;
     try {
@@ -311,6 +374,8 @@ class Session extends ChangeNotifier {
     _buildClient();
     try {
       await _loadIdentity();
+      final uid = userUid;
+      if (uid != null) await lock.attach(uid, restored: true);
       return signedIn;
     } on ApiException {
       await signOut();
@@ -329,6 +394,7 @@ class Session extends ChangeNotifier {
       unawaited(_tokens.revoke(refresh));
     }
     await _tokens.clear();
+    await lock.detach();
     _api = null;
     userUid = null;
     username = null;
@@ -337,6 +403,7 @@ class Session extends ChangeNotifier {
     companyUid = null;
     companyId = null;
     permissions = const [];
+    mustChangePassword = false;
     branches = const [];
     activeBranch = null;
     allBranches = false;
