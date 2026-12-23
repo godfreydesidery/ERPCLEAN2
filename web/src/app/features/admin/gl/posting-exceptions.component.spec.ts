@@ -57,11 +57,12 @@ function makeBed(opts: {
   repost?: () => unknown;
   replay?: () => unknown;
   summary?: { failed: number; retrying: number };
+  rows?: unknown[];
   preview?: () => unknown;
   runCatchUp?: () => unknown;
 } = {}) {
   const { canPost = true } = opts;
-  const listSpy = vi.fn(() => of({ rows: [ROW], meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false } }));
+  const listSpy = vi.fn(() => of({ rows: opts.rows ?? [ROW], meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false } }));
   const tieSpy = vi.fn(() => of(TIE_OUT));
   const summarySpy = vi.fn(() => of(opts.summary ?? { failed: 0, retrying: 0 }));
   const eventsSpy = vi.fn(() => of({ rows: [EVENT], meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false } }));
@@ -99,6 +100,15 @@ function makeBed(opts: {
 
 describe('PostingExceptionsComponent', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('shows "Not needed" for an exception closed because its sale was voided', () => {
+    makeBed({ rows: [{ ...ROW, status: 'RESOLVED', outcome: 'NOT_NEEDED', resolvedAt: '2026-01-06T10:00:00Z', resolvedBy: 'root' }] });
+    const fixture = TestBed.createComponent(PostingExceptionsComponent);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Not needed');
+    expect(text).not.toContain('Re-posted');
+  });
 
   it('lists open exceptions and the tie-out for the active company', () => {
     const { listSpy, tieSpy } = makeBed();

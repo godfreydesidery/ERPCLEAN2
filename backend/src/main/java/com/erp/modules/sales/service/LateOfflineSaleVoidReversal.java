@@ -3,6 +3,7 @@ package com.erp.modules.sales.service;
 import com.erp.modules.gl.domain.dto.JournalEntryDto;
 import com.erp.modules.gl.domain.enums.JournalSourceType;
 import com.erp.modules.gl.service.GLPostingService;
+import com.erp.modules.gl.service.GlPostingExceptionDismissalService;
 import com.erp.modules.sales.domain.dto.PosCashMovedPayload;
 import com.erp.modules.sales.domain.entity.PosSession;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
@@ -38,8 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p>Runs in the void's transaction ({@code MANDATORY}). A reversal the ledger refuses fails the
  * void with a friendly message rather than leaving Cash out by the sale's cash. A sale whose
- * reclass never posted (no cash, or still waiting in Posting Exceptions for a closed period) has
- * nothing to reverse here.
+ * reclass never posted has nothing to reverse here: with no cash there is nothing to do, and one
+ * still waiting in Posting Exceptions (closed period) is closed as not needed, so a later re-post
+ * cannot book a reclass for the voided sale.
  */
 @Component
 public class LateOfflineSaleVoidReversal {
@@ -51,10 +53,13 @@ public class LateOfflineSaleVoidReversal {
     private final CompanyCalendar calendar;
     private final OutboxPublisher outbox;
     private final AuditService audit;
+    private final GlPostingExceptionDismissalService exceptionDismissal;
 
     public LateOfflineSaleVoidReversal(PosSessionRepository sessions, GLPostingService glPosting,
                                        CompanyCalendar calendar, OutboxPublisher outbox,
-                                       AuditService audit) {
+                                       AuditService audit,
+                                       GlPostingExceptionDismissalService exceptionDismissal) {
+        this.exceptionDismissal = exceptionDismissal;
         this.sessions = sessions;
         this.glPosting = glPosting;
         this.calendar = calendar;
@@ -81,8 +86,15 @@ public class LateOfflineSaleVoidReversal {
         Optional<JournalEntryDto> reclass = glPosting.findLiveEntry(invoice.getCompanyId(),
                 JournalSourceType.POS_VARIANCE, invoice.getUid());
         if (reclass.isEmpty()) {
-            log.info("Late sale {} voided with no live cash reclass to reverse (no cash, or still "
-                    + "in Posting Exceptions)", invoice.getInvoiceNumber());
+            // A reclass still waiting in Posting Exceptions (closed period) must never be booked
+            // for a voided sale: close it now, nothing posted. No cash / nothing pending: a no-op.
+            int dismissed = exceptionDismissal.dismissOpenBySource(invoice.getCompanyId(),
+                    JournalSourceType.POS_VARIANCE, invoice.getUid(),
+                    "Not needed: the sale " + invoice.getInvoiceNumber() + " was voided, so its"
+                            + " cash no longer needs to be moved out of the shift's cash"
+                            + " over/short. Nothing was posted.");
+            log.info("Late sale {} voided with no live cash reclass to reverse ({} pending "
+                    + "exception(s) closed)", invoice.getInvoiceNumber(), dismissed);
             return false;
         }
         Long actor = RequestContext.get() == null ? null : RequestContext.get().userId();

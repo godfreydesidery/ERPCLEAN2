@@ -99,6 +99,32 @@ public interface AuditRepository
                            @Param("sourceType") String sourceType,
                            @Param("sourceRef") String sourceRef);
 
+    /**
+     * The OPEN items (opened by {@code openAction}, no {@code closeAction} row yet) recorded for
+     * one source document: same {@code sourceType} / {@code sourceRef} detail keys, oldest first.
+     */
+    @Query(value = """
+            SELECT a.* FROM audit_logs a
+            WHERE a.company_id = :companyId
+              AND a.target_type = :targetType
+              AND a.action = :openAction
+              AND a.detail ->> 'sourceType' = :sourceType
+              AND a.detail ->> 'sourceRef' = :sourceRef
+              AND NOT EXISTS (
+                    SELECT 1 FROM audit_logs c
+                    WHERE c.target_type = a.target_type
+                      AND c.target_uid  = a.target_uid
+                      AND c.company_id  = a.company_id
+                      AND c.action      = :closeAction)
+            ORDER BY a.id
+            """, nativeQuery = true)
+    List<AuditLog> findOpenItemsBySource(@Param("companyId") Long companyId,
+                                         @Param("targetType") String targetType,
+                                         @Param("openAction") String openAction,
+                                         @Param("closeAction") String closeAction,
+                                         @Param("sourceType") String sourceType,
+                                         @Param("sourceRef") String sourceRef);
+
     /** Rows of one company for the given targets and action (company-scoped, never bare by uid). */
     List<AuditLog> findByCompanyIdAndTargetTypeAndActionAndTargetUidIn(
             Long companyId, String targetType, String action, Collection<String> targetUids);

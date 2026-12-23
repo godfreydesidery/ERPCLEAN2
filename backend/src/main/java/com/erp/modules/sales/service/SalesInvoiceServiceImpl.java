@@ -287,6 +287,15 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
 
     @Override
     @Transactional(readOnly = true)
+    public boolean isVoid(Long companyId, String invoiceUid) {
+        return companyId != null && invoiceUid != null
+                && invoices.findByUidAndCompanyId(invoiceUid, companyId)
+                        .map(i -> i.getStatus() == com.erp.modules.sales.domain.enums.InvoiceStatus.VOID)
+                        .orElse(false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<SalesInvoiceDto> list(Long companyId, String q, Pageable pageable) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         if (q != null && !q.isBlank()) {
