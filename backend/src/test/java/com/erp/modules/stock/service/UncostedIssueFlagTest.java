@@ -76,27 +76,28 @@ class UncostedIssueFlagTest {
         assertThatThrownBy(() -> handler.repost(retry()))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("PROD-0852");
-        verify(poster, never()).postCogsInNewTx(any(), any(), any(), any(), any(), any(), anyList());
+        verify(poster, never()).postUncostedCatchUpInNewTx(any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     @Test
-    void repost_onceCostExists_postsCogsThenLowersStockValue() {
+    void repost_onceCostExists_postsACatchUpJournal_andDoesNotLowerStockValueAgain() {
         InventoryGlPoster poster = mock(InventoryGlPoster.class);
         InventoryValuationService valuation = mock(InventoryValuationService.class);
         when(valuation.currentAvgCost(1L, 7L)).thenReturn(new BigDecimal("300"));
-        when(poster.postCogsInNewTx(eq(1L), eq(10L), eq(DAY), eq("INVUID"), eq("INV-0458"),
-                eq("TZS"), anyList())).thenReturn("JEUID");
+        when(poster.postUncostedCatchUpInNewTx(eq(1L), eq(10L), eq(DAY), eq("INVUID"),
+                eq("INV-0458"), eq("TZS"), any(), eq(new BigDecimal("3")))).thenReturn("JEUID");
         InventoryGlRetryHandler handler = new InventoryGlRetryHandler(poster, mapper, valuation);
 
         assertThat(handler.repost(retry())).isEqualTo("JEUID");
 
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<CogsLeg>> legs = ArgumentCaptor.forClass(List.class);
-        verify(poster).postCogsInNewTx(eq(1L), eq(10L), eq(DAY), eq("INVUID"), eq("INV-0458"),
-                eq("TZS"), legs.capture());
-        assertThat(legs.getValue()).hasSize(1);
-        assertThat(legs.getValue().get(0).value()).isEqualByComparingTo("900");
-        verify(valuation).costIssue(1L, 10L, 7L, new BigDecimal("3"));
+        ArgumentCaptor<CogsLeg> leg = ArgumentCaptor.forClass(CogsLeg.class);
+        verify(poster).postUncostedCatchUpInNewTx(eq(1L), eq(10L), eq(DAY), eq("INVUID"),
+                eq("INV-0458"), eq("TZS"), leg.capture(), any());
+        assertThat(leg.getValue().value()).isEqualByComparingTo("900");
+        // never the document's own COGS ref (its idempotency guard would swallow the catch-up)
+        verify(poster, never()).postCogsInNewTx(any(), any(), any(), any(), any(), any(), anyList());
+        // the cost-setting event already valued stock at current qty x cost
+        verify(valuation, never()).costIssue(any(), any(), any(), any());
     }
 
     @Test
@@ -104,12 +105,18 @@ class UncostedIssueFlagTest {
         InventoryGlPoster poster = mock(InventoryGlPoster.class);
         InventoryValuationService valuation = mock(InventoryValuationService.class);
         when(valuation.currentAvgCost(1L, 7L)).thenReturn(new BigDecimal("300"));
-        when(poster.postCogsInNewTx(any(), any(), any(), any(), any(), any(), anyList()))
-                .thenReturn(null);
+        when(poster.postUncostedCatchUpInNewTx(any(), any(), any(), any(), any(), any(), any(),
+                any())).thenReturn(null);
         InventoryGlRetryHandler handler = new InventoryGlRetryHandler(poster, mapper, valuation);
 
         assertThat(handler.repost(retry())).isNull();
         verify(valuation, never()).costIssue(any(), any(), any(), any());
+    }
+
+    @Test
+    void catchUpRef_isDistinctFromTheDocumentRef_andFitsTheColumn() {
+        String ref = InventoryGlPoster.uncostedCatchUpRef("01HZZZZZZZZZZZZZZZZZZZZZZZ", Long.MAX_VALUE);
+        assertThat(ref).isNotEqualTo("01HZZZZZZZZZZZZZZZZZZZZZZZ").hasSizeLessThanOrEqualTo(60);
     }
 
     private GlPostingRetry retry() {
