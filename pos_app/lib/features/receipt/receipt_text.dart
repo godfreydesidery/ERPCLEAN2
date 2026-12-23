@@ -320,6 +320,16 @@ String buildReceiptText({
       lines.addAll(
           labelValue('CHANGE', formatAmount(receipt.changeDue), width));
     }
+    // G-44: a sale put on the customer's account — what they still owe for it,
+    // and a line for them to sign that they took the goods on credit.
+    final owed = receipt.onAccountAmount;
+    if (owed > 0) {
+      lines.addAll(labelValue('ON ACCOUNT', formatAmount(owed), width));
+      lines.add('');
+      lines.add('Customer signature:');
+      lines.add('');
+      lines.add(rule(width));
+    }
   }
 
   // Footer

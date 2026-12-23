@@ -234,4 +234,11 @@ class Perms {
   static const agentView = 'AGENT.VIEW';
   static const branchView = 'BRANCH.VIEW';
   static const salesInvoiceView = 'SALES.INVOICE.VIEW';
+  // G-44: credit at the till
+  /// Read a customer's balance (the till's account panel).
+  static const arView = 'AR.VIEW';
+  /// Take a customer's payment against what they owe (debt payment).
+  static const arReceiptRecord = 'AR.RECEIPT.RECORD';
+  /// Approves a sale on account that goes over the customer's credit limit.
+  static const creditOverride = 'SALES.CREDIT.OVERRIDE';
 }

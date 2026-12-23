@@ -1,5 +1,6 @@
 import '../core/api/api_client.dart';
 import '../core/json.dart';
+import '../models/customer_account.dart';
 import '../models/parties.dart';
 
 /// Customers + sales agents (§05). A numeric customer id and agent id are
@@ -57,5 +58,27 @@ class PartyService {
     final data = await _api
         .get('/agents', query: {'companyId': companyId, 'size': size});
     return asList(data, Agent.fromJson);
+  }
+
+  // ------------------------------------------------------------ G-44 credit
+
+  /// A named customer's balance: outstanding, overdue, limit, available and
+  /// hold state (`AR.VIEW`). Online only.
+  Future<CustomerAccount> customerAccount(String customerUid) async =>
+      CustomerAccount.fromJson(
+          asMap(await _api.get('/pos/customers/uid/$customerUid/account')));
+
+  /// Takes a customer's payment against what they owe, on the open shift
+  /// [sessionUid] (`AR.RECEIPT.RECORD`). The server applies it to the oldest
+  /// open invoices first. [idempotencyKey] is resent verbatim on a retry of the
+  /// SAME payment, so an unanswered attempt is never recorded twice.
+  Future<DebtPayment> takeDebtPayment(
+    String sessionUid,
+    Map<String, dynamic> body, {
+    required String idempotencyKey,
+  }) async {
+    final data = await _api.post('/pos/sessions/uid/$sessionUid/debt-payments',
+        body: body, idempotencyKey: idempotencyKey, xRequestId: idempotencyKey);
+    return DebtPayment.fromJson(asMap(data));
   }
 }

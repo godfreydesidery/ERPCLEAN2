@@ -62,7 +62,36 @@ bool refusalOffersDiscountApproval({
 }) =>
     status == PosSaleFlowStatus.rejected &&
     errorCode != kNotOnBranchMenu &&
+    !isCreditRefusal(errorCode) &&
     hasUnapprovedDiscount;
+
+// G-44: the refusing rules of a sale put on the customer's account.
+
+/// Not a credit-account customer (e.g. the walk-in).
+const String kCreditWalkIn = 'CREDIT_WALK_IN';
+
+/// The customer's account is on hold or stopped. No override at the till.
+const String kCreditOnHold = 'CREDIT_ON_HOLD';
+
+/// Over the credit limit — a manager may approve it (`SALES.CREDIT.OVERRIDE`).
+const String kCreditLimitExceeded = 'CREDIT_LIMIT_EXCEEDED';
+
+/// The manager approval sent with the sale did not check out.
+const String kCreditApprovalRefused = 'CREDIT_APPROVAL_REFUSED';
+
+/// True for any of the credit refusal tokens above.
+bool isCreditRefusal(String? errorCode) =>
+    errorCode != null && errorCode.startsWith('CREDIT_');
+
+/// Whether a refused sale may be offered the manager credit-approval path:
+/// an explicit REJECTED for being over the limit, or for an approval that did
+/// not check out (a different manager may approve it).
+bool refusalOffersCreditApproval({
+  required PosSaleFlowStatus status,
+  required String? errorCode,
+}) =>
+    status == PosSaleFlowStatus.rejected &&
+    (errorCode == kCreditLimitExceeded || errorCode == kCreditApprovalRefused);
 
 enum PosSaleFlowStatus {
   /// 409 — an earlier attempt under the SAME key has not finished. The only

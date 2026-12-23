@@ -17,6 +17,7 @@
 /// | `SALES.INVOICE.VOID`      | SALES_MANAGER, BRANCH_MANAGER |
 /// | `SALES.DISCOUNT.OVERRIDE` | SALES_MANAGER, BRANCH_MANAGER |
 /// | `POS.SESSION.RECONCILE`   | supervisors only (explicitly withheld from CASHIER) |
+/// | `SALES.CREDIT.OVERRIDE`   | SALES_MANAGER, BRANCH_MANAGER |
 ///
 /// `POS.SALE.VOID` was the obvious-looking choice for a reversal and is the
 /// wrong one: the CASHIER bundle holds it, so a cashier could approve their own
@@ -34,7 +35,9 @@
 /// * the **approver's** code — what this table names — is re-checked server-side
 ///   after the approval travels on the business request (`saleReverse` →
 ///   `PosSaleServiceImpl.REVERSAL_AUTHORITY_PERMISSION`, `discountOverride` →
-///   `DiscountAuthorisationGuard.DISCOUNT_OVERRIDE_PERMISSION`, `xRead` /
+///   `DiscountAuthorisationGuard.DISCOUNT_OVERRIDE_PERMISSION`, `creditOverride`
+///   → `SalesInvoiceServiceImpl` finalise, which re-verifies the sale's
+///   `creditAuthorisedByUid` through `StepUpAuthService.verifyAuthoriserUid`, `xRead` /
 ///   `zReadPrint` → the approver check behind
 ///   `POST /pos/sessions/uid/{uid}/x-read|z-read/authorised`). Naming a
 ///   different code here than the server re-checks means the manager types the
@@ -89,6 +92,10 @@ enum GatedAction {
 
   /// Move a table to another waiter (ADR-0067 D-2), when a waiter asks.
   restaurantTransfer,
+
+  /// A sale put on a customer's account that goes over their credit limit
+  /// (G-44). Never for an account on hold — that has no override at the till.
+  creditOverride,
 
   /// Switch the till to offline selling while the server still answers
   /// (ERP ADR-0068 D-1). Only a manager's PASSWORD — never the 4-digit PIN.
@@ -199,6 +206,16 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
     permissionCode: 'SALES.DISCOUNT.OVERRIDE',
     title: 'Manager approval — complimentary',
     purpose: 'Give this away: nothing is paid, the cost goes to complimentary expense.',
+  ),
+  GatedAction.creditOverride: StepUpRule(
+    requiresApproval: true,
+    // G-44: must equal the code SalesInvoiceServiceImpl's finalise re-checks for the sale's
+    // creditAuthorisedByUid (StepUpAuthService.verifyAuthoriserUid). The CASHIER bundle does not
+    // hold it, so a cashier cannot approve their own customer's credit.
+    permissionCode: 'SALES.CREDIT.OVERRIDE',
+    title: 'Manager approval — over credit limit',
+    purpose: "Put this sale on the customer's account even though it takes them over their "
+        'credit limit.',
   ),
   GatedAction.payout: StepUpRule(
     requiresApproval: true,
