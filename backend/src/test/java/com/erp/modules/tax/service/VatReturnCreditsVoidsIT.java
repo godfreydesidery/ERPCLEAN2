@@ -55,13 +55,10 @@ import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.service.SalesInvoiceService;
 import com.erp.modules.sales.service.SalesSettingsService;
 import com.erp.modules.sales.service.TaxRateSeeder;
-import com.erp.modules.tax.domain.dto.AddVatAdjustmentRequest;
 import com.erp.modules.tax.domain.dto.FileVatReturnRequest;
 import com.erp.modules.tax.domain.dto.OpenVatReturnRequest;
 import com.erp.modules.tax.domain.dto.VatReturnDto;
 import com.erp.modules.tax.domain.dto.VatScheduleDto;
-import com.erp.modules.tax.domain.enums.VatAdjustmentReason;
-import com.erp.modules.tax.domain.enums.VatAdjustmentSign;
 import com.erp.platform.common.money.MoneyDto;
 import com.erp.platform.events.DomainEvent;
 import com.erp.platform.events.DomainEventDispatcher;
@@ -98,8 +95,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  *   <li>M1: invoices A and B (180 VAT each, finalised in M1), an AR credit note (90 VAT), a matched
  *       bill (360 input VAT) and an AP debit note (180 VAT).</li>
  *   <li>M2: invoice A is VOIDED (−180 output in M2), a second debit note (90 VAT) and, after M1 was
- *       filed, a credit note back-dated into M1 (18 VAT) carried on M2 as a CREDIT_NOTE_VAT
- *       adjustment.</li>
+ *       filed, a credit note back-dated into M1 (18 VAT) that M2 carries automatically as a
+ *       prior-period document (G-20) — it used to need a manual CREDIT_NOTE_VAT adjustment.</li>
  * </ul>
  * Invoice timestamps are moved into M1/M2 with SQL — the computation windows read them; the GL
  * entries themselves keep their real dates, which is irrelevant to the all-time control balances
@@ -141,7 +138,6 @@ class VatReturnCreditsVoidsIT extends PostgresIntegrationTest {
     @Autowired private ApGlSeeder             apGlSeeder;
     @Autowired private ArGlSeeder             arGlSeeder;
     @Autowired private VatReturnService       vatReturnService;
-    @Autowired private VatAdjustmentService   vatAdjustmentService;
     @Autowired private VatReturnScheduleQuery schedules;
     @Autowired private JdbcTemplate           jdbc;
     @Autowired private org.springframework.transaction.PlatformTransactionManager txManager;
@@ -276,8 +272,8 @@ class VatReturnCreditsVoidsIT extends PostgresIntegrationTest {
         assertThat(entryLeg(filed1.postedJournalUid(), "1400")).as("CR 1400").isEqualByComparingTo("-180");
         assertThat(entryLeg(filed1.postedJournalUid(), "2300")).as("CR 2300").isEqualByComparingTo("-90");
 
-        // A credit note back-dated into the already-FILED M1: it debits 2200 but no open return
-        // window will ever read it, so M2 carries it as a CREDIT_NOTE_VAT adjustment.
+        // A credit note back-dated into the already-FILED M1: it debits 2200 in M1, which is filed,
+        // so the next return filed after it was entered (M2) carries it at its original date (G-20).
         String lateCn = creditNotes.raise(new RaiseCreditNoteRequest(companyUid, creditCustomerUid, null,
                 m1.atDay(25), new BigDecimal("100"), new BigDecimal("18"), "TZS", "Late credit")).uid();
         // Entered well after the filing (the schedule allows two minutes of app/DB clock skew).
@@ -287,14 +283,11 @@ class VatReturnCreditsVoidsIT extends PostgresIntegrationTest {
         // ---- M2 return: the void and the debit note make both totals negative --------------------
         VatReturnDto r2 = vatReturnService.open(
                 new OpenVatReturnRequest(companyUid, m2.getYear(), m2.getMonthValue()));
-        vatAdjustmentService.addAdjustment(r2.uid(), new AddVatAdjustmentRequest(
-                VatAdjustmentReason.CREDIT_NOTE_VAT, VatAdjustmentSign.DECREASE,
-                new BigDecimal("18"), "Credit note dated in filed January"));
-        r2 = vatReturnService.recompute(r2.uid());
-        assertThat(r2.outputVat()).as("M2 output = −180 (void of A)").isEqualByComparingTo("-180");
+        assertThat(r2.outputVat()).as("M2 output = −180 (void of A) − 18 (January credit note)")
+                .isEqualByComparingTo("-198");
         assertThat(r2.inputVat()).as("M2 input = −90 (debit note)").isEqualByComparingTo("-90");
-        assertThat(r2.adjustmentsTotal()).isEqualByComparingTo("-18");
-        assertThat(r2.netVat()).as("−180 − (−90) − 18").isEqualByComparingTo("-108");
+        assertThat(r2.adjustmentsTotal()).isEqualByComparingTo("0");
+        assertThat(r2.netVat()).as("−198 − (−90)").isEqualByComparingTo("-108");
         assertThat(r2.closingCredit()).isEqualByComparingTo("108");
         assertThat(r2.bands()).allSatisfy(b -> {
             assertThat(b.taxableBase().signum()).isGreaterThanOrEqualTo(0);
@@ -303,8 +296,12 @@ class VatReturnCreditsVoidsIT extends PostgresIntegrationTest {
 
         VatReturnDto filed2 = vatReturnService.file(r2.uid(),
                 new FileVatReturnRequest("TRA-M2", m2.plusMonths(1).atDay(15)));
+        // The late credit note was "entered" a day ahead of the wall clock: M2 is filed after it, as
+        // it really would be, so the filed M2 still shows it among its prior-period documents.
+        jdbc.update("UPDATE vat_returns SET filed_at = filed_at + interval '2 days' WHERE uid = ?",
+                filed2.uid());
         String e2 = filed2.postedJournalUid();
-        assertThat(entryLeg(e2, "2200")).as("CR 2200 180 (void) + CR 18 (adjustment)")
+        assertThat(entryLeg(e2, "2200")).as("CR 2200 180 (void) + 18 (carried credit note)")
                 .isEqualByComparingTo("-198");
         assertThat(entryLeg(e2, "1400")).as("DR 1400 90").isEqualByComparingTo("90");
         assertThat(entryLeg(e2, "2300")).as("DR 2300 108 — a credit with TRA").isEqualByComparingTo("108");
@@ -330,7 +327,10 @@ class VatReturnCreditsVoidsIT extends PostgresIntegrationTest {
         assertThat(s1.totalVat()).isEqualByComparingTo(filed1.outputVat());
         assertThat(schedules.purchases(filed1.uid()).totalVat()).isEqualByComparingTo(filed1.inputVat());
         VatScheduleDto s2 = schedules.sales(filed2.uid());
-        assertThat(s2.rows()).extracting(VatScheduleDto.Row::documentType).containsExactly("VOID");
+        assertThat(s2.rows()).extracting(VatScheduleDto.Row::documentType)
+                .as("the January credit note is a prior-period row on M2, at its original date")
+                .containsExactly("VOID", "PRIOR_CREDIT_NOTE");
+        assertThat(s2.rows().get(1).date()).isEqualTo(m1.atDay(25));
         assertThat(s2.totalVat()).isEqualByComparingTo(filed2.outputVat());
         assertThat(schedules.purchases(filed2.uid()).totalVat()).isEqualByComparingTo(filed2.inputVat());
     }

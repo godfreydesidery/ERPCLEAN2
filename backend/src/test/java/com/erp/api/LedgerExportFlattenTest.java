@@ -20,6 +20,7 @@ import com.erp.modules.cashbank.domain.enums.CashTxnDirection;
 import com.erp.modules.cashbank.domain.enums.CashTxnType;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.reporting.export.TabularRenderModel;
+import com.erp.modules.tax.domain.dto.VatPriorPeriodDto;
 import com.erp.modules.tax.domain.dto.VatReturnBandDto;
 import com.erp.modules.tax.domain.dto.VatReturnDto;
 import com.erp.modules.tax.domain.dto.WhtRegisterDto;
@@ -362,6 +363,34 @@ class LedgerExportFlattenTest {
                 "Status: FILED on 2026-10-15    TRA reference: TRA/VAT/1");
         assertThat(m.totalsRow().get(0)).isEqualTo("Net VAT — Credit carried forward");
         assertThat(m.footerLines()).contains("Credit carried forward to next period: 300.00");
+    }
+
+    @Test
+    void vatReturn_withPriorPeriodDocuments_splitsTheFigures_andListsThemAtTheirOriginalDates() {
+        // output 1800 includes −18 from a credit note dated in a filed month; input 600 includes 180
+        // from a bill matched after its month was filed (G-20).
+        VatReturnDto r = vatReturn(VatReturnStatus.DRAFT, bd("1800"), null);
+        VatPriorPeriodDto prior = new VatPriorPeriodDto("VR-2026-09", VatReturnStatus.DRAFT, true,
+                bd("-18"), bd("180"), List.of(
+                new VatPriorPeriodDto.Line("OUTPUT", "CREDIT_NOTE", LocalDate.of(2026, 8, 25),
+                        "VR-2026-08", LocalDate.of(2026, 9, 3), "CN-7", null, "Mbasha", null,
+                        null, bd("-100"), bd("-18")),
+                new VatPriorPeriodDto.Line("INPUT", "BILL", LocalDate.of(2026, 8, 20),
+                        "VR-2026-08", LocalDate.of(2026, 9, 4), "SI-9", "BILL-0042", "Supplier Co",
+                        null, null, bd("1000"), bd("180"))), List.of());
+
+        TabularRenderModel m = VatReturnController.flatten(r, prior, HEAD, NOW);
+
+        assertThat(m.rows()).contains(
+                List.of("Total sales turnover / output VAT of the period", "10,500.00", "1,818.00"),
+                List.of("Add / (less): output VAT on prior-period documents", "", "-18.00"),
+                List.of("Total output VAT", "", "1,800.00"),
+                List.of("Less: input VAT of the period", "", "(420.00)"),
+                List.of("Less: input VAT on prior-period documents", "", "(180.00)"),
+                List.of("Less: total input VAT (deductible)", "", "(600.00)"));
+        assertThat(m.rows()).anySatisfy(row -> assertThat(row.get(0))
+                .contains("2026-08-20").contains("Bill SI-9").contains("VR-2026-08"));
+        assertThat(m.totalsRow()).containsExactly("Net VAT — Payable to TRA", "", "1,200.00");
     }
 
     // -------------------------------------------------------------------------
