@@ -113,17 +113,31 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
 
     /**
      * G-11 re-post of a sale/delivery whose stock left with no cost: once every product on the
-     * exception now has an average cost, books DR COGS / CR Inventory at that cost, then lowers
-     * the stock value by the same amount (the original issue could not). Refused while any
-     * product is still uncosted. The GL post goes first: if it is swallowed nothing was changed
-     * and the exception stays open; the exception service's journal-count check makes a
-     * repeated click after success a no-op.
+     * exception now has an average cost, books the missing cost of sales as a catch-up journal
+     * per product - DR COGS / CR Inventory at that cost, under the source ref
+     * {@link InventoryGlPoster#uncostedCatchUpRef} (NOT the document's own COGS ref, which the
+     * by-source idempotency guard would answer with the document's original journal, posting
+     * nothing). Refused while any product is still uncosted.
+     *
+     * <p>The stock value is deliberately NOT lowered here. Whatever gave the product its cost (a
+     * receipt onto the negative balance, an opening valuation) set {@code on_hand_value} to the
+     * CURRENT quantity x cost, which is already net of the quantity the sale issued, so lowering it
+     * again by that quantity double-counted the issue and put stock value below the GL (shown by
+     * {@code InventoryValuationServiceIT}). The books were short only in the GL (no COGS, inventory
+     * overstated); this journal closes exactly that gap. A void of the sale restores the stock
+     * value of the catch-up (see {@code SaleReversalStockHandler}). Idempotent by the per-product
+     * source ref, so a retry after a rolled-back attempt reuses the committed journal.
      */
     private String repostUncosted(GlPostingRetry r, String currency) {
-        List<UncostedLeg> uncosted = list(r.args(), "uncosted", UncostedLeg.class);
+        // One leg per product (a document may carry the same product on several lines).
+        java.util.Map<Long, UncostedLeg> byProduct = new java.util.LinkedHashMap<>();
+        for (UncostedLeg u : list(r.args(), "uncosted", UncostedLeg.class)) {
+            byProduct.merge(u.productId(), u, (x, y) ->
+                    new UncostedLeg(x.productId(), x.productCode(), x.qty().add(y.qty())));
+        }
         List<CogsLeg> legs = new ArrayList<>();
         List<String> stillUncosted = new ArrayList<>();
-        for (UncostedLeg u : uncosted) {
+        for (UncostedLeg u : byProduct.values()) {
             BigDecimal avg = valuation.currentAvgCost(r.companyId(), u.productId());
             if (avg == null || avg.signum() <= 0) {
                 stillUncosted.add(u.productCode());
@@ -136,15 +150,17 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
             throw new ConflictException("No cost is set yet for " + String.join(", ", stillUncosted)
                     + ". Set the product's cost or receive stock with a cost, then re-post.");
         }
-        String entryUid = poster.postCogsInNewTx(r.companyId(), r.branchId(), r.postingDate(),
-                r.sourceRef(), r.documentNumber(), currency, legs);
-        if (entryUid != null) {
-            for (int i = 0; i < uncosted.size(); i++) {
-                valuation.costIssue(r.companyId(), r.branchId(), uncosted.get(i).productId(),
-                        uncosted.get(i).qty());
+        String lastEntryUid = null;
+        for (CogsLeg leg : legs) {
+            String entryUid = poster.postUncostedCatchUpInNewTx(r.companyId(), r.branchId(),
+                    r.postingDate(), r.sourceRef(), r.documentNumber(), currency, leg,
+                    byProduct.get(leg.productId()).qty());
+            if (entryUid == null) {
+                return null;   // swallowed: nothing in stock changed, the exception stays open
             }
+            lastEntryUid = entryUid;
         }
-        return entryUid;
+        return lastEntryUid;
     }
 
     /**
