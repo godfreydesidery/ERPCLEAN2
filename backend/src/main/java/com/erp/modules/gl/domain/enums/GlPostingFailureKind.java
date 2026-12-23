@@ -21,6 +21,19 @@ public enum GlPostingFailureKind {
     STOCK_RECEIPT,
     /** InventoryGlPoster#postCogsInNewTx — DR COGS, CR Inventory. */
     SALE_COGS,
+    /**
+     * InventoryGlPoster#flagUncostedIssue (G-11) - stock left with no average cost, so no cost of
+     * sales was booked. Its own kind (not SALE_COGS) so it is listed next to a failed COGS journal
+     * of the same invoice instead of being swallowed by the recorder's one-per-kind-and-source
+     * de-dup.
+     */
+    UNCOSTED_ISSUE,
+    /**
+     * InventoryGlPoster#flagUnvaluedIncrease (G-11 / INT-G20) - an opening balance or an
+     * adjustment increase landed with no value because the product had no cost; quantity moved,
+     * Inventory was not debited. Re-posting values it at the cost the product has by then.
+     */
+    UNVALUED_INCREASE,
     /** InventoryGlPoster#postCogsForProjectInNewTx — project-tagged COGS. */
     PROJECT_COGS,
     /** InventoryGlPoster#postReceiptReversalInNewTx — DR GRNI, CR Inventory. */

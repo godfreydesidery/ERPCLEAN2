@@ -303,6 +303,18 @@ public class StockServiceImpl implements StockService {
             }
         }
 
+        // G-11 / INT-G20: quantity entered with no value (no permission to value it, or the
+        // product has no cost) is listed on Posting Exceptions instead of staying silent. The
+        // user is not blocked; re-posting values it once a cost exists.
+        if (baseCost == null) {
+            StockOnHand row = onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(
+                    product.companyId(), principal.branchId(), locationId, product.id())
+                    .orElse(null);
+            valuation.flagUnvaluedOpening(product.companyId(), principal.branchId(),
+                    calendar.today(product.companyId()), row != null ? row.getUid() : null,
+                    movement.getUid(), product.id(), product.code(), qty);
+        }
+
         return StockMovementDto.from(movement);
     }
 

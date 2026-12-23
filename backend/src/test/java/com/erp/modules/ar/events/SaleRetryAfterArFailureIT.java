@@ -215,12 +215,12 @@ class SaleRetryAfterArFailureIT extends PostgresIntegrationTest {
                 .isEqualTo(DomainEventStatus.DISPATCHED);
         assertThat(salesJournals(invoice.uid()))
                 .as("exactly one SALES journal for the invoice").hasSize(1);
-        // The test product is never costed, so the G-11 "uncosted issue" flag (SALE_COGS) is the one
+        // The test product is never costed, so the G-11 "uncosted issue" flag (UNCOSTED_ISSUE) is the one
         // legitimate exception; it must be there exactly once (retry must not duplicate it).
         assertThat(postingExceptionsFor(invoice.uid()))
                 .as("no sales posting exception (and no duplicate of any other)")
                 .noneMatch(e -> "SALES".equals(e.sourceType()) || "SALE".equals(e.kind()))
-                .extracting(GlPostingExceptionDto::kind).containsOnly("SALE_COGS").hasSize(1);
+                .extracting(GlPostingExceptionDto::kind).containsOnly("UNCOSTED_ISSUE").hasSize(1);
         assertThat(stockMovements.findAll().stream()
                 .filter(m -> invoice.uid().equals(m.getSourceDocumentUid())))
                 .as("stock issued once").hasSize(1);
