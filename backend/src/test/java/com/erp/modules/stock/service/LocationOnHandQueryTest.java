@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -46,6 +47,8 @@ class LocationOnHandQueryTest {
     private ProductService          productService;
     private ScopeGuard              scopeGuard;
 
+    private final com.erp.platform.security.BranchReadGuard branchGuard =
+            mock(com.erp.platform.security.BranchReadGuard.class);
     private LocationOnHandQuery query;
 
     @BeforeEach
@@ -55,7 +58,9 @@ class LocationOnHandQueryTest {
         productService = mock(ProductService.class);
         scopeGuard     = mock(ScopeGuard.class);
 
-        query = new LocationOnHandQuery(onHands, locations, productService, scopeGuard);
+        query = new LocationOnHandQuery(onHands, locations, productService, scopeGuard, branchGuard);
+        when(branchGuard.readScope(any(), any(), any()))
+                .thenReturn(com.erp.platform.security.BranchReadScope.everyBranch());
 
         RequestContext.set(new RequestContext.Principal(
                 1L, "user@test.com", false, COMPANY_ID, BRANCH_ID, null));
@@ -77,7 +82,7 @@ class LocationOnHandQueryTest {
         StockOnHand soh = onHandRow(new BigDecimal("-42"));
         when(onHands.findByCompanyIdAndProductId(COMPANY_ID, PRODUCT_ID)).thenReturn(List.of(soh));
 
-        List<LocationOnHandRowDto> rows = query.queryForProductByUid(COMPANY_ID, PRODUCT_UID);
+        List<LocationOnHandRowDto> rows = query.queryForProductByUid(COMPANY_ID, PRODUCT_UID, true);
 
         assertThat(rows).hasSize(1);
         LocationOnHandRowDto row = rows.get(0);
@@ -97,6 +102,20 @@ class LocationOnHandQueryTest {
     }
 
     @Test
+    void queryForProductByUid_hidesValueAndCostWithoutValuationPermission() {
+        givenProduct();
+        givenLocation();
+        StockOnHand soh = onHandRow(BigDecimal.ONE);
+        when(onHands.findByCompanyIdAndProductId(COMPANY_ID, PRODUCT_ID)).thenReturn(List.of(soh));
+
+        LocationOnHandRowDto row = query.queryForProductByUid(COMPANY_ID, PRODUCT_UID, false).get(0);
+
+        assertThat(row.onHandValue()).isNull();
+        assertThat(row.avgCost()).isNull();
+        assertThat(row.quantity()).isNotNull();
+    }
+
+    @Test
     void queryForProductByUid_fallsBackToBaseUnitNameWhenCodeIsBlank() {
         ProductDto product = givenProduct();
         when(product.baseUnitCode()).thenReturn("  ");
@@ -105,7 +124,7 @@ class LocationOnHandQueryTest {
         StockOnHand soh = onHandRow(BigDecimal.ONE);
         when(onHands.findByCompanyIdAndProductId(COMPANY_ID, PRODUCT_ID)).thenReturn(List.of(soh));
 
-        assertThat(query.queryForProductByUid(COMPANY_ID, PRODUCT_UID).get(0).unitLabel())
+        assertThat(query.queryForProductByUid(COMPANY_ID, PRODUCT_UID, true).get(0).unitLabel())
                 .isEqualTo("Piece");
     }
 
@@ -116,7 +135,7 @@ class LocationOnHandQueryTest {
         StockOnHand soh = onHandRow(BigDecimal.TEN);
         when(onHands.findByCompanyIdAndProductId(COMPANY_ID, PRODUCT_ID)).thenReturn(List.of(soh));
 
-        LocationOnHandRowDto row = query.queryForProductByUid(COMPANY_ID, PRODUCT_UID).get(0);
+        LocationOnHandRowDto row = query.queryForProductByUid(COMPANY_ID, PRODUCT_UID, true).get(0);
 
         // Degrade, never fail: the quantity still has to reach the caller.
         assertThat(row.locationUid()).isNull();
@@ -163,7 +182,7 @@ class LocationOnHandQueryTest {
         when(foreign.companyId()).thenReturn(99L);
         when(productService.getByUid(PRODUCT_UID)).thenReturn(foreign);
 
-        assertThatThrownBy(() -> query.queryForProductByUid(COMPANY_ID, PRODUCT_UID))
+        assertThatThrownBy(() -> query.queryForProductByUid(COMPANY_ID, PRODUCT_UID, true))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("Product not found");
     }

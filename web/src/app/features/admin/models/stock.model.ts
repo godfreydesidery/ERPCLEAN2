@@ -133,8 +133,9 @@ export interface LocationOnHandRowDto {
   /** Wire: BigDecimal — coerce with +v */
   quantity: number | string;
   /** Wire: BigDecimal — coerce with +v */
-  onHandValue: number | string;
+  /** Null when the caller lacks INVENTORY.VALUATION.VIEW (by-product endpoint). */
+  onHandValue: number | string | null;
   /** Wire: BigDecimal — coerce with +v */
-  avgCost: number | string;
+  avgCost: number | string | null;
   currency: string;
 }
