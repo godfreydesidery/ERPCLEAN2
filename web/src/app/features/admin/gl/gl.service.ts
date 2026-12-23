@@ -19,7 +19,9 @@ import {
   JournalEntryDto,
   JournalFilter,
   OpenFiscalYearRequest,
+  ClosePeriodRequest,
   PeriodCloseCheckDto,
+  ReopenPeriodRequest,
   PostJournalRequest,
   SetGlConfigRequest,
   StuckDomainEventDto,
@@ -272,17 +274,19 @@ export class GlService {
     });
   }
 
-  /** Advisory pre-close checklist for a period (G-32). GL.VIEW; read-only, never blocks a close. */
+  /** Pre-close checklist for a period (G-32). GL.VIEW; read-only. The close re-runs it server-side. */
   getCloseCheck(uid: string): Observable<PeriodCloseCheckDto> {
     return this.http.get<PeriodCloseCheckDto>(`${this.base}/periods/uid/${uid}/close-check`);
   }
 
-  closePeriod(uid: string): Observable<FiscalPeriodDto> {
-    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/close`, {});
+  /** Refused (409) while the checklist has warnings, unless `closeAnyway` with a `reason`. */
+  closePeriod(uid: string, request: ClosePeriodRequest = {}): Observable<FiscalPeriodDto> {
+    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/close`, request);
   }
 
-  reopenPeriod(uid: string): Observable<FiscalPeriodDto> {
-    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/reopen`, {});
+  /** Needs a second person's username + password (G-32); root may reopen alone. */
+  reopenPeriod(uid: string, request: ReopenPeriodRequest = {}): Observable<FiscalPeriodDto> {
+    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/reopen`, request);
   }
 
   listFiscalYears(companyId: string): Observable<FiscalYearDto[]> {

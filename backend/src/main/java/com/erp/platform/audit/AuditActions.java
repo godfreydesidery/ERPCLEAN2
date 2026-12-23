@@ -220,6 +220,12 @@ public final class AuditActions {
     public static final String GL_JOURNAL_POST       = "GL.JOURNAL.POST";
     public static final String GL_PERIOD_OPEN        = "GL.PERIOD.OPEN";
     public static final String GL_PERIOD_CLOSE       = "GL.PERIOD.CLOSE";
+    /**
+     * A period reopen was refused for want of a valid second person (G-32): none was given, the
+     * step-up check refused them, or they were the user who closed the period. Written
+     * independently, since the refusal rolls the reopen back.
+     */
+    public static final String GL_PERIOD_REOPEN_REFUSED = "GL.PERIOD.REOPEN_REFUSED";
     public static final String GL_CONFIG_SET         = "GL.CONFIG.SET";
     /**
      * An automatic (system) GL posting failed and was swallowed so the business document could

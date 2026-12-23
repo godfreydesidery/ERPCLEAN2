@@ -2,12 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../core/feedback/alert.service';
-import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import {
+  CLOSE_REASON_MAX,
   FiscalPeriodDto,
   FiscalYearDto,
   OpenFiscalYearRequest,
@@ -16,22 +16,28 @@ import {
 import { GlService } from './gl.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 type LoadState = 'idle' | 'loading' | 'error';
 
 /**
  * Fiscal periods screen. Gated GL.VIEW (list), GL.PERIOD.CLOSE (close/reopen), GL.MANAGE (open year).
  * Lists periods with status badges + close/reopen actions.
+ *
+ * G-32 (owner ruling 2026-12-23), enforced by the server, mirrored here:
+ *  - Close shows the pre-close checklist; any warning blocks the close unless the user ticks
+ *    "Close anyway" and types a reason (audited with the warnings).
+ *  - Reopen needs a second person: a colleague who may reopen periods types their own username and
+ *    password. The person who closed the period cannot be that second person. Root may reopen alone.
  * Small "Open fiscal year" form (yearCode, startMonth, calendarYear) gated GL.MANAGE.
  */
 @Component({
   selector: 'app-fiscal-periods',
-  imports: [EnumLabelPipe, FormsModule],
+  imports: [EnumLabelPipe, FormsModule, ModalComponent],
   templateUrl: './fiscal-periods.component.html',
   styleUrl: './fiscal-periods.component.scss',
 })
 export class FiscalPeriodsComponent {
   private readonly glService = inject(GlService);
-  private readonly confirmDialog = inject(ConfirmService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
@@ -47,10 +53,40 @@ export class FiscalPeriodsComponent {
   readonly periodsState = signal<LoadState>('idle');
   readonly rowBusyUid = signal<string | null>(null);
 
-  // ── Pre-close checklist (G-32) — advisory: closing stays allowed whatever it says ──
+  // ── Close dialog (G-32): checklist; warnings block unless "Close anyway" + reason ──
   readonly closeCheckTarget = signal<FiscalPeriodDto | null>(null);
   readonly closeCheck = signal<PeriodCloseCheckDto | null>(null);
   readonly closeCheckState = signal<'loading' | 'idle' | 'error'>('idle');
+  readonly closeAnyway = signal(false);
+  readonly closeReason = signal('');
+  readonly closing = signal(false);
+  readonly closeError = signal<string | null>(null);
+  readonly closeReasonMax = CLOSE_REASON_MAX;
+
+  /** Warnings on screen; an unloaded checklist counts as "unknown" and offers the override too. */
+  readonly closeHasWarnings = computed(() => (this.closeCheck()?.warnings ?? 0) > 0);
+  readonly closeNeedsOverride = computed(
+    () => this.closeHasWarnings() || this.closeCheckState() === 'error',
+  );
+  readonly canSubmitClose = computed(() => {
+    if (this.closing() || this.closeCheckState() === 'loading') return false;
+    if (this.closeHasWarnings() && !this.closeAnyway()) return false;
+    return !this.overrideMissingReason();
+  });
+
+  /** "Close anyway" is ticked but no reason typed yet. */
+  private overrideMissingReason(): boolean {
+    return this.closeNeedsOverride() && this.closeAnyway() && this.closeReason().trim().length === 0;
+  }
+
+  // ── Reopen dialog (G-32): a second person approves ──────────────────────────
+  readonly reopenTarget = signal<FiscalPeriodDto | null>(null);
+  readonly approverUsername = signal('');
+  readonly approverPassword = signal('');
+  readonly reopening = signal(false);
+  readonly reopenError = signal<string | null>(null);
+  /** Root may reopen without a second person (audited as a root reopen). */
+  readonly isRoot = computed(() => this.session.user()?.isRoot === true);
 
   // ── Fiscal years ──────────────────────────────────────────────────────────
   readonly fiscalYears = signal<FiscalYearDto[]>([]);
@@ -136,14 +172,14 @@ export class FiscalPeriodsComponent {
 
   // ── Period actions ─────────────────────────────────────────────────────────
 
-  /**
-   * Step 1 of closing: run the pre-close checklist and show it above the table. Warnings are
-   * advisory only — "Close period" stays available (G-32 / INT-G26 / F-05).
-   */
+  /** Opens the close dialog and runs the pre-close checklist (G-32 / INT-G26 / F-05). */
   closePeriod(period: FiscalPeriodDto): void {
     this.closeCheckTarget.set(period);
     this.closeCheck.set(null);
     this.closeCheckState.set('loading');
+    this.closeAnyway.set(false);
+    this.closeReason.set('');
+    this.closeError.set(null);
     this.glService.getCloseCheck(period.uid).subscribe({
       next: (c) => {
         if (this.closeCheckTarget()?.uid !== period.uid) return;
@@ -158,63 +194,104 @@ export class FiscalPeriodsComponent {
   }
 
   cancelClose(): void {
+    if (this.closing()) return;
     this.closeCheckTarget.set(null);
     this.closeCheck.set(null);
     this.closeCheckState.set('idle');
+    this.closeAnyway.set(false);
+    this.closeReason.set('');
+    this.closeError.set(null);
   }
 
-  /** Step 2: the existing confirmation, then the close itself. */
-  async confirmClose(): Promise<void> {
+  /**
+   * Closes the period. With warnings the server refuses unless "Close anyway" is ticked with a
+   * reason; the dialog checks the same thing first so the user is told before the round trip.
+   * When the checklist could not be loaded the server still runs it, and its refusal is shown here.
+   */
+  confirmClose(): void {
     const period = this.closeCheckTarget();
-    if (!period) return;
-    const warnings = this.closeCheck()?.warnings ?? 0;
-    const ok = await this.confirmDialog.confirm({
-      title: `Close period ${period.periodNo}?`,
-      message: (warnings > 0
-        ? `The pre-close check found ${warnings} warning${warnings === 1 ? '' : 's'}. `
-        : '')
-        + 'Postings to this period are blocked until it is reopened. Make sure all journals for the period are entered.',
-      confirmLabel: 'Close period',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    if (this.rowBusyUid() !== null) return;
-    this.cancelClose();
+    if (!period || this.closing()) return;
+    const reason = this.closeReason().trim();
+    if (this.closeHasWarnings() && !this.closeAnyway()) {
+      this.closeError.set('This period has warnings. Clear them first, or tick "Close anyway" and give a reason.');
+      return;
+    }
+    if (this.overrideMissingReason()) {
+      this.closeError.set('Give a reason for closing anyway.');
+      return;
+    }
+    const overriding = this.closeNeedsOverride() && this.closeAnyway();
+    this.closing.set(true);
+    this.closeError.set(null);
     this.rowBusyUid.set(period.uid);
-    this.glService.closePeriod(period.uid).subscribe({
-      next: (updated) => {
-        this.rowBusyUid.set(null);
-        this.alerts.success(`Period ${updated.periodNo} closed`);
-        this.loadPeriods(this.selectedCompanyId());
-      },
-      error: (err) => {
-        this.rowBusyUid.set(null);
-        this.alerts.error('Could not close period', this.messageFrom(err, ''));
-      },
-    });
+    this.glService
+      .closePeriod(period.uid, overriding ? { closeAnyway: true, reason } : {})
+      .subscribe({
+        next: (updated) => {
+          this.closing.set(false);
+          this.rowBusyUid.set(null);
+          this.cancelClose();
+          this.alerts.success(
+            `Period ${updated.periodNo} closed`,
+            overriding ? 'Closed despite warnings; the reason is kept in the audit log.' : undefined,
+          );
+          this.loadPeriods(this.selectedCompanyId());
+        },
+        error: (err) => {
+          this.closing.set(false);
+          this.rowBusyUid.set(null);
+          this.closeError.set(this.messageFrom(err, 'Could not close the period. Please try again.'));
+        },
+      });
   }
 
-  async reopenPeriod(period: FiscalPeriodDto): Promise<void> {
-    const ok = await this.confirmDialog.confirm({
-      title: `Reopen period ${period.periodNo}?`,
-      message: 'The period accepts postings again, which can change figures already reported for it.',
-      confirmLabel: 'Reopen period',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    if (this.rowBusyUid() !== null) return;
+  /** Opens the reopen dialog: a second person must approve (G-32). */
+  reopenPeriod(period: FiscalPeriodDto): void {
+    this.reopenTarget.set(period);
+    this.approverUsername.set('');
+    this.approverPassword.set('');
+    this.reopenError.set(null);
+  }
+
+  cancelReopen(): void {
+    if (this.reopening()) return;
+    this.reopenTarget.set(null);
+    this.approverUsername.set('');
+    this.approverPassword.set('');
+    this.reopenError.set(null);
+  }
+
+  confirmReopen(): void {
+    const period = this.reopenTarget();
+    if (!period || this.reopening()) return;
+    const approverUsername = this.approverUsername().trim();
+    const approverPassword = this.approverPassword();
+    const hasApprover = approverUsername.length > 0 && approverPassword.length > 0;
+    if (!hasApprover && !this.isRoot()) {
+      this.reopenError.set('Enter the second person’s username and password.');
+      return;
+    }
+    this.reopening.set(true);
+    this.reopenError.set(null);
     this.rowBusyUid.set(period.uid);
-    this.glService.reopenPeriod(period.uid).subscribe({
-      next: (updated) => {
-        this.rowBusyUid.set(null);
-        this.alerts.success(`Period ${updated.periodNo} reopened`);
-        this.loadPeriods(this.selectedCompanyId());
-      },
-      error: (err) => {
-        this.rowBusyUid.set(null);
-        this.alerts.error('Could not reopen period', this.messageFrom(err, ''));
-      },
-    });
+    this.glService
+      .reopenPeriod(period.uid, hasApprover ? { approverUsername, approverPassword } : {})
+      .subscribe({
+        next: (updated) => {
+          this.reopening.set(false);
+          this.rowBusyUid.set(null);
+          this.cancelReopen();
+          this.alerts.success(`Period ${updated.periodNo} reopened`);
+          this.loadPeriods(this.selectedCompanyId());
+        },
+        error: (err) => {
+          this.reopening.set(false);
+          this.rowBusyUid.set(null);
+          // Never keep a password around after a failed attempt.
+          this.approverPassword.set('');
+          this.reopenError.set(this.messageFrom(err, 'Could not reopen the period. Please try again.'));
+        },
+      });
   }
 
   // ── Open fiscal year ───────────────────────────────────────────────────────
