@@ -722,6 +722,26 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./reporting/financial-ratios.component').then((m) => m.FinancialRatiosComponent),
   },
+  // ── Owner planning (G-60) — gates equal the endpoints' own ──────────────────
+  {
+    path: 'reporting/branch-comparison',
+    canActivate: [requirePermission('REPORT.PL.VIEW')],
+    loadComponent: () =>
+      import('./reporting/branch-comparison.component').then((m) => m.BranchComparisonComponent),
+  },
+  {
+    path: 'reporting/cash-forecast',
+    canActivate: [requirePermission('REPORT.CASHFLOW.VIEW')],
+    loadComponent: () =>
+      import('./reporting/cash-forecast.component').then((m) => m.CashForecastComponent),
+  },
+  {
+    // The pack is a download only: its endpoint needs both statements AND the export right.
+    path: 'reporting/management-pack',
+    canActivate: [requireAllPermissions('REPORT.PL.VIEW', 'REPORT.BS.VIEW', 'REPORT.EXPORT')],
+    loadComponent: () =>
+      import('./reporting/management-pack.component').then((m) => m.ManagementPackComponent),
+  },
   {
     path: 'reporting/account-ledger',
     canActivate: [requirePermission('REPORT.LEDGER.VIEW')],
