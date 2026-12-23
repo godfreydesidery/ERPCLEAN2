@@ -472,7 +472,7 @@ CHENJI                    460.00
 ### X-read — Swahili, 58 mm
 
 ```text
-           Cafe Tulia
+           Tembo Cafe
          Dar es Salaam
 
              X-READ
@@ -509,7 +509,7 @@ Ankara                        40
 ### Z-read (reprint) — Swahili, 58 mm
 
 ```text
-           Cafe Tulia
+           Tembo Cafe
          Dar es Salaam
 
              Z-READ
@@ -574,7 +574,7 @@ Imani Samantar (40) 1,306,020.00
 ### Z-read (reprint) — Swahili, 80 mm
 
 ```text
-                   Cafe Tulia
+                   Tembo Cafe
                  Dar es Salaam
 
                      Z-READ
@@ -638,7 +638,7 @@ Imani Samantar (40)                 1,306,020.00
 ### Items sold — Swahili, 58 mm
 
 ```text
-           Cafe Tulia
+           Tembo Cafe
          Dar es Salaam
 
        BIDHAA ZILIZOUZWA
@@ -709,7 +709,7 @@ Imetumwa na                 Asha
 ### Bill — Swahili, 58 mm
 
 ```text
-           Cafe Tulia
+           Tembo Cafe
               Dar
 
         BILI - SI RISITI

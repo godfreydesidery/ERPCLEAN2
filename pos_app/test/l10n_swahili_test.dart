@@ -118,7 +118,7 @@ String _receiptText(int width, AppLocalizations? t,
     );
 
 const _ctx = ReportContext(
-  companyName: 'Cafe Tulia',
+  companyName: 'Tembo Cafe',
   branchName: 'Dar es Salaam',
   cashierName: 'Imani',
   sessionNumber: 'POS-0062',
@@ -301,7 +301,7 @@ Map<String, String> _documents(AppLocalizations t, int width) => {
       'kitchen slip': buildSlipText(_slip(), width: width, strings: t),
       'void slip': buildSlipText(_slip(isVoid: true, takeaway: true), width: width, strings: t),
       'bill': buildBillText(_bill(),
-          companyName: 'Cafe Tulia', branchName: 'Dar', width: width, strings: t),
+          companyName: 'Tembo Cafe', branchName: 'Dar', width: width, strings: t),
       'debt payment': buildDebtPaymentText(
           payment: _payment(),
           companyName: 'Tembo Group',
@@ -466,7 +466,7 @@ void main() {
       expect(slip, contains('Sababu: Mteja amebadili'));
       expect(slip, contains('-- MLO 2 --'));
       final bill = buildBillText(_bill(),
-          companyName: 'Cafe Tulia', branchName: '', width: kCols58mm, strings: _sw);
+          companyName: 'Tembo Cafe', branchName: '', width: kCols58mm, strings: _sw);
       expect(bill, contains('BILI - SI RISITI'));
       expect(bill, contains('NAKALA 1'));
       expect(bill, contains('JUMLA TZS'));

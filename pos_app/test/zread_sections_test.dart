@@ -1,4 +1,4 @@
-// Cafe Tulia 2026-11-26: the printed Z-read gains the sales sections of their
+// Tembo Cafe 2026-11-26: the printed Z-read gains the sales sections of their
 // old POS slip (summary, categories, departments, team members). They print
 // AFTER every line the Z-read already had, fit 58 and 80 mm paper, and an
 // older server (no breakdown) prints exactly what it printed before.
@@ -10,7 +10,7 @@ import 'package:pos_app/models/enums.dart';
 import 'package:pos_app/models/pos.dart';
 
 const _ctx = ReportContext(
-  companyName: 'Cafe Tulia',
+  companyName: 'Tembo Cafe',
   branchName: 'Dar es Salaam',
   cashierName: 'Imani',
   sessionNumber: 'POS-0062',
