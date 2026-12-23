@@ -209,6 +209,22 @@ public class GLPostingServiceImpl implements GLPostingService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<JournalEntryDto> findLiveEntry(Long companyId,
+            JournalSourceType sourceType, String sourceRef) {
+        if (companyId == null || sourceType == null || sourceRef == null) {
+            return java.util.Optional.empty();
+        }
+        List<String> live = entries.findLiveUidsBySource(companyId, sourceType, sourceRef);
+        if (live.isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        return entries.findByCompanyIdAndUid(companyId, live.get(0)).map(e -> toDto(e,
+                batches.findByIdAndCompanyId(e.getBatchId(), companyId).map(JournalBatch::getBatchNumber).orElse(null),
+                lines.findByEntryIdOrderByLineNo(e.getId())));
+    }
+
+    @Override
     public JournalEntryDto postReversal(String originalEntryUid, LocalDate reversalDate,
                                          JournalSourceType sourceType, String sourceRef,
                                          Long postedBy) {

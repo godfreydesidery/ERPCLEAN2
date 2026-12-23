@@ -97,6 +97,24 @@ public class InventoryGlPoster {
         }
     }
 
+    /**
+     * Idempotency by source for the REQUIRES_NEW posters: the uid of the live journal already
+     * posted for (company, source type, source ref), or null. These posters commit in their own
+     * transaction, so when the outbox dispatch around them rolls back and the event is retried the
+     * journal already exists - it is reported as the result and nothing is posted or recorded as an
+     * exception. Not applied to the receipt/sale REVERSAL posters (they post under the same source
+     * key as the original journal) nor the direct, non-swallowing posters.
+     */
+    private String existingJournalUid(Long companyId, JournalSourceType type, String ref) {
+        String uid = directPosting.findLiveEntry(companyId, type, ref)
+                .map(JournalEntryDto::uid).orElse(null);
+        if (uid != null) {
+            log.info("InventoryGlPoster: {} {} already has live journal {} - not posting again",
+                    type, ref, uid);
+        }
+        return uid;
+    }
+
     /** ACC-02: hand a swallowed failure to the recorder (which never throws). */
     private void recordFailure(GlPostingFailure failure, Exception ex) {
         if (failures != null) {
@@ -129,6 +147,10 @@ public class InventoryGlPoster {
                                       List<ReceiptLeg> legs) {
         String docLabel = receiptNumber != null ? receiptNumber : receiptUid;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.STOCK_RECEIPT, receiptUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
             ChartOfAccount grniAcct      = configResolver.resolve(companyId, GlConfigKey.GRNI);
 
@@ -189,6 +211,10 @@ public class InventoryGlPoster {
         if (legs.isEmpty()) return null;
         String docLabel = invoiceNumber != null ? invoiceNumber : invoiceUid;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.COGS, invoiceUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount cogsAcct      = configResolver.resolve(companyId, GlConfigKey.COGS);
             ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
 
@@ -282,6 +308,10 @@ public class InventoryGlPoster {
         if (legs.isEmpty()) return null;
         String docLabel = issueNumber != null ? issueNumber : issueRef;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.COGS, issueRef);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount cogsAcct      = configResolver.resolve(companyId, GlConfigKey.COGS);
             ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
 
@@ -557,6 +587,10 @@ public class InventoryGlPoster {
                                          BigDecimal totalAmount) {
         String docLabel = landedCostNumber != null ? landedCostNumber : landedCostUid;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.LANDED_COST, landedCostUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount inventoryAcct     = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
             ChartOfAccount landedClearAcct   = configResolver.resolve(companyId, GlConfigKey.LANDED_COST_CLEARING);
 
@@ -612,6 +646,10 @@ public class InventoryGlPoster {
                                              BigDecimal totalReturnValue) {
         String docLabel = returnNumber != null ? returnNumber : returnUid;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.PURCHASE_RETURN, returnUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount grniAcct      = configResolver.resolve(companyId, GlConfigKey.GRNI);
             ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
 
