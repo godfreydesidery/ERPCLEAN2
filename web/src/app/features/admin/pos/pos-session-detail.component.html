@@ -105,7 +105,36 @@
                   </span>
                 </div>
               }
+              @if (s.lateSyncedSales; as late) {
+                <div class="erp-kpi">
+                  <span class="erp-kpi__label">Late synced sales</span>
+                  <span class="erp-kpi__value">
+                    {{ late.count }} · {{ +late.grossTotalAmount | number:'1.2-2' }}
+                    <span class="small text-muted d-block">cash {{ +late.cashAmount | number:'1.2-2' }}</span>
+                  </span>
+                </div>
+                @if (late.adjustedVarianceAmount !== null && late.adjustedVarianceAmount !== undefined) {
+                  <div class="erp-kpi">
+                    <span class="erp-kpi__label">Variance after late sales</span>
+                    <span class="erp-kpi__value">
+                      <span class="status-tag"
+                            [class.status-tag--ok]="+late.adjustedVarianceAmount === 0"
+                            [class.status-tag--info]="+late.adjustedVarianceAmount > 0"
+                            [class.status-tag--danger]="+late.adjustedVarianceAmount < 0">
+                        {{ +late.adjustedVarianceAmount | number:'1.2-2' }}
+                      </span>
+                    </span>
+                  </div>
+                }
+              }
             </div>
+            @if (s.lateSyncedSales) {
+              <p class="text-muted small mt-2 mb-0">
+                <i class="bi bi-wifi-off me-1" aria-hidden="true"></i>
+                Offline sales that reached the server after this shift was closed were posted into it.
+                Their cash was already in the counted drawer, so it explains part of the variance.
+              </p>
+            }
             @if (s.notes) {
               <p class="text-muted small mt-2 mb-0">{{ s.notes }}</p>
             }

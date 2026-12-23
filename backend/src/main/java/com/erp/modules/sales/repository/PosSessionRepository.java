@@ -17,6 +17,9 @@ public interface PosSessionRepository extends JpaRepository<PosSession, Long> {
     /** Company-scoped by-id lookup (tenant rule: never a bare findById in a service). */
     Optional<PosSession> findByCompanyIdAndId(Long companyId, Long id);
 
+    /** Several sessions of one company at once (offline review list, ADR-0076). */
+    List<PosSession> findByCompanyIdAndIdIn(Long companyId, java.util.Collection<Long> ids);
+
     /** ADR-0068 D-4: the server shift created for a shift a till opened offline. */
     Optional<PosSession> findByCompanyIdAndOfflineClientKey(Long companyId, String offlineClientKey);
 

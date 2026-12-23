@@ -135,6 +135,30 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, Long
             """)
     long countByPosSession(@Param("sessionId") Long sessionId);
 
+    /** ADR-0076 D-6: how many late synced sales (synced after the shift closed) the session has. */
+    @Query("""
+            SELECT COUNT(i) FROM SalesInvoice i
+            WHERE i.companyId = :companyId
+              AND i.posSessionId = :sessionId
+              AND i.status = 'FINALISED'
+              AND i.syncedAt > :closedAt
+            """)
+    long countLateSyncedByPosSession(@Param("companyId") Long companyId,
+                                     @Param("sessionId") Long sessionId,
+                                     @Param("closedAt") Instant closedAt);
+
+    /** ADR-0076 D-6: gross total of the session's late synced sales. */
+    @Query("""
+            SELECT COALESCE(SUM(i.grossTotalAmount), 0) FROM SalesInvoice i
+            WHERE i.companyId = :companyId
+              AND i.posSessionId = :sessionId
+              AND i.status = 'FINALISED'
+              AND i.syncedAt > :closedAt
+            """)
+    BigDecimal sumLateSyncedGrossByPosSession(@Param("companyId") Long companyId,
+                                              @Param("sessionId") Long sessionId,
+                                              @Param("closedAt") Instant closedAt);
+
     /**
      * Invoices FINALISED in [periodStart, periodEnd) — by finalised_at — used by
      * VatReturnComputationReader (ADR-0017 D-6). Company-scoped.

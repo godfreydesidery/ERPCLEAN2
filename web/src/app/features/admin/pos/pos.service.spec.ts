@@ -242,4 +242,18 @@ describe('PosService — processSale', () => {
     expect(req.request.headers.get('Idempotency-Key')).toBe('txn-key-1');
     req.flush({ id: '99', uid: 'INV1', invoiceNumber: 'INV-0001', status: 'FINALISED', grossTotalAmount: '1000.00', currency: 'TZS' });
   });
+
+  it('POSTs to /pos/offline-reviews/uid/:uid/post (ADR-0076 Post sale)', () => {
+    const svc = TestBed.inject(PosService);
+    const http = TestBed.inject(HttpTestingController);
+
+    let invoiceNumber: string | undefined;
+    svc.postHeldSale('R4').subscribe((r) => (invoiceNumber = r.invoiceNumber));
+
+    const req = http.expectOne(`${API}/pos/offline-reviews/uid/R4/post`);
+    expect(req.request.method).toBe('POST');
+    req.flush({ invoiceNumber: 'INV-0042', invoiceUid: 'I9', flags: [], cashReclassAmount: 11800,
+      fromCashOverAmount: 11800, toCashShortAmount: 0, glPending: false, review: null });
+    expect(invoiceNumber).toBe('INV-0042');
+  });
 });
