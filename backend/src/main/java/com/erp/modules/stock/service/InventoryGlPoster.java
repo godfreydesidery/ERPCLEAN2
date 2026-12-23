@@ -253,6 +253,72 @@ public class InventoryGlPoster {
     }
 
     /**
+     * Source ref of the catch-up COGS journal for one product of a sale/delivery whose stock left
+     * with no cost: {@code <documentUid>:UNC:<productId>} (26 + 5 + up to 19 chars, within the
+     * VARCHAR(60) column). Distinct from the document's original COGS journal (source ref = the
+     * bare uid) so the by-source idempotency guard on that journal does not swallow the catch-up,
+     * and deterministic so a second catch-up for the same product of the same document is a no-op.
+     */
+    public static String uncostedCatchUpRef(String documentUid, Long productId) {
+        return documentUid + ":UNC:" + productId;
+    }
+
+    /**
+     * G-11 catch-up: DR COGS / CR Inventory for one product whose issue had no cost at the time,
+     * now valued at its current average. Returns the existing live catch-up journal when one is
+     * already posted for (document, product) - nothing is posted twice. REQUIRES_NEW; returns null
+     * on a GL anomaly (never propagates), like {@link #postCogsInNewTx}.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String postUncostedCatchUpInNewTx(Long companyId, Long branchId, LocalDate postingDate,
+                                              String documentUid, String documentNumber,
+                                              String currency, CogsLeg leg, BigDecimal qty) {
+        String docLabel = documentNumber != null ? documentNumber : documentUid;
+        String ref = uncostedCatchUpRef(documentUid, leg.productId());
+        try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.COGS, ref);
+            if (existingUid != null) {
+                return existingUid;
+            }
+            ChartOfAccount cogsAcct      = configResolver.resolve(companyId, GlConfigKey.COGS);
+            ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
+            List<LineDraft> lines = List.of(
+                    new LineDraft(cogsAcct.getId(), leg.value(), BigDecimal.ZERO, currency,
+                            "COGS " + leg.productCode() + " (cost set later) — " + docLabel),
+                    new LineDraft(inventoryAcct.getId(), BigDecimal.ZERO, leg.value(), currency,
+                            "Inventory out " + leg.productCode() + " (cost set later) — "
+                                    + docLabel));
+            // Description ends in the document number so the journal list shows the document ref.
+            JournalEntryDto result = directPosting.post(new JournalEntryDraft(
+                    companyId, branchId, postingDate, "COGS — sale " + docLabel,
+                    JournalSourceType.COGS, ref, null, null, lines));
+            return result != null ? result.uid() : null;
+        } catch (Exception ex) {
+            rollBackQuietly();
+            log.warn("InventoryGlPoster: catch-up COGS post failed for company={} document={} "
+                    + "product={} — {}", companyId, docLabel, leg.productCode(), ex.getMessage());
+            recordFailure(GlPostingFailure.of(GlPostingFailureKind.SALE_COGS, companyId, branchId,
+                            JournalSourceType.COGS, documentUid, documentNumber, postingDate)
+                    .amount(leg.value())
+                    .arg("currency", currency)
+                    .arg("legs", List.of())
+                    .arg("uncosted", List.of(new UncostedLeg(leg.productId(), leg.productCode(),
+                            qty))), ex);
+            return null;
+        }
+    }
+
+    /**
+     * Value of the live catch-up COGS journal for (document, product), or zero when none was
+     * posted. Used by the void path to restore the stock value the catch-up lowered.
+     */
+    public BigDecimal liveCatchUpValue(Long companyId, String documentUid, Long productId) {
+        return directPosting.findLiveEntry(companyId, JournalSourceType.COGS,
+                        uncostedCatchUpRef(documentUid, productId))
+                .map(JournalEntryDto::totalDebit).orElse(BigDecimal.ZERO);
+    }
+
+    /**
      * G-11: lists a sale/delivery whose stock left with no average cost, so no cost of sales was
      * posted for those quantities. The business document stands; the case appears on the GL
      * Posting Exceptions list as a {@code SALE_COGS} exception naming the document and the

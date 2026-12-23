@@ -96,6 +96,7 @@ public class SaleReversalStockHandler implements DomainEventHandler {
         try {
             BigDecimal totalOriginalValue = BigDecimal.ZERO;
             boolean anyCostNull = false;
+            java.util.Set<Long> catchUpRestored = new java.util.HashSet<>();
 
             // One idempotency key per REVERSED MOVEMENT — see MovementSourceKeys. Now that an
             // invoice with two lines of the same product leaves two SALE_ISSUE rows, the void must
@@ -120,6 +121,18 @@ public class SaleReversalStockHandler implements DomainEventHandler {
                                      "value_amount — valuation restore skipped for this row (D-2 edge)",
                             original.getUid());
                     anyCostNull = true;
+                    // G-11: if that issue was costed later (a catch-up COGS journal exists for the
+                    // product), the stock value it lowered comes back with the sale. Once per
+                    // product - the catch-up journal is per product, not per movement.
+                    if (catchUpRestored.add(original.getProductId())) {
+                        BigDecimal catchUp = glPoster.liveCatchUpValue(original.getCompanyId(),
+                                payload.invoiceUid(), original.getProductId());
+                        if (catchUp.signum() > 0) {
+                            valuation.reverseIssue(original.getCompanyId(), original.getBranchId(),
+                                    original.getProductId(), catchUp);
+                            totalOriginalValue = totalOriginalValue.add(catchUp);
+                        }
+                    }
                 } else {
                     // Restore on_hand_value at original cost (ADR-0020 D-5).
                     // value_amount on a SALE_ISSUE is stored as a positive absolute value.
