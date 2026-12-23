@@ -48,20 +48,24 @@ export class BulkImportService {
   }
 
   /** Dry-run validation — nothing is written; returns the same report shape as commit(). */
-  validate(key: string, file: File): Observable<ImportReport> {
-    return this.http.post<ImportReport>(`${this.base}/${key}/validate`, toFormData(file));
+  validate(key: string, file: File, options: Record<string, string> = {}): Observable<ImportReport> {
+    return this.http.post<ImportReport>(`${this.base}/${key}/validate`, toFormData(file, options));
   }
 
   /** Performs the create/update for every non-error row. */
-  commit(key: string, file: File): Observable<ImportReport> {
-    return this.http.post<ImportReport>(`${this.base}/${key}/commit`, toFormData(file));
+  commit(key: string, file: File, options: Record<string, string> = {}): Observable<ImportReport> {
+    return this.http.post<ImportReport>(`${this.base}/${key}/commit`, toFormData(file, options));
   }
 }
 
 /** Field name must be `file` per the backend multipart contract. No explicit Content-Type — the
- * browser sets the multipart boundary itself. */
-function toFormData(file: File): FormData {
+ * browser sets the multipart boundary itself. Upload options (G-52, e.g. `goLiveDate`) ride along
+ * as plain form fields; blank ones are left out. */
+function toFormData(file: File, options: Record<string, string> = {}): FormData {
   const fd = new FormData();
   fd.append('file', file);
+  for (const [key, value] of Object.entries(options)) {
+    if (value !== '') fd.append(key, value);
+  }
   return fd;
 }

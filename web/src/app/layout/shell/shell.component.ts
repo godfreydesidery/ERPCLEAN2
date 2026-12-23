@@ -250,6 +250,12 @@ export class ShellComponent {
             'PRICE.MASS_UPDATE',
             'STOCK.IMPORT',
             'PRODUCT.BRANCH.ASSIGN',
+            // G-52 go-live imports (same list as the route guard).
+            'GL.MANAGE',
+            'AR.OPENING.SET',
+            'AP.OPENING.SET',
+            'FA.REGISTER.MANAGE',
+            'HR.EMPLOYEE.MANAGE',
           ],
         },
         {

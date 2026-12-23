@@ -71,4 +71,8 @@ public interface JournalEntryRepository extends JpaRepository<JournalEntry, Long
     /** Newest entry of a source document under one source type (company-scoped). */
     Optional<JournalEntry> findFirstByCompanyIdAndSourceTypeAndSourceRefOrderByIdDesc(
             Long companyId, JournalSourceType sourceType, String sourceRef);
+
+    /** G-52: the latest opening trial balance journal (its source ref starts with a prefix). */
+    Optional<JournalEntry> findFirstByCompanyIdAndSourceTypeAndSourceRefStartingWithOrderByIdDesc(
+            Long companyId, JournalSourceType sourceType, String sourceRefPrefix);
 }
