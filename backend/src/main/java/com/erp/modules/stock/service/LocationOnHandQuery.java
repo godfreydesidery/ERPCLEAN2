@@ -67,12 +67,17 @@ public class LocationOnHandQuery {
      * @param companyId tenant
      * @param branchId  branch (caller's active branch)
      * @param pageable  pagination
+     * @param includeCost whether value and average cost are returned (INVENTORY.VALUATION.VIEW);
+     *                  otherwise they are null
      */
     @Transactional(readOnly = true)
     public Page<LocationOnHandRowDto> queryForBranch(Long companyId, Long branchId,
-                                                      Pageable pageable) {
+                                                      Pageable pageable, boolean includeCost) {
         RequestContext.Principal principal = RequestContext.get();
         scopeGuard.assertCanActIn(principal, companyId);
+        // Branch read restriction: a branch-limited caller asking for a branch they are not
+        // assigned to is refused with the guard's friendly 403 (same as the report endpoints).
+        branchGuard.readScope(principal, companyId, branchId);
 
         // All on-hand rows for this (company, branch)
         List<StockOnHand> allRows = onHands.findByCompanyIdAndBranchId(
@@ -91,7 +96,7 @@ public class LocationOnHandQuery {
         Map<Long, ProductDto> productById = productMap(pageRows);
         List<LocationOnHandRowDto> rows = new ArrayList<>(pageRows.size());
         for (StockOnHand soh : pageRows) {
-            rows.add(row(soh, locById.get(soh.getLocationId()), productById.get(soh.getProductId()), true));
+            rows.add(row(soh, locById.get(soh.getLocationId()), productById.get(soh.getProductId()), includeCost));
         }
         return new PageImpl<>(rows, pageable, total);
     }
