@@ -59,12 +59,21 @@ public class ReorderReportController {
         this.branchGuard = branchGuard;
     }
 
+    /**
+     * @param velocityDays sales window for the velocity suggestion (G-51); default 30
+     * @param leadTimeDays lead-time override for every item; omitted = each item's own
+     * @param bufferDays   safety days added to the lead time; default 7
+     */
     @GetMapping
     @PreAuthorize("@perm.has('STOCK.VIEW')")
     public ReorderReportDto reorder(@RequestParam(required = false) String branchUid,
-                                    @RequestParam(required = false) String supplierUid) {
+                                    @RequestParam(required = false) String supplierUid,
+                                    @RequestParam(required = false) Integer velocityDays,
+                                    @RequestParam(required = false) Integer leadTimeDays,
+                                    @RequestParam(required = false) Integer bufferDays) {
         return query.report(RequestContext.get().companyId(), branchUid, supplierUid,
-                perm.has("INVENTORY.VALUATION.VIEW"));
+                perm.has("INVENTORY.VALUATION.VIEW"),
+                ReorderReportQuery.Velocity.of(velocityDays, leadTimeDays, bufferDays));
     }
 
     /** On-screen gate AND {@code REPORT.EXPORT}; the cost columns follow the same entitlement. */
@@ -73,9 +82,13 @@ public class ReorderReportController {
     public ResponseEntity<byte[]> exportReorder(
             @RequestParam(required = false) String branchUid,
             @RequestParam(required = false) String supplierUid,
+            @RequestParam(required = false) Integer velocityDays,
+            @RequestParam(required = false) Integer leadTimeDays,
+            @RequestParam(required = false) Integer bufferDays,
             @RequestParam(defaultValue = "PDF") ExportFormat format) {
         ReorderReportDto dto = query.report(RequestContext.get().companyId(), branchUid,
-                supplierUid, perm.has("INVENTORY.VALUATION.VIEW"));
+                supplierUid, perm.has("INVENTORY.VALUATION.VIEW"),
+                ReorderReportQuery.Velocity.of(velocityDays, leadTimeDays, bufferDays));
         return download(exporter.export(
                 BranchScopeHeader.apply(flatten(dto), branchGuard, branchUid), format));
     }
@@ -91,6 +104,10 @@ public class ReorderReportController {
             headerLines.add("Preferred supplier: " + dto.supplierName());
         }
         headerLines.add("Items at or below their reorder level: " + dto.itemCount());
+        headerLines.add("Velocity: average daily sales over " + dto.velocityDays() + " days, cover = "
+                + (dto.leadTimeDays() != null ? dto.leadTimeDays() + " days lead time"
+                                              : "each item's lead time")
+                + " + " + dto.bufferDays() + " buffer days");
         if (cost && dto.rowsWithoutCost() > 0) {
             headerLines.add("Not in the order value: " + dto.rowsWithoutCost()
                     + " item(s) never received, so there is no last cost");
@@ -104,6 +121,8 @@ public class ReorderReportController {
                 new Column("Reorder Level", Align.RIGHT),
                 new Column("Shortfall", Align.RIGHT),
                 new Column("Suggested Qty", Align.RIGHT),
+                new Column("Avg Daily Sales", Align.RIGHT),
+                new Column("Velocity Qty", Align.RIGHT),
                 new Column("Preferred Supplier", Align.LEFT)));
         if (cost) {
             columns.add(new Column("Last Cost", Align.RIGHT));
@@ -120,6 +139,8 @@ public class ReorderReportController {
                     quantity(r.reorderLevel()),
                     quantity(r.shortfall()),
                     quantity(r.suggestedOrderQty()),
+                    r.avgDailySales() != null ? quantity(r.avgDailySales()) : "",
+                    r.velocitySuggestedQty() != null ? quantity(r.velocitySuggestedQty()) : "",
                     text(r.supplierName())));
             if (cost) {
                 line.add(amount(r.lastCost()));
@@ -130,7 +151,7 @@ public class ReorderReportController {
 
         List<String> totalsRow = null;
         if (cost) {
-            totalsRow = new ArrayList<>(List.of("", "TOTAL", "", "", "", "", "", "", ""));
+            totalsRow = new ArrayList<>(List.of("", "TOTAL", "", "", "", "", "", "", "", "", ""));
             totalsRow.add(amount(dto.estimatedOrderValue()));
         }
 
