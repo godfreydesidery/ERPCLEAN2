@@ -45,6 +45,7 @@ import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.MasterStatus;
+import com.erp.platform.common.money.Money;
 import com.erp.platform.common.money.MoneyDto;
 import com.erp.platform.common.repository.Lookups;
 import com.erp.platform.common.time.CompanyCalendar;
@@ -54,6 +55,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -377,7 +379,11 @@ public class ProductServiceImpl implements ProductService {
         p.setSellable(req.sellable());
         p.setStockable(req.stockable());
         p.setBaseUnit(baseUnit);
+        // G-29: the cost before the edit, for the leakage feed's cost-change line. products keeps no
+        // cost history, so the audit row is the only record of what the cost was.
+        BigDecimal previousCost = amountOf(p.getCost());
         p.setCost(MoneyDto.toMoney(req.cost()));
+        BigDecimal newCost = amountOf(p.getCost());
         p.setVatStatus(req.vatStatus() != null ? req.vatStatus() : VatStatus.STANDARD);
         // PRD-05: null = unchanged. A screen that does not show the 18+ flag must not clear it.
         if (req.restrictedKind() != null) {
@@ -410,15 +416,26 @@ public class ProductServiceImpl implements ProductService {
 
         List<String> warnings = baseUnitChangeWarnings(p, previousBaseUnit, baseUnit);
         AuditEvent event = AuditEvent.of(AuditActions.PRODUCT_UPDATE, "products", p.getId(), p.getUid());
+        Map<String, Object> detail = new LinkedHashMap<>();
         if (!warnings.isEmpty()) {
             // The advisory goes on the append-only audit trail too, so a base-unit change that a
             // client dropped on the floor is still answerable months later ("who re-based this
             // product, and when?"). Warnings are user-safe text — no internal detail.
-            event = event.detail(Map.of(
-                    "action", "BASE_UNIT_CHANGE",
-                    "previousBaseUnitCode", previousBaseUnit != null ? previousBaseUnit.getCode() : "",
-                    "newBaseUnitCode", baseUnit.getCode(),
-                    "warnings", warnings));
+            detail.put("action", "BASE_UNIT_CHANGE");
+            detail.put("previousBaseUnitCode",
+                    previousBaseUnit != null ? previousBaseUnit.getCode() : "");
+            detail.put("newBaseUnitCode", baseUnit.getCode());
+            detail.put("warnings", warnings);
+        }
+        if (!sameAmount(previousCost, newCost)) {
+            // G-29: a cost change is a leakage signal (a lowered cost hides a below-cost sale), so
+            // the trail records both values. "" = no cost set.
+            detail.putIfAbsent("action", "COST_CHANGE");
+            detail.put("previousCost", previousCost != null ? previousCost.toPlainString() : "");
+            detail.put("cost", newCost != null ? newCost.toPlainString() : "");
+        }
+        if (!detail.isEmpty()) {
+            event = event.detail(detail);
         }
         audit.record(event);
         return ProductDto.from(p).withWarnings(warnings);
@@ -1123,16 +1140,24 @@ public class ProductServiceImpl implements ProductService {
                 : prices.findByProductIdAndPriceListIdAndUnitId(p.getId(), priceList.getId(), unit.getId()))
                 .orElseGet(() -> new ProductPrice(p, priceList, unit, null, actorId()));
 
+        // G-29: the price before this call ("" for a new row), for the leakage feed's price-change
+        // line — product_prices keeps no history, so the audit row is the only record of it.
+        BigDecimal previousAmount = amountOf(pp.getPrice());
         pp.setPrice(MoneyDto.toMoney(req.price()));
         pp.setUpdatedAt(Instant.now());
         pp.setUpdatedBy(actorId());
 
         ProductPrice saved = prices.save(pp);
+        Map<String, Object> priceDetail = new LinkedHashMap<>();
+        priceDetail.put("priceListUid", req.priceListUid());
+        priceDetail.put("amount", req.price().amount());
+        priceDetail.put("currency", req.price().currency());
+        priceDetail.put("unit", unit == null ? "BASE" : "PACK");
+        priceDetail.put("unitUid", unit == null ? "" : unit.getUid());
+        priceDetail.put("previousAmount",
+                previousAmount != null ? previousAmount.toPlainString() : "");
         audit.record(AuditEvent.of(AuditActions.PRODUCT_PRICE_SET, "product_prices", p.getId(), p.getUid())
-                .detail(Map.of("priceListUid", req.priceListUid(),
-                        "amount", req.price().amount(),
-                        "currency", req.price().currency(),
-                        "unit", unit == null ? "BASE" : "PACK")));
+                .detail(priceDetail));
         return ProductPriceDto.from(saved);
     }
 
@@ -1485,6 +1510,16 @@ public class ProductServiceImpl implements ProductService {
         p.setLotTracked(newLot);
         p.setSerialTracked(newSerial);
         p.setExpiryTracked(newExpiry);
+    }
+
+    /** The amount of {@code m}, or null when no money is set. */
+    private static BigDecimal amountOf(Money m) {
+        return m != null && m.isPresent() ? m.getAmount() : null;
+    }
+
+    /** Equal by value (1000 = 1000.0000); both null counts as equal. */
+    private static boolean sameAmount(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
     }
 
     private static String blankToNull(String value) {

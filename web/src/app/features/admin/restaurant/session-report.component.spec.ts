@@ -112,6 +112,8 @@ describe('SessionReportComponent (report)', () => {
     }
     expect(t).toContain('Mobile money');
     expect(t).toContain('Paid out (1)');
+    expect(t).toContain('Voided sales (1)');     // G-29: the shift's voids and returns
+    expect(t).toContain('Returns refunded (2)');
     expect(t).toContain('59,000.00');            // average bill
     expect(t).toContain('5,000.00');             // complimentary
     expect(t).toContain('Cappuccino');

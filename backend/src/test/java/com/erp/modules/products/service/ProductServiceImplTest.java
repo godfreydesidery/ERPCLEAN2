@@ -468,6 +468,84 @@ class ProductServiceImplTest {
                 null, null, null, null, null, null, lot, serial, expiry, null);
     }
 
+    // -------------------------------------------------------------------------
+    // G-29: the trail keeps the cost and price before a change (the leakage feed reads them)
+    // -------------------------------------------------------------------------
+
+    private UpdateProductRequest withCost(String amount) {
+        return new UpdateProductRequest("Test Product", null, ProductType.GOODS, true, true,
+                baseUnit.getUid(), amount == null ? null : new MoneyDto(amount, "TZS"), null, null,
+                null, null, null, null, null, null, null, null);
+    }
+
+    private AuditEvent lastAudit() {
+        ArgumentCaptor<AuditEvent> event = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(audit, org.mockito.Mockito.atLeastOnce()).record(event.capture());
+        return event.getValue();
+    }
+
+    @Test
+    void update_costChanged_auditsPreviousAndNewCost() {
+        when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
+        product.setCost(new Money(new BigDecimal("1000.0000"), "TZS"));
+
+        service.updateByUid(product.getUid(), withCost("800"));
+
+        assertThat(lastAudit().detail())
+                .containsEntry("action", "COST_CHANGE")
+                .containsEntry("previousCost", "1000.0000")
+                .containsEntry("cost", "800");
+    }
+
+    @Test
+    void update_costUnchanged_recordsNoCostChange() {
+        when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
+        product.setCost(new Money(new BigDecimal("1000.0000"), "TZS"));
+
+        service.updateByUid(product.getUid(), withCost("1000"));
+
+        assertThat(lastAudit().detail()).isNull();
+    }
+
+    @Test
+    void update_costCleared_auditsAnEmptyNewCost() {
+        when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
+        product.setCost(new Money(new BigDecimal("500"), "TZS"));
+
+        service.updateByUid(product.getUid(), withCost(null));
+
+        assertThat(lastAudit().detail())
+                .containsEntry("previousCost", "500")
+                .containsEntry("cost", "");
+    }
+
+    @Test
+    void setPrice_existingRow_auditsThePreviousAmount() {
+        ProductPrice existing = new ProductPrice(product, priceList,
+                new Money(new BigDecimal("100.0000"), "TZS"), 1L);
+        when(prices.findByProductIdAndPriceListIdAndUnitIdIsNull(product.getId(), priceList.getId()))
+                .thenReturn(Optional.of(existing));
+
+        service.setPrice(product.getUid(),
+                new SetProductPriceRequest(priceList.getUid(), new MoneyDto("80.0000", "TZS")));
+
+        assertThat(lastAudit().detail())
+                .containsEntry("previousAmount", "100.0000")
+                .containsEntry("unit", "BASE")
+                .containsEntry("unitUid", "");
+    }
+
+    @Test
+    void setPrice_newRow_auditsNoPreviousAmount() {
+        when(prices.findByProductIdAndPriceListIdAndUnitIdIsNull(product.getId(), priceList.getId()))
+                .thenReturn(Optional.empty());
+
+        service.setPrice(product.getUid(),
+                new SetProductPriceRequest(priceList.getUid(), new MoneyDto("80.0000", "TZS")));
+
+        assertThat(lastAudit().detail()).containsEntry("previousAmount", "");
+    }
+
     @Test
     void update_nullPlanningFields_keepReorderSupplierAndAgeRestriction() {
         when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));

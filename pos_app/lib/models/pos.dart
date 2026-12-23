@@ -444,6 +444,10 @@ class ZReadBreakdown {
     required this.categories,
     required this.departments,
     required this.team,
+    this.voids,
+    this.voidAmount = 0,
+    this.returns,
+    this.returnAmount = 0,
   });
 
   factory ZReadBreakdown.fromJson(Map<String, dynamic> j) => ZReadBreakdown(
@@ -455,6 +459,10 @@ class ZReadBreakdown {
         categories: asList(j['categories'], ZReadLine.fromJson),
         departments: asList(j['departments'], ZReadLine.fromJson),
         team: asList(j['teamMembers'], ZReadLine.fromJson),
+        voids: asInt(j['voidCount']),
+        voidAmount: asNumOr(j['voidAmount']),
+        returns: asInt(j['returnCount']),
+        returnAmount: asNumOr(j['returnAmount']),
       );
 
   final double gross;
@@ -465,4 +473,11 @@ class ZReadBreakdown {
   final List<ZReadLine> categories;
   final List<ZReadLine> departments;
   final List<ZReadLine> team;
+
+  /// G-29: the session's voided sales and refunded returns, counted and
+  /// valued. Null when the server is older and does not send them.
+  final int? voids;
+  final double voidAmount;
+  final int? returns;
+  final double returnAmount;
 }

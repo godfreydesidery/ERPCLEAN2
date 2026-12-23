@@ -42,6 +42,7 @@ export function report(overrides: Partial<SessionReport> = {}): SessionReport {
         categories: [{ name: 'Drinks', amount: 118000, count: 2 }],
         departments: [{ name: 'Bar', amount: 118000, count: 2 }],
         teamMembers: [{ name: 'Jenifer', amount: 118000, count: 2 }],
+        voidCount: 1, voidAmount: 11800, returnCount: 2, returnAmount: 1180,
       },
     },
     items: [

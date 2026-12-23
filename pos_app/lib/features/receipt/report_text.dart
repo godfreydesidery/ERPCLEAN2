@@ -131,6 +131,15 @@ String buildZReadText({
     lines.add(leftRight('Net sales', formatAmount(b.net), width));
     lines.add(leftRight('of which VAT', formatAmount(b.vat), width));
     lines.add(leftRight('Transactions', '${b.transactions}', width));
+    // G-29: voids and returns, so a shift's reversals show on the slip.
+    if (b.voids != null) {
+      lines.add(leftRight(
+          'Voided sales (${b.voids})', formatAmount(b.voidAmount), width));
+    }
+    if (b.returns != null) {
+      lines.add(leftRight(
+          'Returns (${b.returns})', formatAmount(b.returnAmount), width));
+    }
     _named(lines, 'CATEGORIES', b.categories, width, withCount: false);
     _named(lines, 'DEPARTMENTS', b.departments, width, withCount: false);
     _named(lines, 'TEAM MEMBERS', b.team, width, withCount: true);

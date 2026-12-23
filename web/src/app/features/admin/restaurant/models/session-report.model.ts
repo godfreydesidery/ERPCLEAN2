@@ -44,6 +44,11 @@ export interface SessionBreakdown {
   categories: SessionGroupLine[];
   departments: SessionGroupLine[];
   teamMembers: SessionGroupLine[];
+  /** G-29: the session's voided sales and refunded returns (absent from older servers). */
+  voidCount?: Count;
+  voidAmount?: Amount;
+  returnCount?: Count;
+  returnAmount?: Amount;
 }
 
 export interface SessionZRead {

@@ -112,11 +112,38 @@ public class ZReadBreakdownQuery {
             count[0] = rs.getLong("sales");
         }, args);
 
+        // G-29 / POS-G18: voids and returns, counted and valued, so a shift's reversals show.
+        Object[] vr = new Object[4];
+        jdbc.query(VOIDS_AND_RETURNS, rs -> {
+            vr[0] = rs.getLong("void_count");
+            vr[1] = rs.getBigDecimal("void_amount");
+            vr[2] = rs.getLong("return_count");
+            vr[3] = rs.getBigDecimal("return_amount");
+        }, args);
+
         return new ZReadBreakdownDto(totals[0], totals[1], totals[2], totals[3], count[0],
                 grouped("COALESCE(NULLIF(TRIM(category), ''), 'Uncategorised')", args),
                 grouped("COALESCE(station, 'Unassigned')", args),
-                grouped("COALESCE(member, 'Unknown')", args));
+                grouped("COALESCE(member, 'Unknown')", args),
+                (Long) vr[0], (BigDecimal) vr[1], (Long) vr[2], (BigDecimal) vr[3]);
     }
+
+    /**
+     * The session's voided sales (a till reversal, or a back-office void of one of its sales — the
+     * Z-read's sales already leave them out) and the POS item returns refunded in it. Binds
+     * (company, session) twice.
+     */
+    private static final String VOIDS_AND_RETURNS = """
+            SELECT v.n AS void_count, v.amount AS void_amount,
+                   r.n AS return_count, r.amount AS return_amount
+            FROM (SELECT COUNT(*) AS n, COALESCE(SUM(i.gross_total_amount), 0) AS amount
+                  FROM sales_invoices i
+                  WHERE i.company_id = ? AND i.pos_session_id = ? AND i.status = 'VOID') v
+            CROSS JOIN
+                 (SELECT COUNT(*) AS n, COALESCE(SUM(rt.gross_amount), 0) AS amount
+                  FROM pos_sale_returns rt
+                  WHERE rt.company_id = ? AND rt.pos_session_id = ?) r
+            """;
 
     /** Net sales and number of sales per {@code keyExpr}, largest first; empty groups dropped. */
     private List<ZReadBreakdownDto.Line> grouped(String keyExpr, Object[] args) {

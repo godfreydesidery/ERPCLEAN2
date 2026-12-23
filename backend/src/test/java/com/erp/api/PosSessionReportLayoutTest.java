@@ -40,6 +40,9 @@ class PosSessionReportLayoutTest {
         assertThat(labels).containsSubsequence("SUMMARY", "PAYMENT TYPES", "CASH", "DEPARTMENTS",
                 "CATEGORIES", "WAITERS", "ITEMS SOLD", "BILLS STILL OPEN AT CLOSE");
         assertThat(m.rows()).contains(List.of("Net sales", "118,000.00", "2", "sales"));
+        // G-29 / POS-G18: the shift's voids and returns, counted and valued.
+        assertThat(m.rows()).contains(List.of("Voided sales", "11,800.00", "1", "voids"));
+        assertThat(m.rows()).contains(List.of("Returns refunded", "1,180.00", "2", "returns"));
         assertThat(m.rows()).contains(List.of("Mobile money", "18,000.00", "", ""));
         assertThat(m.rows()).contains(List.of("  Paid out", "2,000.00", "1", ""));
         assertThat(m.rows()).anyMatch(r -> r.get(0).equals("Jenifer") && r.get(1).equals("118,000.00")
@@ -74,7 +77,8 @@ class PosSessionReportLayoutTest {
                 new BigDecimal("118000"), new BigDecimal("18000"), 2,
                 List.of(new ZReadBreakdownDto.Line("Drinks", new BigDecimal("118000"), 2)),
                 List.of(new ZReadBreakdownDto.Line("Bar", new BigDecimal("118000"), 2)),
-                List.of(new ZReadBreakdownDto.Line("Jenifer", new BigDecimal("118000"), 2)));
+                List.of(new ZReadBreakdownDto.Line("Jenifer", new BigDecimal("118000"), 2)),
+                1, new BigDecimal("11800"), 2, new BigDecimal("1180"));
         ZReadDto z = new ZReadDto("S1", 1L, "Counter 1", 2L, "Farida", 3L, "Cafe", "2026-12-02T05:00:00Z",
                 closedAt, provisional ? null : closedAt, new BigDecimal("50000"), new BigDecimal("118000"),
                 new BigDecimal("100000"), new BigDecimal("2000"), new BigDecimal("148000"),
