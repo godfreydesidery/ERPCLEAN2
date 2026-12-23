@@ -193,6 +193,17 @@ public final class DomainEventType {
     public static final String POS_CASH_MOVED           = "POS.CASH.MOVED";
     public static final String AGG_POS_SESSION          = "POS_SESSION";
 
+    // --- GL posting exception re-post (gap review G-14 / INT-G04) ---
+
+    /**
+     * A failed GL sale / sale-void / item-return posting was re-posted successfully from the Posting
+     * Exceptions screen. The cash book consumes it and back-fills the cash rows the original
+     * {@code SALE.FINALISED} / {@code SALE.VOIDED} / {@code POS.SALE.RETURNED} handler could not
+     * write because the journal did not exist yet. Idempotent on the consumer side.
+     */
+    public static final String GL_SALE_REPOSTED         = "GL.SALE.REPOSTED";
+    public static final String AGG_GL_POSTING_EXCEPTION = "GL_POSTING_EXCEPTION";
+
     private DomainEventType() {
     }
 }
