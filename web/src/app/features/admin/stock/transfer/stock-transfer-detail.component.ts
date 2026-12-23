@@ -85,6 +85,19 @@ export class StockTransferDetailComponent {
     }
     return null;
   });
+  /**
+   * G-51 branch stock request: a DRAFT in-transit transfer seen from its DESTINATION branch is the
+   * receiving side asking for stock — say who has to act, so it is not mistaken for a stuck transfer.
+   */
+  readonly requestHint = computed(() => {
+    const e = this.entity();
+    const active = this.activeBranchUid();
+    if (!e || !active || e.status !== 'DRAFT' || e.transferMode !== 'IN_TRANSIT') return null;
+    if (e.destBranchUid !== active || e.sourceBranchUid === active) return null;
+    return `This is a stock request to ${e.sourceBranchName ?? 'the source branch'}: it waits there `
+      + 'for them to review and dispatch, and nothing moves until they do. It can be cancelled while '
+      + 'it is a draft.';
+  });
   readonly canCancel = computed(() => {
     const e = this.entity();
     return this.canCreate() && e?.status === 'DRAFT';

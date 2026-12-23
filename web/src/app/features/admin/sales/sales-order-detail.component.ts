@@ -22,6 +22,7 @@ import { SalesOrdersService } from './sales-orders.service';
 import { baseToUnit, lineFactor } from './line-units';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { BranchStockComponent } from '../stock/branch-stock.component';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -34,7 +35,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-order-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, BranchStockComponent],
   templateUrl: './sales-order-detail.component.html',
   styleUrl: './sales-order-detail.component.scss',
 })

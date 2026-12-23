@@ -20,6 +20,7 @@ import { ProductService } from '../products/product.service';
 import { SalesOrdersService } from './sales-orders.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { BranchStockComponent } from '../stock/branch-stock.component';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -29,7 +30,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-quotation-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, BranchStockComponent],
   templateUrl: './quotation-detail.component.html',
   styleUrl: './quotation-detail.component.scss',
 })
