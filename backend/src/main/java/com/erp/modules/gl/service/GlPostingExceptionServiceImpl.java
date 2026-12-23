@@ -16,7 +16,10 @@ import com.erp.modules.sales.domain.dto.VatOutputSummaryDto;
 import com.erp.modules.sales.service.SalesInvoiceService;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
+import com.erp.modules.gl.domain.dto.GlSaleRepostedPayload;
 import com.erp.platform.audit.AuditLog;
+import com.erp.platform.events.DomainEventType;
+import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.audit.AuditOpenItemsQuery;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
@@ -81,6 +84,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     private final GlConfigRepository glConfigs;
     private final JournalLineRepository lines;
     private final CompanyCalendar calendar;
+    private final OutboxPublisher outbox;
 
     public GlPostingExceptionServiceImpl(AuditOpenItemsQuery openItems, AuditService audit,
                                          JournalEntryRepository entries,
@@ -91,7 +95,9 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                                          SalesInvoiceService salesInvoices,
                                          GlConfigRepository glConfigs,
                                          JournalLineRepository lines,
-                                         CompanyCalendar calendar) {
+                                         CompanyCalendar calendar,
+                                         OutboxPublisher outbox) {
+        this.outbox = outbox;
         this.calendar = calendar;
         this.salesInvoices = salesInvoices;
         this.glConfigs  = glConfigs;
@@ -275,6 +281,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     private GlPostingRepostResultDto resolve(Long companyId, AuditLog failed,
                                              RequestContext.Principal caller, String outcome,
                                              JournalEntry journal) {
+        publishCashBookBackfill(companyId, failed, journal);
         String batchNumber = batchNumberOf(companyId, journal);
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("outcome", outcome);
@@ -291,6 +298,41 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
         return new GlPostingRepostResultDto(failed.getTargetUid(), outcome,
                 journal != null ? journal.getUid() : null, batchNumber,
                 journal != null ? journal.getPostingDate() : null);
+    }
+
+    /**
+     * A sale / void / item-return whose posting failed never reached the cash book (the cash-book
+     * handler found no journal and moved on). Now that the journal exists, ask the cash book - via
+     * the outbox, in this transaction - to mirror it. The mirror is idempotent, so publishing for
+     * an ALREADY_POSTED closure is safe too.
+     */
+    private void publishCashBookBackfill(Long companyId, AuditLog failed, JournalEntry journal) {
+        if (journal == null) {
+            return;
+        }
+        JsonNode d = parse(failed.getDetail());
+        GlPostingFailureKind kind = enumOrNull(GlPostingFailureKind.class, text(d, "kind"));
+        JournalSourceType sourceType = enumOrNull(JournalSourceType.class, text(d, "sourceType"));
+        String sourceRef = text(d, "sourceRef");
+        if (kind == null || sourceRef == null) {
+            return;
+        }
+        String mirror = switch (kind) {
+            case SALE -> GlSaleRepostedPayload.SALE;
+            case SALE_VOID -> GlSaleRepostedPayload.SALE_VOID;
+            case SALE_RETURN -> GlSaleRepostedPayload.SALE_RETURN;
+            case REVERSAL -> sourceType == JournalSourceType.SALES_REVERSAL
+                    ? GlSaleRepostedPayload.SALE_VOID : null;
+            default -> null;
+        };
+        if (mirror == null) {
+            return;
+        }
+        Long branchId = failed.getBranchId();
+        outbox.publish(DomainEventType.GL_SALE_REPOSTED, DomainEventType.AGG_GL_POSTING_EXCEPTION,
+                journal.getId(), failed.getTargetUid(), companyId, branchId,
+                new GlSaleRepostedPayload(mirror, sourceRef, text(d, "documentNumber"),
+                        journal.getUid(), companyId, branchId));
     }
 
     private String batchNumberOf(Long companyId, JournalEntry journal) {
