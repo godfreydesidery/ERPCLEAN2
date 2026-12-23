@@ -311,11 +311,13 @@ public class SalesSummaryReportQuery {
 
         String sql = "SELECT " + g.keyExpr() + " AS gkey, "
                 + """
-                       COALESCE(SUM(ABS(sm.value_amount)), 0)          AS cogs,
+                       COALESCE(SUM(ABS(sm.value_amount) * """ + DeliveryInvoiceCostSql.SHARE + """
+                       ), 0)                                          AS cogs,
                        COUNT(*) FILTER (WHERE sm.value_amount IS NULL) AS unvalued
                 FROM stock_movements sm
-                JOIN sales_invoices i ON i.uid = sm.source_document_uid
+                JOIN sales_invoices i ON sm.source_document_uid = """ + DeliveryInvoiceCostSql.ISSUE_DOC_UID + """
                 """
+                + DeliveryInvoiceCostSql.JOINS
                 + g.join()
                 + """
 
