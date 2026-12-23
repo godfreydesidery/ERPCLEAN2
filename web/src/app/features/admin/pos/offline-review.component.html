@@ -76,6 +76,12 @@
                         </td>
                         <td>
                           {{ i.detail || '—' }}
+                          @if (i.postable && i.status === 'OPEN') {
+                            <div class="text-muted small">
+                              Its shift{{ i.sessionNumber ? ' ' + i.sessionNumber : '' }} is closed. Post sale books it
+                              into that shift and moves TZS {{ money(i.heldCashAmount) }} of cash out of over/short.
+                            </div>
+                          }
                           @if (i.status === 'ACKNOWLEDGED') {
                             <div class="text-muted small">
                               Acknowledged by {{ i.acknowledgedByName || 'a manager' }}
@@ -93,6 +99,17 @@
                                       [attr.aria-controls]="'held-' + i.uid"
                                       (click)="toggleExpand(i.uid)">
                                 View sale as rung
+                              </button>
+                            }
+                            @if (i.postable && i.status === 'OPEN') {
+                              <button type="button" class="btn btn-sm btn-primary"
+                                      [attr.aria-label]="'Post sale ' + (i.offlineNumber || '')"
+                                      [disabled]="postBusyUid() !== null"
+                                      (click)="postSale(i)">
+                                @if (postBusyUid() === i.uid) {
+                                  <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                                }
+                                Post sale
                               </button>
                             }
                             @if (i.status === 'OPEN') {
