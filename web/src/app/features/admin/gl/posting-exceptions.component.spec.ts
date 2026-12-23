@@ -42,11 +42,23 @@ const TIE_OUT = {
   revenueDifference: 100, vatDifference: 18,
 };
 
+const CATCH_ROW = {
+  mirror: 'SALE', documentNumber: 'INV-0042', sourceRef: '01HSALEXXXXXXXXXXXXXXXXXXX',
+  journalEntryUid: '01HJEXXXXXXXXXXXXXXXXXXXXX', cashRows: 1, outcome: 'WILL_WRITE' as const,
+};
+const CATCH_UP_DRY = { dryRun: true, found: 1, written: 0, failed: 0, truncated: false, rows: [CATCH_ROW] };
+const CATCH_UP_RUN = {
+  dryRun: false, found: 1, written: 1, failed: 0, truncated: false,
+  rows: [{ ...CATCH_ROW, outcome: 'WRITTEN' as const }],
+};
+
 function makeBed(opts: {
   canPost?: boolean;
   repost?: () => unknown;
   replay?: () => unknown;
   summary?: { failed: number; retrying: number };
+  preview?: () => unknown;
+  runCatchUp?: () => unknown;
 } = {}) {
   const { canPost = true } = opts;
   const listSpy = vi.fn(() => of({ rows: [ROW], meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false } }));
@@ -57,6 +69,8 @@ function makeBed(opts: {
     exceptionUid: 'EX1', outcome: 'REPOSTED', journalEntryUid: 'JE1', batchNumber: 'JB-0009', postingDate: '2026-01-05',
   })));
   const replaySpy = vi.fn(opts.replay ?? (() => of({ ...EVENT, status: 'PENDING', attemptCount: 0 })));
+  const previewSpy = vi.fn(opts.preview ?? (() => of(CATCH_UP_DRY)));
+  const runCatchUpSpy = vi.fn(opts.runCatchUp ?? (() => of(CATCH_UP_RUN)));
   TestBed.configureTestingModule({
     imports: [PostingExceptionsComponent],
     providers: [
@@ -66,6 +80,7 @@ function makeBed(opts: {
         useValue: {
           listPostingExceptions: listSpy, getSalesTieOut: tieSpy, repostPostingException: repostSpy,
           getFailedEventsSummary: summarySpy, listFailedEvents: eventsSpy, replayFailedEvent: replaySpy,
+          previewCashBookCatchUp: previewSpy, runCashBookCatchUp: runCatchUpSpy,
         },
       },
       { provide: OrganisationService, useValue: { current: vi.fn(() => of({ uid: 'ORG1', id: '1', name: 'Acme' })) } },
@@ -79,7 +94,7 @@ function makeBed(opts: {
       },
     ],
   });
-  return { listSpy, tieSpy, repostSpy, summarySpy, eventsSpy, replaySpy };
+  return { listSpy, tieSpy, repostSpy, summarySpy, eventsSpy, replaySpy, previewSpy, runCatchUpSpy };
 }
 
 describe('PostingExceptionsComponent', () => {
@@ -276,4 +291,76 @@ describe('PostingExceptionsComponent', () => {
     fixture.detectChanges();
     await assertA11y(fixture);
   }, 20_000);
+
+  describe('cash book catch-up (G-14)', () => {
+    function open(opts: Parameters<typeof makeBed>[0] = {}) {
+      const spies = makeBed(opts);
+      const fixture = TestBed.createComponent(PostingExceptionsComponent);
+      fixture.detectChanges();
+      return { ...spies, fixture, el: fixture.nativeElement as HTMLElement };
+    }
+
+    it('dry run lists the missing documents without writing anything', () => {
+      const { fixture, previewSpy, runCatchUpSpy, el } = open();
+      fixture.componentInstance.checkCashBook();
+      fixture.detectChanges();
+
+      expect(previewSpy).toHaveBeenCalledWith('10');
+      expect(runCatchUpSpy).not.toHaveBeenCalled();
+      expect(el.textContent).toContain('INV-0042');
+      expect(el.textContent).toContain('Will be written');
+      expect(el.textContent).toContain('Write 1 to the cash book');
+    });
+
+    it('runs after confirming and toasts the count', async () => {
+      const { fixture, runCatchUpSpy } = open();
+      fixture.componentInstance.checkCashBook();
+      const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+      const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'success');
+
+      await fixture.componentInstance.runCashBookCatchUp();
+
+      expect(confirmSpy).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Write rows' }));
+      expect(runCatchUpSpy).toHaveBeenCalledWith('10');
+      expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('1 document added'));
+      expect(fixture.componentInstance.catchUp()?.dryRun).toBe(false);
+    });
+
+    it('does not run when the confirmation is declined', async () => {
+      const { fixture, runCatchUpSpy } = open();
+      fixture.componentInstance.checkCashBook();
+      vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
+
+      await fixture.componentInstance.runCashBookCatchUp();
+
+      expect(runCatchUpSpy).not.toHaveBeenCalled();
+    });
+
+    it('says so when nothing is missing', () => {
+      const { fixture, el } = open({
+        preview: () => of({ dryRun: true, found: 0, written: 0, failed: 0, truncated: false, rows: [] }),
+      });
+      fixture.componentInstance.checkCashBook();
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Nothing to catch up');
+    });
+
+    it('is hidden without GL.POST and never calls the server', () => {
+      const { fixture, previewSpy, el } = open({ canPost: false });
+      fixture.componentInstance.checkCashBook();
+      fixture.detectChanges();
+      expect(previewSpy).not.toHaveBeenCalled();
+      expect(el.textContent).not.toContain('Cash book catch-up');
+    });
+
+    it('shows the server refusal', () => {
+      const { fixture } = open({
+        preview: () => throwError(() => new HttpErrorResponse({
+          status: 409, error: { errors: ['The cash book could not be read right now.'] },
+        })),
+      });
+      fixture.componentInstance.checkCashBook();
+      expect(fixture.componentInstance.catchUpError()).toBe('The cash book could not be read right now.');
+    });
+  });
 });
