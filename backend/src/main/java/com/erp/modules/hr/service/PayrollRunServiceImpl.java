@@ -207,7 +207,12 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                     existing.stream()
                             .flatMap(l -> lineItems.findByPayrollLineIdOrderByItemKindAscLabelAsc(l.getId()).stream())
                             .toList());
-            existing.forEach(l -> snapshots.findByPayrollLineId(l.getId()).ifPresent(snapshots::delete));
+            // In batch too: a plain delete() is write-behind, so it reached Postgres after the line
+            // DELETE and broke fk_payroll_statutory_snapshot_line on every recalculation.
+            snapshots.deleteAllInBatch(
+                    existing.stream()
+                            .flatMap(l -> snapshots.findByPayrollLineId(l.getId()).stream())
+                            .toList());
             lines.deleteAllInBatch(existing);
         }
 
