@@ -64,6 +64,18 @@ public class AuthController {
         auth.logout(request.refreshToken());
     }
 
+    /**
+     * "Sign out all devices" (G-33): ends every session the caller has, this one included, by
+     * revoking all their refresh tokens. For a lost or shared phone. No permission beyond being
+     * signed in: it only ever affects the caller's own sessions.
+     */
+    @PostMapping("/me/logout-all")
+    @PreAuthorize("isAuthenticated()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logoutAll() {
+        auth.signOutEverywhere();
+    }
+
     /** The current caller + their effective permissions for the active scope (drives the UI). */
     @GetMapping("/me")
     @PreAuthorize("isAuthenticated()")

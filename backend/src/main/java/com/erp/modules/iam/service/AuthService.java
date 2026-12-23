@@ -27,6 +27,13 @@ public interface AuthService {
 
     void logout(String rawRefreshToken);
 
+    /**
+     * "Sign out all devices": revokes every refresh token the signed-in user holds, on every
+     * device, including the caller's own. Each session then ends at its next refresh; access
+     * tokens already issued run out their remaining minutes, as with any revocation. Audited.
+     */
+    void signOutEverywhere();
+
     /** The current caller's identity + effective permission codes for the active scope (D-E). */
     MeResponse me();
 

@@ -44,6 +44,11 @@ public final class AuditActions {
     public static final String LOGIN_SUCCESS = "LOGIN.SUCCESS";
     public static final String LOGIN_FAIL    = "LOGIN.FAIL";
     public static final String ACCOUNT_LOCKED = "ACCOUNT.LOCKED";
+    /**
+     * The user ended every one of their sessions ("sign out all devices", e.g. a lost phone):
+     * all their refresh tokens were revoked. Detail carries how many were still active.
+     */
+    public static final String AUTH_SIGN_OUT_ALL = "AUTH.SIGN_OUT_ALL";
 
     // -- Manager step-up / supervisor override --------------------------------
     /**
