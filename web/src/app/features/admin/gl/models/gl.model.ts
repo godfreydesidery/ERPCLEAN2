@@ -300,7 +300,10 @@ export interface PeriodCloseCheckItemDto {
   count: number;
 }
 
-/** Advisory pre-close checklist; never blocks the close. */
+/**
+ * Pre-close checklist. Any WARNING blocks the close unless the user chooses "Close anyway" and
+ * gives a reason (G-32, owner ruling 2026-12-23).
+ */
 export interface PeriodCloseCheckDto {
   periodUid: string;
   startDate: string;
@@ -309,3 +312,20 @@ export interface PeriodCloseCheckDto {
   warnings: number;
 }
 
+/** Longest "Close anyway" reason the server keeps (ClosePeriodRequest.REASON_MAX). */
+export const CLOSE_REASON_MAX = 500;
+
+/** Body of POST /gl/periods/uid/{uid}/close. Both fields only matter when the checklist has warnings. */
+export interface ClosePeriodRequest {
+  closeAnyway?: boolean;
+  reason?: string;
+}
+
+/**
+ * Body of POST /gl/periods/uid/{uid}/reopen: a second person's own sign-in details, checked by the
+ * server (no session is created for them). Root may send neither.
+ */
+export interface ReopenPeriodRequest {
+  approverUsername?: string;
+  approverPassword?: string;
+}
