@@ -6,6 +6,7 @@ import com.erp.modules.gl.domain.dto.JournalEntryDto;
 import com.erp.modules.gl.domain.entity.ChartOfAccount;
 import com.erp.modules.gl.domain.enums.GlConfigKey;
 import com.erp.modules.gl.domain.enums.JournalSourceType;
+import com.erp.modules.gl.repository.JournalEntryRepository;
 import com.erp.modules.gl.service.GLConfigResolver;
 import com.erp.modules.gl.service.GLPostingSafeInvoker;
 import com.erp.modules.hr.domain.entity.PayrollLine;
@@ -69,6 +70,7 @@ public class PayrollPostingHandler implements DomainEventHandler {
     private final GLPostingSafeInvoker       safeInvoker;
     private final GLConfigResolver           configResolver;
     private final ObjectMapper               objectMapper;
+    private final JournalEntryRepository     journalEntries;
 
     public PayrollPostingHandler(IdempotencyGuard guard,
                                   PayrollRunRepository payrollRuns,
@@ -76,7 +78,8 @@ public class PayrollPostingHandler implements DomainEventHandler {
                                   PayrollLineItemRepository payrollLineItems,
                                   GLPostingSafeInvoker safeInvoker,
                                   GLConfigResolver configResolver,
-                                  ObjectMapper objectMapper) {
+                                  ObjectMapper objectMapper,
+                                  JournalEntryRepository journalEntries) {
         this.guard            = guard;
         this.payrollRuns      = payrollRuns;
         this.payrollLines     = payrollLines;
@@ -84,6 +87,7 @@ public class PayrollPostingHandler implements DomainEventHandler {
         this.safeInvoker      = safeInvoker;
         this.configResolver   = configResolver;
         this.objectMapper     = objectMapper;
+        this.journalEntries   = journalEntries;
     }
 
     @Override
@@ -130,6 +134,21 @@ public class PayrollPostingHandler implements DomainEventHandler {
             return;
         }
         PayrollRun run = runOpt.get();
+
+        // Idempotency by source: a live PAYROLL journal for this run already exists (an earlier
+        // event, or a posting-exception re-post, got there first). Never post a second one — link
+        // the existing one so a later reversal can find it (INT-G21).
+        List<String> live = journalEntries.findLiveUidsBySource(
+                companyId, JournalSourceType.PAYROLL, run.getUid());
+        if (!live.isEmpty()) {
+            if (run.getGlEntryUid() == null) {
+                run.setGlEntryUid(live.get(0));
+                payrollRuns.save(run);
+            }
+            log.info("PayrollPostingHandler: payroll run {} already has GL journal {} — not posting again.",
+                    run.getRunNumber(), live.get(0));
+            return;
+        }
 
         // Aggregate line-level statutory and gross totals
         List<PayrollLine> lines = payrollLines.findByPayrollRunIdOrderByEmployeeIdAsc(run.getId());

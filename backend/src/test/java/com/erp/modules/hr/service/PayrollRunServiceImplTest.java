@@ -11,6 +11,18 @@ import static org.mockito.Mockito.when;
 import com.erp.modules.cashbank.service.CashDirectEntryService;
 import com.erp.modules.gl.service.GLConfigResolver;
 import com.erp.modules.hr.domain.entity.Employee;
+import com.erp.modules.hr.domain.entity.EmployeeLoan;
+import com.erp.modules.hr.domain.entity.EmployeeLoanInstallment;
+import com.erp.modules.hr.domain.entity.EmployeeRecurringItem;
+import com.erp.modules.hr.domain.entity.EmploymentContract;
+import com.erp.modules.hr.domain.entity.PayComponent;
+import com.erp.modules.hr.domain.entity.PayrollLineItem;
+import com.erp.modules.hr.domain.enums.ContractType;
+import com.erp.modules.hr.domain.enums.LoanInstallmentStatus;
+import com.erp.modules.hr.domain.enums.LoanStatus;
+import com.erp.modules.hr.domain.enums.PayComponentBasis;
+import com.erp.modules.hr.domain.enums.PayComponentKind;
+import org.mockito.ArgumentCaptor;
 import com.erp.modules.hr.domain.entity.PayrollLine;
 import com.erp.modules.hr.domain.entity.PayrollRun;
 import com.erp.modules.hr.domain.enums.PaymentMethod;
@@ -18,6 +30,7 @@ import com.erp.platform.common.money.CurrencyCode;
 import com.erp.modules.hr.domain.enums.PayrollLineStatus;
 import com.erp.modules.hr.domain.enums.PayrollRunStatus;
 import com.erp.modules.hr.repository.DepartmentRepository;
+import com.erp.modules.hr.repository.EmployeeLoanInstallmentRepository;
 import com.erp.modules.hr.repository.EmployeeLoanRepository;
 import com.erp.modules.hr.repository.EmployeeRecurringItemRepository;
 import com.erp.modules.hr.repository.EmployeeRepository;
@@ -74,6 +87,7 @@ class PayrollRunServiceImplTest {
     private CashDirectEntryService             cashDirectEntryService;
     private GLConfigResolver                   glConfigResolver;
     private CompanyRepository                  companies;
+    private EmployeeLoanInstallmentRepository  loanInstallments;
 
     private PayrollRunServiceImpl service;
 
@@ -99,12 +113,14 @@ class PayrollRunServiceImplTest {
         cashDirectEntryService = mock(CashDirectEntryService.class);
         glConfigResolver   = mock(GLConfigResolver.class);
         companies          = mock(CompanyRepository.class);
+        loanInstallments   = mock(EmployeeLoanInstallmentRepository.class);
 
         service = new PayrollRunServiceImpl(
                 runs, lines, lineItems, snapshots, payslips,
                 employees, contracts, recurringItems, loans, payComponents,
                 departments, leaveRequests, calculator, numberGenerator,
-                outbox, scopeGuard, audit, cashDirectEntryService, glConfigResolver, companies);
+                outbox, scopeGuard, audit, cashDirectEntryService, glConfigResolver, companies,
+                loanInstallments);
 
         RequestContext.set(new RequestContext.Principal(1L, "test@erp.com", false, 10L, null, null));
     }
@@ -419,6 +435,256 @@ class PayrollRunServiceImplTest {
                             .isInstanceOf(ConflictException.class);
                 }
             }
+        }
+    }
+
+    // =========================================================================
+    // calculate — PAYE base inputs (G-01), unpaid leave reduces pay (G-02), null-GL deduction (G-13d)
+    // =========================================================================
+
+    @Nested
+    class CalculateTests {
+
+        private PayrollRun run;
+        private Employee emp;
+        private EmploymentContract contract;
+
+        @org.junit.jupiter.api.BeforeEach
+        void arrange() {
+            run = makeRun("RUN-CALC", 10L);
+            when(runs.findByUid("RUN-CALC")).thenReturn(Optional.of(run));
+            emp = makeEmployee(null, null, null, null, null);
+            setField(emp, "id", 5L);
+            when(employees.findByCompanyIdAndStatus(any(), any())).thenReturn(List.of(emp));
+            contract = new EmploymentContract(10L, 5L, ContractType.PERMANENT,
+                    new BigDecimal("1000000"), "TZS", java.time.LocalDate.of(2020, 1, 1), null, 1L);
+            when(contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(any(), any()))
+                    .thenReturn(Optional.of(contract));
+            when(calculator.computeForPeriod(any(), any(), any(), any(), any(), any(), org.mockito.ArgumentMatchers.anyInt(),
+                    org.mockito.ArgumentMatchers.anyBoolean()))
+                    .thenReturn(new StatutoryCalculator.StatutoryResult(new BigDecimal("1000"),
+                            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                            BigDecimal.ZERO, null, null, null, null, null));
+        }
+
+        private void recurring(PayComponent pc, String amount) {
+            EmployeeRecurringItem ri = new EmployeeRecurringItem(10L, 5L, 7L, new BigDecimal(amount),
+                    java.time.LocalDate.of(2020, 1, 1), null, 1L);
+            when(recurringItems.findActiveForEmployee(any(), any(), any())).thenReturn(List.of(ri));
+            when(payComponents.findById(7L)).thenReturn(Optional.of(pc));
+        }
+
+        private PayrollLine savedLine() {
+            ArgumentCaptor<PayrollLine> cap = ArgumentCaptor.forClass(PayrollLine.class);
+            verify(lines).save(cap.capture());
+            return cap.getValue();
+        }
+
+        @Test
+        void nonTaxableAllowance_isLeftOutOfTaxablePassedToCalculator() {
+            recurring(new PayComponent(10L, "HOUSE", "Housing", PayComponentKind.EARNING,
+                    PayComponentBasis.FIXED, 99L, false, false, 1L), "100000");
+
+            service.calculate("RUN-CALC");
+
+            // gross 1.1m, taxable only the 1.0m basic; no unpaid leave
+            verify(calculator).computeForPeriod(any(), any(), org.mockito.ArgumentMatchers.eq(new BigDecimal("1100000")),
+                    org.mockito.ArgumentMatchers.eq(new BigDecimal("1000000")), any(), any(),
+                    org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(true));
+        }
+
+        @Test
+        void nonMember_isPassedToCalculatorSoNoNssfIsDeducted() {
+            contract.setNssfMember(false);
+            when(recurringItems.findActiveForEmployee(any(), any(), any())).thenReturn(List.of());
+
+            service.calculate("RUN-CALC");
+
+            verify(calculator).computeForPeriod(any(), any(), any(), any(), any(), any(),
+                    org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(false));
+        }
+
+        @Test
+        void unpaidLeave_reducesGrossPayNetAndTaxable_andShowsOnTheLine() {
+            recurring(new PayComponent(10L, "HOUSE", "Housing", PayComponentKind.EARNING,
+                    PayComponentBasis.FIXED, 99L, false, false, 1L), "100000");
+            // half the fixed 22-day month unpaid
+            when(leaveRequests.sumApprovedUnpaidDaysOverlapping(any(), any(), any(), any()))
+                    .thenReturn(new BigDecimal("11"));
+
+            service.calculate("RUN-CALC");
+
+            // calculator sees the REDUCED gross (550k) and reduced taxable (500k)
+            verify(calculator).computeForPeriod(any(), any(), org.mockito.ArgumentMatchers.eq(new BigDecimal("550000")),
+                    org.mockito.ArgumentMatchers.eq(new BigDecimal("500000")), any(), any(),
+                    org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(true));
+            PayrollLine line = savedLine();
+            assertThat(line.getGrossAmount()).isEqualByComparingTo("550000");
+            // net = reduced gross − PAYE(1000): pay really goes down (was 1,100,000 − 1,000)
+            assertThat(line.getNetAmount()).isEqualByComparingTo("549000");
+            ArgumentCaptor<PayrollLineItem> items = ArgumentCaptor.forClass(PayrollLineItem.class);
+            verify(lineItems, org.mockito.Mockito.atLeastOnce()).save(items.capture());
+            assertThat(items.getAllValues()).anySatisfy(i -> {
+                assertThat(i.getLabel()).startsWith("Unpaid leave");
+                assertThat(i.getAmount()).isEqualByComparingTo("-550000");
+            });
+            // run totals follow the line
+            assertThat(run.getGrossTotal()).isEqualByComparingTo("550000");
+            assertThat(run.getNetTotal()).isEqualByComparingTo("549000");
+        }
+
+        @Test
+        void deductionWithoutGlAccount_flagsTheLineNamingIt() {
+            recurring(new PayComponent(10L, "SACCO", "Sacco savings", PayComponentKind.DEDUCTION,
+                    PayComponentBasis.FIXED, null, false, false, 1L), "20000");
+
+            service.calculate("RUN-CALC");
+
+            PayrollLine line = savedLine();
+            assertThat(line.getStatus()).isEqualTo(PayrollLineStatus.FLAGGED);
+            assertThat(line.getFlagReason()).contains("Sacco savings").contains("no GL account");
+        }
+    }
+
+    // =========================================================================
+    // post / reverse — pre-flight (G-13a/d), loan repayments (G-03), PAID refusal (G-13c)
+    // =========================================================================
+
+    @Nested
+    class PostAndReverseTests {
+
+        private PayrollRun run;
+        private PayrollLine line;
+
+        @org.junit.jupiter.api.BeforeEach
+        void arrange() {
+            run = makeRun("RUN-POST", 10L);
+            run.setStatus(PayrollRunStatus.APPROVED);
+            when(runs.findByUid("RUN-POST")).thenReturn(Optional.of(run));
+            line = makePayrollLine();
+            setField(line, "id", 55L);
+            line.setGrossAmount(new BigDecimal("1000000"));
+            line.setNetAmount(new BigDecimal("900000"));
+            when(lines.findByPayrollRunIdOrderByEmployeeIdAsc(run.getId())).thenReturn(List.of(line));
+            when(payslips.findByPayrollRunIdAndEmployeeId(any(), any())).thenReturn(Optional.empty());
+            when(numberGenerator.nextPayslip(any())).thenReturn("PAYSLIP-1");
+        }
+
+        private EmployeeLoan loan(String outstanding) {
+            EmployeeLoan l = new EmployeeLoan(10L, 2L, "LN-1", new BigDecimal(outstanding),
+                    new BigDecimal("30000"), 77L, java.time.LocalDate.of(2024, 1, 1), "TZS", 1L);
+            setField(l, "id", 300L);
+            l.setStatus(LoanStatus.ACTIVE);
+            when(loans.findByCompanyIdAndLoanNumber(10L, "LN-1")).thenReturn(Optional.of(l));
+            when(loans.findByCompanyIdAndId(10L, 300L)).thenReturn(Optional.of(l));
+            return l;
+        }
+
+        private void loanItem(String amount) {
+            when(lineItems.findByPayrollLineIdOrderByItemKindAscLabelAsc(55L)).thenReturn(List.of(
+                    new PayrollLineItem(55L, 10L, null, "DEDUCTION", "Loan Repayment: LN-1",
+                            new BigDecimal(amount), 77L, 1L)));
+        }
+
+        @Test
+        void post_reducesLoanOutstanding_andWritesInstallment() {
+            EmployeeLoan l = loan("100000");
+            loanItem("30000");
+
+            service.post("RUN-POST");
+
+            assertThat(l.getOutstandingAmount()).isEqualByComparingTo("70000");
+            assertThat(l.getStatus()).isEqualTo(LoanStatus.ACTIVE);
+            ArgumentCaptor<EmployeeLoanInstallment> cap = ArgumentCaptor.forClass(EmployeeLoanInstallment.class);
+            verify(loanInstallments).save(cap.capture());
+            assertThat(cap.getValue().getStatus()).isEqualTo(LoanInstallmentStatus.DEDUCTED);
+            assertThat(cap.getValue().getDeductedAmount()).isEqualByComparingTo("30000");
+            assertThat(cap.getValue().getDeductedInRunUid()).isEqualTo("RUN-POST");
+            assertThat(cap.getValue().getInstallmentNo()).isEqualTo((short) 1);
+            assertThat(cap.getValue().getDuePeriod()).isEqualTo("2024-06");
+        }
+
+        @Test
+        void post_finalInstalment_settlesTheLoan() {
+            EmployeeLoan l = loan("20000");
+            loanItem("20000");
+
+            service.post("RUN-POST");
+
+            assertThat(l.getOutstandingAmount()).isEqualByComparingTo("0");
+            assertThat(l.getStatus()).isEqualTo(LoanStatus.SETTLED);
+        }
+
+        @Test
+        void post_isIdempotent_neverReducesTwiceForTheSameRun() {
+            EmployeeLoan l = loan("100000");
+            loanItem("30000");
+            EmployeeLoanInstallment already = new EmployeeLoanInstallment(10L, 300L, (short) 1,
+                    new BigDecimal("30000"), "2024-06", 1L);
+            when(loanInstallments.findByCompanyIdAndDeductedInRunUidAndStatus(
+                    10L, "RUN-POST", LoanInstallmentStatus.DEDUCTED)).thenReturn(List.of(already));
+
+            service.post("RUN-POST");
+
+            assertThat(l.getOutstandingAmount()).isEqualByComparingTo("100000");
+            verify(loanInstallments, never()).save(any());
+        }
+
+        @Test
+        void reverse_restoresLoanBalance_andCancelsInstallment() {
+            EmployeeLoan l = loan("0");
+            l.setStatus(LoanStatus.SETTLED);
+            run.setStatus(PayrollRunStatus.POSTED);
+            EmployeeLoanInstallment inst = new EmployeeLoanInstallment(10L, 300L, (short) 2,
+                    new BigDecimal("30000"), "2024-06", 1L);
+            inst.setDeductedAmount(new BigDecimal("20000"));
+            inst.setStatus(LoanInstallmentStatus.DEDUCTED);
+            when(loanInstallments.findByCompanyIdAndDeductedInRunUidAndStatus(
+                    10L, "RUN-POST", LoanInstallmentStatus.DEDUCTED)).thenReturn(List.of(inst));
+
+            service.reverse("RUN-POST");
+
+            assertThat(l.getOutstandingAmount()).isEqualByComparingTo("20000");
+            assertThat(l.getStatus()).isEqualTo(LoanStatus.ACTIVE);
+            assertThat(inst.getStatus()).isEqualTo(LoanInstallmentStatus.CANCELLED);
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.REVERSED);
+        }
+
+        @Test
+        void reverse_paidRun_isRefusedWithGuidance_andChangesNothing() {
+            run.setStatus(PayrollRunStatus.PAID);
+
+            assertThatThrownBy(() -> service.reverse("RUN-POST"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("already been paid")
+                    .hasMessageNotContaining("RUN-POST");
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.PAID);
+            verify(outbox, never()).publish(any(), any(), any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void post_deductionWithoutGlAccount_isBlockedNamingIt() {
+            when(lineItems.findByPayrollLineIdOrderByItemKindAscLabelAsc(55L)).thenReturn(List.of(
+                    new PayrollLineItem(55L, 10L, null, "DEDUCTION", "Sacco savings",
+                            new BigDecimal("20000"), null, 1L)));
+
+            assertThatThrownBy(() -> service.post("RUN-POST"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("Sacco savings")
+                    .hasMessageContaining("no GL account");
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.APPROVED);
+            verify(outbox, never()).publish(any(), any(), any(), any(), any(), any(), any());
+        }
+
+        @Test
+        void post_unmappedPostingAccount_isRefusedBeforeTheRunLooksPosted() {
+            when(glConfigResolver.resolve(any(), any())).thenThrow(
+                    new com.erp.platform.common.api.AccountingSetupException("No account is mapped."));
+
+            assertThatThrownBy(() -> service.post("RUN-POST"))
+                    .isInstanceOf(com.erp.platform.common.api.AccountingSetupException.class);
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.APPROVED);
+            verify(outbox, never()).publish(any(), any(), any(), any(), any(), any(), any());
         }
     }
 
