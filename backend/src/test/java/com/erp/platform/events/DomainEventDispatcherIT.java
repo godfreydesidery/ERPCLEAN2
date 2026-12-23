@@ -58,6 +58,8 @@ class DomainEventDispatcherIT extends PostgresIntegrationTest {
     static final String FAILING_EVENT_TYPE   = "TEST.FAIL";
     static final String MANDATORY_EVENT_TYPE = "TEST.MANDATORY";
     static final String PING_CONSUMER        = "TEST.PING_HANDLER";
+    static final String MANDATORY_FAIL_EVENT_TYPE = "TEST.MANDATORY_FAIL";
+    static final String SWALLOW_EVENT_TYPE        = "TEST.SWALLOW";
 
     // ---------------------------------------------------------------------------
     // Test-only Spring beans — registered by @Import above
@@ -132,8 +134,88 @@ class DomainEventDispatcherIT extends PostgresIntegrationTest {
         }
     }
 
+    /**
+     * INT-G03: a handler that runs in the dispatch transaction (MANDATORY, like every real stock /
+     * GL handler) and throws. Its proxy marks the dispatch transaction rollback-only on the way out,
+     * so a failure recorded in that same transaction would be rolled back with it.
+     */
+    static class MandatoryFailingHandler implements DomainEventHandler {
+
+        static final AtomicInteger CALL_COUNT = new AtomicInteger(0);
+
+        @Override
+        public String eventType() {
+            return MANDATORY_FAIL_EVENT_TYPE;
+        }
+
+        @Override
+        @org.springframework.transaction.annotation.Transactional(
+                propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+        public void handle(DomainEvent event) {
+            CALL_COUNT.incrementAndGet();
+            throw new IllegalStateException("simulated transactional handler failure");
+        }
+    }
+
+    /** A MANDATORY collaborator that always throws — the shape of GLConfigResolver on a gap. */
+    static class StrictCollaborator {
+
+        @org.springframework.transaction.annotation.Transactional(
+                propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+        public void refuse() {
+            throw new IllegalStateException("simulated refusal inside the dispatch transaction");
+        }
+    }
+
+    /**
+     * INT-G03: a handler that catches a MANDATORY collaborator's exception and returns normally —
+     * the "soft, never fails the dispatch" shape. The collaborator's proxy has already marked the
+     * dispatch transaction rollback-only, so the dispatch cannot commit.
+     */
+    static class SwallowingHandler implements DomainEventHandler {
+
+        static final AtomicInteger CALL_COUNT = new AtomicInteger(0);
+        private final StrictCollaborator collaborator;
+
+        SwallowingHandler(StrictCollaborator collaborator) {
+            this.collaborator = collaborator;
+        }
+
+        @Override
+        public String eventType() {
+            return SWALLOW_EVENT_TYPE;
+        }
+
+        @Override
+        @org.springframework.transaction.annotation.Transactional(
+                propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+        public void handle(DomainEvent event) {
+            CALL_COUNT.incrementAndGet();
+            try {
+                collaborator.refuse();
+            } catch (IllegalStateException swallowed) {
+                // "soft" — but the transaction is already rollback-only
+            }
+        }
+    }
+
     @TestConfiguration
     static class DispatcherTestConfig {
+
+        @Bean
+        MandatoryFailingHandler mandatoryFailingHandler() {
+            return new MandatoryFailingHandler();
+        }
+
+        @Bean
+        StrictCollaborator strictCollaborator() {
+            return new StrictCollaborator();
+        }
+
+        @Bean
+        SwallowingHandler swallowingHandler(StrictCollaborator collaborator) {
+            return new SwallowingHandler(collaborator);
+        }
 
         @Bean
         PingHandler pingHandler(IdempotencyGuard guard) {
@@ -181,6 +263,8 @@ class DomainEventDispatcherIT extends PostgresIntegrationTest {
         pingHandler.callCount.set(0);
         failingHandler.callCount.set(0);
         MandatoryHandler.CALL_COUNT.set(0);
+        MandatoryFailingHandler.CALL_COUNT.set(0);
+        SwallowingHandler.CALL_COUNT.set(0);
 
         Organisation org = organisations.save(new Organisation("Dispatcher IT Org"));
         Company company  = companies.save(new Company(org, "DIT", "Dispatcher IT Co"));
@@ -229,6 +313,76 @@ class DomainEventDispatcherIT extends PostgresIntegrationTest {
                 .reduce((a, b) -> b)
                 .map(DomainEvent::getId)
                 .orElseThrow();
+    }
+
+    private Long publish(String eventType, long aggregateId) {
+        txTemplate.execute(s ->
+                outboxPublisher.publish(eventType, "TEST_AGG", aggregateId, "agg-uid-" + aggregateId,
+                        companyId, branchId, "{}"));
+        return domainEventRepository.findAll().stream()
+                .filter(e -> eventType.equals(e.getEventType()))
+                .reduce((a, b) -> b)
+                .map(DomainEvent::getId)
+                .orElseThrow();
+    }
+
+    // -------------------------------------------------------------------------
+    // INT-G03: a TRANSACTIONAL handler that throws must not stall the outbox.
+    // Before the fix the failure was recorded inside the rollback-only dispatch
+    // transaction, so attempt_count never grew (the event never reached FAILED),
+    // dispatchOne threw UnexpectedRollbackException, and poll() — which had no
+    // catch — abandoned every event after it in the batch, every second.
+    // -------------------------------------------------------------------------
+
+    @Test
+    void poll_transactionalHandlerThrows_failureCounted_andRestOfBatchStillDispatched() {
+        Long poisonId = publish(MANDATORY_FAIL_EVENT_TYPE, 10L);
+        Long pingId   = publishPing(); // queued BEHIND the poison event (same company, later)
+
+        dispatcher.poll(); // must not throw
+
+        DomainEvent poison = domainEventRepository.findById(poisonId).orElseThrow();
+        assertThat(MandatoryFailingHandler.CALL_COUNT.get()).isEqualTo(1);
+        assertThat(poison.getStatus()).isEqualTo(DomainEventStatus.PENDING);
+        assertThat(poison.getAttemptCount())
+                .as("the failed attempt must be counted even though the dispatch rolled back")
+                .isEqualTo(1);
+        assertThat(poison.getLastError()).isNotBlank();
+
+        DomainEvent ping = domainEventRepository.findById(pingId).orElseThrow();
+        assertThat(ping.getStatus())
+                .as("an event behind a poison event must still be dispatched in the same poll")
+                .isEqualTo(DomainEventStatus.DISPATCHED);
+        assertThat(pingHandler.callCount.get()).isEqualTo(1);
+    }
+
+    @Test
+    void transactionalHandlerThrows_reachesCapThenFailed() {
+        Long poisonId = publish(MANDATORY_FAIL_EVENT_TYPE, 11L);
+
+        for (int i = 0; i < maxAttempts; i++) {
+            dispatcher.poll();
+        }
+        dispatcher.poll(); // parked — not picked up again
+
+        DomainEvent poison = domainEventRepository.findById(poisonId).orElseThrow();
+        assertThat(poison.getStatus()).isEqualTo(DomainEventStatus.FAILED);
+        assertThat(poison.getAttemptCount()).isEqualTo(maxAttempts);
+        assertThat(MandatoryFailingHandler.CALL_COUNT.get()).isEqualTo(maxAttempts);
+    }
+
+    @Test
+    void dispatchOne_handlerSwallowsRollbackOnlyFailure_isCountedNotLost() {
+        Long eventId = publish(SWALLOW_EVENT_TYPE, 12L);
+
+        dispatcher.dispatchOne(eventId); // must not throw
+
+        DomainEvent evt = domainEventRepository.findById(eventId).orElseThrow();
+        assertThat(SwallowingHandler.CALL_COUNT.get()).isEqualTo(1);
+        assertThat(evt.getStatus())
+                .as("a dispatch that could not commit is NOT dispatched")
+                .isEqualTo(DomainEventStatus.PENDING);
+        assertThat(evt.getAttemptCount()).isEqualTo(1);
     }
 
     // -------------------------------------------------------------------------
