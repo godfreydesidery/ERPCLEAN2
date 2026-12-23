@@ -1,6 +1,6 @@
 # ADR-0076: Booking offline sales that sync after their shift closed
 
-- **Status:** Proposed (2026-12-23). Needs the owner's decision before any code.
+- **Status:** Accepted (2026-12-23). The owner approved Option A with a manual **Post sale** button.
 - **Amends:** ADR-0068 D-5 (held sales) and D-8 (review list).
 - **Gap:** G-15 in `BUSINESS-GAP-REVIEW-2026-12-22.md` (INT-G10), tracked in #503.
 
@@ -55,7 +55,7 @@ figures are wrong. Not recommended.
 **C. Reopen the closed shift and count again.**
 Not workable: the cash has usually been banked, and closed shifts are append-only.
 
-## Decision (proposed): Option A
+## Decision: Option A, manual Post sale
 
 1. **Scope:** only `HELD` rows held because their shift was already closed. Identify them by the
    row's linked shift (`pos_session_id`) being closed, not by matching the stored reason text. On
@@ -70,10 +70,12 @@ Not workable: the cash has usually been banked, and closed shifts are append-onl
    (`PRICE_DIFFERENCE`, `NEGATIVE_STOCK`, `BELOW_COST`, and `CLOSED_PERIOD`, which goes to the existing
    posting-exception flow). Same idempotency key as the original sync, so a double click or a later
    re-sync returns the same invoice.
-4. **Cash reclass:** one journal per posted sale, for its cash tenders only: DR the account that
-   received the over at close (`POS_CASH_OVER`; `POS_CASH_SHORT` if that is where variances are
-   mapped) / CR Cash, dated the shift's close date, referencing the session and invoice. The cash
-   book nets to zero for this sale.
+4. **Cash reclass:** one journal per posted sale, for its cash tenders only, dated the shift's
+   close date and referencing the session and invoice: CR Cash, and DR the variance accounts in this
+   order. First `POS_CASH_OVER`, up to the over still unexplained on that shift (the shift's positive
+   variance minus the cash of late sales already posted into it). Then `POS_CASH_SHORT` for any
+   remainder, so money that was never in the drawer shows as a shortage. The cash book nets to zero
+   for this sale.
 5. **Review row:** acknowledged automatically, with the note "Posted as INV-…". The invoice already
    carries the offline number, so the link needs **no schema change**. The `HELD` row keeps
    `sales_invoice_id` NULL, as its CHECK requires.
@@ -83,15 +85,13 @@ Not workable: the cash has usually been banked, and closed shifts are append-onl
 7. **Web:** a **Post sale** button on held rows with this reason; the POS sync screen keeps showing
    "held — a manager will post it".
 
-## Owner decisions needed
+## Owner decisions (2026-12-23)
 
-1. **Option A?** (recommended), or B.
-2. **Manual or automatic?** Manual **Post sale** first (recommended: a person sees each one, as
-   ADR-0068 wanted), or book automatically with the reclass and only flag it on the review list.
-3. **Permission:** is `POS.OFFLINE.REVIEW` enough, or should posting also need a sales-posting
-   permission?
-4. **Which variance account to reclass from** when a company maps over and short to the same account
-   (the code will use whichever account the shift's variance journal used).
+1. **Option A:** approved.
+2. **Manual Post sale:** approved. Nothing is booked automatically.
+3. **Permission:** `POS.OFFLINE.REVIEW` alone (the proposed default; the owner did not ask for more).
+4. **Variance account:** cash over first, up to the shift's remaining over, then cash short (rule 4
+   above; the proposed default).
 
 ## Consequences
 
