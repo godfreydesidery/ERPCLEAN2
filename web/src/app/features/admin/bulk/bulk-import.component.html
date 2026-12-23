@@ -53,6 +53,13 @@
               pre-filled — edit either and upload it below (a filled export bulk-updates the rows it contains).
             </p>
 
+            @if (selectedEntity()?.guidance; as guide) {
+              <div class="alert alert-info py-2 px-3 small d-flex align-items-start gap-2" role="note">
+                <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
+                <span>{{ guide }}</span>
+              </div>
+            }
+
             @if (isStockEntity()) {
               <div class="alert alert-info py-2 px-3 small d-flex align-items-start gap-2" role="note">
                 <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
@@ -130,9 +137,71 @@
         <div class="erp-card mb-3">
           <div class="erp-card__head"><h2>3. Upload &amp; validate</h2></div>
           <div class="erp-card__body">
+            @if (entityOptions().length > 0) {
+              <fieldset class="mb-3">
+                <legend class="small fw-semibold mb-2">Settings for this import</legend>
+                @for (opt of entityOptions(); track opt.key) {
+                  @switch (opt.type) {
+                    @case ('BOOLEAN') {
+                      <div class="form-check mb-2">
+                        <input class="form-check-input" type="checkbox" [id]="'bulkOpt-' + opt.key"
+                               [attr.aria-describedby]="opt.help ? 'bulkOptHelp-' + opt.key : null"
+                               [checked]="optionValue(opt.key) === 'true'"
+                               (change)="setOption(opt.key, $any($event.target).checked)"
+                               [disabled]="validating() || committing()" />
+                        <label class="form-check-label" [for]="'bulkOpt-' + opt.key">{{ opt.label }}</label>
+                        @if (opt.help) {
+                          <small class="hint d-block" [id]="'bulkOptHelp-' + opt.key">{{ opt.help }}</small>
+                        }
+                      </div>
+                    }
+                    @case ('CHOICE') {
+                      <div class="erp-field mb-2" style="max-width:420px">
+                        <label [for]="'bulkOpt-' + opt.key">
+                          {{ opt.label }}
+                          @if (opt.required) { <span class="text-danger" aria-hidden="true">*</span> }
+                        </label>
+                        <select class="form-select form-select-sm" [id]="'bulkOpt-' + opt.key"
+                                [attr.aria-describedby]="opt.help ? 'bulkOptHelp-' + opt.key : null"
+                                [attr.aria-required]="opt.required"
+                                [value]="optionValue(opt.key)"
+                                (change)="setOption(opt.key, $any($event.target).value)"
+                                [disabled]="validating() || committing()">
+                          <option value="">— select —</option>
+                          @for (c of opt.choices ?? []; track c) {
+                            <option [value]="c">{{ c }}</option>
+                          }
+                        </select>
+                        @if (opt.help) {
+                          <small class="hint d-block mt-1" [id]="'bulkOptHelp-' + opt.key">{{ opt.help }}</small>
+                        }
+                      </div>
+                    }
+                    @default {
+                      <div class="erp-field mb-2" style="max-width:420px">
+                        <label [for]="'bulkOpt-' + opt.key">
+                          {{ opt.label }}
+                          @if (opt.required) { <span class="text-danger" aria-hidden="true">*</span> }
+                        </label>
+                        <input class="form-control form-control-sm" [id]="'bulkOpt-' + opt.key"
+                               [type]="opt.type === 'DATE' ? 'date' : 'text'"
+                               [attr.aria-describedby]="opt.help ? 'bulkOptHelp-' + opt.key : null"
+                               [attr.aria-required]="opt.required"
+                               [value]="optionValue(opt.key)"
+                               (change)="setOption(opt.key, $any($event.target).value)"
+                               [disabled]="validating() || committing()" />
+                        @if (opt.help) {
+                          <small class="hint d-block mt-1" [id]="'bulkOptHelp-' + opt.key">{{ opt.help }}</small>
+                        }
+                      </div>
+                    }
+                  }
+                }
+              </fieldset>
+            }
             <div class="erp-field" style="max-width:420px">
-              <label for="bulkFile">Filled-in spreadsheet (.xlsx)</label>
-              <input #bulkFileInput id="bulkFile" name="bulkFile" type="file" accept=".xlsx"
+              <label for="bulkFile">Filled-in spreadsheet (.xlsx or .csv)</label>
+              <input #bulkFileInput id="bulkFile" name="bulkFile" type="file" accept=".xlsx,.csv"
                      class="form-control"
                      (change)="onFileSelected($event)"
                      [disabled]="validating() || committing()" />
@@ -196,6 +265,21 @@
                 </span>
               </div>
 
+              @if (rep.notes?.length) {
+                <ul class="small mb-3 ps-3" aria-label="Notes about this file">
+                  @for (note of rep.notes; track $index) {
+                    <li>{{ note }}</li>
+                  }
+                </ul>
+              }
+
+              @if (rep.errors > 0 && rep.mode === 'COMMIT' && rep.atomic) {
+                <p class="text-danger small">
+                  <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                  Nothing was saved — this import is all or nothing. Fix the flagged rows and upload the file again.
+                </p>
+              }
+
               @if (rep.errors > 0 && rep.mode === 'VALIDATE') {
                 <p class="text-danger small">
                   <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
@@ -218,9 +302,9 @@
                       </tr>
                     </thead>
                     <tbody>
-                      @for (row of rep.rows; track row.rowNumber) {
+                      @for (row of rep.rows; track $index) {
                         <tr>
-                          <td class="num mono">{{ row.rowNumber }}</td>
+                          <td class="num mono">{{ row.rowNumber === 0 ? 'File' : row.rowNumber }}</td>
                           <td>
                             <span class="status-tag"
                                   [class.status-tag--ok]="row.action === 'CREATE'"
@@ -257,7 +341,11 @@
                     }
                   </button>
                 } @else {
-                  @if (rep.errors > 0) {
+                  @if (rep.errors > 0 && rep.atomic) {
+                    <span class="status-tag status-tag--danger">
+                      <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Not imported
+                    </span>
+                  } @else if (rep.errors > 0) {
                     <span class="status-tag status-tag--danger">
                       <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>Committed with errors
                     </span>

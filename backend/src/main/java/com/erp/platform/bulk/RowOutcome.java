@@ -28,4 +28,9 @@ public record RowOutcome(int rowNumber, RowAction action, String reference, Stri
     public boolean ok() {
         return action != RowAction.ERROR;
     }
+
+    /** The same outcome with a (user-safe) explanatory message — e.g. what a created row booked. */
+    public RowOutcome withMessage(String newMessage) {
+        return new RowOutcome(rowNumber, action, reference, newMessage);
+    }
 }

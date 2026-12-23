@@ -18,6 +18,9 @@
  *  14. Selecting the `prices` entity loads companies + price lists (lazily, once).
  *  15. commit() with errors>0 shows an error toast (not success) stating the failure count.
  *  16. commit() with errors===0 keeps the green success toast.
+ *  17. G-52 upload options: a required option blocks validation until filled, and option values
+ *      ride along to validate()/commit(); a CSV is accepted; an all-or-nothing commit with errors
+ *      says nothing was imported.
  */
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideHttpClient } from '@angular/common/http';
@@ -189,13 +192,13 @@ describe('BulkImportComponent — downloadTemplate', () => {
 // ── Upload & validate ─────────────────────────────────────────────────────────
 
 describe('BulkImportComponent — upload & validate', () => {
-  it('rejects a non-.xlsx file without calling validate()', async () => {
+  it('rejects a file that is neither .xlsx nor .csv without calling validate()', async () => {
     makeBed();
     const comp = TestBed.createComponent(BulkImportComponent).componentInstance;
     const svc = TestBed.inject(BulkImportService) as any;
     await vi.runAllTimersAsync();
 
-    const badFile = new File(['x'], 'products.csv', { type: 'text/csv' });
+    const badFile = new File(['x'], 'products.txt', { type: 'text/plain' });
     comp.onFileSelected(fileChangeEvent(badFile));
 
     expect(svc.validate).not.toHaveBeenCalled();
@@ -211,7 +214,7 @@ describe('BulkImportComponent — upload & validate', () => {
     comp.onFileSelected(fileChangeEvent(makeXlsxFile()));
     await vi.runAllTimersAsync();
 
-    expect(svc.validate).toHaveBeenCalledWith('PRODUCT', expect.any(File));
+    expect(svc.validate).toHaveBeenCalledWith('PRODUCT', expect.any(File), {});
     expect(comp.report()?.mode).toBe('VALIDATE');
     expect(comp.report()?.errors).toBe(0);
   });
@@ -268,7 +271,7 @@ describe('BulkImportComponent — commit', () => {
     await comp.commit();
     await vi.runAllTimersAsync();
 
-    expect(svc.commit).toHaveBeenCalledWith('PRODUCT', expect.any(File));
+    expect(svc.commit).toHaveBeenCalledWith('PRODUCT', expect.any(File), {});
     expect(comp.committed()).toBe(true);
     expect(comp.report()?.mode).toBe('COMMIT');
     expect(alerts.success).toHaveBeenCalledOnce();
@@ -357,7 +360,7 @@ describe('BulkImportComponent — file belongs to another entity', () => {
 
     expect(comp.selectedKey()).toBe('stock');
     expect(comp.wrongEntityFile()).toBeNull();
-    expect(svc.validate).toHaveBeenCalledWith('stock', expect.any(File));
+    expect(svc.validate).toHaveBeenCalledWith('stock', expect.any(File), {});
   });
 
   it('uploads normally when the file matches the selected entity', async () => {
@@ -370,7 +373,7 @@ describe('BulkImportComponent — file belongs to another entity', () => {
     await vi.runAllTimersAsync();
 
     expect(comp.wrongEntityFile()).toBeNull();
-    expect(svc.validate).toHaveBeenCalledWith('customers', expect.any(File));
+    expect(svc.validate).toHaveBeenCalledWith('customers', expect.any(File), {});
   });
 
   it('does not second-guess a file it did not name (backend checks the real headers)', async () => {
@@ -383,7 +386,7 @@ describe('BulkImportComponent — file belongs to another entity', () => {
     await vi.runAllTimersAsync();
 
     expect(comp.wrongEntityFile()).toBeNull();
-    expect(svc.validate).toHaveBeenCalledWith('customers', expect.any(File));
+    expect(svc.validate).toHaveBeenCalledWith('customers', expect.any(File), {});
   });
 });
 
@@ -462,5 +465,79 @@ describe('BulkImportComponent — prices entity export', () => {
     await vi.runAllTimersAsync();
 
     expect(svc.exportCurrent).toHaveBeenCalledWith('prices', 'RETAIL');
+  });
+});
+
+// ── G-52 go-live imports: upload options, CSV, all-or-nothing ────────────────────
+
+describe('BulkImportComponent — upload options (G-52)', () => {
+  const OTB: EntityDescriptor[] = [
+    {
+      key: 'opening-trial-balance',
+      label: 'Opening trial balance (go-live)',
+      permissionCode: 'GL.MANAGE',
+      atomic: true,
+      guidance: 'Import this last.',
+      options: [
+        { key: 'goLiveDate', label: 'Go-live date', type: 'DATE', required: true, help: null, choices: null },
+        { key: 'acceptDifferences', label: 'Accept differences', type: 'BOOLEAN', required: false, help: null, choices: null },
+      ],
+    },
+  ];
+
+  it('waits for a required option, then sends the option values with the file', async () => {
+    makeBed({ listEntitiesImpl: () => of(OTB) });
+    const comp = TestBed.createComponent(BulkImportComponent).componentInstance;
+    const svc = TestBed.inject(BulkImportService) as any;
+    await vi.runAllTimersAsync();
+
+    comp.onFileSelected(fileChangeEvent(new File(['a'], 'tb.csv', { type: 'text/csv' })));
+    await vi.runAllTimersAsync();
+    expect(svc.validate).not.toHaveBeenCalled();
+    expect(comp.validateError()).toContain('Go-live date');
+
+    comp.setOption('goLiveDate', '2026-12-31');
+    comp.setOption('acceptDifferences', true);
+    await vi.runAllTimersAsync();
+    expect(svc.validate).toHaveBeenLastCalledWith('opening-trial-balance', expect.any(File), {
+      goLiveDate: '2026-12-31',
+      acceptDifferences: 'true',
+    });
+
+    await comp.commit();
+    await vi.runAllTimersAsync();
+    expect(svc.commit).toHaveBeenCalledWith('opening-trial-balance', expect.any(File), {
+      goLiveDate: '2026-12-31',
+      acceptDifferences: 'true',
+    });
+  });
+
+  it('reports an all-or-nothing commit with errors as nothing imported', async () => {
+    makeBed({
+      listEntitiesImpl: () => of(OTB),
+      commitImpl: () => of(makeReport({ mode: 'COMMIT', errors: 1, atomic: true, created: 0, updated: 0 })),
+    });
+    const comp = TestBed.createComponent(BulkImportComponent).componentInstance;
+    const alerts = TestBed.inject(AlertService) as any;
+    await vi.runAllTimersAsync();
+
+    comp.setOption('goLiveDate', '2026-12-31');
+    comp.onFileSelected(fileChangeEvent(makeXlsxFile('tb.xlsx')));
+    await vi.runAllTimersAsync();
+    await comp.commit();
+    await vi.runAllTimersAsync();
+
+    expect(alerts.error).toHaveBeenCalledWith('Nothing was imported', expect.any(String));
+  });
+
+  it('clears the options when another entity is picked', async () => {
+    makeBed({ listEntitiesImpl: () => of([...OTB, ...ENTITIES]) });
+    const comp = TestBed.createComponent(BulkImportComponent).componentInstance;
+    await vi.runAllTimersAsync();
+
+    comp.setOption('goLiveDate', '2026-12-31');
+    comp.onEntityChange('PRODUCT');
+    expect(comp.optionValue('goLiveDate')).toBe('');
+    expect(comp.entityOptions()).toEqual([]);
   });
 });

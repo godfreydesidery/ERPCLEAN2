@@ -211,6 +211,13 @@ export const ADMIN_ROUTES: Routes = [
         'PRICE.MASS_UPDATE',
         'STOCK.IMPORT',
         'PRODUCT.BRANCH.ASSIGN',
+        // G-52 go-live imports — each entity's own endpoint code (opening trial balance, customer and
+        // supplier open items, fixed-asset take-on, employees).
+        'GL.MANAGE',
+        'AR.OPENING.SET',
+        'AP.OPENING.SET',
+        'FA.REGISTER.MANAGE',
+        'HR.EMPLOYEE.MANAGE',
       ),
     ],
     loadComponent: () =>

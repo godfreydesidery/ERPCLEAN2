@@ -119,4 +119,37 @@ public final class ImportParsers {
                     "'" + header + "' must be a whole number (got '" + v + "').");
         }
     }
+
+    private static final java.util.List<java.time.format.DateTimeFormatter> DATE_FORMATS = java.util.List.of(
+            java.time.format.DateTimeFormatter.ISO_LOCAL_DATE,
+            java.time.format.DateTimeFormatter.ofPattern("d/M/uuuu"),
+            java.time.format.DateTimeFormatter.ofPattern("d-M-uuuu"),
+            java.time.format.DateTimeFormatter.ofPattern("d.M.uuuu"),
+            java.time.format.DateTimeFormatter.ofPattern("d-MMM-uuuu", java.util.Locale.ENGLISH),
+            java.time.format.DateTimeFormatter.ofPattern("d MMM uuuu", java.util.Locale.ENGLISH));
+
+    /**
+     * Date (G-52). Accepts ISO {@code 2026-12-31} (what a date cell reads back as) and day-first
+     * {@code 31/12/2026}, {@code 31-12-2026}, {@code 31.12.2026}, {@code 31-Dec-2026}. Null when blank.
+     */
+    public static java.time.LocalDate parseDate(ImportRow row, String header) {
+        return parseDateText(row.get(header), "'" + header + "'");
+    }
+
+    /** {@link #parseDate} for a value that is not a cell (e.g. an upload option). */
+    public static java.time.LocalDate parseDateText(String value, String what) {
+        String v = value == null ? "" : value.trim();
+        if (v.isEmpty()) {
+            return null;
+        }
+        for (java.time.format.DateTimeFormatter f : DATE_FORMATS) {
+            try {
+                return java.time.LocalDate.parse(v, f.withResolverStyle(java.time.format.ResolverStyle.STRICT));
+            } catch (java.time.format.DateTimeParseException ignored) {
+                // try the next format
+            }
+        }
+        throw new IllegalArgumentException(
+                what + " must be a date like 2026-12-31 or 31/12/2026 (got '" + v + "').");
+    }
 }

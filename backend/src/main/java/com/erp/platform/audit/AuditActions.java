@@ -331,6 +331,12 @@ public final class AuditActions {
     // Both close and reopen emit this action; reopen distinguishes via detail("action","reopen").
     public static final String GL_YEAR_CLOSE = "GL.YEAR.CLOSE";
 
+    // ---- Go-live onboarding imports (G-52) ----
+    /** An opening trial balance imported — the one path that books control accounts directly. */
+    public static final String GL_OPENING_TB_IMPORT = "GL.OPENING_TB.IMPORT";
+    /** Fixed assets taken on at go-live with their accumulated depreciation (no GL posting). */
+    public static final String FA_TAKE_ON = "FA.TAKE_ON";
+
     // ---- Sales Orders / Order-to-Cash (ADR-0021) ----
     public static final String QUOTATION_CREATE   = "SALES.QUOTE.CREATE";
     public static final String QUOTATION_SEND     = "SALES.QUOTE.SEND";
