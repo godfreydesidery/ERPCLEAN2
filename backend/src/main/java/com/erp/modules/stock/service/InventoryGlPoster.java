@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -324,6 +325,29 @@ public class InventoryGlPoster {
                         + "because the product has no cost, so stock value and the ledger are "
                         + "understated. Set the product's cost or receive stock with a cost, "
                         + "then re-post to value it."));
+    }
+
+    /**
+     * G-12: lists a lot / serial write of a goods receipt that failed. The receipt's stock and
+     * journal stand. {@code args} carries what {@code InventoryGlRetryHandler} needs to repeat
+     * the one write ("type" = BATCH or SERIAL). Never throws.
+     */
+    public void flagTrackingWriteFailure(Long companyId, Long branchId, LocalDate postingDate,
+                                         String receiptUid, String receiptNumber,
+                                         Map<String, Object> args, Throwable cause) {
+        GlPostingFailure failure = GlPostingFailure.of(GlPostingFailureKind.TRACKING_WRITE,
+                companyId, branchId, null, receiptUid, receiptNumber, postingDate);
+        for (Map.Entry<String, Object> e : args.entrySet()) {
+            failure = failure.arg(e.getKey(), e.getValue());
+        }
+        String what = "SERIAL".equals(args.get("type")) ? "serial number " + args.get("serialNumber")
+                : "lot " + args.get("lotNumber");
+        // Generic on purpose: the underlying error text stays in the server log.
+        log.warn("InventoryGlPoster: {} of receipt {} not recorded - {}", what, receiptUid,
+                cause != null ? cause.getMessage() : "unknown");
+        recordFailure(failure, new IllegalStateException("The goods receipt "
+                + (receiptNumber != null ? receiptNumber + " " : "") + "was posted but its "
+                + what + " could not be recorded. Re-post to try again."));
     }
 
     // -------------------------------------------------------------------------

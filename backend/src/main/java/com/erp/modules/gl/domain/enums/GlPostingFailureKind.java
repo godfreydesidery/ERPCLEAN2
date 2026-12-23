@@ -34,6 +34,11 @@ public enum GlPostingFailureKind {
      * Inventory was not debited. Re-posting values it at the cost the product has by then.
      */
     UNVALUED_INCREASE,
+    /**
+     * GoodsReceiptStockHandler (G-12) - the lot (batch) or serial row of a goods receipt could not
+     * be written. The receipt's stock and ledger stand; re-posting repeats just that write.
+     */
+    TRACKING_WRITE,
     /** InventoryGlPoster#postCogsForProjectInNewTx — project-tagged COGS. */
     PROJECT_COGS,
     /** InventoryGlPoster#postReceiptReversalInNewTx — DR GRNI, CR Inventory. */
