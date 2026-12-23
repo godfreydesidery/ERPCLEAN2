@@ -810,6 +810,7 @@ export class StockListComponent {
   }
 
   fmtMoney(v: number | string | null | undefined): string {
+    if (v === null || v === undefined) return '—';   // hidden: caller lacks the valuation permission
     const n = +(v ?? 0);
     return Number.isFinite(n) ? n.toFixed(2) : '0.00';
   }
