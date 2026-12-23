@@ -1,0 +1,257 @@
+<section class="admin-page">
+  <header class="page-head">
+    <h1>
+      <i class="bi bi-calendar-week me-2" aria-hidden="true"></i>Cash Forecast
+    </h1>
+    <p class="subtitle">
+      An estimate of cash and bank, week by week, from what customers owe, what is owed to
+      suppliers, payroll and standing orders already in the system.
+    </p>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You need permission to view the Cash-Flow Statement to see the cash forecast.
+    </div>
+  } @else {
+
+    @switch (companyState()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2 mb-3" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading companies…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger mb-3" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load companies.
+        </p>
+      }
+      @default {
+        <div class="erp-card mb-3">
+          <div class="erp-card__head">
+            <h2>Filters</h2>
+          </div>
+          <div class="erp-card__body">
+            <div class="row g-3 align-items-end">
+              @if (companies().length > 1) {
+                <div class="col-sm-6 col-lg-3">
+                  <label class="form-label" for="cf-company">Company</label>
+                  <select id="cf-company" name="cf-company" class="form-select"
+                          [ngModel]="selectedCompanyId()"
+                          (ngModelChange)="onCompanyChange($event)">
+                    @for (c of companies(); track c.uid) {
+                      <option [value]="c.id">{{ c.name }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label" for="cf-weeks">Weeks ahead</label>
+                <select id="cf-weeks" name="cf-weeks" class="form-select"
+                        [ngModel]="weeks()" (ngModelChange)="onWeeksChange($event)">
+                  @for (w of weekChoices; track w) {
+                    <option [ngValue]="w">{{ w }} weeks</option>
+                  }
+                </select>
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="cf-branch">
+                  Branch <span class="text-muted small">(optional)</span>
+                </label>
+                <app-uid-picker id="cf-branch" name="cf-branch"
+                                [ngModel]="branch.value()"
+                                (ngModelChange)="onBranchChange($event)"
+                                [options]="branch.options()"
+                                placeholder="All branches" />
+              </div>
+              <div class="col-auto">
+                <button type="button" class="btn btn-primary"
+                        (click)="run()"
+                        [disabled]="state() === 'loading' || !selectedCompanyId()">
+                  @if (state() === 'loading') {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Running…
+                  } @else {
+                    <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run
+                  }
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    }
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Building the forecast…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+          {{ loadError() ?? 'Could not build the cash forecast. Please try again.' }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty" role="alert">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          {{ loadError() ?? "You don't have permission to see this forecast." }}
+        </div>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty">
+            <i class="bi bi-calendar-week" aria-hidden="true"></i>
+            Choose how many weeks ahead, then click Run.
+          </div>
+        }
+
+        @if (report(); as r) {
+          <div class="erp-page-head mb-3">
+            <div class="erp-page-head__titles">
+              <h2 class="h4 mb-1">{{ r.header.companyName }}</h2>
+              <p class="subtitle">
+                {{ r.weeks }} weeks from {{ r.startDate }} · {{ r.header.branchLabel }} · {{ r.header.currency }}
+              </p>
+            </div>
+            @if (canExport()) {
+              <div class="erp-page-head__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Excel
+                </button>
+              </div>
+            }
+          </div>
+
+          <div class="alert alert-warning" role="note">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            <strong>This is an estimate.</strong> It uses only what is in the system today. Overdue
+            invoices and bills are counted in week 1. See the inputs and what is not included below.
+          </div>
+
+          @if (goesNegative()) {
+            <div class="alert alert-danger" role="alert">
+              <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+              Cash is forecast to fall below zero — lowest {{ r.header.currency }}
+              {{ money(r.lowestClosing) }} at the end of the week to {{ r.lowestWeekEnd }}.
+            </div>
+          }
+
+          <div class="cf-tiles mb-3">
+            <div class="cf-tile">
+              <div class="cf-tile__label">Cash and bank today</div>
+              <div class="cf-tile__value" [class.cf-neg]="isNegative(r.openingCash)">{{ money(r.openingCash) }}</div>
+            </div>
+            <div class="cf-tile">
+              <div class="cf-tile__label">Expected in</div>
+              <div class="cf-tile__value">{{ money(r.totalReceipts) }}</div>
+            </div>
+            <div class="cf-tile">
+              <div class="cf-tile__label">Expected out</div>
+              <div class="cf-tile__value">{{ money(r.totalPayments) }}</div>
+            </div>
+            <div class="cf-tile">
+              <div class="cf-tile__label">Cash at the end</div>
+              <div class="cf-tile__value" [class.cf-neg]="isNegative(r.closingCash)">{{ money(r.closingCash) }}</div>
+            </div>
+            <div class="cf-tile">
+              <div class="cf-tile__label">Lowest week end</div>
+              <div class="cf-tile__value" [class.cf-neg]="isNegative(r.lowestClosing)">{{ money(r.lowestClosing) }}</div>
+            </div>
+          </div>
+
+          <div class="erp-card mb-3">
+            <div class="erp-card__head"><h3 class="h6 mb-0">Cash at the end of each week</h3></div>
+            <div class="erp-card__body">
+              <app-trend-chart [labels]="chartLabels()" [series]="chartSeries()" [unit]="r.header.currency"
+                               label="Forecast cash at the end of each week" />
+            </div>
+          </div>
+
+          <div class="erp-table-wrap mb-3">
+            <table class="erp-table cf-grid">
+              <caption class="visually-hidden">Cash forecast by week</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Week</th>
+                  <th scope="col" class="num">Opening</th>
+                  <th scope="col" class="num">Customer receipts</th>
+                  <th scope="col" class="num">Standing orders</th>
+                  <th scope="col" class="num">Supplier payments</th>
+                  <th scope="col" class="num">Payroll</th>
+                  <th scope="col" class="num">Net</th>
+                  <th scope="col" class="num">Closing</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (w of r.weekRows; track w.weekNo) {
+                  <tr>
+                    <th scope="row" class="small fw-normal">{{ w.weekNo }} · {{ w.fromDate }} – {{ w.toDate }}</th>
+                    <td class="num mono small">{{ money(w.openingBalance) }}</td>
+                    <td class="num mono small">{{ money(w.customerReceipts) }}</td>
+                    <td class="num mono small">{{ money(w.standingOrderReceipts) }}</td>
+                    <td class="num mono small">{{ money(w.supplierPayments) }}</td>
+                    <td class="num mono small">{{ money(w.payrollPayments) }}</td>
+                    <td class="num mono small" [class.cf-neg]="isNegative(w.netFlow)">{{ money(w.netFlow) }}</td>
+                    <td class="num mono small fw-semibold" [class.cf-neg]="isNegative(w.closingBalance)">{{ money(w.closingBalance) }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <div class="erp-card mb-3">
+            <div class="erp-card__head"><h3 class="h6 mb-0">What the forecast is built from</h3></div>
+            <div class="erp-card__body">
+              <div class="erp-table-wrap">
+                <table class="erp-table">
+                  <caption class="visually-hidden">Forecast inputs</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Input</th>
+                      <th scope="col" class="num">Amount</th>
+                      <th scope="col" class="num">Items</th>
+                      <th scope="col">How it was worked out</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (i of includedInputs(); track i.key) {
+                      <tr>
+                        <th scope="row" class="small fw-semibold">{{ i.label }}</th>
+                        <td class="num mono small">{{ money(i.amount) }}</td>
+                        <td class="num small">{{ i.itemCount }}</td>
+                        <td class="small">{{ i.basis }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (contextInputs().length > 0) {
+                <h4 class="h6 mt-3">Shown for context, not in the weeks</h4>
+                <ul class="small mb-0">
+                  @for (i of contextInputs(); track i.key) {
+                    <li>{{ i.label }}: {{ money(i.amount) }} ({{ i.itemCount }}) — {{ i.basis }}</li>
+                  }
+                </ul>
+              }
+            </div>
+          </div>
+
+          <h3 class="h6">Not included</h3>
+          <ul class="small text-muted mb-0">
+            @for (n of r.notIncluded; track n) {
+              <li>{{ n }}</li>
+            }
+          </ul>
+        }
+      }
+    }
+  }
+</section>

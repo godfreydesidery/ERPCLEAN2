@@ -1,6 +1,7 @@
 package com.erp.modules.reporting.export;
 
 import com.erp.modules.reporting.domain.enums.ExportFormat;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
@@ -40,6 +41,23 @@ public class TabularExporter {
                     xlsxRenderer.render(model), MIME_XLSX, slug + ".xlsx");
             case CSV  -> new ExportResult(
                     csvRenderer.render(model), MIME_CSV,  slug + ".csv");
+        };
+    }
+
+    /**
+     * Several reports in ONE file under one title — the management-accounts pack (G-60): one page
+     * run per report in the PDF, one sheet per report in the workbook, one block per report in the
+     * CSV.
+     */
+    public ExportResult exportAll(String title, List<TabularRenderModel> models, ExportFormat format) {
+        String slug = slugify(title);
+        return switch (format) {
+            case PDF  -> new ExportResult(
+                    pdfRenderer.renderAll(models), MIME_PDF,  slug + ".pdf");
+            case XLSX -> new ExportResult(
+                    xlsxRenderer.renderAll(models), MIME_XLSX, slug + ".xlsx");
+            case CSV  -> new ExportResult(
+                    csvRenderer.renderAll(models), MIME_CSV,  slug + ".csv");
         };
     }
 
