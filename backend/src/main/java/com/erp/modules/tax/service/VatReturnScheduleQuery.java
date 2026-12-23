@@ -43,15 +43,17 @@ public class VatReturnScheduleQuery {
     private final ScopeGuard          scopeGuard;
     private final CurrencyMinorUnits  minorUnits;
     private final CompanyCalendar     calendar;
+    private final VatPriorPeriodQuery priorPeriod;
 
     public VatReturnScheduleQuery(VatReturnRepository returns, JdbcTemplate jdbc,
                                   ScopeGuard scopeGuard, CurrencyMinorUnits minorUnits,
-                                  CompanyCalendar calendar) {
-        this.returns    = returns;
-        this.jdbc       = jdbc;
-        this.scopeGuard = scopeGuard;
-        this.minorUnits = minorUnits;
-        this.calendar   = calendar;
+                                  CompanyCalendar calendar, VatPriorPeriodQuery priorPeriod) {
+        this.returns     = returns;
+        this.jdbc        = jdbc;
+        this.scopeGuard  = scopeGuard;
+        this.minorUnits  = minorUnits;
+        this.calendar    = calendar;
+        this.priorPeriod = priorPeriod;
     }
 
     /** The sales (output VAT) schedule of the return. */
@@ -82,6 +84,7 @@ public class VatReturnScheduleQuery {
                          AND fr.company_id = si.company_id AND fr.status = 'ISSUED'
                     WHERE si.company_id = ? AND si.status IN ('FINALISED', 'VOID')
                       AND si.finalised_at >= ? AND si.finalised_at < ?
+                      AND si.created_at <= ?
                     UNION ALL
                     SELECT (si.voided_at AT TIME ZONE ?)::date, 'VOID',
                            si.invoice_number, NULL,
@@ -130,12 +133,12 @@ public class VatReturnScheduleQuery {
                 ORDER BY doc_date, doc_number
                 """.formatted(scale),
                 VatReturnScheduleQuery::row,
-                zone, companyId, from, to,
+                zone, companyId, from, to, cutoff(r),
                 zone, companyId, from, to,
                 zone, companyId, from, to, cutoff(r),
                 companyId, Date.valueOf(r.getPeriodStart()), Date.valueOf(r.getPeriodEnd()),
                 cutoff(r));
-        return schedule(r, rows);
+        return schedule(r, withPriorPeriod(r, rows, "OUTPUT"));
     }
 
     /** The purchases (input VAT) schedule of the return. */
@@ -161,7 +164,8 @@ public class VatReturnScheduleQuery {
                     WHERE b.company_id = ?
                       AND b.status IN ('MATCHED','APPROVED','PARTIALLY_PAID','PAID')
                       AND b.bill_date BETWEEN ? AND ?
-                      AND b.created_at <= ?
+                      -- on the books (DR VAT Input) from the match, not from keying the draft
+                      AND COALESCE(b.matched_at, b.created_at) <= ?
                     UNION ALL
                     SELECT dn.note_date, 'DEBIT_NOTE', dn.debit_note_number, NULL,
                            s.display_name, s.tin, s.vrn,
@@ -194,7 +198,7 @@ public class VatReturnScheduleQuery {
                 companyId, from, to, cutoff(r),
                 companyId, from, to, cutoff(r),
                 companyId, from, to, cutoff(r));
-        return schedule(r, rows);
+        return schedule(r, withPriorPeriod(r, rows, "INPUT"));
     }
 
     // -------------------------------------------------------------------------
@@ -207,9 +211,31 @@ public class VatReturnScheduleQuery {
     }
 
     /**
-     * A FILED return's schedule lists only notes and bills that existed when it was filed: one
-     * back-dated into the period afterwards was never on the return (a later return carries it as an
-     * adjustment), so the schedule keeps reproducing the filed figures. A DRAFT takes them all.
+     * G-20: the documents from earlier, already-filed months that this return carries, appended after
+     * the period's own documents as {@code PRIOR_<type>} rows at their ORIGINAL dates — so the
+     * schedule's VAT still sums to the return's output / input VAT.
+     */
+    private List<VatScheduleDto.Row> withPriorPeriod(VatReturn r, List<VatScheduleDto.Row> rows,
+                                                     String side) {
+        List<VatScheduleDto.Row> prior = priorPeriod.carried(r).lines().stream()
+                .filter(l -> side.equals(l.side()))
+                .map(l -> new VatScheduleDto.Row(l.originalDate(), "PRIOR_" + l.documentType(),
+                        l.documentNumber(), l.ourReference(), l.partyName(), l.tin(), l.vrn(),
+                        l.net(), l.vat(), null))
+                .toList();
+        if (prior.isEmpty()) {
+            return rows;
+        }
+        List<VatScheduleDto.Row> all = new java.util.ArrayList<>(rows);
+        all.addAll(prior);
+        return all;
+    }
+
+    /**
+     * A FILED return's schedule lists only documents that existed when it was filed: one
+     * back-dated into the period afterwards was never on the return (the next return filed after it
+     * was entered carries it as a prior-period line — {@link VatPriorPeriodQuery}), so the schedule
+     * keeps reproducing the filed figures. A DRAFT takes them all.
      */
     private static Timestamp cutoff(VatReturn r) {
         // filed_at is the APP clock; created_at / posted_at defaults are the DATABASE clock. A
