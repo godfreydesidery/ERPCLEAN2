@@ -1,6 +1,7 @@
 import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
 import '../models/catalog.dart';
+import '../models/pos_scan.dart';
 import '../services/catalog_service.dart';
 import 'offline_catalog.dart';
 
@@ -100,6 +101,21 @@ class OfflineAwareCatalogService extends CatalogService {
     // and only into a cache of this branch's menu.
     if (!bc.isEmbedded && _cacheFits) _cache.learnBarcode(barcode, bc.productUid, bc.uomId);
     return bc;
+  }
+
+  /// Offline there is no one-trip read: null sends the register down the
+  /// separate calls above, which answer from the cache. Online, a barcode the
+  /// server resolved is remembered for offline use, as [lookupBarcode] does.
+  @override
+  Future<PosScanResult?> scan(String companyId, String code,
+      {String? customerUid, String? currency}) async {
+    if (_offline()) return null;
+    final r = await super.scan(companyId, code, customerUid: customerUid, currency: currency);
+    final bc = r?.barcode;
+    if (r != null && r.found && bc != null && !bc.isEmbedded && _cacheFits) {
+      _cache.learnBarcode(code, r.product!.uid, bc.uomId);
+    }
+    return r;
   }
 
   @override

@@ -2,11 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../models/catalog.dart';
 import '../models/enums.dart';
 import '../models/parties.dart';
 import '../models/pos.dart';
+import '../models/pos_scan.dart';
 import '../services/catalog_service.dart';
 import 'blob_store.dart';
 
@@ -90,7 +92,8 @@ class CatalogSnapshot {
   /// When the prices were last read from the server — "prices as of 07:40".
   final DateTime? pricesAsOf;
 
-  /// When barcodes and packs were last swept (one request per product, daily).
+  /// When barcodes and packs were last read: every refresh from a server with
+  /// the paged catalogue (ERP G-54), else the daily per-product sweep.
   final DateTime? sweptAt;
 
   bool get isEmpty => products.isEmpty;
@@ -328,11 +331,14 @@ class OfflineCatalog {
 /// prices at the branch the API client names (`X-Branch-Uid`). The snapshot
 /// records that branch; [OfflineCatalog.servesBranch] refuses it elsewhere.
 ///
-/// Products are paged through the normal list (200 a page). Prices come from
-/// the server's own resolver in batches of 200, for the walk-in customer — the
-/// only customer an offline sale may have. Barcodes and packs have no
-/// company-wide list, so they are swept one product at a time, at most once a
-/// day; barcodes scanned online in between are learnt as they go.
+/// Products come 200 a page from `GET /pos/catalogue` (ERP G-54, POS-G30),
+/// each with its barcodes and packs, so every refresh also refreshes those —
+/// one request per page instead of two per product. Against an older server
+/// (404) products are paged through the normal list and barcodes and packs are
+/// swept one product at a time, at most once a day, as before. Prices come
+/// from the server's own resolver in batches of 200, for the walk-in customer —
+/// the only customer an offline sale may have. Barcodes scanned online in
+/// between are learnt as they go.
 class OfflineCatalogRefresher {
   OfflineCatalogRefresher(this._svc, {DateTime Function()? clock})
       : _now = clock ?? DateTime.now;
@@ -361,12 +367,19 @@ class OfflineCatalogRefresher {
     bool forceSweep = false,
   }) async {
     final products = <String, Product>{};
-    for (var page = 0; page < _maxPages; page++) {
-      final rows = await _svc.listProductsPage(companyId, page: page, size: _page);
-      for (final p in rows) {
-        if (p.isActive && p.sellable) products[p.uid] = p;
+    // The paged catalogue (G-54) brings barcodes and packs with each page;
+    // null = an older server, which is paged and swept the old way below.
+    final paged = await _pagedCatalogue(companyId);
+    if (paged != null) {
+      products.addAll(paged.products);
+    } else {
+      for (var page = 0; page < _maxPages; page++) {
+        final rows = await _svc.listProductsPage(companyId, page: page, size: _page);
+        for (final p in rows) {
+          if (p.isActive && p.sellable) products[p.uid] = p;
+        }
+        if (rows.length < _page) break;
       }
-      if (rows.length < _page) break;
     }
 
     // The menu and prices are per BRANCH (ERP ADR-0073): a cache built for
@@ -384,7 +397,11 @@ class OfflineCatalogRefresher {
     var packs = sameScope ? {...previous.packs} : <String, List<CachedPack>>{};
     var sweptAt = sameScope ? previous.sweptAt : null;
     final now = _now().toUtc();
-    if (forceSweep || sweptAt == null || now.difference(sweptAt) >= sweepEvery) {
+    if (paged != null) {
+      barcodes = {...barcodes, ...paged.barcodes};
+      packs = paged.packs;
+      sweptAt = now;
+    } else if (forceSweep || sweptAt == null || now.difference(sweptAt) >= sweepEvery) {
       final swept = await _sweep(products.keys.toList());
       barcodes = {...barcodes, ...swept.barcodes};
       packs = swept.packs;
@@ -457,6 +474,52 @@ class OfflineCatalogRefresher {
     }.toList()
       ..sort();
     return out;
+  }
+
+  /// Pages `GET /pos/catalogue` (ERP G-54): sellable, active products with
+  /// their barcodes and packs — the same filters and cache shapes as the list
+  /// and the sweep. Null when the server has no such read (an older ERP): the
+  /// caller then pages and sweeps as before. Any other failure is thrown, as a
+  /// failed product page always was (the caller keeps the previous cache).
+  Future<
+      ({
+        Map<String, Product> products,
+        Map<String, CachedBarcode> barcodes,
+        Map<String, List<CachedPack>> packs,
+      })?> _pagedCatalogue(String companyId) async {
+    final products = <String, Product>{};
+    final barcodes = <String, CachedBarcode>{};
+    final packs = <String, List<CachedPack>>{};
+    for (var page = 0; page < _maxPages; page++) {
+      List<PosCatalogueItem>? rows;
+      try {
+        rows = await _svc.posCataloguePage(companyId, page: page, size: _page);
+      } on ApiException {
+        rethrow; // unreachable, 5xx: the refresh fails as a failed page always did
+      } catch (_) {
+        if (page == 0) return null; // an answer it cannot read: the old way
+        rethrow;
+      }
+      if (rows == null) {
+        if (page == 0) return null;
+        throw StateError('The catalogue read stopped answering part-way.');
+      }
+      for (final item in rows) {
+        final p = item.product;
+        if (!p.isActive || !p.sellable) continue;
+        products[p.uid] = p;
+        for (final b in item.barcodes) {
+          if (b.barcode.trim().isNotEmpty) barcodes[b.barcode.trim()] = CachedBarcode(p.uid, b.uomId);
+        }
+        final list = [
+          for (final pk in item.packs)
+            if (pk.unitUid != null && pk.factorToBase > 0) CachedPack(pk.unitUid!, pk.factorToBase),
+        ];
+        if (list.isNotEmpty) packs[p.uid] = list;
+      }
+      if (rows.length < _page) break;
+    }
+    return (products: products, barcodes: barcodes, packs: packs);
   }
 
   Future<({Map<String, CachedBarcode> barcodes, Map<String, List<CachedPack>> packs})> _sweep(
