@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
+import '../l10n/l10n.dart';
 
 /// A row of category buttons (Tulia 2026-11-02): "All" plus each product
 /// category, scrolling sideways when they do not fit. Nothing at all when there
@@ -47,7 +48,7 @@ class CategoryBar extends StatelessWidget {
       child: ListView(
         scrollDirection: Axis.horizontal,
         children: [
-          chip('All', null),
+          chip(context.l10n.uiCategoryAll, null),
           for (final c in categories) chip(c, c),
         ],
       ),

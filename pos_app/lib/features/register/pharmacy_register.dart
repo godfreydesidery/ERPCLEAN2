@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/barcode.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/catalog.dart';
 import '../../state/app_controller.dart';
 import '../../state/basket_pricer.dart';
@@ -107,7 +108,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));
     if (chosen == null) {
-      showToast(context, '${p.name}: no usable unit.');
+      showToast(context, context.l10n.pharmNoUsableUnit(p.name));
       return;
     }
     final cart = ref.read(cartProvider.notifier);
@@ -141,7 +142,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     final units = await _cache.sellableUnits(line.product, app.unitsByUid);
     if (!mounted) return;
     if (units.length < 2) {
-      showToast(context, '${line.product.name} is only sold in ${line.unit.name}.');
+      showToast(context, context.l10n.regOnlySoldIn(line.product.name, line.unit.name));
       return;
     }
     final picked = await showUnitPicker(context,
@@ -193,7 +194,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       // the line would charge the catalogue price. Refuse it (weight is fine).
       if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
         showToast(context,
-            "Price-embedded labels aren't supported yet — enter ${p.name} manually.");
+            context.l10n.regPriceEmbedded(p.name));
         _reset();
         return (handled: true, refusal: null);
       }
@@ -277,7 +278,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       _add(pick);
       _reset();
     } else {
-      showToast(context, scanRefusal ?? 'No match for "$v".');
+      showToast(context, scanRefusal ?? context.l10n.regNoMatch(v));
     }
   }
 
@@ -296,8 +297,8 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     if (oh == null || oh >= line.baseQuantity) return const SizedBox.shrink();
     final base = line.unitFactor == 1 ? '' : ' ${line.product.baseUnitCode ?? ''}';
     final label = oh <= 0
-        ? 'out of stock'
-        : 'only ${formatAmount(oh, decimals: oh % 1 == 0 ? 0 : 2)}$base left';
+        ? context.l10n.regOutOfStockTag
+        : context.l10n.regOnlyLeft('${formatAmount(oh, decimals: oh % 1 == 0 ? 0 : 2)}$base');
     return Padding(
       padding: const EdgeInsets.only(left: 6),
       child: Container(
@@ -323,7 +324,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   Future<void> _pay() async {
     if (_paying) return;
     if (ref.read(cartProvider).isEmpty) {
-      showToast(context, 'Add an item first.');
+      showToast(context, context.l10n.regAddItemFirst);
       return;
     }
     _syncNotes();
@@ -420,8 +421,8 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                       focusedBorder: InputBorder.none,
                       filled: false,
                       hintText: RegisterKeys.showHints
-                          ? 'Scan or search a drug…  (F2)'
-                          : 'Scan or search a drug…',
+                          ? context.l10n.pharmSearchHintKeys
+                          : context.l10n.pharmSearchHint,
                       contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onSubmitted: _onSearch,
@@ -457,13 +458,13 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('Patient',
-                              style: TextStyle(fontSize: 11, color: AppColors.ink3)),
+                          Text(context.l10n.pharmPatient,
+                              style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
                           Text(
                               cart.customer == null
-                                  ? 'Select customer'
+                                  ? context.l10n.regSelectCustomer
                                   : cart.customer!.isWalkIn
-                                      ? 'Walk-in'
+                                      ? context.l10n.regWalkIn
                                       : cart.customer!.displayName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -477,12 +478,12 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
             );
     final rx = [
       Expanded(
-        child: OrbixField(controller: _prescriber, hint: 'Prescriber', label: null),
+        child: OrbixField(controller: _prescriber, hint: context.l10n.pharmPrescriber, label: null),
       ),
       const SizedBox(width: 10),
       SizedBox(
         width: narrow ? 110 : 130,
-        child: OrbixField(controller: _rxNo, hint: 'Rx #'),
+        child: OrbixField(controller: _rxNo, hint: context.l10n.pharmRxNo),
       ),
     ];
     return Container(
@@ -502,7 +503,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     final cart = ref.watch(cartProvider);
     final ctrl = ref.read(cartProvider.notifier);
     if (cart.lines.isEmpty) {
-      return _empty('Scan or search to dispense');
+      return _empty(context.l10n.pharmEmpty);
     }
     return Container(
       decoration: BoxDecoration(
@@ -631,13 +632,13 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _totalRow('Items', cart.itemCount.toStringAsFixed(0)),
-                _totalRow('Lines', '${cart.lineCount}'),
+                _totalRow(context.l10n.pharmItems, cart.itemCount.toStringAsFixed(0)),
+                _totalRow(context.l10n.pharmLines, '${cart.lineCount}'),
                 const Divider(),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Total (${cart.currency})',
+                    Text(context.l10n.regTotalCurrency(cart.currency),
                         style: const TextStyle(
                             fontWeight: FontWeight.w800, fontSize: 18)),
                     const SizedBox(width: 8),
@@ -648,13 +649,13 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                const Text('preview — ERP is authoritative',
-                    style: TextStyle(fontSize: 11, color: AppColors.ink3)),
+                Text(context.l10n.regPreviewNote,
+                    style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
                 const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
                   child: PayButton(
-                    label: RegisterKeys.showHints ? 'PAY  ·  F12' : 'PAY',
+                    label: RegisterKeys.showHints ? context.l10n.regPayKey : context.l10n.regPay,
                     amount: formatAmount(cart.previewSubtotal),
                     onPressed: cart.isEmpty ? null : _pay,
                   ),

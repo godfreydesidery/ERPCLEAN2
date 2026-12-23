@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/pos.dart';
 import '../../offline/offline_controller.dart';
@@ -65,7 +66,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
   Future<void> _open() async {
     final app = ref.read(appControllerProvider);
     if (_tillUid == null) {
-      showToast(context, 'Pick a till first.');
+      showToast(context, context.l10n.shiftPickTillFirst);
       return;
     }
     final float = double.tryParse(_float.text.trim()) ?? 0;
@@ -118,22 +119,22 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
                               .clearNotice()),
                     ],
                     const SizedBox(height: 24),
-                    const SectionLabel('Business mode'),
+                    SectionLabel(context.l10n.shiftBusinessMode),
                     _modeCards(app, phone: phone),
                     const SizedBox(height: 12),
                     Row(
                       children: [
-                        const Expanded(child: SectionLabel('Choose a till')),
+                        Expanded(child: SectionLabel(context.l10n.shiftChooseTill)),
                         TextButton.icon(
                           onPressed: _reload,
                           icon: const Icon(Icons.refresh, size: 16),
-                          label: const Text('Refresh'),
+                          label: Text(context.l10n.commonRefresh),
                         ),
                         if (app.can('POS.TILL.MANAGE'))
                           TextButton.icon(
                             onPressed: _createTill,
                             icon: const Icon(Icons.add, size: 16),
-                            label: const Text('New till'),
+                            label: Text(context.l10n.shiftNewTill),
                           ),
                       ],
                     ),
@@ -161,8 +162,8 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
             children: [
               const Brand(),
               const SizedBox(height: 14),
-              const Text('Open shift',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+              Text(context.l10n.shiftOpenShiftTitle,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
               Text(
                 '${app.context?.company.name ?? ''} · ${app.context?.branch.name ?? ''}',
@@ -181,12 +182,12 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
                     OutlinedButton.icon(
                       onPressed: () => showDashboard(context),
                       icon: const Icon(Icons.insights_outlined, size: 18),
-                      label: const Text('Sales dashboard'),
+                      label: Text(context.l10n.shiftSalesDashboard),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => showTodaysSales(context, ref),
                       icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                      label: const Text("Today's sales"),
+                      label: Text(context.l10n.shiftTodaysSales),
                     ),
                   ],
                 ),
@@ -222,7 +223,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
             ],
             const SizedBox(width: 8),
             IconButton(
-              tooltip: 'Sign out',
+              tooltip: context.l10n.shiftSignOut,
               onPressed: () =>
                   ref.read(appControllerProvider.notifier).logout(),
               icon: const Icon(Icons.logout, color: AppColors.ink2),
@@ -261,9 +262,9 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(m.label,
+                            Text(m.labelIn(context.l10n),
                                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                            Text(m.blurb,
+                            Text(m.blurbIn(context.l10n),
                                 style: const TextStyle(color: AppColors.ink2, fontSize: 12)),
                           ],
                         ),
@@ -299,11 +300,11 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
                   children: [
                     Text(m.glyph, style: const TextStyle(fontSize: 26)),
                     const SizedBox(height: 6),
-                    Text(m.label,
+                    Text(m.labelIn(context.l10n),
                         style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Text(m.blurb,
+                    Text(m.blurbIn(context.l10n),
                         style: const TextStyle(
                             color: AppColors.ink2, fontSize: 12)),
                   ],
@@ -331,10 +332,10 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
           final e = snap.error;
           final unreachable = offline || (e is ApiException && e.isUnreachable);
           final msg = offline
-              ? 'The till is offline, so the till list cannot be read.'
+              ? context.l10n.shiftTillsOffline
               : e is ApiException
                   ? e.message
-                  : 'Could not load tills.';
+                  : context.l10n.shiftCouldNotLoadTills;
           return Column(
             children: [
               _emptyBox(Icons.error_outline, msg, retry: !offline),
@@ -350,7 +351,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
         final tills = (snap.data ?? []).where((t) => t.isActive).toList();
         if (tills.isEmpty) {
           return _emptyBox(Icons.point_of_sale_outlined,
-              'No active tills on this branch yet.');
+              context.l10n.shiftNoActiveTills);
         }
         return GridView.builder(
           shrinkWrap: true,
@@ -418,7 +419,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
                       Text(
                           !occupied
                               ? t.code
-                              : (mine ? '${t.code} · Your shift' : t.occupantHolder),
+                              : (mine ? context.l10n.shiftTileYourShift(t.code) : t.occupantHolder),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -453,7 +454,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
           if (retry) ...[
             const SizedBox(height: 12),
             OrbixButton(
-                label: 'Retry', kind: BtnKind.ghost, onPressed: _reload),
+                label: context.l10n.commonRetry, kind: BtnKind.ghost, onPressed: _reload),
           ],
         ],
       ),
@@ -468,16 +469,14 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
     final till = ctrl.currentTill;
     Widget note(String text) => NoticeStrip(text);
     if (till == null) {
-      return note('No till has been used on this device yet, so an offline shift cannot be '
-          'opened. Wait for the connection.');
+      return note(context.l10n.shiftOfflineNoTillYet);
     }
     if (!till.offlineAllowed) {
-      return note('${till.name} is not allowed to sell offline. Wait for the connection.');
+      return note(context.l10n.shiftOfflineTillNotAllowed(till.name));
     }
     final mine = till.isHeldBy(app.cashierId) && till.openSessionUid != null;
     if (till.hasOpenSession && !mine) {
-      return note('${till.name} has a shift open on the server (${till.occupantHolder}), so '
-          'an offline shift cannot be opened on it.');
+      return note(context.l10n.shiftOfflineServerShiftOpen(till.name, till.occupantHolder));
     }
     return Container(
       width: double.infinity,
@@ -490,23 +489,22 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(mine ? 'Resume your shift on ${till.name} offline' : 'Sell offline on ${till.name}',
+          Text(mine ? context.l10n.shiftResumeOfflineOn(till.name) : context.l10n.shiftSellOfflineOn(till.name),
               style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.danger)),
           const SizedBox(height: 4),
           Text(
             mine
-                ? 'Your shift is still open on the server. Sales are kept on this till and '
-                    'added to that shift when the connection is back.'
-                : 'Opens a provisional shift with the float below. Sales are kept on this '
-                    'till; the server creates the shift and posts them when the connection '
-                    'is back.',
+                ? context.l10n.shiftResumeOfflineBody
+                : context.l10n.shiftSellOfflineBody,
             style: const TextStyle(color: AppColors.ink2, fontSize: 12.5),
           ),
           const SizedBox(height: 10),
           OrbixButton(
             label: mine
-                ? 'Resume offline'
-                : (off.offline ? 'Open offline shift' : 'Switch to offline and open shift'),
+                ? context.l10n.shiftResumeOffline
+                : (off.offline
+                    ? context.l10n.shiftOpenOfflineShift
+                    : context.l10n.shiftSwitchOfflineAndOpen),
             icon: Icons.cloud_off,
             busy: app.busy,
             onPressed: app.busy ? null : () => _openOffline(till, mine: mine),
@@ -538,7 +536,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
   /// [phone]: the float above a full-width Open session button.
   Widget _floatRow(AppData app, {bool phone = false}) {
     final field = OrbixField(
-      label: 'Opening float (${app.currency})',
+      label: context.l10n.shiftOpeningFloat(app.currency),
       controller: _float,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
@@ -548,7 +546,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
       prefixIcon: Icons.savings_outlined,
     );
     final open = OrbixButton(
-      label: 'Open session',
+      label: context.l10n.shiftOpenSession,
       icon: Icons.lock_open,
       large: true,
       block: phone,
@@ -597,15 +595,14 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
         context: context,
         builder: (_) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: const Text('Your shift'),
+          title: Text(context.l10n.shiftYourShift),
           content: Text(
-            'You have a shift open on ${t.name}$since, but we could not load it '
-            'just now. Refresh and try again.',
+            context.l10n.shiftOwnShiftNotLoaded(t.name, since),
             style: const TextStyle(color: AppColors.ink2),
           ),
           actions: [
             OrbixButton(
-                label: 'Got it', onPressed: () => Navigator.pop(context)),
+                label: context.l10n.shiftGotIt, onPressed: () => Navigator.pop(context)),
           ],
         ),
       );
@@ -627,16 +624,14 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
         context: context,
         builder: (_) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: const Text('Till in use'),
+          title: Text(context.l10n.shiftTillInUse),
           content: Text(
-            '${t.occupantHolder} has a shift open on ${t.name}$since. A shift '
-            'only ends once the drawer is counted — that cashier can close it '
-            'from their own sign-in, or an administrator can close it in the ERP.',
+            context.l10n.shiftHeldByColleague(t.occupantHolder, t.name, since),
             style: const TextStyle(color: AppColors.ink2),
           ),
           actions: [
             OrbixButton(
-                label: 'Got it', onPressed: () => Navigator.pop(context)),
+                label: context.l10n.shiftGotIt, onPressed: () => Navigator.pop(context)),
           ],
         ),
       );
@@ -650,21 +645,20 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: const Text('Your shift is still open'),
+        title: Text(context.l10n.shiftStillOpenTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'You already have a shift open on ${t.name}$since. Carry on where '
-              'you left off, or count the drawer and close it.',
+              context.l10n.shiftStillOpenBody(t.name, since),
               style: const TextStyle(color: AppColors.ink2),
             ),
             if (!canClose) ...[
               const SizedBox(height: 10),
-              const Text(
-                "If you're not carrying on, ask a supervisor to close it for you.",
-                style: TextStyle(fontSize: 12, color: AppColors.ink3),
+              Text(
+                context.l10n.shiftAskSupervisorToClose,
+                style: const TextStyle(fontSize: 12, color: AppColors.ink3),
               ),
             ],
           ],
@@ -672,14 +666,14 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+              child: Text(context.l10n.commonCancel)),
           if (canClose)
             OrbixButton(
-                label: 'Close shift',
+                label: context.l10n.shiftCloseShift,
                 kind: BtnKind.ghost,
                 onPressed: () => Navigator.pop(context, 'close')),
           OrbixButton(
-              label: 'Resume shift',
+              label: context.l10n.shiftResumeShift,
               icon: Icons.play_arrow,
               onPressed: () => Navigator.pop(context, 'resume')),
         ],
@@ -714,20 +708,18 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: const Text("Couldn't reopen your shift"),
+        title: Text(context.l10n.shiftResumeFailedTitle),
         content: Text(
-          'Your shift on ${t.name} is still open, so nothing has been lost. '
-          'Ask a supervisor for POS session access, or count the drawer and '
-          'close the shift.',
+          context.l10n.shiftResumeFailedBody(t.name),
           style: const TextStyle(color: AppColors.ink2),
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Not now')),
+              child: Text(context.l10n.shiftNotNow)),
           if (app.can(Perms.sessionClose))
             OrbixButton(
-                label: 'Close shift',
+                label: context.l10n.shiftCloseShift,
                 onPressed: () => Navigator.pop(context, true)),
         ],
       ),
@@ -750,7 +742,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
           sessionUid: sessionUid, tillName: t.name, currency: app.currency),
     );
     if (closed == true && mounted) {
-      showToast(context, 'Shift closed. The till is free again.', ok: true);
+      showToast(context, context.l10n.shiftClosedTillFree, ok: true);
       await _reload();
     }
   }
@@ -764,7 +756,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
         local.month == now.month &&
         local.day == now.day;
     final fmt = DateFormat(sameDay ? 'HH:mm' : 'MMM d, HH:mm');
-    return ' since ${fmt.format(local)}';
+    return context.l10n.shiftSince(fmt.format(local));
   }
 
   Future<void> _createTill() async {
@@ -773,15 +765,15 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: const Text('New till'),
+        title: Text(context.l10n.shiftNewTill),
         content: OrbixField(
-            label: 'Till name', controller: nameCtrl, autofocus: true),
+            label: context.l10n.shiftTillName, controller: nameCtrl, autofocus: true),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+              child: Text(context.l10n.commonCancel)),
           OrbixButton(
-              label: 'Create',
+              label: context.l10n.shiftCreate,
               onPressed: () => Navigator.pop(context, true)),
         ],
       ),
@@ -791,7 +783,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
     try {
       await ref.read(tillServiceProvider).create(
           ctx.companyUid, ctx.branchId, nameCtrl.text.trim());
-      if (mounted) showToast(context, 'Till created.', ok: true);
+      if (mounted) showToast(context, context.l10n.shiftTillCreated, ok: true);
       await _reload();
     } on ApiException catch (e) {
       if (mounted) showToast(context, e.message);
@@ -835,7 +827,7 @@ class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
   Future<void> _close() async {
     final counted = double.tryParse(_counted.text.trim());
     if (counted == null) {
-      showToast(context, 'Count the drawer and enter the cash total.');
+      showToast(context, context.l10n.shiftCountDrawerFirst);
       return;
     }
     setState(() => _busy = true);
@@ -858,20 +850,19 @@ class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
     final session = _closed;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Text(session == null ? 'Close your shift' : 'Shift closed'),
+      title: Text(session == null ? context.l10n.shiftCloseYourShift : context.l10n.shiftClosed),
       content: session == null
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Count the cash in the ${widget.tillName} drawer and enter the '
-                  'total. This is what the shift is settled against.',
+                  context.l10n.shiftCountCashIn(widget.tillName),
                   style: const TextStyle(color: AppColors.ink2),
                 ),
                 const SizedBox(height: 14),
                 OrbixField(
-                    label: 'Counted cash (${widget.currency})',
+                    label: context.l10n.shiftCountedCash(widget.currency),
                     controller: _counted,
                     autofocus: true,
                     big: true,
@@ -887,13 +878,13 @@ class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
           ? [
               TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel')),
+                  child: Text(context.l10n.commonCancel)),
               OrbixButton(
-                  label: 'Close shift', busy: _busy, onPressed: _close),
+                  label: context.l10n.shiftCloseShift, busy: _busy, onPressed: _close),
             ]
           : [
               OrbixButton(
-                  label: 'Done', onPressed: () => Navigator.pop(context, true)),
+                  label: context.l10n.commonDone, onPressed: () => Navigator.pop(context, true)),
             ],
     );
   }
@@ -905,14 +896,12 @@ class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _row('Expected', session.expectedCashAmount ?? 0),
-        _row('Counted', session.countedCashAmount ?? 0),
-        _row('Variance', variance, danger: short),
+        _row(context.l10n.shiftExpected, session.expectedCashAmount ?? 0),
+        _row(context.l10n.shiftCounted, session.countedCashAmount ?? 0),
+        _row(context.l10n.shiftVariance, variance, danger: short),
         const SizedBox(height: 8),
-        const Text(
-            'A supervisor reconciles the shift to post the variance. The till is '
-            'free to use now.',
-            style: TextStyle(fontSize: 12, color: AppColors.ink3)),
+        Text(context.l10n.shiftSupervisorReconciles,
+            style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
       ],
     );
   }

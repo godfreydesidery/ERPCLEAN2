@@ -5,11 +5,15 @@
 ///
 /// **Non-fiscal.** A debt payment is money received against invoices that were
 /// already issued; it carries none of the fiscal markings.
+///
+/// G-64: words come from `strings` (the till's receipt language; English when
+/// omitted).
 library;
 
 import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/customer_account.dart';
 import '../../models/enums.dart';
 import 'receipt_text.dart';
@@ -25,7 +29,9 @@ String buildDebtPaymentText({
   bool copy = false,
   DateTime? now,
   List<String> companyDetailLines = const [],
+  AppLocalizations? strings,
 }) {
+  final t = strings ?? L10n.en;
   final lines = <String>[];
   final when = (now ?? DateTime.now()).toLocal();
 
@@ -42,45 +48,45 @@ String buildDebtPaymentText({
   if (branchName.isNotEmpty) lines.add(centered(branchName, width));
 
   lines.add(doubleRule(width));
-  lines.add(centered(copy ? '*** PAYMENT RECEIPT - COPY ***' : '*** PAYMENT RECEIPT ***', width));
+  lines.add(centered(copy ? t.prtPaymentReceiptCopy : t.prtPaymentReceipt, width));
   lines.add(doubleRule(width));
 
   final customer = payment.customerName.trim();
-  lines.addAll(labelValue('CUSTOMER NAME:', customer.isEmpty ? 'n/a' : customer, width));
-  lines.addAll(labelValue('RECEIPT NO:', payment.receiptNumber, width));
+  lines.addAll(labelValue(t.prtCustomerName, customer.isEmpty ? t.prtNotApplicable : customer, width));
+  lines.addAll(labelValue(t.prtReceiptNo, payment.receiptNumber, width));
   final day = payment.receiptDate ?? when;
-  lines.addAll(labelValue('DATE:', DateFormat('dd-MM-yyyy').format(day), width));
-  lines.addAll(labelValue('TIME:', DateFormat('HH:mm:ss').format(when), width));
+  lines.addAll(labelValue(t.prtDateLabel, DateFormat('dd-MM-yyyy').format(day), width));
+  lines.addAll(labelValue(t.prtTimeLabel, DateFormat('HH:mm:ss').format(when), width));
   final cashier = payment.cashierName?.trim() ?? '';
-  if (cashier.isNotEmpty) lines.addAll(labelValue('CASHIER:', cashier, width));
+  if (cashier.isNotEmpty) lines.addAll(labelValue(t.prtCashierLabel, cashier, width));
   lines.add(doubleRule(width));
 
   lines.addAll(labelValue(
-      'AMOUNT PAID:', '${payment.currency} ${formatAmount(payment.amount)}', width));
+      t.prtAmountPaid, '${payment.currency} ${formatAmount(payment.amount)}', width));
   lines.addAll(labelValue(
-      'PAID BY:', payment.tenderType.wire.replaceAll('_', ' '), width));
+      t.prtPaidBy, tenderPrintName(payment.tenderType, t), width));
   final ref = payment.reference?.trim() ?? '';
-  if (ref.isNotEmpty) lines.addAll(labelValue('REFERENCE:', ref, width));
+  if (ref.isNotEmpty) lines.addAll(labelValue(t.prtReference, ref, width));
   lines.add(doubleRule(width));
 
   if (payment.allocations.isNotEmpty) {
-    lines.add('APPLIED TO:');
+    lines.add(t.prtAppliedTo);
     for (final a in payment.allocations) {
       final doc = a.documentNumber?.trim() ?? '';
-      lines.addAll(labelValue(doc.isEmpty ? 'Invoice' : doc, formatAmount(a.amount), width));
+      lines.addAll(labelValue(doc.isEmpty ? t.prtInvoice : doc, formatAmount(a.amount), width));
     }
   }
   if (payment.onAccount > 0.0001) {
-    lines.addAll(labelValue('KEPT AS CREDIT:', formatAmount(payment.onAccount), width));
+    lines.addAll(labelValue(t.prtKeptAsCredit, formatAmount(payment.onAccount), width));
   }
   lines.add(rule(width));
-  lines.addAll(labelValue('BALANCE NOW OWED:',
+  lines.addAll(labelValue(t.prtBalanceOwed,
       '${payment.currency} ${formatAmount(payment.balanceAfter)}', width));
   lines.add(doubleRule(width));
 
   lines.add('');
-  lines.add(centered('Thank you!', width));
-  lines.add(centered('Not a fiscal receipt.', width));
+  lines.add(centered(t.prtThankYou, width));
+  lines.add(centered(t.prtNotFiscal, width));
   return lines.join('\n');
 }
 
@@ -96,6 +102,7 @@ List<int> buildDebtPaymentBytes({
   bool copy = false,
   DateTime? now,
   List<String> companyDetailLines = const [],
+  AppLocalizations? strings,
 }) {
   final text = buildDebtPaymentText(
     payment: payment,
@@ -105,6 +112,7 @@ List<int> buildDebtPaymentBytes({
     copy: copy,
     now: now,
     companyDetailLines: companyDetailLines,
+    strings: strings,
   );
   return mode == 'plain'
       ? encodePlainText(text)

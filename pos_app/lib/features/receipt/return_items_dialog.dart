@@ -10,6 +10,7 @@ import '../../core/api/api_exception.dart';
 import '../../core/config/app_config.dart';
 import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/sale.dart';
 import '../../models/sale_return.dart';
 import '../../services/receipt_printer.dart';
@@ -69,7 +70,7 @@ Future<bool> printRefundSlip(BuildContext context, WidgetRef ref, PosSaleReturn 
   final printer = cfg.receiptPrinterName;
   if (printer == null || printer.isEmpty) {
     if (context.mounted) {
-      showToast(context, 'No receipt printer set — configure one in Setup.');
+      showToast(context, context.l10n.receiptViewNoPrinter);
     }
     return false;
   }
@@ -83,15 +84,16 @@ Future<bool> printRefundSlip(BuildContext context, WidgetRef ref, PosSaleReturn 
     mode: cfg.printMode,
     copy: copy,
     companyDetailLines: company == null ? const [] : companyReceiptLines(company),
+    strings: cfg.language.receiptStrings,
   );
   try {
     await const ReceiptPrinter().printRaw(printer, bytes);
-    if (context.mounted) showToast(context, 'Refund slip printed.', ok: true);
+    if (context.mounted) showToast(context, context.l10n.returnSlipPrinted, ok: true);
     return true;
   } on ReceiptPrinterException catch (e) {
     if (context.mounted) showToast(context, e.message);
   } catch (_) {
-    if (context.mounted) showToast(context, 'Could not print the refund slip.');
+    if (context.mounted) showToast(context, context.l10n.returnCouldNotPrintSlip);
   }
   return false;
 }
@@ -227,16 +229,15 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
     final chosen =
         d.lines.where((l) => (_sel[l.invoiceLineUid] ?? 0) > 0).toList();
     if (chosen.isEmpty) {
-      setState(() => _formError =
-          'Tick the items coming back and enter how many of each.');
+      setState(() => _formError = context.l10n.returnTickItems);
       return;
     }
     if (reason.length < 3) {
-      setState(() => _formError = 'Enter the reason for the return.');
+      setState(() => _formError = context.l10n.returnEnterReason);
       return;
     }
     if (reason.length > 255) {
-      setState(() => _formError = 'Keep the reason under 255 characters.');
+      setState(() => _formError = context.l10n.returnReasonTooLong);
       return;
     }
     final estimate = estimateSelectionGross(d.lines, _sel);
@@ -255,12 +256,11 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         context,
         ref,
         action: GatedAction.saleReturn,
-        detail: 'Receipt ${inv.invoiceNumber} — return ${chosen.length} '
-            '${chosen.length == 1 ? 'item' : 'items'}, about $amount in cash',
+        detail: context.l10n.returnApprovalDetail(chosen.length, inv.invoiceNumber, amount),
         correlationId: inv.uid,
       );
       if (!outcome.allowed) {
-        if (mounted) showToast(context, 'Not approved — nothing was returned.');
+        if (mounted) showToast(context, context.l10n.returnNotApproved);
         return;
       }
       approvedByUid = outcome.approval?.authoriserUid;
@@ -275,15 +275,14 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         context: context,
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: const Text('Return these items?'),
-          content: Text('Return $count ${count == 1 ? 'item' : 'items'} and give '
-              'about $amount back in cash from the drawer.'),
+          title: Text(ctx.l10n.returnConfirmTitle),
+          content: Text(ctx.l10n.returnConfirmBody(count, amount)),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel')),
+                child: Text(ctx.l10n.commonCancel)),
             OrbixButton(
-                label: 'Return & refund',
+                label: ctx.l10n.returnAndRefund,
                 onPressed: () => Navigator.pop(ctx, true)),
           ],
         ),
@@ -365,17 +364,17 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_done == null ? 'Return items' : 'Items returned',
+                        Text(_done == null ? context.l10n.returnItemsTitle : context.l10n.returnItemsReturned,
                             style: const TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.w700)),
-                        Text('Receipt ${inv.invoiceNumber}',
+                        Text(context.l10n.returnReceiptNo(inv.invoiceNumber),
                             style: const TextStyle(
                                 fontSize: 13, color: AppColors.ink2)),
                       ],
                     ),
                   ),
                   IconButton(
-                      tooltip: 'Close',
+                      tooltip: context.l10n.commonClose,
                       onPressed: _busy ? null : _close,
                       icon: const Icon(Icons.close)),
                 ],
@@ -414,7 +413,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
           Icons.info_outline,
           (d.returnBlockedReason?.trim().isNotEmpty ?? false)
               ? d.returnBlockedReason!.trim()
-              : 'Items on this sale cannot be returned at the till.');
+              : context.l10n.returnCannotReturn);
     }
     return _form(d);
   }
@@ -440,12 +439,12 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-                'Already returned from this sale: '
-                '${formatMoneyParts(d.returnedGross, inv.currency)}',
+                context.l10n.returnAlreadyReturned(
+                    formatMoneyParts(d.returnedGross, inv.currency)),
                 style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
           ),
-        const Text('Tick the items coming back and how many of each.',
-            style: TextStyle(fontSize: 13, color: AppColors.ink2)),
+        Text(context.l10n.returnTickHowMany,
+            style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
         const SizedBox(height: 4),
         for (final l in d.lines) ...[
           _lineTile(l),
@@ -453,8 +452,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         ],
         const SizedBox(height: 12),
         OrbixField(
-            label: 'Reason',
-            hint: 'e.g. damaged bottle',
+            label: context.l10n.receiptViewReason,
+            hint: context.l10n.returnReasonHint,
             controller: _reason,
             enabled: !_busy,
             onChanged: (_) {
@@ -473,9 +472,9 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             children: [
               Row(
                 children: [
-                  const Expanded(
-                    child: Text('Estimated cash refund',
-                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  Expanded(
+                    child: Text(context.l10n.returnEstimatedRefund,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                   Flexible(
                     child: NumText(formatMoneyParts(estimate, inv.currency),
@@ -485,10 +484,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                 ],
               ),
               const SizedBox(height: 4),
-              const Text(
-                  'An estimate. The ERP works out the exact amount, and that is '
-                  'what you give back.',
-                  style: TextStyle(fontSize: 12, color: AppColors.ink2)),
+              Text(context.l10n.returnEstimateNote,
+                  style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
             ],
           ),
         ),
@@ -507,10 +504,11 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
     final on = _sel.containsKey(l.invoiceLineUid);
     final q = _sel[l.invoiceLineUid] ?? 0;
     final unit = (l.unitName ?? '').trim();
-    final stats = 'Sold ${formatReturnQty(l.qtySold)}'
-        '${unit.isEmpty ? '' : ' $unit'}'
-        ' · returned ${formatReturnQty(l.qtyReturned)}'
-        ' · left ${formatReturnQty(l.qtyRemaining)}';
+    final stats = unit.isEmpty
+        ? context.l10n.returnLineStats(formatReturnQty(l.qtySold),
+            formatReturnQty(l.qtyReturned), formatReturnQty(l.qtyRemaining))
+        : context.l10n.returnLineStatsUnit(formatReturnQty(l.qtySold), unit,
+            formatReturnQty(l.qtyReturned), formatReturnQty(l.qtyRemaining));
     final full = l.fullyReturned;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -532,7 +530,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                         style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: full ? AppColors.ink3 : AppColors.ink)),
-                    Text(full ? 'Fully returned' : stats,
+                    Text(full ? context.l10n.returnFullyReturned : stats,
                         style: const TextStyle(
                             fontSize: 12.5, color: AppColors.ink2)),
                   ],
@@ -549,11 +547,11 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                const Text('Return',
-                    style: TextStyle(fontSize: 13, color: AppColors.ink2)),
+                Text(context.l10n.returnReturnLabel,
+                    style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
                 const SizedBox(width: 4),
                 IconButton(
-                  tooltip: 'One less',
+                  tooltip: context.l10n.returnOneLess,
                   visualDensity: VisualDensity.compact,
                   onPressed: _busy || q <= 1 ? null : () => _step(l, -1),
                   icon: const Icon(Icons.remove_circle_outline),
@@ -581,7 +579,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'One more',
+                  tooltip: context.l10n.returnOneMore,
                   visualDensity: VisualDensity.compact,
                   onPressed:
                       _busy || q >= l.qtyRemaining ? null : () => _step(l, 1),
@@ -599,18 +597,14 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Row(
+            Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.sync_problem, color: AppColors.warn),
-                SizedBox(width: 10),
+                const Icon(Icons.sync_problem, color: AppColors.warn),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                      "The ERP did not answer, so we can't tell whether the refund "
-                      'went through. Do not hand over any cash yet.\n\n'
-                      'Press Retry: the same request is sent again, and the ERP '
-                      'will not refund it twice.',
-                      style: TextStyle(fontSize: 15)),
+                  child: Text(context.l10n.returnPendingBody,
+                      style: const TextStyle(fontSize: 15)),
                 ),
               ],
             ),
@@ -641,23 +635,24 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             children: [
               const Icon(Icons.payments_outlined, color: AppColors.ok, size: 34),
               const SizedBox(height: 6),
-              const Text('Give the customer',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+              Text(context.l10n.returnGiveCustomer,
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               const SizedBox(height: 4),
               NumText(formatMoneyParts(ret.grossAmount, ret.currency),
                   key: const Key('return-cash-due'),
                   alignment: Alignment.center,
                   style: numStyle(
                       size: 32, weight: FontWeight.w800, color: AppColors.ok)),
-              const Text('in cash from the drawer',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              Text(context.l10n.returnInCashFromDrawer,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             ],
           ),
         ),
         const SizedBox(height: 12),
         Text(
-            'Refund ${ret.returnNo}'
-            '${approver.isEmpty ? '' : ' · approved by $approver'}',
+            approver.isEmpty
+                ? context.l10n.returnRefundNo(ret.returnNo)
+                : context.l10n.returnRefundNoApproved(ret.returnNo, approver),
             style: const TextStyle(fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         for (final l in ret.lines)
@@ -682,14 +677,14 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         children: [
           Expanded(
             child: OrbixButton(
-                label: 'Print slip',
+                label: context.l10n.returnPrintSlip,
                 icon: Icons.print_outlined,
                 kind: BtnKind.ghost,
                 busy: _printing,
                 onPressed: () => _printSlip(_done!, copy: true)),
           ),
           const SizedBox(width: 8),
-          Expanded(child: OrbixButton(label: 'Done', onPressed: _close)),
+          Expanded(child: OrbixButton(label: context.l10n.commonDone, onPressed: _close)),
         ],
       );
     }
@@ -698,14 +693,14 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         children: [
           Expanded(
             child: OrbixButton(
-                label: 'Close',
+                label: context.l10n.commonClose,
                 kind: BtnKind.ghost,
                 onPressed: _busy ? null : _close),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: OrbixButton(
-                label: 'Retry',
+                label: context.l10n.commonRetry,
                 icon: Icons.refresh,
                 busy: _busy,
                 onPressed: () => _send(_pendingBody!, _pendingKey!)),
@@ -722,7 +717,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       children: [
         Expanded(
           child: OrbixButton(
-              label: 'Cancel',
+              label: context.l10n.commonCancel,
               kind: BtnKind.ghost,
               onPressed: _busy ? null : _close),
         ),
@@ -730,7 +725,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
           const SizedBox(width: 8),
           Expanded(
             child: OrbixButton(
-                label: 'Return & refund',
+                label: context.l10n.returnAndRefund,
                 icon: Icons.assignment_return_outlined,
                 kind: BtnKind.danger,
                 busy: _busy,

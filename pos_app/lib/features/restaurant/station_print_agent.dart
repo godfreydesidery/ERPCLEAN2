@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../core/config/app_config.dart';
+import '../../l10n/l10n.dart';
 import '../../models/restaurant.dart';
 import 'restaurant_printing.dart';
 
@@ -99,11 +100,15 @@ class StationPrintAgent {
         final failed = failedKeys.contains(slip.key);
         if (failed) _retry.add(slip);
         if (!failed && !printed.contains(slip.key)) continue; // printed by this till's own Send
+        // G-64: the log is read on this screen, so it follows the screen language.
+        final t = L10n.ui;
+        final where = slip.takeaway ? t.prtBillTakeaway : t.prtBillTable(slip.tableName ?? '');
         _note(
             failed
-                ? '${slip.stationName}: ${slip.orderNumber} did not print — retrying'
-                : '${slip.isVoid ? 'VOID ' : ''}${slip.stationName}: '
-                    '${slip.takeaway ? 'Takeaway' : 'Table ${slip.tableName ?? ''}'} · ${slip.orderNumber}',
+                ? t.prtAgentRetrying(slip.stationName, slip.orderNumber)
+                : slip.isVoid
+                    ? t.prtAgentPrintedVoid(slip.stationName, where, slip.orderNumber)
+                    : t.prtAgentPrinted(slip.stationName, where, slip.orderNumber),
             failed: failed);
       }
     } finally {

@@ -5,8 +5,10 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/app_config.dart';
+import '../../core/config/till_language.dart';
 import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/context.dart';
 import '../../models/sale.dart';
@@ -201,10 +203,10 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                   Expanded(
                     child: Text(
                         voided
-                            ? 'Sale reversed'
+                            ? context.l10n.receiptViewSaleReversed
                             : r.invoice.awaitingSync
-                                ? 'Sale recorded offline'
-                                : 'Sale complete',
+                                ? context.l10n.receiptViewRecordedOffline
+                                : context.l10n.receiptViewSaleComplete,
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w700)),
                   ),
@@ -236,7 +238,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                     children: [
                       Expanded(
                         child: OrbixButton(
-                            label: 'Print',
+                            label: context.l10n.commonPrint,
                             icon: Icons.print_outlined,
                             kind: BtnKind.ghost,
                             busy: _printing,
@@ -245,7 +247,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: OrbixButton(
-                            label: _gift ? 'Show prices' : 'Gift receipt',
+                            label: _gift ? context.l10n.receiptViewShowPrices : context.l10n.receiptViewGiftReceipt,
                             icon: Icons.card_giftcard_outlined,
                             kind: BtnKind.ghost,
                             onPressed: () => setState(() => _gift = !_gift)),
@@ -258,7 +260,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                       children: [
                         Expanded(
                           child: OrbixButton(
-                              label: 'Return items',
+                              label: context.l10n.returnItemsTitle,
                               icon: Icons.assignment_return_outlined,
                               kind: BtnKind.ghost,
                               onPressed: _returnItems),
@@ -267,7 +269,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: OrbixButton(
-                                label: 'Refund / reverse',
+                                label: context.l10n.receiptViewRefundReverse,
                                 icon: Icons.undo,
                                 kind: BtnKind.danger,
                                 onPressed: _reverse),
@@ -281,7 +283,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                     children: [
                       Expanded(
                         child: OrbixButton(
-                            label: 'Done',
+                            label: context.l10n.commonDone,
                             onPressed: () => Navigator.pop(context)),
                       ),
                     ],
@@ -320,8 +322,8 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
               Expanded(
                 child: Text(
                     _returnedGross > 0
-                        ? 'Returned: ${formatMoneyParts(_returnedGross, cur)}'
-                        : 'Items on this sale were returned',
+                        ? context.l10n.receiptViewReturned(formatMoneyParts(_returnedGross, cur))
+                        : context.l10n.receiptViewItemsReturned,
                     key: const Key('receipt-returned'),
                     style: const TextStyle(
                         color: AppColors.warn, fontWeight: FontWeight.w700)),
@@ -352,7 +354,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                           child: CircularProgressIndicator(strokeWidth: 2)))
                 else
                   IconButton(
-                      tooltip: 'Reprint slip',
+                      tooltip: context.l10n.receiptViewReprintSlip,
                       visualDensity: VisualDensity.compact,
                       onPressed: _reprintingUid == null
                           ? () => _reprintSlip(ret.uid)
@@ -418,6 +420,8 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
       companyDetailLines:
           ctx == null ? const [] : companyReceiptLines(ctx.company),
       served: widget.served,
+      // G-64: the preview is the paper, so it is in the receipt language.
+      strings: ref.watch(tillLanguageProvider).receiptStrings,
     );
     return Container(
       color: Colors.white,
@@ -443,7 +447,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
     final printer = cfg.receiptPrinterName;
     if (printer == null || printer.isEmpty) {
       if (mounted) {
-        showToast(context, 'No receipt printer set — configure one in Setup.');
+        showToast(context, context.l10n.receiptViewNoPrinter);
       }
       return;
     }
@@ -470,17 +474,18 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
       kickDrawer: kick,
       companyDetailLines: company == null ? const [] : companyReceiptLines(company),
       served: widget.served,
+      strings: cfg.language.receiptStrings,
     );
     setState(() => _printing = true);
     try {
       await const ReceiptPrinter().printRaw(printer, bytes);
       if (kick) _drawerOpened = true;
       _printedOnce = true;
-      if (mounted) showToast(context, 'Printed.', ok: true);
+      if (mounted) showToast(context, context.l10n.receiptViewPrinted, ok: true);
     } on ReceiptPrinterException catch (e) {
       if (mounted) showToast(context, e.message);
     } catch (_) {
-      if (mounted) showToast(context, 'Could not print the receipt.');
+      if (mounted) showToast(context, context.l10n.receiptViewCouldNotPrint);
     } finally {
       if (mounted) setState(() => _printing = false);
     }
@@ -515,25 +520,22 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: const Text('Reverse this sale?'),
+        title: Text(context.l10n.receiptViewReverseTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-                'This voids the whole sale and reverses revenue, VAT, cash and '
-                'stock. Allowed while the session is open, and it needs a '
-                'manager.'),
+            Text(context.l10n.receiptViewReverseBody),
             const SizedBox(height: 12),
             OrbixField(
-                label: 'Reason', controller: reasonCtrl, autofocus: true),
+                label: context.l10n.receiptViewReason, controller: reasonCtrl, autofocus: true),
           ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel')),
+              child: Text(context.l10n.commonCancel)),
           OrbixButton(
-              label: 'Continue',
+              label: context.l10n.commonContinue,
               kind: BtnKind.danger,
               onPressed: () => Navigator.pop(context, true)),
         ],
@@ -565,12 +567,12 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
         context,
         ref,
         action: GatedAction.saleReverse,
-        detail: 'Receipt ${r.invoice.invoiceNumber} — '
-            '${formatMoneyParts(r.invoice.grossTotalAmount, r.invoice.currency)}',
+        detail: context.l10n.receiptViewReverseDetail(r.invoice.invoiceNumber,
+            formatMoneyParts(r.invoice.grossTotalAmount, r.invoice.currency)),
         correlationId: r.invoice.uid,
       );
       if (!outcome.allowed) {
-        if (mounted) showToast(context, 'Not approved — the sale stands.');
+        if (mounted) showToast(context, context.l10n.receiptViewNotApproved);
         return;
       }
       approvedByUid = outcome.approval?.authoriserUid;
@@ -590,7 +592,9 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
       });
       if (mounted) {
         showToast(context,
-            by == null ? 'Sale reversed.' : 'Sale reversed — approved by $by.',
+            by == null
+                ? context.l10n.receiptViewReversedToast
+                : context.l10n.receiptViewReversedBy(by),
             ok: true);
       }
     } on ApiException catch (e) {

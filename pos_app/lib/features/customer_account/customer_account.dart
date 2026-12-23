@@ -13,6 +13,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/app_config.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/customer_account.dart';
 import '../../models/enums.dart';
@@ -62,9 +63,9 @@ class CustomerAccountStrip extends ConsumerWidget {
     final c = customer;
     if (!showsAccount(c)) return const SizedBox.shrink();
     if (ref.watch(offlineControllerProvider).offline) {
-      return const _StripShell(
-        child: Text(kCreditNeedsOnline,
-            style: TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+      return _StripShell(
+        child: Text(creditNeedsOnlineMessage,
+            style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
       );
     }
     final app = ref.watch(appControllerProvider);
@@ -73,9 +74,9 @@ class CustomerAccountStrip extends ConsumerWidget {
     final account = async.value;
     if (account == null) {
       return async.isLoading
-          ? const _StripShell(
-              child: Text('Loading balance…',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.ink3)))
+          ? _StripShell(
+              child: Text(context.l10n.acctLoadingBalance,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)))
           : const SizedBox.shrink();
     }
     final canPay = allowPayment &&
@@ -90,7 +91,7 @@ class CustomerAccountStrip extends ConsumerWidget {
             TextButton(
               key: const Key('account-take-payment'),
               onPressed: () => showDebtPaymentDialog(context, ref, account),
-              child: const Text('Take payment'),
+              child: Text(context.l10n.acctTakePayment),
             ),
           ],
         ],
@@ -143,20 +144,21 @@ class CustomerAccountFigures extends StatelessWidget {
       runSpacing: 2,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        fig('Owes', formatAmount(account.outstanding)),
+        fig(context.l10n.acctOwes, formatAmount(account.outstanding)),
         if (account.overdue > 0)
-          fig('Overdue', formatAmount(account.overdue), color: AppColors.danger),
+          fig(context.l10n.acctOverdue, formatAmount(account.overdue), color: AppColors.danger),
         if (account.isCreditAccount)
-          fig('Limit', limit == null ? 'none set' : formatAmount(limit)),
+          fig(context.l10n.acctLimit,
+              limit == null ? context.l10n.acctNoneSet : formatAmount(limit)),
         if (available != null)
-          fig('Available', formatAmount(available),
+          fig(context.l10n.acctAvailable, formatAmount(available),
               color: available <= 0 ? AppColors.danger : AppColors.ok),
         if (account.onHold)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
             decoration: BoxDecoration(
                 color: AppColors.dangerSoft, borderRadius: AppRadii.brSm),
-            child: Text('ON HOLD',
+            child: Text(context.l10n.acctOnHoldBadge,
                 style: TextStyle(
                     fontSize: size - 1, fontWeight: FontWeight.w800, color: AppColors.danger)),
           ),
@@ -172,7 +174,7 @@ class CustomerAccountFigures extends StatelessWidget {
 /// first. Shows the balance and offers "Take payment".
 Future<void> openCustomerAccount(BuildContext context, WidgetRef ref) async {
   if (ref.read(offlineControllerProvider).offline) {
-    showToast(context, kCreditNeedsOnline);
+    showToast(context, creditNeedsOnlineMessage);
     return;
   }
   var customer = ref.read(cartProvider).customer;
@@ -181,7 +183,7 @@ Future<void> openCustomerAccount(BuildContext context, WidgetRef ref) async {
     if (!context.mounted) return;
     customer = ref.read(cartProvider).customer;
     if (!showsAccount(customer)) {
-      showToast(context, 'Choose a named customer to see their account.');
+      showToast(context, context.l10n.acctChooseNamed);
       return;
     }
   }
@@ -200,7 +202,9 @@ Future<void> openCustomerAccount(BuildContext context, WidgetRef ref) async {
       final canPay = app.can(Perms.arReceiptRecord) && (app.shift?.status.isOpen ?? false);
       return AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: Text(account.customerName.isEmpty ? 'Customer account' : account.customerName),
+        title: Text(account.customerName.isEmpty
+            ? context.l10n.acctTitle
+            : account.customerName),
         content: SizedBox(
           width: 380,
           child: Column(
@@ -210,7 +214,7 @@ Future<void> openCustomerAccount(BuildContext context, WidgetRef ref) async {
               CustomerAccountFigures(account: account),
               if (account.onHold && (account.holdReason ?? '').trim().isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text('On hold: ${account.holdReason!.trim()}',
+                Text(context.l10n.acctOnHoldReason(account.holdReason!.trim()),
                     style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
               ],
               if ((account.message ?? '').trim().isNotEmpty) ...[
@@ -220,17 +224,19 @@ Future<void> openCustomerAccount(BuildContext context, WidgetRef ref) async {
               ],
               if (!canPay) ...[
                 const SizedBox(height: 8),
-                const Text('Open a shift to take a payment.',
-                    style: TextStyle(color: AppColors.ink3, fontSize: 12)),
+                Text(context.l10n.acctOpenShift,
+                    style: const TextStyle(color: AppColors.ink3, fontSize: 12)),
               ],
             ],
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Close')),
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.l10n.commonClose)),
           if (canPay)
             OrbixButton(
-                label: 'Take payment',
+                label: context.l10n.acctTakePayment,
                 icon: Icons.payments_outlined,
                 onPressed: () => Navigator.pop(context, true)),
         ],
@@ -248,7 +254,7 @@ Future<void> openCustomerAccount(BuildContext context, WidgetRef ref) async {
 Future<DebtPayment?> showDebtPaymentDialog(
     BuildContext context, WidgetRef ref, CustomerAccount account) async {
   if (ref.read(offlineControllerProvider).offline) {
-    showToast(context, kCreditNeedsOnline);
+    showToast(context, creditNeedsOnlineMessage);
     return null;
   }
   final paid = await showDialog<DebtPayment>(
@@ -260,9 +266,10 @@ Future<DebtPayment?> showDebtPaymentDialog(
   ref.invalidate(customerAccountProvider(account.customerUid));
   showToast(
       context,
-      'Payment ${paid.receiptNumber} recorded. '
-      '${paid.customerName.isEmpty ? 'The customer' : paid.customerName} now owes '
-      '${formatMoneyParts(paid.balanceAfter, paid.currency)}.',
+      context.l10n.acctPaymentRecorded(
+          paid.receiptNumber,
+          paid.customerName.isEmpty ? context.l10n.acctTheCustomer : paid.customerName,
+          formatMoneyParts(paid.balanceAfter, paid.currency)),
       ok: true);
   await printDebtPaymentReceipt(context, ref, paid);
   return paid;
@@ -276,7 +283,7 @@ Future<bool> printDebtPaymentReceipt(BuildContext context, WidgetRef ref, DebtPa
   final printer = cfg.receiptPrinterName;
   if (printer == null || printer.isEmpty) {
     if (context.mounted) {
-      showToast(context, 'No receipt printer set — configure one in Setup.');
+      showToast(context, context.l10n.acctNoPrinter);
     }
     return false;
   }
@@ -290,6 +297,7 @@ Future<bool> printDebtPaymentReceipt(BuildContext context, WidgetRef ref, DebtPa
     mode: cfg.printMode,
     copy: copy,
     companyDetailLines: company == null ? const [] : companyReceiptLines(company),
+    strings: cfg.language.receiptStrings,
   );
   try {
     await const ReceiptPrinter().printRaw(printer, bytes);
@@ -297,7 +305,7 @@ Future<bool> printDebtPaymentReceipt(BuildContext context, WidgetRef ref, DebtPa
   } on ReceiptPrinterException catch (e) {
     if (context.mounted) showToast(context, e.message);
   } catch (_) {
-    if (context.mounted) showToast(context, 'Could not print the payment receipt.');
+    if (context.mounted) showToast(context, context.l10n.acctPrintFailed);
   }
   return false;
 }
@@ -345,11 +353,11 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
     }
     final session = ref.read(appControllerProvider).shift;
     if (session == null || !session.status.isOpen) {
-      setState(() => _error = 'Open a shift to take a payment.');
+      setState(() => _error = context.l10n.acctOpenShift);
       return;
     }
     if (ref.read(offlineControllerProvider).offline) {
-      setState(() => _error = kCreditNeedsOnline);
+      setState(() => _error = creditNeedsOnlineMessage);
       return;
     }
     final body = buildDebtPaymentRequest(
@@ -374,8 +382,7 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
       setState(() {
         _busy = false;
         _error = e.isAmbiguousWrite
-            ? 'No answer from the ERP, so we cannot tell whether this payment was recorded. '
-                'Press Take payment again — it is safe, it will not be recorded twice.'
+            ? context.l10n.acctAmbiguous
             : e.message;
       });
     }
@@ -388,7 +395,7 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
       canPop: !_busy,
       child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: const Text('Take a debt payment'),
+        title: Text(context.l10n.acctDebtTitle),
         content: SizedBox(
           width: 400,
           child: SingleChildScrollView(
@@ -407,7 +414,8 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
                   autofocus: true,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [decimalInputFormatter],
-                  decoration: InputDecoration(labelText: 'Amount paid (${a.currency})'),
+                  decoration:
+                      InputDecoration(labelText: context.l10n.acctAmountPaid(a.currency)),
                   onChanged: (_) => setState(() {}),
                 ),
                 const SizedBox(height: 12),
@@ -415,7 +423,7 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
                   showSelectedIcon: false,
                   segments: [
                     for (final t in kDebtPaymentTenders)
-                      ButtonSegment(value: t, label: Text(t.label)),
+                      ButtonSegment(value: t, label: Text(t.labelIn(context.l10n))),
                   ],
                   selected: {_type},
                   onSelectionChanged: _busy ? null : (v) => setState(() => _type = v.first),
@@ -429,16 +437,14 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
                     inputFormatters: [LengthLimitingTextInputFormatter(kDebtReferenceMax)],
                     decoration: InputDecoration(
                         labelText: _type == TenderType.mobileMoney
-                            ? 'Transaction reference (required)'
-                            : 'Card approval number (required)'),
+                            ? context.l10n.payTxnRefRequired
+                            : context.l10n.payCardApprovalRequired),
                     onChanged: (_) => setState(() {}),
                   ),
                 ],
                 const SizedBox(height: 10),
-                const Text(
-                    'The payment clears the oldest unpaid invoices first. Anything over what '
-                    'is owed stays on the account as credit.',
-                    style: TextStyle(color: AppColors.ink3, fontSize: 11.5)),
+                Text(context.l10n.acctClearsOldest,
+                    style: const TextStyle(color: AppColors.ink3, fontSize: 11.5)),
                 if (_error != null) ...[
                   const SizedBox(height: 10),
                   Text(_error!,
@@ -452,9 +458,9 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
         actions: [
           TextButton(
               onPressed: _busy ? null : () => Navigator.pop(context),
-              child: const Text('Cancel')),
+              child: Text(context.l10n.commonCancel)),
           OrbixButton(
-            label: 'Take payment',
+            label: context.l10n.acctTakePayment,
             icon: Icons.check,
             busy: _busy,
             onPressed: _busy ? null : _submit,

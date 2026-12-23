@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
+import '../l10n/l10n.dart';
 
 /// Allows only a non-negative decimal (digits with at most one dot). Shared by the
 /// POS numeric fields (tender / quantity / discount) so a hardware keyboard types
@@ -275,15 +276,15 @@ class _SlowWaitHintState extends State<SlowWaitHint> {
   @override
   Widget build(BuildContext context) {
     if (!widget.active || !_slow) return const SizedBox.shrink();
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 6),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Icon(Icons.network_check, size: 16, color: AppColors.warn),
-          SizedBox(width: 6),
+          const Icon(Icons.network_check, size: 16, color: AppColors.warn),
+          const SizedBox(width: 6),
           Expanded(
-            child: Text('Slow connection — still waiting for the ERP…',
-                style: TextStyle(
+            child: Text(context.l10n.uiSlowConnection,
+                style: const TextStyle(
                     color: AppColors.warn, fontSize: 12.5, fontWeight: FontWeight.w600)),
           ),
         ],
@@ -531,8 +532,7 @@ class BranchFallbackBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              "Using branch $branchName — we couldn't confirm your usual "
-              'branch. Check this is correct before selling.',
+              context.l10n.uiBranchFallback(branchName),
               style: const TextStyle(
                   color: AppColors.warn,
                   fontSize: 12.5,
@@ -611,7 +611,7 @@ class NoticeStrip extends StatelessWidget {
           ),
           if (onDismiss != null)
             IconButton(
-              tooltip: 'Dismiss',
+              tooltip: context.l10n.uiDismiss,
               onPressed: onDismiss,
               icon: const Icon(Icons.close, size: 16, color: AppColors.warn),
             ),

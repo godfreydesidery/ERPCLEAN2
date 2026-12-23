@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/app_config.dart';
+import '../../core/config/till_language.dart';
 import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/catalog.dart';
 import '../../models/restaurant.dart';
@@ -263,7 +265,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       _waiter = w;
       _waiterAt = DateTime.now();
     });
-    showToast(context, '${w.name} is serving.', ok: true);
+    showToast(context, context.l10n.restRegWaiterServing(w.name), ok: true);
     return true;
   }
 
@@ -290,7 +292,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         ? null
         : RestaurantWaiter(
             uid: me.uid,
-            name: app.isWaiter ? me.displayName : '${me.displayName} (cashier)',
+            name: app.isWaiter ? me.displayName : context.l10n.restRegCashierTile(me.displayName),
             username: me.username);
     final w = await askWaiterSignIn(context, ref, include: self);
     if (w == null || !mounted) return false;
@@ -335,7 +337,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   bool _lockedOut() {
     if (!_ro) return false;
     showToast(context,
-        'Served by ${_order!.waiterName}. Ask a manager to move this table to you (More → Transfer).');
+        context.l10n.restRegServedByToast(_order!.waiterName));
     return true;
   }
 
@@ -632,7 +634,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (order == null) return;
     final unit = ref.read(appControllerProvider).unitsByUid[p.baseUnitUid];
     if (unit == null) {
-      showToast(context, '${p.name}: no usable unit.');
+      showToast(context, context.l10n.restRegNoUsableUnit(p.name));
       return;
     }
     final updated = await _run(() => _svc.addItem(order.uid,
@@ -678,7 +680,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final res = await _run(() => _svc.fire(order.uid, course: course, waiterUid: waiterUid));
     if (res == null || !mounted) return;
     _showOrder(res.order);
-    await _printSlips(res.slips, okMessage: 'Course $course sent');
+    await _printSlips(res.slips, okMessage: context.l10n.restRegCourseSent(course));
   }
 
   Future<void> _changeQty(RestaurantOrderLine l, double delta) async {
@@ -707,7 +709,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final res = await _run(() => _svc.send(order.uid, waiterUid: waiterUid));
     if (res == null || !mounted) return;
     _showOrder(res.order);
-    await _printSlips(res.slips, okMessage: quiet ? null : 'Sent');
+    await _printSlips(res.slips, okMessage: quiet ? null : context.l10n.restRegSent);
   }
 
   /// Prints slips; reports the ones that failed with a reprint per station.
@@ -716,30 +718,33 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       {String? okMessage, SlipPrintMode mode = SlipPrintMode.once}) async {
     if (slips.isEmpty) {
       if (okMessage != null && mounted) {
-        showToast(context, '$okMessage. No kitchen or bar printer is set up for this branch.');
+        showToast(context, context.l10n.restRegSentNoPrinter(okMessage));
       }
       return;
     }
     final failures = await _printing.printSlips(slips, mode: mode);
     final handedOff = await _printing.handedOff(slips);
     if (!mounted) return;
+    final t = context.l10n;
     if (failures.isEmpty) {
       // A shared till is where the station printers are normally chosen, so a
       // slip it did not print is a setup gap to point at. A waiter's own device
       // relies on a kitchen till printing for every device; saying so each time
       // would only nag.
       if (handedOff.isNotEmpty && _sharedTill) {
-        final missing = handedOff.join(' and ');
+        final missing = handedOff.join(t.restRegListAnd);
+        final action = okMessage ?? t.restRegSent;
         showToast(
             context,
-            '${okMessage ?? 'Sent'}, but $missing ${handedOff.length == 1 ? 'was' : 'were'} not '
-            'printed: no printer is chosen for ${handedOff.length == 1 ? 'it' : 'them'} on this '
-            'till. Choose one in Restaurant > Settings, then reprint.',
+            handedOff.length == 1
+                ? t.restRegNotPrintedOne(action, missing)
+                : t.restRegNotPrintedMany(action, missing),
             duration: const Duration(seconds: 6));
         return;
       }
       if (okMessage != null) {
-        showToast(context, '$okMessage to ${slips.map((s) => s.stationName).join(' and ')}.',
+        showToast(context,
+            t.restRegSentTo(okMessage, slips.map((s) => s.stationName).join(t.restRegListAnd)),
             ok: true);
       }
       return;
@@ -758,10 +763,11 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final slips = await _run(() => _svc.slips(order.uid));
     if (slips == null || !mounted) return;
     if (slips.isEmpty) {
-      showToast(context, 'Nothing has been sent for this order yet.');
+      showToast(context, context.l10n.restRegNothingSent);
       return;
     }
-    await _printSlips(slips, okMessage: 'Reprinted', mode: SlipPrintMode.reprint);
+    await _printSlips(slips,
+        okMessage: context.l10n.restRegReprinted, mode: SlipPrintMode.reprint);
   }
 
   /// Unsent items before billing/paying: offer to send them first. Returns
@@ -781,7 +787,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final order = _order;
     if (order == null) return;
     if (order.activeLines.isEmpty) {
-      showToast(context, 'Add an item first.');
+      showToast(context, context.l10n.restRegAddItemFirst);
       return;
     }
     if (!await _offerSendFirst('print the bill')) return;
@@ -796,7 +802,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (fresh != null) _showOrder(fresh);
     if (!mounted) return;
     if (err == null) {
-      showToast(context, 'Bill printed: ${formatAmount(bill.grossTotal)}.', ok: true);
+      showToast(context, context.l10n.restRegBillPrinted(formatAmount(bill.grossTotal)), ok: true);
       return;
     }
     // Not printed: show it on screen so the customer can still be told the total.
@@ -804,7 +810,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         text: buildBillText(bill,
             companyName: ctx?.company.name ?? 'OrbixPOS',
             branchName: ctx?.branch.name ?? '',
-            width: 32),
+            width: 32,
+            strings: ref.read(tillLanguageProvider).receiptStrings),
         printError: err,
         onPrintAgain: _bill);
   }
@@ -813,7 +820,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final order = _order;
     if (order == null) return;
     if (order.activeLines.isEmpty) {
-      showToast(context, 'Add an item first.');
+      showToast(context, context.l10n.restRegAddItemFirst);
       return;
     }
     if (!await _offerSendFirst('take payment')) return;
@@ -896,7 +903,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         authorisedByUid: auth.uid));
     if (res == null || !mounted) return;
     _showOrder(res.order);
-    await _printSlips(res.slips, okMessage: 'Void sent');
+    await _printSlips(res.slips, okMessage: context.l10n.restRegVoidSent);
   }
 
   Future<void> _cancelOrder() async {
@@ -907,16 +914,16 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (reason == null || !mounted) return;
     String? authUid;
     if (anySent) {
-      final auth = await _voidAuthority('Cancel ${order.orderNumber} — $reason');
+      final auth = await _voidAuthority(context.l10n.restRegCancelDetail(order.orderNumber, reason));
       if (!auth.ok || !mounted) return;
       authUid = auth.uid;
     }
     final res = await _run(() => _svc.cancel(order.uid,
         reason: reason.isEmpty ? null : reason, authorisedByUid: authUid));
     if (res == null || !mounted) return;
-    await _printSlips(res.slips, okMessage: anySent ? 'Void sent' : null);
+    await _printSlips(res.slips, okMessage: anySent ? context.l10n.restRegVoidSent : null);
     if (!mounted) return;
-    showToast(context, '${order.orderNumber} cancelled.', ok: true);
+    showToast(context, context.l10n.restRegOrderCancelled(order.orderNumber), ok: true);
     await _backToFloor();
   }
 
@@ -927,7 +934,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final order = _order;
     if (order == null) return;
     if (order.activeLines.length < 2 && (order.activeLines.firstOrNull?.quantity ?? 0) < 2) {
-      showToast(context, 'There is only one item — nothing to split.');
+      showToast(context, context.l10n.restRegNothingToSplit);
       return;
     }
     final items = await askSplit(context, order);
@@ -936,7 +943,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (res == null || !mounted) return;
     _showOrder(res.original);
     showToast(context,
-        'Moved to a new check, ${res.created.orderNumber}. Open it from the floor.',
+        context.l10n.restRegMovedToNewCheck(res.created.orderNumber),
         ok: true);
   }
 
@@ -953,7 +960,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final merged = await _run(() => _svc.merge(order.uid, other.uid));
     if (merged == null || !mounted) return;
     _showOrder(merged);
-    showToast(context, '${other.orderNumber} merged into ${merged.orderNumber}.', ok: true);
+    showToast(context, context.l10n.restRegMerged(other.orderNumber, merged.orderNumber),
+        ok: true);
   }
 
   /// Moves the order to another waiter (ADR-0067 D-2): a cashier or manager on
@@ -966,10 +974,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final others = cfg.waiters.where((w) => w.uid != order.waiterUid).toList();
     if (others.isEmpty) {
       showToast(context,
-          'No other waiters on this till yet. They appear after someone signs in on it.');
+          context.l10n.restRegNoOtherWaiters);
       return;
     }
-    final to = await pickWaiter(context, 'Move ${order.where} to which waiter?', others);
+    final to = await pickWaiter(context, context.l10n.restRegMoveToWhichWaiter(order.whereIn(context.l10n)), others);
     if (to == null || !mounted) return;
     final acting = _actingWaiterUid;
     String? approver;
@@ -984,7 +992,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         toWaiterUid: to.uid, actingWaiterUid: acting, authorisedByUid: approver));
     if (moved == null || !mounted) return;
     _showOrder(moved);
-    showToast(context, '${order.where} is now served by ${to.name}.', ok: true);
+    showToast(context, context.l10n.restRegNowServedBy(order.whereIn(context.l10n), to.name), ok: true);
   }
 
   /// Whose table it is (Tulia 2026-11-03): printed on the bill.
@@ -1005,7 +1013,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final moved = await _run(() => _svc.moveTo(order.uid, target.uid));
     if (moved != null) {
       _showOrder(moved);
-      if (mounted) showToast(context, 'Moved to table ${target.name}.', ok: true);
+      if (mounted) showToast(context, context.l10n.restRegMovedToTable(target.name), ok: true);
     }
   }
 
@@ -1064,8 +1072,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                 labelColor: AppColors.brandD,
                 indicatorColor: AppColors.brand,
                 tabs: [
-                  const Tab(icon: Icon(Icons.restaurant_menu), text: 'Menu'),
-                  Tab(icon: const Icon(Icons.receipt_long_outlined), text: 'Order ($count)'),
+                  Tab(icon: const Icon(Icons.restaurant_menu), text: context.l10n.restRegTabMenu),
+                  Tab(
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      text: context.l10n.restRegTabOrder(count)),
                 ],
               ),
             ),
@@ -1091,8 +1101,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Floor',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Text(context.l10n.restRegFloor,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(width: 12),
               Expanded(
                 child: Wrap(
@@ -1103,24 +1113,27 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                     if (_sharedTill) _waiterChip(),
                     if (ref.read(appControllerProvider).isWaiter)
                       OrbixButton(
-                          label: 'Sign out',
+                          label: context.l10n.restRegSignOut,
                           icon: Icons.logout,
                           kind: BtnKind.ghost,
                           onPressed: () => ref.read(appControllerProvider.notifier).logout()),
                     if (_agent?.active ?? false)
-                      const InfoChip(icon: Icons.print_outlined, label: 'Printing for', value: 'all tills'),
+                      InfoChip(
+                          icon: Icons.print_outlined,
+                          label: context.l10n.restRegPrintingFor,
+                          value: context.l10n.restRegAllTills),
                     OrbixButton(
-                        label: 'Settings',
+                        label: context.l10n.restRegSettings,
                         icon: Icons.tune,
                         kind: BtnKind.ghost,
                         onPressed: _load == _Load.ready ? _openSettings : null),
                     OrbixButton(
-                        label: 'Refresh',
+                        label: context.l10n.commonRefresh,
                         icon: Icons.refresh,
                         kind: BtnKind.ghost,
                         onPressed: _busy ? null : _loadFloor),
                     OrbixButton(
-                        label: 'New takeaway',
+                        label: context.l10n.restRegNewTakeaway,
                         icon: Icons.takeout_dining_outlined,
                         busy: _busy,
                         onPressed: _load == _Load.ready && !_busy ? _newTakeaway : null),
@@ -1135,12 +1148,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
             child: SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: [
-                const ButtonSegment(
-                    value: false, icon: Icon(Icons.table_restaurant_outlined), label: Text('Tables')),
+                ButtonSegment(
+                    value: false,
+                    icon: const Icon(Icons.table_restaurant_outlined),
+                    label: Text(context.l10n.restRegTables)),
                 ButtonSegment(
                     value: true,
                     icon: const Icon(Icons.receipt_long_outlined),
-                    label: Text('Orders (${_live.length})')),
+                    label: Text(context.l10n.restRegOrdersCount(_live.length))),
               ],
               selected: {_boardView},
               onSelectionChanged: (v) => setState(() => _boardView = v.first),
@@ -1158,20 +1173,18 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       case _Load.loading:
         return const Center(child: CircularProgressIndicator());
       case _Load.forbidden:
-        return const _FloorNotice(
+        return _FloorNotice(
             icon: Icons.lock_outline,
-            text: 'Restaurant orders are not enabled for your login. Ask a manager to '
-                'give you the "Restaurant orders" permission.');
+            text: context.l10n.restRegForbidden);
       case _Load.unsupported:
-        return const _FloorNotice(
+        return _FloorNotice(
             icon: Icons.system_update_outlined,
-            text: 'This ERP server does not support restaurant orders yet. '
-                'Update the ERP server, then try again.');
+            text: context.l10n.restRegUnsupported);
       case _Load.error:
         return _FloorNotice(
             icon: Icons.cloud_off_outlined,
-            text: 'Could not load the floor. Check the connection to the ERP.',
-            action: OrbixButton(label: 'Try again', onPressed: _loadFloor));
+            text: context.l10n.restRegLoadError,
+            action: OrbixButton(label: context.l10n.commonTryAgain, onPressed: _loadFloor));
       case _Load.ready:
         break;
     }
@@ -1179,10 +1192,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final narrow = MediaQuery.sizeOf(context).width < _tabletBreakpoint;
     final ordersPanel = _openOrdersPanel();
     final tablesView = _tables.isEmpty
-        ? const _FloorNotice(
+        ? _FloorNotice(
             icon: Icons.table_restaurant_outlined,
-            text: 'No tables are set up for this branch. A manager adds them in the '
-                'ERP (Point of Sale → Restaurant Setup). Takeaway works meanwhile.')
+            text: context.l10n.restRegNoTables)
         : GridView.builder(
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 150,
@@ -1257,12 +1269,13 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
             SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: [
-                ButtonSegment(value: false, label: Text('Pending (${_live.length})')),
+                ButtonSegment(
+                    value: false, label: Text(context.l10n.restRegPending(_live.length))),
                 ButtonSegment(
                     value: true,
                     label: Text(_completedView
-                        ? 'Completed today (${_paidToday.length})'
-                        : 'Completed today')),
+                        ? context.l10n.restRegCompletedTodayCount(_paidToday.length)
+                        : context.l10n.restRegCompletedToday)),
               ],
               selected: {_completedView},
               onSelectionChanged: (v) {
@@ -1274,10 +1287,12 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
               DropdownButton<String?>(
               value: filter,
               isDense: true,
-              hint: const Text('All waiters', style: TextStyle(fontSize: 13)),
+              hint: Text(context.l10n.restRegAllWaiters, style: const TextStyle(fontSize: 13)),
               items: [
-                const DropdownMenuItem<String?>(
-                    value: null, child: Text('All waiters', style: TextStyle(fontSize: 13))),
+                DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text(context.l10n.restRegAllWaiters,
+                        style: const TextStyle(fontSize: 13))),
                 for (final w in waiters)
                   DropdownMenuItem<String?>(
                       value: w, child: Text(w, style: const TextStyle(fontSize: 13))),
@@ -1291,7 +1306,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           child: shown.isEmpty
               ? _FloorNotice(
                   icon: Icons.receipt_long_outlined,
-                  text: _completedView ? 'No bills paid today yet.' : 'No open orders.')
+                  text: _completedView
+                      ? context.l10n.restRegNoPaidToday
+                      : context.l10n.restRegNoOpenOrders)
               : GridView.builder(
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 360,
@@ -1348,17 +1365,19 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
             padding: const EdgeInsets.fromLTRB(14, 12, 8, 4),
             child: Row(
               children: [
-                const Expanded(child: SectionLabel('Open orders')),
+                Expanded(child: SectionLabel(context.l10n.restRegOpenOrders)),
                 if (waiters.length > 1)
                   DropdownButton<String?>(
                     value: filter,
                     isDense: true,
                     underline: const SizedBox.shrink(),
-                    hint: const Text('All waiters', style: TextStyle(fontSize: 13)),
+                    hint: Text(context.l10n.restRegAllWaiters,
+                        style: const TextStyle(fontSize: 13)),
                     items: [
-                      const DropdownMenuItem<String?>(
+                      DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('All waiters', style: TextStyle(fontSize: 13))),
+                          child: Text(context.l10n.restRegAllWaiters,
+                              style: const TextStyle(fontSize: 13))),
                       for (final w in waiters)
                         DropdownMenuItem<String?>(
                             value: w, child: Text(w, style: const TextStyle(fontSize: 13))),
@@ -1369,9 +1388,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
             ),
           ),
           if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(14),
-              child: Text('None open.', style: TextStyle(color: AppColors.ink3)),
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: Text(context.l10n.restRegNoneOpen,
+                  style: const TextStyle(color: AppColors.ink3)),
             )
           else
             Flexible(
@@ -1386,16 +1406,16 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                           ? Icons.takeout_dining_outlined
                           : Icons.table_restaurant_outlined),
                       title: Text(
-                          [o.where, o.orderNumber, if ((o.customerName ?? '').isNotEmpty) o.customerName!]
+                          [o.whereIn(context.l10n), o.orderNumber, if ((o.customerName ?? '').isNotEmpty) o.customerName!]
                               .join(' · '),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text([
                         if (o.waiterName.isNotEmpty) o.waiterName,
-                        '${o.activeLines.length} items',
+                        context.l10n.restRegItemCount(o.activeLines.length),
                         if (o.status == OrderStatus.billed)
                           o.billedTotal != null
-                              ? 'bill ${formatAmount(o.billedTotal!)}'
-                              : 'bill printed',
+                              ? context.l10n.restRegBillAmount(formatAmount(o.billedTotal!))
+                              : context.l10n.restRegBillPrintedLower,
                       ].join(' · ')),
                       trailing: o.status == OrderStatus.billed
                           ? const Icon(Icons.receipt_long_outlined, color: AppColors.warn, size: 20)
@@ -1415,16 +1435,16 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final w = _waiter;
     if (w == null || _waiterUid == null) {
       return OrbixButton(
-          label: "Who's serving?",
+          label: context.l10n.restRegWhoServing,
           icon: Icons.room_service_outlined,
           kind: BtnKind.ghost,
           onPressed: _signInWaiter);
     }
     return InputChip(
       avatar: const Icon(Icons.room_service_outlined, size: 18),
-      label: Text('Serving: ${w.name}'),
+      label: Text(context.l10n.restRegServingName(w.name)),
       onDeleted: _signOutWaiter,
-      deleteButtonTooltipMessage: 'Sign out ${w.name}',
+      deleteButtonTooltipMessage: context.l10n.restRegSignOutName(w.name),
     );
   }
 
@@ -1441,12 +1461,12 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         children: [
           Row(
             children: [
-              const Expanded(
-                child: Text('Kitchen printer',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              Expanded(
+                child: Text(context.l10n.restRegKitchenPrinter,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               ),
               OrbixButton(
-                  label: 'Settings',
+                  label: context.l10n.restRegSettings,
                   icon: Icons.tune,
                   kind: BtnKind.ghost,
                   onPressed: _load == _Load.ready ? _openSettings : null),
@@ -1455,28 +1475,28 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           const SizedBox(height: 8),
           Text(
               agent?.active ?? false
-                  ? 'Printing new kitchen and bar slips from every till. Keep this screen open.'
-                  : 'Not printing yet. Open Settings, choose this PC\'s printer for a station, '
-                      'and tick "Print ALL slips here".',
+                  ? context.l10n.restRegAgentActive
+                  : context.l10n.restRegAgentInactive,
               style: const TextStyle(color: AppColors.ink2)),
           if (_load == _Load.forbidden)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('This login may not see the stations. Ask a manager.',
-                  style: TextStyle(color: AppColors.danger)),
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(context.l10n.restRegStationsForbidden,
+                  style: const TextStyle(color: AppColors.danger)),
             ),
           const SizedBox(height: 14),
           Expanded(
             child: Panel(
               child: agent == null
-                  ? const Center(
-                      child: Text('Nothing printed yet.', style: TextStyle(color: AppColors.ink3)))
+                  ? Center(
+                      child: Text(context.l10n.restRegNothingPrinted,
+                          style: const TextStyle(color: AppColors.ink3)))
                   : ValueListenableBuilder<List<AgentLogEntry>>(
                       valueListenable: agent.log,
                       builder: (context, entries, _) => entries.isEmpty
-                          ? const Center(
-                              child: Text('Waiting for orders…',
-                                  style: TextStyle(color: AppColors.ink3)))
+                          ? Center(
+                              child: Text(context.l10n.restRegWaitingForOrders,
+                                  style: const TextStyle(color: AppColors.ink3)))
                           : ListView(
                               padding: const EdgeInsets.all(8),
                               children: [
@@ -1512,7 +1532,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           Row(
             children: [
               OrbixButton(
-                  label: 'Floor',
+                  label: context.l10n.restRegFloor,
                   icon: Icons.arrow_back,
                   kind: BtnKind.ghost,
                   onPressed: _busy ? null : _backToFloor),
@@ -1528,13 +1548,13 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                   child: TextField(
                     controller: _q,
                     onChanged: _filter,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       filled: false,
-                      hintText: 'Search the menu…',
-                      prefixIcon: Icon(Icons.search, color: AppColors.ink3),
+                      hintText: context.l10n.restRegSearchMenu,
+                      prefixIcon: const Icon(Icons.search, color: AppColors.ink3),
                     ),
                   ),
                 ),
@@ -1558,8 +1578,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   Widget _grid() {
     if (_menu.isEmpty) {
-      return const Center(
-          child: Text('No menu items', style: TextStyle(color: AppColors.ink3)));
+      return Center(
+          child: Text(context.l10n.restRegNoMenuItems,
+              style: const TextStyle(color: AppColors.ink3)));
     }
     return GridView.builder(
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
@@ -1622,8 +1643,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final price = _prices.priceFor(p.uid);
     if (price == null) return const SizedBox(height: 15);
     if (!price.isResolved) {
-      return const Text('No price',
-          style: TextStyle(
+      return Text(context.l10n.restRegNoPrice,
+          style: const TextStyle(
               fontSize: 11.5,
               fontStyle: FontStyle.italic,
               color: AppColors.warn));
@@ -1687,7 +1708,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(order.where,
+                      Text(order.whereIn(context.l10n),
                           style: const TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w700)),
                       if ((order.customerName ?? '').isNotEmpty)
@@ -1700,9 +1721,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                                 color: AppColors.brand)),
                       Text(
                           '${order.orderNumber}'
-                          '${order.guestCount != null ? ' · ${order.guestCount} guests' : ''}'
-                          '${order.waiterName.isEmpty ? '' : ' · Waiter: ${order.waiterName}'}'
-                          '${billed ? ' · bill printed' : ''}',
+                          '${order.guestCount != null ? ' · ${context.l10n.restRegGuestCount(order.guestCount!)}' : ''}'
+                          '${order.waiterName.isEmpty ? '' : ' · ${context.l10n.restRegWaiterName(order.waiterName)}'}'
+                          '${billed ? ' · ${context.l10n.restRegBillPrintedLower}' : ''}',
                           style: const TextStyle(color: AppColors.ink2, fontSize: 12)),
                     ],
                   ),
@@ -1711,15 +1732,15 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                   IconButton(
                     key: const ValueKey('order-customer-name'),
                     tooltip: (order.customerName ?? '').isEmpty
-                        ? 'Add customer name'
-                        : 'Change customer name',
+                        ? context.l10n.restRegAddCustomerName
+                        : context.l10n.restRegChangeCustomerName,
                     icon: Icon((order.customerName ?? '').isEmpty
                         ? Icons.person_add_alt_outlined
                         : Icons.person_outline),
                     onPressed: _busy ? null : _customerName,
                   ),
                 PopupMenuButton<String>(
-                  tooltip: 'More',
+                  tooltip: context.l10n.restRegMore,
                   enabled: !_busy,
                   onSelected: (v) {
                     switch (v) {
@@ -1738,19 +1759,20 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                     }
                   },
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
-                        value: 'transfer', child: Text('Transfer to another waiter…')),
+                    PopupMenuItem(
+                        value: 'transfer', child: Text(context.l10n.restRegMenuTransfer)),
                     // Another waiter's table: only the transfer and a reprint (ADR-0067 D-3).
                     if (!_ro) ...[
                       if (!order.takeaway)
-                        const PopupMenuItem(value: 'move', child: Text('Move to another table')),
-                      const PopupMenuItem(value: 'split', child: Text('Split the bill…')),
-                      const PopupMenuItem(
-                          value: 'merge', child: Text('Merge another order into this…')),
+                        PopupMenuItem(value: 'move', child: Text(context.l10n.restRegMenuMove)),
+                      PopupMenuItem(value: 'split', child: Text(context.l10n.restRegMenuSplit)),
+                      PopupMenuItem(
+                          value: 'merge', child: Text(context.l10n.restRegMenuMerge)),
                     ],
-                    const PopupMenuItem(
-                        value: 'reprint', child: Text('Reprint last kitchen/bar slips')),
-                    if (!_ro) const PopupMenuItem(value: 'cancel', child: Text('Cancel order')),
+                    PopupMenuItem(
+                        value: 'reprint', child: Text(context.l10n.restRegMenuReprint)),
+                    if (!_ro)
+                      PopupMenuItem(value: 'cancel', child: Text(context.l10n.restRegMenuCancel)),
                   ],
                 ),
               ],
@@ -1762,25 +1784,24 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               color: AppColors.warnSoft,
               child: Text(
-                  'Served by ${order.waiterName}. You can see this order but not change it — '
-                  'ask a manager to move the table to you (More → Transfer).',
+                  context.l10n.restRegReadOnlyBanner(order.waiterName),
                   style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink)),
             ),
           Expanded(
             child: order.lines.isEmpty
-                ? const Center(
-                    child: Text('Tap menu items to build the order.\nLong-press for choices, a course or a note.',
+                ? Center(
+                    child: Text(context.l10n.restRegEmptyTicket,
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.ink3)))
+                        style: const TextStyle(color: AppColors.ink3)))
                 : ListView(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     children: [
                       if (pending.isNotEmpty) ...[
-                        _groupLabel('NEW — NOT SENT YET', AppColors.warn),
+                        _groupLabel(context.l10n.restRegNewNotSent, AppColors.warn),
                         for (final l in pending) l.isAddOn ? _addOnRow(l) : _pendingRow(l),
                       ],
                       if (sent.isNotEmpty) ...[
-                        _groupLabel('SENT', AppColors.ink3),
+                        _groupLabel(context.l10n.restRegSentGroup, AppColors.ink3),
                         for (final l in sent) l.isAddOn ? _addOnRow(l) : _sentRow(l),
                       ],
                     ],
@@ -1792,7 +1813,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
               children: [
                 Expanded(
                   child: OrbixButton(
-                    label: toSend == 0 ? 'Send' : 'Send ($toSend)',
+                    label: toSend == 0
+                        ? context.l10n.restRegSend
+                        : context.l10n.restRegSendCount(toSend),
                     icon: Icons.soup_kitchen_outlined,
                     kind: BtnKind.ghost,
                     block: true,
@@ -1804,7 +1827,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: OrbixButton(
-                      label: 'Fire ($heldCount)',
+                      label: context.l10n.restRegFireCount(heldCount),
                       icon: Icons.local_fire_department_outlined,
                       kind: BtnKind.ghost,
                       block: true,
@@ -1816,7 +1839,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: OrbixButton(
-                    label: billed ? 'Reprint bill' : 'Bill',
+                    label: billed ? context.l10n.restRegReprintBill : context.l10n.restRegBill,
                     icon: Icons.receipt_long_outlined,
                     kind: BtnKind.ghost,
                     block: true,
@@ -1838,7 +1861,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(billed ? 'Bill (${ref.read(cartProvider).currency})' : 'Estimated',
+                    Text(
+                        billed
+                            ? context.l10n.restRegBillCurrency(ref.read(cartProvider).currency)
+                            : context.l10n.restRegEstimated,
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                     const SizedBox(width: 8),
                     Flexible(
@@ -1855,7 +1881,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                 const SizedBox(height: 12),
                 if (_canTakePayment)
                   PayButton(
-                    label: 'PAY',
+                    label: context.l10n.restRegPay,
                     amount: billed
                         ? formatAmount(order.billedTotal!)
                         : estimate == null
@@ -1872,8 +1898,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                         color: AppColors.panel,
                         borderRadius: AppRadii.brSm,
                         border: Border.all(color: AppColors.line2)),
-                    child: const Text('Payment is taken at the cashier',
-                        style: TextStyle(color: AppColors.ink2, fontWeight: FontWeight.w600)),
+                    child: Text(context.l10n.restRegPaymentAtCashier,
+                        style: const TextStyle(
+                            color: AppColors.ink2, fontWeight: FontWeight.w600)),
                   ),
               ],
             ),
@@ -1967,11 +1994,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
-                      _chip('Course ${l.course}', AppColors.brand,
-                          tooltip: 'Move to the next course',
+                      _chip(context.l10n.restRegCourseChip(l.course), AppColors.brand,
+                          tooltip: context.l10n.restRegNextCourseTip,
                           onTap: _busy || _ro ? null : () => _nextCourse(l)),
-                      _chip(l.held ? 'Held' : 'Hold', l.held ? AppColors.warn : AppColors.ink3,
-                          tooltip: l.held ? 'Release: send with the next Send' : 'Hold until fired',
+                      _chip(l.held ? context.l10n.restRegHeld : context.l10n.restRegHold,
+                          l.held ? AppColors.warn : AppColors.ink3,
+                          tooltip: l.held
+                              ? context.l10n.restRegReleaseTip
+                              : context.l10n.restRegHoldTip,
                           onTap: _busy || _ro ? null : () => _toggleHold(l)),
                     ],
                   ),
@@ -1995,7 +2025,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
             ),
           ),
           IconButton(
-              tooltip: 'Remove',
+              tooltip: context.l10n.commonRemove,
               onPressed: _busy || _ro ? null : () => _remove(l),
               icon: const Icon(Icons.close, size: 16, color: AppColors.ink3)),
         ],
@@ -2026,10 +2056,11 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
                 Text(
                     voided
-                        ? 'Voided: ${l.voidReason ?? ''}'
-                        : '${l.isReady ? 'READY · ' : ''}'
-                            '${l.prepStationName ?? 'No station'} · round ${l.fireRound ?? 1}'
-                            '${l.course > 1 ? ' · course ${l.course}' : ''}'
+                        ? context.l10n.restRegVoided(l.voidReason ?? '')
+                        : '${l.isReady ? '${context.l10n.restRegReady} · ' : ''}'
+                            '${l.prepStationName ?? context.l10n.restRegNoStation}'
+                            ' · ${context.l10n.restRegRound(l.fireRound ?? 1)}'
+                            '${l.course > 1 ? ' · ${context.l10n.restRegCourseLower(l.course)}' : ''}'
                             '${l.note != null ? ' · ${l.note}' : ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -2047,7 +2078,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           if (!voided)
             TextButton(
                 onPressed: _busy || _ro ? null : () => _void(l),
-                child: const Text('Void', style: TextStyle(color: AppColors.danger))),
+                child: Text(context.l10n.restRegVoid,
+                    style: const TextStyle(color: AppColors.danger))),
         ],
       ),
     );
@@ -2073,9 +2105,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 String openFor(DateTime? openedAt, {DateTime? now}) {
   if (openedAt == null) return '';
   final d = (now ?? DateTime.now()).difference(openedAt.toLocal());
-  if (d.inMinutes < 1) return '<1m';
-  if (d.inHours < 1) return '${d.inMinutes}m';
-  return '${d.inHours}h ${d.inMinutes % 60}m';
+  final t = L10n.ui;
+  if (d.inMinutes < 1) return t.restRegOpenUnderMinute;
+  if (d.inHours < 1) return t.restRegOpenMinutes(d.inMinutes);
+  return t.restRegOpenHours(d.inHours, d.inMinutes % 60);
 }
 
 /// One open order on the Orders board: where, who and how long at the top, the
@@ -2143,7 +2176,7 @@ class OrderCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(order.where,
+                          Text(order.whereIn(context.l10n),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
@@ -2176,8 +2209,8 @@ class OrderCard extends StatelessWidget {
                                 style:
                                     const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                           ),
-                        if (billed) tag('BILL PRINTED', AppColors.warn),
-                        if (paid) tag('PAID', AppColors.ok),
+                        if (billed) tag(context.l10n.restRegBillPrintedTag, AppColors.warn),
+                        if (paid) tag(context.l10n.restRegPaidTag, AppColors.ok),
                       ],
                     ),
                   ],
@@ -2185,8 +2218,9 @@ class OrderCard extends StatelessWidget {
               ),
               Expanded(
                 child: rows.isEmpty
-                    ? const Center(
-                        child: Text('No items yet.', style: TextStyle(color: AppColors.ink3)))
+                    ? Center(
+                        child: Text(context.l10n.restRegNoItemsYet,
+                            style: const TextStyle(color: AppColors.ink3)))
                     : ListView(
                         padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
                         children: [
@@ -2212,11 +2246,11 @@ class OrderCard extends StatelessWidget {
                                       TextSpan(children: [
                                         TextSpan(text: l.productName),
                                         if (l.isPending && !l.held)
-                                          WidgetSpan(child: tag('NEW', AppColors.brand)),
+                                          WidgetSpan(child: tag(context.l10n.restRegNewTag, AppColors.brand)),
                                         if (l.isPending && l.held)
-                                          WidgetSpan(child: tag('HELD', AppColors.ink3)),
+                                          WidgetSpan(child: tag(context.l10n.restRegHeldTag, AppColors.ink3)),
                                         if (!l.isPending && l.readyAt != null)
-                                          WidgetSpan(child: tag('READY', AppColors.ok)),
+                                          WidgetSpan(child: tag(context.l10n.restRegReady, AppColors.ok)),
                                       ]),
                                       style: TextStyle(
                                           fontSize: l.isAddOn ? 12.5 : 14,
@@ -2243,7 +2277,12 @@ class OrderCard extends StatelessWidget {
                     color: AppColors.panel2, border: Border(top: BorderSide(color: AppColors.line))),
                 child: Row(
                   children: [
-                    Text(paid ? 'PAID' : billed ? 'BILL' : 'TOTAL',
+                    Text(
+                        paid
+                            ? context.l10n.restRegPaidTag
+                            : billed
+                                ? context.l10n.restRegBillTag
+                                : context.l10n.restRegTotalTag,
                         style: const TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.ink2)),
                     const Spacer(),
@@ -2272,9 +2311,11 @@ class _TableTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, border, label) = switch (table.state) {
-      TableState.free => (AppColors.panel, AppColors.line2, 'Free'),
-      TableState.occupied => (AppColors.brandSoft, AppColors.brand, 'Occupied'),
-      TableState.billed => (AppColors.warnSoft, AppColors.warn, 'Bill printed'),
+      TableState.free => (AppColors.panel, AppColors.line2, context.l10n.restRegTableFree),
+      TableState.occupied =>
+        (AppColors.brandSoft, AppColors.brand, context.l10n.restRegTableOccupied),
+      TableState.billed =>
+        (AppColors.warnSoft, AppColors.warn, context.l10n.restRegTableBillPrinted),
     };
     return Material(
       color: bg,
@@ -2311,7 +2352,7 @@ class _TableTile extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              Text(table.readyItemCount > 0 ? 'Food ready' : label,
+              Text(table.readyItemCount > 0 ? context.l10n.restRegFoodReady : label,
                   style: TextStyle(
                       color: table.readyItemCount > 0 ? AppColors.ok : border,
                       fontWeight: FontWeight.w800)),
@@ -2329,7 +2370,9 @@ class _TableTile extends StatelessWidget {
                     ),
                   ],
                 ),
-              Text('seats ${table.seats}${table.area != null ? ' · ${table.area}' : ''}',
+              Text(
+                  '${context.l10n.restRegSeats(table.seats)}'
+                  '${table.area != null ? ' · ${table.area}' : ''}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: AppColors.ink3)),

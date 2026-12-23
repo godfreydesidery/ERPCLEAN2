@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
+import '../l10n/l10n.dart';
 
 /// A touch keyboard for tills with no physical one (J COB 2026-10-30): types
 /// into [controller] — whichever field the screen says is active — at its
@@ -14,7 +15,7 @@ class OnScreenKeyboard extends StatefulWidget {
     super.key,
     required this.controller,
     this.onEnter,
-    this.enterLabel = 'Enter',
+    this.enterLabel,
     this.keyHeight = 46,
   });
 
@@ -23,7 +24,8 @@ class OnScreenKeyboard extends StatefulWidget {
 
   /// Enter: next field, or submit.
   final VoidCallback? onEnter;
-  final String enterLabel;
+  /// Null: the word for Enter in the screen language.
+  final String? enterLabel;
   final double keyHeight;
 
   @override
@@ -96,7 +98,7 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard> {
                   if (r == 0)
                     _Key(
                       icon: Icons.backspace_outlined,
-                      semantics: 'Backspace',
+                      semantics: context.l10n.uiKeyBackspace,
                       flex: 2,
                       height: widget.keyHeight,
                       onTap: enabled ? _backspace : null,
@@ -105,7 +107,7 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard> {
               _row([
                 _Key(
                   label: _symbols ? 'abc' : '⇧',
-                  semantics: _symbols ? 'Letters' : 'Shift',
+                  semantics: _symbols ? context.l10n.uiKeyLetters : context.l10n.uiKeyShift,
                   flex: 2,
                   height: widget.keyHeight,
                   active: _shift && !_symbols,
@@ -119,7 +121,7 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard> {
                 ),
                 _Key(
                   label: _symbols ? 'abc' : '?123',
-                  semantics: _symbols ? 'Letters' : 'Symbols',
+                  semantics: _symbols ? context.l10n.uiKeyLetters : context.l10n.uiKeySymbols,
                   flex: 2,
                   height: widget.keyHeight,
                   onTap: () => setState(() {
@@ -129,15 +131,15 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard> {
                 ),
                 _Key(label: '@', height: widget.keyHeight, onTap: enabled ? () => _insert('@') : null),
                 _Key(
-                  label: 'space',
-                  semantics: 'Space',
+                  label: context.l10n.uiKeySpaceCap,
+                  semantics: context.l10n.uiKeySpace,
                   flex: 6,
                   height: widget.keyHeight,
                   onTap: enabled ? () => _insert(' ') : null,
                 ),
                 _Key(label: '.', height: widget.keyHeight, onTap: enabled ? () => _insert('.') : null),
                 _Key(
-                  label: widget.enterLabel,
+                  label: widget.enterLabel ?? context.l10n.uiKeyEnter,
                   flex: 3,
                   height: widget.keyHeight,
                   primary: true,

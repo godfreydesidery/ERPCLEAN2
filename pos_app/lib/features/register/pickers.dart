@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
+import '../../l10n/l10n.dart';
 import '../../models/parties.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
@@ -42,8 +43,8 @@ Future<SaleUnit?> showUnitPicker(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text('Sell by',
-                            style: TextStyle(
+                        Text(context.l10n.regSellBy,
+                            style: const TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.w700)),
                         Text(productName,
                             maxLines: 1,
@@ -75,8 +76,8 @@ Future<SaleUnit?> showUnitPicker(
                     title: Text(u.label),
                     subtitle: Text(
                         u.isBase
-                            ? '${u.unit.code} · base unit'
-                            : '${u.unit.code} · ${u.factorLabel} per pack',
+                            ? context.l10n.regUnitBase(u.unit.code)
+                            : context.l10n.regUnitPerPack(u.unit.code, u.factorLabel),
                         style: const TextStyle(fontSize: 12)),
                     trailing: selected
                         ? const Icon(Icons.check_circle, color: AppColors.pay)
@@ -99,7 +100,7 @@ Future<SaleUnit?> showUnitPicker(
 Future<void> showCustomerPicker(BuildContext context, WidgetRef ref) async {
   // ERP ADR-0068: offline sales are for the walk-in customer only.
   if (ref.read(offlineControllerProvider).offline) {
-    showToast(context, 'Offline sales are for the walk-in customer only.');
+    showToast(context, context.l10n.regOfflineWalkInOnly);
     return;
   }
   return showDialog(
@@ -159,9 +160,7 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
       if (!mounted) return;
       setState(() => _busy = false);
       if (!ok) {
-        showToast(context,
-            "Couldn't update prices for ${c.displayName} — check the connection. "
-            'The sale will be charged at their price.');
+        showToast(context, context.l10n.regPricesNotUpdated(c.displayName));
       }
     }
     if (mounted) Navigator.pop(context);
@@ -181,9 +180,9 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Row(
                 children: [
-                  const Text('Customer',
+                  Text(context.l10n.regCustomer,
                       style:
-                          TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                          const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   const Spacer(),
                   IconButton(
                       onPressed: () => Navigator.pop(context),
@@ -195,7 +194,7 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: OrbixField(
                 controller: _q,
-                hint: 'Search name / code / phone…',
+                hint: context.l10n.regCustomerSearchHint,
                 prefixIcon: Icons.search,
                 autofocus: true,
                 onChanged: _search,
@@ -217,7 +216,7 @@ class _CustomerPickerState extends ConsumerState<_CustomerPicker> {
                         color: AppColors.brand),
                     title: Text(c.displayName),
                     subtitle: Text(
-                        '${c.code}${c.isWalkIn ? ' · Walk-in' : ''}',
+                        c.isWalkIn ? context.l10n.regCodeWalkIn(c.code) : c.code,
                         style: const TextStyle(fontSize: 12)),
                     trailing: selected
                         ? const Icon(Icons.check_circle, color: AppColors.pay)

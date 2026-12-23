@@ -6,6 +6,7 @@ library;
 import 'dart:math' as math;
 
 import '../core/money.dart';
+import '../l10n/l10n.dart';
 import '../models/enums.dart';
 import '../models/sale.dart';
 import '../state/cart_controller.dart';
@@ -19,19 +20,18 @@ const double _eps = 0.0001;
 /// manager or the server is out: a named or credit customer, a discount, and a
 /// line the cache holds no server price for (the till never invents one).
 String? offlineBasketProblem(CartState cart) {
-  if (cart.isEmpty) return 'The basket is empty.';
+  final t = L10n.ui;
+  if (cart.isEmpty) return t.offCtlBasketEmpty;
   final customer = cart.customer;
   if (customer == null || !customer.isWalkIn) {
-    return 'Offline sales are for the walk-in customer only. '
-        'Switch the customer back to walk-in.';
+    return t.offCtlWalkInOnly;
   }
   for (final l in cart.activeLines) {
     if (l.lineDiscountAmount > 0) {
-      return 'Discounts cannot be given offline. Remove the discount on ${l.product.name}.';
+      return t.offCtlNoDiscount(l.product.name);
     }
     if (l.unitPricePreview == null) {
-      return '${l.product.name} has no saved price on this till, so it cannot be sold '
-          'offline. Remove it.';
+      return t.offCtlNoSavedPrice(l.product.name);
     }
   }
   return null;
@@ -44,23 +44,32 @@ String offlineReferenceLabel(TenderType t) => switch (t) {
       _ => 'reference',
     };
 
+/// The whole "Enter the …" prompt for a payment type's reference, in the
+/// screen language (one sentence per type: Swahili word order differs).
+String offlineReferencePrompt(TenderType t) => switch (t) {
+      TenderType.mobileMoney => L10n.ui.offCtlEnterMobileRef,
+      TenderType.card => L10n.ui.offCtlEnterCardApproval,
+      _ => L10n.ui.offCtlEnterReference,
+    };
+
 /// Why [tenders] cannot settle [due] offline, or null when they can.
 ///
 /// Cash, mobile money and card only; mobile money and card each need their
 /// reference (the server holds a sale without one); only cash gives change, so
 /// the other types together may not exceed what is due.
 String? offlineTenderProblem(double due, List<OfflineTender> tenders) {
-  if (tenders.isEmpty) return 'Add a payment.';
+  final tr = L10n.ui;
+  if (tenders.isEmpty) return tr.offCtlAddPayment;
   for (final t in tenders) {
     if (!kOfflineTenders.contains(t.type)) {
-      return 'Offline sales take cash, mobile money or card only.';
+      return tr.offCtlTenderTypes;
     }
-    if (t.amount <= 0) return 'Each payment needs an amount.';
+    if (t.amount <= 0) return tr.offCtlTenderAmount;
     if (offlineTenderNeedsReference(t.type) && (t.reference?.trim().isEmpty ?? true)) {
-      return 'Enter the ${offlineReferenceLabel(t.type)}.';
+      return offlineReferencePrompt(t.type);
     }
     if ((t.reference?.trim().length ?? 0) > 80) {
-      return 'That reference is too long (80 characters at most).';
+      return tr.offCtlReferenceTooLong;
     }
   }
   final total = tenders.fold(0.0, (s, t) => s + t.amount);
@@ -68,10 +77,9 @@ String? offlineTenderProblem(double due, List<OfflineTender> tenders) {
       .where((t) => t.type != TenderType.cash)
       .fold(0.0, (s, t) => s + t.amount);
   if (nonCash > due + _eps) {
-    return 'Only cash gives change. Mobile money and card together cannot be more '
-        'than ${formatAmount(due)}.';
+    return tr.offCtlOnlyCashChange(formatAmount(due));
   }
-  if (total + _eps < due) return 'Still to pay: ${formatAmount(due - total)}.';
+  if (total + _eps < due) return tr.offCtlStillToPay(formatAmount(due - total));
   return null;
 }
 
