@@ -332,6 +332,11 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
             po.setSupplierId(supplier.getId());
             po.setSupplierCode(supplier.getCode());
             po.setSupplierName(supplier.getDisplayName());
+            if (supplierChanged) {
+                // Payment terms follow the new supplier (owner, 2026-12-23): the old supplier's
+                // terms must not ride along. Null here is backfilled from the supplier at place.
+                po.setPaymentTermsId(supplier.getPaymentTermsId());
+            }
         }
         if (req.notes() != null) {
             po.setNotes(req.notes());
