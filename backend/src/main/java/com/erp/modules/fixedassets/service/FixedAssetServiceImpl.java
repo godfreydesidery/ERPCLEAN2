@@ -338,4 +338,66 @@ public class FixedAssetServiceImpl implements FixedAssetService {
                 a.getParentAssetId(), a.getWarrantyExpiry(), a.getInsuredValue(), a.getInsurancePolicyNo(),
                 a.getCapitalisedGlEntryUid(), a.getDisposedAt());
     }
+
+    @Override
+    public FixedAssetDto takeOn(com.erp.modules.fixedassets.domain.dto.TakeOnAssetRequest req) {
+        scopeGuard.assertCanActIn(RequestContext.get(), req.companyId());
+        requireCategory(req.companyId(), req.categoryId());
+        requireBranchInCompany(req.companyId(), req.branchId());
+
+        BigDecimal cost = req.cost();
+        BigDecimal accum = req.accumulatedDepreciation() != null ? req.accumulatedDepreciation() : BigDecimal.ZERO;
+        BigDecimal salvage = req.salvageValue() != null ? req.salvageValue() : BigDecimal.ZERO;
+        if (cost == null || cost.signum() <= 0) {
+            throw new IllegalArgumentException("The cost must be more than zero.");
+        }
+        if (accum.signum() < 0 || salvage.signum() < 0) {
+            throw new IllegalArgumentException("Accumulated depreciation and salvage value cannot be negative.");
+        }
+        if (salvage.compareTo(cost) >= 0) {
+            throw new IllegalArgumentException("The salvage value must be less than the cost.");
+        }
+        BigDecimal depreciable = cost.subtract(salvage);
+        if (accum.compareTo(depreciable) > 0) {
+            throw new IllegalArgumentException("Accumulated depreciation is more than cost less salvage value.");
+        }
+        boolean fullyDepreciated = accum.compareTo(depreciable) == 0;
+        if (req.remainingLifePeriods() < 0 || (req.remainingLifePeriods() == 0 && !fullyDepreciated)) {
+            throw new IllegalArgumentException("Enter the months of life remaining (0 only when the asset "
+                    + "is fully depreciated).");
+        }
+        if (req.depreciationMethod() == DepreciationMethod.REDUCING_BALANCE
+                && (req.reducingRate() == null || req.reducingRate().signum() <= 0)) {
+            throw new IllegalArgumentException("Reducing balance needs a positive rate.");
+        }
+        if (req.acquisitionDate() == null || req.depreciationStartDate() == null
+                || req.depreciationStartDate().isBefore(req.acquisitionDate())) {
+            throw new IllegalArgumentException("The acquisition date must be on or before the go-live date.");
+        }
+
+        String assetNumber = numberGenerator.nextAssetNumber(req.companyId());
+        // life_periods > 0 (DB CHECK): a fully depreciated asset keeps one nominal period and gets
+        // no schedule, so it is never charged again.
+        int life = Math.max(1, req.remainingLifePeriods());
+        FixedAsset asset = new FixedAsset(
+                req.companyId(), req.branchId(), assetNumber, req.categoryId(),
+                req.name(), cost, salvage, req.depreciationMethod(), life, req.reducingRate(),
+                req.acquisitionDate(), req.depreciationStartDate(), actorId());
+        asset.setLocation(req.location());
+        asset.setAssetTag(req.assetTag());
+        asset.setAccumulatedDepreciation(accum);
+        asset.setStatus(FixedAssetStatus.IN_SERVICE);
+        asset = assets.save(asset);
+        if (!fullyDepreciated) {
+            scheduleService.generateTakeOn(asset, accum, actorId());
+        }
+
+        audit.record(AuditEvent.of(AuditActions.FA_TAKE_ON, "fixed_assets", asset.getId(), asset.getUid())
+                .detail(Map.of("assetNumber", asset.getAssetNumber(),
+                        "cost", cost.toPlainString(),
+                        "accumulatedDepreciation", accum.toPlainString(),
+                        "remainingLifePeriods", String.valueOf(req.remainingLifePeriods()),
+                        "gl", "none — cost and accumulated depreciation come from the opening trial balance")));
+        return toDto(asset);
+    }
 }
