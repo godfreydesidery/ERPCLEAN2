@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../../l10n/l10n.dart';
+
 /// Response header carrying the POS sale path's machine-readable outcome
 /// (`PosSaleController.POS_SALE_STATUS_HEADER`).
 const String kPosSaleStatusHeader = 'X-Pos-Sale-Status';
@@ -75,8 +77,7 @@ class ApiException implements Exception {
 
   /// What the cashier is told when a lookup could not reach the ERP — never
   /// "No match", which sends them hunting for a product that is on the shelf.
-  static const String unreachableMessage =
-      "Can't reach the ERP — check the connection.";
+  static String get unreachableMessage => L10n.ui.apiErrUnreachable;
 
   /// Like [isAmbiguous] but also true for a 5xx: a server error AFTER a write
   /// (e.g. a 502/504 once the sale row committed) is an unknown outcome too, so
@@ -103,8 +104,7 @@ class ApiException implements Exception {
         return ApiException(
           statusCode: null,
           isTimeout: true,
-          message: 'The server did not respond in time. '
-              'The request may or may not have completed.',
+          message: L10n.ui.apiErrTimeout,
           cause: e,
         );
       case DioExceptionType.connectionError:
@@ -112,20 +112,20 @@ class ApiException implements Exception {
         return ApiException(
           statusCode: null,
           isNetwork: true,
-          message: 'Cannot reach the ERP. Check the connection and host.',
+          message: L10n.ui.apiErrNoConnection,
           cause: e,
         );
       case DioExceptionType.badCertificate:
         return ApiException(
           statusCode: null,
           isNetwork: true,
-          message: 'The server certificate was rejected.',
+          message: L10n.ui.apiErrBadCertificate,
           cause: e,
         );
       case DioExceptionType.cancel:
         return ApiException(
           statusCode: null,
-          message: 'The request was cancelled.',
+          message: L10n.ui.apiErrCancelled,
           cause: e,
         );
       case DioExceptionType.badResponse:
@@ -211,34 +211,35 @@ class ApiException implements Exception {
   }
 
   static String _messageFor(int? status, List<ApiError> errors) {
+    final t = L10n.ui;
     // Prefer the server's user-safe message(s) when present, but selection is
     // still driven by status, not by the text itself. A blank message is treated
     // as absent so the per-status fallback still applies.
     final serverMsg = _serverMessage(errors);
     switch (status) {
       case 400:
-        return serverMsg ?? 'The request was rejected. Please check the entry.';
+        return serverMsg ?? t.apiErrRejected;
       case 401:
         // On the login path the server explains the real reason (account
         // locked / invalid credentials) in errors[]; surface it. A bodyless
         // 401 (an expired token mid-session) has no serverMsg and still reads
         // as a session-expiry prompt.
-        return serverMsg ?? 'Your session has expired. Please sign in again.';
+        return serverMsg ?? t.apiErrSessionExpired;
       case 403:
-        return 'You do not have permission for this action.';
+        return t.apiErrForbidden;
       case 404:
-        return serverMsg ?? 'Not found.';
+        return serverMsg ?? t.apiErrNotFound;
       case 409:
-        return serverMsg ?? 'This conflicts with the current state.';
+        return serverMsg ?? t.apiErrConflict;
       case 415:
-        return 'Unsupported request format.';
+        return t.apiErrUnsupportedFormat;
       case 422:
-        return serverMsg ?? 'The request could not be processed.';
+        return serverMsg ?? t.apiErrUnprocessable;
       default:
         if (status != null && status >= 500) {
-          return 'The ERP had a server error. Please try again.';
+          return t.apiErrServer;
         }
-        return serverMsg ?? 'Something went wrong (HTTP $status).';
+        return serverMsg ?? t.apiErrHttp('$status');
     }
   }
 

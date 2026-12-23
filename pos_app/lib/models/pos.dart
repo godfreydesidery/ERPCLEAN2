@@ -1,4 +1,5 @@
 import '../core/json.dart';
+import '../l10n/l10n.dart';
 import 'enums.dart';
 
 /// A POS till/register (`PosTillDto`).
@@ -67,7 +68,7 @@ class PosTill {
   /// Falls back to the wording the till has always shown when unnamed.
   String get occupantHolder {
     final name = openSessionCashierName?.trim();
-    return (name == null || name.isEmpty) ? 'Another cashier' : name;
+    return (name == null || name.isEmpty) ? L10n.ui.msgAnotherCashier : name;
   }
 
   /// True when this till is held by an open shift belonging to [cashierId].

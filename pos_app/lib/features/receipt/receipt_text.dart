@@ -6,11 +6,15 @@
 /// Two widths are supported: **32 columns** (58 mm paper) and **48 columns**
 /// (80 mm paper). Every emitted content line is `<= width` characters, so the
 /// printer never soft-wraps a total out of alignment.
+///
+/// G-64: every printed word comes from the strings passed as `strings`
+/// (the till's receipt language); omitted, the receipt prints in English.
 library;
 
 import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../models/sale.dart';
 
@@ -114,6 +118,8 @@ List<String> wrapText(String text, int width) {
 // Receipt text
 // --------------------------------------------------------------------------
 
+int _max(int a, int b) => a > b ? a : b;
+
 String _qty(double q) =>
     formatAmount(q, decimals: q % 1 == 0 ? 0 : 3);
 
@@ -126,6 +132,16 @@ String taxCodeFor(InvoiceLine l) => switch (l.vatStatus) {
       VatStatus.zeroRated => 'C',
       VatStatus.exempt => 'E',
       VatStatus.unknown => l.vatRate > 0 ? 'A' : '',
+    };
+
+/// A tender's name as printed: the wire token spelled out in English
+/// (MOBILE MONEY), or its name in the receipt language.
+String tenderPrintName(TenderType type, AppLocalizations t) => switch (type) {
+      TenderType.cash => t.prtTenderCash,
+      TenderType.mobileMoney => t.prtTenderMobileMoney,
+      TenderType.cheque => t.prtTenderCheque,
+      TenderType.card => t.prtTenderCard,
+      TenderType.complimentary => t.prtTenderComplimentary,
     };
 
 /// A VAT rate as a percentage label. The API has sent both 18 and 0.18.
@@ -173,7 +189,9 @@ String buildReceiptText({
   DateTime? now,
   List<String> companyDetailLines = const [],
   ServedBy? served,
+  AppLocalizations? strings,
 }) {
+  final t = strings ?? L10n.en;
   final inv = receipt.invoice;
   final lines = <String>[];
   final when = (inv.finalisedAt ?? now ?? DateTime.now()).toLocal();
@@ -196,71 +214,76 @@ String buildReceiptText({
   // every print — the first one and every reprint, before and after sync.
   if (inv.soldOffline) {
     lines.add(doubleRule(width));
-    lines.add(centered('*** OFFLINE SALE ***', width));
+    lines.add(centered(t.prtOfflineSale, width));
   }
 
   if (copy) {
     lines.add(doubleRule(width));
-    lines.add(centered('*** COPY ***', width));
+    lines.add(centered(t.prtCopy, width));
   }
 
   // Customer block
   lines.add(doubleRule(width));
   final customer = (inv.customerName ?? '').trim();
   lines.addAll(labelValue(
-      'CUSTOMER NAME:', customer.isEmpty ? 'n/a' : customer, width));
+      t.prtCustomerName, customer.isEmpty ? t.prtNotApplicable : customer, width));
 
   // Receipt block
   lines.add(doubleRule(width));
-  lines.addAll(labelValue('RECEIPT NO:', inv.invoiceNumber, width));
+  lines.addAll(labelValue(t.prtReceiptNo, inv.invoiceNumber, width));
   final offNo = inv.offlineNumber?.trim() ?? '';
   if (inv.soldOffline && offNo.isNotEmpty && offNo != inv.invoiceNumber) {
-    lines.addAll(labelValue('OFFLINE NO:', offNo, width));
+    lines.addAll(labelValue(t.prtOfflineNo, offNo, width));
   }
   lines.addAll(labelValue(
-      'RECEIPT DATE:', DateFormat('dd-MM-yyyy').format(when), width));
+      t.prtReceiptDate, DateFormat('dd-MM-yyyy').format(when), width));
   lines.addAll(labelValue(
-      'RECEIPT TIME:', DateFormat('HH:mm:ss').format(when), width));
+      t.prtReceiptTime, DateFormat('HH:mm:ss').format(when), width));
   if (cashierName.isNotEmpty) {
-    lines.addAll(labelValue('CASHIER:', cashierName, width));
+    lines.addAll(labelValue(t.prtCashierLabel, cashierName, width));
   }
   if (served != null) {
     if (served.waiter.trim().isNotEmpty) {
-      lines.addAll(labelValue('WAITER:', served.waiter.trim(), width));
+      lines.addAll(labelValue(t.prtWaiterLabel, served.waiter.trim(), width));
     }
     final where = [served.where.trim(), served.order.trim()].where((s) => s.isNotEmpty).join(' / ');
-    if (where.isNotEmpty) lines.addAll(labelValue('TABLE / ORDER:', where, width));
+    if (where.isNotEmpty) lines.addAll(labelValue(t.prtTableOrderLabel, where, width));
   }
   lines.add(doubleRule(width));
 
   // Item table. Qty and Amount columns are sized to the widest value on this
   // receipt so a large total never pushes a row past the paper edge.
   if (receipt.lines.isEmpty) {
-    lines.add(centered('(line detail not loaded)', width));
+    lines.add(centered(t.prtLinesNotLoaded, width));
   } else {
+    // Column headings in the receipt language; a column is never narrower
+    // than its heading (English: Qty 4, Amount 7 — as before).
+    final hDesc = t.prtColDescription;
+    final hQty = t.prtColQty;
+    final hAmt = t.prtColAmount;
     final qtyW = receipt.lines
         .map((l) => _qty(l.quantity).length + 1)
-        .fold<int>(4, (a, b) => a > b ? a : b);
+        .fold<int>(_max(4, hQty.length + 1), (a, b) => a > b ? a : b);
     final amtW = gift
         ? 0
         : receipt.lines
             .map((l) => formatAmount(l.grossAmount).length + 1)
-            .fold<int>(7, (a, b) => a > b ? a : b);
+            .fold<int>(_max(7, hAmt.length + 1), (a, b) => a > b ? a : b);
     final codeW = gift ? 0 : 2;
     final numbersW = qtyW + amtW + codeW;
     // Too little room left for a readable name (a huge amount on 58 mm paper):
     // stack instead — the name on its own full-width line(s), the numbers
     // flush-right beneath it.
     // 12 = the 'Description' heading plus a space.
-    final stacked = width - numbersW < 12;
+    final stacked = width - numbersW < _max(12, hDesc.length + 1);
     final nameW = stacked ? width : width - numbersW;
     String numbers(String qty, String amt, String code) =>
         qty.padLeft(qtyW) +
         (gift ? '' : amt.padLeft(amtW) + code.padLeft(codeW));
 
     lines.add(stacked
-        ? leftRight('Description', numbers('Qty', 'Amount', ''), width)
-        : 'Description'.padRight(nameW) + numbers('Qty', 'Amount', ''));
+        ? leftRight(hDesc, numbers(hQty, hAmt, ''), width)
+        : hDesc.padRight(nameW) + numbers(hQty, hAmt, ''));
     for (final l in receipt.lines) {
       final nameLines = wrapText(l.productName, nameW);
       final row = numbers(_qty(l.quantity), formatAmount(l.grossAmount),
@@ -277,7 +300,7 @@ String buildReceiptText({
           lines.add('  @ ${formatAmount(l.unitPriceAmount)}');
         }
         if (l.lineDiscountAmount > 0) {
-          lines.add('  less disc ${formatAmount(l.lineDiscountAmount)}');
+          lines.add(t.prtLessDiscount(formatAmount(l.lineDiscountAmount)));
         }
       }
     }
@@ -286,12 +309,12 @@ String buildReceiptText({
 
   // Totals + tenders (hidden on a gift receipt)
   if (gift) {
-    lines.add(centered('* gift receipt - prices hidden *', width));
+    lines.add(centered(t.prtGiftPricesHidden, width));
   } else {
     // labelValue, not leftRight: at 58 mm a multi-million total leaves no room
     // beside its label, and leftRight would cut the label short.
     lines.addAll(labelValue(
-        'TOTAL EXCL OF TAX:', formatAmount(inv.netTotalAmount), width));
+        t.prtTotalExclTax, formatAmount(inv.netTotalAmount), width));
     // One line per standard rate on the receipt, in first-seen order.
     final byRate = <String, double>{};
     for (final l in receipt.lines) {
@@ -300,33 +323,33 @@ String buildReceiptText({
       byRate[key] = (byRate[key] ?? 0) + l.vatAmount;
     }
     for (final e in byRate.entries) {
-      lines.addAll(labelValue('TAX A-${e.key}', formatAmount(e.value), width));
+      lines.addAll(labelValue(t.prtTaxRate(e.key), formatAmount(e.value), width));
     }
     lines.addAll(
-        labelValue('TOTAL TAX:', formatAmount(inv.vatTotalAmount), width));
-    lines.addAll(labelValue('TOTAL INCL OF TAX:',
+        labelValue(t.prtTotalTax, formatAmount(inv.vatTotalAmount), width));
+    lines.addAll(labelValue(t.prtTotalInclTax,
         '${inv.currency} ${formatAmount(inv.grossTotalAmount)}', width));
     lines.add(doubleRule(width));
     for (final p in receipt.payments) {
       // The wire token spelled out (MOBILE MONEY), not the till's short label.
-      lines.addAll(labelValue(p.tenderType.wire.replaceAll('_', ' '),
+      lines.addAll(labelValue(tenderPrintName(p.tenderType, t),
           formatAmount(p.amount), width));
       final givenTo = p.reference?.trim() ?? '';
       if (p.tenderType == TenderType.complimentary && givenTo.isNotEmpty) {
-        lines.addAll(wrapText('Given to: $givenTo', width));
+        lines.addAll(wrapText(t.prtGivenTo(givenTo), width));
       }
     }
     if (receipt.changeDue > 0) {
       lines.addAll(
-          labelValue('CHANGE', formatAmount(receipt.changeDue), width));
+          labelValue(t.prtChange, formatAmount(receipt.changeDue), width));
     }
     // G-44: a sale put on the customer's account — what they still owe for it,
     // and a line for them to sign that they took the goods on credit.
     final owed = receipt.onAccountAmount;
     if (owed > 0) {
-      lines.addAll(labelValue('ON ACCOUNT', formatAmount(owed), width));
+      lines.addAll(labelValue(t.prtOnAccount, formatAmount(owed), width));
       lines.add('');
-      lines.add('Customer signature:');
+      lines.add(t.prtCustomerSignature);
       lines.add('');
       lines.add(rule(width));
     }
@@ -334,19 +357,18 @@ String buildReceiptText({
 
   // Footer
   lines.add('');
-  lines.add(centered('Thank you!', width));
+  lines.add(centered(t.prtThankYou, width));
   if (inv.awaitingSync) {
     lines.add('');
-    for (final wrapped in wrapText(
-        'Sold offline. The ERP records this sale when the till reconnects.', width)) {
+    for (final wrapped in wrapText(t.prtSoldOfflineNote, width)) {
       lines.add(centered(wrapped, width));
     }
   }
   if (reversed) {
     lines.add('');
-    lines.add(centered('*** REVERSED ***', width));
+    lines.add(centered(t.prtReversed, width));
     if (reversedBy != null && reversedBy.isNotEmpty) {
-      for (final wrapped in wrapText('Approved by $reversedBy', width)) {
+      for (final wrapped in wrapText(t.prtApprovedByName(reversedBy), width)) {
         lines.add(centered(wrapped, width));
       }
     }
@@ -357,22 +379,23 @@ String buildReceiptText({
 
 /// A short self-test receipt for the Setup "Test print" button, so the operator
 /// can verify paper width and alignment before go-live.
-String sampleReceiptText({required int width}) {
+String sampleReceiptText({required int width, AppLocalizations? strings}) {
+  final t = strings ?? L10n.en;
   final lines = <String>[
     centered('OrbixPOS', width),
-    centered('Test print', width),
+    centered(t.prtTestPrint, width),
     '',
-    leftRight('Width', '$width cols', width),
-    leftRight('Date', DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
+    leftRight(t.prtWidth, t.prtWidthCols(width), width),
+    leftRight(t.prtDate, DateFormat('yyyy-MM-dd HH:mm').format(DateTime.now()),
         width),
     rule(width),
-    leftRight('Sample item A', formatAmount(1000), width),
-    leftRight('Sample item B', formatAmount(2500), width),
+    leftRight(t.prtSampleItemA, formatAmount(1000), width),
+    leftRight(t.prtSampleItemB, formatAmount(2500), width),
     rule(width),
-    leftRight('TOTAL TZS', formatAmount(3500), width),
+    leftRight(t.prtTotalCurrency('TZS'), formatAmount(3500), width),
     '',
-    centered('Alignment OK if the', width),
-    centered('amounts are flush right.', width),
+    centered(t.prtAlignmentOk1, width),
+    centered(t.prtAlignmentOk2, width),
   ];
   return lines.join('\n');
 }
@@ -437,6 +460,7 @@ List<int> buildReceiptBytes({
   DateTime? now,
   List<String> companyDetailLines = const [],
   ServedBy? served,
+  AppLocalizations? strings,
 }) {
   final text = buildReceiptText(
     receipt: receipt,
@@ -451,6 +475,7 @@ List<int> buildReceiptBytes({
     now: now,
     companyDetailLines: companyDetailLines,
     served: served,
+    strings: strings,
   );
   return mode == 'plain'
       ? encodePlainText(text)

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/restaurant.dart';
+import 'till_language.dart';
 
 /// Who is serving? on a till (ADR-0067 D-4).
 enum WaiterPrompt {
@@ -37,6 +38,7 @@ class AppConfig {
     this.teamService = false,
     this.restaurantOnly = false,
     List<RestaurantWaiter>? waiters,
+    this.language = const TillLanguage(),
   })  : waiters = waiters ?? [],
         stationPrinters = stationPrinters ?? {},
         stationWidths = stationWidths ?? {},
@@ -90,6 +92,11 @@ class AppConfig {
   /// someone signs in on this till, so the tiles are there while nobody is.
   List<RestaurantWaiter> waiters;
 
+  /// G-64: this till's screen and receipt languages. Read with the rest of the
+  /// settings so a print path can pick the receipt language; stored by
+  /// [TillLanguage.save] (the language setting), never by [save].
+  final TillLanguage language;
+
   /// Initial host used until the operator sets one on the Setup screen. Overridable
   /// at build time with `--dart-define=POS_HOST=http://your-erp-host` so a shipped
   /// build can pre-fill the right server (e.g. QA/prod); dev builds fall back to the
@@ -139,6 +146,7 @@ class AppConfig {
       teamService: prefs.getBool(_kTeamService) ?? false,
       restaurantOnly: prefs.getBool(_kRestaurantOnly) ?? false,
       waiters: _decodeWaiters(prefs.getString(_kWaiters)),
+      language: TillLanguage.fromPrefs(prefs),
     );
   }
 

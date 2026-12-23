@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/dashboard.dart';
 import '../../models/enums.dart';
 import '../../state/providers.dart';
@@ -19,7 +20,7 @@ Future<void> showDashboard(BuildContext context) => Navigator.of(context)
 /// A payment type as the dashboard names it.
 String dashboardTenderLabel(String wire) {
   for (final t in TenderType.values) {
-    if (t.wire == wire) return t == TenderType.mobileMoney ? 'Mobile money' : t.label;
+    if (t.wire == wire) return t == TenderType.mobileMoney ? L10n.ui.dashMobileMoney : t.labelIn(L10n.ui);
   }
   return wire.replaceAll('_', ' ');
 }
@@ -114,11 +115,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: Text(d == null || d.branchName.isEmpty
-            ? 'Sales dashboard'
-            : 'Sales dashboard · ${d.branchName}'),
+            ? context.l10n.dashTitle
+            : context.l10n.dashTitleBranch(d.branchName)),
         actions: [
           IconButton(
-              tooltip: 'Refresh',
+              tooltip: context.l10n.commonRefresh,
               onPressed: _loading ? null : _load,
               icon: const Icon(Icons.refresh)),
         ],
@@ -153,11 +154,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
-              chip('Today', DashboardRange.today),
-              chip('Yesterday', DashboardRange.yesterday),
-              chip('Last 7 days', DashboardRange.last7),
-              chip('This month', DashboardRange.thisMonth),
-              chip('Choose dates…', DashboardRange.custom),
+              chip(context.l10n.dashToday, DashboardRange.today),
+              chip(context.l10n.dashYesterday, DashboardRange.yesterday),
+              chip(context.l10n.dashLast7Days, DashboardRange.last7),
+              chip(context.l10n.dashThisMonth, DashboardRange.thisMonth),
+              chip(context.l10n.dashChooseDates, DashboardRange.custom),
             ]),
           ),
           const SizedBox(height: 6),
@@ -175,15 +176,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(_error!, textAlign: TextAlign.center),
             const SizedBox(height: 12),
-            OrbixButton(label: 'Try again', onPressed: _load),
+            OrbixButton(label: context.l10n.commonTryAgain, onPressed: _load),
           ]),
         ),
       );
     }
     if (d == null) return const SizedBox.shrink();
     if (d.invoiceCount == 0) {
-      return const Center(
-          child: Text('No sales in these dates.', style: TextStyle(color: AppColors.ink3)));
+      return Center(
+          child: Text(context.l10n.dashNoSales, style: const TextStyle(color: AppColors.ink3)));
     }
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 900;
@@ -242,11 +243,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Row(children: [
-        tile('Sales (${d.currency})', formatAmount(d.grossTotal)),
+        tile(context.l10n.dashSalesCurrency(d.currency), formatAmount(d.grossTotal)),
         const SizedBox(width: 10),
-        tile('Number of sales', '${d.invoiceCount}'),
+        tile(context.l10n.dashNumberOfSales, '${d.invoiceCount}'),
         const SizedBox(width: 10),
-        tile('Average sale', formatAmount(avg)),
+        tile(context.l10n.dashAverageSale, formatAmount(avg)),
       ]),
     );
   }
@@ -285,16 +286,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     if (d.days.length < 2) return const SizedBox.shrink();
     final top = d.days.map((x) => x.gross).fold(0.0, (a, b) => a > b ? a : b);
     final f = DateFormat('EEE d MMM');
-    return _card('By day', Column(children: [
+    return _card(context.l10n.dashByDay, Column(children: [
       for (final x in d.days)
         _row(f.format(DateTime.parse(x.date)), formatAmount(x.gross),
-            note: '${x.invoices} sales', share: top > 0 ? x.gross / top : 0),
+            note: context.l10n.dashDaySales(x.invoices), share: top > 0 ? x.gross / top : 0),
     ]));
   }
 
   Widget _tenders(PosDashboard d) {
     final total = d.tenders.fold(0.0, (s, t) => s + t.amount);
-    return _card('By payment type', Column(children: [
+    return _card(context.l10n.dashByPaymentType, Column(children: [
       for (final t in d.tenders)
         _row(dashboardTenderLabel(t.tenderType), formatAmount(t.amount),
             note: '${t.payments}', share: total > 0 ? t.amount / total : 0),
@@ -302,7 +303,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 
   Widget _departments(PosDashboard d) {
-    return _card('By department', Column(children: [
+    return _card(context.l10n.dashByDepartment, Column(children: [
       for (final dept in d.departments)
         Theme(
           data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -310,7 +311,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(left: 8, bottom: 8),
             title: _row(dept.department, formatAmount(dept.gross),
-                note: '${dept.items.length} items',
+                note: context.l10n.dashDeptItems(dept.items.length),
                 share: d.grossTotal > 0 ? dept.gross / d.grossTotal : 0),
             children: [
               for (final i in dept.items)

@@ -1,6 +1,7 @@
 import 'package:intl/intl.dart';
 
 import '../core/json.dart';
+import '../l10n/l10n.dart';
 
 /// The authenticated user thumbnail returned with a token (`TokenResponse.AuthUser`).
 class AuthUser {
@@ -152,24 +153,23 @@ class SubscriptionSummary {
   String? bannerMessage({DateTime? today}) {
     final now = today ?? DateTime.now();
     final day = DateTime(now.year, now.month, now.day);
+    final t = L10n.ui;
     final invoice = openInvoiceNo == null
         ? ''
-        : ' Invoice $openInvoiceNo'
-            '${openInvoiceTotal == null ? '' : ' (${openInvoiceCurrency ?? ''} '
-                '${NumberFormat('#,##0.00', 'en_US').format(openInvoiceTotal)})'} is open.';
+        : ' ${openInvoiceTotal == null ? t.msgSubInvoiceOpen(openInvoiceNo!) : t.msgSubInvoiceOpenTotal(
+                openInvoiceNo!, openInvoiceCurrency ?? '',
+                NumberFormat('#,##0.00', 'en_US').format(openInvoiceTotal))}';
     switch (stage) {
       case 'TRIAL':
       case 'ACTIVE':
         final due = dueDate;
         if (due == null || due.difference(day).inDays > 7) return null;
-        return '${stage == 'TRIAL' ? 'Trial ends' : 'Subscription due'} on ${_day(due)}.$invoice';
+        return '${stage == 'TRIAL' ? t.msgSubTrialEnds(_day(due)) : t.msgSubDue(_day(due))}$invoice';
       case 'GRACE':
-        return 'Payment overdue. '
-            '${readOnlyFrom == null ? 'The system will become read-only soon.' : 'The system becomes read-only on ${_day(readOnlyFrom!)}.'}'
+        return '${readOnlyFrom == null ? t.msgSubGraceSoon : t.msgSubGraceOn(_day(readOnlyFrom!))}'
             '$invoice';
       case 'READ_ONLY':
-        return 'Your subscription is overdue, so the system is read-only: selling is paused, '
-            'but you can still close the shift. Payment restores full access.$invoice';
+        return '${t.msgSubReadOnly}$invoice';
       default:
         return null;
     }

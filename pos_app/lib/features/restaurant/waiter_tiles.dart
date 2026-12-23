@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../l10n/l10n.dart';
 import '../../models/restaurant.dart';
 
 /// The branch's waiters as tiles (J COB 2026-10-30): tap your name, then type
@@ -59,7 +60,10 @@ class _WaiterTilesState extends State<WaiterTiles> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              _LetterChip(label: 'All', on: letter == null, onTap: () => setState(() => _letter = null)),
+              _LetterChip(
+                  label: context.l10n.waiterAll,
+                  on: letter == null,
+                  onTap: () => setState(() => _letter = null)),
               for (final l in letters)
                 _LetterChip(
                   label: l,
@@ -71,9 +75,9 @@ class _WaiterTilesState extends State<WaiterTiles> {
           const SizedBox(height: 10),
         ],
         if (shown.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('No waiter matches.', style: TextStyle(color: AppColors.ink3)),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(context.l10n.waiterNoMatch, style: const TextStyle(color: AppColors.ink3)),
           )
         else
           GridView.builder(
@@ -97,7 +101,7 @@ class _WaiterTilesState extends State<WaiterTiles> {
     return Semantics(
       button: true,
       selected: on,
-      label: 'Sign in as ${w.name}',
+      label: context.l10n.waiterSignInAs(w.name),
       child: Material(
         color: on ? AppColors.brandSoft : AppColors.panel,
         borderRadius: AppRadii.brLg,
@@ -163,7 +167,9 @@ class _LetterChip extends StatelessWidget {
     return Semantics(
       button: true,
       selected: on,
-      label: label == 'All' ? 'All waiters' : 'Waiters starting with $label',
+      label: label == context.l10n.waiterAll
+          ? context.l10n.waiterAllWaiters
+          : context.l10n.waiterStartingWith(label),
       child: Material(
         color: on ? AppColors.ink : AppColors.panel,
         borderRadius: AppRadii.brSm,

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/app_config.dart';
+import '../../l10n/l10n.dart';
 import '../../models/context.dart';
 import '../../models/restaurant.dart';
 import '../../services/network_printer.dart';
@@ -214,7 +215,7 @@ class RestaurantPrinting {
         error = await join;
         _trace(mode, slip, error == null ? 'printed by that print' : 'that print failed');
       } else {
-        error = await _printOne(mode, slip, step);
+        error = await _printOne(mode, slip, step, cfg.language.receiptStrings);
         if (error == null) onPrinted?.call(slip);
       }
       if (error != null) failures.add(SlipFailure(slip, error));
@@ -224,14 +225,17 @@ class RestaurantPrinting {
 
   /// Sends one claimed slip; returns null when it printed, else the message.
   /// Settles the claim either way.
-  Future<String?> _printOne(SlipPrintMode mode, PrepSlip slip, _Step step) async {
+  /// G-64: the slip prints in this device's receipt language ([strings]).
+  Future<String?> _printOne(
+      SlipPrintMode mode, PrepSlip slip, _Step step, AppLocalizations strings) async {
     final registry = PrintedSlips.instance;
     final done = step.done!;
     final route = step.route!;
     final watch = Stopwatch()..start();
     String? error;
     try {
-      final bytes = encodeSlip(buildSlipLines(slip, width: step.width!));
+      final bytes =
+          encodeSlip(buildSlipLines(slip, width: step.width!, strings: strings));
       if (route.local != null) {
         await spooler.printRaw(route.local!, bytes);
       } else {
@@ -241,7 +245,7 @@ class RestaurantPrinting {
     } on ReceiptPrinterException catch (e) {
       error = e.message;
     } catch (_) {
-      error = 'Could not print the ${slip.stationName} slip.';
+      error = L10n.ui.prtSlipPrintFailed(slip.stationName);
     }
     if (identical(registry._inFlight[slip.key], done.future)) {
       registry._inFlight.remove(slip.key);
@@ -294,14 +298,15 @@ class RestaurantPrinting {
     final cfg = await loadConfig();
     final printer = cfg.receiptPrinterName;
     if (printer == null || printer.isEmpty) {
-      return 'No receipt printer set — configure one in Setup.';
+      return L10n.ui.prtNoReceiptPrinter;
     }
     final company = context?.company;
     final text = buildBillText(bill,
         companyName: company?.name ?? 'OrbixPOS',
         branchName: context?.branch.name ?? '',
         width: cfg.receiptWidthCols,
-        companyDetailLines: company == null ? const [] : companyReceiptLines(company));
+        companyDetailLines: company == null ? const [] : companyReceiptLines(company),
+        strings: cfg.language.receiptStrings);
     final bytes = cfg.printMode == 'plain' ? encodePlainText(text) : encodeEscPos(text);
     try {
       await spooler.printRaw(printer, bytes);
@@ -309,7 +314,7 @@ class RestaurantPrinting {
     } on ReceiptPrinterException catch (e) {
       return e.message;
     } catch (_) {
-      return 'Could not print the bill.';
+      return L10n.ui.prtBillPrintFailed;
     }
   }
 
@@ -318,8 +323,7 @@ class RestaurantPrinting {
     final cfg = await loadConfig();
     final local = cfg.stationPrinters[station.uid];
     if ((local == null || local.isEmpty) && station.address.isEmpty) {
-      return '${station.name} has no printer on this device or in the ERP. Choose a printer '
-          'here, or set its network address in the ERP.';
+      return L10n.ui.prtStationNoPrinter(station.name);
     }
     final slip = PrepSlip(
       isVoid: false,
@@ -331,9 +335,12 @@ class RestaurantPrinting {
       takeaway: true,
       round: 1,
       reprint: false,
-      byName: 'Printer test',
+      byName: cfg.language.receiptStrings.prtStationTestBy,
       at: DateTime.now(),
-      lines: [PrepSlipLine(productName: 'Test print', quantity: 1)],
+      lines: [
+        PrepSlipLine(
+            productName: cfg.language.receiptStrings.prtStationTestItem, quantity: 1)
+      ],
     );
     final failures = await printSlips([slip], mode: SlipPrintMode.reprint);
     return failures.isEmpty ? null : failures.first.message;

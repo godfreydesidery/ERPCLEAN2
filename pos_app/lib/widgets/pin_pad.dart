@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
+import '../l10n/l10n.dart';
 
 /// What a waiter did with the PIN pad.
 enum PinPadOutcome { done, usePassword }
@@ -120,10 +121,10 @@ class _PinPadState extends State<_PinPad> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('Enter your PIN', style: TextStyle(color: AppColors.ink2)),
+            Text(context.l10n.uiPinEnterYourPin, style: const TextStyle(color: AppColors.ink2)),
             const SizedBox(height: 14),
             Semantics(
-              label: '${_pin.length} of 4 digits entered',
+              label: context.l10n.uiPinDigitsEntered(_pin.length),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -172,11 +173,11 @@ class _PinPadState extends State<_PinPad> {
         actions: [
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context, PinPadOutcome.usePassword),
-            child: const Text('Use password instead'),
+            child: Text(context.l10n.uiPinUsePassword),
           ),
           TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
-            child: const Text('Cancel'),
+            child: Text(context.l10n.commonCancel),
           ),
         ],
       ),

@@ -1,4 +1,5 @@
 import '../core/json.dart';
+import '../l10n/l10n.dart';
 import 'enums.dart';
 
 /// A named customer's account as the till sees it (G-44):
@@ -163,20 +164,25 @@ String? debtPaymentProblem({
   required TenderType tenderType,
   String? reference,
 }) {
-  if (amount <= 0) return 'Enter the amount the customer is paying.';
+  final t = L10n.ui;
+  if (amount <= 0) return t.msgDebtEnterAmount;
   if (!kDebtPaymentTenders.contains(tenderType)) {
-    return 'Take a debt payment in cash, mobile money or card.';
+    return t.msgDebtTenderTypes;
   }
   if (tenderType != TenderType.cash && (reference?.trim() ?? '').isEmpty) {
     return tenderType == TenderType.mobileMoney
-        ? 'Key the mobile money transaction reference.'
-        : 'Key the card approval number.';
+        ? t.msgDebtKeyMobileRef
+        : t.msgDebtKeyCardApproval;
   }
   return null;
 }
 
 /// The message shown wherever credit or a debt payment is not possible offline.
 const String kCreditNeedsOnline = 'Credit and debt payments need the till to be online.';
+
+/// [kCreditNeedsOnline] in the screen language. The English constant stays for
+/// callers that need a compile-time constant.
+String get creditNeedsOnlineMessage => L10n.ui.msgCreditNeedsOnline;
 
 /// Whether the payment sheet may offer "On account" for [customerKind], and
 /// the one line to show when it may not (null = nothing worth saying).
@@ -192,11 +198,11 @@ const String kCreditNeedsOnline = 'Credit and debt payments need the till to be 
   if (customerKind == null || customerKind == 'CASH_WALK_IN') {
     return (available: false, note: null);
   }
-  if (offline) return (available: false, note: kCreditNeedsOnline);
+  if (offline) return (available: false, note: creditNeedsOnlineMessage);
   if (customerKind != 'CREDIT_ACCOUNT') {
     return (
       available: false,
-      note: 'This customer has no credit account, so they pay in full.'
+      note: L10n.ui.msgNoCreditAccount
     );
   }
   if (account != null && !account.creditAllowed) {
@@ -204,8 +210,8 @@ const String kCreditNeedsOnline = 'Credit and debt payments need the till to be 
       available: false,
       note: account.message ??
           (account.onHold
-              ? "This customer's account is on hold. Take full payment."
-              : 'This customer cannot buy on account.')
+              ? L10n.ui.msgAccountOnHold
+              : L10n.ui.msgCannotBuyOnAccount)
     );
   }
   return (available: true, note: null);

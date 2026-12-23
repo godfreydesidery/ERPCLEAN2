@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
 import '../models/sale.dart';
@@ -22,11 +23,10 @@ const double kMaxLineQuantity = 9999;
 /// set as fractional (kg, litres) accept one as before.
 String? quantityProblem(Unit unit, double qty) {
   if (qty > kMaxLineQuantity) {
-    return 'That quantity is too large — a line can hold at most 9,999. '
-        'Check the number and key it again.';
+    return L10n.ui.appCtlQtyTooLarge;
   }
   if (!unit.fractional && qty != qty.roundToDouble()) {
-    return '${unit.name} is sold in whole numbers only.';
+    return L10n.ui.appCtlWholeNumbersOnly(unit.name);
   }
   return null;
 }
