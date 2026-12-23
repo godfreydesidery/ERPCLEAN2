@@ -296,6 +296,8 @@ public final class AuditActions {
     public static final String CASH_TRANSFER_RECORD    = "CASH.TRANSFER.RECORD";
     public static final String CASH_ENTRY_RECORD       = "CASH.ENTRY.RECORD";
     public static final String CASH_SETTLEMENT_RECORD  = "CASH.SETTLEMENT.RECORD";
+    /** G-14: the one-off back-fill of cash-book rows for sales re-posted before the cash book followed. */
+    public static final String CASH_BOOK_CATCH_UP      = "CASH.BOOK.CATCH_UP";
     public static final String CHEQUE_REGISTER         = "CHEQUE.REGISTER";
     public static final String CHEQUE_CLEAR            = "CHEQUE.CLEAR";
     public static final String CHEQUE_CANCEL           = "CHEQUE.CANCEL";
@@ -526,6 +528,8 @@ public final class AuditActions {
     public static final String POS_OFFLINE_SALE_POST_LATE = "POS.OFFLINE.SALE_POST_LATE";
     /** ADR-0076: that sale's cash was moved out of the shift's cash over/short. */
     public static final String POS_OFFLINE_CASH_RECLASS  = "POS.OFFLINE.CASH_RECLASS";
+    /** ADR-0076: a late sale was voided, so its cash reclass was reversed (a new posting). */
+    public static final String POS_OFFLINE_CASH_RECLASS_REVERSED = "POS.OFFLINE.CASH_RECLASS_REV";
     // Pricing rules
     public static final String PRICING_TIER_CREATE       = "PRICING.TIER.CREATE";
     public static final String PRICING_TIER_UPDATE       = "PRICING.TIER.UPDATE";

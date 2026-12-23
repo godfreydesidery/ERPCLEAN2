@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,6 +31,9 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
     private static final Set<GlPostingFailureKind> KINDS = EnumSet.of(
             GlPostingFailureKind.STOCK_RECEIPT,
             GlPostingFailureKind.SALE_COGS,
+            GlPostingFailureKind.UNCOSTED_ISSUE,
+            GlPostingFailureKind.UNVALUED_INCREASE,
+            GlPostingFailureKind.TRACKING_WRITE,
             GlPostingFailureKind.PROJECT_COGS,
             GlPostingFailureKind.STOCK_RECEIPT_REVERSAL,
             GlPostingFailureKind.SALE_COGS_REVERSAL,
@@ -40,8 +44,23 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
     private final ObjectMapper mapper;
     private final InventoryValuationService valuation;
 
+    private final StockBatchService batches;
+    private final StockSerialService serials;
+    private final TrackingWriteIsolator isolator;
+
     public InventoryGlRetryHandler(InventoryGlPoster poster, ObjectMapper mapper,
                                   InventoryValuationService valuation) {
+        this(poster, mapper, valuation, null, null, null);
+    }
+
+    @Autowired
+    public InventoryGlRetryHandler(InventoryGlPoster poster, ObjectMapper mapper,
+                                  InventoryValuationService valuation,
+                                  StockBatchService batches, StockSerialService serials,
+                                  TrackingWriteIsolator isolator) {
+        this.isolator = isolator;
+        this.batches = batches;
+        this.serials = serials;
         this.valuation = valuation;
         this.poster = poster;
         this.mapper = mapper;
@@ -65,6 +84,12 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
                     : poster.postCogsInNewTx(r.companyId(), r.branchId(),
                             r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
                             list(a, CogsLeg.class));
+            case UNCOSTED_ISSUE -> repostUncosted(r, currency);
+            case UNVALUED_INCREASE -> valuation.valueUnvaluedIncrease(r.companyId(),
+                    text(a, "stockOnHandUid"), decimal(a, "qty"),
+                    a.path("opening").asBoolean(false), text(a, "movementUid"),
+                    r.postingDate(), text(a, "productCode"));
+            case TRACKING_WRITE -> repostTracking(r);
             case PROJECT_COGS -> poster.postCogsForProjectInNewTx(r.companyId(), r.branchId(),
                     r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
                     longValue(a, "projectId"), longValue(a, "projectTaskId"),
@@ -120,6 +145,33 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
             }
         }
         return entryUid;
+    }
+
+    /**
+     * G-12 re-post of a lot / serial write of a goods receipt that failed (nothing was written -
+     * the failed attempt rolled back to its savepoint). Repeats just that write; a failure
+     * propagates and leaves the exception open. There is no journal: the marker returned only
+     * tells the exceptions service the re-post succeeded.
+     */
+    private String repostTracking(GlPostingRetry r) {
+        JsonNode a = r.args();
+        if (batches == null || serials == null || isolator == null) {
+            throw new ConflictException("This posting exception cannot be re-posted automatically.");
+        }
+        Long locationId = longValue(a, "locationId");
+        Long productId = longValue(a, "productId");
+        Runnable write = "SERIAL".equals(text(a, "type"))
+                ? () -> serials.record(r.companyId(), r.branchId(), locationId, productId,
+                        text(a, "serialNumber"), r.sourceRef(), null)
+                : () -> batches.receiveQty(r.companyId(), r.branchId(), locationId, productId,
+                        text(a, "lotNumber"),
+                        mapper.convertValue(a.path("manufactureDate"), java.time.LocalDate.class),
+                        mapper.convertValue(a.path("expiryDate"), java.time.LocalDate.class),
+                        decimal(a, "qty"), null);
+        // Same marker as the receipt handler: if the write actually landed (the receipt event was
+        // retried after the exception was listed) the re-post resolves without writing it twice.
+        isolator.writeOnce(text(a, "idempotencyKey"), write);
+        return "TRACKING-WRITTEN";
     }
 
     private <T> List<T> list(JsonNode args, String field, Class<T> type) {

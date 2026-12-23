@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -273,7 +274,7 @@ public class InventoryGlPoster {
         String docLabel = docNumber != null ? docNumber : sourceRef;
         log.warn("InventoryGlPoster: no average cost for {} on {} — COGS not posted, flagged "
                 + "as a posting exception", names, docLabel);
-        recordFailure(GlPostingFailure.of(GlPostingFailureKind.SALE_COGS, companyId, branchId,
+        recordFailure(GlPostingFailure.of(GlPostingFailureKind.UNCOSTED_ISSUE, companyId, branchId,
                         JournalSourceType.COGS, sourceRef, docNumber, postingDate)
                 .arg("currency", currency)
                 .arg("legs", List.of())
@@ -282,6 +283,71 @@ public class InventoryGlPoster {
                         + " on " + docLabel + " because the product had no cost when it was "
                         + "sold. Set the product's cost or receive stock with a cost, then "
                         + "re-post to book the missing cost of sales."));
+    }
+
+    /**
+     * G-11 / INT-G20: lists a stock increase that carries no value - an opening balance entered
+     * without the opening-valuation permission or for a product with no cost, or an adjustment
+     * increase while the product has no average cost. The quantity stands (the user is not
+     * blocked); the case appears on GL Posting Exceptions as an {@code UNVALUED_INCREASE}
+     * exception, and re-posting it once the product has a cost books DR Inventory at that cost.
+     * Never throws.
+     *
+     * @param opening    true for an opening balance (source = the on-hand row), false for an
+     *                   adjustment (source = the movement)
+     * @param qty        the quantity that arrived, in base units
+     */
+    public void flagUnvaluedIncrease(Long companyId, Long branchId, LocalDate postingDate,
+                                     boolean opening, String stockOnHandUid, String movementUid,
+                                     Long productId, String productCode, BigDecimal qty,
+                                     String currency) {
+        if (qty == null || qty.signum() <= 0) {
+            return;
+        }
+        String what = opening ? "opening balance" : "stock increase";
+        String code = productCode != null ? productCode : "the product";
+        log.warn("InventoryGlPoster: {} of {} has no cost - quantity {} left unvalued, flagged as "
+                + "a posting exception", what, code, qty);
+        recordFailure(GlPostingFailure.of(GlPostingFailureKind.UNVALUED_INCREASE, companyId,
+                        branchId,
+                        opening ? JournalSourceType.OPENING_INVENTORY
+                                : JournalSourceType.STOCK_ADJUSTMENT,
+                        opening ? stockOnHandUid : movementUid, productCode, postingDate)
+                .arg("currency", currency)
+                .arg("opening", opening)
+                .arg("stockOnHandUid", stockOnHandUid)
+                .arg("movementUid", movementUid)
+                .arg("productId", productId)
+                .arg("productCode", productCode)
+                .arg("qty", qty),
+                new IllegalStateException("The " + what + " of " + qty.stripTrailingZeros()
+                        .toPlainString() + " for " + code + " was recorded without a value "
+                        + "because the product has no cost, so stock value and the ledger are "
+                        + "understated. Set the product's cost or receive stock with a cost, "
+                        + "then re-post to value it."));
+    }
+
+    /**
+     * G-12: lists a lot / serial write of a goods receipt that failed. The receipt's stock and
+     * journal stand. {@code args} carries what {@code InventoryGlRetryHandler} needs to repeat
+     * the one write ("type" = BATCH or SERIAL). Never throws.
+     */
+    public void flagTrackingWriteFailure(Long companyId, Long branchId, LocalDate postingDate,
+                                         String receiptUid, String receiptNumber,
+                                         Map<String, Object> args, Throwable cause) {
+        GlPostingFailure failure = GlPostingFailure.of(GlPostingFailureKind.TRACKING_WRITE,
+                companyId, branchId, null, receiptUid, receiptNumber, postingDate);
+        for (Map.Entry<String, Object> e : args.entrySet()) {
+            failure = failure.arg(e.getKey(), e.getValue());
+        }
+        String what = "SERIAL".equals(args.get("type")) ? "serial number " + args.get("serialNumber")
+                : "lot " + args.get("lotNumber");
+        // Generic on purpose: the underlying error text stays in the server log.
+        log.warn("InventoryGlPoster: {} of receipt {} not recorded - {}", what, receiptUid,
+                cause != null ? cause.getMessage() : "unknown");
+        recordFailure(failure, new IllegalStateException("The goods receipt "
+                + (receiptNumber != null ? receiptNumber + " " : "") + "was posted but its "
+                + what + " could not be recorded. Re-post to try again."));
     }
 
     // -------------------------------------------------------------------------

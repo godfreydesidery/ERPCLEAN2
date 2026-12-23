@@ -7,6 +7,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.erp.modules.cashbank.domain.enums.CashTxnType;
 import com.erp.modules.cashbank.service.CashBookJournalMirror;
 import com.erp.platform.events.DomainEvent;
 import com.erp.platform.events.DomainEventType;
@@ -45,6 +46,16 @@ class GlRepostCashBookHandlerTest {
         handler.handle(event("SALE_RETURN"));
         verify(mirror).mirrorSaleVoid(1L, 2L, "SRC1", "INV-1");
         verify(mirror).mirrorSaleReturn(1L, 2L, "SRC1", "INV-1");
+    }
+
+    @Test
+    void lateSaleCashReclass_isMirroredAsPosVariance_underTheInvoiceUid() {
+        when(mirror.mirrorPosCash(1L, 2L, CashTxnType.POS_VARIANCE, "SRC1", "J1", "INV-1"))
+                .thenReturn(1);
+        DomainEvent e = event("POS_CASH_VARIANCE");
+        handler.handle(e);
+        verify(mirror).mirrorPosCash(1L, 2L, CashTxnType.POS_VARIANCE, "SRC1", "J1", "INV-1");
+        verify(guard).markProcessed(GlRepostCashBookHandler.CONSUMER, e.getUid());
     }
 
     @Test

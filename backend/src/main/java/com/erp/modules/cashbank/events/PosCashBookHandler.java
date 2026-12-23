@@ -57,10 +57,15 @@ public class PosCashBookHandler implements DomainEventHandler {
         try {
             PosCashMovedPayload p = objectMapper.readValue(event.getPayload(),
                     PosCashMovedPayload.class);
-            CashTxnType type = PosCashMovedPayload.KIND_VARIANCE.equals(p.kind())
-                    ? CashTxnType.POS_VARIANCE : CashTxnType.POS_PAYOUT;
-            mirror.mirrorPosCash(event.getCompanyId(), event.getBranchId(), type,
-                    p.sourceUid(), p.journalEntryUid(), p.memo());
+            if (PosCashMovedPayload.KIND_VARIANCE_REVERSAL.equals(p.kind())) {
+                mirror.mirrorPosCashReversal(event.getCompanyId(), event.getBranchId(),
+                        p.sourceUid(), p.journalEntryUid(), p.memo());
+            } else {
+                CashTxnType type = PosCashMovedPayload.KIND_VARIANCE.equals(p.kind())
+                        ? CashTxnType.POS_VARIANCE : CashTxnType.POS_PAYOUT;
+                mirror.mirrorPosCash(event.getCompanyId(), event.getBranchId(), type,
+                        p.sourceUid(), p.journalEntryUid(), p.memo());
+            }
         } catch (Exception ex) {
             log.warn("PosCashBookHandler: cash-book row for event uid={} company={} not written "
                     + "— error={}", event.getUid(), event.getCompanyId(), ex.getMessage());

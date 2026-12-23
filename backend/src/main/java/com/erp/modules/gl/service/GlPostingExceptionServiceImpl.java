@@ -323,6 +323,9 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
             case SALE_RETURN -> GlSaleRepostedPayload.SALE_RETURN;
             case REVERSAL -> sourceType == JournalSourceType.SALES_REVERSAL
                     ? GlSaleRepostedPayload.SALE_VOID : null;
+            // G-15: a late offline sale's cash reclass that waited for a closed period.
+            case JOURNAL_DRAFT -> sourceType == JournalSourceType.POS_VARIANCE
+                    ? GlSaleRepostedPayload.POS_CASH_VARIANCE : null;
             default -> null;
         };
         if (mirror == null) {

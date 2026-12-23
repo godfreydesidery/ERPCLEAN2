@@ -29,7 +29,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** G-11: a sale of uncosted stock is listed as a SALE_COGS posting exception and can be re-posted. */
+/** G-11: a sale of uncosted stock is listed as an UNCOSTED_ISSUE posting exception and can be re-posted. */
 class UncostedIssueFlagTest {
 
     private static final LocalDate DAY = LocalDate.of(2026, 12, 23);
@@ -47,7 +47,7 @@ class UncostedIssueFlagTest {
         ArgumentCaptor<GlPostingFailure> failure = ArgumentCaptor.forClass(GlPostingFailure.class);
         ArgumentCaptor<Throwable> cause = ArgumentCaptor.forClass(Throwable.class);
         verify(recorder).record(failure.capture(), cause.capture());
-        assertThat(failure.getValue().kind()).isEqualTo(GlPostingFailureKind.SALE_COGS);
+        assertThat(failure.getValue().kind()).isEqualTo(GlPostingFailureKind.UNCOSTED_ISSUE);
         assertThat(failure.getValue().sourceType()).isEqualTo(JournalSourceType.COGS);
         assertThat(failure.getValue().sourceRef()).isEqualTo("INVUID");
         assertThat(failure.getValue().documentNumber()).isEqualTo("INV-0458");
@@ -118,7 +118,7 @@ class UncostedIssueFlagTest {
                 "legs", List.of(),
                 "uncosted", List.of(Map.of("productId", 7, "productCode", "PROD-0852", "qty", 3)));
         JsonNode node = mapper.valueToTree(args);
-        return new GlPostingRetry(GlPostingFailureKind.SALE_COGS, 1L, 10L,
+        return new GlPostingRetry(GlPostingFailureKind.UNCOSTED_ISSUE, 1L, 10L,
                 JournalSourceType.COGS, "INVUID", "INV-0458", DAY, node);
     }
 }

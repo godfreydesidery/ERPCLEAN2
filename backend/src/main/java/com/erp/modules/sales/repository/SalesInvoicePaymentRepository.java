@@ -59,14 +59,15 @@ public interface SalesInvoicePaymentRepository extends JpaRepository<SalesInvoic
     /**
      * ADR-0076 D-4: cash of the late sales ALREADY moved out of the shift's cash over - every late
      * sale posted into it except {@code excludeInvoiceId} (the one being posted now). A late sale
-     * voided afterwards still counts: its cash reclass journal stays posted.
+     * voided afterwards no longer counts: voiding it reverses its cash reclass journal (a new
+     * posting), which gives its share of the over back.
      */
     @Query("""
             SELECT COALESCE(SUM(p.amount - COALESCE(p.changeAmount, 0)), 0)
             FROM SalesInvoicePayment p
             WHERE p.invoice.companyId = :companyId
               AND p.invoice.posSessionId = :sessionId
-              AND p.invoice.status IN ('FINALISED', 'VOID')
+              AND p.invoice.status = 'FINALISED'
               AND p.invoice.syncedAt > :closedAt
               AND p.invoice.id <> :excludeInvoiceId
               AND p.tenderType = 'CASH'
