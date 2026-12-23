@@ -221,6 +221,15 @@ public class InventoryValuationServiceImpl implements InventoryValuationService 
         }
     }
 
+    @Override
+    public BigDecimal currentAvgCost(Long companyId, Long productId) {
+        return onHands.findByCompanyIdAndProductId(companyId, productId).stream()
+                .map(StockOnHand::getAvgCost)
+                .filter(java.util.Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
     /**
      * ADR-0028 D-2 FIX (Finding 2): resolves avg_cost from all location rows for (company, product)
      * so that an issue from LOC1 when stock also sits at LOC2 costs at the true company-product avg,

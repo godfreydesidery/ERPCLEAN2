@@ -141,6 +141,17 @@ public class DomainEvent {
         // else stays PENDING — retried next poll
     }
 
+    /**
+     * Puts a parked {@code FAILED} event back in the queue with a fresh retry budget (INT-G01).
+     * {@code attempt_count} restarts at 0 because the poller only picks rows below the cap; the
+     * count it had is kept in the replay's audit row. {@code last_error} is kept until the next
+     * attempt replaces it. The caller checks the status first.
+     */
+    void requeue() {
+        this.status       = DomainEventStatus.PENDING;
+        this.attemptCount = 0;
+    }
+
     private static String truncate(String s, int max) {
         if (s == null) return null;
         return s.length() <= max ? s : s.substring(0, max);

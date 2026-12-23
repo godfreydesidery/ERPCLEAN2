@@ -16,6 +16,10 @@ public interface EmployeeLoanRepository extends JpaRepository<EmployeeLoan, Long
     @Query("SELECT l.companyId FROM EmployeeLoan l WHERE l.uid = :uid")
     Optional<Long> findCompanyIdByUid(String uid);
 
+    Optional<EmployeeLoan> findByCompanyIdAndId(Long companyId, Long id);
+
+    Optional<EmployeeLoan> findByCompanyIdAndLoanNumber(Long companyId, String loanNumber);
+
     Page<EmployeeLoan> findByCompanyId(Long companyId, Pageable pageable);
 
     List<EmployeeLoan> findByCompanyIdAndEmployeeId(Long companyId, Long employeeId);

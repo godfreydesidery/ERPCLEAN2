@@ -6,6 +6,10 @@ import com.erp.modules.gl.service.GlPostingRetryHandler;
 import com.erp.modules.stock.service.InventoryGlPoster.CogsLeg;
 import com.erp.modules.stock.service.InventoryGlPoster.ProjectCogsLeg;
 import com.erp.modules.stock.service.InventoryGlPoster.ReceiptLeg;
+import com.erp.modules.stock.service.InventoryGlPoster.UncostedLeg;
+import com.erp.platform.common.api.ConflictException;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -34,8 +38,11 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
 
     private final InventoryGlPoster poster;
     private final ObjectMapper mapper;
+    private final InventoryValuationService valuation;
 
-    public InventoryGlRetryHandler(InventoryGlPoster poster, ObjectMapper mapper) {
+    public InventoryGlRetryHandler(InventoryGlPoster poster, ObjectMapper mapper,
+                                  InventoryValuationService valuation) {
+        this.valuation = valuation;
         this.poster = poster;
         this.mapper = mapper;
     }
@@ -53,9 +60,11 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
             case STOCK_RECEIPT -> poster.postReceiptInNewTx(r.companyId(), r.branchId(),
                     r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
                     list(a, ReceiptLeg.class));
-            case SALE_COGS -> poster.postCogsInNewTx(r.companyId(), r.branchId(),
-                    r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
-                    list(a, CogsLeg.class));
+            case SALE_COGS -> a.path("uncosted").isArray() && !a.path("uncosted").isEmpty()
+                    ? repostUncosted(r, currency)
+                    : poster.postCogsInNewTx(r.companyId(), r.branchId(),
+                            r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
+                            list(a, CogsLeg.class));
             case PROJECT_COGS -> poster.postCogsForProjectInNewTx(r.companyId(), r.branchId(),
                     r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
                     longValue(a, "projectId"), longValue(a, "projectTaskId"),
@@ -75,6 +84,67 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
             default -> throw new IllegalArgumentException(
                     "This posting cannot be re-posted from the stock ledger.");
         };
+    }
+
+    /**
+     * G-11 re-post of a sale/delivery whose stock left with no cost: once every product on the
+     * exception now has an average cost, books the missing cost of sales as a catch-up journal
+     * per product - DR COGS / CR Inventory at that cost, under the source ref
+     * {@link InventoryGlPoster#uncostedCatchUpRef} (NOT the document's own COGS ref, which the
+     * by-source idempotency guard would answer with the document's original journal, posting
+     * nothing). Refused while any product is still uncosted.
+     *
+     * <p>The stock value is deliberately NOT lowered here. Whatever gave the product its cost (a
+     * receipt onto the negative balance, an opening valuation) set {@code on_hand_value} to the
+     * CURRENT quantity x cost, which is already net of the quantity the sale issued, so lowering it
+     * again by that quantity double-counted the issue and put stock value below the GL (shown by
+     * {@code InventoryValuationServiceIT}). The books were short only in the GL (no COGS, inventory
+     * overstated); this journal closes exactly that gap. A void of the sale restores the stock
+     * value of the catch-up (see {@code SaleReversalStockHandler}). Idempotent by the per-product
+     * source ref, so a retry after a rolled-back attempt reuses the committed journal.
+     */
+    private String repostUncosted(GlPostingRetry r, String currency) {
+        // One leg per product (a document may carry the same product on several lines).
+        java.util.Map<Long, UncostedLeg> byProduct = new java.util.LinkedHashMap<>();
+        for (UncostedLeg u : list(r.args(), "uncosted", UncostedLeg.class)) {
+            byProduct.merge(u.productId(), u, (x, y) ->
+                    new UncostedLeg(x.productId(), x.productCode(), x.qty().add(y.qty())));
+        }
+        List<CogsLeg> legs = new ArrayList<>();
+        List<String> stillUncosted = new ArrayList<>();
+        for (UncostedLeg u : byProduct.values()) {
+            BigDecimal avg = valuation.currentAvgCost(r.companyId(), u.productId());
+            if (avg == null || avg.signum() <= 0) {
+                stillUncosted.add(u.productCode());
+            } else {
+                legs.add(new CogsLeg(u.productId(), u.productCode(),
+                        u.qty().multiply(avg).setScale(4, RoundingMode.HALF_UP)));
+            }
+        }
+        if (!stillUncosted.isEmpty()) {
+            throw new ConflictException("No cost is set yet for " + String.join(", ", stillUncosted)
+                    + ". Set the product's cost or receive stock with a cost, then re-post.");
+        }
+        String lastEntryUid = null;
+        for (CogsLeg leg : legs) {
+            String entryUid = poster.postUncostedCatchUpInNewTx(r.companyId(), r.branchId(),
+                    r.postingDate(), r.sourceRef(), r.documentNumber(), currency, leg,
+                    byProduct.get(leg.productId()).qty());
+            if (entryUid == null) {
+                return null;   // swallowed: nothing in stock changed, the exception stays open
+            }
+            lastEntryUid = entryUid;
+        }
+        return lastEntryUid;
+    }
+
+    private <T> List<T> list(JsonNode args, String field, Class<T> type) {
+        JsonNode node = args.path(field);
+        if (!node.isArray()) {
+            return List.of();
+        }
+        return mapper.convertValue(node,
+                mapper.getTypeFactory().constructCollectionType(List.class, type));
     }
 
     private <T> List<T> list(JsonNode args, Class<T> type) {

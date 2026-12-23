@@ -260,4 +260,23 @@ describe('PosSessionDetailComponent — names the cashier, till and branch', () 
     expect(overview).not.toContain('99');
     expect(overview).not.toContain('Asha Mrema');
   });
+
+  it('shows late synced sales and the variance once their cash is explained (ADR-0076)', async () => {
+    const { overview } = await render({
+      ...reconciledSession,
+      varianceAmount: '11800.00',
+      lateSyncedSales: { count: 1, grossTotalAmount: 11800, cashAmount: 11800, adjustedVarianceAmount: 0 },
+    });
+
+    expect(overview).toContain('Late synced sales');
+    expect(overview).toContain('11,800.00');
+    expect(overview).toContain('Variance after late sales');
+    expect(overview).toContain('posted into it');
+  });
+
+  it('shows no late-sales line when the shift has none', async () => {
+    const { overview } = await render(reconciledSession);
+
+    expect(overview).not.toContain('Late synced sales');
+  });
 });

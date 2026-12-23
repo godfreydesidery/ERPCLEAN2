@@ -79,6 +79,8 @@ class PayrollPostingHandlerIT extends PostgresIntegrationTest {
     @Autowired private IamTestData testData;
     // For fix #1/#2 loan-deduction balance test
     @Autowired private EmployeeLoanRepository loanRepository;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
+    @Autowired private com.erp.modules.hr.repository.EmployeeLoanInstallmentRepository installmentRepository;
     @Autowired private EmployeeRepository employeeRepository;
     @Autowired private ChartOfAccountRepository chartOfAccountRepository;
     @Autowired private GlConfigRepository glConfigRepository;
@@ -254,6 +256,59 @@ class PayrollPostingHandlerIT extends PostgresIntegrationTest {
                 .toList();
         assertThat(entries).hasSize(2)
                 .as("two GL entries expected: original PAYROLL + PAYROLL_REVERSAL");
+    }
+
+    // =========================================================================
+    // INT-G21: a reversal still finds the journal when the run's glEntryUid was never set
+    // (a posting-exception re-post posts the journal but does not touch the run)
+    // =========================================================================
+
+    @Test
+    void reverse_whenRunHasNoGlEntryUid_stillReversesTheLiveJournal() {
+        PayrollRunDto posted = createCalculateApprovePost();
+        dispatcher.dispatchOne(getPendingEvent(DomainEventType.PAYROLL_FINALISED, posted.uid()).getId());
+        jdbc.update("UPDATE payroll_runs SET gl_entry_uid = NULL WHERE uid = ?", posted.uid());
+
+        RequestContext.set(new RequestContext.Principal(
+                rootId, "glp_root", true, company.getId(), branch.getId(), null));
+        payrollRunService.reverse(posted.uid());
+        dispatcher.dispatchOne(getPendingEvent(DomainEventType.PAYROLL_REVERSED, posted.uid()).getId());
+
+        var entries = journalEntryRepo.findAll().stream()
+                .filter(e -> posted.uid().equals(e.getSourceRef())).toList();
+        assertThat(entries).as("original + reversal even though glEntryUid was null").hasSize(2);
+    }
+
+    // =========================================================================
+    // G-03: posting takes the instalment off the loan; reversing puts it back
+    // =========================================================================
+
+    @Test
+    void post_reducesLoanOutstanding_andReverseRestoresIt() {
+        var emp = employeeRepository.findByUid(employeeUid).orElseThrow();
+        Long loanAccountId = glConfigRepository
+                .findByCompanyIdAndConfigKey(company.getId(), GlConfigKey.EMPLOYEE_LOAN_RECEIVABLE)
+                .map(cfg -> cfg.getAccountId()).orElseThrow();
+        EmployeeLoan loan = new EmployeeLoan(company.getId(), emp.getId(), "LN-TEST-002",
+                new BigDecimal("100000"), new BigDecimal("50000"), loanAccountId,
+                LocalDate.of(2024, 1, 1), "TZS", rootId);
+        loan.setStatus(LoanStatus.ACTIVE);
+        loan = loanRepository.save(loan);
+
+        PayrollRunDto posted = createCalculateApprovePost();
+
+        EmployeeLoan afterPost = loanRepository.findById(loan.getId()).orElseThrow();
+        assertThat(afterPost.getOutstandingAmount()).isEqualByComparingTo("50000");
+        var installments = installmentRepository.findByEmployeeLoanIdOrderByInstallmentNoAsc(loan.getId());
+        assertThat(installments).hasSize(1);
+        assertThat(installments.get(0).getStatus().name()).isEqualTo("DEDUCTED");
+
+        payrollRunService.reverse(posted.uid());
+
+        EmployeeLoan afterReverse = loanRepository.findById(loan.getId()).orElseThrow();
+        assertThat(afterReverse.getOutstandingAmount()).isEqualByComparingTo("100000");
+        assertThat(installmentRepository.findByEmployeeLoanIdOrderByInstallmentNoAsc(loan.getId()).get(0)
+                .getStatus().name()).isEqualTo("CANCELLED");
     }
 
     // =========================================================================

@@ -56,4 +56,15 @@ public interface GLPostingService {
     java.util.List<String> findLiveEntryUids(Long companyId,
                                              com.erp.modules.gl.domain.enums.JournalSourceType sourceType,
                                              String sourceRef);
+
+    /**
+     * Idempotency-by-source lookup for the REQUIRES_NEW "safe" posters: the oldest live (not
+     * reversed, not itself a reversal) entry already posted for this (company, source type, source
+     * ref), with its lines. A safe poster that finds one treats the document as already posted -
+     * it posts nothing and records no posting exception - so a re-run of an outbox dispatch whose
+     * own transaction rolled back (while the poster's separate transaction committed) is harmless.
+     * Read-only; company-scoped.
+     */
+    java.util.Optional<JournalEntryDto> findLiveEntry(Long companyId,
+            com.erp.modules.gl.domain.enums.JournalSourceType sourceType, String sourceRef);
 }

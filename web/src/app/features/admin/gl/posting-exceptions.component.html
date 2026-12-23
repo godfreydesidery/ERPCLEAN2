@@ -121,7 +121,7 @@
       </div>
     </div>
 
-    <!-- Undelivered background events (INT-G01) — read-only -->
+    <!-- Undelivered background events (INT-G01); Retry re-queues a FAILED one (GL.POST) -->
     <div class="card mb-3" aria-labelledby="peEventsTitle">
       <div class="card-body">
         <h2 id="peEventsTitle" class="h6 mb-2">Background updates not delivered</h2>
@@ -149,8 +149,9 @@
                     </span>
                   }
                   Updates that one module sends another (stock, ledger, receivables…) after a sale,
-                  receipt or posting. Failed ones are not retried automatically — share the
-                  reference with support. Figures that depend on them may be incomplete.
+                  receipt or posting. Failed ones are not retried automatically: fix the cause, then
+                  retry them, or share the reference with support. Figures that depend on them may
+                  be incomplete.
                 </p>
                 @if (eventState() === 'hidden') {
                   <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadEvents(0)">
@@ -177,6 +178,7 @@
                               <th scope="col">Status</th>
                               <th scope="col" class="num">Attempts</th>
                               <th scope="col">Reference</th>
+                              <th scope="col"><span class="visually-hidden">Actions</span></th>
                             </tr>
                           </thead>
                           <tbody>
@@ -194,6 +196,22 @@
                                 </td>
                                 <td class="num mono small">{{ ev.attemptCount }}</td>
                                 <td class="mono small">{{ ev.uid }}</td>
+                                <td>
+                                  @if (ev.status === 'FAILED') {
+                                    <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
+                                            [disabled]="!canRepost() || retryingUid() !== null"
+                                            [attr.title]="canRepost() ? null : 'Retrying needs permission to post journals.'"
+                                            [attr.aria-label]="'Retry ' + eventLabel(ev.eventType) + ' ' + ev.uid"
+                                            (click)="retryEvent(ev)">
+                                      @if (retryingUid() === ev.uid) {
+                                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                                      } @else {
+                                        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+                                      }
+                                      Retry
+                                    </button>
+                                  }
+                                </td>
                               </tr>
                             }
                           </tbody>

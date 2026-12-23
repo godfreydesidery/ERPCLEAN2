@@ -11,6 +11,7 @@ import {
   OfflinePeriodDto,
   OfflineReviewDto,
   OfflineReviewStatus,
+  PostedHeldSaleDto,
   OpenSessionRequest,
   PosPayoutRequest,
   PosSaleRequest,
@@ -91,6 +92,11 @@ export class PosService {
       `${this.offlineReviewBase}/uid/${uid}/acknowledge`,
       trimmed ? { note: trimmed } : {},
     );
+  }
+
+  /** ADR-0076: books a held sale whose shift was already closed into that shift. */
+  postHeldSale(uid: string): Observable<PostedHeldSaleDto> {
+    return this.http.post<PostedHeldSaleDto>(`${this.offlineReviewBase}/uid/${uid}/post`, {});
   }
 
   listOfflinePeriods(page = 0, size = 20): Observable<PagedRows<OfflinePeriodDto>> {

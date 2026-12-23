@@ -4,6 +4,8 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { SessionStore } from '../../../core/auth/session.store';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
+import { ToastService } from '../../../core/feedback/toast.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { formatMoney } from '../../../shared/money.util';
 import { Company } from '../models/company.model';
@@ -44,7 +46,9 @@ function isoDate(d: Date): string {
  * GL "Posting exceptions" (ACC-02): automatic postings that failed — a closed or missing period, an
  * unmapped or inactive account, a missing rate — and were swallowed so the sale or stock movement
  * could stand. Lists them (GL.VIEW) and re-posts one through the poster that failed (GL.POST),
- * exactly once. Also shows the sales-vs-GL revenue and VAT tie-out for the chosen dates.
+ * exactly once. Also shows the sales-vs-GL revenue and VAT tie-out for the chosen dates, and the
+ * background updates between modules that could not be delivered — a FAILED one can be put back in
+ * the queue with Retry (GL.POST, the same code as re-posting).
  */
 @Component({
   selector: 'app-posting-exceptions',
@@ -57,6 +61,8 @@ export class PostingExceptionsComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   protected readonly session = inject(SessionStore);
+  private readonly confirmDialog = inject(ConfirmService);
+  private readonly toast = inject(ToastService);
 
   protected readonly sourceTypes = EXCEPTION_SOURCE_TYPES;
   protected readonly money = formatMoney;
@@ -79,12 +85,15 @@ export class PostingExceptionsComponent {
   readonly tieOut = signal<GlSalesTieOutDto | null>(null);
   readonly tieOutState = signal<'loading' | 'idle' | 'error'>('idle');
 
-  // Undelivered background events (INT-G01) — read-only; nothing here replays or changes one.
+  // Undelivered background events (INT-G01). Listing is GL.VIEW; Retry puts a FAILED one back in
+  // the queue and needs GL.POST (the backend endpoint's code).
   readonly eventSummary = signal<StuckDomainEventSummaryDto | null>(null);
   readonly eventSummaryState = signal<'loading' | 'idle' | 'error'>('idle');
   readonly eventRows = signal<StuckDomainEventDto[]>([]);
   readonly eventMeta = signal<PageMeta>({ page: 0, size: DEFAULT_SIZE, totalElements: 0, totalPages: 0, hasNext: false });
   readonly eventState = signal<'hidden' | 'loading' | 'idle' | 'error'>('hidden');
+  /** Uid of the event whose retry is in flight (one at a time). */
+  readonly retryingUid = signal<string | null>(null);
   readonly eventTotal = computed(() => {
     const s = this.eventSummary();
     return s ? Number(s.failed) + Number(s.retrying) : 0;
@@ -147,6 +156,11 @@ export class PostingExceptionsComponent {
     this.eventSummaryState.set('loading');
     this.eventState.set('hidden');
     this.eventRows.set([]);
+    this.fetchEventSummary(companyId);
+  }
+
+  /** Refresh the counts without closing an open details list. */
+  private fetchEventSummary(companyId: string): void {
     this.glService.getFailedEventsSummary(companyId).subscribe({
       next: (s) => {
         this.eventSummary.set(s);
@@ -176,6 +190,52 @@ export class PostingExceptionsComponent {
 
   hideEvents(): void {
     this.eventState.set('hidden');
+  }
+
+  /**
+   * Put one FAILED event back in the queue so it is delivered again. Asks first; the outcome is a
+   * toast, and the counts and the open list are refreshed either way (someone may have retried it
+   * already).
+   */
+  async retryEvent(ev: StuckDomainEventDto): Promise<void> {
+    const companyId = this.selectedCompanyId();
+    if (!companyId || ev.status !== 'FAILED' || !this.canRepost() || this.retryingUid()) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Retry this background update?',
+      message:
+        'It goes back in the queue and is delivered again within a few seconds. Fix the cause first ' +
+        '(for example map the missing posting account or reopen the period), or it will fail again.',
+      confirmLabel: 'Retry',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    this.retryingUid.set(ev.uid);
+    this.glService.replayFailedEvent(companyId, ev.uid).subscribe({
+      next: () => {
+        this.retryingUid.set(null);
+        this.toast.success(`${this.eventLabel(ev.eventType)} is queued again and will be delivered shortly.`);
+        this.afterRetry(companyId);
+      },
+      error: (err: unknown) => {
+        this.retryingUid.set(null);
+        this.toast.error(this.retryErrorText(err));
+        this.afterRetry(companyId);
+      },
+    });
+  }
+
+  private afterRetry(companyId: string): void {
+    this.fetchEventSummary(companyId);
+    if (this.eventState() !== 'hidden') this.loadEvents(this.eventMeta().page);
+  }
+
+  private retryErrorText(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      if (err.status === 403) return "You don't have permission to retry background updates.";
+      const first = err.error?.errors?.[0];
+      if (typeof first === 'string' && first.trim()) return first;
+    }
+    return 'The update could not be queued again. Please try again.';
   }
 
   /** "SALE.POSTED" → "Sale posted" — the event type as a person reads it. */

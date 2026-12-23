@@ -7,6 +7,7 @@ import com.erp.modules.sales.repository.DeliveryLineRepository;
 import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.service.InventoryGlPoster;
 import com.erp.modules.stock.service.InventoryGlPoster.CogsLeg;
+import com.erp.modules.stock.service.InventoryGlPoster.UncostedLeg;
 import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.RecipeExplosionResolver;
 import com.erp.modules.stock.service.StockPostingService;
@@ -109,14 +110,15 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
         RequestContext.set(RequestContext.Principal.system(event.getCompanyId(), event.getBranchId()));
         try {
             List<CogsLeg> cogsLegs = new ArrayList<>();
+            List<UncostedLeg> uncosted = new ArrayList<>();
             MovementSourceKeys keys = MovementSourceKeys.forEvent(event.getUid());
 
             for (DeliveryConfirmedPayload.LineItem line : payload.lines()) {
-                processLine(event, payload, line, cogsLegs, keys);
+                processLine(event, payload, line, cogsLegs, uncosted, keys);
             }
 
+            LocalDate postingDate = calendar.dateOf(event.getCompanyId(), payload.deliveredAt());
             if (!cogsLegs.isEmpty()) {
-                LocalDate postingDate = calendar.dateOf(event.getCompanyId(), payload.deliveredAt());
                 String glEntryUid = glPoster.postCogsInNewTx(
                         event.getCompanyId(), event.getBranchId(), postingDate,
                         payload.deliveryUid(), payload.deliveryNumber(), "TZS", cogsLegs);
@@ -126,6 +128,9 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
                             payload.deliveryUid());
                 }
             }
+            // G-11: stock that left with no average cost — listed on GL Posting Exceptions.
+            glPoster.flagUncostedIssue(event.getCompanyId(), event.getBranchId(), postingDate,
+                    payload.deliveryUid(), payload.deliveryNumber(), "TZS", uncosted);
         } finally {
             if (previous == null) {
                 RequestContext.clear();
@@ -138,7 +143,7 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
     }
 
     private void processLine(DomainEvent event, DeliveryConfirmedPayload payload,
-                             DeliveryConfirmedPayload.LineItem line, List<CogsLeg> cogsLegs,
+                             DeliveryConfirmedPayload.LineItem line, List<CogsLeg> cogsLegs, List<UncostedLeg> uncosted,
                              MovementSourceKeys keys) {
         ProductDto product = productService.getByUid(line.productUid());
 
@@ -157,7 +162,7 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
             // SalesReturnServiceImpl can pro-rate the original cost for partial returns (ADR-0021 D-11).
             BigDecimal totalComponentValue = BigDecimal.ZERO;
             for (RecipeExplosionResolver.ExplosionLine comp : components) {
-                BigDecimal compValue = processComponent(event, payload, comp, cogsLegs, keys);
+                BigDecimal compValue = processComponent(event, payload, comp, cogsLegs, uncosted, keys);
                 if (compValue != null) {
                     totalComponentValue = totalComponentValue.add(compValue);
                 }
@@ -174,7 +179,7 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
             log.info("DeliveryIssueStockHandler: skipping non-stockable product uid={} on delivery uid={}",
                     line.productUid(), payload.deliveryUid());
         } else {
-            processSimpleLine(event, payload, line, product, cogsLegs, keys);
+            processSimpleLine(event, payload, line, product, cogsLegs, uncosted, keys);
         }
     }
 
@@ -186,7 +191,7 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
      */
     private BigDecimal processComponent(DomainEvent event, DeliveryConfirmedPayload payload,
                                         RecipeExplosionResolver.ExplosionLine comp,
-                                        List<CogsLeg> cogsLegs, MovementSourceKeys keys) {
+                                        List<CogsLeg> cogsLegs, List<UncostedLeg> uncosted, MovementSourceKeys keys) {
         // Allocated before any early return so a skipped component still consumes its slot.
         String sourceKey = keys.nextFor(comp.productId());
 
@@ -225,6 +230,7 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
             log.warn("DeliveryIssueStockHandler: avg_cost not established for component productId={} " +
                              "on delivery uid={} — COGS leg skipped",
                     comp.productId(), payload.deliveryUid());
+            uncosted.add(new UncostedLeg(comp.productId(), codeOf(comp.productId()), issuedMagnitude));
         } else {
             cogsLegs.add(new CogsLeg(comp.productId(), comp.productId().toString(), issuedValue));
         }
@@ -233,7 +239,7 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
 
     private void processSimpleLine(DomainEvent event, DeliveryConfirmedPayload payload,
                                     DeliveryConfirmedPayload.LineItem line, ProductDto product,
-                                    List<CogsLeg> cogsLegs, MovementSourceKeys keys) {
+                                    List<CogsLeg> cogsLegs, List<UncostedLeg> uncosted, MovementSourceKeys keys) {
         // One key per LINE — a delivery may legitimately carry the same product twice.
         String sourceKey = keys.nextFor(line.productId());
 
@@ -277,6 +283,8 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
             log.warn("DeliveryIssueStockHandler: avg_cost not established for product uid={} " +
                              "on delivery uid={} — COGS leg skipped",
                     line.productUid(), payload.deliveryUid());
+            uncosted.add(new UncostedLeg(line.productId(),
+                    product.code() != null ? product.code() : line.productUid(), issuedQty));
         } else {
             cogsLegs.add(new CogsLeg(line.productId(),
                     product.code() != null ? product.code() : line.productUid(),
@@ -290,6 +298,16 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
                 dl.setIssueValueAmount(issuedValue);
                 dl.setUpdatedAt(Instant.now());
             });
+        }
+    }
+
+    /** Product code for an exploded component (the explosion line carries only the id). */
+    private String codeOf(Long productId) {
+        try {
+            ProductDto p = productService.getById(productId);
+            return p.code() != null ? p.code() : p.name();
+        } catch (RuntimeException ex) {
+            return "product " + productId;
         }
     }
 

@@ -46,7 +46,7 @@ public class GlPostingExceptionController {
     /**
      * Cross-module events of the company that could not be delivered (INT-G01): parked FAILED
      * after the retry cap and, with {@code includeRetrying}, PENDING ones that already failed.
-     * Read-only — nothing here replays or changes an event. Same gate as this page (GL.VIEW).
+     * Read-only (the replay is its own GL.POST endpoint below). Same gate as this page (GL.VIEW).
      */
     @GetMapping("/failed-events")
     @PreAuthorize("@perm.has('GL.VIEW')")
@@ -57,6 +57,19 @@ public class GlPostingExceptionController {
             @RequestParam(defaultValue = "20") int size) {
         Page<StuckDomainEventDto> result = stuckEvents.list(companyId, includeRetrying, page, size);
         return ApiResponse.ok(result.getContent(), PageMeta.from(result));
+    }
+
+    /**
+     * Puts one FAILED event of the company back in the queue (INT-G01): the dispatcher delivers it
+     * again with a fresh retry budget. Audited. GL.POST — the same code as re-posting an exception,
+     * since a replay typically posts the stock, ledger or receivables work that was missing. 409
+     * when the event is not FAILED (already delivered, or already queued).
+     */
+    @PostMapping("/failed-events/uid/{uid}/replay")
+    @PreAuthorize("@perm.has('GL.POST')")
+    public StuckDomainEventDto replayFailedEvent(@PathVariable String uid,
+                                                 @RequestParam Long companyId) {
+        return stuckEvents.replay(companyId, uid);
     }
 
     /** How many of the company's events are FAILED / still retrying (INT-G01). GL.VIEW. */

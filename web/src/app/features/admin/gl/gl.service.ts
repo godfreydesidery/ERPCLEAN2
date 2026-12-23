@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
-import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
+import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import { ExportFormat } from '../reporting/models/reporting.model';
 import { todayLocal } from '../../../shared/date.util';
@@ -231,6 +231,18 @@ export class GlService {
     return this.http.get<StuckDomainEventSummaryDto>(
       `${this.base}/posting-exceptions/failed-events/summary`,
       { params: { companyId } },
+    );
+  }
+
+  /**
+   * Put one FAILED background event back in the queue so it is delivered again (INT-G01). GL.POST,
+   * the same code as re-posting an exception. Errors stay silent here: the screen toasts its own.
+   */
+  replayFailedEvent(companyId: string, uid: string): Observable<StuckDomainEventDto> {
+    return this.http.post<StuckDomainEventDto>(
+      `${this.base}/posting-exceptions/failed-events/uid/${uid}/replay`,
+      null,
+      { params: { companyId }, context: new HttpContext().set(SILENT_ERROR, true) },
     );
   }
 

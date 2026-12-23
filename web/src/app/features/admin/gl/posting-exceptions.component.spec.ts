@@ -6,6 +6,7 @@
  *  3. Re-post is offered only to GL.POST holders, sends the optional date, then refreshes.
  *  4. A refused re-post shows the server's user-safe message and keeps the panel open.
  *  5. No axe violations with rows, tie-out and the re-post panel open.
+ *  6. Retry of a FAILED background event (INT-G01): confirm first, GL.POST only, toasts the outcome.
  */
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -14,6 +15,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { SessionStore } from '../../../core/auth/session.store';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
+import { ToastService } from '../../../core/feedback/toast.service';
 import { assertA11y } from '../../../../testing/a11y.helper';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
@@ -39,7 +42,12 @@ const TIE_OUT = {
   revenueDifference: 100, vatDifference: 18,
 };
 
-function makeBed(opts: { canPost?: boolean; repost?: () => unknown; summary?: { failed: number; retrying: number } } = {}) {
+function makeBed(opts: {
+  canPost?: boolean;
+  repost?: () => unknown;
+  replay?: () => unknown;
+  summary?: { failed: number; retrying: number };
+} = {}) {
   const { canPost = true } = opts;
   const listSpy = vi.fn(() => of({ rows: [ROW], meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false } }));
   const tieSpy = vi.fn(() => of(TIE_OUT));
@@ -48,6 +56,7 @@ function makeBed(opts: { canPost?: boolean; repost?: () => unknown; summary?: { 
   const repostSpy = vi.fn(opts.repost ?? (() => of({
     exceptionUid: 'EX1', outcome: 'REPOSTED', journalEntryUid: 'JE1', batchNumber: 'JB-0009', postingDate: '2026-01-05',
   })));
+  const replaySpy = vi.fn(opts.replay ?? (() => of({ ...EVENT, status: 'PENDING', attemptCount: 0 })));
   TestBed.configureTestingModule({
     imports: [PostingExceptionsComponent],
     providers: [
@@ -56,7 +65,7 @@ function makeBed(opts: { canPost?: boolean; repost?: () => unknown; summary?: { 
         provide: GlService,
         useValue: {
           listPostingExceptions: listSpy, getSalesTieOut: tieSpy, repostPostingException: repostSpy,
-          getFailedEventsSummary: summarySpy, listFailedEvents: eventsSpy,
+          getFailedEventsSummary: summarySpy, listFailedEvents: eventsSpy, replayFailedEvent: replaySpy,
         },
       },
       { provide: OrganisationService, useValue: { current: vi.fn(() => of({ uid: 'ORG1', id: '1', name: 'Acme' })) } },
@@ -70,7 +79,7 @@ function makeBed(opts: { canPost?: boolean; repost?: () => unknown; summary?: { 
       },
     ],
   });
-  return { listSpy, tieSpy, repostSpy, summarySpy, eventsSpy };
+  return { listSpy, tieSpy, repostSpy, summarySpy, eventsSpy, replaySpy };
 }
 
 describe('PostingExceptionsComponent', () => {
@@ -173,6 +182,90 @@ describe('PostingExceptionsComponent', () => {
     expect(eventsSpy).toHaveBeenCalledWith('10', true, 0, 20);
     expect(el.textContent).toContain('Sale posted');
     expect(el.textContent).toContain('01HEVENTUIDXXXXXXXXXXXXXXX');
+  });
+
+  function openEventList(opts: Parameters<typeof makeBed>[0] = {}) {
+    const spies = makeBed({ summary: { failed: 1, retrying: 0 }, ...opts });
+    const fixture = TestBed.createComponent(PostingExceptionsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.loadEvents(0);
+    fixture.detectChanges();
+    const retryButton = () =>
+      Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+        .find((b) => (b.textContent ?? '').trim() === 'Retry') as HTMLButtonElement | undefined;
+    return { ...spies, fixture, retryButton };
+  }
+
+  it('retries a failed event after confirming, toasts and refreshes (INT-G01)', async () => {
+    const { fixture, retryButton, replaySpy, summarySpy, eventsSpy } = openEventList();
+    const confirmSpy = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+    const toastSpy = vi.spyOn(TestBed.inject(ToastService), 'success');
+    expect(retryButton()?.disabled).toBe(false);
+
+    await fixture.componentInstance.retryEvent(EVENT);
+
+    expect(confirmSpy).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: 'Retry' }));
+    expect(replaySpy).toHaveBeenCalledWith('10', EVENT.uid);
+    expect(toastSpy).toHaveBeenCalledWith(expect.stringContaining('queued again'));
+    expect(summarySpy).toHaveBeenCalledTimes(2);
+    expect(eventsSpy).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.retryingUid()).toBeNull();
+  });
+
+  it('does nothing when the retry is not confirmed', async () => {
+    const { fixture, replaySpy } = openEventList();
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
+
+    await fixture.componentInstance.retryEvent(EVENT);
+
+    expect(replaySpy).not.toHaveBeenCalled();
+  });
+
+  it('toasts the server refusal when the event can no longer be retried', async () => {
+    const { fixture } = openEventList({
+      replay: () => throwError(() => new HttpErrorResponse({
+        status: 409, error: { errors: ['Only a failed update can be retried. This one is already queued.'] },
+      })),
+    });
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+    const errorSpy = vi.spyOn(TestBed.inject(ToastService), 'error');
+
+    await fixture.componentInstance.retryEvent(EVENT);
+
+    expect(errorSpy).toHaveBeenCalledWith('Only a failed update can be retried. This one is already queued.');
+    expect(fixture.componentInstance.retryingUid()).toBeNull();
+  });
+
+  it('disables Retry without GL.POST and never calls the server', async () => {
+    const { fixture, retryButton, replaySpy } = openEventList({ canPost: false });
+    expect(retryButton()?.disabled).toBe(true);
+
+    await fixture.componentInstance.retryEvent(EVENT);
+
+    expect(replaySpy).not.toHaveBeenCalled();
+  });
+
+  it('offers Retry only on failed events, not ones still retrying', () => {
+    makeBed({ summary: { failed: 0, retrying: 1 } });
+    TestBed.overrideProvider(GlService, {
+      useValue: {
+        listPostingExceptions: vi.fn(() => of({ rows: [], meta: { page: 0, size: 20, totalElements: 0, totalPages: 0, hasNext: false } })),
+        getSalesTieOut: vi.fn(() => of(TIE_OUT)),
+        getFailedEventsSummary: vi.fn(() => of({ failed: 0, retrying: 1 })),
+        listFailedEvents: vi.fn(() => of({
+          rows: [{ ...EVENT, status: 'PENDING' as const, attemptCount: 2 }],
+          meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false },
+        })),
+        replayFailedEvent: vi.fn(),
+      },
+    });
+    const fixture = TestBed.createComponent(PostingExceptionsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.loadEvents(0);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Retrying');
+    expect(Array.from(el.querySelectorAll('button')).some((b) => (b.textContent ?? '').trim() === 'Retry')).toBe(false);
   });
 
   it('has no axe violations with the background-updates list open', async () => {

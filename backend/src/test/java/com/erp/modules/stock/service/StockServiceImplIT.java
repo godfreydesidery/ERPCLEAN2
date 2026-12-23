@@ -694,15 +694,29 @@ class StockServiceImplIT extends PostgresIntegrationTest {
         // GL.POSTING.FAILED row (target gl_posting_exceptions) so the accountant can re-post it.
         // That row is the GL module's exception record, not an audit of the stock move — so D-12
         // is asserted as "nothing but that exception record", never as a bare row count.
+        //
+        // G-11 (Wave 0): the fixture product has no cost, so the stock module also flags the
+        // uncosted issue as a COGS posting exception (no COGS could be booked). That too is a GL
+        // posting-exception record, not an audit of the stock move.
         assertThat(added)
-                .as("only the GL module's posting-exception record may be added: %s",
+                .as("only GL posting-exception records may be added: %s",
                         added.stream().map(AuditLog::getAction).toList())
                 .allSatisfy(a -> {
                     assertThat(a.getAction()).isEqualTo("GL.POSTING.FAILED");
                     assertThat(a.getTargetType()).isEqualTo("gl_posting_exceptions");
-                    assertThat(a.getDetail()).contains("\"sourceType\": \"SALES\"");
-                })
+                });
+        assertThat(added)
+                .as("exactly one record for the unpostable sale journal")
+                .filteredOn(a -> a.getDetail().contains("\"sourceType\": \"SALES\""))
                 .hasSize(1);
+        assertThat(added)
+                .as("any other record is the uncosted-issue flag for this sale's stock")
+                .filteredOn(a -> !a.getDetail().contains("\"sourceType\": \"SALES\""))
+                .allSatisfy(a -> {
+                    assertThat(a.getDetail()).contains("\"sourceType\": \"COGS\"");
+                    assertThat(a.getDetail()).contains("\"uncosted\"");
+                })
+                .hasSizeLessThanOrEqualTo(1);
     }
 
     // =========================================================================

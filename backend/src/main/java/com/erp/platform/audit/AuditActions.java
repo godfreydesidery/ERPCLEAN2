@@ -232,6 +232,12 @@ public final class AuditActions {
      * the FAILED row — audit_logs stays append-only.
      */
     public static final String GL_POSTING_RESOLVED   = "GL.POSTING.RESOLVED";
+    /**
+     * A FAILED outbox event was put back in the queue by a person (INT-G01). target_type
+     * {@code domain_events}, target_uid the event's uid; detail keeps the attempt count it had,
+     * which the requeue resets so the event gets a fresh retry budget.
+     */
+    public static final String OUTBOX_EVENT_REPLAYED = "OUTBOX.EVENT.REPLAYED";
 
     // -- AR module (ADR-0014 D-13; target_type = plural table names) ---------
     public static final String AR_OPENITEM_CREATE  = "AR.OPENITEM.CREATE";
@@ -514,6 +520,10 @@ public final class AuditActions {
     public static final String POS_OFFLINE_SALE_HELD     = "POS.OFFLINE.SALE_HELD";
     /** A manager acknowledged an item on the offline review list. */
     public static final String POS_OFFLINE_REVIEW_ACK    = "POS.OFFLINE.REVIEW_ACK";
+    /** ADR-0076: a manager booked a held offline sale into its already-closed shift. */
+    public static final String POS_OFFLINE_SALE_POST_LATE = "POS.OFFLINE.SALE_POST_LATE";
+    /** ADR-0076: that sale's cash was moved out of the shift's cash over/short. */
+    public static final String POS_OFFLINE_CASH_RECLASS  = "POS.OFFLINE.CASH_RECLASS";
     // Pricing rules
     public static final String PRICING_TIER_CREATE       = "PRICING.TIER.CREATE";
     public static final String PRICING_TIER_UPDATE       = "PRICING.TIER.UPDATE";
