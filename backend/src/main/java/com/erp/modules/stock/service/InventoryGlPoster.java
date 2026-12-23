@@ -20,7 +20,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.NoTransactionException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
  * Builds and posts GL drafts for all inventory valuation legs (ADR-0020 D-4).
@@ -75,6 +77,24 @@ public class InventoryGlPoster {
     public InventoryGlPoster(GLPostingService directPosting,
                               GLConfigResolver configResolver) {
         this(directPosting, configResolver, null);
+    }
+
+    /**
+     * INT-G02: roll this poster's own REQUIRES_NEW transaction back QUIETLY after swallowing a
+     * failure. A {@code MANDATORY} collaborator that threw ({@code GLConfigResolver.resolve} on an
+     * unmapped role, {@code GLPostingService.post} on a closed period) has already marked the
+     * transaction rollback-only; committing it would then throw {@code UnexpectedRollbackException}
+     * out of the proxy — into a stock handler with no catch, rolling back the stock movement and
+     * the whole dispatch while the posting exception (recorded in its own transaction) survived. A
+     * LOCAL rollback-only mark makes the commit a plain rollback, so the method really does return
+     * null to its caller.
+     */
+    private static void rollBackQuietly() {
+        try {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        } catch (NoTransactionException ex) {
+            // called without the transactional proxy (unit fixtures) — nothing to roll back
+        }
     }
 
     /** ACC-02: hand a swallowed failure to the recorder (which never throws). */
@@ -134,6 +154,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: receipt GL post failed for company={} receipt={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.STOCK_RECEIPT, companyId,
@@ -191,6 +212,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: COGS GL post failed for company={} invoice={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.SALE_COGS, companyId,
@@ -287,6 +309,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: project COGS GL post failed for company={} issue={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.PROJECT_COGS, companyId,
@@ -342,6 +365,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: receipt reversal GL post failed for company={} receipt={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.STOCK_RECEIPT_REVERSAL,
@@ -395,6 +419,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: sale reversal GL post failed for company={} invoice={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.SALE_COGS_REVERSAL,
@@ -554,6 +579,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: landed cost GL post failed for company={} landedCost={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.LANDED_COST, companyId,
@@ -608,6 +634,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: purchase return GL post failed for company={} return={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.PURCHASE_RETURN, companyId,

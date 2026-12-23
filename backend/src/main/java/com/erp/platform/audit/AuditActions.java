@@ -232,6 +232,12 @@ public final class AuditActions {
      * the FAILED row — audit_logs stays append-only.
      */
     public static final String GL_POSTING_RESOLVED   = "GL.POSTING.RESOLVED";
+    /**
+     * A FAILED outbox event was put back in the queue by a person (INT-G01). target_type
+     * {@code domain_events}, target_uid the event's uid; detail keeps the attempt count it had,
+     * which the requeue resets so the event gets a fresh retry budget.
+     */
+    public static final String OUTBOX_EVENT_REPLAYED = "OUTBOX.EVENT.REPLAYED";
 
     // -- AR module (ADR-0014 D-13; target_type = plural table names) ---------
     public static final String AR_OPENITEM_CREATE  = "AR.OPENITEM.CREATE";

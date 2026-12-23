@@ -26,7 +26,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.NoTransactionException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
  * REQUIRES_NEW wrapper around GL posting operations for use by outbox event handlers.
@@ -132,6 +134,7 @@ public class GLPostingSafeInvoker {
                     List.of(), postingDate, costCentreValueId, departmentValueId,
                     projectId, projectTaskId, baseCurrency);
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: sale GL post failed for company={} invoice={} — "
                             + "GL not configured or period closed. error={}",
                     companyId, invoiceUid, ex.getMessage());
@@ -205,6 +208,7 @@ public class GLPostingSafeInvoker {
                     tenders == null ? List.of() : tenders, postingDate, costCentreValueId,
                     departmentValueId, projectId, projectTaskId, baseCurrency);
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: sale GL post failed for company={} invoice={} — "
                             + "GL not configured or period closed. error={}",
                     companyId, invoiceUid, ex.getMessage());
@@ -270,6 +274,7 @@ public class GLPostingSafeInvoker {
                     companyId, branchId, postingDate, "Item return " + label,
                     JournalSourceType.SALES_REVERSAL, returnUid, null, null, lines));
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: item-return GL post failed for company={} return={} — "
                             + "GL not configured or period closed. error={}",
                     companyId, returnUid, ex.getMessage());
@@ -486,6 +491,7 @@ public class GLPostingSafeInvoker {
         try {
             return postingService.post(draft);
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: GL post failed for company={} sourceRef={} — "
                             + "GL not configured or period closed. error={}",
                     draft.companyId(), draft.sourceRef(), ex.getMessage());
@@ -515,6 +521,7 @@ public class GLPostingSafeInvoker {
             return postingService.postReversal(
                     originalEntryUid, reversalDate, sourceType, sourceRef, postedBy);
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: GL reversal failed for originalUid={} sourceRef={} — "
                             + "error={}", originalEntryUid, sourceRef, ex.getMessage());
             recordReversalFailure(originalEntryUid, reversalDate, sourceType, sourceRef, postedBy, ex);
@@ -540,5 +547,23 @@ public class GLPostingSafeInvoker {
                                 sourceType, sourceRef, null, reversalDate)
                         .arg("originalEntryUid", originalEntryUid)
                         .arg("postedBy", postedBy), ex);
+    }
+
+    /**
+     * INT-G02: roll this poster's own REQUIRES_NEW transaction back QUIETLY after swallowing a
+     * failure. A {@code MANDATORY} collaborator that threw ({@code GLConfigResolver.resolve} on an
+     * unmapped role, {@code GLPostingService.post} on a closed period) has already marked the
+     * transaction rollback-only; committing it would then throw {@code UnexpectedRollbackException}
+     * out of the proxy — into a stock handler with no catch, rolling back the stock movement and
+     * the whole dispatch while the posting exception (recorded in its own transaction) survived. A
+     * LOCAL rollback-only mark makes the commit a plain rollback, so the method really does return
+     * null to its caller.
+     */
+    private static void rollBackQuietly() {
+        try {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        } catch (NoTransactionException ex) {
+            // called without the transactional proxy (unit fixtures) — nothing to roll back
+        }
     }
 }

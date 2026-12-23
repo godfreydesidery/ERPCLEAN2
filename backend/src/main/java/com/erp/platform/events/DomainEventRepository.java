@@ -179,6 +179,19 @@ public interface DomainEventRepository extends JpaRepository<DomainEvent, Long> 
             @Param("includeRetrying") boolean includeRetrying,
             Pageable pageable);
 
+    /**
+     * One company's event by uid, row-locked for the replay (INT-G01): two clicks on Retry
+     * serialise, and the second sees the event already back in the queue. Company-scoped, so an
+     * event of another company is simply not found.
+     */
+    @Query(value = """
+            SELECT * FROM domain_events
+            WHERE company_id = :companyId AND uid = :uid
+            FOR UPDATE
+            """, nativeQuery = true)
+    Optional<DomainEvent> lockByCompanyIdAndUid(@Param("companyId") Long companyId,
+                                                @Param("uid") String uid);
+
     /** One company's events in a status — the failed-events count (INT-G01). */
     long countByCompanyIdAndStatus(Long companyId, DomainEventStatus status);
 
