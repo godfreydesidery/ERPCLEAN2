@@ -1,0 +1,228 @@
+<section class="admin-page">
+  <header class="page-head">
+    <h1><i class="bi bi-arrow-left-right me-2" aria-hidden="true"></i>Payroll to GL Reconciliation</h1>
+    <p class="subtitle">
+      Check that each payroll run reached the general ledger in full: what the payroll says should
+      be posted to each account, against what was posted, and what is still owed on each payroll
+      liability account.
+    </p>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view the payroll reconciliation. It needs both payroll and
+      general ledger view access.
+    </div>
+  } @else {
+    <div class="erp-card mb-3">
+      <div class="erp-card__head">
+        <h2>Filters</h2>
+      </div>
+      <div class="erp-card__body">
+        <div class="row g-3 align-items-end">
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="pgr-from">
+              Pay date from <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            <input id="pgr-from" name="pgr-from" type="date" class="form-control"
+                   [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" required />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="pgr-to">
+              Pay date to <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            <input id="pgr-to" name="pgr-to" type="date" class="form-control"
+                   [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" required />
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-primary"
+                    (click)="run()"
+                    [disabled]="state() === 'loading' || !fromDate() || !toDate()">
+              @if (state() === 'loading') {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Checking…
+              } @else {
+                <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Reconcile
+              }
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Comparing payroll with the ledger…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+          Could not load the payroll reconciliation. Please try again.
+        </p>
+      }
+      @case ('invalid') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ errorMessage() }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          You don't have permission to view this reconciliation.
+        </div>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty">
+            <i class="bi bi-arrow-left-right" aria-hidden="true"></i>
+            Choose a pay-date range, then click Reconcile.
+          </div>
+        }
+
+        @if (report(); as r) {
+          <p class="mb-2" role="status">
+            @if (r.runsWithDifferences === 0) {
+              <span class="status-tag status-tag--ok">
+                <span class="status-tag__dot" aria-hidden="true"></span>Reconciled
+              </span>
+              <span class="ms-2 small text-muted">
+                @if (r.runs.length === 0) {
+                  No posted payroll runs with a pay date in this period.
+                } @else {
+                  Every payroll run in this period agrees with the ledger.
+                }
+              </span>
+            } @else {
+              <span class="status-tag status-tag--danger">
+                <span class="status-tag__dot" aria-hidden="true"></span>{{ r.runsWithDifferences }} run(s) do not agree
+              </span>
+              <span class="ms-2 small text-muted">
+                Review the lines marked below, and Posting Exceptions for postings that failed.
+              </span>
+            }
+          </p>
+          <p class="text-muted small mb-3">
+            Pay dates {{ r.fromDate }} to {{ r.toDate }} · Currency: {{ r.currency }}
+            · Compared on the accounts set up under Posting Accounts today.
+            @if (r.pendingRunCount > 0) {
+              · {{ r.pendingRunCount }} run(s) not posted yet are not listed.
+            }
+          </p>
+
+          @for (run of r.runs; track run.runUid) {
+            <div class="erp-card mb-3">
+              <div class="erp-card__head">
+                <h2 class="erp-section-title mb-0">
+                  <a [routerLink]="['/admin/hr/payroll-runs/uid', run.runUid]">{{ run.runNumber }}</a>
+                  <span class="text-muted small ms-2">pay date {{ run.payDate }} · {{ run.status }}</span>
+                </h2>
+                <span class="spacer"></span>
+                @if (run.reconciled) {
+                  <span class="status-tag status-tag--ok">
+                    <span class="status-tag__dot" aria-hidden="true"></span>Agrees
+                  </span>
+                } @else {
+                  <span class="status-tag status-tag--danger">
+                    <span class="status-tag__dot" aria-hidden="true"></span>Out by {{ fmtMoney(run.totalDifference) }}
+                  </span>
+                }
+              </div>
+              <div class="erp-card__body">
+                @if (run.note) {
+                  <p class="small mb-2" [class.text-danger]="!run.reconciled">{{ run.note }}</p>
+                }
+                <p class="small text-muted mb-2">
+                  Gross {{ fmtMoney(run.grossTotal) }} · PAYE {{ fmtMoney(run.payeTotal) }}
+                  · NSSF {{ fmtMoney(+run.nssfEmployeeTotal + +run.nssfEmployerTotal) }}
+                  · WCF {{ fmtMoney(run.wcfTotal) }} · SDL {{ fmtMoney(run.sdlTotal) }}
+                  · HESLB {{ fmtMoney(run.heslbTotal) }} · Other deductions {{ fmtMoney(run.deductionTotal) }}
+                  · Net {{ fmtMoney(run.netTotal) }}
+                </p>
+                @if (run.lines.length > 0) {
+                  <div class="erp-table-wrap">
+                    <table class="erp-table">
+                      <caption class="visually-hidden">Payroll run {{ run.runNumber }} compared with the ledger, by account</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Item</th>
+                          <th scope="col">Side</th>
+                          <th scope="col">Account</th>
+                          <th scope="col" class="num">Payroll</th>
+                          <th scope="col" class="num">Ledger</th>
+                          <th scope="col" class="num">Difference</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (l of run.lines; track $index) {
+                          <tr>
+                            <td>{{ l.label }}</td>
+                            <td>{{ l.side === 'DEBIT' ? 'Debit' : 'Credit' }}</td>
+                            <td>
+                              @if (l.accountId) {
+                                {{ l.accountCode }} — {{ l.accountName }}
+                              } @else {
+                                <span class="text-danger">Not set up</span>
+                              }
+                            </td>
+                            <td class="num mono">{{ fmtMoney(l.payrollAmount) }}</td>
+                            <td class="num mono">{{ fmtMoney(l.glAmount) }}</td>
+                            <td class="num mono" [class.text-danger]="isOff(l.difference)">
+                              {{ fmtMoney(l.difference) }}
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          @if (r.liabilities.length > 0) {
+            <div class="erp-card mb-3">
+              <div class="erp-card__head">
+                <h2 class="erp-section-title mb-0">Payroll liability accounts</h2>
+              </div>
+              <div class="erp-card__body">
+                <p class="small text-muted mb-2">
+                  Positive balances are still owed. Other movements are statutory payments, wage
+                  payouts and manual journals.
+                </p>
+                <div class="erp-table-wrap">
+                  <table class="erp-table">
+                    <caption class="visually-hidden">Payroll liability accounts rolled forward over the period</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Liability</th>
+                        <th scope="col">Account</th>
+                        <th scope="col" class="num">Opening</th>
+                        <th scope="col" class="num">Payroll postings</th>
+                        <th scope="col" class="num">Other movements</th>
+                        <th scope="col" class="num">Closing</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (l of r.liabilities; track l.accountId) {
+                        <tr>
+                          <td>{{ l.label }}</td>
+                          <td>{{ l.accountCode }} — {{ l.accountName }}</td>
+                          <td class="num mono">{{ fmtMoney(l.openingBalance) }}</td>
+                          <td class="num mono">{{ fmtMoney(l.payrollPostings) }}</td>
+                          <td class="num mono">{{ fmtMoney(l.otherMovements) }}</td>
+                          <td class="num mono">{{ fmtMoney(l.closingBalance) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          }
+        }
+      }
+    }
+  }
+</section>
