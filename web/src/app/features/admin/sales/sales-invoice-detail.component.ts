@@ -33,6 +33,7 @@ import { DISCOUNT_OVERRIDE_PERMISSION, DiscountPolicyService } from './discount-
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { BranchStockComponent } from '../stock/branch-stock.component';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -53,7 +54,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-invoice-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent, BranchStockComponent],
   templateUrl: './sales-invoice-detail.component.html',
   styleUrl: './sales-invoice-detail.component.scss',
 })
