@@ -44,80 +44,114 @@ public class TabularXlsxRenderer {
 
     public byte[] render(TabularRenderModel model) {
         try (Workbook wb = new XSSFWorkbook()) {
-            Sheet sheet = wb.createSheet("Report");
-
-            CellStyle titleStyle  = boldStyle(wb, false, null);
-            CellStyle normalStyle = wb.createCellStyle();
-            CellStyle headerStyle = boldStyle(wb, true, IndexedColors.GREY_25_PERCENT);
-
-            int columnCount = model.columns().size();
-
-            int rowIdx = 0;
-            rowIdx = writeTextRow(sheet, rowIdx, model.title(), titleStyle);
-            if (model.headerLines() != null) {
-                for (String line : model.headerLines()) {
-                    rowIdx = writeTextRow(sheet, rowIdx, line, normalStyle);
-                }
-            }
-            rowIdx = writeTextRow(sheet, rowIdx, "Generated: " + PrintedStamp.of(model.generatedAt()), normalStyle);
-            rowIdx = writeTextRow(sheet, rowIdx, "", normalStyle);
-
-            // Column headings
-            Row headRow = sheet.createRow(rowIdx++);
-            for (int c = 0; c < columnCount; c++) {
-                Cell cell = headRow.createCell(c);
-                cell.setCellValue(model.columns().get(c).header());
-                cell.setCellStyle(headerStyle);
-            }
-            sheet.createFreezePane(0, rowIdx);
-
-            // One data style + one totals style PER COLUMN, created once (not per row/cell).
-            CellStyle[] dataStyles   = new CellStyle[columnCount];
-            CellStyle[] totalsStyles = new CellStyle[columnCount];
-            for (int c = 0; c < columnCount; c++) {
-                HorizontalAlignment align = toPoiAlign(model.columns().get(c).align());
-                dataStyles[c]   = alignedStyle(wb, align, false);
-                totalsStyles[c] = alignedStyle(wb, align, true);
-            }
-
-            // Number styles, created on first use per (column, decimals, totals) — a handful at most.
-            Map<String, CellStyle> numberStyles = new HashMap<>();
-
-            for (List<String> dataRow : model.rows()) {
-                Row xlRow = sheet.createRow(rowIdx++);
-                for (int c = 0; c < dataRow.size(); c++) {
-                    writeCell(wb, xlRow.createCell(c), dataRow.get(c), c, model, dataStyles,
-                            numberStyles, false);
-                }
-            }
-
-            if (model.totalsRow() != null) {
-                Row totalsXlRow = sheet.createRow(rowIdx++);
-                for (int c = 0; c < model.totalsRow().size(); c++) {
-                    writeCell(wb, totalsXlRow.createCell(c), model.totalsRow().get(c), c, model,
-                            totalsStyles, numberStyles, true);
-                }
-            }
-
-            for (String line : model.footerLines()) {
-                rowIdx = writeTextRow(sheet, rowIdx, line != null ? line : "", normalStyle);
-            }
-
-            for (int c = 0; c < columnCount; c++) {
-                sheet.setColumnWidth(c, 4500);
-            }
-            if (columnCount > 0) {
-                sheet.setColumnWidth(0, 5000);
-            }
-            if (columnCount > 1) {
-                sheet.setColumnWidth(1, 12000);
-            }
-
+            writeSheet(wb, wb.createSheet("Report"), model);
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             wb.write(baos);
             return baos.toByteArray();
         } catch (IOException e) {
             throw new IllegalStateException("XLSX generation failed", e);
+        }
+    }
+
+    /**
+     * Several reports in ONE workbook, one sheet each, named after the report title (made safe and
+     * unique) — the management-accounts pack (G-60).
+     */
+    public byte[] renderAll(List<TabularRenderModel> models) {
+        try (Workbook wb = new XSSFWorkbook()) {
+            java.util.Set<String> used = new java.util.HashSet<>();
+            for (TabularRenderModel model : models) {
+                writeSheet(wb, wb.createSheet(sheetName(model.title(), used)), model);
+            }
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            wb.write(baos);
+            return baos.toByteArray();
+        } catch (IOException e) {
+            throw new IllegalStateException("XLSX generation failed", e);
+        }
+    }
+
+    /** A legal (≤31 chars, no []:*?/\\), case-insensitively unique sheet name. */
+    static String sheetName(String title, java.util.Set<String> used) {
+        String base = org.apache.poi.ss.util.WorkbookUtil.createSafeSheetName(
+                title == null || title.isBlank() ? "Report" : title, '-');
+        if (base.length() > 28) {
+            base = base.substring(0, 28).strip();
+        }
+        String name = base;
+        for (int i = 2; used.contains(name.toLowerCase(java.util.Locale.ROOT)); i++) {
+            name = base + " " + i;
+        }
+        used.add(name.toLowerCase(java.util.Locale.ROOT));
+        return name;
+    }
+
+    private void writeSheet(Workbook wb, Sheet sheet, TabularRenderModel model) {
+        CellStyle titleStyle  = boldStyle(wb, false, null);
+        CellStyle normalStyle = wb.createCellStyle();
+        CellStyle headerStyle = boldStyle(wb, true, IndexedColors.GREY_25_PERCENT);
+
+        int columnCount = model.columns().size();
+
+        int rowIdx = 0;
+        rowIdx = writeTextRow(sheet, rowIdx, model.title(), titleStyle);
+        if (model.headerLines() != null) {
+            for (String line : model.headerLines()) {
+                rowIdx = writeTextRow(sheet, rowIdx, line, normalStyle);
+            }
+        }
+        rowIdx = writeTextRow(sheet, rowIdx, "Generated: " + PrintedStamp.of(model.generatedAt()), normalStyle);
+        rowIdx = writeTextRow(sheet, rowIdx, "", normalStyle);
+
+        // Column headings
+        Row headRow = sheet.createRow(rowIdx++);
+        for (int c = 0; c < columnCount; c++) {
+            Cell cell = headRow.createCell(c);
+            cell.setCellValue(model.columns().get(c).header());
+            cell.setCellStyle(headerStyle);
+        }
+        sheet.createFreezePane(0, rowIdx);
+
+        // One data style + one totals style PER COLUMN, created once (not per row/cell).
+        CellStyle[] dataStyles   = new CellStyle[columnCount];
+        CellStyle[] totalsStyles = new CellStyle[columnCount];
+        for (int c = 0; c < columnCount; c++) {
+            HorizontalAlignment align = toPoiAlign(model.columns().get(c).align());
+            dataStyles[c]   = alignedStyle(wb, align, false);
+            totalsStyles[c] = alignedStyle(wb, align, true);
+        }
+
+        // Number styles, created on first use per (column, decimals, totals) — a handful at most.
+        Map<String, CellStyle> numberStyles = new HashMap<>();
+
+        for (List<String> dataRow : model.rows()) {
+            Row xlRow = sheet.createRow(rowIdx++);
+            for (int c = 0; c < dataRow.size(); c++) {
+                writeCell(wb, xlRow.createCell(c), dataRow.get(c), c, model, dataStyles,
+                        numberStyles, false);
+            }
+        }
+
+        if (model.totalsRow() != null) {
+            Row totalsXlRow = sheet.createRow(rowIdx++);
+            for (int c = 0; c < model.totalsRow().size(); c++) {
+                writeCell(wb, totalsXlRow.createCell(c), model.totalsRow().get(c), c, model,
+                        totalsStyles, numberStyles, true);
+            }
+        }
+
+        for (String line : model.footerLines()) {
+            rowIdx = writeTextRow(sheet, rowIdx, line != null ? line : "", normalStyle);
+        }
+
+        for (int c = 0; c < columnCount; c++) {
+            sheet.setColumnWidth(c, 4500);
+        }
+        if (columnCount > 0) {
+            sheet.setColumnWidth(0, 5000);
+        }
+        if (columnCount > 1) {
+            sheet.setColumnWidth(1, 12000);
         }
     }
 

@@ -31,11 +31,31 @@ public class TabularPdfRenderer {
     private static final Font FONT_TOTAL  = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9);
 
     public byte[] render(TabularRenderModel model) {
+        return renderAll(List.of(model));
+    }
+
+    /**
+     * Several reports in ONE document, each starting on a new page — the management-accounts pack
+     * (G-60). A single-model call is exactly {@link #render}.
+     */
+    public byte[] renderAll(List<TabularRenderModel> models) {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.A4, 40, 40, 40, 40);
         PdfWriter.getInstance(doc, baos);
         doc.open();
+        boolean first = true;
+        for (TabularRenderModel model : models) {
+            if (!first) {
+                doc.newPage();
+            }
+            first = false;
+            writeModel(doc, model);
+        }
+        doc.close();
+        return baos.toByteArray();
+    }
 
+    private void writeModel(Document doc, TabularRenderModel model) {
         embedLogo(doc, model.logoDataUri());
         doc.add(new Paragraph(model.title(), FONT_TITLE));
         if (model.headerLines() != null) {
@@ -80,9 +100,6 @@ public class TabularPdfRenderer {
                 doc.add(new Paragraph(line != null ? line : "", FONT_HEADER));
             }
         }
-
-        doc.close();
-        return baos.toByteArray();
     }
 
     /**
