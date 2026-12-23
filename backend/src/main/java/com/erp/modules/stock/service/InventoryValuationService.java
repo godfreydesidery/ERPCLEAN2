@@ -54,6 +54,13 @@ public interface InventoryValuationService {
     BigDecimal costIssue(Long companyId, Long branchId, Long productId, BigDecimal issuedQty);
 
     /**
+     * The company-wide average cost of a product, read-only (no on-hand row is changed).
+     *
+     * @return the average cost, or {@code null} when none has been established yet
+     */
+    BigDecimal currentAvgCost(Long companyId, Long productId);
+
+    /**
      * Reverse a prior issue: restore on_hand_value by the original value amount (ADR-0020 D-5).
      * avg_cost is left unchanged (an issue never moved it).
      *

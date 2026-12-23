@@ -204,6 +204,38 @@ public class InventoryGlPoster {
         }
     }
 
+    /**
+     * G-11: lists a sale/delivery whose stock left with no average cost, so no cost of sales was
+     * posted for those quantities. The business document stands; the case appears on the GL
+     * Posting Exceptions list as a {@code SALE_COGS} exception naming the document and the
+     * products. Re-posting it (once a cost exists) books the missing COGS — see
+     * {@code InventoryGlRetryHandler}. Never throws (the recorder swallows its own failures).
+     *
+     * @param sourceRef  invoice / delivery uid
+     * @param docNumber  human-readable document number (nullable)
+     */
+    public void flagUncostedIssue(Long companyId, Long branchId, LocalDate postingDate,
+                                  String sourceRef, String docNumber, String currency,
+                                  List<UncostedLeg> uncosted) {
+        if (uncosted == null || uncosted.isEmpty()) {
+            return;
+        }
+        String names = uncosted.stream().map(UncostedLeg::productCode)
+                .distinct().collect(java.util.stream.Collectors.joining(", "));
+        String docLabel = docNumber != null ? docNumber : sourceRef;
+        log.warn("InventoryGlPoster: no average cost for {} on {} — COGS not posted, flagged "
+                + "as a posting exception", names, docLabel);
+        recordFailure(GlPostingFailure.of(GlPostingFailureKind.SALE_COGS, companyId, branchId,
+                        JournalSourceType.COGS, sourceRef, docNumber, postingDate)
+                .arg("currency", currency)
+                .arg("legs", List.of())
+                .arg("uncosted", uncosted),
+                new IllegalStateException("No cost of sales was posted for " + names
+                        + " on " + docLabel + " because the product had no cost when it was "
+                        + "sold. Set the product's cost or receive stock with a cost, then "
+                        + "re-post to book the missing cost of sales."));
+    }
+
     // -------------------------------------------------------------------------
     // (c) Project material issue COGS: DR COGS (project-tagged) / CR INVENTORY
     //     (ADR-0033 D-5, REQUIRES_NEW)
@@ -597,6 +629,9 @@ public class InventoryGlPoster {
 
     /** Per sale-component GL leg data. */
     public record CogsLeg(Long productId, String productCode, BigDecimal value) {}
+
+    /** A sold/issued quantity that had no average cost, so no COGS leg could be built (G-11). */
+    public record UncostedLeg(Long productId, String productCode, BigDecimal qty) {}
 
     /** Per project-issue GL leg data (ADR-0033 D-5). */
     public record ProjectCogsLeg(Long productId, String productCode, BigDecimal value,

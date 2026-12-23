@@ -6,6 +6,10 @@ import com.erp.modules.gl.service.GlPostingRetryHandler;
 import com.erp.modules.stock.service.InventoryGlPoster.CogsLeg;
 import com.erp.modules.stock.service.InventoryGlPoster.ProjectCogsLeg;
 import com.erp.modules.stock.service.InventoryGlPoster.ReceiptLeg;
+import com.erp.modules.stock.service.InventoryGlPoster.UncostedLeg;
+import com.erp.platform.common.api.ConflictException;
+import java.math.RoundingMode;
+import java.util.ArrayList;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
@@ -34,8 +38,11 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
 
     private final InventoryGlPoster poster;
     private final ObjectMapper mapper;
+    private final InventoryValuationService valuation;
 
-    public InventoryGlRetryHandler(InventoryGlPoster poster, ObjectMapper mapper) {
+    public InventoryGlRetryHandler(InventoryGlPoster poster, ObjectMapper mapper,
+                                  InventoryValuationService valuation) {
+        this.valuation = valuation;
         this.poster = poster;
         this.mapper = mapper;
     }
@@ -53,9 +60,11 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
             case STOCK_RECEIPT -> poster.postReceiptInNewTx(r.companyId(), r.branchId(),
                     r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
                     list(a, ReceiptLeg.class));
-            case SALE_COGS -> poster.postCogsInNewTx(r.companyId(), r.branchId(),
-                    r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
-                    list(a, CogsLeg.class));
+            case SALE_COGS -> a.path("uncosted").isArray() && !a.path("uncosted").isEmpty()
+                    ? repostUncosted(r, currency)
+                    : poster.postCogsInNewTx(r.companyId(), r.branchId(),
+                            r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
+                            list(a, CogsLeg.class));
             case PROJECT_COGS -> poster.postCogsForProjectInNewTx(r.companyId(), r.branchId(),
                     r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
                     longValue(a, "projectId"), longValue(a, "projectTaskId"),
@@ -75,6 +84,51 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
             default -> throw new IllegalArgumentException(
                     "This posting cannot be re-posted from the stock ledger.");
         };
+    }
+
+    /**
+     * G-11 re-post of a sale/delivery whose stock left with no cost: once every product on the
+     * exception now has an average cost, books DR COGS / CR Inventory at that cost, then lowers
+     * the stock value by the same amount (the original issue could not). Refused while any
+     * product is still uncosted. The GL post goes first: if it is swallowed nothing was changed
+     * and the exception stays open; the exception service's journal-count check makes a
+     * repeated click after success a no-op.
+     */
+    private String repostUncosted(GlPostingRetry r, String currency) {
+        List<UncostedLeg> uncosted = list(r.args(), "uncosted", UncostedLeg.class);
+        List<CogsLeg> legs = new ArrayList<>();
+        List<String> stillUncosted = new ArrayList<>();
+        for (UncostedLeg u : uncosted) {
+            BigDecimal avg = valuation.currentAvgCost(r.companyId(), u.productId());
+            if (avg == null || avg.signum() <= 0) {
+                stillUncosted.add(u.productCode());
+            } else {
+                legs.add(new CogsLeg(u.productId(), u.productCode(),
+                        u.qty().multiply(avg).setScale(4, RoundingMode.HALF_UP)));
+            }
+        }
+        if (!stillUncosted.isEmpty()) {
+            throw new ConflictException("No cost is set yet for " + String.join(", ", stillUncosted)
+                    + ". Set the product's cost or receive stock with a cost, then re-post.");
+        }
+        String entryUid = poster.postCogsInNewTx(r.companyId(), r.branchId(), r.postingDate(),
+                r.sourceRef(), r.documentNumber(), currency, legs);
+        if (entryUid != null) {
+            for (int i = 0; i < uncosted.size(); i++) {
+                valuation.costIssue(r.companyId(), r.branchId(), uncosted.get(i).productId(),
+                        uncosted.get(i).qty());
+            }
+        }
+        return entryUid;
+    }
+
+    private <T> List<T> list(JsonNode args, String field, Class<T> type) {
+        JsonNode node = args.path(field);
+        if (!node.isArray()) {
+            return List.of();
+        }
+        return mapper.convertValue(node,
+                mapper.getTypeFactory().constructCollectionType(List.class, type));
     }
 
     private <T> List<T> list(JsonNode args, Class<T> type) {
