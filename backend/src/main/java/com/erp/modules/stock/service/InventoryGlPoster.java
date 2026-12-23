@@ -298,7 +298,7 @@ public class InventoryGlPoster {
             rollBackQuietly();
             log.warn("InventoryGlPoster: catch-up COGS post failed for company={} document={} "
                     + "product={} — {}", companyId, docLabel, leg.productCode(), ex.getMessage());
-            recordFailure(GlPostingFailure.of(GlPostingFailureKind.SALE_COGS, companyId, branchId,
+            recordFailure(GlPostingFailure.of(GlPostingFailureKind.UNCOSTED_ISSUE, companyId, branchId,
                             JournalSourceType.COGS, documentUid, documentNumber, postingDate)
                     .amount(leg.value())
                     .arg("currency", currency)

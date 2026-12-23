@@ -1703,7 +1703,7 @@ class InventoryValuationServiceIT extends PostgresIntegrationTest {
         setCtx();
         return postingExceptions.list(company.getId(), null, null, null, false,
                         org.springframework.data.domain.PageRequest.of(0, 50)).getContent().stream()
-                .filter(e -> invoiceUid.equals(e.sourceRef()) && "SALE_COGS".equals(e.kind()))
+                .filter(e -> invoiceUid.equals(e.sourceRef()) && "UNCOSTED_ISSUE".equals(e.kind()))
                 .findFirst().orElseThrow(() -> new AssertionError("no open SALE_COGS exception"));
     }
 
@@ -1750,6 +1750,39 @@ class InventoryValuationServiceIT extends PostgresIntegrationTest {
                 .hasSize(1);
         assertThat(totalOnHandValue()).isEqualByComparingTo(valueAfter);
         assertThat(inventoryBalance()).isEqualByComparingTo(glAfter);
+    }
+
+    @Test
+    void uncostedExceptionRepostedAfterTheSaleWasVoided_isNotNeeded_andBooksNothing() {
+        ProductDto costed = stockableProduct("MixVoidedCosted");
+        ProductDto uncosted = stockableProduct("MixVoidedUncosted");
+        dispatcher.dispatchOne(publishReceiptEvent("RCPT-NV-A", costed,
+                new BigDecimal("20"), new BigDecimal("600"), 1L));
+        SalesInvoiceDto invoice = mixedInvoiceAndDispatch(costed, uncosted);
+        var exception = openCogsException(invoice.uid());
+
+        setCtx();
+        salesInvoiceService.voidInvoice(invoice.uid(), new VoidInvoiceRequest("test void"));
+        dispatcher.dispatchOne(pendingEvent(DomainEventType.SALE_VOIDED));
+        dispatcher.dispatchOne(publishReceiptEvent("RCPT-NV-B", uncosted,
+                new BigDecimal("10"), new BigDecimal("500"), 2L));
+        BigDecimal cogsBefore = cogsBalance();
+        long journalsBefore = journalEntryRepo.count();
+
+        setCtx();
+        var result = postingExceptions.repost(company.getId(), exception.uid(), null);
+
+        assertThat(result.outcome()).isEqualTo("NOT_NEEDED");
+        assertThat(journalEntryRepo.count()).isEqualTo(journalsBefore);
+        assertThat(cogsBalance()).isEqualByComparingTo(cogsBefore);
+        assertThat(cogsJournals(InventoryGlPoster.uncostedCatchUpRef(invoice.uid(), uncosted.id())))
+                .isEmpty();
+        setCtx();
+        var closed = postingExceptions.list(company.getId(), null, null, null, true,
+                        org.springframework.data.domain.PageRequest.of(0, 50)).getContent().stream()
+                .filter(e -> exception.uid().equals(e.uid())).findFirst().orElseThrow();
+        assertThat(closed.status()).isEqualTo("RESOLVED");
+        assertThat(closed.outcome()).isEqualTo("NOT_NEEDED");
     }
 
     @Test

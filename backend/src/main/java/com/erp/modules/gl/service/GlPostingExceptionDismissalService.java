@@ -24,4 +24,13 @@ public interface GlPostingExceptionDismissalService {
      */
     int dismissOpenBySource(Long companyId, JournalSourceType sourceType, String sourceRef,
                             String note);
+
+    /**
+     * Closes ONE open exception as {@link #NOT_NEEDED} (same rules as above). Used where several
+     * exceptions share a source ref but only this one is moot, e.g. an uncosted-issue catch-up
+     * next to a sale-COGS reversal on the same invoice.
+     *
+     * @return true when it was open and is now closed
+     */
+    boolean dismissOne(Long companyId, String exceptionUid, String note);
 }

@@ -231,14 +231,14 @@ export interface GlPostingExceptionDto {
   status: 'OPEN' | 'RESOLVED';
   resolvedAt: string | null;
   resolvedBy: string | null;
-  outcome: 'REPOSTED' | 'ALREADY_POSTED' | null;
+  outcome: 'REPOSTED' | 'ALREADY_POSTED' | 'NOT_NEEDED' | null;
   journalEntryUid: string | null;
   batchNumber: string | null;
 }
 
 export interface GlPostingRepostResultDto {
   exceptionUid: string;
-  outcome: 'REPOSTED' | 'ALREADY_POSTED';
+  outcome: 'REPOSTED' | 'ALREADY_POSTED' | 'NOT_NEEDED';
   journalEntryUid: string | null;
   batchNumber: string | null;
   postingDate: string | null;

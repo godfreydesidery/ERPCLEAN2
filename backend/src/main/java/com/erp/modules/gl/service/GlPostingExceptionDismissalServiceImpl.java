@@ -36,30 +36,42 @@ public class GlPostingExceptionDismissalServiceImpl implements GlPostingExceptio
         List<AuditLog> open = openItems.findOpenItemsBySource(companyId,
                 GlPostingExceptionServiceImpl.TARGET, AuditActions.GL_POSTING_FAILED,
                 AuditActions.GL_POSTING_RESOLVED, sourceType.name(), sourceRef);
-        RequestContext.Principal caller = RequestContext.get();
         int closed = 0;
         for (AuditLog failed : open) {
-            // Serialise with a concurrent re-post of the same exception, then re-check it is open.
-            openItems.lockItem(GlPostingExceptionServiceImpl.TARGET, failed.getTargetUid());
-            if (!openItems.findByTargets(companyId, GlPostingExceptionServiceImpl.TARGET,
-                    AuditActions.GL_POSTING_RESOLVED, List.of(failed.getTargetUid())).isEmpty()) {
-                continue;
+            if (close(companyId, failed, note)) {
+                closed++;
             }
-            Map<String, Object> detail = new LinkedHashMap<>();
-            detail.put("outcome", NOT_NEEDED);
-            detail.put("note", note);
-            detail.put("journalEntryUid", null);
-            detail.put("batchNumber", null);
-            detail.put("postingDate", null);
-            detail.put("resolvedBy", caller != null ? caller.username() : null);
-            audit.recordInScope(
-                    AuditEvent.of(AuditActions.GL_POSTING_RESOLVED,
-                                    GlPostingExceptionServiceImpl.TARGET, null,
-                                    failed.getTargetUid())
-                            .detail(detail),
-                    companyId, failed.getBranchId());
-            closed++;
         }
         return closed;
+    }
+
+    @Override
+    public boolean dismissOne(Long companyId, String exceptionUid, String note) {
+        return openItems.findByTargets(companyId, GlPostingExceptionServiceImpl.TARGET,
+                        AuditActions.GL_POSTING_FAILED, List.of(exceptionUid)).stream()
+                .findFirst().map(failed -> close(companyId, failed, note)).orElse(false);
+    }
+
+    private boolean close(Long companyId, AuditLog failed, String note) {
+        RequestContext.Principal caller = RequestContext.get();
+        // Serialise with a concurrent re-post of the same exception, then re-check it is open.
+        openItems.lockItem(GlPostingExceptionServiceImpl.TARGET, failed.getTargetUid());
+        if (!openItems.findByTargets(companyId, GlPostingExceptionServiceImpl.TARGET,
+                AuditActions.GL_POSTING_RESOLVED, List.of(failed.getTargetUid())).isEmpty()) {
+            return false;
+        }
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("outcome", NOT_NEEDED);
+        detail.put("note", note);
+        detail.put("journalEntryUid", null);
+        detail.put("batchNumber", null);
+        detail.put("postingDate", null);
+        detail.put("resolvedBy", caller != null ? caller.username() : null);
+        audit.recordInScope(
+                AuditEvent.of(AuditActions.GL_POSTING_RESOLVED,
+                                GlPostingExceptionServiceImpl.TARGET, null, failed.getTargetUid())
+                        .detail(detail),
+                companyId, failed.getBranchId());
+        return true;
     }
 }

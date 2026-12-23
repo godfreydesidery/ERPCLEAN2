@@ -357,7 +357,7 @@
                         <span class="status-tag status-tag--warn">Open</span>
                       } @else {
                         <span class="status-tag status-tag--ok">
-                          {{ e.outcome === 'ALREADY_POSTED' ? 'Already posted' : 'Re-posted' }}
+                          {{ e.outcome === 'ALREADY_POSTED' ? 'Already posted' : e.outcome === 'NOT_NEEDED' ? 'Not needed' : 'Re-posted' }}
                         </span>
                         @if (e.journalEntryUid) {
                           <a class="small ms-1" [routerLink]="['/admin/gl/journals/uid', e.journalEntryUid]">
