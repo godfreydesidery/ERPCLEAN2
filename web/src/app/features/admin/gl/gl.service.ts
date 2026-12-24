@@ -19,7 +19,9 @@ import {
   JournalEntryDto,
   JournalFilter,
   OpenFiscalYearRequest,
+  ClosePeriodRequest,
   PeriodCloseCheckDto,
+  ReopenPeriodRequest,
   PostJournalRequest,
   SetGlConfigRequest,
   StuckDomainEventDto,
@@ -166,6 +168,17 @@ export class GlService {
     return this.http.get(`${this.base}/journals/export`, { params, responseType: 'blob' });
   }
 
+  /**
+   * The audit pack (G-59): one Excel workbook for [from, to] — trial balance, journal day book,
+   * AR/AP control reconciliations as at `to`, fixed assets, inventory vs GL, payroll vs GL and the
+   * posting exceptions, read as one snapshot. Server-gated GL.VIEW + REPORT.EXPORT; each further
+   * section only when the caller also holds that report's own view permission. Raw bytes.
+   */
+  exportAuditPack(companyId: string, from: string, to: string): Observable<Blob> {
+    const params = new HttpParams().set('companyId', companyId).set('from', from).set('to', to);
+    return this.http.get(`${this.base}/audit-pack/export`, { params, responseType: 'blob' });
+  }
+
   getJournalByUid(uid: string): Observable<JournalEntryDto> {
     return this.http.get<JournalEntryDto>(`${this.base}/journals/uid/${uid}`);
   }
@@ -284,17 +297,19 @@ export class GlService {
     });
   }
 
-  /** Advisory pre-close checklist for a period (G-32). GL.VIEW; read-only, never blocks a close. */
+  /** Pre-close checklist for a period (G-32). GL.VIEW; read-only. The close re-runs it server-side. */
   getCloseCheck(uid: string): Observable<PeriodCloseCheckDto> {
     return this.http.get<PeriodCloseCheckDto>(`${this.base}/periods/uid/${uid}/close-check`);
   }
 
-  closePeriod(uid: string): Observable<FiscalPeriodDto> {
-    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/close`, {});
+  /** Refused (409) while the checklist has warnings, unless `closeAnyway` with a `reason`. */
+  closePeriod(uid: string, request: ClosePeriodRequest = {}): Observable<FiscalPeriodDto> {
+    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/close`, request);
   }
 
-  reopenPeriod(uid: string): Observable<FiscalPeriodDto> {
-    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/reopen`, {});
+  /** Needs a second person's username + password (G-32); root may reopen alone. */
+  reopenPeriod(uid: string, request: ReopenPeriodRequest = {}): Observable<FiscalPeriodDto> {
+    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/reopen`, request);
   }
 
   listFiscalYears(companyId: string): Observable<FiscalYearDto[]> {

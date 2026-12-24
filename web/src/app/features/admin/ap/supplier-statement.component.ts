@@ -74,6 +74,8 @@ export class SupplierStatementComponent {
   readonly openBills = signal<SupplierBillDto[]>([]);
   readonly reconciliation = signal<ApReconciliationDto | null>(null);
   readonly reconState = signal<LoadState>('idle');
+  /** G-59: the reconciliation is read as at the end of this day (yyyy-MM-dd; default today). */
+  readonly reconAsAt = signal(todayIso());
   readonly state = signal<LoadState>('idle');
 
   // ── Printable statement (export) ───────────────────────────────────────────
@@ -171,11 +173,18 @@ export class SupplierStatementComponent {
     if (id) this.loadReconciliation(id);
   }
 
-  /** Sub-ledger vs GL 2100 for the whole company (same gate as the screen: AP.VIEW). */
+  onReconAsAtChange(value: string): void {
+    this.reconAsAt.set(value);
+    this.reconciliation.set(null);
+    if (value) this.loadReconciliation();
+  }
+
+  /** Sub-ledger vs the AP control account for the whole company, as at {@link reconAsAt} (AP.VIEW). */
   loadReconciliation(companyId: string = this.selectedCompanyId()): void {
-    if (!companyId) return;
+    const asAt = this.reconAsAt();
+    if (!companyId || !asAt) return;
     this.reconState.set('loading');
-    this.apService.getReconciliation(companyId).subscribe({
+    this.apService.getReconciliation(companyId, asAt).subscribe({
       next: (r) => { this.reconciliation.set(r); this.reconState.set('idle'); },
       error: (err) =>
         this.reconState.set(err instanceof HttpErrorResponse && err.status === 403 ? 'forbidden' : 'error'),

@@ -390,6 +390,30 @@ public class ProfitabilityReportQuery {
             + " AND NOT EXISTS (SELECT 1 FROM sales_invoice_lines cl2 WHERE cl2.invoice_id = i.id"
             + " AND cl2.product_id = cm.product_id)))";
 
+    /**
+     * An invoice raised from a sales order's delivery. Its stock left on the DELIVERY
+     * (DeliveryIssueStockHandler posts the SALE_ISSUE with source = the delivery uid; the invoice
+     * itself moves nothing), so its cost is read from the delivery's movements. Alias {@code i}.
+     */
+    private static final String DELIVERY_INVOICE =
+            "(i.origin = 'SALES_ORDER' AND i.source_delivery_uid IS NOT NULL)";
+
+    /** Invoices whose movements are attributed to lines by {@link RecipeCostAttributor}. */
+    private static final String ATTRIBUTED_INVOICE = "(" + RECIPE_INVOICE + " OR " + DELIVERY_INVOICE + ")";
+
+    /** The document whose SALE_ISSUE movements carry this invoice's cost. Aliases {@code i}. */
+    private static final String ISSUE_DOC_UID =
+            "CASE WHEN " + DELIVERY_INVOICE + " THEN i.source_delivery_uid ELSE i.uid END";
+
+    /**
+     * Share of a delivery's cost this invoice bills, per product on the invoice (1 for an ingredient
+     * moved but not billed as itself, and for every non-delivery invoice). Guards a delivery
+     * invoiced in more than one invoice from being costed twice. Aliases {@code i}, {@code sm},
+     * {@code il}, {@code dq}.
+     */
+    private static final String DELIVERY_SHARE = "CASE WHEN " + DELIVERY_INVOICE
+            + " AND il.q IS NOT NULL AND dq.q > 0 THEN LEAST(1, il.q / dq.q) ELSE 1 END";
+
     private Map<Long, Cogs> queryCogsByProduct(Long companyId, OffsetDateTime from, OffsetDateTime to,
                                                 String filterSql, List<Object> filterParams) {
         List<Object> params = new ArrayList<>();
@@ -411,7 +435,7 @@ public class ProfitabilityReportQuery {
                   AND i.status = 'FINALISED'
                   AND i.finalised_at >= ?
                   AND i.finalised_at <  ?
-                """ + filterSql + " AND NOT " + RECIPE_INVOICE + """
+                """ + filterSql + " AND NOT " + ATTRIBUTED_INVOICE + """
 
                 GROUP BY sm.product_id
                 """;
@@ -435,18 +459,27 @@ public class ProfitabilityReportQuery {
                         + "FROM sales_invoice_lines l JOIN sales_invoices i ON i.id = l.invoice_id "
                         + "WHERE i.company_id = ? AND i.status = 'FINALISED' "
                         + "AND i.finalised_at >= ? AND i.finalised_at < ? " + filterSql
-                        + " AND " + RECIPE_INVOICE + " GROUP BY i.id, l.product_id",
+                        + " AND " + ATTRIBUTED_INVOICE + " GROUP BY i.id, l.product_id",
                 (rs, n) -> new RecipeCostAttributor.DocLine(rs.getLong("doc_id"),
                         rs.getLong("product_id"), rs.getBigDecimal("qty"), rs.getBoolean("composed")),
                 params.toArray());
         List<RecipeCostAttributor.DocMove> moves = jdbc.query(
-                "SELECT i.id AS doc_id, sm.product_id AS product_id, SUM(ABS(sm.quantity)) AS qty, "
-                        + "COALESCE(SUM(ABS(sm.value_amount)), 0) AS cogs, "
+                "SELECT i.id AS doc_id, sm.product_id AS product_id, "
+                        + "SUM(ABS(sm.quantity) * " + DELIVERY_SHARE + ") AS qty, "
+                        + "COALESCE(SUM(ABS(sm.value_amount) * " + DELIVERY_SHARE + "), 0) AS cogs, "
                         + "COUNT(*) FILTER (WHERE sm.value_amount IS NULL) AS unvalued "
-                        + "FROM stock_movements sm JOIN sales_invoices i ON i.uid = sm.source_document_uid "
+                        + "FROM stock_movements sm JOIN sales_invoices i ON sm.source_document_uid = "
+                        + ISSUE_DOC_UID + " "
+                        + "LEFT JOIN (SELECT invoice_id, product_id, SUM(qty_in_base) AS q "
+                        + "FROM sales_invoice_lines GROUP BY invoice_id, product_id) il "
+                        + "ON il.invoice_id = i.id AND il.product_id = sm.product_id "
+                        + "LEFT JOIN (SELECT d.uid AS duid, dl.product_id, SUM(dl.qty_delivered_base) AS q "
+                        + "FROM deliveries d JOIN delivery_lines dl ON dl.delivery_id = d.id "
+                        + "GROUP BY d.uid, dl.product_id) dq "
+                        + "ON dq.duid = i.source_delivery_uid AND dq.product_id = sm.product_id "
                         + "WHERE sm.company_id = ? AND sm.movement_type = 'SALE_ISSUE' "
                         + "AND i.status = 'FINALISED' AND i.finalised_at >= ? AND i.finalised_at < ? "
-                        + filterSql + " AND " + RECIPE_INVOICE + " GROUP BY i.id, sm.product_id",
+                        + filterSql + " AND " + ATTRIBUTED_INVOICE + " GROUP BY i.id, sm.product_id",
                 docMoveMapper(),
                 params.toArray());
         mergeInto(result, attributed(lines, moves), BigDecimal.ONE);

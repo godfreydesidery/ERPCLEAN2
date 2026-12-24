@@ -229,10 +229,14 @@ export class ApService {
     return this.http.get<ApSupplierAgeingRowDto[]>(`${this.base}/statement/ageing/by-supplier`, { params });
   }
 
-  getReconciliation(companyId: string): Observable<ApReconciliationDto> {
-    return this.http.get<ApReconciliationDto>(`${this.base}/statement/reconciliation`, {
-      params: { companyId },
-    });
+  /**
+   * Supplier sub-ledger vs the AP control account (AP.VIEW), as at `asAt` (yyyy-MM-dd; the server
+   * defaults to today when omitted) — G-59.
+   */
+  getReconciliation(companyId: string, asAt?: string): Observable<ApReconciliationDto> {
+    let params = new HttpParams().set('companyId', companyId);
+    if (asAt) params = params.set('asAt', asAt);
+    return this.http.get<ApReconciliationDto>(`${this.base}/statement/reconciliation`, { params });
   }
 
   // ── Exports (binary download; gated AP.VIEW + REPORT.EXPORT) ──────────────

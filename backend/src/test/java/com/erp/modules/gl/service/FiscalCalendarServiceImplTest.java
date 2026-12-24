@@ -12,21 +12,31 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.erp.modules.gl.domain.dto.OpenFiscalYearRequest;
+import com.erp.modules.gl.domain.dto.ReopenPeriodRequest;
+import com.erp.modules.gl.domain.enums.PeriodStatus;
 import com.erp.modules.gl.domain.entity.FiscalPeriod;
 import com.erp.modules.gl.domain.entity.FiscalYear;
 import com.erp.modules.gl.repository.FiscalPeriodRepository;
 import com.erp.modules.gl.repository.FiscalYearRepository;
+import com.erp.modules.iam.domain.dto.AuthorityVerificationDto;
 import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.repository.CompanyRepository;
+import com.erp.modules.iam.service.StepUpAuthService;
+import com.erp.modules.iam.service.UserLookupService;
+import com.erp.platform.audit.AuditActions;
+import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
+import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /** Unit tests for the fiscal-calendar rules that need no database (ACC-09). */
 class FiscalCalendarServiceImplTest {
@@ -38,9 +48,11 @@ class FiscalCalendarServiceImplTest {
     private final CompanyRepository companies = mock(CompanyRepository.class);
     private final ScopeGuard scopeGuard = mock(ScopeGuard.class);
     private final AuditService audit = mock(AuditService.class);
+    private final StepUpAuthService stepUp = mock(StepUpAuthService.class);
+    private final UserLookupService userLookup = mock(UserLookupService.class);
 
-    private final FiscalCalendarServiceImpl service =
-            new FiscalCalendarServiceImpl(years, periods, companies, scopeGuard, audit);
+    private final FiscalCalendarServiceImpl service = new FiscalCalendarServiceImpl(
+            years, periods, companies, scopeGuard, audit, stepUp, userLookup);
 
     /** Everything the service saved, in order — the repositories are mocks. */
     private final List<FiscalYear> savedYears = new ArrayList<>();
@@ -256,6 +268,111 @@ class FiscalCalendarServiceImplTest {
         var dto = service.reopenPeriod("P12");
 
         assertThat(dto.status()).isEqualTo(com.erp.modules.gl.domain.enums.PeriodStatus.OPEN);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // G-32: reopening a closed period needs a second person who did not close it
+    // ---------------------------------------------------------------------------------------------
+
+    private static final long CLOSER = 71L;
+    private static final long OTHER = 72L;
+
+    @AfterEach
+    void clearContext() {
+        RequestContext.clear();
+    }
+
+    private FiscalPeriod closedByCloserInOpenYear() {
+        FiscalPeriod p = closedPeriod();
+        p.setClosedBy(CLOSER);
+        when(periods.findByUid("P12")).thenReturn(Optional.of(p));
+        when(years.findByCompanyIdAndId(anyLong(), any()))
+                .thenReturn(Optional.of(year("FY2026", LocalDate.of(2026, 1, 1))));
+        return p;
+    }
+
+    private static void callerIs(long userId, boolean root) {
+        RequestContext.set(new RequestContext.Principal(
+                userId, "u" + userId, root, COMPANY, 9L, null));
+    }
+
+    @Test
+    void reopen_withoutASecondPerson_isRefusedForANonRootUser_andTheRefusalIsAudited() {
+        FiscalPeriod p = closedByCloserInOpenYear();
+        callerIs(CLOSER, false);
+
+        assertThatThrownBy(() -> service.reopenPeriod("P12", new ReopenPeriodRequest(null, null)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage(FiscalCalendarServiceImpl.NEEDS_SECOND_PERSON);
+        assertThat(p.getStatus()).isEqualTo(PeriodStatus.CLOSED);
+        ArgumentCaptor<AuditEvent> refused = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(audit).recordIndependent(refused.capture());
+        assertThat(refused.getValue().action()).isEqualTo(AuditActions.GL_PERIOD_REOPEN_REFUSED);
+        verify(stepUp, never()).verifyAuthority(any(), any(), any());
+    }
+
+    @Test
+    void reopen_approvedByTheUserWhoClosedIt_isRefused() {
+        FiscalPeriod p = closedByCloserInOpenYear();
+        callerIs(OTHER, false);
+        when(stepUp.verifyAuthority("closer", "pw", "GL.PERIOD.CLOSE")).thenReturn(
+                AuthorityVerificationDto.granted("GL.PERIOD.CLOSE", "U-CLOSER", "closer", "Closer"));
+        when(userLookup.idByUid("U-CLOSER")).thenReturn(Optional.of(CLOSER));
+
+        assertThatThrownBy(() -> service.reopenPeriod("P12", new ReopenPeriodRequest("closer", "pw")))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage(FiscalCalendarServiceImpl.CLOSER_CANNOT_APPROVE);
+        assertThat(p.getStatus()).isEqualTo(PeriodStatus.CLOSED);
+    }
+
+    @Test
+    void reopen_whenTheStepUpRefusesTheSecondPerson_showsItsFriendlyMessage() {
+        FiscalPeriod p = closedByCloserInOpenYear();
+        callerIs(CLOSER, false);
+        when(stepUp.verifyAuthority("clerk", "pw", "GL.PERIOD.CLOSE")).thenReturn(
+                AuthorityVerificationDto.denied("GL.PERIOD.CLOSE",
+                        "That user is not allowed to approve this action."));
+
+        assertThatThrownBy(() -> service.reopenPeriod("P12", new ReopenPeriodRequest("clerk", "pw")))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("That user is not allowed to approve this action.");
+        assertThat(p.getStatus()).isEqualTo(PeriodStatus.CLOSED);
+    }
+
+    @Test
+    void reopen_byTheCloser_withADifferentAuthorisedSecondPerson_reopens_andAuditsBoth() {
+        FiscalPeriod p = closedByCloserInOpenYear();
+        callerIs(CLOSER, false);
+        when(stepUp.verifyAuthority("fd", "pw", "GL.PERIOD.CLOSE")).thenReturn(
+                AuthorityVerificationDto.granted("GL.PERIOD.CLOSE", "U-FD", "fd", "Finance Director"));
+        when(userLookup.idByUid("U-FD")).thenReturn(Optional.of(OTHER));
+
+        var dto = service.reopenPeriod("P12", new ReopenPeriodRequest("fd", "pw"));
+
+        assertThat(dto.status()).isEqualTo(PeriodStatus.OPEN);
+        assertThat(p.getReopenedBy()).isEqualTo(CLOSER);
+        ArgumentCaptor<AuditEvent> row = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(audit).record(row.capture());
+        assertThat(row.getValue().action()).isEqualTo(AuditActions.GL_PERIOD_OPEN);
+        assertThat(row.getValue().detail())
+                .containsEntry("requestedBy", "u" + CLOSER)
+                .containsEntry("closedBy", String.valueOf(CLOSER))
+                .containsEntry("secondPerson", "fd")
+                .containsEntry("rootReopenWithoutSecondPerson", false);
+    }
+
+    @Test
+    void reopen_byRoot_withoutASecondPerson_isAllowed_andAuditedAsSuch() {
+        closedByCloserInOpenYear();
+        callerIs(1L, true);
+
+        var dto = service.reopenPeriod("P12", null);
+
+        assertThat(dto.status()).isEqualTo(PeriodStatus.OPEN);
+        ArgumentCaptor<AuditEvent> row = ArgumentCaptor.forClass(AuditEvent.class);
+        verify(audit).record(row.capture());
+        assertThat(row.getValue().detail()).containsEntry("rootReopenWithoutSecondPerson", true);
+        verify(stepUp, never()).verifyAuthority(any(), any(), any());
     }
 
     // ---------------------------------------------------------------------------------------------

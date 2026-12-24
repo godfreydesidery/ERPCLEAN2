@@ -7,7 +7,10 @@ import com.erp.modules.fixedassets.domain.dto.FixedAssetDto;
 import com.erp.modules.fixedassets.domain.enums.FixedAssetStatus;
 import com.erp.modules.fixedassets.service.DepreciationRunService;
 import com.erp.modules.fixedassets.service.FixedAssetService;
+import com.erp.modules.gl.domain.dto.ClosePeriodRequest;
 import com.erp.modules.gl.domain.dto.FiscalPeriodDto;
+import com.erp.modules.gl.domain.dto.PeriodCloseOverride;
+import com.erp.modules.gl.domain.enums.PeriodStatus;
 import com.erp.modules.gl.service.FiscalCalendarService;
 import com.erp.modules.gl.service.GlPostingExceptionService;
 import com.erp.modules.sales.service.PosOfflineSyncService;
@@ -15,6 +18,7 @@ import com.erp.modules.sales.service.PosSessionService;
 import com.erp.modules.tax.domain.dto.VatReturnDto;
 import com.erp.modules.tax.domain.enums.VatReturnStatus;
 import com.erp.modules.tax.service.VatReturnService;
+import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.events.StuckDomainEventService;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +42,14 @@ import org.springframework.stereotype.Service;
 public class PeriodCloseCheckServiceImpl implements PeriodCloseCheckService {
 
     private static final Logger log = LoggerFactory.getLogger(PeriodCloseCheckServiceImpl.class);
+
+    static final String ALREADY_CLOSED = "This period is already CLOSED.";
+
+    static final String REASON_REQUIRED =
+            "To close anyway, give a reason. It is kept with the period's history.";
+
+    static final String REASON_TOO_LONG =
+            "Keep the reason to " + ClosePeriodRequest.REASON_MAX + " characters or fewer.";
 
     /** VAT returns are monthly; this bounds the scan to ~40 years of them. */
     private static final int VAT_SCAN_PAGES = 5;
@@ -125,6 +137,38 @@ public class PeriodCloseCheckServiceImpl implements PeriodCloseCheckService {
         int warnings = (int) items.stream()
                 .filter(i -> i.severity() == CloseCheckSeverity.WARNING).count();
         return new PeriodCloseCheckDto(p.uid(), p.startDate(), p.endDate(), items, warnings);
+    }
+
+    @Override
+    public FiscalPeriodDto closeWithChecks(String periodUid, ClosePeriodRequest request) {
+        FiscalPeriodDto p = periods.getPeriodByUid(periodUid);   // tenant check happens here
+        if (p.status() == PeriodStatus.CLOSED) {
+            // Say so before the checklist: its warnings would only confuse a no-op.
+            throw new ConflictException(ALREADY_CLOSED);
+        }
+        // Re-run the checklist here rather than trust what the screen showed: the server decides.
+        PeriodCloseCheckDto check = check(periodUid);
+        if (check.warnings() == 0) {
+            return periods.closePeriod(periodUid, null);
+        }
+
+        List<String> warnings = check.items().stream()
+                .filter(i -> i.severity() == CloseCheckSeverity.WARNING)
+                .map(PeriodCloseCheckItemDto::message)
+                .toList();
+        if (request == null || !request.isCloseAnyway()) {
+            throw new ConflictException("This period cannot be closed yet: "
+                    + String.join(" ", warnings)
+                    + " Clear these first, or choose Close anyway and give a reason.");
+        }
+        String reason = request.trimmedReason();
+        if (reason.isEmpty()) {
+            throw new ConflictException(REASON_REQUIRED);
+        }
+        if (reason.length() > ClosePeriodRequest.REASON_MAX) {
+            throw new ConflictException(REASON_TOO_LONG);
+        }
+        return periods.closePeriod(periodUid, new PeriodCloseOverride(reason, warnings));
     }
 
     /** VAT returns overlapping the period: any still DRAFT is a warning; none at all is a note. */

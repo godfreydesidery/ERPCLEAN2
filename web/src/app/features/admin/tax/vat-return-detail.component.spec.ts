@@ -20,7 +20,12 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { TaxService } from './tax.service';
 import { CashbankService } from '../cashbank/cashbank.service';
 import { VatReturnDetailComponent } from './vat-return-detail.component';
-import type { VatReturnBandDto, VatReturnDto } from './models/tax.model';
+import type {
+  VatGlTieOutDto,
+  VatPriorPeriodDto,
+  VatReturnBandDto,
+  VatReturnDto,
+} from './models/tax.model';
 
 vi.useFakeTimers();
 
@@ -58,11 +63,33 @@ function makeReturn(overrides: Partial<VatReturnDto> = {}): VatReturnDto {
   };
 }
 
+function makePrior(overrides: Partial<VatPriorPeriodDto> = {}): VatPriorPeriodDto {
+  return {
+    returnNumber: 'VAT-2026-06', status: 'DRAFT', carried: true,
+    outputVat: 0, inputVat: 0, lines: [], notCarried: [],
+    ...overrides,
+  };
+}
+
+function makeTieOut(overrides: Partial<VatGlTieOutDto> = {}): VatGlTieOutDto {
+  return {
+    returnNumber: 'VAT-2026-06', status: 'DRAFT',
+    periodStart: '2026-06-01', periodEnd: '2026-06-30', figuresAsOf: null,
+    output: { accountCode: '2200', accountName: 'VAT Payable', returnVat: 167400,
+      glMovement: 167400, difference: 0, items: [], unexplained: 0 },
+    input: { accountCode: '1400', accountName: 'VAT Input', returnVat: 60000,
+      glMovement: 60000, difference: 0, items: [], unexplained: 0 },
+    ...overrides,
+  };
+}
+
 function makeBed(taxService: Partial<{
   getReturn: ReturnType<typeof vi.fn>;
   listAdjustments: ReturnType<typeof vi.fn>;
   recordReturnPayment: ReturnType<typeof vi.fn>;
   exportSchedule: ReturnType<typeof vi.fn>;
+  getPriorPeriodDocuments: ReturnType<typeof vi.fn>;
+  getGlTieOut: ReturnType<typeof vi.fn>;
 }> = {}, permissions: string[] = []) {
   const svc = {
     getReturn: vi.fn(() => of(makeReturn())),
@@ -73,6 +100,8 @@ function makeBed(taxService: Partial<{
     removeAdjustment: vi.fn(),
     recordReturnPayment: vi.fn(() => of(makeReturn())),
     exportSchedule: vi.fn(() => of(new Blob(['x']))),
+    getPriorPeriodDocuments: vi.fn(() => of(makePrior())),
+    getGlTieOut: vi.fn(() => of(makeTieOut())),
     ...taxService,
   };
 
@@ -294,5 +323,73 @@ describe('VatReturnDetailComponent — VAT schedules (RPT-14)', () => {
     URL.revokeObjectURL = vi.fn();
     fixture.componentInstance.exportSchedule('purchases', 'CSV');
     expect(exportSchedule).toHaveBeenCalledWith('vat-1', 'purchases', 'CSV');
+  });
+});
+
+// ── G-20: earlier-month documents + ledger tie-out ────────────────────────────
+
+describe('VatReturnDetailComponent — earlier-month documents and ledger tie-out (G-20)', () => {
+  afterEach(() => { vi.clearAllTimers(); TestBed.resetTestingModule(); });
+
+  const lateBill = {
+    side: 'INPUT' as const, documentType: 'BILL', originalDate: '2026-05-20',
+    originalReturn: 'VATR-0005', enteredOn: '2026-06-03', documentNumber: 'SI-77',
+    ourReference: 'BILL-0042', partyName: 'Mbasha Ltd', tin: null, vrn: null,
+    net: 1000, vat: 180,
+  };
+
+  it('lists the carried documents at their original dates and shows their share of input VAT', () => {
+    const { fixture, svc } = createAndLoad({
+      getPriorPeriodDocuments: vi.fn(() => of(makePrior({ inputVat: 180, lines: [lateBill] }))),
+    });
+    const el: HTMLElement = fixture.nativeElement;
+    expect(svc.getPriorPeriodDocuments).toHaveBeenCalledWith('vat-1');
+    const table = el.querySelector('table[aria-label="Earlier-month documents on this return"]');
+    expect(table).toBeTruthy();
+    const cells = Array.from(table!.querySelectorAll('tbody td')).map((td) => td.textContent?.trim());
+    expect(cells).toContain('2026-05-20');
+    expect(cells).toContain('VATR-0005');
+    expect(el.textContent).toContain('of which earlier-month documents');
+    expect(el.textContent).toContain('(180.00)');
+  });
+
+  it('says a return filed before the carry existed carries nothing, and lists misses for review', () => {
+    const { fixture } = createAndLoad({
+      getPriorPeriodDocuments: vi.fn(() => of(makePrior({ carried: false }))),
+    });
+    expect(fixture.nativeElement.textContent).toContain('carries none');
+
+    TestBed.resetTestingModule();
+    const second = createAndLoad({
+      getPriorPeriodDocuments: vi.fn(() => of(makePrior({ notCarried: [lateBill] }))),
+    });
+    const el: HTMLElement = second.fixture.nativeElement;
+    expect(el.textContent).toContain('For review — not on any return.');
+    expect(el.querySelector('table[aria-label="Earlier-month documents for review"]')).toBeTruthy();
+  });
+
+  it('reads "Ties out" when the return agrees with the ledger', () => {
+    const { fixture, svc } = createAndLoad();
+    expect(svc.getGlTieOut).toHaveBeenCalledWith('vat-1');
+    const el: HTMLElement = fixture.nativeElement;
+    const table = el.querySelector('table[aria-label="VAT return against the ledger"]');
+    expect(table!.textContent).toContain('Ties out');
+    expect(el.textContent).not.toContain('check the GL posting exceptions');
+  });
+
+  it('lists the explaining items and flags an unexplained difference', () => {
+    const tie = makeTieOut({
+      output: { accountCode: '2200', accountName: 'VAT Payable', returnVat: 167400,
+        glMovement: 167350, difference: 50, unexplained: 0,
+        items: [{ kind: 'OTHER_GL_ENTRY', date: '2026-06-05', reference: 'JB-9',
+          description: 'Opening VAT balance', journalUid: 'J1', amount: 50 }] },
+      input: { accountCode: '1400', accountName: 'VAT Input', returnVat: 60000,
+        glMovement: 59000, difference: 1000, items: [], unexplained: 1000 },
+    });
+    const { fixture } = createAndLoad({ getGlTieOut: vi.fn(() => of(tie)) });
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain('Journal with no VAT document');
+    expect(el.querySelector('a[href="/admin/gl/journals/uid/J1"]')).toBeTruthy();
+    expect(el.textContent).toContain('check the GL posting exceptions');
   });
 });

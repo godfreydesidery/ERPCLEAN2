@@ -12,10 +12,14 @@ import com.erp.modules.reporting.export.TabularRenderModel.Column;
 import com.erp.modules.tax.domain.dto.FileVatReturnRequest;
 import com.erp.modules.tax.domain.dto.OpenVatReturnRequest;
 import com.erp.modules.tax.domain.dto.RecordTaxPaymentRequest;
+import com.erp.modules.tax.domain.dto.VatGlTieOutDto;
+import com.erp.modules.tax.domain.dto.VatPriorPeriodDto;
 import com.erp.modules.tax.domain.dto.VatReturnBandDto;
 import com.erp.modules.tax.domain.dto.VatReturnDto;
 import com.erp.modules.tax.domain.dto.VatScheduleDto;
 import com.erp.modules.tax.domain.enums.VatReturnStatus;
+import com.erp.modules.tax.service.VatGlTieOutQuery;
+import com.erp.modules.tax.service.VatPriorPeriodQuery;
 import com.erp.modules.tax.service.VatReturnScheduleQuery;
 import com.erp.modules.tax.service.VatReturnService;
 import com.erp.platform.common.api.ApiResponse;
@@ -51,13 +55,18 @@ public class VatReturnController {
     private final VatReturnScheduleQuery schedules;
     private final TabularExporter        exporter;
     private final ExportLetterhead       letterhead;
+    private final VatPriorPeriodQuery    priorPeriod;
+    private final VatGlTieOutQuery       tieOut;
 
     public VatReturnController(VatReturnService service, VatReturnScheduleQuery schedules,
-                               TabularExporter exporter, ExportLetterhead letterhead) {
-        this.service    = service;
-        this.schedules  = schedules;
-        this.exporter   = exporter;
-        this.letterhead = letterhead;
+                               TabularExporter exporter, ExportLetterhead letterhead,
+                               VatPriorPeriodQuery priorPeriod, VatGlTieOutQuery tieOut) {
+        this.service     = service;
+        this.schedules   = schedules;
+        this.exporter    = exporter;
+        this.letterhead  = letterhead;
+        this.priorPeriod = priorPeriod;
+        this.tieOut      = tieOut;
     }
 
     /** Open a new DRAFT VAT return for the given company-month (FR-VAT-01). */
@@ -102,6 +111,27 @@ public class VatReturnController {
     }
 
     /**
+     * G-20 / F-17: the prior-period documents this return carries — dated in a month whose return
+     * was already filed when they were entered — at their original dates. Same gate as the return.
+     */
+    @GetMapping("/uid/{uid}/prior-period-documents")
+    @PreAuthorize("@perm.scoped(#uid,'vatreturn','VAT.VIEW')")
+    public VatPriorPeriodDto priorPeriodDocuments(@PathVariable String uid) {
+        return priorPeriod.forReturn(uid);
+    }
+
+    /**
+     * G-20 / INT-G18: the return tied out to the VAT control accounts — output VAT vs the VAT
+     * Payable movement, input VAT vs the VAT Input movement, the difference and what explains it.
+     * Read-only; same gate as the return.
+     */
+    @GetMapping("/uid/{uid}/gl-tie-out")
+    @PreAuthorize("@perm.scoped(#uid,'vatreturn','VAT.VIEW')")
+    public VatGlTieOutDto glTieOut(@PathVariable String uid) {
+        return tieOut.forReturn(uid);
+    }
+
+    /**
      * The return face as a document — the rate bands and the summary boxes exactly as the detail
      * screen shows them, under the company letterhead with its TIN and VRN. Same gate as the screen
      * plus {@code REPORT.EXPORT}. A DRAFT prints marked as such, so it cannot pass for a filed return.
@@ -113,7 +143,8 @@ public class VatReturnController {
         VatReturnDto dto = service.getByUid(uid);
         ExportLetterhead.Letterhead head = letterhead.forCompany(dto.companyId());
         return ExportLetterhead.download(exporter.export(
-                flatten(dto, head, letterhead.now(dto.companyId())), format));
+                flatten(dto, priorPeriod.forReturn(uid), head, letterhead.now(dto.companyId())),
+                format));
     }
 
     /**
@@ -155,6 +186,22 @@ public class VatReturnController {
 
     static TabularRenderModel flatten(VatReturnDto r, ExportLetterhead.Letterhead head,
                                       ZonedDateTime now) {
+        return flatten(r, null, head, now);
+    }
+
+    /**
+     * The return face; with {@code prior} (G-20), the output and input lines split into the period's
+     * own figure and the prior-period documents carried, which are then listed at their original
+     * dates.
+     */
+    static TabularRenderModel flatten(VatReturnDto r, VatPriorPeriodDto prior,
+                                      ExportLetterhead.Letterhead head, ZonedDateTime now) {
+        List<VatPriorPeriodDto.Line> priorLines = prior != null && prior.lines() != null
+                ? prior.lines() : List.of();
+        BigDecimal priorOut = prior != null ? orZero(prior.outputVat()) : BigDecimal.ZERO;
+        BigDecimal priorIn  = prior != null ? orZero(prior.inputVat()) : BigDecimal.ZERO;
+        boolean hasPriorOut = priorLines.stream().anyMatch(l -> "OUTPUT".equals(l.side()));
+        boolean hasPriorIn  = priorLines.stream().anyMatch(l -> "INPUT".equals(l.side()));
         ReportCompanyHeaderDto company = head != null ? head.company() : null;
         List<String> headerLines = new ArrayList<>(ExportLetterhead.companyLines(company));
         headerLines.add("Return No: " + nullToEmpty(r.returnNumber())
@@ -184,15 +231,42 @@ public class VatReturnController {
             rows.add(List.of("  " + bandLabel(b.taxBand()), fmtAmt(b.taxableBase()),
                     fmtAmt(b.outputVat())));
         }
-        rows.add(List.of("Total sales turnover / output VAT", fmtAmt(r.salesTurnover()),
-                fmtAmt(r.outputVat())));
+        if (hasPriorOut) {
+            rows.add(List.of("Total sales turnover / output VAT of the period",
+                    fmtAmt(r.salesTurnover()), fmtAmt(orZero(r.outputVat()).subtract(priorOut))));
+            rows.add(List.of("Add / (less): output VAT on prior-period documents", "",
+                    fmtAmt(priorOut)));
+            rows.add(List.of("Total output VAT", "", fmtAmt(r.outputVat())));
+        } else {
+            rows.add(List.of("Total sales turnover / output VAT", fmtAmt(r.salesTurnover()),
+                    fmtAmt(r.outputVat())));
+        }
         rows.add(List.of("  of which zero-rated sales", fmtAmt(r.zeroRatedSales()), ""));
         rows.add(List.of("  of which exempt sales", fmtAmt(r.exemptSales()), ""));
         // Purchases turnover is not computed on every return; blank, never 0.00, when it is not.
         rows.add(List.of("Purchases turnover", fmtAmt(r.purchasesTurnover()), ""));
-        rows.add(List.of("Less: input VAT (deductible)", "", bracketed(r.inputVat())));
+        if (hasPriorIn) {
+            rows.add(List.of("Less: input VAT of the period", "",
+                    bracketed(orZero(r.inputVat()).subtract(priorIn))));
+            rows.add(List.of("Less: input VAT on prior-period documents", "", bracketed(priorIn)));
+            rows.add(List.of("Less: total input VAT (deductible)", "", bracketed(r.inputVat())));
+        } else {
+            rows.add(List.of("Less: input VAT (deductible)", "", bracketed(r.inputVat())));
+        }
         rows.add(List.of("Add / (less): adjustments", "", fmtAmt(r.adjustmentsTotal())));
         rows.add(List.of("Less: credit brought forward", "", bracketed(r.openingCredit())));
+        if (!priorLines.isEmpty()) {
+            rows.add(List.of("Prior-period documents (dated in months already filed — original date)",
+                    "Net", "VAT"));
+            for (VatPriorPeriodDto.Line l : priorLines) {
+                rows.add(List.of("  " + l.originalDate() + "  " + scheduleType(l.documentType())
+                                + " " + nullToEmpty(l.documentNumber())
+                                + (l.partyName() != null ? " — " + l.partyName() : "")
+                                + (l.originalReturn() != null
+                                        ? "  (month filed on " + l.originalReturn() + ")" : ""),
+                        fmtAmt(l.net()), fmtAmt(l.vat())));
+            }
+        }
 
         List<String> totalsRow = List.of("Net VAT — " + netLabel(r.netVat()), "",
                 fmtAmt(r.netVat()));
@@ -277,6 +351,11 @@ public class VatReturnController {
         footer.add(sales
                 ? "Credit notes and voids are negative rows; the VAT total equals the return's output VAT."
                 : "Debit notes are negative rows; the VAT total equals the return's input VAT.");
+        if (s.rows().stream().anyMatch(r -> r.documentType() != null
+                && r.documentType().startsWith("PRIOR_"))) {
+            footer.add("Prior-period rows are documents dated in a month whose return was already "
+                    + "filed when they were entered; they carry their original date.");
+        }
         footer.add(ExportLetterhead.printFootprint(company, now));
 
         return new TabularRenderModel(
@@ -288,6 +367,9 @@ public class VatReturnController {
     private static String scheduleType(String t) {
         if (t == null) {
             return "";
+        }
+        if (t.startsWith("PRIOR_")) {
+            return scheduleType(t.substring("PRIOR_".length())) + " (prior period)";
         }
         return switch (t) {
             case "INVOICE"     -> "Invoice";

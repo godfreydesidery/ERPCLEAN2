@@ -3,13 +3,18 @@ package com.erp.modules.gl.service;
 import com.erp.modules.gl.domain.dto.FiscalPeriodDto;
 import com.erp.modules.gl.domain.dto.FiscalYearDto;
 import com.erp.modules.gl.domain.dto.OpenFiscalYearRequest;
+import com.erp.modules.gl.domain.dto.PeriodCloseOverride;
+import com.erp.modules.gl.domain.dto.ReopenPeriodRequest;
 import com.erp.modules.gl.domain.entity.FiscalPeriod;
 import com.erp.modules.gl.domain.entity.FiscalYear;
 import com.erp.modules.gl.domain.enums.PeriodStatus;
 import com.erp.modules.gl.repository.FiscalPeriodRepository;
 import com.erp.modules.gl.repository.FiscalYearRepository;
 import com.erp.modules.iam.domain.entity.Company;
+import com.erp.modules.iam.domain.dto.AuthorityVerificationDto;
 import com.erp.modules.iam.repository.CompanyRepository;
+import com.erp.modules.iam.service.StepUpAuthService;
+import com.erp.modules.iam.service.UserLookupService;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
@@ -23,6 +28,7 @@ import java.time.Year;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -50,6 +56,17 @@ public class FiscalCalendarServiceImpl implements FiscalCalendarService {
     /** Upper bound on years created in one catch-up pass — a guard, not an expected case. */
     private static final int MAX_CATCH_UP_YEARS = 5;
 
+    /** The permission a second person must hold to approve a period reopen (G-32). */
+    static final String REOPEN_PERMISSION = "GL.PERIOD.CLOSE";
+
+    static final String NEEDS_SECOND_PERSON =
+            "Reopening a closed period needs a second person. Ask a colleague who may reopen"
+                    + " periods to enter their username and password.";
+
+    static final String CLOSER_CANNOT_APPROVE =
+            "The person who closed this period cannot be the second person for reopening it."
+                    + " Ask another colleague who may reopen periods.";
+
     /** fiscal_years.year_code is VARCHAR(12). */
     private static final int YEAR_CODE_MAX = 12;
 
@@ -61,17 +78,23 @@ public class FiscalCalendarServiceImpl implements FiscalCalendarService {
     private final CompanyRepository companies;
     private final ScopeGuard scopeGuard;
     private final AuditService audit;
+    private final StepUpAuthService stepUp;
+    private final UserLookupService userLookup;
 
     public FiscalCalendarServiceImpl(FiscalYearRepository years,
                                       FiscalPeriodRepository periods,
                                       CompanyRepository companies,
                                       ScopeGuard scopeGuard,
-                                      AuditService audit) {
+                                      AuditService audit,
+                                      StepUpAuthService stepUp,
+                                      UserLookupService userLookup) {
         this.years      = years;
         this.periods    = periods;
         this.companies  = companies;
         this.scopeGuard = scopeGuard;
         this.audit      = audit;
+        this.stepUp     = stepUp;
+        this.userLookup = userLookup;
     }
 
     @Override
@@ -154,6 +177,11 @@ public class FiscalCalendarServiceImpl implements FiscalCalendarService {
 
     @Override
     public FiscalPeriodDto closePeriod(String periodUid) {
+        return closePeriod(periodUid, null);
+    }
+
+    @Override
+    public FiscalPeriodDto closePeriod(String periodUid, PeriodCloseOverride override) {
         FiscalPeriod period = requirePeriodByUid(periodUid);
         scopeGuard.assertCanActIn(RequestContext.get(), period.getCompanyId());
 
@@ -166,9 +194,18 @@ public class FiscalCalendarServiceImpl implements FiscalCalendarService {
         period.setUpdatedAt(Instant.now());
         period.setUpdatedBy(actorId());
 
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("periodNo", String.valueOf(period.getPeriodNo()));
+        if (override != null) {
+            // G-32 "Close anyway": who chose it is the audit row's actor; what they saw and why
+            // they went ahead is kept here, as it stood at the moment of closing.
+            detail.put("closedDespiteWarnings", true);
+            detail.put("reason", override.reason());
+            detail.put("warnings", override.warnings());
+        }
         audit.record(AuditEvent.of(AuditActions.GL_PERIOD_CLOSE, "fiscal_periods",
                         period.getId(), period.getUid())
-                .detail(Map.of("periodNo", String.valueOf(period.getPeriodNo()))));
+                .detail(detail));
 
         return toPeriodDto(period);
     }
@@ -177,7 +214,83 @@ public class FiscalCalendarServiceImpl implements FiscalCalendarService {
     public FiscalPeriodDto reopenPeriod(String periodUid) {
         FiscalPeriod period = requirePeriodByUid(periodUid);
         scopeGuard.assertCanActIn(RequestContext.get(), period.getCompanyId());
+        assertReopenable(period);
+        return markReopened(period, Map.of("periodNo", String.valueOf(period.getPeriodNo())));
+    }
 
+    @Override
+    public FiscalPeriodDto reopenPeriod(String periodUid, ReopenPeriodRequest request) {
+        FiscalPeriod period = requirePeriodByUid(periodUid);
+        RequestContext.Principal caller = RequestContext.get();
+        scopeGuard.assertCanActIn(caller, period.getCompanyId());
+        assertReopenable(period);
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("periodNo", String.valueOf(period.getPeriodNo()));
+        detail.put("closedBy", period.getClosedBy() == null ? null : String.valueOf(period.getClosedBy()));
+        detail.put("requestedBy", caller == null ? null : caller.username());
+
+        if (request == null || !request.hasApprover()) {
+            if (caller == null || !caller.root()) {
+                refuseReopen(period, caller, "NO_SECOND_PERSON", null);
+                throw new ConflictException(NEEDS_SECOND_PERSON);
+            }
+            // Owner ruling: root may reopen alone, and the row says so plainly.
+            detail.put("secondPerson", null);
+            detail.put("rootReopenWithoutSecondPerson", true);
+            return markReopened(period, detail);
+        }
+
+        // Password proven, active, same tenant, not the caller, holds GL.PERIOD.CLOSE in the
+        // caller's active company — every one of those rules lives in the step-up service.
+        AuthorityVerificationDto verdict = stepUp.verifyAuthority(
+                request.approverUsername(), request.approverPassword(), REOPEN_PERMISSION);
+        if (verdict.authorised() && caller != null
+                && !period.getCompanyId().equals(caller.companyId())) {
+            // Only root can act outside its active company; the approver must still hold the code
+            // in the period's own company, not merely in root's.
+            verdict = stepUp.verifyAuthoriserUid(
+                    verdict.authoriserUid(), REOPEN_PERMISSION, period.getCompanyId());
+        }
+        if (!verdict.authorised()) {
+            refuseReopen(period, caller, "SECOND_PERSON_REFUSED", request.approverUsername());
+            throw new ConflictException(verdict.message());
+        }
+        Long approverId = userLookup.idByUid(verdict.authoriserUid()).orElse(null);
+        if (approverId == null) {
+            refuseReopen(period, caller, "SECOND_PERSON_REFUSED", request.approverUsername());
+            throw new ConflictException(NEEDS_SECOND_PERSON);
+        }
+        if (approverId.equals(period.getClosedBy())) {
+            refuseReopen(period, caller, "CLOSER_AS_SECOND_PERSON", verdict.authoriserUsername());
+            throw new ConflictException(CLOSER_CANNOT_APPROVE);
+        }
+
+        detail.put("secondPerson", verdict.authoriserUsername());
+        detail.put("secondPersonUid", verdict.authoriserUid());
+        detail.put("rootReopenWithoutSecondPerson", false);
+        return markReopened(period, detail);
+    }
+
+    /**
+     * A refused reopen leaves an audit row of its own. Independent, because the refusal rolls the
+     * reopen transaction back and an ordinary row would roll back with it.
+     */
+    private void refuseReopen(FiscalPeriod period, RequestContext.Principal caller, String outcome,
+                              String approverUsername) {
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("periodNo", String.valueOf(period.getPeriodNo()));
+        detail.put("outcome", outcome);
+        detail.put("requestedBy", caller == null ? null : caller.username());
+        detail.put("secondPerson", approverUsername == null ? null
+                : approverUsername.trim().toLowerCase(Locale.ROOT));
+        audit.recordIndependent(AuditEvent.of(AuditActions.GL_PERIOD_REOPEN_REFUSED,
+                        "fiscal_periods", period.getId(), period.getUid())
+                .detail(detail));
+    }
+
+    /** State checks shared by both reopen paths. */
+    private void assertReopenable(FiscalPeriod period) {
         if (period.getStatus() == PeriodStatus.OPEN) {
             throw new ConflictException("This period is already OPEN.");
         }
@@ -193,15 +306,21 @@ public class FiscalCalendarServiceImpl implements FiscalCalendarService {
                             + " closed. Reopen the fiscal year first (Year-End Close, Reopen Year);"
                             + " that reverses the year-end closing entry and reopens its periods.");
         }
+    }
+
+    private FiscalPeriodDto markReopened(FiscalPeriod period, Map<String, Object> detail) {
+        Instant now = Instant.now();
         period.setStatus(PeriodStatus.OPEN);
         period.setClosedAt(null);
         period.setClosedBy(null);
-        period.setUpdatedAt(Instant.now());
+        period.setReopenedAt(now);
+        period.setReopenedBy(actorId());
+        period.setUpdatedAt(now);
         period.setUpdatedBy(actorId());
 
         audit.record(AuditEvent.of(AuditActions.GL_PERIOD_OPEN, "fiscal_periods",
                         period.getId(), period.getUid())
-                .detail(Map.of("periodNo", String.valueOf(period.getPeriodNo()))));
+                .detail(detail));
 
         return toPeriodDto(period);
     }

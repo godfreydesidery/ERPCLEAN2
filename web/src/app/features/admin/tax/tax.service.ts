@@ -12,6 +12,8 @@ import {
   RecordTaxPaymentRequest,
   UpdateWhtTypeRequest,
   VatAdjustmentDto,
+  VatGlTieOutDto,
+  VatPriorPeriodDto,
   VatReturnDto,
   VatScheduleKind,
   WhtPaymentResultDto,
@@ -95,6 +97,16 @@ export class TaxService {
       params,
       responseType: 'blob',
     });
+  }
+
+  /** G-20: documents from already-filed months this return carries (gated VAT.VIEW). */
+  getPriorPeriodDocuments(uid: string): Observable<VatPriorPeriodDto> {
+    return this.http.get<VatPriorPeriodDto>(`${this.vatBase}/returns/uid/${uid}/prior-period-documents`);
+  }
+
+  /** G-20: the return tied out to the VAT control accounts (read-only; gated VAT.VIEW). */
+  getGlTieOut(uid: string): Observable<VatGlTieOutDto> {
+    return this.http.get<VatGlTieOutDto>(`${this.vatBase}/returns/uid/${uid}/gl-tie-out`);
   }
 
   // ── VAT Adjustments ────────────────────────────────────────────────────────

@@ -321,18 +321,22 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
 
         if (req.supplierUid() != null && !req.supplierUid().isBlank()) {
             Supplier supplier = resolveSupplier(po.getCompanyId(), req.supplierUid());
-            if (!Objects.equals(supplier.getCode(), po.getSupplierCode())) {
+            boolean supplierChanged = !Objects.equals(supplier.getId(), po.getSupplierId())
+                    || !Objects.equals(supplier.getCode(), po.getSupplierCode());
+            if (supplierChanged) {
                 assertNotUnderApproval(po);   // B-01: notes / expected date stay editable
             }
-            // Update scalar FK and snapshot fields
-            // supplier_id is set-once on header construct; update via reflection-free setter approach:
-            // The entity's supplierId is private with no setter by design (immutable after non-DRAFT).
-            // But while DRAFT the service is allowed to change it — we rebuild the snapshot fields.
-            // Note: supplier_id column has no @Setter. We accept the DRAFT-only scenario via a new PO
-            // or by treating this as a notes/expected-date update only, per ADR-0011 D-6 which says
-            // "A DRAFT PO is freely editable (supplier/lines/costs)". We add supplier setter here.
+            // A DRAFT PO is freely editable, supplier included (ADR-0011 D-6). The FK and the
+            // code/name snapshot must move together: changing only the snapshot left the order
+            // pointing at the old supplier (receipts, bills and AP read supplier_id).
+            po.setSupplierId(supplier.getId());
             po.setSupplierCode(supplier.getCode());
             po.setSupplierName(supplier.getDisplayName());
+            if (supplierChanged) {
+                // Payment terms follow the new supplier (owner, 2026-12-23): the old supplier's
+                // terms must not ride along. Null here is backfilled from the supplier at place.
+                po.setPaymentTermsId(supplier.getPaymentTermsId());
+            }
         }
         if (req.notes() != null) {
             po.setNotes(req.notes());

@@ -410,4 +410,6 @@ export interface ApReconciliationDto {
   currency: string;
   /** Foreign amounts EXCLUDED from the base comparison (per currency). */
   unconverted?: ApUnconvertedAmountDto[];
+  /** The date both sides were read at (yyyy-MM-dd); absent on older servers. */
+  asAt?: string | null;
 }

@@ -255,10 +255,13 @@ export class ArService {
 
   // ── Reconciliation ────────────────────────────────────────────────────────
 
-  /** Customer sub-ledger vs the AR control account for the whole company (AR.VIEW). */
-  getReconciliation(companyId: string): Observable<ArReconciliationDto> {
-    return this.http.get<ArReconciliationDto>(`${this.base}/reconciliation`, {
-      params: { companyId },
-    });
+  /**
+   * Customer sub-ledger vs the AR control account for the whole company (AR.VIEW), as at `asAt`
+   * (yyyy-MM-dd; the server defaults to today when omitted) — G-59.
+   */
+  getReconciliation(companyId: string, asAt?: string): Observable<ArReconciliationDto> {
+    let params = new HttpParams().set('companyId', companyId);
+    if (asAt) params = params.set('asAt', asAt);
+    return this.http.get<ArReconciliationDto>(`${this.base}/reconciliation`, { params });
   }
 }

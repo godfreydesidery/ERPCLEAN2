@@ -295,6 +295,8 @@ export interface ArReconciliationDto {
   currency: string;
   /** Foreign amounts EXCLUDED from the base comparison (per currency). */
   unconverted?: ArUnconvertedAmountDto[];
+  /** The date both sides were read at (yyyy-MM-dd); absent on older servers. */
+  asAt?: string | null;
 }
 
 export interface ArBalanceDto {
