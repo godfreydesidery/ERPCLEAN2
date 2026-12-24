@@ -157,7 +157,7 @@
                     <td>{{ label(e.type) }}</td>
                     <td>{{ e.personName }}</td>
                     <td class="small">{{ e.branchName }}</td>
-                    <td class="mono">{{ e.reference }}</td>
+                    <td class="mono" style="max-width: 16rem; overflow-wrap: anywhere">{{ e.reference }}</td>
                     <td class="num mono">
                       @if (isChange(e)) {
                         @if (e.previousAmount !== null) { {{ fmtAmount(e.previousAmount) }} → }
@@ -169,7 +169,7 @@
                         qty {{ e.quantity }}
                       }
                     </td>
-                    <td class="small">{{ e.reason }}</td>
+                    <td class="small" style="min-width: 12rem">{{ e.reason }}</td>
                     <td class="small">{{ e.actorName }}</td>
                     <td class="small">{{ e.authorisedBy }}</td>
                   </tr>

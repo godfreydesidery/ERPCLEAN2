@@ -35,6 +35,12 @@ public interface SalesInvoiceService {
      */
     boolean isVoid(Long companyId, String invoiceUid);
 
+    /**
+     * The human-readable number of the company's invoice with this uid, if it exists and has one.
+     * Never throws: an unknown uid (e.g. a delivery uid) or a draft without a number is empty.
+     */
+    java.util.Optional<String> findInvoiceNumber(Long companyId, String invoiceUid);
+
     Page<SalesInvoiceDto> list(Long companyId, String q, Pageable pageable);
 
     /**

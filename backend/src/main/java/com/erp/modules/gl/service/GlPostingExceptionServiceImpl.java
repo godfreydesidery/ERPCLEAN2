@@ -75,6 +75,9 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     static final String VOIDED_COGS_NOTE = "Not needed: the sale was voided, so the cost of sales "
             + "for stock that had no cost when it was sold no longer needs to be booked. "
             + "Nothing was posted.";
+    /** User-safe reason shown on a sale-void exception closed because the sale never reached the ledger. */
+    static final String VOID_NEVER_POSTED_NOTE = "Not needed: the sale was voided before it was "
+            + "posted to the ledger, so there is nothing to reverse. Nothing was posted.";
     static final String VOIDED_NOTE = "Not needed: the sale was voided, so its cash no longer "
             + "needs to be moved out of the shift's cash over/short. Nothing was posted.";
 
@@ -144,7 +147,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                         .collect(Collectors.toMap(AuditLog::getTargetUid, Function.identity(),
                                 (a, b) -> a))
                 : Map.of();
-        return page.map(row -> toDto(row, resolutions.get(row.getTargetUid())));
+        return page.map(row -> toDto(companyId, row, resolutions.get(row.getTargetUid())));
     }
 
     @Override
@@ -194,6 +197,17 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                             && d.path("args").path("uncosted").isArray()
                             && !d.path("args").path("uncosted").isEmpty())) {
                 note = VOIDED_COGS_NOTE;
+            }
+            if (kind == GlPostingFailureKind.SALE_VOID
+                    && entries.countByCompanyIdAndSourceTypeAndSourceRef(
+                            companyId, JournalSourceType.SALES, sourceRef) == 0
+                    && !openItems.existsOpenItem(companyId, TARGET, AuditActions.GL_POSTING_FAILED,
+                            AuditActions.GL_POSTING_RESOLVED, GlPostingFailureKind.SALE.name(),
+                            JournalSourceType.SALES.name(), sourceRef)) {
+                // The sale was voided before it was ever posted and its own posting is not waiting
+                // either: there is nothing to reverse, now or later. (If the sale's own exception
+                // IS open, fall through - re-posting that first is the right instruction.)
+                note = VOID_NEVER_POSTED_NOTE;
             }
             if (note != null) {
                 dismissal.dismissOne(companyId, exceptionUid, note);
@@ -377,7 +391,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                 .orElse(null);
     }
 
-    private GlPostingExceptionDto toDto(AuditLog row, AuditLog resolution) {
+    private GlPostingExceptionDto toDto(Long companyId, AuditLog row, AuditLog resolution) {
         JsonNode d = parse(row.getDetail());
         JsonNode r = resolution != null ? parse(resolution.getDetail()) : MissingNode.getInstance();
         String amount = text(d, "amount");
@@ -386,7 +400,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                 text(d, "kind"),
                 text(d, "sourceType"),
                 text(d, "sourceRef"),
-                text(d, "documentNumber"),
+                documentNumber(companyId, d),
                 dateOrNull(text(d, "postingDate")),
                 amount != null ? new BigDecimal(amount) : null,
                 resolution != null && text(r, "note") != null ? text(r, "note") : text(d, "reason"),
@@ -397,6 +411,22 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                 text(r, "outcome"),
                 text(r, "journalEntryUid"),
                 text(r, "batchNumber"));
+    }
+
+    /**
+     * The recorded document number; a SALES exception is recorded without one (only the invoice
+     * uid is known where the sale poster fails), so look the invoice number up for the list.
+     */
+    private String documentNumber(Long companyId, JsonNode d) {
+        String number = text(d, "documentNumber");
+        if (number != null && !number.isBlank()) {
+            return number;
+        }
+        String sourceRef = text(d, "sourceRef");
+        if (sourceRef != null && JournalSourceType.SALES.name().equals(text(d, "sourceType"))) {
+            return salesInvoices.findInvoiceNumber(companyId, sourceRef).orElse(null);
+        }
+        return number;
     }
 
     private JsonNode parse(String json) {

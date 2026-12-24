@@ -72,8 +72,23 @@ public record SalesInvoiceDto(
         // "Reverse" (the server refuses it) and offers "Return items" for what is left. Additive.
         boolean hasReturns,
         // Cash refunded by item returns against this sale so far (0 when none). Additive.
-        BigDecimal returnedGross
+        BigDecimal returnedGross,
+        // Display name of the user who finalised the invoice (null while unfinalised or unresolved).
+        // Additive — screens showed the raw user id ("by 1") before.
+        String finalisedByName
 ) {
+
+    /** This DTO with the finalising user's display name filled in (resolved by the service). */
+    public SalesInvoiceDto withFinalisedByName(String name) {
+        return new SalesInvoiceDto(id, uid, companyId, branchId, documentType, invoiceNumber, status,
+                postedGlEntryUid, customerId, customerName, agentId, agentName, currency,
+                customerPoNumber, paymentTermsId, docDiscountAmount, docDiscountPercent,
+                netTotalAmount, vatTotalAmount, grossTotalAmount, taxSummary, finalisedAt,
+                finalisedBy, voidedAt, voidedBy, voidReason, notes, shipToAddressId, billToAddressId,
+                shipToAddressText, billToAddressText, routeId, routeUid, routeCode, routeName,
+                posSessionId, createdByName, version, createdAt, createdBy, updatedAt, updatedBy,
+                customerUid, soldOffline, offlineNumber, hasReturns, returnedGross, name);
+    }
 
     /** ADR-0072: this DTO with the item-return summary filled in (the entity build leaves it empty). */
     public SalesInvoiceDto withReturns(boolean returned, BigDecimal refundedGross) {
@@ -85,7 +100,7 @@ public record SalesInvoiceDto(
                 shipToAddressText, billToAddressText, routeId, routeUid, routeCode, routeName,
                 posSessionId, createdByName, version, createdAt, createdBy, updatedAt, updatedBy,
                 customerUid, soldOffline, offlineNumber, returned,
-                refundedGross == null ? BigDecimal.ZERO : refundedGross);
+                refundedGross == null ? BigDecimal.ZERO : refundedGross, finalisedByName);
     }
 
     /** Build from entity with enriched customer, agent, and optional route fields. */
@@ -164,7 +179,8 @@ public record SalesInvoiceDto(
                 inv.isSoldOffline(),
                 inv.getOfflineNumber(),
                 false,
-                BigDecimal.ZERO
+                BigDecimal.ZERO,
+                null
         );
     }
 }

@@ -97,7 +97,7 @@ class WorkOrderCostingServiceImplTest {
 
         service = new WorkOrderCostingServiceImpl(workOrders, components, operations,
                 bomExplosion, stockPosting, valuation, locationResolver, glPoster,
-                scopeGuard, audit, outbox, branches, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+                scopeGuard, audit, outbox, branches, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()), mock(com.erp.modules.iam.service.UserLookupService.class));
 
         RequestContext.set(new RequestContext.Principal(
                 USER_ID, "supervisor@test.com", false, COMPANY_ID, BRANCH_ID, null));
@@ -330,6 +330,24 @@ class WorkOrderCostingServiceImplTest {
                 .hasMessageContaining("RM-008")
                 .hasMessageNotContaining("RM-007")
                 .hasMessageContaining("had no cost");
+        verify(glPoster, never()).postFinishedGoodsReceipt(any(), any(), any(), any());
+    }
+
+    @Test
+    void complete_onlyComponentIssuedWithoutCost_saysNoCostNotNothingIssued() {
+        WorkOrder wo = releasedWorkOrder(913L);
+        WorkOrderComponent uncosted = componentLine(wo.getId(), "COMPUID0000000000000000010",
+                100L, "RM-010", "Salt", new BigDecimal("10"));
+        stubWorkOrderAndComponents(wo, uncosted);
+        when(valuation.costIssue(COMPANY_ID, BRANCH_ID, 100L, new BigDecimal("10"))).thenReturn(null);
+        service.issueComponents(WO_UID, new IssueComponentsRequest(true, null, LocalDate.now(), null));
+
+        assertThatThrownBy(() -> service.complete(WO_UID, new CompleteWorkOrderRequest(
+                new BigDecimal("10"), null, false, LocalDate.now())))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("RM-010")
+                .hasMessageContaining("had no cost")
+                .hasMessageNotContaining("Issue the materials first");
         verify(glPoster, never()).postFinishedGoodsReceipt(any(), any(), any(), any());
     }
 

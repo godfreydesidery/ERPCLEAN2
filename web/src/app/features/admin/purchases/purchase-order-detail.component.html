@@ -194,6 +194,14 @@
               }
             }
 
+            <!-- Change supplier (DRAFT, not under approval) -->
+            @if (canChangeSupplier()) {
+              <button type="button" class="btn btn-outline-secondary" (click)="openChangeSupplier()">
+                <i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>
+                Change supplier
+              </button>
+            }
+
             <!-- Void -->
             @if (isVoidable() && canVoid()) {
               <button type="button" class="btn btn-outline-danger"
@@ -221,6 +229,74 @@
               }
             }
           </div>
+
+          @if (showChangeSupplier()) {
+            <app-modal title="Change supplier" size="md" [busy]="changingSupplier()" (closed)="closeChangeSupplier()">
+              <form (ngSubmit)="askChangeSupplier()" aria-label="Change supplier">
+                <div class="erp-field position-relative mb-2">
+                  <label class="form-label small text-muted mb-1" for="changeSupplierSearch">
+                    New supplier <span class="text-danger" aria-hidden="true">*</span>
+                  </label>
+                  <input id="changeSupplierSearch" name="changeSupplierSearch" type="search"
+                         class="form-control" placeholder="Search by name or code…"
+                         [ngModel]="supplierSearchQ()"
+                         (ngModelChange)="onSupplierSearchChange($event)"
+                         [disabled]="changingSupplier()" autocomplete="off"
+                         aria-describedby="changeSupplierHelp" />
+                  <div id="changeSupplierHelp" class="small text-muted mt-1">
+                    The order's payment terms switch to the new supplier's terms.
+                  </div>
+                  @if (pickedSupplier(); as ps) {
+                    <div class="d-flex align-items-center gap-1 mt-1">
+                      <i class="bi bi-check-circle-fill text-success small" aria-hidden="true"></i>
+                      <span class="small text-muted">Selected: {{ ps.label }}</span>
+                    </div>
+                  }
+                  @if (supplierResults().length > 0) {
+                    <ul class="list-group mt-1 w-100" aria-label="Supplier suggestions"
+                        style="max-height:220px;overflow-y:auto;">
+                      @for (s of supplierResults(); track s.uid) {
+                        <li class="list-group-item p-0">
+                          <button type="button" class="list-group-item-action small py-2 px-3 w-100 border-0 bg-transparent text-start"
+                                  (click)="pickSupplier(s)">
+                            <strong>{{ s.code }}</strong> — {{ s.displayName }}
+                          </button>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </div>
+
+                @if (supplierError(); as msg) {
+                  <p class="text-danger small mb-2" role="alert">{{ msg }}</p>
+                }
+
+                @if (confirmSupplier()) {
+                  <p class="small mb-2" role="alert">
+                    Change this order's supplier to <strong>{{ pickedSupplier()?.label }}</strong>?
+                  </p>
+                }
+
+                <div class="app-modal__actions">
+                  <button type="button" class="btn btn-outline-secondary" [disabled]="changingSupplier()"
+                          (click)="closeChangeSupplier()">Cancel</button>
+                  @if (confirmSupplier()) {
+                    <button type="button" class="btn btn-primary" [disabled]="changingSupplier()"
+                            (click)="changeSupplier()">
+                      @if (changingSupplier()) {
+                        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                      }
+                      Yes, change supplier
+                    </button>
+                  } @else {
+                    <button type="submit" class="btn btn-primary" [disabled]="!pickedSupplier()">
+                      Change supplier
+                    </button>
+                  }
+                </div>
+              </form>
+            </app-modal>
+          }
 
           <!-- Void form -->
           <!-- PUR-25: closing is final, so it is confirmed first (a mis-click beside Receive Goods
@@ -315,7 +391,6 @@
                          (ngModelChange)="onProductSearchChange($event)"
                          [disabled]="addingLine()"
                          autocomplete="off"
-                         [attr.aria-expanded]="productResults().length > 0"
                          aria-haspopup="listbox"
                          aria-autocomplete="list" />
                   @if (selectedProduct()) {

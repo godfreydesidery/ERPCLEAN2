@@ -95,12 +95,17 @@ public class SaleVoidingHandler implements DomainEventHandler {
                     payload.invoiceUid(), companyId, event.getUid());
             // ACC-02: list it as a posting exception. Typically the sale's own posting failed
             // (also listed); once that is re-posted, re-posting this one reverses it.
-            failures.record(GlPostingFailure.of(GlPostingFailureKind.SALE_VOID, companyId,
-                            event.getBranchId(), JournalSourceType.SALES_REVERSAL,
-                            payload.invoiceUid(), payload.invoiceNumber(),
-                            calendar.today(companyId)),
-                    new IllegalStateException("The sale was voided, but the sale itself had not "
-                            + "been posted to the ledger, so there was nothing to reverse."));
+            // Only when the sale's own posting is listed as an open exception: otherwise the sale
+            // was voided before it was posted (its posting handler skips a VOID invoice), there is
+            // nothing to reverse, and a row here could never be closed.
+            if (failures.hasOpenSaleException(companyId, payload.invoiceUid())) {
+                failures.record(GlPostingFailure.of(GlPostingFailureKind.SALE_VOID, companyId,
+                                event.getBranchId(), JournalSourceType.SALES_REVERSAL,
+                                payload.invoiceUid(), payload.invoiceNumber(),
+                                calendar.today(companyId)),
+                        new IllegalStateException("The sale was voided, but the sale itself had "
+                                + "not been posted to the ledger, so there was nothing to reverse."));
+            }
             // Still mark processed — do not retry (mirrors SaleReversalStockHandler)
             guard.markProcessed(CONSUMER, event.getUid());
             return;

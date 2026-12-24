@@ -58,6 +58,8 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { ProductService } from '../products/product.service';
 import { StockService } from '../stock/stock.service';
 import { PurchasesService } from './purchases.service';
+import { SupplierService } from '../parties/supplier.service';
+import { HttpErrorResponse as HttpErr } from '@angular/common/http';
 import { PurchaseSettingsService } from './settings/purchase-settings.service';
 import { DocumentsService } from '../documents/documents.service';
 import { PurchaseOrderDetailComponent } from './purchase-order-detail.component';
@@ -169,7 +171,17 @@ function makeBed(opts: BedOptions = {}) {
           closeOrder: vi.fn(() => of(po)),
           voidOrder: vi.fn(() => of(po)),
           submitForApproval: submitForApprovalSpy,
+          updateOrder: vi.fn(() => of(po)),
           costSuggestion: costSuggestionSpy,
+        },
+      },
+      {
+        provide: SupplierService,
+        useValue: {
+          list: vi.fn(() => of({
+            rows: [{ uid: 'SUP-UID-9', id: '9', code: 'SUP009', displayName: 'Supplier Nine', status: 'ACTIVE' }],
+            meta: {},
+          })),
         },
       },
       {
@@ -767,5 +779,88 @@ describe('PurchaseOrderDetailComponent — Close Order confirmation (PUR-25)', (
     await vi.runAllTimersAsync();
     expect(closeOrder).toHaveBeenCalledWith('PO-UID-1');
     expect(comp.showCloseConfirm()).toBe(false);
+  });
+});
+
+
+describe('PurchaseOrderDetailComponent — Change supplier', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function open(opts: Parameters<typeof makeBed>[0] = {}) {
+    makeBed(opts);
+    const fixture = TestBed.createComponent(PurchaseOrderDetailComponent);
+    fixture.componentRef.setInput('uid', 'PO-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const hasButton = (el: HTMLElement) =>
+    Array.from(el.querySelectorAll('button')).some((b) => b.textContent?.trim() === 'Change supplier');
+
+  it('is offered on a DRAFT order to a PO creator', async () => {
+    const fixture = await open({ settingsResponse: STUB_SETTINGS_DISABLED });
+    expect(hasButton(fixture.nativeElement)).toBe(true);
+  });
+
+  it('is hidden once the order is placed', async () => {
+    const fixture = await open({ poOverride: { status: 'ORDERED' } });
+    expect(hasButton(fixture.nativeElement)).toBe(false);
+  });
+
+  it('is hidden while approval is pending', async () => {
+    const fixture = await open({ poOverride: { approvalStatus: 'PENDING' } as never });
+    expect(hasButton(fixture.nativeElement)).toBe(false);
+  });
+
+  it('is hidden without PURCHASE.ORDER.CREATE', async () => {
+    makeBed({ settingsResponse: STUB_SETTINGS_DISABLED });
+    const session = TestBed.inject(SessionStore) as unknown as { hasPermission: ReturnType<typeof vi.fn> };
+    session.hasPermission.mockReturnValue(false);
+    const fixture = TestBed.createComponent(PurchaseOrderDetailComponent);
+    fixture.componentRef.setInput('uid', 'PO-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    expect(hasButton(fixture.nativeElement)).toBe(false);
+  });
+
+  it('searches server-side, confirms, then updates and refetches', async () => {
+    const fixture = await open({ settingsResponse: STUB_SETTINGS_DISABLED });
+    const comp = fixture.componentInstance;
+    const svc = TestBed.inject(PurchasesService);
+    const list = TestBed.inject(SupplierService).list as ReturnType<typeof vi.fn>;
+
+    comp.openChangeSupplier();
+    comp.onSupplierSearchChange('nine');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(list).toHaveBeenCalledWith('10', 'nine', 0, 10);
+    expect(comp.supplierResults().length).toBe(1);
+
+    comp.pickSupplier(comp.supplierResults()[0]);
+    comp.askChangeSupplier();
+    expect(comp.confirmSupplier()).toBe(true);
+    expect(svc.updateOrder).not.toHaveBeenCalled();
+
+    comp.changeSupplier();
+    await vi.runAllTimersAsync();
+    expect(svc.updateOrder).toHaveBeenCalledWith('PO-UID-1', { supplierUid: 'SUP-UID-9' });
+    expect(comp.showChangeSupplier()).toBe(false);
+    expect((svc.getOrderByUid as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('shows the server message on a 409 and keeps the dialog open', async () => {
+    const fixture = await open({ settingsResponse: STUB_SETTINGS_DISABLED });
+    const comp = fixture.componentInstance;
+    const svc = TestBed.inject(PurchasesService);
+    (svc.updateOrder as ReturnType<typeof vi.fn>).mockReturnValue(
+      throwError(() => new HttpErr({ status: 409, error: { errors: ['Order is under approval.'] } })),
+    );
+    comp.openChangeSupplier();
+    comp.pickSupplier({ uid: 'S', code: 'C', displayName: 'N' } as never);
+    comp.changeSupplier();
+    await vi.runAllTimersAsync();
+    expect(comp.supplierError()).toBe('Order is under approval.');
+    expect(comp.showChangeSupplier()).toBe(true);
   });
 });

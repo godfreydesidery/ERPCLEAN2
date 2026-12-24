@@ -77,7 +77,7 @@ const STUB_LINE = {
   listPriceAmount: '100', unitPriceAmount: '100',
   priceOverridden: false, overriddenBy: null,
   lineDiscountAmount: null, lineDiscountPercent: null,
-  vatStatus: 'STANDARD', vatRate: '18',
+  vatStatus: 'STANDARD', vatRate: '0.18',
   netAmount: '1000', vatAmount: '180', grossAmount: '1180',
   priceInclusive: false, currency: 'TZS',
   createdAt: null, createdBy: null,
@@ -111,7 +111,7 @@ const STUB_FISCAL_FAILED = {
 
 function makeBed(overrides: {
   listProductUnitsSpy?: ReturnType<typeof vi.fn>;
-  invoice?: typeof STUB_INVOICE;
+  invoice?: Omit<typeof STUB_INVOICE, 'finalisedBy'> & { finalisedBy?: string | null; finalisedByName?: string | null };
   lines?: (typeof STUB_LINE)[];
   renderBlobSpy?: ReturnType<typeof vi.fn>;
   hasPermission?: ReturnType<typeof vi.fn>;
@@ -1218,5 +1218,44 @@ describe('SalesInvoiceDetailComponent — finalise confirmation', () => {
     expect(confirmSpy).toHaveBeenCalledOnce();
     expect(sales.finalise).not.toHaveBeenCalled();
     expect(comp.finalising()).toBe(false);
+  });
+});
+
+describe('SalesInvoiceDetailComponent — VAT rate display', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('shows the fractional rate as a percentage', async () => {
+    makeBed();
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    expect(comp.vatPercent('0.18')).toBe('18');
+    expect(comp.vatPercent(0.075)).toBe('7.5');
+    expect(comp.vatPercent('0')).toBe('0');
+    expect(comp.vatPercent(null)).toBe('0');
+  });
+
+  it('names the finalising user, never the raw id', async () => {
+    makeBed({ invoice: { ...STUB_INVOICE, status: 'FINALISED', finalisedAt: '2026-12-24T15:36:00Z',
+      finalisedBy: '1', finalisedByName: 'Asha Mwanga' } as never });
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toMatch(/by Asha Mwanga/);
+    expect(text).not.toMatch(/by 1\b/);
+  });
+
+  it('omits "by" when the name is unresolved', async () => {
+    makeBed({ invoice: { ...STUB_INVOICE, status: 'FINALISED', finalisedAt: '2026-12-24T15:36:00Z',
+      finalisedBy: '1', finalisedByName: null } as never });
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toMatch(/Finalised[^]*?\bby\b/);
   });
 });

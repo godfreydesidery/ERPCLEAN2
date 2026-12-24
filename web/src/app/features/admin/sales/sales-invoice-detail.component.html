@@ -60,7 +60,7 @@
               }
               @if (inv.finalisedAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Finalised</dt>
-                <dd class="col-sm-9 mb-0">{{ inv.finalisedAt | appDate:'datetime' }} by {{ inv.finalisedBy }}</dd>
+                <dd class="col-sm-9 mb-0">{{ inv.finalisedAt | appDate:'datetime' }}@if (inv.finalisedByName) { by {{ inv.finalisedByName }}}</dd>
               }
               @if (inv.postedGlEntryUid) {
                 <dt class="col-sm-3 text-muted fw-normal">GL Entry</dt>
@@ -354,7 +354,7 @@
                         </td>
                         <td class="small">
                           <span class="status-tag status-tag--neutral">{{ line.vatStatus | enumLabel }}</span>
-                          <span class="text-muted ms-1">{{ line.vatRate }}%</span>
+                          <span class="text-muted ms-1">{{ vatPercent(line.vatRate) }}%</span>
                         </td>
                         <td class="num">{{ line.netAmount }}</td>
                         <td class="num">{{ line.vatAmount }}</td>

@@ -139,6 +139,18 @@ describe('PayrollRunDetailComponent — Payslips section', () => {
     expect(html).toContain('/admin/hr/payslips/uid/payslip-uid-1');
   });
 
+  it('names the approver, never the raw user id', async () => {
+    makeBed({ getPayrollRunByUid: vi.fn(() => of(makeRun({ approvedBy: '6', approvedByName: 'Asha Mwanga' }))) });
+    const fixture = TestBed.createComponent(PayrollRunDetailComponent);
+    fixture.componentRef.setInput('uid', 'run-uid-1');
+    vi.runAllTimers();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Asha Mwanga');
+    expect(text).not.toMatch(/Approved By\s*6\b/);
+  });
+
   it('shows an empty state when the run has not generated payslips yet', async () => {
     makeBed({ listPayslipsByRun: vi.fn(() => of([])) });
     const fixture = TestBed.createComponent(PayrollRunDetailComponent);

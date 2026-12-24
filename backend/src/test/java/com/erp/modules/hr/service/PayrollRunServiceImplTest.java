@@ -120,7 +120,7 @@ class PayrollRunServiceImplTest {
                 employees, contracts, recurringItems, loans, payComponents,
                 departments, leaveRequests, calculator, numberGenerator,
                 outbox, scopeGuard, audit, cashDirectEntryService, glConfigResolver, companies,
-                loanInstallments);
+                loanInstallments, mock(com.erp.modules.iam.service.UserLookupService.class));
 
         RequestContext.set(new RequestContext.Principal(1L, "test@erp.com", false, 10L, null, null));
     }
@@ -531,6 +531,21 @@ class PayrollRunServiceImplTest {
             // run totals follow the line
             assertThat(run.getGrossTotal()).isEqualByComparingTo("550000");
             assertThat(run.getNetTotal()).isEqualByComparingTo("549000");
+        }
+
+        @Test
+        void unpaidLeave_reducesTheNssfPensionableBaseToo() {
+            // owner ruling 2026-12-24: NSSF follows the wages actually earned
+            when(recurringItems.findActiveForEmployee(any(), any(), any())).thenReturn(List.of());
+            when(leaveRequests.sumApprovedUnpaidDaysOverlapping(any(), any(), any(), any()))
+                    .thenReturn(new BigDecimal("11"));
+
+            service.calculate("RUN-CALC");
+
+            // basic 1,000,000, half the 22-day month unpaid → pensionable 500,000
+            verify(calculator).computeForPeriod(any(), any(), any(), any(), any(),
+                    org.mockito.ArgumentMatchers.eq(new BigDecimal("500000")),
+                    org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(true));
         }
 
         @Test

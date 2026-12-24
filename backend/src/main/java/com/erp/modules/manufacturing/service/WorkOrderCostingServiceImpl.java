@@ -1,5 +1,6 @@
 package com.erp.modules.manufacturing.service;
 
+import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.manufacturing.domain.dto.ApplyCostRequest;
 import com.erp.modules.manufacturing.domain.dto.CloseWorkOrderRequest;
 import com.erp.modules.manufacturing.domain.dto.CompleteWorkOrderRequest;
@@ -60,6 +61,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
 
+    private final UserLookupService userLookup;
+
     private static final Logger log = LoggerFactory.getLogger(WorkOrderCostingServiceImpl.class);
     private static final int    SCALE = 4;
 
@@ -89,7 +92,9 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
                                         AuditService audit,
                                         OutboxPublisher outbox,
                                         BranchRepository branches,
-                                        CompanyCalendar calendar) {
+                                        CompanyCalendar calendar,
+                                        UserLookupService userLookup) {
+        this.userLookup      = userLookup;
         this.workOrders      = workOrders;
         this.components      = components;
         this.operations      = operations;
@@ -324,11 +329,6 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
         // completion has already relieved the WIP (INT-G23) is left as it was: that is not "nothing
         // issued", and blocking it would stop legitimate partial batches.
         if (goodQty.compareTo(BigDecimal.ZERO) > 0) {
-            if (wo.getWipDebitTotal().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new ConflictException("Nothing has been issued to work order " + wo.getWoNumber()
-                        + " yet, so the finished goods would enter stock at zero cost. Issue the "
-                        + "materials first, then complete the work order.");
-            }
             List<WorkOrderComponent> uncosted = components
                     .findByWorkOrderIdOrderByLineNoAsc(wo.getId()).stream()
                     .filter(WorkOrderComponent::isCostSkipped).toList();
@@ -343,6 +343,11 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
                         + "goods cost would be understated. Set or receive a cost for "
                         + (uncosted.size() == 1 ? "this component" : "these components")
                         + ", then cancel this work order and raise a new one.");
+            }
+            if (wo.getWipDebitTotal().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ConflictException("Nothing has been issued to work order " + wo.getWoNumber()
+                        + " yet, so the finished goods would enter stock at zero cost. Issue the "
+                        + "materials first, then complete the work order.");
             }
         }
 
@@ -619,7 +624,13 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
                 wo.getPlannedDate(), wo.getReleasedAt(), wo.getCompletedAt(),
                 wo.getClosedAt(), wo.getCancelledAt(), wo.getNotes(),
                 wo.getCreatedAt(), wo.getCreatedBy(),
-                List.of(), List.of());
+                List.of(), List.of(), createdByName(wo));
+    }
+
+    /** The creator's display name for the screen; null (never an error) when it cannot be found. */
+    private String createdByName(WorkOrder wo) {
+        Long creator = wo.getCreatedBy();
+        return creator == null ? null : userLookup.displayNamesByIds(List.of(creator)).get(creator);
     }
 
     private WorkOrderComponentDto toCompDto(WorkOrderComponent c) {

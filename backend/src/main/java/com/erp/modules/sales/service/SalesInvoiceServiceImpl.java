@@ -303,6 +303,17 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.Optional<String> findInvoiceNumber(Long companyId, String invoiceUid) {
+        if (companyId == null || invoiceUid == null) {
+            return java.util.Optional.empty();
+        }
+        return invoices.findByUidAndCompanyId(invoiceUid, companyId)
+                .map(i -> i.getInvoiceNumber())
+                .filter(n -> !n.isBlank());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<SalesInvoiceDto> list(Long companyId, String q, Pageable pageable) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         if (q != null && !q.isBlank()) {
@@ -1857,6 +1868,12 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         return creator == null ? null : userLookup.displayNamesByIds(List.of(creator)).get(creator);
     }
 
+    /** Display name of the user who finalised {@code inv}; null while unfinalised or unresolved. */
+    private String finaliserNameOf(SalesInvoice inv) {
+        Long finaliser = inv.getFinalisedBy();
+        return finaliser == null ? null : userLookup.displayNamesByIds(List.of(finaliser)).get(finaliser);
+    }
+
     /** Build response DTO with enriched customer, agent, route and creator fields. */
     private SalesInvoiceDto toDto(SalesInvoice inv) {
         String createdByName = creatorNameOf(inv);
@@ -1881,7 +1898,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
         String postedGlEntryUid = resolvePostedGlEntryUid(inv);
         return SalesInvoiceDto.from(inv, customerName, agentName, routeUid, routeCode, routeName,
-                postedGlEntryUid, createdByName, customerUid);
+                postedGlEntryUid, createdByName, customerUid)
+                .withFinalisedByName(finaliserNameOf(inv));
     }
 
     /**

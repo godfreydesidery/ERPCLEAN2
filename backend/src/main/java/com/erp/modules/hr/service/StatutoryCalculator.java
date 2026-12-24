@@ -77,8 +77,9 @@ public class StatutoryCalculator {
 
     /**
      * Pro-rates a monthly amount for unpaid leave (FR-HR-13):
-     * {@code amount × (periodWorkingDays − unpaidLeaveDays) / periodWorkingDays}, the factor
-     * rounded to 4 places and clamped to [0, 1]. Returned unchanged when there is no unpaid leave.
+     * {@code amount × (periodWorkingDays − unpaidLeaveDays) / periodWorkingDays}, multiplied
+     * before dividing and rounded to 4 places; paid days are clamped at zero. Returned unchanged
+     * when there is no unpaid leave.
      * Shared by payroll (so pay and the statutory base use one figure) and {@link #compute}.
      */
     public static BigDecimal proRate(BigDecimal amount, BigDecimal unpaidLeaveDays,
@@ -88,11 +89,12 @@ public class StatutoryCalculator {
             return amount;
         }
         BigDecimal workingDays = BigDecimal.valueOf(periodWorkingDays);
-        BigDecimal factor = workingDays.subtract(unpaidLeaveDays)
-                .divide(workingDays, 4, RoundingMode.HALF_UP);
+        BigDecimal paidDays = workingDays.subtract(unpaidLeaveDays);
         // clamp to [0, 1] — unpaid days cannot exceed working days
-        if (factor.compareTo(BigDecimal.ZERO) < 0) factor = BigDecimal.ZERO;
-        return amount.multiply(factor).setScale(4, RoundingMode.HALF_UP);
+        if (paidDays.compareTo(BigDecimal.ZERO) < 0) paidDays = BigDecimal.ZERO;
+        // Multiply before dividing: rounding the factor first (20/22 -> 0.9091) put 880,000 at
+        // 800,008 instead of 800,000.
+        return amount.multiply(paidDays).divide(workingDays, 4, RoundingMode.HALF_UP);
     }
 
     /**
@@ -108,7 +110,8 @@ public class StatutoryCalculator {
      * @param grossPay     gross pay for the period (basic + all earnings, after unpaid leave)
      * @param taxablePay   the taxable part of gross pay (after unpaid leave)
      * @param basicAmount  basic salary (HESLB basis = BASIC)
-     * @param pensionable  pensionable pay (NSSF basis = PENSIONABLE; not reduced by leave)
+     * @param pensionable  pensionable pay (NSSF basis = PENSIONABLE; already reduced by the caller
+     *                     for unpaid leave and part months, like gross)
      * @param nssfMember   whether the employee contributes to NSSF (deductible from the PAYE base)
      */
     public StatutoryResult computeForPeriod(Long companyId, LocalDate payDate,

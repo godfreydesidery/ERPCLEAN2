@@ -346,6 +346,13 @@ describe('WorkOrderDetailComponent — component-line guidance', () => {
     expect(empty?.textContent).not.toMatch(/release the work order to explode/i);
   });
 
+  it('shows the created date without a raw user id', async () => {
+    const fixture = await render(makeWO({ createdBy: '1' }));
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).not.toMatch(/\bby 1\b/);
+    expect(text).toMatch(/Created/);
+  });
+
   it('signposts the pinned BOM when the work order has one', async () => {
     const fixture = await render(
       makeWO({ status: 'RELEASED', bomUid: 'bom-9', components: [] }),

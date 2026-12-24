@@ -50,6 +50,7 @@ class WorkOrderServiceImplTest {
     @Mock ScopeGuard scopeGuard;
     @Mock com.erp.platform.audit.AuditService audit;
     @Mock com.erp.platform.events.OutboxPublisher outbox;
+    @Mock com.erp.modules.iam.service.UserLookupService userLookup;
 
     @InjectMocks WorkOrderServiceImpl service;
 
@@ -74,6 +75,21 @@ class WorkOrderServiceImplTest {
         assertThat(dto.branchId()).isEqualTo(BRANCH_ID);
         assertThat(dto.branchName()).isEqualTo("Head Office");
         assertThat(dto.branchCode()).isEqualTo("BR-01");
+    }
+
+    @Test
+    void getByUid_resolvesCreatorName_notTheRawUserId() {
+        WorkOrder wo = workOrderWithId(903L, "WOUID00000000000000000003");
+        when(workOrders.findByUid("WOUID00000000000000000003")).thenReturn(Optional.of(wo));
+        when(components.findByWorkOrderIdOrderByLineNoAsc(903L)).thenReturn(List.of());
+        when(operations.findByWorkOrderIdOrderBySeqNoAsc(903L)).thenReturn(List.of());
+        when(branches.findById(BRANCH_ID)).thenReturn(Optional.empty());
+        when(userLookup.displayNamesByIds(List.of(1L))).thenReturn(java.util.Map.of(1L, "Asha Mwanga"));
+
+        WorkOrderDto dto = service.getByUid("WOUID00000000000000000003");
+
+        assertThat(dto.createdBy()).isEqualTo(1L);
+        assertThat(dto.createdByName()).isEqualTo("Asha Mwanga");
     }
 
     @Test
