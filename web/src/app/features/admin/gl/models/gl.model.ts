@@ -231,14 +231,14 @@ export interface GlPostingExceptionDto {
   status: 'OPEN' | 'RESOLVED';
   resolvedAt: string | null;
   resolvedBy: string | null;
-  outcome: 'REPOSTED' | 'ALREADY_POSTED' | null;
+  outcome: 'REPOSTED' | 'ALREADY_POSTED' | 'NOT_NEEDED' | null;
   journalEntryUid: string | null;
   batchNumber: string | null;
 }
 
 export interface GlPostingRepostResultDto {
   exceptionUid: string;
-  outcome: 'REPOSTED' | 'ALREADY_POSTED';
+  outcome: 'REPOSTED' | 'ALREADY_POSTED' | 'NOT_NEEDED';
   journalEntryUid: string | null;
   batchNumber: string | null;
   postingDate: string | null;
@@ -284,6 +284,35 @@ export interface StuckDomainEventSummaryDto {
   failed: number;
   /** Wire: number (long) */
   retrying: number;
+}
+
+// ── Cash-book catch-up (G-14) ────────────────────────────────────────────────
+
+/** One re-posted sale (or void / item return / late-sale reclass) missing from the cash book. */
+export interface CashBookCatchUpRowDto {
+  /** SALE, SALE_VOID, SALE_RETURN or POS_CASH_VARIANCE. */
+  mirror: string;
+  documentNumber: string | null;
+  sourceRef: string;
+  journalEntryUid: string;
+  /** Cash / bank rows it adds. */
+  cashRows: number;
+  /** Dry run: WILL_WRITE. Run: WRITTEN or FAILED. */
+  outcome: 'WILL_WRITE' | 'WRITTEN' | 'FAILED';
+}
+
+/** Dry-run or run result of the one-off cash-book catch-up (GL.POST, company-scoped). */
+export interface CashBookCatchUpDto {
+  dryRun: boolean;
+  /** Re-posted documents still missing from the cash book. */
+  found: number;
+  /** Run only: documents now in the cash book. */
+  written: number;
+  /** Run only: documents that could not be written (the rest are untouched; run again). */
+  failed: number;
+  /** True when more were found than one call handles; run again for the rest. */
+  truncated: boolean;
+  rows: CashBookCatchUpRowDto[];
 }
 
 // ── Period-close pre-check (G-32) ────────────────────────────────────────────

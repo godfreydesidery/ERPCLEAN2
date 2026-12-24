@@ -1,5 +1,7 @@
 package com.erp.api;
 
+import com.erp.modules.cashbank.domain.dto.CashBookCatchUpDto;
+import com.erp.modules.cashbank.service.CashBookCatchUpService;
 import com.erp.modules.gl.domain.dto.GlPostingExceptionDto;
 import com.erp.modules.gl.domain.dto.GlPostingRepostRequest;
 import com.erp.modules.gl.domain.dto.GlPostingRepostResultDto;
@@ -36,11 +38,14 @@ public class GlPostingExceptionController {
 
     private final GlPostingExceptionService service;
     private final StuckDomainEventService stuckEvents;
+    private final CashBookCatchUpService cashBookCatchUp;
 
     public GlPostingExceptionController(GlPostingExceptionService service,
-                                        StuckDomainEventService stuckEvents) {
-        this.service     = service;
-        this.stuckEvents = stuckEvents;
+                                        StuckDomainEventService stuckEvents,
+                                        CashBookCatchUpService cashBookCatchUp) {
+        this.service         = service;
+        this.stuckEvents     = stuckEvents;
+        this.cashBookCatchUp = cashBookCatchUp;
     }
 
     /**
@@ -70,6 +75,28 @@ public class GlPostingExceptionController {
     public StuckDomainEventDto replayFailedEvent(@PathVariable String uid,
                                                  @RequestParam Long companyId) {
         return stuckEvents.replay(companyId, uid);
+    }
+
+    /**
+     * One-off cash-book catch-up, dry run (G-14): sales, voids, item returns and late-sale cash
+     * moves that were re-posted from this screen before the cash book followed a re-post, so the
+     * ledger has the journal but the cash book has no row. Writes nothing. GL.POST, the code of the
+     * action it previews; company-scoped.
+     */
+    @GetMapping("/cash-book-catch-up")
+    @PreAuthorize("@perm.has('GL.POST')")
+    public CashBookCatchUpDto cashBookCatchUpPreview(@RequestParam Long companyId) {
+        return cashBookCatchUp.dryRun(companyId);
+    }
+
+    /**
+     * Writes the cash-book rows the dry run lists, with the same logic as the re-post back-fill.
+     * Idempotent (a document already in the cash book is skipped) and audited. GL.POST.
+     */
+    @PostMapping("/cash-book-catch-up")
+    @PreAuthorize("@perm.has('GL.POST')")
+    public CashBookCatchUpDto cashBookCatchUpRun(@RequestParam Long companyId) {
+        return cashBookCatchUp.run(companyId);
     }
 
     /** How many of the company's events are FAILED / still retrying (INT-G01). GL.VIEW. */

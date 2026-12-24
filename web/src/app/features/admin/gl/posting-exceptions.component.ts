@@ -14,6 +14,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { GlService } from './gl.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import {
+  CashBookCatchUpDto,
   GlPostingExceptionDto,
   GlSalesTieOutDto,
   StuckDomainEventDto,
@@ -106,6 +107,11 @@ export class PostingExceptionsComponent {
   readonly repostError = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
 
+  // Cash-book catch-up (G-14): sales re-posted before the cash book followed the re-post.
+  readonly catchUp = signal<CashBookCatchUpDto | null>(null);
+  readonly catchUpBusy = signal<'checking' | 'running' | null>(null);
+  readonly catchUpError = signal<string | null>(null);
+
   readonly canRepost = computed(() => this.session.hasPermission('GL.POST'));
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
   readonly tieOutBalanced = computed(() => {
@@ -140,6 +146,7 @@ export class PostingExceptionsComponent {
   onCompanyChange(id: string): void {
     this.selectedCompanyId.set(id);
     this.repostTarget.set(null);
+    this.catchUp.set(null);
     if (id) this.refresh();
   }
 
@@ -333,7 +340,9 @@ export class PostingExceptionsComponent {
         this.reposting.set(false);
         this.repostTarget.set(null);
         this.notice.set(
-          res.outcome === 'ALREADY_POSTED'
+          res.outcome === 'NOT_NEEDED'
+            ? 'Not needed — the sale was voided, so the exception is closed and nothing was posted.'
+            : res.outcome === 'ALREADY_POSTED'
             ? `Already in the ledger (${res.batchNumber ?? 'existing journal'}) — the exception is closed, nothing was posted twice.`
             : `Posted as ${res.batchNumber ?? 'a new journal'} on ${res.postingDate ?? ''}.`,
         );
@@ -344,6 +353,84 @@ export class PostingExceptionsComponent {
         this.repostError.set(this.errorText(err));
       },
     });
+  }
+
+  /** Dry run: list re-posted documents that never reached the cash book. Writes nothing. */
+  checkCashBook(): void {
+    const companyId = this.selectedCompanyId();
+    if (!companyId || !this.canRepost() || this.catchUpBusy()) return;
+    this.catchUpBusy.set('checking');
+    this.catchUpError.set(null);
+    this.glService.previewCashBookCatchUp(companyId).subscribe({
+      next: (res) => {
+        this.catchUp.set(res);
+        this.catchUpBusy.set(null);
+      },
+      error: (err: unknown) => {
+        this.catchUpBusy.set(null);
+        this.catchUpError.set(this.catchUpErrorText(err));
+      },
+    });
+  }
+
+  /** Write the cash-book rows the dry run listed. Asks first; safe to repeat (idempotent). */
+  async runCashBookCatchUp(): Promise<void> {
+    const companyId = this.selectedCompanyId();
+    const found = this.catchUp()?.found ?? 0;
+    if (!companyId || !this.canRepost() || this.catchUpBusy() || found <= 0) return;
+    const ok = await this.confirmDialog.confirm({
+      title: 'Write the missing cash-book rows?',
+      message:
+        `${found} re-posted document${found === 1 ? '' : 's'} will get the cash-book rows ` +
+        'they should have had. The ledger is not changed. Each row copies its journal\'s cash leg, ' +
+        'and a document already in the cash book is skipped.',
+      confirmLabel: 'Write rows',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    this.catchUpBusy.set('running');
+    this.catchUpError.set(null);
+    this.glService.runCashBookCatchUp(companyId).subscribe({
+      next: (res) => {
+        this.catchUp.set(res);
+        this.catchUpBusy.set(null);
+        if (res.failed > 0) {
+          this.toast.error(
+            `${res.written} written, ${res.failed} could not be written. Check the list and run it again.`,
+          );
+        } else {
+          this.toast.success(`${res.written} document${res.written === 1 ? '' : 's'} added to the cash book.`);
+        }
+      },
+      error: (err: unknown) => {
+        this.catchUpBusy.set(null);
+        this.catchUpError.set(this.catchUpErrorText(err));
+      },
+    });
+  }
+
+  closeCatchUp(): void {
+    this.catchUp.set(null);
+    this.catchUpError.set(null);
+  }
+
+  mirrorLabel(mirror: string): string {
+    switch (mirror) {
+      case 'SALE': return 'Sale';
+      case 'SALE_VOID': return 'Sale void';
+      case 'SALE_RETURN': return 'Item return';
+      case 'POS_CASH_VARIANCE': return 'Till cash move';
+      default: return mirror;
+    }
+  }
+
+  private catchUpErrorText(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      if (err.status === 403) return "You don't have permission to post journals, which this needs.";
+      const first = err.error?.errors?.[0];
+      if (typeof first === 'string' && first.trim()) return first;
+    }
+    return 'The cash book could not be checked. Please try again.';
   }
 
   private errorText(err: unknown): string {

@@ -103,6 +103,16 @@ public class EmployeeLoanServiceImpl implements EmployeeLoanService {
             throw new ConflictException(
                     "Loan " + loan.getLoanNumber() + " is not in PENDING status (current: " + loan.getStatus() + ")");
         }
+        // G-31 maker-checker: nobody approves a loan to themselves, or a loan they recorded.
+        Long borrowerUserId = employees.findByCompanyIdAndId(loan.getCompanyId(), loan.getEmployeeId())
+                .map(Employee::getUserId).orElse(null);
+        MakerChecker.requireSomeoneElse(p, MakerChecker.isMe(p, borrowerUserId),
+                "You cannot approve a loan to yourself. Ask another HR user to approve it.",
+                audit, "employee_loans", loan.getId(), loan.getUid(), "LOAN_APPROVE_OWN_LOAN");
+        MakerChecker.requireSomeoneElse(p, MakerChecker.isMe(p, loan.getCreatedBy()),
+                "Someone else must approve this loan. You recorded it, so a second person has to"
+                        + " check it before it is approved.",
+                audit, "employee_loans", loan.getId(), loan.getUid(), "LOAN_APPROVE_OWN_ENTRY");
         Instant now = Instant.now();
         loan.setStatus(LoanStatus.ACTIVE);
         loan.setApprovedBy(p.userId());

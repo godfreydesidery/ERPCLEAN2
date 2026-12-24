@@ -41,7 +41,11 @@ function makeContract(overrides: Partial<ContractDto> = {}): ContractDto {
 }
 
 function makeBed(
-  contractSvc: Partial<{ listByEmployee: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> }> = {},
+  contractSvc: Partial<{
+    listByEmployee: ReturnType<typeof vi.fn>;
+    create: ReturnType<typeof vi.fn>;
+    terminate: ReturnType<typeof vi.fn>;
+  }> = {},
   canManage = true,
 ) {
   const cSvc = {
@@ -206,5 +210,37 @@ describe('ContractListComponent', () => {
 
     const html = (fixture.nativeElement as HTMLElement).innerHTML;
     expect(html).toContain('GlAccount not found.');
+  });
+  // ── G-39: terminate with a last working day ─────────────────────────────────
+
+  it('terminate opens a dialog and sends the last working day and reason', () => {
+    const { fixture, comp, cSvc } = makeBed();
+    comp.onEmployeePick('emp-uid-1');
+    comp.terminate(makeContract());
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).innerHTML).toContain('Last working day');
+
+    comp.tLastDay.set('2024-06-12');
+    comp.tReason.set('  Redundancy ');
+    comp.confirmTerminate();
+
+    expect(cSvc.terminate).toHaveBeenCalledWith('contract-uid-1',
+      { terminationDate: '2024-06-12', reason: 'Redundancy' });
+    expect(comp.terminating()).toBeNull();
+  });
+
+  it('a refused termination keeps the dialog open with the server message', () => {
+    const { comp } = makeBed({
+      terminate: vi.fn(() =>
+        throwError(() => new HttpErrorResponse({ status: 400, error: {
+          errors: ['The last working day cannot be before the employee was hired or the contract started.'] } })),
+      ),
+    });
+    comp.onEmployeePick('emp-uid-1');
+    comp.terminate(makeContract());
+    comp.tLastDay.set('2021-01-01');
+    comp.confirmTerminate();
+    expect(comp.terminating()).not.toBeNull();
+    expect(comp.tError()).toContain('cannot be before');
   });
 });

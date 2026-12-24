@@ -105,6 +105,31 @@ public interface InventoryValuationService {
                                                LocalDate postingDate);
 
     /**
+     * G-11 / INT-G20: lists an opening balance entered with no value on Posting Exceptions.
+     * Never throws; never blocks the opening balance.
+     */
+    void flagUnvaluedOpening(Long companyId, Long branchId, LocalDate postingDate,
+                             String stockOnHandUid, String movementUid, Long productId,
+                             String productCode, BigDecimal qty);
+
+    /**
+     * G-11 / INT-G20 re-post of a stock increase that was recorded without a value: once the
+     * product has an average cost, values {@code min(qty, on hand)} at it and posts DR Inventory.
+     * An opening balance whose row is still unvalued goes through the one-time opening valuation
+     * (CR Opening Balance Equity); anything else posts as a stock-adjustment gain. Refuses
+     * (ConflictException) while the product still has no cost.
+     *
+     * @param stockOnHandUid the on-hand row the quantity went into
+     * @param qty            quantity that arrived unvalued (base units)
+     * @param opening        true when it was an opening balance
+     * @param movementUid    the movement (GL source for the adjustment form)
+     * @return the uid of the journal posted (null when the ledger refused it)
+     */
+    String valueUnvaluedIncrease(Long companyId, String stockOnHandUid, BigDecimal qty,
+                                 boolean opening, String movementUid, LocalDate postingDate,
+                                 String productCode);
+
+    /**
      * Revalue a stock adjustment: post DR STOCK_ADJUSTMENT / CR INVENTORY (decrease) or reverse
      * (increase) at the current avg_cost (ADR-0020 D-7, FR-INV-08).
      * Synchronous in the operator's TX — missing gl_config fails the command (BR-INV-12).

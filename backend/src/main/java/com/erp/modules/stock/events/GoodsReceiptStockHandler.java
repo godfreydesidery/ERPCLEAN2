@@ -12,6 +12,7 @@ import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.StockBatchService;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.modules.stock.service.StockSerialService;
+import com.erp.modules.stock.service.TrackingWriteIsolator;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEvent;
 import com.erp.platform.events.DomainEventHandler;
@@ -22,9 +23,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -59,7 +63,12 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
     private final StockLocationRepository    locationRepo;
     private final ObjectMapper               objectMapper;
     private final CompanyCalendar calendar;
+    private final TrackingWriteIsolator      isolator;
 
+    /** A lot / serial write that failed, kept until the receipt itself has been posted. */
+    private record TrackingFailure(Map<String, Object> args, RuntimeException cause) {}
+
+    /** Direct (non-isolated) form - unit tests that mock the tracking services. */
     public GoodsReceiptStockHandler(IdempotencyGuard guard,
                                      StockPostingService posting,
                                      ProductService productService,
@@ -70,6 +79,23 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
                                      StockLocationRepository locationRepo,
                                      ObjectMapper objectMapper,
                                      CompanyCalendar calendar) {
+        this(guard, posting, productService, valuation, glPoster, batchService, serialService,
+                locationRepo, objectMapper, calendar, null);
+    }
+
+    @Autowired
+    public GoodsReceiptStockHandler(IdempotencyGuard guard,
+                                     StockPostingService posting,
+                                     ProductService productService,
+                                     InventoryValuationService valuation,
+                                     InventoryGlPoster glPoster,
+                                     StockBatchService batchService,
+                                     StockSerialService serialService,
+                                     StockLocationRepository locationRepo,
+                                     ObjectMapper objectMapper,
+                                     CompanyCalendar calendar,
+                                     TrackingWriteIsolator isolator) {
+        this.isolator       = isolator;
         this.guard          = guard;
         this.posting        = posting;
         this.productService = productService;
@@ -106,6 +132,7 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
                     event.getCompanyId(), event.getBranchId(), payload.receiptUid());
 
             List<ReceiptLeg> glLegs = new ArrayList<>();
+            List<TrackingFailure> trackingFailures = new ArrayList<>();
 
             // One idempotency key per LINE, not per event. A GRN routinely receives the same product
             // in two lots (different expiry, different lot number) — with a single event-wide key the
@@ -169,8 +196,9 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
 
                 // (4) V76: batch/serial tracking — soft, never fails the dispatch.
                 if (defaultLocationId != null) {
-                    writeBatchTracking(event, line, product, defaultLocationId);
-                    writeSerialTracking(event, line, product, defaultLocationId, payload.receiptUid());
+                    writeBatchTracking(event, line, product, defaultLocationId, trackingFailures);
+                    writeSerialTracking(event, line, product, defaultLocationId,
+                            payload.receiptUid(), trackingFailures);
                 }
             }
 
@@ -184,6 +212,18 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
                     log.warn("GoodsReceiptStockHandler: GL post returned null for receipt uid={} " +
                                      "— GL not configured or period closed (anomaly, qty still posted)",
                             payload.receiptUid());
+                }
+            }
+
+            // (6) G-12: a lot / serial write that failed was rolled back to its savepoint and did
+            // not touch the receipt. List it now - last, so a receipt that is later retried does
+            // not leave a stale exception behind - and let the user re-post just that write.
+            if (!trackingFailures.isEmpty()) {
+                LocalDate trackingDate = calendar.dateOf(event.getCompanyId(), payload.receivedAt());
+                for (TrackingFailure f : trackingFailures) {
+                    glPoster.flagTrackingWriteFailure(event.getCompanyId(), event.getBranchId(),
+                            trackingDate, payload.receiptUid(), payload.receiptNumber(),
+                            f.args(), f.cause());
                 }
             }
 
@@ -209,7 +249,8 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
      * skips silently.
      */
     private void writeBatchTracking(DomainEvent event, StockReceivedPayload.LineItem line,
-                                     ProductDto product, Long locationId) {
+                                     ProductDto product, Long locationId,
+                                     List<TrackingFailure> failures) {
         boolean haslotData = (line.lotNumber() != null && !line.lotNumber().isBlank())
                 || line.expiryDate() != null;
         boolean shouldWrite = product.lotTracked() || haslotData;
@@ -219,18 +260,30 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
         String lotNumber = (line.lotNumber() != null && !line.lotNumber().isBlank())
                 ? line.lotNumber().trim()
                 : "UNTRACKED";
-        try {
-            batchService.receiveQty(
-                    event.getCompanyId(), event.getBranchId(), locationId, line.productId(),
-                    lotNumber, line.manufactureDate(), line.expiryDate(),
-                    line.qtyInBase(), null /* actorId — SYSTEM */);
+        String key = TrackingWriteIsolator.key(event.getUid(),
+                "B|" + line.productId() + "|" + lotNumber + "|" + line.qtyInBase());
+        RuntimeException failed = isolated(key, () -> batchService.receiveQty(
+                event.getCompanyId(), event.getBranchId(), locationId, line.productId(),
+                lotNumber, line.manufactureDate(), line.expiryDate(),
+                line.qtyInBase(), null /* actorId — SYSTEM */));
+        if (failed == null) {
             log.debug("GoodsReceiptStockHandler: batch recorded lot='{}' product={} qty={} receipt={}",
                     lotNumber, line.productId(), line.qtyInBase(), event.getUid());
-        } catch (Exception ex) {
-            log.warn("GoodsReceiptStockHandler: batch write failed for lot='{}' product={} receipt={} — " +
-                             "skipping (soft); cause: {}",
-                    lotNumber, line.productId(), event.getUid(), ex.getMessage());
+            return;
         }
+        log.warn("GoodsReceiptStockHandler: batch write failed for lot='{}' product={} receipt={} — "
+                + "receipt stands, listed on Posting Exceptions; cause: {}",
+                lotNumber, line.productId(), event.getUid(), failed.getMessage());
+        Map<String, Object> args = new LinkedHashMap<>();
+        args.put("type", "BATCH");
+        args.put("idempotencyKey", key);
+        args.put("locationId", locationId);
+        args.put("productId", line.productId());
+        args.put("lotNumber", lotNumber);
+        args.put("manufactureDate", line.manufactureDate());
+        args.put("expiryDate", line.expiryDate());
+        args.put("qty", line.qtyInBase());
+        failures.add(new TrackingFailure(args, failed));
     }
 
     /**
@@ -238,7 +291,8 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
      * OR the payload carries serial numbers. Idempotent per (company, product, serial).
      */
     private void writeSerialTracking(DomainEvent event, StockReceivedPayload.LineItem line,
-                                      ProductDto product, Long locationId, String receiptUid) {
+                                      ProductDto product, Long locationId, String receiptUid,
+                                      List<TrackingFailure> failures) {
         List<String> serials = line.serialNumbers();
         boolean hasSerials = serials != null && !serials.isEmpty();
         if (!product.serialTracked() && !hasSerials) {
@@ -249,17 +303,42 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
         }
         for (String serial : serials) {
             if (serial == null || serial.isBlank()) continue;
-            try {
-                serialService.record(
-                        event.getCompanyId(), event.getBranchId(), locationId, line.productId(),
-                        serial.trim(), receiptUid, null /* actorId — SYSTEM */);
+            String key = TrackingWriteIsolator.key(event.getUid(),
+                    "S|" + line.productId() + "|" + serial.trim());
+            RuntimeException failed = isolated(key, () -> serialService.record(
+                    event.getCompanyId(), event.getBranchId(), locationId, line.productId(),
+                    serial.trim(), receiptUid, null /* actorId — SYSTEM */));
+            if (failed == null) {
                 log.debug("GoodsReceiptStockHandler: serial recorded serial='{}' product={} receipt={}",
                         serial, line.productId(), event.getUid());
-            } catch (Exception ex) {
-                log.warn("GoodsReceiptStockHandler: serial write failed serial='{}' product={} receipt={} — " +
-                                 "skipping (soft); cause: {}",
-                        serial, line.productId(), event.getUid(), ex.getMessage());
+                continue;
             }
+            log.warn("GoodsReceiptStockHandler: serial write failed serial='{}' product={} receipt={} — "
+                    + "receipt stands, listed on Posting Exceptions; cause: {}",
+                    serial, line.productId(), event.getUid(), failed.getMessage());
+            Map<String, Object> args = new LinkedHashMap<>();
+            args.put("type", "SERIAL");
+            args.put("idempotencyKey", key);
+            args.put("locationId", locationId);
+            args.put("productId", line.productId());
+            args.put("serialNumber", serial.trim());
+            failures.add(new TrackingFailure(args, failed));
+        }
+    }
+
+    /**
+     * Runs one lot / serial write so its failure cannot undo the receipt (G-12). Without an
+     * isolator (plain unit tests) the write runs directly and a failure is returned, not thrown.
+     */
+    private RuntimeException isolated(String key, Runnable write) {
+        if (isolator != null) {
+            return isolator.attempt(key, write);
+        }
+        try {
+            write.run();
+            return null;
+        } catch (RuntimeException ex) {
+            return ex;
         }
     }
 

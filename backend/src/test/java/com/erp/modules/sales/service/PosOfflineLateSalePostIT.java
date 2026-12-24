@@ -70,6 +70,10 @@ import com.erp.modules.sales.repository.SalesInvoiceRepository;
 import com.erp.modules.stock.domain.dto.StockReceivedPayload;
 import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.repository.StockOnHandRepository;
+import com.erp.modules.gl.domain.dto.FiscalPeriodDto;
+import com.erp.modules.gl.domain.dto.GlPostingExceptionDto;
+import com.erp.modules.gl.service.GlPostingExceptionService;
+import com.erp.modules.sales.domain.dto.VoidInvoiceRequest;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.money.MoneyDto;
 import com.erp.platform.events.DomainEvent;
@@ -85,6 +89,7 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -96,6 +101,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -143,6 +149,8 @@ class PosOfflineLateSalePostIT extends PostgresIntegrationTest {
     @Autowired private PosOfflineSyncService offlineService;
     @Autowired private SalesSettingsService salesSettingsService;
     @Autowired private SalesInvoiceRepository invoiceRepo;
+    @Autowired private SalesInvoiceService salesInvoiceService;
+    @Autowired private GlPostingExceptionService postingExceptions;
     @Autowired private PosSessionRepository sessionRepo;
     @Autowired private PosOfflineReviewRepository reviewRepo;
     @Autowired private StockOnHandRepository stockOnHandRepo;
@@ -421,6 +429,173 @@ class PosOfflineLateSalePostIT extends PostgresIntegrationTest {
     }
 
     // ------------------------------------------------------------------------- helpers
+
+    // G-15: voiding a late sale reverses its cash reclass, so Cash and cash over/short return to
+    // what was counted and the shift's late-sales figures agree with the ledger.
+    @Test
+    void voidingTheLateSale_reversesItsCashReclass_andTheFiguresAgree() {
+        ProductDto bread = stocked("Bread", "1000", "20");
+        var sale = sale("OFF-T1-000103", Instant.now().minus(2, ChronoUnit.HOURS), bread,
+                "10", "1000", "11800");
+        sessionService.closeSession(sessionUid, new CloseSessionRequest(new BigDecimal("11800"), null));
+        setRootCtx();
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        drainOutbox();
+        setCashierCtx();
+        offlineService.sync(batch(sale));
+        setRootCtx();
+        var posted = offlineService.postHeldSale(openHeldRow().uid());
+        drainOutbox();
+        assertThat(net(overAcct)).isEqualByComparingTo("0");
+
+        salesInvoiceService.voidInvoice(posted.invoiceUid(), new VoidInvoiceRequest("customer cancelled", null));
+        drainOutbox();
+
+        // Two POS_VARIANCE journals for the sale (the reclass and its reversal); all balanced.
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM journal_entries
+                WHERE company_id = ? AND source_type = 'POS_VARIANCE' AND source_ref = ?""",
+                Long.class, company.getId(), posted.invoiceUid())).isEqualTo(2L);
+        assertThat(unbalancedEntries()).isEmpty();
+        assertThat(net(overAcct)).as("the shift's over is back").isEqualByComparingTo("-11800");
+        assertThat(net(cashAcct)).as("cash is still exactly what was counted").isEqualByComparingTo("11800");
+        assertThat(jdbc.queryForObject("""
+                SELECT COALESCE(SUM(l.debit_amount - l.credit_amount), 0)
+                FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id
+                WHERE l.company_id = ? AND e.source_type IN ('SALES', 'SALES_REVERSAL')
+                  AND l.account_id NOT IN (?, ?, ?)""",
+                BigDecimal.class, company.getId(), cashAcct, overAcct, shortAcct))
+                .as("the sale is cancelled: revenue and VAT net to zero").isEqualByComparingTo("0");
+
+        // Cash book: tender in, reclass out, refund out, reclass reversal in - nets to zero.
+        List<CashTransaction> rows = cashTxns.findByCompanyIdAndSourceRef(company.getId(), posted.invoiceUid());
+        assertThat(rows).extracting(CashTransaction::getTxnType).containsExactlyInAnyOrder(
+                CashTxnType.SALE_TENDER, CashTxnType.POS_VARIANCE, CashTxnType.SALE_REFUND,
+                CashTxnType.POS_VARIANCE);
+        assertThat(rows.stream().map(t -> t.getDirection() == CashTxnDirection.IN
+                        ? t.getAmount() : t.getAmount().negate())
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("0");
+
+        // The shift: no late sale any more, counted variance untouched, nothing left to explain.
+        assertThat(sessionService.getSessionByUid(sessionUid).lateSyncedSales()).isNull();
+        assertThat(sessionService.getSessionByUid(sessionUid).varianceAmount())
+                .isEqualByComparingTo("11800");
+    }
+
+    // G-15: a reclass that waited in Posting Exceptions (closed period) reaches the cash book
+    // when it is re-posted.
+    @Test
+    void reclassHeldInAClosedPeriod_reachesTheCashBookWhenRePosted() {
+        ProductDto bread = stocked("Bread", "1000", "20");
+        var sale = sale("OFF-T1-000104", Instant.now().minus(2, ChronoUnit.HOURS), bread,
+                "10", "1000", "11800");
+        sessionService.closeSession(sessionUid, new CloseSessionRequest(new BigDecimal("11800"), null));
+        setRootCtx();
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        drainOutbox();
+        setCashierCtx();
+        offlineService.sync(batch(sale));
+        setRootCtx();
+        LocalDate today = LocalDate.now(com.erp.platform.common.time.BusinessZone.DEFAULT);
+        FiscalPeriodDto period = fiscalCalendarService.listPeriods(company.getId()).stream()
+                .filter(p -> !today.isBefore(p.startDate()) && !today.isAfter(p.endDate()))
+                .findFirst().orElseThrow();
+        fiscalCalendarService.closePeriod(period.uid());
+
+        var posted = offlineService.postHeldSale(openHeldRow().uid());
+        assertThat(posted.glPending()).isTrue();
+        fiscalCalendarService.reopenPeriod(period.uid());
+        drainOutbox();     // the sale's own journal and tender row
+
+        GlPostingExceptionDto ex = postingExceptions.list(company.getId(), "POS_VARIANCE", null, null,
+                        false, PageRequest.of(0, 20)).getContent()
+                .stream().filter(e -> posted.invoiceUid().equals(e.sourceRef())).findFirst().orElseThrow();
+        assertThat(cashTxns.findByCompanyIdAndSourceRef(company.getId(), posted.invoiceUid()))
+                .extracting(CashTransaction::getTxnType).containsExactly(CashTxnType.SALE_TENDER);
+
+        assertThat(postingExceptions.repost(company.getId(), ex.uid(), null).outcome())
+                .isEqualTo("REPOSTED");
+        drainOutbox();     // GL.SALE.REPOSTED -> cash book
+
+        List<CashTransaction> rows = cashTxns.findByCompanyIdAndSourceRef(company.getId(), posted.invoiceUid());
+        assertThat(rows).extracting(CashTransaction::getTxnType)
+                .containsExactlyInAnyOrder(CashTxnType.SALE_TENDER, CashTxnType.POS_VARIANCE);
+        assertThat(rows.stream().map(t -> t.getDirection() == CashTxnDirection.IN
+                        ? t.getAmount() : t.getAmount().negate())
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("0");
+        assertThat(net(cashAcct)).isEqualByComparingTo("11800");
+    }
+
+    // G-15: the reclass is still waiting in Posting Exceptions (closed period) when the sale is
+    // voided. No reclass may ever be booked for the voided sale: the void closes the exception as
+    // "not needed", and a re-post (also of an exception a void did not close) posts nothing.
+    @Test
+    void reclassPendingInAClosedPeriod_thenSaleVoided_isNeverBooked() {
+        ProductDto bread = stocked("Bread", "1000", "20");
+        var sale = sale("OFF-T1-000105", Instant.now().minus(2, ChronoUnit.HOURS), bread,
+                "10", "1000", "11800");
+        sessionService.closeSession(sessionUid, new CloseSessionRequest(new BigDecimal("11800"), null));
+        setRootCtx();
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        drainOutbox();
+        setCashierCtx();
+        offlineService.sync(batch(sale));
+        setRootCtx();
+        BigDecimal cashBefore = net(cashAcct);
+        BigDecimal overBefore = net(overAcct);
+        LocalDate today = LocalDate.now(com.erp.platform.common.time.BusinessZone.DEFAULT);
+        FiscalPeriodDto period = fiscalCalendarService.listPeriods(company.getId()).stream()
+                .filter(p -> !today.isBefore(p.startDate()) && !today.isAfter(p.endDate()))
+                .findFirst().orElseThrow();
+        fiscalCalendarService.closePeriod(period.uid());
+        var posted = offlineService.postHeldSale(openHeldRow().uid());
+        assertThat(posted.glPending()).isTrue();
+        fiscalCalendarService.reopenPeriod(period.uid());
+        drainOutbox();     // the sale's own journal and tender row
+
+        GlPostingExceptionDto pending = postingExceptions.list(company.getId(), "POS_VARIANCE", null,
+                        null, false, PageRequest.of(0, 20)).getContent().stream()
+                .filter(e -> posted.invoiceUid().equals(e.sourceRef())).findFirst().orElseThrow();
+
+        salesInvoiceService.voidInvoice(posted.invoiceUid(),
+                new VoidInvoiceRequest("customer cancelled", null));
+        drainOutbox();
+
+        // The void closed the pending reclass without posting it, with a user-safe explanation.
+        GlPostingExceptionDto closed = postingExceptions.list(company.getId(), "POS_VARIANCE", null,
+                        null, true, PageRequest.of(0, 20)).getContent().stream()
+                .filter(e -> pending.uid().equals(e.uid())).findFirst().orElseThrow();
+        assertThat(closed.status()).isEqualTo("RESOLVED");
+        assertThat(closed.outcome()).isEqualTo("NOT_NEEDED");
+        assertThat(closed.reason()).contains("was voided").doesNotContain("Exception");
+        assertThat(closed.journalEntryUid()).isNull();
+        assertThat(postingExceptions.list(company.getId(), "POS_VARIANCE", null, null, false,
+                PageRequest.of(0, 20)).getContent()).noneMatch(e -> pending.uid().equals(e.uid()));
+        assertThatThrownBy(() -> postingExceptions.repost(company.getId(), pending.uid(), null))
+                .isInstanceOf(com.erp.platform.common.api.ConflictException.class);
+
+        // An exception a void did not close (recorded before this fix) is closed by the re-post.
+        jdbc.update("DELETE FROM audit_logs WHERE action = 'GL.POSTING.RESOLVED' AND target_uid = ?",
+                pending.uid());
+        assertThat(postingExceptions.repost(company.getId(), pending.uid(), null).outcome())
+                .isEqualTo("NOT_NEEDED");
+        drainOutbox();
+
+        // No reclass journal, ever; cash and over/short exactly as before the sale; cash book nets 0.
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM journal_entries
+                WHERE company_id = ? AND source_type = 'POS_VARIANCE' AND source_ref = ?""",
+                Long.class, company.getId(), posted.invoiceUid())).isZero();
+        assertThat(net(cashAcct)).isEqualByComparingTo(cashBefore);
+        assertThat(net(overAcct)).isEqualByComparingTo(overBefore);
+        List<CashTransaction> rows = cashTxns.findByCompanyIdAndSourceRef(company.getId(), posted.invoiceUid());
+        assertThat(rows).extracting(CashTransaction::getTxnType)
+                .containsExactlyInAnyOrder(CashTxnType.SALE_TENDER, CashTxnType.SALE_REFUND);
+        assertThat(rows.stream().map(t -> t.getDirection() == CashTxnDirection.IN
+                        ? t.getAmount() : t.getAmount().negate())
+                .reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("0");
+        assertThat(unbalancedEntries()).isEmpty();
+    }
 
     private PosOfflineReviewDto openHeldRow() {
         return offlineService.listReviews(OfflineReviewStatus.OPEN, 0, 20).getContent().stream()

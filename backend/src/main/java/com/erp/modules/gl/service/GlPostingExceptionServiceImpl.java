@@ -71,6 +71,12 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     static final String RESOLVED = "RESOLVED";
     static final String REPOSTED = "REPOSTED";
     static final String ALREADY_POSTED = "ALREADY_POSTED";
+    /** User-safe reason shown on a reclass closed because its sale was voided. */
+    static final String VOIDED_COGS_NOTE = "Not needed: the sale was voided, so the cost of sales "
+            + "for stock that had no cost when it was sold no longer needs to be booked. "
+            + "Nothing was posted.";
+    static final String VOIDED_NOTE = "Not needed: the sale was voided, so its cash no longer "
+            + "needs to be moved out of the shift's cash over/short. Nothing was posted.";
 
     private final AuditOpenItemsQuery openItems;
     private final AuditService audit;
@@ -85,6 +91,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     private final JournalLineRepository lines;
     private final CompanyCalendar calendar;
     private final OutboxPublisher outbox;
+    private final GlPostingExceptionDismissalService dismissal;
 
     public GlPostingExceptionServiceImpl(AuditOpenItemsQuery openItems, AuditService audit,
                                          JournalEntryRepository entries,
@@ -96,7 +103,9 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                                          GlConfigRepository glConfigs,
                                          JournalLineRepository lines,
                                          CompanyCalendar calendar,
-                                         OutboxPublisher outbox) {
+                                         OutboxPublisher outbox,
+                                         GlPostingExceptionDismissalService dismissal) {
+        this.dismissal = dismissal;
         this.outbox = outbox;
         this.calendar = calendar;
         this.salesInvoices = salesInvoices;
@@ -170,6 +179,27 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
         if (kind == null || effectiveDate == null) {
             throw new ConflictException("This posting exception cannot be re-posted automatically. "
                     + "Post a manual journal for it instead.");
+        }
+
+        // (2b) G-15 / G-11: a posting that only makes sense while its sale stands is not needed
+        // once the sale is voided - a late offline sale's cash reclass (waiting for a closed
+        // period) and the catch-up cost of sales of an uncosted sale. Close it without posting.
+        if (sourceRef != null && salesInvoices.isVoid(companyId, sourceRef)) {
+            String note = null;
+            if (kind == GlPostingFailureKind.JOURNAL_DRAFT
+                    && sourceType == JournalSourceType.POS_VARIANCE) {
+                note = VOIDED_NOTE;
+            } else if (kind == GlPostingFailureKind.UNCOSTED_ISSUE
+                    || (kind == GlPostingFailureKind.SALE_COGS
+                            && d.path("args").path("uncosted").isArray()
+                            && !d.path("args").path("uncosted").isEmpty())) {
+                note = VOIDED_COGS_NOTE;
+            }
+            if (note != null) {
+                dismissal.dismissOne(companyId, exceptionUid, note);
+                return new GlPostingRepostResultDto(exceptionUid,
+                        GlPostingExceptionDismissalService.NOT_NEEDED, null, null, null);
+            }
         }
 
         // (3) idempotency: has a journal for this source appeared since the failure?
@@ -323,6 +353,9 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
             case SALE_RETURN -> GlSaleRepostedPayload.SALE_RETURN;
             case REVERSAL -> sourceType == JournalSourceType.SALES_REVERSAL
                     ? GlSaleRepostedPayload.SALE_VOID : null;
+            // G-15: a late offline sale's cash reclass that waited for a closed period.
+            case JOURNAL_DRAFT -> sourceType == JournalSourceType.POS_VARIANCE
+                    ? GlSaleRepostedPayload.POS_CASH_VARIANCE : null;
             default -> null;
         };
         if (mirror == null) {
@@ -356,7 +389,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                 text(d, "documentNumber"),
                 dateOrNull(text(d, "postingDate")),
                 amount != null ? new BigDecimal(amount) : null,
-                text(d, "reason"),
+                resolution != null && text(r, "note") != null ? text(r, "note") : text(d, "reason"),
                 row.getAt(),
                 resolution != null ? RESOLVED : OPEN,
                 resolution != null ? resolution.getAt() : null,

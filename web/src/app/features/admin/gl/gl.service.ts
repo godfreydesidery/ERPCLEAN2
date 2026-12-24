@@ -26,6 +26,7 @@ import {
   SetGlConfigRequest,
   StuckDomainEventDto,
   StuckDomainEventSummaryDto,
+  CashBookCatchUpDto,
   TrialBalanceDto,
   TrialBalanceRangeDto,
   TrialBalanceRangeFilter,
@@ -236,6 +237,26 @@ export class GlService {
       `${this.base}/posting-exceptions/uid/${uid}/repost`,
       { postingDate: postingDate || null },
       { params: { companyId } },
+    );
+  }
+
+  /**
+   * G-14 dry run: re-posted sales (and voids, item returns, late-sale cash moves) whose cash-book
+   * rows were never written. GL.POST; writes nothing. Errors stay silent: the screen toasts its own.
+   */
+  previewCashBookCatchUp(companyId: string): Observable<CashBookCatchUpDto> {
+    return this.http.get<CashBookCatchUpDto>(
+      `${this.base}/posting-exceptions/cash-book-catch-up`,
+      { params: { companyId }, context: new HttpContext().set(SILENT_ERROR, true) },
+    );
+  }
+
+  /** G-14 run: writes the missing cash-book rows (idempotent; audited). GL.POST. */
+  runCashBookCatchUp(companyId: string): Observable<CashBookCatchUpDto> {
+    return this.http.post<CashBookCatchUpDto>(
+      `${this.base}/posting-exceptions/cash-book-catch-up`,
+      null,
+      { params: { companyId }, context: new HttpContext().set(SILENT_ERROR, true) },
     );
   }
 

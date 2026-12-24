@@ -196,6 +196,14 @@
           }
         </div>
 
+        @if (canApprove() && canApproveAction()) {
+          <p class="small text-muted mb-3">
+            <i class="bi bi-people me-1" aria-hidden="true"></i>
+            Approval needs a second person: whoever created or calculated this run, or confirmed a
+            leaver's final pay in it, cannot approve it.
+          </p>
+        }
+
         @if (bankFileError(); as msg) {
           <output class="d-block text-danger small mb-3" role="alert">
             <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ msg }}
@@ -278,7 +286,7 @@
                       <th scope="col" class="num">PAYE</th>
                       <th scope="col" class="num">NSSF (Emp.)</th>
                       <th scope="col">Status</th>
-                      <th scope="col">Flag Reason</th>
+                      <th scope="col">Notes</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -298,7 +306,8 @@
                             <span class="status-tag__dot" aria-hidden="true"></span>{{ l.status | enumLabel }}
                           </span>
                         </td>
-                        <td class="text-danger small">{{ l.flagReason }}</td>
+                        <td class="small" [class.text-danger]="l.status === 'FLAGGED'"
+                            [class.text-muted]="l.status !== 'FLAGGED'">{{ l.flagReason }}</td>
                       </tr>
                     }
                   </tbody>

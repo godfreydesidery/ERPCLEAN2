@@ -1,6 +1,7 @@
 package com.erp.modules.cashbank.events;
 
 import com.erp.modules.cashbank.service.CashBookJournalMirror;
+import com.erp.modules.cashbank.service.CashBookRepostMirroring;
 import com.erp.modules.gl.domain.dto.GlSaleRepostedPayload;
 import com.erp.platform.events.DomainEvent;
 import com.erp.platform.events.DomainEventHandler;
@@ -55,16 +56,8 @@ public class GlRepostCashBookHandler implements DomainEventHandler {
         try {
             GlSaleRepostedPayload p = objectMapper.readValue(event.getPayload(),
                     GlSaleRepostedPayload.class);
-            int written = switch (p.mirror()) {
-                case GlSaleRepostedPayload.SALE -> mirror.mirrorSale(event.getCompanyId(),
-                        event.getBranchId(), p.sourceRef(), p.documentNumber());
-                case GlSaleRepostedPayload.SALE_VOID -> mirror.mirrorSaleVoid(event.getCompanyId(),
-                        event.getBranchId(), p.sourceRef(), p.documentNumber());
-                case GlSaleRepostedPayload.SALE_RETURN -> mirror.mirrorSaleReturn(
-                        event.getCompanyId(), event.getBranchId(), p.sourceRef(),
-                        p.documentNumber());
-                default -> throw new IllegalStateException("Unknown cash-book mirror " + p.mirror());
-            };
+            int written = CashBookRepostMirroring.mirror(mirror, p.mirror(), event.getCompanyId(),
+                    event.getBranchId(), p.sourceRef(), p.documentNumber(), p.journalUid());
             if (written < 0) {
                 // The journal is still not visible - fail so the outbox retries rather than
                 // marking the back-fill done.

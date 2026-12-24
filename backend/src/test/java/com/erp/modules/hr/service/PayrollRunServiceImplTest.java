@@ -689,6 +689,245 @@ class PayrollRunServiceImplTest {
     }
 
     // =========================================================================
+    // G-39 joiners and leavers — pro-rated by calendar days, leaver's final month, loan offset
+    // =========================================================================
+
+    @Nested
+    class JoinersLeaversTests {
+
+        private PayrollRun run; // period 2024-06: 30 calendar days
+
+        @org.junit.jupiter.api.BeforeEach
+        void arrange() {
+            run = makeRun("RUN-JL", 10L);
+            when(runs.findByUid("RUN-JL")).thenReturn(Optional.of(run));
+            when(calculator.computeForPeriod(any(), any(), any(), any(), any(), any(),
+                    org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyBoolean()))
+                    .thenReturn(new StatutoryCalculator.StatutoryResult(new BigDecimal("1000"),
+                            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                            BigDecimal.ZERO, null, null, null, null, null));
+        }
+
+        private Employee employee(long id, java.time.LocalDate hired) {
+            Employee e = new Employee(10L, null, "EMP-" + id, "Asha", "Juma", hired, 1L);
+            setField(e, "id", id);
+            return e;
+        }
+
+        private EmploymentContract contract(long employeeId, java.time.LocalDate start) {
+            return new EmploymentContract(10L, employeeId, ContractType.PERMANENT,
+                    new BigDecimal("1000000"), "TZS", start, null, 1L);
+        }
+
+        private List<PayrollLineItem> savedItems() {
+            ArgumentCaptor<PayrollLineItem> cap = ArgumentCaptor.forClass(PayrollLineItem.class);
+            verify(lineItems, org.mockito.Mockito.atLeastOnce()).save(cap.capture());
+            return cap.getAllValues();
+        }
+
+        private PayrollLine savedLine() {
+            ArgumentCaptor<PayrollLine> cap = ArgumentCaptor.forClass(PayrollLine.class);
+            verify(lines).save(cap.capture());
+            return cap.getValue();
+        }
+
+        @Test
+        void joinerMidMonth_isPaidForCalendarDaysEmployed_andShowsTheProRateLine() {
+            Employee joiner = employee(21L, java.time.LocalDate.of(2024, 6, 13)); // 13th..30th = 18 days
+            when(employees.findByCompanyIdAndStatus(10L, com.erp.modules.hr.domain.enums.EmploymentStatus.ACTIVE))
+                    .thenReturn(List.of(joiner));
+            when(contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(10L, 21L))
+                    .thenReturn(Optional.of(contract(21L, java.time.LocalDate.of(2024, 6, 13))));
+
+            service.calculate("RUN-JL");
+
+            // gross, taxable, basic and pensionable all follow the 18 of 30 days
+            verify(calculator).computeForPeriod(any(), any(),
+                    org.mockito.ArgumentMatchers.eq(new BigDecimal("600000")),
+                    org.mockito.ArgumentMatchers.eq(new BigDecimal("600000")),
+                    org.mockito.ArgumentMatchers.eq(new BigDecimal("600000")),
+                    org.mockito.ArgumentMatchers.eq(new BigDecimal("600000")),
+                    org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(true));
+            assertThat(savedItems()).anySatisfy(i -> {
+                assertThat(i.getLabel()).isEqualTo("Pro-rated: 18 of 30 days");
+                assertThat(i.getAmount()).isEqualByComparingTo("-400000");
+            });
+            PayrollLine line = savedLine();
+            assertThat(line.getGrossAmount()).isEqualByComparingTo("600000");
+            assertThat(line.getNetAmount()).isEqualByComparingTo("599000");
+        }
+
+        @Test
+        void fullMonthEmployee_hasNoProRateLine() {
+            Employee e = employee(23L, java.time.LocalDate.of(2020, 1, 1));
+            when(employees.findByCompanyIdAndStatus(10L, com.erp.modules.hr.domain.enums.EmploymentStatus.ACTIVE))
+                    .thenReturn(List.of(e));
+            when(contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(10L, 23L))
+                    .thenReturn(Optional.of(contract(23L, java.time.LocalDate.of(2020, 1, 1))));
+
+            service.calculate("RUN-JL");
+
+            assertThat(savedItems()).noneSatisfy(i -> assertThat(i.getLabel()).startsWith("Pro-rated"));
+            assertThat(savedLine().getGrossAmount()).isEqualByComparingTo("1000000");
+        }
+
+        @Test
+        void joinerAfterTheMonthEnds_isLeftOffThePayroll() {
+            Employee future = employee(24L, java.time.LocalDate.of(2024, 7, 5));
+            when(employees.findByCompanyIdAndStatus(10L, com.erp.modules.hr.domain.enums.EmploymentStatus.ACTIVE))
+                    .thenReturn(List.of(future));
+            when(contracts.findByCompanyIdAndEmployeeIdAndActiveTrue(10L, 24L))
+                    .thenReturn(Optional.of(contract(24L, java.time.LocalDate.of(2024, 7, 5))));
+
+            service.calculate("RUN-JL");
+
+            verify(lines, never()).save(any());
+            assertThat(run.getGrossTotal()).isEqualByComparingTo("0");
+        }
+
+        @Test
+        void leaverInFinalMonth_isProRated_keepsFinalPayWhole_andLoanIsOffsetUpToNetPay() {
+            Employee leaver = employee(22L, java.time.LocalDate.of(2020, 1, 1));
+            leaver.setStatus(com.erp.modules.hr.domain.enums.EmploymentStatus.TERMINATED);
+            leaver.setTerminationDate(java.time.LocalDate.of(2024, 6, 12)); // 1st..12th = 12 days
+            when(employees.findByCompanyIdAndStatusAndTerminationDateGreaterThanEqual(10L,
+                    com.erp.modules.hr.domain.enums.EmploymentStatus.TERMINATED, java.time.LocalDate.of(2024, 6, 1)))
+                    .thenReturn(List.of(leaver));
+            EmploymentContract ended = contract(22L, java.time.LocalDate.of(2020, 1, 1));
+            ended.setActive(false);
+            when(contracts.findByCompanyIdAndEmployeeId(10L, 22L)).thenReturn(List.of(ended));
+
+            // HR-confirmed severance: a one-off earning, never pro-rated
+            EmployeeRecurringItem severance = new EmployeeRecurringItem(10L, 22L, 8L, new BigDecimal("200000"),
+                    java.time.LocalDate.of(2024, 6, 1), java.time.LocalDate.of(2024, 7, 31), 4L);
+            severance.setNote(FinalPayNotes.noteFor(com.erp.modules.hr.domain.enums.FinalPayKind.SEVERANCE));
+            when(recurringItems.findActiveForEmployee(any(), any(), any())).thenReturn(List.of(severance));
+            when(payComponents.findById(8L)).thenReturn(Optional.of(new PayComponent(10L, "SEV", "Severance pay",
+                    PayComponentKind.EARNING, PayComponentBasis.FIXED, 99L, true, false, 1L)));
+
+            EmployeeLoan loan = new EmployeeLoan(10L, 22L, "LN-9", new BigDecimal("900000"),
+                    new BigDecimal("50000"), 77L, java.time.LocalDate.of(2024, 1, 1), "TZS", 1L);
+            loan.setStatus(LoanStatus.ACTIVE);
+            when(loans.findActiveWithBalance(10L, 22L)).thenReturn(List.of(loan));
+
+            service.calculate("RUN-JL");
+
+            // basic 1,000,000 × 12/30 = 400,000 + severance 200,000 = 600,000 gross
+            PayrollLine line = savedLine();
+            assertThat(line.getGrossAmount()).isEqualByComparingTo("600000");
+            List<PayrollLineItem> items = savedItems();
+            assertThat(items).anySatisfy(i -> {
+                assertThat(i.getLabel()).isEqualTo("Pro-rated: 12 of 30 days");
+                assertThat(i.getAmount()).isEqualByComparingTo("-600000");
+            });
+            // the whole balance is offset, capped at net pay (600,000 − PAYE 1,000)
+            assertThat(items).anySatisfy(i -> {
+                assertThat(i.getLabel()).isEqualTo("Loan Repayment: LN-9");
+                assertThat(i.getAmount()).isEqualByComparingTo("599000");
+            });
+            assertThat(line.getLoanDeductionTotal()).isEqualByComparingTo("599000");
+            assertThat(line.getNetAmount()).isEqualByComparingTo("0");
+            // the remainder is noted, not flagged — the run can still be approved
+            assertThat(line.getStatus()).isEqualTo(PayrollLineStatus.OK);
+            assertThat(line.getFlagReason()).contains("LN-9").contains("301000 owing");
+        }
+    }
+
+    // =========================================================================
+    // G-31 maker-checker — approve / reverse need a second person; root overrides, audited
+    // =========================================================================
+
+    @Nested
+    class MakerCheckerTests {
+
+        private PayrollRun run; // created by user 1 (makeRun)
+
+        @org.junit.jupiter.api.BeforeEach
+        void arrange() {
+            run = makeRun("RUN-MC", 10L);
+            run.setStatus(PayrollRunStatus.CALCULATED);
+            when(runs.findByUid("RUN-MC")).thenReturn(Optional.of(run));
+        }
+
+        private void signIn(long userId, boolean root) {
+            RequestContext.set(new RequestContext.Principal(userId, "u" + userId, root, 10L, null, null));
+        }
+
+        @Test
+        void creatorCannotApprove() {
+            signIn(1L, false);
+            assertThatThrownBy(() -> service.approve("RUN-MC"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessage("Someone else must approve this run. You prepared it, so a second person"
+                            + " has to check it before it is approved.");
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.CALCULATED);
+        }
+
+        @Test
+        void calculatorCannotApprove() {
+            run.setUpdatedBy(3L);
+            signIn(3L, false);
+            assertThatThrownBy(() -> service.approve("RUN-MC")).isInstanceOf(ConflictException.class);
+        }
+
+        @Test
+        void whoeverConfirmedALeaversFinalPayCannotApprove() {
+            PayrollLine line = makePayrollLine(); // employee 2
+            when(lines.findByPayrollRunIdOrderByEmployeeIdAsc(999L)).thenReturn(List.of(line));
+            EmployeeRecurringItem item = new EmployeeRecurringItem(10L, 2L, 8L, new BigDecimal("100000"),
+                    java.time.LocalDate.of(2024, 6, 1), java.time.LocalDate.of(2024, 7, 31), 4L);
+            item.setNote(FinalPayNotes.noteFor(com.erp.modules.hr.domain.enums.FinalPayKind.NOTICE_PAY));
+            when(recurringItems.findByCompanyIdAndEmployeeId(10L, 2L)).thenReturn(List.of(item));
+            signIn(4L, false);
+
+            assertThatThrownBy(() -> service.approve("RUN-MC")).isInstanceOf(ConflictException.class);
+        }
+
+        @Test
+        void secondPersonApproves() {
+            run.setUpdatedBy(1L);
+            signIn(2L, false);
+
+            service.approve("RUN-MC");
+
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.APPROVED);
+            assertThat(run.getApprovedBy()).isEqualTo(2L);
+        }
+
+        @Test
+        void rootMayApproveOwnRun_butTheOverrideIsAudited() {
+            signIn(1L, true);
+
+            service.approve("RUN-MC");
+
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.APPROVED);
+            ArgumentCaptor<com.erp.platform.audit.AuditEvent> cap =
+                    ArgumentCaptor.forClass(com.erp.platform.audit.AuditEvent.class);
+            verify(audit, org.mockito.Mockito.atLeastOnce()).record(cap.capture());
+            assertThat(cap.getAllValues()).anySatisfy(e -> {
+                assertThat(e.action()).isEqualTo("ROOT.BYPASS");
+                assertThat(e.detail()).containsEntry("rule", "PAYROLL_APPROVE_OWN_RUN");
+            });
+        }
+
+        @Test
+        void posterCannotReverse_someoneElseCan() {
+            run.setStatus(PayrollRunStatus.POSTED);
+            run.setPostedBy(5L);
+            signIn(5L, false);
+            assertThatThrownBy(() -> service.reverse("RUN-MC"))
+                    .isInstanceOf(ConflictException.class)
+                    .hasMessageContaining("Someone else must reverse this run");
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.POSTED);
+            verify(outbox, never()).publish(any(), any(), any(), any(), any(), any(), any());
+
+            signIn(6L, false);
+            service.reverse("RUN-MC");
+            assertThat(run.getStatus()).isEqualTo(PayrollRunStatus.REVERSED);
+        }
+    }
+
+    // =========================================================================
     // helpers
     // =========================================================================
 
