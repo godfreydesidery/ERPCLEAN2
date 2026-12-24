@@ -157,7 +157,9 @@
                     <td>{{ label(e.type) }}</td>
                     <td>{{ e.personName }}</td>
                     <td class="small">{{ e.branchName }}</td>
-                    <td class="mono" style="max-width: 16rem; overflow-wrap: anywhere">{{ e.reference }}</td>
+                    <!-- A reference here is a code plus a name (and a price list), not a bare code, so it wraps:
+                         the table-wide "codes never wrap" rule on .mono pushed Value off-screen. -->
+                    <td class="small" style="min-width: 12rem; max-width: 20rem; overflow-wrap: anywhere">{{ e.reference }}</td>
                     <td class="num mono">
                       @if (isChange(e)) {
                         @if (e.previousAmount !== null) { {{ fmtAmount(e.previousAmount) }} → }
