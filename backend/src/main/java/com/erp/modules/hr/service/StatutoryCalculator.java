@@ -110,7 +110,8 @@ public class StatutoryCalculator {
      * @param grossPay     gross pay for the period (basic + all earnings, after unpaid leave)
      * @param taxablePay   the taxable part of gross pay (after unpaid leave)
      * @param basicAmount  basic salary (HESLB basis = BASIC)
-     * @param pensionable  pensionable pay (NSSF basis = PENSIONABLE; not reduced by leave)
+     * @param pensionable  pensionable pay (NSSF basis = PENSIONABLE; already reduced by the caller
+     *                     for unpaid leave and part months, like gross)
      * @param nssfMember   whether the employee contributes to NSSF (deductible from the PAYE base)
      */
     public StatutoryResult computeForPeriod(Long companyId, LocalDate payDate,

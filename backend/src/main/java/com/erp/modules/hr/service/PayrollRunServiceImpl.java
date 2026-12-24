@@ -264,6 +264,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             BigDecimal proRatablePensionable = basicSalary;
             BigDecimal finalPayGross         = BigDecimal.ZERO;
             BigDecimal finalPayTaxable       = BigDecimal.ZERO;
+            BigDecimal finalPayPensionable   = BigDecimal.ZERO;
 
             lineItems.save(new PayrollLineItem(line.getId(), companyId, null,
                     "EARNING", "Basic Salary", basicSalary, null, p.userId()));
@@ -290,6 +291,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                     if (FinalPayNotes.isFinalPay(ri)) {
                         finalPayGross = finalPayGross.add(itemAmount);
                         if (pc.isTaxable()) finalPayTaxable = finalPayTaxable.add(itemAmount);
+                        if (pc.isPensionable()) finalPayPensionable = finalPayPensionable.add(itemAmount);
                     } else if (pc.isProRatable()) {
                         proRatableGross = proRatableGross.add(itemAmount);
                         if (pc.isTaxable())     proRatableTaxable     = proRatableTaxable.add(itemAmount);
@@ -315,6 +317,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             // month, on basic pay and the pro-ratable earnings. Shown on the payslip as a negative
             // earning, like unpaid leave, so earnings still add up to gross pay.
             BigDecimal basicPaid = basicSalary;
+            BigDecimal pensionableFullMonth = pensionable;
             BigDecimal employmentCut = BigDecimal.ZERO;
             BigDecimal employmentTaxableCut = BigDecimal.ZERO;
             int daysEmployed = member.daysEmployed();
@@ -339,6 +342,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             // and never on a leaver's one-off final-pay lines.
             BigDecimal unpaidDeduction = BigDecimal.ZERO;
             BigDecimal unpaidTaxableCut = BigDecimal.ZERO;
+            BigDecimal unpaidPensionableCut = BigDecimal.ZERO;
             BigDecimal unpaidLeaveDays = leaveRequests.sumApprovedUnpaidDaysOverlapping(
                     companyId, emp.getId(), periodStart, periodEnd);
             if (unpaidLeaveDays == null) unpaidLeaveDays = BigDecimal.ZERO;
@@ -359,10 +363,17 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                 unpaidTaxableCut = taxableBase.subtract(StatutoryCalculator
                         .proRate(taxableBase, unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS)
                         .setScale(0, RoundingMode.HALF_UP));
+                // Owner ruling 2026-12-24: NSSF follows the wages actually earned, so unpaid leave
+                // reduces the pensionable base too (valued on the full month, like gross).
+                BigDecimal pensionableBase = pensionableFullMonth.subtract(finalPayPensionable);
+                unpaidPensionableCut = pensionableBase.subtract(StatutoryCalculator
+                        .proRate(pensionableBase, unpaidLeaveDays, DEFAULT_PERIOD_WORKING_DAYS)
+                        .setScale(0, RoundingMode.HALF_UP));
             }
             grossAmount   = grossAmount.subtract(employmentCut).subtract(unpaidDeduction).max(BigDecimal.ZERO);
             taxableAmount = taxableAmount.subtract(employmentTaxableCut).subtract(unpaidTaxableCut)
                     .max(BigDecimal.ZERO);
+            pensionable   = pensionable.subtract(unpaidPensionableCut).max(BigDecimal.ZERO);
 
             // --- STATUTORY DEDUCTIONS ---
             // PAYE base = taxable pay − employee NSSF (G-01); see StatutoryCalculator#computeForPeriod.

@@ -534,6 +534,21 @@ class PayrollRunServiceImplTest {
         }
 
         @Test
+        void unpaidLeave_reducesTheNssfPensionableBaseToo() {
+            // owner ruling 2026-12-24: NSSF follows the wages actually earned
+            when(recurringItems.findActiveForEmployee(any(), any(), any())).thenReturn(List.of());
+            when(leaveRequests.sumApprovedUnpaidDaysOverlapping(any(), any(), any(), any()))
+                    .thenReturn(new BigDecimal("11"));
+
+            service.calculate("RUN-CALC");
+
+            // basic 1,000,000, half the 22-day month unpaid → pensionable 500,000
+            verify(calculator).computeForPeriod(any(), any(), any(), any(), any(),
+                    org.mockito.ArgumentMatchers.eq(new BigDecimal("500000")),
+                    org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(true));
+        }
+
+        @Test
         void deductionWithoutGlAccount_flagsTheLineNamingIt() {
             recurring(new PayComponent(10L, "SACCO", "Sacco savings", PayComponentKind.DEDUCTION,
                     PayComponentBasis.FIXED, null, false, false, 1L), "20000");
