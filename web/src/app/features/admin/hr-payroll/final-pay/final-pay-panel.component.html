@@ -74,7 +74,7 @@
                                (change)="updateDraft(r.line.kind, { include: $any($event.target).checked })" />
                       </td>
                       <td>
-                        <select class="form-select form-select-sm" [id]="'fpComponent-' + r.line.kind"
+                        <select class="form-select form-select-sm" style="min-width:14rem" [id]="'fpComponent-' + r.line.kind"
                                 [attr.aria-label]="'Pay component for ' + r.line.label"
                                 [disabled]="!r.include"
                                 [ngModel]="r.payComponentUid"

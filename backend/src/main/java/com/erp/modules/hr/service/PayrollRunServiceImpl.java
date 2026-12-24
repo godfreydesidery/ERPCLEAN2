@@ -6,6 +6,7 @@ import com.erp.modules.cashbank.service.CashDirectEntryService;
 import com.erp.modules.gl.domain.enums.GlConfigKey;
 import com.erp.modules.gl.service.GLConfigResolver;
 import com.erp.modules.hr.domain.dto.CreatePayrollRunRequest;
+import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.hr.domain.dto.DisburseRequest;
 import com.erp.modules.hr.domain.dto.PayrollLineDto;
 import com.erp.modules.hr.domain.dto.PayrollRunDto;
@@ -96,6 +97,7 @@ public class PayrollRunServiceImpl implements PayrollRunService {
     private final GLConfigResolver                    glConfigResolver;
     private final CompanyRepository                   companies;
     private final EmployeeLoanInstallmentRepository   loanInstallments;
+    private final UserLookupService                   userLookup;
 
     /** Default working days per month (MONTHLY pay frequency, FR-HR-13). */
     private static final int DEFAULT_PERIOD_WORKING_DAYS = 22;
@@ -120,7 +122,9 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                                   CashDirectEntryService cashDirectEntryService,
                                   GLConfigResolver glConfigResolver,
                                   CompanyRepository companies,
-                                  EmployeeLoanInstallmentRepository loanInstallments) {
+                                  EmployeeLoanInstallmentRepository loanInstallments,
+                                  UserLookupService userLookup) {
+        this.userLookup           = userLookup;
         this.runs                 = runs;
         this.lines                = lines;
         this.lineItems            = lineItems;
@@ -952,7 +956,13 @@ public class PayrollRunServiceImpl implements PayrollRunService {
                 r.getStatus(), r.getGrossTotal(), r.getDeductionTotal(), r.getNetTotal(),
                 r.getEmployerCostTotal(), r.getCalculatedAt(), r.getApprovedAt(),
                 r.getPostedAt(), r.getPaidAt(), r.getReversedAt(),
-                r.getApprovedBy(), r.getPostedBy(), r.getGlEntryUid(), r.getReversalOfRunUid());
+                r.getApprovedBy(), r.getPostedBy(), r.getGlEntryUid(), r.getReversalOfRunUid(),
+                approverNameOf(r));
+    }
+
+    private String approverNameOf(PayrollRun r) {
+        Long approver = r.getApprovedBy();
+        return approver == null ? null : userLookup.displayNamesByIds(List.of(approver)).get(approver);
     }
 
     private PayrollLineDto toLineDto(PayrollLine l) {
