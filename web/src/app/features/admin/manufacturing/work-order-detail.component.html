@@ -126,7 +126,7 @@
               }
               <div class="col-sm-4">
                 <div class="small text-muted">Created</div>
-                <div class="small">{{ w.createdAt | appDate:'datetime' }}</div>
+                <div class="small">{{ w.createdAt | appDate:'datetime' }}@if (w.createdByName) { by {{ w.createdByName }}}</div>
               </div>
             </div>
           </div>

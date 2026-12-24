@@ -48,5 +48,7 @@ public record WorkOrderDto(
         Instant createdAt,
         Long createdBy,
         List<WorkOrderComponentDto> components,
-        List<WorkOrderOperationDto> operations
+        List<WorkOrderOperationDto> operations,
+        /** Display name of {@code createdBy}, resolved at read time; null when it cannot be. */
+        String createdByName
 ) {}

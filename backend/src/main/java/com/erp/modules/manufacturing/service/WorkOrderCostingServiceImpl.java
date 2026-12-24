@@ -1,5 +1,6 @@
 package com.erp.modules.manufacturing.service;
 
+import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.manufacturing.domain.dto.ApplyCostRequest;
 import com.erp.modules.manufacturing.domain.dto.CloseWorkOrderRequest;
 import com.erp.modules.manufacturing.domain.dto.CompleteWorkOrderRequest;
@@ -60,6 +61,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
 
+    private final UserLookupService userLookup;
+
     private static final Logger log = LoggerFactory.getLogger(WorkOrderCostingServiceImpl.class);
     private static final int    SCALE = 4;
 
@@ -89,7 +92,9 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
                                         AuditService audit,
                                         OutboxPublisher outbox,
                                         BranchRepository branches,
-                                        CompanyCalendar calendar) {
+                                        CompanyCalendar calendar,
+                                        UserLookupService userLookup) {
+        this.userLookup      = userLookup;
         this.workOrders      = workOrders;
         this.components      = components;
         this.operations      = operations;
@@ -619,7 +624,13 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
                 wo.getPlannedDate(), wo.getReleasedAt(), wo.getCompletedAt(),
                 wo.getClosedAt(), wo.getCancelledAt(), wo.getNotes(),
                 wo.getCreatedAt(), wo.getCreatedBy(),
-                List.of(), List.of());
+                List.of(), List.of(), createdByName(wo));
+    }
+
+    /** The creator's display name for the screen; null (never an error) when it cannot be found. */
+    private String createdByName(WorkOrder wo) {
+        Long creator = wo.getCreatedBy();
+        return creator == null ? null : userLookup.displayNamesByIds(List.of(creator)).get(creator);
     }
 
     private WorkOrderComponentDto toCompDto(WorkOrderComponent c) {
