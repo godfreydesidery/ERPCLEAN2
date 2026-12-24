@@ -119,16 +119,13 @@
                     Product (unvalued on-hand rows)
                     <span class="text-danger" aria-hidden="true">*</span>
                   </label>
-                  <select id="ovProduct" name="ovProduct" class="form-select"
-                          [ngModel]="selectedStockOnHandUid()"
-                          (ngModelChange)="selectedStockOnHandUid.set($event)"
-                          [disabled]="saving()"
-                          required>
-                    <option value="" disabled>— Select a product —</option>
-                    @for (row of unvaluedRows(); track row.stockOnHandUid) {
-                      <option [value]="row.stockOnHandUid">{{ row.label }}</option>
-                    }
-                  </select>
+                  <app-uid-picker [id]="'ovProduct'" name="ovProduct"
+                                  [ngModel]="selectedStockOnHandUid()"
+                                  (ngModelChange)="selectedStockOnHandUid.set($event)"
+                                  [options]="productOptions()"
+                                  [disabled]="saving()"
+                                  placeholder="— Select a product —"
+                                  [required]="true" />
                   <span class="hint">Only products with on-hand quantity but no cost appear here.</span>
                 </div>
 
