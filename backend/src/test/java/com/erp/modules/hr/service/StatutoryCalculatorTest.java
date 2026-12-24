@@ -97,6 +97,8 @@ class StatutoryCalculatorTest {
         assertThat(StatutoryCalculator.proRate(bd("1100000"), bd("11"), 22)).isEqualByComparingTo("550000");
         assertThat(StatutoryCalculator.proRate(bd("1100000"), BigDecimal.ZERO, 22)).isEqualByComparingTo("1100000");
         assertThat(StatutoryCalculator.proRate(bd("1100000"), bd("30"), 22)).isEqualByComparingTo("0");
+        // multiply before dividing: a rounded factor (0.9091) gave 800,008 here
+        assertThat(StatutoryCalculator.proRate(bd("880000"), bd("2"), 22)).isEqualByComparingTo("800000");
     }
 
     private static BigDecimal bd(String v) {
