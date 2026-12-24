@@ -142,111 +142,119 @@
         </div>
 
         <!-- Shift report — X-read while the shift is running, Z-read once it is reconciled -->
-        <div class="erp-card mb-3">
-          <div class="erp-card__head">
-            @if (reportKind() === 'Z') {
-              <h2><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Z-Read (Final Shift Report)</h2>
-            } @else {
-              <h2><i class="bi bi-receipt me-1" aria-hidden="true"></i>X-Read (Mid-Shift Snapshot)</h2>
-            }
-            <span class="spacer"></span>
-            <span class="status-tag"
-                  [class.status-tag--ok]="reportKind() === 'Z'"
-                  [class.status-tag--neutral]="reportKind() === 'X'">
-              {{ reportKind() === 'Z' ? 'Final' : 'Live' }}
-            </span>
-            <button type="button" class="btn btn-sm btn-outline-secondary"
-                    (click)="loadReport(s.uid)"
-                    [attr.aria-label]="reportKind() === 'Z' ? 'Refresh Z-read' : 'Refresh X-read'">
-              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-            </button>
-          </div>
-          <div class="erp-card__body">
-            <p class="text-muted small mb-2">
+        @if (showShiftReport()) {
+          <div class="erp-card mb-3">
+            <div class="erp-card__head">
               @if (reportKind() === 'Z') {
-                Final figures for this shift, recomputed from the recorded sales, payouts and cash count.
-                They stay available after the till is handed over.
+                <h2><i class="bi bi-check2-circle me-1" aria-hidden="true"></i>Z-Read (Final Shift Report)</h2>
               } @else {
-                Running totals so far — a mid-shift snapshot, not the final shift figures.
+                <h2><i class="bi bi-receipt me-1" aria-hidden="true"></i>X-Read (Mid-Shift Snapshot)</h2>
               }
-            </p>
-            @switch (reportState()) {
-              @case ('loading') {
-                <output class="text-muted small d-flex gap-2 align-items-center">
-                  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading…
-                </output>
-              }
-              @case ('error') {
-                <p class="text-danger small mb-0" role="alert">
-                  We couldn't load this shift's figures. Please try again, or ask an administrator if it keeps failing.
-                </p>
-              }
-              @default {
+              <span class="spacer"></span>
+              <span class="status-tag"
+                    [class.status-tag--ok]="reportKind() === 'Z'"
+                    [class.status-tag--neutral]="reportKind() === 'X'">
+                {{ reportKind() === 'Z' ? 'Final' : 'Live' }}
+              </span>
+              <button type="button" class="btn btn-sm btn-outline-secondary"
+                      (click)="loadReport(s.uid)"
+                      [attr.aria-label]="reportKind() === 'Z' ? 'Refresh Z-read' : 'Refresh X-read'">
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+              </button>
+            </div>
+            <div class="erp-card__body">
+              <p class="text-muted small mb-2">
                 @if (reportKind() === 'Z') {
-                  @if (zRead(); as z) {
-                    <dl class="row mb-0">
-                      <!-- A Z-read is the document a shift is signed off on: name it. -->
-                      <dt class="col-sm-4 text-muted">Cashier</dt>
-                      <dd class="col-sm-8">{{ z.cashierName ?? '—' }}</dd>
-                      <dt class="col-sm-4 text-muted">Till</dt>
-                      <dd class="col-sm-8">{{ z.tillName ?? '—' }}</dd>
-                      <dt class="col-sm-4 text-muted">Branch</dt>
-                      <dd class="col-sm-8">{{ z.branchName ?? '—' }}</dd>
-                      <dt class="col-sm-4 text-muted">Opening Float</dt>
-                      <dd class="col-sm-8 font-monospace">{{ +z.openingFloatAmount | number:'1.2-2' }}</dd>
-                      <dt class="col-sm-4 text-muted">Sales Total</dt>
-                      <dd class="col-sm-8 font-monospace">{{ +z.totalSalesAmount | number:'1.2-2' }}</dd>
-                      <dt class="col-sm-4 text-muted">Payouts</dt>
-                      <dd class="col-sm-8 font-monospace">{{ +z.totalPayoutsNetAmount | number:'1.2-2' }}</dd>
-                      <dt class="col-sm-4 text-muted">Expected Cash</dt>
-                      <dd class="col-sm-8 font-monospace">{{ +z.expectedCashAmount | number:'1.2-2' }}</dd>
-                      <dt class="col-sm-4 text-muted">Counted Cash</dt>
-                      <dd class="col-sm-8 font-monospace">{{ +z.countedCashAmount | number:'1.2-2' }}</dd>
-                      <dt class="col-sm-4 text-muted">Variance</dt>
-                      <dd class="col-sm-8">
-                        <span class="status-tag"
-                              [class.status-tag--ok]="+z.varianceAmount === 0"
-                              [class.status-tag--info]="+z.varianceAmount > 0"
-                              [class.status-tag--danger]="+z.varianceAmount < 0">
-                          {{ +z.varianceAmount | number:'1.2-2' }}
-                        </span>
-                      </dd>
-                      <dt class="col-sm-4 text-muted">Invoice Count</dt>
-                      <dd class="col-sm-8">{{ z.invoiceCount }}</dd>
-                    </dl>
-                  } @else {
-                    <p class="text-muted small mb-0">No figures to show yet.</p>
-                  }
+                  Final figures for this shift, recomputed from the recorded sales, payouts and cash count.
+                  They stay available after the till is handed over.
                 } @else {
-                  @if (xRead(); as x) {
-                    <dl class="row mb-0">
-                      <dt class="col-sm-4 text-muted">Cashier</dt>
-                      <dd class="col-sm-8">{{ x.cashierName ?? '—' }}</dd>
-                      <dt class="col-sm-4 text-muted">Till</dt>
-                      <dd class="col-sm-8">{{ x.tillName ?? '—' }}</dd>
-                      <dt class="col-sm-4 text-muted">Branch</dt>
-                      <dd class="col-sm-8">{{ x.branchName ?? '—' }}</dd>
-                      <dt class="col-sm-4 text-muted">Sales Total</dt>
-                      <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
-                      <dt class="col-sm-4 text-muted">Payouts</dt>
-                      <dd class="col-sm-8 font-monospace">{{ +x.totalPayoutsNetAmount | number:'1.2-2' }}</dd>
-                      <!-- POS-04 blind cash-up: the server withholds expected cash (null) from a reader
-                           who may not settle the till. -->
-                      @if (x.expectedCashAmount != null) {
+                  Running totals so far — a mid-shift snapshot, not the final shift figures.
+                }
+              </p>
+              @switch (reportState()) {
+                @case ('loading') {
+                  <output class="text-muted small d-flex gap-2 align-items-center">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading…
+                  </output>
+                }
+                @case ('error') {
+                  <p class="text-danger small mb-0" role="alert">
+                    We couldn't load this shift's figures. Please try again, or ask an administrator if it keeps failing.
+                  </p>
+                }
+                @default {
+                  @if (reportKind() === 'Z') {
+                    @if (zRead(); as z) {
+                      <dl class="row mb-0">
+                        <!-- A Z-read is the document a shift is signed off on: name it. -->
+                        <dt class="col-sm-4 text-muted">Cashier</dt>
+                        <dd class="col-sm-8">{{ z.cashierName ?? '—' }}</dd>
+                        <dt class="col-sm-4 text-muted">Till</dt>
+                        <dd class="col-sm-8">{{ z.tillName ?? '—' }}</dd>
+                        <dt class="col-sm-4 text-muted">Branch</dt>
+                        <dd class="col-sm-8">{{ z.branchName ?? '—' }}</dd>
+                        <dt class="col-sm-4 text-muted">Opening Float</dt>
+                        <dd class="col-sm-8 font-monospace">{{ +z.openingFloatAmount | number:'1.2-2' }}</dd>
+                        <dt class="col-sm-4 text-muted">Sales Total</dt>
+                        <dd class="col-sm-8 font-monospace">{{ +z.totalSalesAmount | number:'1.2-2' }}</dd>
+                        <dt class="col-sm-4 text-muted">Payouts</dt>
+                        <dd class="col-sm-8 font-monospace">{{ +z.totalPayoutsNetAmount | number:'1.2-2' }}</dd>
                         <dt class="col-sm-4 text-muted">Expected Cash</dt>
-                        <dd class="col-sm-8 font-monospace">{{ +x.expectedCashAmount | number:'1.2-2' }}</dd>
-                      }
-                      <dt class="col-sm-4 text-muted">Invoice Count</dt>
-                      <dd class="col-sm-8">{{ x.invoiceCount }}</dd>
-                    </dl>
+                        <dd class="col-sm-8 font-monospace">{{ +z.expectedCashAmount | number:'1.2-2' }}</dd>
+                        <dt class="col-sm-4 text-muted">Counted Cash</dt>
+                        <dd class="col-sm-8 font-monospace">{{ +z.countedCashAmount | number:'1.2-2' }}</dd>
+                        <dt class="col-sm-4 text-muted">Variance</dt>
+                        <dd class="col-sm-8">
+                          <span class="status-tag"
+                                [class.status-tag--ok]="+z.varianceAmount === 0"
+                                [class.status-tag--info]="+z.varianceAmount > 0"
+                                [class.status-tag--danger]="+z.varianceAmount < 0">
+                            {{ +z.varianceAmount | number:'1.2-2' }}
+                          </span>
+                        </dd>
+                        <dt class="col-sm-4 text-muted">Invoice Count</dt>
+                        <dd class="col-sm-8">{{ z.invoiceCount }}</dd>
+                      </dl>
+                    } @else {
+                      <p class="text-muted small mb-0">No figures to show yet.</p>
+                    }
                   } @else {
-                    <p class="text-muted small mb-0">No figures to show yet.</p>
+                    @if (xRead(); as x) {
+                      <dl class="row mb-0">
+                        <dt class="col-sm-4 text-muted">Cashier</dt>
+                        <dd class="col-sm-8">{{ x.cashierName ?? '—' }}</dd>
+                        <dt class="col-sm-4 text-muted">Till</dt>
+                        <dd class="col-sm-8">{{ x.tillName ?? '—' }}</dd>
+                        <dt class="col-sm-4 text-muted">Branch</dt>
+                        <dd class="col-sm-8">{{ x.branchName ?? '—' }}</dd>
+                        <dt class="col-sm-4 text-muted">Sales Total</dt>
+                        <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
+                        <dt class="col-sm-4 text-muted">Payouts</dt>
+                        <dd class="col-sm-8 font-monospace">{{ +x.totalPayoutsNetAmount | number:'1.2-2' }}</dd>
+                        <!-- POS-04 blind cash-up: the server withholds expected cash (null) from a reader
+                             who may not settle the till. -->
+                        @if (x.expectedCashAmount != null) {
+                          <dt class="col-sm-4 text-muted">Expected Cash</dt>
+                          <dd class="col-sm-8 font-monospace">{{ +x.expectedCashAmount | number:'1.2-2' }}</dd>
+                        }
+                        <dt class="col-sm-4 text-muted">Invoice Count</dt>
+                        <dd class="col-sm-8">{{ x.invoiceCount }}</dd>
+                      </dl>
+                    } @else {
+                      <p class="text-muted small mb-0">No figures to show yet.</p>
+                    }
                   }
                 }
               }
-            }
+            </div>
           </div>
-        </div>
+        } @else {
+          <p class="text-muted small mb-3">
+            This shift is closed. The X-read is a mid-shift snapshot, so it is no longer shown; the
+            Session report above carries the shift's figures, and the final Z-read appears once the
+            shift is reconciled.
+          </p>
+        }
 
         <!-- Action buttons -->
         <div class="d-flex flex-wrap gap-2 mb-3">

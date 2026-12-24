@@ -178,11 +178,14 @@ describe('PosSessionDetailComponent — shift report matches the session status'
     expect(text).not.toContain('Z-Read');
   });
 
-  it('a CLOSED session still reads x-read (valid until the session is reconciled)', async () => {
-    const { svc } = await renderFor({ ...stubSession, status: 'CLOSED', closedAt: '2025-01-01T18:00:00' });
+  it('a CLOSED session hides the mid-shift X-read panel and does not load it', async () => {
+    const { svc, text } = await renderFor({ ...stubSession, status: 'CLOSED', closedAt: '2025-01-01T18:00:00' });
 
-    expect(svc.xRead).toHaveBeenCalledWith('SESS1');
+    expect(svc.xRead).not.toHaveBeenCalled();
     expect(svc.zRead).not.toHaveBeenCalled();
+    expect(text).not.toContain('X-Read');
+    expect(text).not.toContain('Live');
+    expect(text).toContain('This shift is closed');
   });
 
   it('renders a friendly, detail-free message when the report cannot be loaded', async () => {
