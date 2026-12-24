@@ -354,7 +354,7 @@
                         </td>
                         <td class="small">
                           <span class="status-tag status-tag--neutral">{{ line.vatStatus | enumLabel }}</span>
-                          <span class="text-muted ms-1">{{ line.vatRate }}%</span>
+                          <span class="text-muted ms-1">{{ vatPercent(line.vatRate) }}%</span>
                         </td>
                         <td class="num">{{ line.netAmount }}</td>
                         <td class="num">{{ line.vatAmount }}</td>

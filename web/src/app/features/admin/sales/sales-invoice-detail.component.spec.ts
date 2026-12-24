@@ -77,7 +77,7 @@ const STUB_LINE = {
   listPriceAmount: '100', unitPriceAmount: '100',
   priceOverridden: false, overriddenBy: null,
   lineDiscountAmount: null, lineDiscountPercent: null,
-  vatStatus: 'STANDARD', vatRate: '18',
+  vatStatus: 'STANDARD', vatRate: '0.18',
   netAmount: '1000', vatAmount: '180', grossAmount: '1180',
   priceInclusive: false, currency: 'TZS',
   createdAt: null, createdBy: null,
@@ -1218,5 +1218,22 @@ describe('SalesInvoiceDetailComponent — finalise confirmation', () => {
     expect(confirmSpy).toHaveBeenCalledOnce();
     expect(sales.finalise).not.toHaveBeenCalled();
     expect(comp.finalising()).toBe(false);
+  });
+});
+
+describe('SalesInvoiceDetailComponent — VAT rate display', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('shows the fractional rate as a percentage', async () => {
+    makeBed();
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    expect(comp.vatPercent('0.18')).toBe('18');
+    expect(comp.vatPercent(0.075)).toBe('7.5');
+    expect(comp.vatPercent('0')).toBe('0');
+    expect(comp.vatPercent(null)).toBe('0');
   });
 });
