@@ -324,11 +324,6 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
         // completion has already relieved the WIP (INT-G23) is left as it was: that is not "nothing
         // issued", and blocking it would stop legitimate partial batches.
         if (goodQty.compareTo(BigDecimal.ZERO) > 0) {
-            if (wo.getWipDebitTotal().compareTo(BigDecimal.ZERO) <= 0) {
-                throw new ConflictException("Nothing has been issued to work order " + wo.getWoNumber()
-                        + " yet, so the finished goods would enter stock at zero cost. Issue the "
-                        + "materials first, then complete the work order.");
-            }
             List<WorkOrderComponent> uncosted = components
                     .findByWorkOrderIdOrderByLineNoAsc(wo.getId()).stream()
                     .filter(WorkOrderComponent::isCostSkipped).toList();
@@ -343,6 +338,11 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
                         + "goods cost would be understated. Set or receive a cost for "
                         + (uncosted.size() == 1 ? "this component" : "these components")
                         + ", then cancel this work order and raise a new one.");
+            }
+            if (wo.getWipDebitTotal().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ConflictException("Nothing has been issued to work order " + wo.getWoNumber()
+                        + " yet, so the finished goods would enter stock at zero cost. Issue the "
+                        + "materials first, then complete the work order.");
             }
         }
 

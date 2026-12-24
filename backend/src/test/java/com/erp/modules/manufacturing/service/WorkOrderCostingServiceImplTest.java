@@ -334,6 +334,24 @@ class WorkOrderCostingServiceImplTest {
     }
 
     @Test
+    void complete_onlyComponentIssuedWithoutCost_saysNoCostNotNothingIssued() {
+        WorkOrder wo = releasedWorkOrder(913L);
+        WorkOrderComponent uncosted = componentLine(wo.getId(), "COMPUID0000000000000000010",
+                100L, "RM-010", "Salt", new BigDecimal("10"));
+        stubWorkOrderAndComponents(wo, uncosted);
+        when(valuation.costIssue(COMPANY_ID, BRANCH_ID, 100L, new BigDecimal("10"))).thenReturn(null);
+        service.issueComponents(WO_UID, new IssueComponentsRequest(true, null, LocalDate.now(), null));
+
+        assertThatThrownBy(() -> service.complete(WO_UID, new CompleteWorkOrderRequest(
+                new BigDecimal("10"), null, false, LocalDate.now())))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("RM-010")
+                .hasMessageContaining("had no cost")
+                .hasMessageNotContaining("Issue the materials first");
+        verify(glPoster, never()).postFinishedGoodsReceipt(any(), any(), any(), any());
+    }
+
+    @Test
     void complete_fullyCostedIssue_stillCompletesAtComputedCost() {
         WorkOrder wo = releasedWorkOrder(912L);
         WorkOrderComponent comp = componentLine(wo.getId(), "COMPUID0000000000000000009",
