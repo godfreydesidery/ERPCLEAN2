@@ -303,6 +303,17 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.Optional<String> findInvoiceNumber(Long companyId, String invoiceUid) {
+        if (companyId == null || invoiceUid == null) {
+            return java.util.Optional.empty();
+        }
+        return invoices.findByUidAndCompanyId(invoiceUid, companyId)
+                .map(i -> i.getInvoiceNumber())
+                .filter(n -> !n.isBlank());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Page<SalesInvoiceDto> list(Long companyId, String q, Pageable pageable) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         if (q != null && !q.isBlank()) {

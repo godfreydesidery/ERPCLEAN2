@@ -28,6 +28,9 @@ import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.security.ScopeGuard;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
+import java.util.Optional;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -100,5 +103,23 @@ class GlPostingExceptionServiceImplTest {
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("Re-post the sale's own posting exception first");
         verify(dismissal, never()).dismissOne(anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    void list_salesRowWithoutRecordedNumber_resolvesTheInvoiceNumber() {
+        AuditLog row = mock(AuditLog.class);
+        when(row.getTargetUid()).thenReturn(EX_UID);
+        when(row.getDetail()).thenReturn("{\"kind\":\"SALE\",\"sourceType\":\"SALES\","
+                + "\"sourceRef\":\"" + INVOICE + "\",\"documentNumber\":null,"
+                + "\"postingDate\":\"2026-12-01\"}");
+        when(openItems.findOpenItems(eq(COMPANY), anyString(), anyString(), anyString(), any(),
+                any(), any(), eq(false), any())).thenReturn(new PageImpl<>(List.of(row)));
+        when(salesInvoices.findInvoiceNumber(COMPANY, INVOICE)).thenReturn(Optional.of("INV-6200"));
+
+        var dto = service.list(COMPANY, "SALES", null, null, false, Pageable.unpaged())
+                .getContent().get(0);
+
+        assertThat(dto.documentNumber()).isEqualTo("INV-6200");
+        assertThat(dto.sourceRef()).isEqualTo(INVOICE);
     }
 }
