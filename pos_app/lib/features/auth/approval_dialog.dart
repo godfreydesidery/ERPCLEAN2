@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/step_up_policy.dart';
+import '../../l10n/l10n.dart';
 import '../../models/step_up.dart';
 import '../../state/providers.dart';
 import '../../widgets/ui.dart';
@@ -120,7 +121,7 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
     final username = _username.text.trim();
     final password = _password.text;
     if (username.isEmpty || password.isEmpty) {
-      setState(() => _error = 'Enter the manager username and password.');
+      setState(() => _error = context.l10n.approvalEnterCredentials);
       return;
     }
     setState(() {
@@ -181,7 +182,7 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
             ],
             const SizedBox(height: 14),
             OrbixField(
-              label: 'Manager username',
+              label: context.l10n.approvalManagerUsername,
               controller: _username,
               autofocus: true,
               enabled: !_busy,
@@ -190,7 +191,7 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
             ),
             const SizedBox(height: 10),
             OrbixField(
-              label: 'Manager password',
+              label: context.l10n.approvalManagerPassword,
               controller: _password,
               focusNode: _passwordFocus,
               obscure: true,
@@ -199,10 +200,9 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
               onSubmitted: (_) => _busy ? null : _submit(),
             ),
             const SizedBox(height: 10),
-            const Text(
-              'You stay signed in — this only checks the manager’s '
-              'authority for this one action.',
-              style: TextStyle(fontSize: 11.5, color: AppColors.ink3),
+            Text(
+              context.l10n.approvalStaySignedIn,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.ink3),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),
@@ -236,9 +236,9 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
       actions: [
         TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: Text(context.l10n.commonCancel)),
         OrbixButton(
-            label: 'Approve',
+            label: context.l10n.approvalApprove,
             icon: Icons.check,
             busy: _busy,
             onPressed: _busy ? null : _submit),

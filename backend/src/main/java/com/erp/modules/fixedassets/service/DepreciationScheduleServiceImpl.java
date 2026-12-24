@@ -164,4 +164,9 @@ public class DepreciationScheduleServiceImpl implements DepreciationScheduleServ
                 s.getPlannedCharge(), s.getAccumulatedAfter(), s.getNbvAfter(),
                 s.isPosted(), s.getDepreciationRunId());
     }
+
+    @Override
+    public void generateTakeOn(FixedAsset asset, BigDecimal alreadyCharged, Long createdBy) {
+        generateSchedule(asset, 1, alreadyCharged == null ? BigDecimal.ZERO : alreadyCharged, createdBy);
+    }
 }

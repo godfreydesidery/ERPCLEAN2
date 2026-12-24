@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
 import 'cart_controller.dart';
@@ -75,9 +76,9 @@ class ParkedSale {
 
   /// "Neema's crate of soda" is not knowable; the first item name is.
   String get label {
-    if (lines.isEmpty) return 'Empty basket';
+    if (lines.isEmpty) return L10n.ui.appCtlParkedEmpty;
     final first = lines.first.product.name;
-    return lines.length == 1 ? first : '$first + ${lines.length - 1} more';
+    return lines.length == 1 ? first : L10n.ui.appCtlParkedMore(first, lines.length - 1);
   }
 
   Map<String, dynamic> toJson() => {

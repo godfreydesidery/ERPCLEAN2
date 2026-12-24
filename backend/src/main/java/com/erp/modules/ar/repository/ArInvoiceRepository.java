@@ -180,4 +180,22 @@ public interface ArInvoiceRepository extends JpaRepository<ArInvoice, Long> {
     List<ArInvoice> findOverdueByCompany(
             @Param("companyId") Long companyId,
             @Param("today") java.time.LocalDate today);
+
+    /**
+     * G-52: the customer opening balances in base currency — every open item that came in as an
+     * opening balance, at its original value (what the AR control should hold at go-live).
+     */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT COALESCE(SUM(COALESCE(i.baseOriginalAmount, i.originalAmount)), 0)
+            FROM ArInvoice i
+            WHERE i.companyId = :companyId
+              AND i.source = com.erp.modules.ar.domain.enums.ArInvoiceSource.OPENING_BALANCE
+            """)
+    java.math.BigDecimal sumOpeningBalanceBase(
+            @org.springframework.data.repository.query.Param("companyId") Long companyId);
+
+    /** G-52: duplicate guard for imported customer open items (same customer + document no.). */
+    boolean existsByCompanyIdAndCustomerIdAndSourceAndDocumentNo(
+            Long companyId, Long customerId, com.erp.modules.ar.domain.enums.ArInvoiceSource source,
+            String documentNo);
 }

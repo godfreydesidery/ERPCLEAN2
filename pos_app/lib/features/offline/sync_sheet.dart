@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../offline/offline_controller.dart';
 import '../../offline/offline_models.dart';
 import '../../offline/offline_providers.dart';
@@ -37,8 +38,8 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
         context,
         err ??
             (s.waiting == 0
-                ? 'All offline sales are on the server.'
-                : '${s.waiting} still waiting — the till keeps trying.'),
+                ? context.l10n.syncAllOnServer
+                : context.l10n.syncStillWaiting(s.waiting)),
         ok: err == null && s.waiting == 0);
   }
 
@@ -47,7 +48,7 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
     final ok = await ref.read(offlineControllerProvider.notifier).probe();
     if (!mounted) return;
     setState(() => _checking = false);
-    showToast(context, ok ? 'The server answers.' : 'Still no answer from the server.', ok: ok);
+    showToast(context, ok ? context.l10n.syncServerAnswers : context.l10n.syncStillNoAnswer, ok: ok);
   }
 
   @override
@@ -81,7 +82,7 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
         Icon(s.offline ? Icons.cloud_off : Icons.cloud_done_outlined,
             color: s.offline ? AppColors.danger : AppColors.ok),
         const SizedBox(width: 10),
-        const Text('Offline sales'),
+        Text(context.l10n.syncTitle),
       ]),
       content: SizedBox(
         width: 460,
@@ -91,37 +92,36 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               row(
-                  'Till is',
+                  context.l10n.syncTillIs,
                   s.offline
-                      ? 'OFFLINE since ${_when(s.startedAt)}'
-                          '${s.reason == OfflineReason.manual ? ' (switched by a manager)' : ' (no connection)'}'
-                      : 'Online',
+                      ? (s.reason == OfflineReason.manual
+                          ? context.l10n.syncOfflineSinceManual(_when(s.startedAt))
+                          : context.l10n.syncOfflineSinceNoConnection(_when(s.startedAt)))
+                      : context.l10n.syncOnline,
                   color: s.offline ? AppColors.danger : AppColors.ok),
-              row('Waiting to sync', '${s.waiting}'),
+              row(context.l10n.syncWaitingToSync, '${s.waiting}'),
               if (cap != null)
-                row('Offline selling stops', _when(cap),
+                row(context.l10n.syncSellingStops, _when(cap),
                     color: cap.difference(DateTime.now().toUtc()) < const Duration(hours: 3)
                         ? AppColors.danger
                         : null),
-              row('Last sync', _when(s.lastSyncAt)),
+              row(context.l10n.syncLastSync, _when(s.lastSyncAt)),
               if (s.lastSyncError != null)
-                row('Last problem', s.lastSyncError!, color: AppColors.danger),
-              row('Prices as of', _when(s.pricesAsOf)),
-              row('Offline selling',
-                  s.tillAllowed ? 'Allowed on this till' : 'Not allowed on this till'),
-              row('Sales stored with', queue.cipherName),
+                row(context.l10n.syncLastProblem, s.lastSyncError!, color: AppColors.danger),
+              row(context.l10n.syncPricesAsOf, _when(s.pricesAsOf)),
+              row(context.l10n.syncOfflineSelling,
+                  s.tillAllowed ? context.l10n.syncAllowedOnTill : context.l10n.syncNotAllowedOnTill),
+              row(context.l10n.syncStoredWith, queue.cipherName),
               if (!s.queueReadable)
-                row('Stored sales',
-                    'Cannot be opened on this device (another Windows user, or the device '
-                    'key changed). Nothing is written over them.',
+                row(context.l10n.syncStoredSales,
+                    context.l10n.syncCannotOpen,
                     color: AppColors.danger),
               if (s.held.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                const SectionLabel('Held for a manager'),
-                const Text(
-                  'The server did not post these. They are on the manager’s offline review '
-                  'list; nothing more to do on the till.',
-                  style: TextStyle(color: AppColors.ink2, fontSize: 12),
+                SectionLabel(context.l10n.syncHeldForManager),
+                Text(
+                  context.l10n.syncHeldExplain,
+                  style: const TextStyle(color: AppColors.ink2, fontSize: 12),
                 ),
                 const SizedBox(height: 6),
                 for (final h in s.held)
@@ -149,7 +149,7 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Dismiss',
+                          tooltip: context.l10n.syncDismiss,
                           onPressed: () => ctrl.dismissHeld(h.offlineNumber),
                           icon: const Icon(Icons.close, size: 16),
                         ),
@@ -166,13 +166,13 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
           TextButton.icon(
             onPressed: _checking ? null : _check,
             icon: const Icon(Icons.wifi_find, size: 18),
-            label: const Text('Check the connection'),
+            label: Text(context.l10n.syncCheckConnection),
           ),
         if (s.offline && s.serverBack)
           TextButton.icon(
             onPressed: () => ctrl.returnOnline(),
             icon: const Icon(Icons.cloud_done_outlined, size: 18),
-            label: const Text('Back online now'),
+            label: Text(context.l10n.syncBackOnlineNow),
           ),
         if (!s.offline && s.tillAllowed && app.phase == AppPhase.register && !app.isWaiter)
           TextButton.icon(
@@ -181,22 +181,22 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
               if (ok && context.mounted) Navigator.pop(context);
             },
             icon: const Icon(Icons.cloud_off, size: 18),
-            label: const Text('Go offline'),
+            label: Text(context.l10n.syncGoOffline),
           ),
         if (!s.offline)
           TextButton.icon(
             onPressed: s.refreshing ? null : () => ctrl.refreshCatalog(),
             icon: const Icon(Icons.refresh, size: 18),
-            label: Text(s.refreshing ? 'Refreshing prices…' : 'Refresh prices'),
+            label: Text(s.refreshing ? context.l10n.syncRefreshingPrices : context.l10n.syncRefreshPrices),
           ),
         if (!s.offline)
           OrbixButton(
-            label: s.syncing ? 'Syncing…' : 'Sync now',
+            label: s.syncing ? context.l10n.syncSyncing : context.l10n.syncSyncNow,
             icon: Icons.cloud_upload_outlined,
             busy: s.syncing,
             onPressed: s.syncing ? null : _sync,
           ),
-        OrbixButton(label: 'Close', kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
+        OrbixButton(label: context.l10n.commonClose, kind: BtnKind.ghost, onPressed: () => Navigator.pop(context)),
       ],
     );
   }

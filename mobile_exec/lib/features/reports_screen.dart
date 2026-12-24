@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
 import '../app/theme.dart';
+import '../services/money_service.dart';
 import '../widgets/common.dart';
 import 'sales_by_branch_screen.dart' show kSalesByBranchPermission;
 
@@ -50,6 +51,24 @@ class ReportsScreen extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           _ReportTile(
+            icon: Icons.schedule_rounded,
+            tint: const Color(0xFF0E7490),
+            title: 'Sales breakdown',
+            subtitle: 'By hour, by cashier, and how customers paid',
+            allowed: session.can(kSalesView) || session.can(kCashUpView),
+            onTap: () => onNavigate('breakdown'),
+          ),
+          const SizedBox(height: 12),
+          _ReportTile(
+            icon: Icons.account_balance_outlined,
+            tint: const Color(0xFF15803D),
+            title: 'Cash and bank',
+            subtitle: 'What is in each cash box and bank account',
+            allowed: session.can(kCashView),
+            onTap: () => onNavigate('cash'),
+          ),
+          const SizedBox(height: 12),
+          _ReportTile(
             icon: Icons.inventory_outlined,
             tint: const Color(0xFF2A78D6),
             title: 'Stock report',
@@ -65,6 +84,15 @@ class ReportsScreen extends StatelessWidget {
             subtitle: 'At or below reorder level — what to order, from whom',
             allowed: session.can('STOCK.VIEW'),
             onTap: () => onNavigate('reorder'),
+          ),
+          const SizedBox(height: 12),
+          _ReportTile(
+            icon: Icons.event_busy_outlined,
+            tint: const Color(0xFFDC2626),
+            title: 'Expiring stock',
+            subtitle: 'Expired or about to expire, soonest first',
+            allowed: session.can(kExpiryView),
+            onTap: () => onNavigate('expiry'),
           ),
           const SizedBox(height: 12),
           _ReportTile(

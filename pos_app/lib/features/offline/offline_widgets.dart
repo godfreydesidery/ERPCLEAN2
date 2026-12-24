@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/config/step_up_policy.dart';
+import '../../l10n/l10n.dart';
 import '../../offline/offline_controller.dart';
 import '../../offline/offline_queue.dart';
 import '../../offline/secret_cipher.dart';
@@ -31,11 +32,10 @@ Future<bool> switchToOffline(BuildContext context, WidgetRef ref) async {
       final till = ctrl.currentTill;
       final approval = await showManagerApproval(context, ref,
           action: GatedAction.offlineSwitch,
-          detail: 'The server is answering. Till ${till?.name ?? ''} will sell offline '
-              'until it answers quickly again.');
+          detail: context.l10n.offlineSwitchDetail(till?.name ?? ''));
       final uid = approval?.authoriserUid?.trim() ?? '';
       if (approval == null || uid.isEmpty) {
-        if (context.mounted) showToast(context, 'Not switched — the till stays online.');
+        if (context.mounted) showToast(context, context.l10n.offlineNotSwitched);
         return false;
       }
       decision = await ctrl.switchOffline(managerUid: uid);
@@ -44,18 +44,17 @@ Future<bool> switchToOffline(BuildContext context, WidgetRef ref) async {
     switch (decision) {
       case OfflineSwitchDecision.allowed:
         showToast(context,
-            'Offline. Sales are kept on this till and sent when the server is back.',
+            context.l10n.offlineSwitched,
             ok: true, duration: const Duration(seconds: 5));
         return true;
       case OfflineSwitchDecision.notAllowed:
         showToast(
             context,
-            'This till is not allowed to sell offline. An administrator can allow it '
-            'under POS › Tills.',
+            context.l10n.offlineTillNotAllowed,
             duration: const Duration(seconds: 5));
         return false;
       case OfflineSwitchDecision.needsManager:
-        showToast(context, 'Not switched — the till stays online.');
+        showToast(context, context.l10n.offlineNotSwitched);
         return false;
     }
   } on SecretCipherException catch (e) {
@@ -120,7 +119,7 @@ class OfflineStatusStrip extends ConsumerWidget {
 
     final details = TextButton(
         onPressed: () => showOfflineSyncSheet(context),
-        child: const Text('Details'));
+        child: Text(context.l10n.offlineDetails));
 
     if (s.offline) {
       final cap = s.firstUnsyncedSoldAt?.add(kOfflineSellingLimit);
@@ -131,29 +130,26 @@ class OfflineStatusStrip extends ConsumerWidget {
         border: const Color(0xFFFCA5A5),
         icon: Icons.cloud_off,
         lines: [
-          Text('OFFLINE — sales are kept on this till until the server is back',
+          Text(context.l10n.offlineBanner,
               style: t(AppColors.danger, bold: true, size: 13.5)),
           Text(
-            '${s.waiting} waiting to sync · prices as of ${_hm(s.pricesAsOf)}'
-            ' · cash, mobile money or card only — no discounts or refunds',
+            context.l10n.offlineBannerDetail(s.waiting, _hm(s.pricesAsOf)),
             style: t(AppColors.danger),
           ),
           if (capSoon)
-            Text('Offline selling stops at ${_hm(cap)} unless the till reaches the server.',
+            Text(context.l10n.offlineSellingStopsAt(_hm(cap)),
                 style: t(AppColors.warn, bold: true)),
           if (s.offlineSession && !s.serverBack)
-            Text('Signed in offline: sales are sent after the next online sign-in.',
+            Text(context.l10n.offlineSignedInOffline,
                 style: t(AppColors.danger)),
           if (s.needsOnlineSignIn)
             Text(
-              'The server is back. Finish this sale, then sign in online so the offline '
-              'sales can be sent (by ${_hm(s.onlineBy)} at the latest).',
+              context.l10n.offlineServerBackSignIn(_hm(s.onlineBy)),
               style: t(AppColors.ok, bold: true),
             )
           else if (s.serverBack)
             Text(
-              'The server is back. Finish this sale — the till returns online after it '
-              '(by ${_hm(s.onlineBy)} at the latest).',
+              context.l10n.offlineServerBackReturn(_hm(s.onlineBy)),
               style: t(AppColors.ok, bold: true),
             ),
         ],
@@ -162,7 +158,7 @@ class OfflineStatusStrip extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: OrbixButton(
-                label: 'Sign in online',
+                label: context.l10n.offlineSignInOnline,
                 icon: Icons.login,
                 onPressed: ref.watch(cartProvider).isEmpty
                     ? () => ref.read(offlineControllerProvider.notifier).requestOnlineSignIn()
@@ -181,13 +177,11 @@ class OfflineStatusStrip extends ConsumerWidget {
         border: const Color(0xFFFDE68A),
         icon: Icons.wifi_off,
         lines: [
-          Text('No connection to the ERP.', style: t(AppColors.warn, bold: true, size: 13.5)),
+          Text(context.l10n.offlineNoConnection, style: t(AppColors.warn, bold: true, size: 13.5)),
           Text(
             s.tillAllowed
-                ? 'Switch to offline to keep selling? Sales are kept on this till and sent '
-                    'when the connection is back.'
-                : 'This till is not set up to sell offline. Wait for the connection, or ask '
-                    'an administrator to allow offline selling for it.',
+                ? context.l10n.offlineSwitchPrompt
+                : context.l10n.offlineTillNotSetUp,
             style: t(AppColors.warn),
           ),
         ],
@@ -196,7 +190,7 @@ class OfflineStatusStrip extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(left: 6),
               child: OrbixButton(
-                label: 'Switch to offline',
+                label: context.l10n.offlineSwitchToOffline,
                 icon: Icons.cloud_off,
                 onPressed: () => switchToOffline(context, ref),
               ),
@@ -207,14 +201,14 @@ class OfflineStatusStrip extends ConsumerWidget {
 
     if (s.waiting > 0 || s.held.isNotEmpty || !s.queueReadable) {
       final msg = !s.queueReadable
-          ? 'Offline sales on this device cannot be opened. Ask your supervisor.'
+          ? context.l10n.offlineCannotOpen
           : s.syncing
-              ? 'Sending ${s.waiting} offline sale${s.waiting == 1 ? '' : 's'}…'
+              ? context.l10n.offlineSending(s.waiting)
               : s.waiting > 0
-                  ? '${s.waiting} offline sale${s.waiting == 1 ? '' : 's'} waiting to sync'
-                      '${s.lastSyncError == null ? '' : ' — ${s.lastSyncError}'}'
-                  : '${s.held.length} offline sale${s.held.length == 1 ? ' was' : 's were'} '
-                      'held for a manager to review';
+                  ? (s.lastSyncError == null
+                      ? context.l10n.offlineWaiting(s.waiting)
+                      : context.l10n.offlineWaitingError(s.waiting, s.lastSyncError!))
+                  : context.l10n.offlineHeld(s.held.length);
       return bar(
         bg: AppColors.brandSoft,
         fg: AppColors.brandD,

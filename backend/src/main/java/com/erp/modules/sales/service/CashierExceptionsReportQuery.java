@@ -68,8 +68,11 @@ public class CashierExceptionsReportQuery {
         this.support     = support;
     }
 
-    /** Every till exception of the company in the period, as rows of one union. */
-    private static final String EVENTS = """
+    /**
+     * Every till exception of the company in the period, as rows of one union. Shared with the
+     * leakage feed ({@link LeakageFeedQuery}); each part binds (company, from, to).
+     */
+    static final String EVENTS = """
             SELECT i.voided_at AS at, 'VOID_SALE' AS type, s.cashier_id, s.branch_id,
                    i.invoice_number AS reference, i.gross_total_amount AS amount,
                    CAST(NULL AS NUMERIC) AS quantity, i.void_reason AS reason,
@@ -130,7 +133,7 @@ public class CashierExceptionsReportQuery {
               AND rol.voided_at >= ? AND rol.voided_at < ?
             """.formatted(BaseCurrencySql.lineDiscountFace());
 
-    private static final int EVENT_PARTS = 7;
+    static final int EVENT_PARTS = 7;
 
     public CashierExceptionsReportDto report(Long companyId, LocalDate fromDate, LocalDate toDate,
                                              String branchUid, String cashierUid) {

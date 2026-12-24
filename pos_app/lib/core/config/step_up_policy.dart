@@ -17,6 +17,7 @@
 /// | `SALES.INVOICE.VOID`      | SALES_MANAGER, BRANCH_MANAGER |
 /// | `SALES.DISCOUNT.OVERRIDE` | SALES_MANAGER, BRANCH_MANAGER |
 /// | `POS.SESSION.RECONCILE`   | supervisors only (explicitly withheld from CASHIER) |
+/// | `SALES.CREDIT.OVERRIDE`   | SALES_MANAGER, BRANCH_MANAGER |
 ///
 /// `POS.SALE.VOID` was the obvious-looking choice for a reversal and is the
 /// wrong one: the CASHIER bundle holds it, so a cashier could approve their own
@@ -34,7 +35,9 @@
 /// * the **approver's** code — what this table names — is re-checked server-side
 ///   after the approval travels on the business request (`saleReverse` →
 ///   `PosSaleServiceImpl.REVERSAL_AUTHORITY_PERMISSION`, `discountOverride` →
-///   `DiscountAuthorisationGuard.DISCOUNT_OVERRIDE_PERMISSION`, `xRead` /
+///   `DiscountAuthorisationGuard.DISCOUNT_OVERRIDE_PERMISSION`, `creditOverride`
+///   → `SalesInvoiceServiceImpl` finalise, which re-verifies the sale's
+///   `creditAuthorisedByUid` through `StepUpAuthService.verifyAuthoriserUid`, `xRead` /
 ///   `zReadPrint` → the approver check behind
 ///   `POST /pos/sessions/uid/{uid}/x-read|z-read/authorised`). Naming a
 ///   different code here than the server re-checks means the manager types the
@@ -53,6 +56,8 @@
 /// genuinely holds the code — the client's job is to collect it and send it, not
 /// to be trusted about it.
 library;
+
+import '../../l10n/l10n.dart';
 
 /// A till action that can be put behind a manager approval.
 enum GatedAction {
@@ -90,6 +95,10 @@ enum GatedAction {
   /// Move a table to another waiter (ADR-0067 D-2), when a waiter asks.
   restaurantTransfer,
 
+  /// A sale put on a customer's account that goes over their credit limit
+  /// (G-44). Never for an account on hold — that has no override at the till.
+  creditOverride,
+
   /// Switch the till to offline selling while the server still answers
   /// (ERP ADR-0068 D-1). Only a manager's PASSWORD — never the 4-digit PIN.
   offlineSwitch,
@@ -98,11 +107,13 @@ enum GatedAction {
 /// How one [GatedAction] is treated.
 class StepUpRule {
   const StepUpRule({
+    required this.action,
     required this.requiresApproval,
     required this.permissionCode,
-    required this.title,
-    required this.purpose,
   });
+
+  /// The action this rule is for (picks its title and purpose text).
+  final GatedAction action;
 
   /// When false the action runs on the cashier's own permissions alone.
   final bool requiresApproval;
@@ -110,11 +121,45 @@ class StepUpRule {
   /// The permission the approving user must genuinely hold. Must be seeded.
   final String permissionCode;
 
-  /// Dialog title.
-  final String title;
+  /// Dialog title, in the screen language.
+  String get title => titleIn(L10n.ui);
 
-  /// One line telling the manager what they are approving.
-  final String purpose;
+  /// One line telling the manager what they are approving, in the screen language.
+  String get purpose => purposeIn(L10n.ui);
+
+  /// Dialog title in the strings [t].
+  String titleIn(AppLocalizations t) => switch (action) {
+        GatedAction.xRead => t.stepUpXReadTitle,
+        GatedAction.zReadPrint => t.stepUpZReadTitle,
+        GatedAction.saleReverse => t.stepUpSaleReverseTitle,
+        GatedAction.saleReturn => t.stepUpSaleReturnTitle,
+        GatedAction.discountOverride => t.stepUpDiscountTitle,
+        GatedAction.complimentary => t.stepUpComplimentaryTitle,
+        GatedAction.creditOverride => t.stepUpCreditTitle,
+        GatedAction.payout => t.stepUpPayoutTitle,
+        GatedAction.expense => t.stepUpExpenseTitle,
+        GatedAction.restaurantVoid => t.stepUpRestaurantVoidTitle,
+        GatedAction.restaurantTransfer => t.stepUpRestaurantTransferTitle,
+        GatedAction.offlineSwitch => t.stepUpOfflineSwitchTitle,
+        GatedAction.abandonUnfinishedSale => t.stepUpAbandonSaleTitle,
+      };
+
+  /// What the manager is approving, in the strings [t].
+  String purposeIn(AppLocalizations t) => switch (action) {
+        GatedAction.xRead => t.stepUpXReadPurpose,
+        GatedAction.zReadPrint => t.stepUpZReadPurpose,
+        GatedAction.saleReverse => t.stepUpSaleReversePurpose,
+        GatedAction.saleReturn => t.stepUpSaleReturnPurpose,
+        GatedAction.discountOverride => t.stepUpDiscountPurpose,
+        GatedAction.complimentary => t.stepUpComplimentaryPurpose,
+        GatedAction.creditOverride => t.stepUpCreditPurpose,
+        GatedAction.payout => t.stepUpPayoutPurpose,
+        GatedAction.expense => t.stepUpExpensePurpose,
+        GatedAction.restaurantVoid => t.stepUpRestaurantVoidPurpose,
+        GatedAction.restaurantTransfer => t.stepUpRestaurantTransferPurpose,
+        GatedAction.offlineSwitch => t.stepUpOfflineSwitchPurpose,
+        GatedAction.abandonUnfinishedSale => t.stepUpAbandonSalePurpose,
+      };
 }
 
 /// The policy table.
@@ -148,6 +193,7 @@ class StepUpRule {
 /// explain a distinction the shop floor cannot see.
 const Map<GatedAction, StepUpRule> kStepUpPolicy = {
   GatedAction.xRead: StepUpRule(
+    action: GatedAction.xRead,
     requiresApproval: true,
     // Must equal the approver code the server re-checks on
     // POST /pos/sessions/uid/{uid}/x-read/authorised. `POS.SESSION.VIEW` would
@@ -155,97 +201,91 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
     // CASHIER bundle can hold it, so a cashier could approve their own report
     // by retyping their own password.
     permissionCode: 'POS.SESSION.RECONCILE',
-    title: 'Manager approval — X-read',
-    purpose: 'Show the mid-shift drawer report for this session.',
   ),
   GatedAction.zReadPrint: StepUpRule(
+    action: GatedAction.zReadPrint,
     requiresApproval: true,
     // Deliberately the same code as [GatedAction.xRead] — see the note above the
     // table. Also what the server re-checks on
     // POST /pos/sessions/uid/{uid}/z-read/authorised.
     permissionCode: 'POS.SESSION.RECONCILE',
-    title: 'Manager approval — Z-read',
-    purpose: 'Print the end-of-shift Z-read for this session.',
   ),
   GatedAction.saleReverse: StepUpRule(
+    action: GatedAction.saleReverse,
     requiresApproval: true,
     // Must equal PosSaleServiceImpl.REVERSAL_AUTHORITY_PERMISSION on the server: the reversal
     // carries the approver's uid and the server re-resolves it against this same code, so a drift
     // shows up at the till as "the manager was approved and the refund was refused anyway".
     permissionCode: 'SALES.INVOICE.VOID',
-    title: 'Manager approval — refund',
-    purpose: 'Reverse this sale and return the money to the customer.',
   ),
   GatedAction.saleReturn: StepUpRule(
+    action: GatedAction.saleReturn,
     requiresApproval: true,
     // ADR-0072: the same authority as the reversal — PosSaleReturnServiceImpl re-checks the
     // approver's uid against PosSaleServiceImpl.REVERSAL_AUTHORITY_PERMISSION, which is this code.
     permissionCode: 'SALES.INVOICE.VOID',
-    title: 'Manager approval — item return',
-    purpose: 'Take back the chosen items and give their money back in cash from the drawer.',
   ),
   GatedAction.discountOverride: StepUpRule(
+    action: GatedAction.discountOverride,
     requiresApproval: true,
     // Must equal DiscountAuthorisationGuard.DISCOUNT_OVERRIDE_PERMISSION on the server: the guard
     // re-checks this same code after the step-up, so a drift shows up at the till as "your own
     // manager may not approve this".
     permissionCode: 'SALES.DISCOUNT.OVERRIDE',
-    title: 'Manager approval — discount',
-    purpose: 'Allow a discount larger than a cashier may give alone.',
   ),
   GatedAction.complimentary: StepUpRule(
+    action: GatedAction.complimentary,
     requiresApproval: true,
     // Must equal ComplimentaryAuthorisationGuard.PERMISSION (= SALES.DISCOUNT.OVERRIDE).
     permissionCode: 'SALES.DISCOUNT.OVERRIDE',
-    title: 'Manager approval — complimentary',
-    purpose: 'Give this away: nothing is paid, the cost goes to complimentary expense.',
+  ),
+  GatedAction.creditOverride: StepUpRule(
+    action: GatedAction.creditOverride,
+    requiresApproval: true,
+    // G-44: must equal the code SalesInvoiceServiceImpl's finalise re-checks for the sale's
+    // creditAuthorisedByUid (StepUpAuthService.verifyAuthoriserUid). The CASHIER bundle does not
+    // hold it, so a cashier cannot approve their own customer's credit.
+    permissionCode: 'SALES.CREDIT.OVERRIDE',
   ),
   GatedAction.payout: StepUpRule(
+    action: GatedAction.payout,
     requiresApproval: true,
     // Must equal PosSessionServiceImpl.PAYOUT_APPROVAL_PERMISSION: the payout carries the
     // approver's uid and the server re-resolves it against this same code.
     permissionCode: 'POS.SESSION.RECONCILE',
-    title: 'Manager approval — cash payout',
-    purpose: 'Take cash out of the drawer.',
   ),
   GatedAction.expense: StepUpRule(
+    action: GatedAction.expense,
     requiresApproval: true,
     permissionCode: 'POS.SESSION.RECONCILE',
-    title: 'Manager approval — till expense',
-    purpose: 'Pay a business expense out of the drawer.',
   ),
   GatedAction.restaurantVoid: StepUpRule(
+    action: GatedAction.restaurantVoid,
     requiresApproval: true,
     // Must equal RestaurantOrderServiceImpl.VOID_PERMISSION on the server: the void carries the
     // approver's uid and the server re-resolves it against this same code. The CASHIER bundle does
     // not hold it, so a cashier cannot approve their own void.
     permissionCode: 'RESTAURANT.ORDER.VOID',
-    title: 'Manager approval — void',
-    purpose: 'Cancel food or drinks the kitchen or bar has already been asked to make.',
   ),
   GatedAction.restaurantTransfer: StepUpRule(
+    action: GatedAction.restaurantTransfer,
     requiresApproval: true,
     // Equal to the server's transfer authority (RestaurantOrderServiceImpl: VOID_PERMISSION).
     permissionCode: 'RESTAURANT.ORDER.VOID',
-    title: 'Manager approval — move table',
-    purpose: 'Move a table to another waiter, who then serves it and is credited with its bill.',
   ),
   GatedAction.offlineSwitch: StepUpRule(
+    action: GatedAction.offlineSwitch,
     requiresApproval: true,
     // ADR-0068 D-1 / Appendix B: seeded for SALES_MANAGER and BRANCH_MANAGER, never CASHIER. The
     // till sends the approver's uid as the offline period's switchedByUid; the server records it.
     // The dialog asks for the manager's password: a PIN verifier falls to 10,000 guesses, and the
     // switch relaxes the rules for the whole till (D-7).
     permissionCode: 'POS.OFFLINE.SWITCH',
-    title: 'Manager approval — sell offline',
-    purpose: 'The server still answers. Switch this till to offline selling anyway '
-        '(it returns online by itself once the server answers quickly again).',
   ),
   GatedAction.abandonUnfinishedSale: StepUpRule(
+    action: GatedAction.abandonUnfinishedSale,
     requiresApproval: true,
     permissionCode: 'SALES.INVOICE.VOID',
-    title: 'Manager approval — leave a sale unresolved',
-    purpose: 'Stop asking about a sale whose outcome is still unknown.',
   ),
 };
 

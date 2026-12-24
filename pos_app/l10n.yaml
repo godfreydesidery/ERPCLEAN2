@@ -1,0 +1,9 @@
+# G-64: English (template) + Swahili. `flutter gen-l10n` writes the generated
+# AppLocalizations next to the ARB files; they are committed so analyze and
+# tests need no generation step.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: true
+required-resource-attributes: false

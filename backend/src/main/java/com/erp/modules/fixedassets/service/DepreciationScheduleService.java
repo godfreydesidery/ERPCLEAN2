@@ -21,4 +21,11 @@ public interface DepreciationScheduleService {
 
     /** List all schedule lines for an asset (all versions). */
     List<DepreciationScheduleLineDto> listByAsset(String assetUid);
+
+    /**
+     * G-52 take-on: generate the first schedule for an asset that arrives with depreciation
+     * already charged — the remaining base (carrying cost − salvage − {@code alreadyCharged}) is
+     * spread over the asset's life periods (its remaining life at go-live).
+     */
+    void generateTakeOn(FixedAsset asset, java.math.BigDecimal alreadyCharged, Long createdBy);
 }

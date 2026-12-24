@@ -81,6 +81,14 @@ class StockCache {
     _filledFor = now;
   }
 
+  /// Merges levels the server already sent with a one-trip scan (ERP G-54) —
+  /// what [refreshFor] stores for the scanned item, without its request. No
+  /// query is marked complete: these rows describe one product only.
+  void absorb(Map<String, StockLevel> levels) {
+    _checkBranch();
+    _byProduct.addAll(levels);
+  }
+
   /// Refreshes stock for products matching [q] and merges the result. Called as
   /// the cashier searches so visible rows stay fresh. Errors are swallowed —
   /// the row just shows no hint.

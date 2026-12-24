@@ -125,6 +125,9 @@ public class PosSessionReportController {
             rows.add(row("Discounts", b.discountAmount(), null, ""));
             rows.add(row("Net sales", b.netSalesAmount(), b.transactionCount(), "sales"));
             rows.add(row("VAT included", b.vatAmount(), null, ""));
+            // G-29 / POS-G18: the shift's reversals, counted — not in the sales above.
+            rows.add(row("Voided sales", b.voidAmount(), b.voidCount(), "voids"));
+            rows.add(row("Returns refunded", b.returnAmount(), b.returnCount(), "returns"));
         } else {
             rows.add(row("Sales", z.totalSalesAmount(), z.invoiceCount(), "sales"));
         }

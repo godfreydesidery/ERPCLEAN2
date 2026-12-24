@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../core/json.dart';
+import '../l10n/l10n.dart';
 import 'blob_store.dart';
 import 'offline_models.dart';
 import 'secret_cipher.dart';
@@ -238,9 +239,7 @@ class OfflineQueue {
 
   Future<void> _persist(QueueSnapshot next) async {
     if (!_readable) {
-      throw SecretCipherException(
-          'The offline sales stored on this device cannot be opened, so nothing new is '
-          'written over them. Ask your supervisor.');
+      throw SecretCipherException(L10n.ui.offCtlQueueCannotWrite);
     }
     final plain = Uint8List.fromList(utf8.encode(jsonEncode(next.toJson())));
     final sealed = await _cipher.seal(plain);
@@ -487,7 +486,7 @@ class OfflineQueue {
             if (!held.any((h) => h.offlineNumber == s.offlineNumber)) {
               held.add(HeldSale(
                 offlineNumber: s.offlineNumber,
-                message: r.message ?? 'Held for a manager to review.',
+                message: r.message ?? L10n.ui.offCtlHeldForReview,
                 grossTotal: s.grossTotal,
                 currency: s.currency,
                 soldAt: s.soldAt,

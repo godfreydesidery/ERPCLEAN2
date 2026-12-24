@@ -18,6 +18,7 @@ import {
   PosSessionDto,
   PosSessionStatus,
   PosTillDto,
+  PosTillHealthDto,
   ReconcileSessionRequest,
   XReadDto,
   ZReadDto,
@@ -72,6 +73,12 @@ export class PosService {
   /** Bring a deactivated till back into use. */
   reactivateTill(uid: string): Observable<PosTillDto> {
     return this.http.post<PosTillDto>(`${this.tillBase}/uid/${uid}/reactivate`, {});
+  }
+
+  /** Sync health of one branch's tills (G-54) — POS.TILL.VIEW. */
+  listTillHealth(companyId: string, branchId: string): Observable<PosTillHealthDto[]> {
+    const params = new HttpParams().set('companyId', companyId).set('branchId', branchId);
+    return this.http.get<PosTillHealthDto[]>(`${environment.apiBaseUrl}/pos/till-health`, { params });
   }
 
   /** Allow / disallow offline selling on a till (POS.TILL.MANAGE). */

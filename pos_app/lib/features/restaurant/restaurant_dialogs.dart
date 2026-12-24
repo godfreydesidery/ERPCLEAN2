@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/app_config.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/restaurant.dart';
 import '../../services/receipt_printer.dart';
@@ -30,7 +31,7 @@ Future<({int guests, String name})?> askGuestCount(BuildContext context, String 
     builder: (context) => _NameKeys(
       builder: (nameField, name) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: Text('Table $tableName — how many guests?'),
+        title: Text(context.l10n.restDlgGuestsTitle(tableName)),
         content: SizedBox(
           width: 360,
           child: SingleChildScrollView(
@@ -65,10 +66,10 @@ Future<({int guests, String name})?> askGuestCount(BuildContext context, String 
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+              child: Text(context.l10n.commonCancel)),
           TextButton(
               onPressed: () => Navigator.pop(context, (guests: 0, name: name.text.trim())),
-              child: const Text('Skip')),
+              child: Text(context.l10n.restDlgSkip)),
         ],
       ),
     ),
@@ -86,15 +87,15 @@ Future<String?> askCustomerName(BuildContext context, RestaurantOrder order) {
       onEnter: (name) => Navigator.pop(context, name.trim()),
       builder: (nameField, name) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: Text('${order.where} — customer name'),
+        title: Text(context.l10n.restDlgCustomerNameTitle(order.whereIn(context.l10n))),
         content: SizedBox(width: 400, child: SingleChildScrollView(child: nameField)),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.commonCancel)),
           if ((order.customerName ?? '').isNotEmpty)
             TextButton(
-                onPressed: () => Navigator.pop(context, ''), child: const Text('Remove')),
+                onPressed: () => Navigator.pop(context, ''), child: Text(context.l10n.commonRemove)),
           OrbixButton(
-              label: 'Save', onPressed: () => Navigator.pop(context, name.text.trim())),
+              label: context.l10n.commonSave, onPressed: () => Navigator.pop(context, name.text.trim())),
         ],
       ),
     ),
@@ -155,11 +156,11 @@ class _NameKeysState extends State<_NameKeys> {
             maxLength: 120,
             textCapitalization: TextCapitalization.words,
             decoration: InputDecoration(
-              labelText: 'Customer name (optional)',
-              hintText: 'A person or a company',
+              labelText: context.l10n.restDlgCustomerNameLabel,
+              hintText: context.l10n.restDlgCustomerNameHint,
               prefixIcon: const Icon(Icons.person_outline),
               suffixIcon: IconButton(
-                tooltip: _keys ? 'Hide keys' : 'On-screen keys',
+                tooltip: _keys ? context.l10n.restDlgHideKeys : context.l10n.restDlgShowKeys,
                 icon: Icon(_keys ? Icons.keyboard_hide_outlined : Icons.keyboard_outlined),
                 onPressed: () => setState(() => _keys = !_keys),
               ),
@@ -170,7 +171,7 @@ class _NameKeysState extends State<_NameKeys> {
             OnScreenKeyboard(
               controller: _name,
               keyHeight: 40,
-              enterLabel: widget.onEnter == null ? 'Done' : 'Save',
+              enterLabel: widget.onEnter == null ? context.l10n.commonDone : context.l10n.commonSave,
               onEnter: _enter,
             ),
         ],
@@ -190,7 +191,7 @@ Future<({RestaurantOrder? order})?> pickOrderAtTable(
     context: context,
     builder: (_) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Text('Table $tableName'),
+      title: Text(context.l10n.restDlgTableTitle(tableName)),
       content: SizedBox(
         width: 380,
         child: Column(
@@ -203,9 +204,11 @@ Future<({RestaurantOrder? order})?> pickOrderAtTable(
                   o.orderNumber,
                   if ((o.customerName ?? '').isNotEmpty) o.customerName!,
                 ].join(' · ')),
-                subtitle: Text('${o.waiterName} · '
-                    '${o.activeLines.length} items'
-                    '${o.status == OrderStatus.billed ? ' · bill printed' : ''}'),
+                subtitle: Text(o.status == OrderStatus.billed
+                    ? context.l10n.restDlgOrderAtTableSubBilled(
+                        o.waiterName, '${o.activeLines.length}')
+                    : context.l10n.restDlgOrderAtTableSub(
+                        o.waiterName, '${o.activeLines.length}')),
                 onTap: () => Navigator.pop(context, (order: o)),
               ),
           ],
@@ -214,9 +217,9 @@ Future<({RestaurantOrder? order})?> pickOrderAtTable(
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: Text(context.l10n.commonCancel)),
         OrbixButton(
-            label: 'New order at this table',
+            label: context.l10n.restDlgNewOrderAtTable,
             icon: Icons.add,
             onPressed: () => Navigator.pop(context, (order: null))),
       ],
@@ -244,7 +247,11 @@ class _VoidDialog extends StatefulWidget {
 }
 
 class _VoidDialogState extends State<_VoidDialog> {
-  static const _quick = ['Customer changed mind', 'Wrong item', 'Out of stock'];
+  List<String> get _quick => [
+        context.l10n.restDlgVoidReasonChangedMind,
+        context.l10n.restDlgVoidReasonWrongItem,
+        context.l10n.restDlgVoidReasonOutOfStock,
+      ];
   final _reason = TextEditingController();
   late double _qty = widget.line.quantity;
 
@@ -260,7 +267,7 @@ class _VoidDialogState extends State<_VoidDialog> {
     final whole = l.quantity;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Text('Void ${l.productName}'),
+      title: Text(context.l10n.restDlgVoidTitle(l.productName)),
       content: SizedBox(
         width: 400,
         child: Column(
@@ -268,14 +275,15 @@ class _VoidDialogState extends State<_VoidDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-                '${l.prepStationName ?? 'The kitchen'} has already been asked to make this. '
-                'A VOID slip will print there.',
+                l.prepStationName == null
+                    ? context.l10n.restDlgVoidSentKitchen
+                    : context.l10n.restDlgVoidSentTo(l.prepStationName!),
                 style: const TextStyle(color: AppColors.ink2)),
             if (whole > 1) ...[
               const SizedBox(height: 14),
               Row(
                 children: [
-                  const Text('How many?'),
+                  Text(context.l10n.restDlgHowMany),
                   const Spacer(),
                   IconButton(
                       onPressed: _qty > 1 ? () => setState(() => _qty -= 1) : null,
@@ -286,7 +294,7 @@ class _VoidDialogState extends State<_VoidDialog> {
                   IconButton(
                       onPressed: _qty < whole ? () => setState(() => _qty += 1) : null,
                       icon: const Icon(Icons.add_circle_outline)),
-                  Text(' of ${formatAmount(whole, decimals: 0)}'),
+                  Text(context.l10n.restDlgOfTotal(formatAmount(whole, decimals: 0))),
                 ],
               ),
             ],
@@ -304,7 +312,7 @@ class _VoidDialogState extends State<_VoidDialog> {
             TextField(
               controller: _reason,
               maxLength: 255,
-              decoration: const InputDecoration(labelText: 'Reason'),
+              decoration: InputDecoration(labelText: context.l10n.restDlgReason),
               onChanged: (_) => setState(() {}),
             ),
           ],
@@ -313,9 +321,9 @@ class _VoidDialogState extends State<_VoidDialog> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Keep it')),
+            child: Text(context.l10n.restDlgKeepIt)),
         OrbixButton(
-          label: 'Void',
+          label: context.l10n.restDlgVoid,
           kind: BtnKind.danger,
           onPressed: _reason.text.trim().isEmpty
               ? null
@@ -337,7 +345,7 @@ Future<String?> askCancelOrder(
     builder: (_) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: Text('Cancel ${order.orderNumber}?'),
+        title: Text(context.l10n.restDlgCancelOrderTitle(order.orderNumber)),
         content: SizedBox(
           width: 400,
           child: Column(
@@ -345,14 +353,14 @@ Future<String?> askCancelOrder(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(anySent
-                  ? 'Some items were already sent. VOID slips will print at the kitchen and bar.'
-                  : 'Nothing was sent yet, so nothing was made.'),
+                  ? context.l10n.restDlgCancelSomeSent
+                  : context.l10n.restDlgCancelNothingSent),
               if (anySent) ...[
                 const SizedBox(height: 10),
                 TextField(
                   controller: reason,
                   maxLength: 255,
-                  decoration: const InputDecoration(labelText: 'Reason'),
+                  decoration: InputDecoration(labelText: context.l10n.restDlgReason),
                   onChanged: (_) => setState(() {}),
                 ),
               ],
@@ -362,9 +370,9 @@ Future<String?> askCancelOrder(
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Keep the order')),
+              child: Text(context.l10n.restDlgKeepOrder)),
           OrbixButton(
-            label: 'Cancel order',
+            label: context.l10n.restDlgCancelOrder,
             kind: BtnKind.danger,
             onPressed: anySent && reason.text.trim().isEmpty
                 ? null
@@ -383,23 +391,34 @@ enum SendFirst { send, skip }
 /// Items are still unsent when billing or paying: send them first?
 /// Returns null when backed out.
 Future<SendFirst?> askSendFirst(BuildContext context, int pending, String doing) {
+  // [doing] is the caller's English action ('print the bill' / 'take payment'):
+  // matched here to whole sentences so Swahili word order holds.
+  final t = context.l10n;
+  final body = switch (doing) {
+    'print the bill' => t.restDlgSendFirstBodyBill,
+    'take payment' => t.restDlgSendFirstBodyPay,
+    _ => t.restDlgSendFirstBodyOther(doing),
+  };
+  final skip = switch (doing) {
+    'print the bill' => t.restDlgSkipSendBill,
+    'take payment' => t.restDlgSkipSendPay,
+    _ => t.restDlgSkipSendOther('${doing[0].toUpperCase()}${doing.substring(1)}'),
+  };
   return showDialog<SendFirst>(
     context: context,
     builder: (_) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Text('$pending item${pending == 1 ? '' : 's'} not sent yet'),
-      content: Text(
-          'Send them to the kitchen and bar before you $doing? Items poured or '
-          'served at the counter can be billed without sending.'),
+      title: Text(t.restDlgNotSentTitle(pending)),
+      content: Text(body),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Back')),
+            child: Text(t.commonBack)),
         TextButton(
             onPressed: () => Navigator.pop(context, SendFirst.skip),
-            child: Text('${doing[0].toUpperCase()}${doing.substring(1)} without sending')),
+            child: Text(skip)),
         OrbixButton(
-            label: 'Send first',
+            label: t.restDlgSendFirst,
             icon: Icons.soup_kitchen_outlined,
             onPressed: () => Navigator.pop(context, SendFirst.send)),
       ],
@@ -446,10 +465,10 @@ class _SlipFailuresDialogState extends State<_SlipFailuresDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Row(children: [
-        Icon(Icons.print_disabled_outlined, color: AppColors.warn),
-        SizedBox(width: 10),
-        Text('Some slips did not print'),
+      title: Row(children: [
+        const Icon(Icons.print_disabled_outlined, color: AppColors.warn),
+        const SizedBox(width: 10),
+        Text(context.l10n.restDlgSlipsNotPrinted),
       ]),
       content: SizedBox(
         width: 460,
@@ -457,10 +476,8 @@ class _SlipFailuresDialogState extends State<_SlipFailuresDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-                'The order IS sent — only the paper is missing. Reprint, or tell '
-                'the station by hand.',
-                style: TextStyle(color: AppColors.ink2)),
+            Text(context.l10n.restDlgSlipsNotPrintedBody,
+                style: const TextStyle(color: AppColors.ink2)),
             const SizedBox(height: 12),
             for (final f in widget.failures)
               ListTile(
@@ -469,11 +486,11 @@ class _SlipFailuresDialogState extends State<_SlipFailuresDialog> {
                     _status[f] == null ? Icons.check_circle : Icons.error_outline,
                     color: _status[f] == null ? AppColors.ok : AppColors.danger),
                 title: Text('${f.slip.stationName}${f.slip.isVoid ? ' (VOID)' : ''}'),
-                subtitle: Text(_status[f] ?? 'Printed.'),
+                subtitle: Text(_status[f] ?? context.l10n.restDlgPrinted),
                 trailing: _status[f] == null
                     ? null
                     : OrbixButton(
-                        label: 'Reprint',
+                        label: context.l10n.commonReprint,
                         kind: BtnKind.ghost,
                         busy: _busy == f,
                         onPressed: _busy == null ? () => _retry(f) : null),
@@ -482,7 +499,7 @@ class _SlipFailuresDialogState extends State<_SlipFailuresDialog> {
         ),
       ),
       actions: [
-        OrbixButton(label: 'Done', onPressed: () => Navigator.pop(context)),
+        OrbixButton(label: context.l10n.commonDone, onPressed: () => Navigator.pop(context)),
       ],
     );
   }
@@ -495,7 +512,7 @@ Future<void> showBillPreview(BuildContext context,
     context: context,
     builder: (_) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Bill'),
+      title: Text(context.l10n.restDlgBill),
       content: SizedBox(
         width: 420,
         child: Column(
@@ -505,7 +522,7 @@ Future<void> showBillPreview(BuildContext context,
             if (printError != null)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Text('Not printed: $printError',
+                child: Text(context.l10n.restDlgNotPrinted(printError),
                     style: const TextStyle(
                         color: AppColors.danger, fontWeight: FontWeight.w600)),
               ),
@@ -533,8 +550,8 @@ Future<void> showBillPreview(BuildContext context,
                 Navigator.pop(context);
                 onPrintAgain();
               },
-              child: const Text('Print again')),
-        OrbixButton(label: 'Done', onPressed: () => Navigator.pop(context)),
+              child: Text(context.l10n.restDlgPrintAgain)),
+        OrbixButton(label: context.l10n.commonDone, onPressed: () => Navigator.pop(context)),
       ],
     ),
   );
@@ -627,6 +644,7 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
   Future<void> _pick(RestaurantWaiter w) async {
     if (w.hasPin) {
       ({String uid, String name})? who;
+      final t = context.l10n;
       final outcome = await showPinPad(context, name: w.name, onPin: (pin) async {
         try {
           final v = await ref
@@ -634,7 +652,7 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
               .verifyWaiterPin(username: w.username, pin: pin);
           final uid = v.authoriserUid?.trim() ?? '';
           if (!v.authorised || uid.isEmpty) {
-            return v.message.isEmpty ? 'That PIN was not accepted.' : v.message;
+            return v.message.isEmpty ? t.waiterPinNotAccepted : v.message;
           }
           who = (uid: uid, name: v.approverLabel);
           return null;
@@ -680,6 +698,7 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
 
   Future<void> _go() async {
     if (_user.text.trim().isEmpty || _pass.text.isEmpty || _busy) return;
+    final t = context.l10n;
     setState(() {
       _busy = true;
       _error = null;
@@ -702,7 +721,7 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
       if (!v.authorised || uid.isEmpty) {
         setState(() {
           _busy = false;
-          _error = v.message.isEmpty ? 'That sign-in was not accepted.' : v.message;
+          _error = v.message.isEmpty ? t.waiterSignInNotAccepted : v.message;
         });
         return;
       }
@@ -721,7 +740,7 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Who is serving?'),
+      title: Text(context.l10n.waiterSignInTitle),
       content: SizedBox(
         width: _waiters.isEmpty ? 360 : 640,
         child: SingleChildScrollView(
@@ -731,8 +750,8 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
             children: [
               Text(
                   _waiters.isEmpty
-                      ? 'Waiter, sign in with your own username and password.'
-                      : 'Waiter, tap your name and type your password.',
+                      ? context.l10n.waiterSignInHelpTyped
+                      : context.l10n.waiterSignInHelpTiles,
                   style: const TextStyle(color: AppColors.ink2)),
               const SizedBox(height: 10),
               if (_waiters.length > _searchFrom) ...[
@@ -740,8 +759,8 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
                   controller: _search,
                   focusNode: _searchFocus,
                   onTap: _showKeys,
-                  decoration: const InputDecoration(
-                      labelText: 'Search waiters', prefixIcon: Icon(Icons.search)),
+                  decoration: InputDecoration(
+                      labelText: context.l10n.waiterSearch, prefixIcon: const Icon(Icons.search)),
                   onSubmitted: (_) => _enter(),
                 ),
                 const SizedBox(height: 8),
@@ -765,7 +784,7 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
                 controller: _user,
                 focusNode: _userFocus,
                 onTap: _showKeys,
-                decoration: const InputDecoration(labelText: 'Username'),
+                decoration: InputDecoration(labelText: context.l10n.waiterUsername),
                 onSubmitted: (_) => _passFocus.requestFocus(),
               ),
               TextField(
@@ -773,7 +792,7 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
                 focusNode: _passFocus,
                 onTap: _showKeys,
                 obscureText: true,
-                decoration: const InputDecoration(labelText: 'Password'),
+                decoration: InputDecoration(labelText: context.l10n.waiterPassword),
                 onSubmitted: (_) => _go(),
               ),
               if (_error != null) ...[
@@ -785,7 +804,7 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
                 OnScreenKeyboard(
                   controller: _activeController,
                   keyHeight: 40,
-                  enterLabel: _active == 'pass' ? 'Sign in' : 'Next',
+                  enterLabel: _active == 'pass' ? context.l10n.waiterSignIn : context.l10n.waiterNext,
                   onEnter: _enter,
                 ),
               ],
@@ -794,8 +813,8 @@ class _WaiterSignInDialogState extends ConsumerState<_WaiterSignInDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        OrbixButton(label: 'Sign in', busy: _busy, onPressed: _busy ? null : _go),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.commonCancel)),
+        OrbixButton(label: context.l10n.waiterSignIn, busy: _busy, onPressed: _busy ? null : _go),
       ],
     );
   }
@@ -822,7 +841,7 @@ Future<RestaurantWaiter?> pickWaiter(
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.l10n.commonCancel)),
       ],
     ),
   );
@@ -920,27 +939,27 @@ class _ItemChoicesDialogState extends State<_ItemChoicesDialog> {
                 ),
                 const SizedBox(height: 14),
               ],
-              const Text('Course', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(context.l10n.restDlgCourse, style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               SegmentedButton<int>(
-                segments: const [
-                  ButtonSegment(value: 1, label: Text('1 · Starters/Drinks')),
-                  ButtonSegment(value: 2, label: Text('2 · Mains')),
-                  ButtonSegment(value: 3, label: Text('3 · Dessert')),
+                segments: [
+                  ButtonSegment(value: 1, label: Text(context.l10n.restDlgCourseStarters)),
+                  ButtonSegment(value: 2, label: Text(context.l10n.restDlgCourseMains)),
+                  ButtonSegment(value: 3, label: Text(context.l10n.restDlgCourseDessert)),
                 ],
                 selected: {_course},
                 onSelectionChanged: (s) => setState(() => _course = s.first),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Hold — send when I fire it'),
+                title: Text(context.l10n.restDlgHold),
                 value: _held,
                 onChanged: (v) => setState(() => _held = v),
               ),
               TextField(
                 controller: _note,
                 maxLength: 200,
-                decoration: const InputDecoration(labelText: 'Note for the kitchen (optional)'),
+                decoration: InputDecoration(labelText: context.l10n.restDlgKitchenNote),
               ),
             ],
           ),
@@ -949,9 +968,11 @@ class _ItemChoicesDialogState extends State<_ItemChoicesDialog> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: Text(context.l10n.commonCancel)),
         OrbixButton(
-          label: missing == null ? 'Add' : 'Choose ${missing.name}',
+          label: missing == null
+              ? context.l10n.commonAdd
+              : context.l10n.restDlgChooseGroup(missing.name),
           onPressed: missing != null
               ? null
               : () {
@@ -980,19 +1001,19 @@ Future<int?> askFireCourse(BuildContext context, List<int> courses) {
     context: context,
     builder: (_) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Fire which course?'),
+      title: Text(context.l10n.restDlgFireWhichCourse),
       content: Wrap(
         spacing: 8,
         children: [
           for (final c in courses)
             OrbixButton(
-                label: 'Course $c', onPressed: () => Navigator.pop(context, c)),
+                label: context.l10n.restDlgCourseN('$c'), onPressed: () => Navigator.pop(context, c)),
         ],
       ),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: Text(context.l10n.commonCancel)),
       ],
     ),
   );
@@ -1026,7 +1047,7 @@ class _SplitDialogState extends State<_SplitDialog> {
     final chosen = _move.values.fold<double>(0, (s, q) => s + q);
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Split the bill — move items to a new check'),
+      title: Text(context.l10n.restDlgSplitTitle),
       content: SizedBox(
         width: 460,
         child: ListView(
@@ -1076,9 +1097,9 @@ class _SplitDialogState extends State<_SplitDialog> {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: Text(context.l10n.commonCancel)),
         OrbixButton(
-            label: 'Move ${formatAmount(chosen, decimals: 0)} to a new check',
+            label: context.l10n.restDlgSplitMove(formatAmount(chosen, decimals: 0)),
             onPressed: chosen > 0 ? () => Navigator.pop(context, Map.of(_move)) : null),
       ],
     );
@@ -1092,19 +1113,20 @@ Future<RestaurantOrder?> pickOrderToMerge(
     context: context,
     builder: (_) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Merge another order into this one'),
+      title: Text(context.l10n.restDlgMergeTitle),
       content: SizedBox(
         width: 420,
         child: others.isEmpty
-            ? const Text('There are no other open orders in this branch.')
+            ? Text(context.l10n.restDlgMergeNone)
             : ListView(
                 shrinkWrap: true,
                 children: [
                   for (final o in others)
                     ListTile(
                       leading: const Icon(Icons.call_merge),
-                      title: Text('${o.where} · ${o.orderNumber}'),
-                      subtitle: Text('${o.activeLines.length} items · ${o.waiterName}'),
+                      title: Text('${o.whereIn(context.l10n)} · ${o.orderNumber}'),
+                      subtitle: Text(context.l10n
+                          .restDlgMergeSub('${o.activeLines.length}', o.waiterName)),
                       onTap: () => Navigator.pop(context, o),
                     ),
                 ],
@@ -1113,7 +1135,7 @@ Future<RestaurantOrder?> pickOrderToMerge(
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: Text(context.l10n.commonCancel)),
       ],
     ),
   );
@@ -1129,7 +1151,7 @@ Future<RestaurantTable?> pickTable(BuildContext context,
     context: context,
     builder: (_) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Move to table'),
+      title: Text(context.l10n.restDlgMoveToTable),
       content: SizedBox(
         width: 420,
         child: Wrap(
@@ -1151,7 +1173,7 @@ Future<RestaurantTable?> pickTable(BuildContext context,
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
+            child: Text(context.l10n.commonCancel)),
       ],
     ),
   );
@@ -1228,19 +1250,19 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
     final err = await const RestaurantPrinting().testStation(s);
     if (!mounted) return;
     setState(() => _testing = null);
-    showToast(context, err ?? 'Test sent to ${s.name}.', ok: err == null);
+    showToast(context, err ?? context.l10n.restDlgTestSent(s.name), ok: err == null);
   }
 
   /// How this station prints, in one sentence, for the person setting it up.
   String _summary(AppConfig cfg, PrepStation s) {
+    final t = context.l10n;
     final local = cfg.stationPrinters[s.uid];
     if (local != null && cfg.agentStations.contains(s.uid)) {
-      return 'This device prints every ${s.name} slip, from all tills, on "$local".';
+      return t.restDlgSummaryAgent(s.name, local);
     }
-    if (local != null) return 'Slips sent from this device print on "$local".';
-    if (s.address.isNotEmpty) return 'Prints on the network printer ${s.address}.';
-    return 'No printer from here: slips go to a device that prints ${s.name} '
-        '(OrbixPOS on the kitchen PC) and to the Kitchen Display.';
+    if (local != null) return t.restDlgSummaryLocal(local);
+    if (s.address.isNotEmpty) return t.restDlgSummaryNetwork(s.address);
+    return t.restDlgSummaryNone(s.name);
   }
 
   @override
@@ -1249,7 +1271,7 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
     final stations = widget.stations.where((s) => s.active).toList();
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Restaurant settings — this device'),
+      title: Text(context.l10n.restDlgSettingsTitle),
       content: SizedBox(
         width: 620,
         child: cfg == null
@@ -1260,23 +1282,19 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.allowWaiterSetting) ...[
-                      const SectionLabel('Who is serving?'),
+                      SectionLabel(context.l10n.waiterSignInTitle),
                       RadioGroup<WaiterPrompt>(
                         groupValue: cfg.waiterPrompt,
                         onChanged: (v) => _change((c) => c.waiterPrompt = v ?? WaiterPrompt.off),
                         child: Column(
                           children: [
-                            for (final (value, title, detail) in const [
-                              (WaiterPrompt.off, "Don't ask",
-                                  'Orders go to whoever is signed in on this till.'),
-                              (WaiterPrompt.newOrder, 'Ask before a new order',
-                                  'A waiter taps their name and types their password before '
-                                      'opening a table or takeaway; the till remembers them for 3 '
-                                      'idle minutes.'),
-                              (WaiterPrompt.everyTable, 'Ask every time a table is opened',
-                                  'Name and password on every tap of a table, a takeaway or an '
-                                      'order. Nothing is remembered; the cashier confirms with '
-                                      'their own password too.'),
+                            for (final (value, title, detail) in [
+                              (WaiterPrompt.off, context.l10n.restDlgPromptOff,
+                                  context.l10n.restDlgPromptOffDetail),
+                              (WaiterPrompt.newOrder, context.l10n.restDlgPromptNewOrder,
+                                  context.l10n.restDlgPromptNewOrderDetail),
+                              (WaiterPrompt.everyTable, context.l10n.restDlgPromptEveryTable,
+                                  context.l10n.restDlgPromptEveryTableDetail),
                             ])
                               RadioListTile<WaiterPrompt>(
                                 contentPadding: EdgeInsets.zero,
@@ -1289,10 +1307,8 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
                       ),
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Team service — any waiter can serve any table'),
-                        subtitle: const Text(
-                            'Off: a table belongs to the waiter serving it; other waiters can see '
-                            'it but not change it, and a manager moves it to another waiter.'),
+                        title: Text(context.l10n.restDlgTeamService),
+                        subtitle: Text(context.l10n.restDlgTeamServiceDetail),
                         value: cfg.teamService,
                         onChanged: (v) => _change((c) => c.teamService = v),
                       ),
@@ -1301,21 +1317,17 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
                     if (widget.allowRestaurantOnly) ...[
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
-                        title: const Text('Restaurant only — this till'),
-                        subtitle: const Text(
-                            'This till shows only the Restaurant register: Supermarket and '
-                            'Pharmacy are hidden for everyone who signs in here.'),
+                        title: Text(context.l10n.restDlgRestaurantOnly),
+                        subtitle: Text(context.l10n.restDlgRestaurantOnlyDetail),
                         value: cfg.restaurantOnly,
                         onChanged: (v) => _change((c) => c.restaurantOnly = v),
                       ),
                       const Divider(),
                     ],
-                    const SectionLabel('Kitchen & bar printers'),
+                    SectionLabel(context.l10n.restDlgPrintersSection),
                     const SizedBox(height: 6),
                     if (stations.isEmpty)
-                      const Text(
-                          'No stations are set up for this branch. A manager adds them in the ERP '
-                          '(Point of Sale → Restaurant Setup).')
+                      Text(context.l10n.restDlgNoStations)
                     else
                       for (final s in stations) _stationCard(cfg, s),
                   ],
@@ -1323,7 +1335,7 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
               ),
       ),
       actions: [
-        OrbixButton(label: 'Done', onPressed: () => Navigator.pop(context)),
+        OrbixButton(label: context.l10n.commonDone, onPressed: () => Navigator.pop(context)),
       ],
     );
   }
@@ -1344,7 +1356,7 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
                 child: Text(s.name, style: const TextStyle(fontWeight: FontWeight.w700)),
               ),
               OrbixButton(
-                label: 'Test',
+                label: context.l10n.restDlgTest,
                 kind: BtnKind.ghost,
                 busy: _testing == s.uid,
                 onPressed: _testing == null ? () => _test(s) : null,
@@ -1359,16 +1371,17 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
                 child: DropdownButtonFormField<String?>(
                   initialValue: local,
                   isExpanded: true,
-                  decoration: const InputDecoration(isDense: true, labelText: 'Printer'),
+                  decoration: InputDecoration(isDense: true, labelText: context.l10n.restDlgPrinter),
                   items: [
                     DropdownMenuItem<String?>(
                       value: null,
                       child: Text(s.address.isEmpty
-                          ? 'None on this device'
-                          : 'Network — ${s.address}'),
+                          ? context.l10n.restDlgNoneOnDevice
+                          : context.l10n.restDlgNetworkPrinter(s.address)),
                     ),
                     for (final p in {..._local, ?local})
-                      DropdownMenuItem<String?>(value: p, child: Text('This device — $p')),
+                      DropdownMenuItem<String?>(
+                          value: p, child: Text(context.l10n.restDlgThisDevicePrinter(p))),
                   ],
                   onChanged: (v) => _setPrinter(s.uid, v),
                 ),
@@ -1379,7 +1392,7 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
                 child: DropdownButtonFormField<int>(
                   initialValue: cfg.widthFor(s.uid),
                   isExpanded: true,
-                  decoration: const InputDecoration(isDense: true, labelText: 'Paper'),
+                  decoration: InputDecoration(isDense: true, labelText: context.l10n.restDlgPaper),
                   items: const [
                     DropdownMenuItem(value: 32, child: Text('58 mm')),
                     DropdownMenuItem(value: 48, child: Text('80 mm')),
@@ -1394,9 +1407,8 @@ class _StationPrintersDialogState extends State<_StationPrintersDialog> {
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: Text('Print ALL ${s.name} slips here, from every till'),
-            subtitle: const Text(
-                'For the PC the station printer is plugged into. Keep OrbixPOS open on it.'),
+            title: Text(context.l10n.restDlgPrintAllHere(s.name)),
+            subtitle: Text(context.l10n.restDlgPrintAllHereDetail),
             value: cfg.agentStations.contains(s.uid),
             onChanged: local == null
                 ? null

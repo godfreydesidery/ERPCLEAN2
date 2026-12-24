@@ -33,4 +33,13 @@ public interface FixedAssetService {
 
     /** Transfer (no GL) — update branch/location/costCentre. */
     FixedAssetDto transfer(String uid, TransferAssetRequest req);
+
+    /**
+     * G-52 / F-26 go-live take-on: an asset already owned and partly depreciated. It goes straight
+     * IN_SERVICE with its accumulated depreciation, and its schedule spreads the remaining
+     * depreciable amount (cost − salvage − accumulated) over the remaining life from
+     * {@code depreciationStartDate}. NO journal is posted: the cost and accumulated depreciation
+     * reach the GL through the opening trial balance, never a second capitalisation.
+     */
+    FixedAssetDto takeOn(com.erp.modules.fixedassets.domain.dto.TakeOnAssetRequest req);
 }

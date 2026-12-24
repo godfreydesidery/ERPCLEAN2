@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../app/theme.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
@@ -40,10 +41,10 @@ Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: const Row(children: [
-          Icon(Icons.cloud_off, color: AppColors.danger),
-          SizedBox(width: 10),
-          Text('Cannot sell this offline'),
+        title: Row(children: [
+          const Icon(Icons.cloud_off, color: AppColors.danger),
+          const SizedBox(width: 10),
+          Text(dialogContext.l10n.offPayCannotSell),
         ]),
         content: Text(problem),
         actions: [
@@ -54,9 +55,11 @@ Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
                 ref.read(basketPricerProvider).price();
                 Navigator.pop(dialogContext);
               },
-              child: const Text('Switch to walk-in'),
+              child: Text(dialogContext.l10n.offPaySwitchWalkIn),
             ),
-          OrbixButton(label: 'OK', onPressed: () => Navigator.pop(dialogContext)),
+          OrbixButton(
+              label: dialogContext.l10n.commonOk,
+              onPressed: () => Navigator.pop(dialogContext)),
         ],
       ),
     );
@@ -73,18 +76,16 @@ Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: const Text('An earlier sale is still unconfirmed'),
-        content: Text(
-            'A sale of ${formatMoneyParts(pending.amount, pending.currency)} at '
-            '${DateFormat('HH:mm').format(pending.startedAt.toLocal())} got no answer from the '
-            'server before the connection dropped. It is checked when the server is back.\n\n'
-            'If the customer already paid for it, do not ring it again.'),
+        title: Text(dialogContext.l10n.offPayEarlierUnconfirmed),
+        content: Text(dialogContext.l10n.offPayEarlierBody(
+            formatMoneyParts(pending.amount, pending.currency),
+            DateFormat('HH:mm').format(pending.startedAt.toLocal()))),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Back')),
+              child: Text(dialogContext.l10n.commonBack)),
           OrbixButton(
-              label: 'This is a new sale',
+              label: dialogContext.l10n.offPayNewSale,
               onPressed: () => Navigator.pop(dialogContext, true)),
         ],
       ),
@@ -161,7 +162,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
     final t = _boxTender(fillRemaining: true);
     if (t == null) return;
     if (offlineTenderNeedsReference(t.type) && t.reference == null) {
-      setState(() => _problem = 'Enter the ${offlineReferenceLabel(t.type)}.');
+      setState(() => _problem = offlineReferencePrompt(t.type));
       return;
     }
     setState(() {
@@ -178,18 +179,19 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: const Row(children: [
-          Icon(Icons.shield_outlined, color: AppColors.warn),
-          SizedBox(width: 10),
-          Text('Age-restricted items'),
+        title: Row(children: [
+          const Icon(Icons.shield_outlined, color: AppColors.warn),
+          const SizedBox(width: 10),
+          Text(dialogContext.l10n.payAgeTitle),
         ]),
-        content: const Text('Confirm you have checked the customer meets the minimum age. '
-            'Offline, the age check cannot be overridden.'),
+        content: Text(dialogContext.l10n.offPayAgeBody),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('Cancel')),
-          OrbixButton(label: 'Age verified', onPressed: () => Navigator.pop(dialogContext, true)),
+              child: Text(dialogContext.l10n.commonCancel)),
+          OrbixButton(
+              label: dialogContext.l10n.payAgeVerified,
+              onPressed: () => Navigator.pop(dialogContext, true)),
         ],
       ),
     );
@@ -214,7 +216,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
       ageVerified = await _confirmAge();
       if (!mounted) return;
       if (!ageVerified) {
-        showToast(context, 'Sale stopped: age not verified.');
+        showToast(context, context.l10n.payAgeStopped);
         return;
       }
     }
@@ -239,8 +241,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
       if (mounted) setState(() => _problem = e.message);
     } catch (_) {
       if (mounted) {
-        setState(() => _problem =
-            'The sale could not be stored on this till, so it was not recorded. Try again.');
+        setState(() => _problem = context.l10n.offPayStoreFailed);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -270,9 +271,9 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                   children: [
                     const Icon(Icons.cloud_off, color: AppColors.danger),
                     const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text('Payment — OFFLINE',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                    Expanded(
+                      child: Text(context.l10n.offPayTitle,
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                     ),
                     IconButton(
                       onPressed: _busy ? null : () => Navigator.pop(context),
@@ -280,17 +281,15 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                     ),
                   ],
                 ),
-                const Text(
-                    'Kept on this till and sent to the ERP when the server is back. '
-                    'The receipt is marked OFFLINE.',
-                    style: TextStyle(color: AppColors.ink2, fontSize: 12.5)),
+                Text(context.l10n.offPaySubtitle,
+                    style: const TextStyle(color: AppColors.ink2, fontSize: 12.5)),
                 const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration:
                       BoxDecoration(color: AppColors.brandSoft, borderRadius: AppRadii.brLg),
                   child: Column(children: [
-                    Text('AMOUNT DUE (${cart.currency})',
+                    Text(context.l10n.payAmountDue(cart.currency),
                         style: const TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.brandD)),
                     NumText(formatAmount(due),
@@ -312,7 +311,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                           child: ChoiceChip(
                             key: ValueKey('offline-tender-${t.wire}'),
                             avatar: Icon(tenderIcon(t), size: 16),
-                            label: Text(t.label),
+                            label: Text(t.labelIn(context.l10n)),
                             selected: _type == t,
                             onSelected: _busy ? null : (_) => setState(() => _type = t),
                           ),
@@ -322,7 +321,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                 ),
                 const SizedBox(height: 10),
                 OrbixField(
-                  label: 'Amount',
+                  label: context.l10n.offPayAmount,
                   controller: _amount,
                   autofocus: true,
                   big: true,
@@ -336,8 +335,8 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                   OrbixField(
                     key: const ValueKey('offline-reference'),
                     label: _type == TenderType.card
-                        ? 'Card approval number (required)'
-                        : 'Mobile money reference (required)',
+                        ? context.l10n.payCardApprovalRequired
+                        : context.l10n.offPayMobileRefRequired,
                     controller: _reference,
                     enabled: !_busy,
                     onChanged: (_) => setState(() {}),
@@ -352,7 +351,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                       OutlinedButton(
                         onPressed: _busy ? null : () => _set(p.toStringAsFixed(_minor)),
                         child: Text(p == (_left > 0 ? _left : due)
-                            ? 'Exact'
+                            ? context.l10n.payExact
                             : formatAmount(p, decimals: 0)),
                       ),
                   ],
@@ -367,7 +366,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                       title: Text('${_tenders[i].type.label} ${formatAmount(_tenders[i].amount)}'),
                       subtitle: _tenders[i].reference == null
                           ? null
-                          : Text('Ref ${_tenders[i].reference}'),
+                          : Text(context.l10n.offPayRef(_tenders[i].reference!)),
                       trailing: IconButton(
                         icon: const Icon(Icons.close, size: 16),
                         onPressed: _busy ? null : () => setState(() => _tenders.removeAt(i)),
@@ -375,9 +374,9 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                     ),
                 ],
                 const Divider(),
-                _sum('Total', due, bold: true),
-                _sum('Paid', _paid + (_boxTender()?.amount ?? 0)),
-                if (change > 0) _sum('Change (cash)', change, color: AppColors.payD),
+                _sum(context.l10n.payTotal, due, bold: true),
+                _sum(context.l10n.payPaid, _paid + (_boxTender()?.amount ?? 0)),
+                if (change > 0) _sum(context.l10n.payChangeCash, change, color: AppColors.payD),
                 if (_problem != null) ...[
                   const SizedBox(height: 8),
                   Container(
@@ -394,7 +393,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                 ],
                 const SizedBox(height: 12),
                 OrbixButton(
-                  label: 'Add payment (split)',
+                  label: context.l10n.offPayAddSplit,
                   icon: Icons.add,
                   kind: BtnKind.ghost,
                   block: true,
@@ -402,7 +401,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                 ),
                 const SizedBox(height: 8),
                 PayButton(
-                  label: _busy ? 'Saving the sale…' : 'Complete offline sale',
+                  label: _busy ? context.l10n.offPaySaving : context.l10n.offPayComplete,
                   amount: formatAmount(due),
                   busy: _busy,
                   onPressed: _busy ? null : _complete,

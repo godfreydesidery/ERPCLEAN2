@@ -384,6 +384,8 @@
                         <span class="small text-muted">{{ selectedProduct()!.label }}</span>
                       </div>
                     }
+                    <!-- G-51 / PSL-03: can another branch fill it? (STOCK.VIEW; own branches only when branch-limited) -->
+                    <app-branch-stock [productUid]="selectedProduct()?.uid" />
                     @if (productResults().length > 0) {
                       <ul class="list-group position-absolute shadow-sm mt-1 w-100" role="listbox"
                           aria-label="Product suggestions" style="z-index:1050;max-height:200px;overflow-y:auto;">

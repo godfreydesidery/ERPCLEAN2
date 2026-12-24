@@ -81,10 +81,29 @@ public class ArOpeningBalanceServiceImpl implements ArOpeningBalanceService {
 
         Customer customer = customers.findByCompanyIdAndUid(companyId, req.customerUid())
                 .orElseThrow(() -> new NotFoundException("Customer not found."));
-        Long customerId = customer.getId();
 
         String baseCurrency = companies.findById(companyId).map(c -> c.getBaseCurrency())
                 .orElseThrow(() -> new NotFoundException("Company not found."));
+        return book(req, companyId, customer, baseCurrency, true);
+    }
+
+    @Override
+    public ArInvoiceDto importOpeningItem(SetOpeningBalanceRequest req, boolean postToGl) {
+        Long companyId = companies.findByUid(req.companyUid())
+                .map(c -> c.getId())
+                .orElseThrow(() -> new NotFoundException("Company not found."));
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        Customer customer = customers.findByCompanyIdAndUid(companyId, req.customerUid())
+                .orElseThrow(() -> new NotFoundException("Customer not found."));
+        String baseCurrency = companies.findScopedById(companyId).map(c -> c.getBaseCurrency())
+                .orElseThrow(() -> new NotFoundException("Company not found."));
+        return book(req, companyId, customer, baseCurrency, postToGl);
+    }
+
+    /** The open item, and (when {@code postToGl}) its DR AR / CR Opening Balance Equity journal. */
+    private ArInvoiceDto book(SetOpeningBalanceRequest req, Long companyId, Customer customer,
+                              String baseCurrency, boolean postToGl) {
+        Long customerId = customer.getId();
         String currency = req.currency() != null && !req.currency().isBlank()
                 ? req.currency() : baseCurrency;
 
@@ -138,7 +157,8 @@ public class ArOpeningBalanceServiceImpl implements ArOpeningBalanceService {
                                 "Opening balance equity contra" + lineMemoSuffix)
                 ));
 
-        JournalEntryDto posted = glPosting.post(draft);
+        // G-52: once an opening trial balance holds the AR control, the item is sub-ledger only.
+        JournalEntryDto posted = postToGl ? glPosting.post(draft) : null;
 
         // Create the open item (no GL post from AR — the post above IS the GL entry)
         ArInvoice inv = new ArInvoice(
@@ -158,7 +178,8 @@ public class ArOpeningBalanceServiceImpl implements ArOpeningBalanceService {
                 .detail(Map.of(
                         "amount", req.amount().toPlainString(),
                         "customerId", String.valueOf(customerId),
-                        "glEntryUid", posted.uid())));
+                        "glEntryUid", posted != null ? posted.uid()
+                                : "none — the opening trial balance holds the AR control")));
 
         return ArInvoiceServiceImpl.toDto(inv);
     }

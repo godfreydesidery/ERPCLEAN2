@@ -55,4 +55,7 @@ public interface ChartOfAccountRepository extends JpaRepository<ChartOfAccount, 
      */
     @Query("SELECT a FROM ChartOfAccount a WHERE a.id = :id")
     Optional<ChartOfAccount> findScopedById(@Param("id") Long id);
+
+    /** G-52: a company's accounts by id, for naming accounts in opening-balance messages. */
+    List<ChartOfAccount> findByCompanyIdAndIdIn(Long companyId, Collection<Long> ids);
 }

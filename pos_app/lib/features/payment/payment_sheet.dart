@@ -7,9 +7,13 @@ import '../../app/theme.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/step_up_policy.dart';
+import '../../core/config/till_language.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
+import '../../models/customer_account.dart';
 import '../../models/enums.dart';
+import '../../models/parties.dart';
 import '../../models/restaurant.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
@@ -21,6 +25,7 @@ import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
+import '../customer_account/customer_account.dart';
 import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
 import '../receipt/receipt_view.dart';
@@ -50,7 +55,7 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
   // with a raw "customerId: must not be null". Prompt for one here with a
   // friendly, actionable message instead.
   if (ref.read(cartProvider).customer == null) {
-    showToast(context, 'Select a customer before completing the sale.');
+    showToast(context, context.l10n.payPickCustomerFirst);
     await showCustomerPicker(context, ref);
     if (!context.mounted || ref.read(cartProvider).customer == null) return;
   }
@@ -109,15 +114,14 @@ Future<Receipt?> openRestaurantPaymentSheet(
     BuildContext context, WidgetRef ref, RestaurantCheckout checkout) async {
   // Restaurant orders live on the server (offline phase 2 is not built).
   if (ref.read(offlineControllerProvider).offline) {
-    showToast(context, 'Restaurant orders need the server. The order is safe and can be '
-        'paid when the till is back online.');
+    showToast(context, context.l10n.payRestaurantNeedsServer);
     return null;
   }
   // An unresolved supermarket sale from earlier still blocks the drawer.
   if (!await resolvePendingSale(context, ref)) return null;
   if (!context.mounted) return null;
   if (ref.read(cartProvider).customer == null) {
-    showToast(context, 'Select a customer before completing the sale.');
+    showToast(context, context.l10n.payPickCustomerFirst);
     await showCustomerPicker(context, ref);
     if (!context.mounted || ref.read(cartProvider).customer == null) return null;
   }
@@ -133,7 +137,9 @@ Future<Receipt?> openRestaurantPaymentSheet(
       await showReceiptSheet(context, ref, receipt,
           served: (
             waiter: checkout.order.waiterName,
-            where: checkout.order.where,
+            // G-64: printed on the receipt, so in the receipt language.
+            where: checkout.order
+                .whereIn(ref.read(tillLanguageProvider).receiptStrings),
             order: checkout.order.orderNumber,
           ));
     }
@@ -223,6 +229,23 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// receipt; travels as the tender's reference.
   String? _compGivenTo;
 
+  /// G-44: the cashier chose to put what is not paid now on the customer's
+  /// account. Online only, named credit-account customers only — the server
+  /// re-checks both, and the credit limit and hold.
+  bool _onAccount = false;
+
+  /// The manager who approved going over the customer's credit limit, once
+  /// asked (`SALES.CREDIT.OVERRIDE`).
+  String? _creditAuthoriserUid;
+
+  /// The server refused the sale as over the credit limit, so the manager
+  /// approval path is worth offering.
+  bool _offerCreditApproval = false;
+
+  /// The on-account amount the cashier last confirmed, so a retry after a
+  /// manager's approval does not ask again for the same figure.
+  double? _onAccountConfirmed;
+
   /// Mobile-money / card references already given, by tender slot, so a Retry
   /// of this sale does not ask again and sends the same body ('' = the card
   /// reference was skipped).
@@ -247,6 +270,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   double get _remaining => (_gross - _paid).clamp(0, double.infinity);
 
   double get _typed => double.tryParse(_amountCtrl.text) ?? 0;
+
+  /// What goes on the customer's account if the sale completes now: the total
+  /// less the tenders (and the amount still in the box). 0 when not on account
+  /// or the total is not known yet.
+  double get _onAccountPreview {
+    if (!_onAccount || _hasUnpriced) return 0;
+    final paid = _paid + _typed;
+    return (_gross - paid).clamp(0, double.infinity);
+  }
 
   /// Sets the amount box (quick-cash presets) and keeps focus so the hardware
   /// keyboard can keep editing.
@@ -318,24 +350,24 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: Row(children: const [
-          Icon(Icons.shield_outlined, color: AppColors.warn),
-          SizedBox(width: 10),
-          Text('Age-restricted items'),
+        title: Row(children: [
+          const Icon(Icons.shield_outlined, color: AppColors.warn),
+          const SizedBox(width: 10),
+          Text(context.l10n.payAgeTitle),
         ]),
-        content: Text(
-            'This ${_resto != null ? 'order' : 'basket'} contains $kinds items. Confirm you have verified the '
-            'customer meets the minimum age.'),
+        content: Text(_resto != null
+            ? context.l10n.payAgeConfirmOrder
+            : context.l10n.payAgeConfirmBasket(kinds)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, _AgeDecision.cancelled),
-              child: const Text('Cancel')),
+              child: Text(context.l10n.commonCancel)),
           if (canOverride)
             TextButton(
                 onPressed: () => Navigator.pop(context, _AgeDecision.overridden),
-                child: const Text('Override without check')),
+                child: Text(context.l10n.payAgeOverride)),
           OrbixButton(
-              label: 'Age verified',
+              label: context.l10n.payAgeVerified,
               onPressed: () => Navigator.pop(context, _AgeDecision.verified)),
         ],
       ),
@@ -369,14 +401,19 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // Tender-coverage guard — only when the total is KNOWN (a fully-priced
     // basket). When a line has no preview price the total is indeterminate, so
     // we let the server price it rather than gate on a 0/partial preview.
-    if (knownGross && _tenders.isNotEmpty && _paid + 0.0001 < _gross) {
-      showToast(context, 'Tendered ${formatAmount(_paid)} is less than the '
-          'total ${formatAmount(_gross)}.');
+    // G-44: on account the tenders may fall short — the rest is the credit.
+    if (_onAccount && ref.read(offlineControllerProvider).offline) {
+      showToast(context, creditNeedsOnlineMessage);
       return;
     }
-    if (knownGross && _tenders.isEmpty && _typed > 0 && _typed + 0.0001 < _gross) {
-      showToast(context, 'Tendered ${formatAmount(_typed)} is less than the '
-          'total ${formatAmount(_gross)}. Use Add tender to split, or key the full amount.');
+    if (!_onAccount && knownGross && _tenders.isNotEmpty && _paid + 0.0001 < _gross) {
+      showToast(context,
+          context.l10n.payTenderedShort(formatAmount(_paid), formatAmount(_gross)));
+      return;
+    }
+    if (!_onAccount && knownGross && _tenders.isEmpty && _typed > 0 && _typed + 0.0001 < _gross) {
+      showToast(context,
+          context.l10n.payTenderedShortSplit(formatAmount(_typed), formatAmount(_gross)));
       return;
     }
 
@@ -388,7 +425,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           await _confirmAge(canOverride: app.can(Perms.saleAgeOverride));
       if (!mounted) return;
       if (decision == _AgeDecision.cancelled) {
-        showToast(context, 'Sale stopped: age not verified.');
+        showToast(context, context.l10n.payAgeStopped);
         return;
       }
       ageVerified = decision == _AgeDecision.verified;
@@ -400,7 +437,33 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // recorded as cash.
     List<PosTender>? tenders;
     double? tendered;
-    if (_tenders.isNotEmpty) {
+    var onAccount = false;
+    if (_onAccount) {
+      // On account: whatever is tendered now (possibly nothing), the rest on
+      // the customer's account. Never the single-exact-cash fast path.
+      if (_tenders.isNotEmpty) {
+        tenders = List.of(_tenders);
+      } else if (_typed > 0) {
+        tenders = [PosTender(tenderType: _type, amount: _typed)];
+      } else {
+        tenders = <PosTender>[];
+      }
+      final cash = tenders
+          .where((t) => t.tenderType == TenderType.cash)
+          .fold(0.0, (s, t) => s + t.amount);
+      tendered = cash > 0 ? cash : null;
+      final paidNow = tenders.fold(0.0, (s, t) => s + t.amount);
+      // Paid in full after all: an ordinary sale, nothing goes on account.
+      onAccount = !knownGross || paidNow + 0.0001 < _gross;
+      if (onAccount) {
+        final credit = knownGross ? _gross - paidNow : null;
+        if (credit == null || _onAccountConfirmed != credit) {
+          final ok = await _confirmOnAccount(credit, cart.customer?.displayName ?? '');
+          if (!ok || !mounted) return;
+          _onAccountConfirmed = credit;
+        }
+      }
+    } else if (_tenders.isNotEmpty) {
       tenders = _tenders;
       tendered = _cashPortion();
     } else if (_type == TenderType.cash) {
@@ -409,7 +472,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     } else {
       final amt = _typed > 0 ? _typed : (knownGross ? _gross : 0.0);
       if (amt <= 0) {
-        showToast(context, 'Enter the ${_type.label} amount, then Complete sale.');
+        showToast(context, context.l10n.payEnterTypeAmount(_type.label));
         return;
       }
       tenders = [PosTender(tenderType: _type, amount: amt)];
@@ -424,8 +487,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       final withRefs = await _withReferences(tenders);
       if (!mounted) return;
       if (withRefs == null) {
-        showToast(context,
-            'Sale not completed — no payment reference. Press Complete sale when you have it.');
+        showToast(context, context.l10n.payNoReference);
         return;
       }
       tenders = withRefs;
@@ -445,12 +507,12 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       if (!app.can(Perms.discountOverride) && _compAuthoriserUid == null) {
         final approval = await showManagerApproval(context, ref,
             action: GatedAction.complimentary,
-            detail: 'Complimentary ${formatAmount(comp)} for $_compGivenTo',
+            detail: context.l10n.payCompApprovalDetail(formatAmount(comp), _compGivenTo!),
             correlationId: _txnId);
         if (approval == null || !mounted) return;
         final uid = approval.authoriserUid?.trim() ?? '';
         if (uid.isEmpty) {
-          showToast(context, 'That approval could not be applied. Try again.');
+          showToast(context, context.l10n.payApprovalNotApplied);
           return;
         }
         _compAuthoriserUid = uid;
@@ -470,7 +532,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     final resto = _resto;
     if (resto != null) {
       await _payRestaurantOrder(resto, session.uid,
-          tenders: tenders, tendered: tendered, ageVerified: ageVerified);
+          tenders: tenders,
+          tendered: tendered,
+          ageVerified: ageVerified,
+          onAccount: onAccount);
       return;
     }
 
@@ -480,6 +545,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       tenderedAmount: tendered,
       ageVerified: ageVerified,
       capturedAt: _capturedAt,
+      onAccount: onAccount,
+      creditAuthorisedByUid: onAccount ? _creditAuthoriserUid : null,
     );
 
     setState(() {
@@ -488,6 +555,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _rejection = null;
       _serverDetail = null;
       _offerDiscountApproval = false;
+      _offerCreditApproval = false;
     });
     final pendingStore = ref.read(pendingSaleStoreProvider);
     try {
@@ -550,14 +618,20 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     required List<PosTender>? tenders,
     required double? tendered,
     required bool ageVerified,
+    bool onAccount = false,
   }) async {
     final cart = ref.read(cartProvider);
     final body = <String, dynamic>{
       'sessionUid': sessionUid,
       'customerId': cart.customer?.id,
       'currency': cart.currency,
-      if (tenders != null && tenders.isNotEmpty)
+      if (onAccount)
+        'tenders': (tenders ?? const <PosTender>[]).map((t) => t.toJson()).toList()
+      else if (tenders != null && tenders.isNotEmpty)
         'tenders': tenders.map((t) => t.toJson()).toList(),
+      // G-44: charge to the customer's account at bill payment.
+      if (onAccount) 'onAccount': true,
+      if (onAccount) 'creditAuthorisedByUid': ?_creditAuthoriserUid,
       'tenderedAmount': ?tendered,
       'expectedTotal': _quote?.grossTotal ?? resto.total,
       'ageVerified': ageVerified,
@@ -571,6 +645,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _rejection = null;
       _serverDetail = null;
       _offerDiscountApproval = false;
+      _offerCreditApproval = false;
     });
     try {
       final paid = await ref
@@ -650,6 +725,21 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // A refused complimentary approval is asked for again on the next attempt.
     if (!undecided) _compAuthoriserUid = null;
 
+    // G-44: credit refusals. Over the limit → a manager may approve it; an
+    // approval that did not check out is dropped so another can be asked for;
+    // a walk-in or an account on hold has no remedy at the till, so "On
+    // account" is switched off and the balance re-read.
+    final code = e.errorCode;
+    final canApproveCredit =
+        !undecided && refusalOffersCreditApproval(status: status, errorCode: code);
+    if (!undecided && code == kCreditApprovalRefused) _creditAuthoriserUid = null;
+    if (!undecided && (code == kCreditOnHold || code == kCreditWalkIn)) {
+      _onAccount = false;
+      _onAccountConfirmed = null;
+      final uid = ref.read(cartProvider).customer?.uid;
+      if (uid != null) ref.invalidate(customerAccountProvider(uid));
+    }
+
     setState(() {
       _busy = false;
       _ambiguous = undecided;
@@ -659,11 +749,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       // explanation that used to be dropped on the floor.
       _serverDetail = undecided ? e.message : null;
       _offerDiscountApproval = canApprove;
+      _offerCreditApproval = canApproveCredit;
     });
     if (status == PosSaleFlowStatus.staleReplay) {
-      showToast(context,
-          'This basket is too old to complete. Nothing was charged — ring it '
-          'again.');
+      showToast(context, context.l10n.payBasketTooOld);
       return;
     }
     if (!e.isAmbiguousWrite) showToast(context, e.message);
@@ -687,12 +776,12 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     if (_resto != null) {
       final approval = await showManagerApproval(context, ref,
           action: GatedAction.discountOverride,
-          detail: 'Discount ${formatAmount(_quote?.discountTotal ?? 0)}',
+          detail: context.l10n.payDiscountApprovalDetail(formatAmount(_quote?.discountTotal ?? 0)),
           correlationId: _txnId);
       if (approval == null || !mounted) return;
       final uid = approval.authoriserUid?.trim() ?? '';
       if (uid.isEmpty) {
-        showToast(context, 'That approval could not be applied. Try again.');
+        showToast(context, context.l10n.payApprovalNotApplied);
         return;
       }
       setState(() {
@@ -700,7 +789,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         _rejection = null;
         _serverDetail = null;
       });
-      showToast(context, 'Approved by ${approval.approverLabel}.', ok: true);
+      showToast(context, context.l10n.payApprovedBy(approval.approverLabel), ok: true);
       await _complete();
       return;
     }
@@ -708,7 +797,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     if (lines.isEmpty) return;
     final detail = lines
         .map((l) =>
-            '${l.product.name}: less ${formatAmount(l.lineDiscountAmount)}')
+            context.l10n.payDiscountLineDetail(l.product.name, formatAmount(l.lineDiscountAmount)))
         .join('\n');
     final approval = await showManagerApproval(
       context,
@@ -723,7 +812,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       // Cannot happen against a correct server (an approval always names its
       // approver) — but stamping a blank uid would read to the server as "no
       // approval supplied", i.e. the same refusal with an extra round trip.
-      showToast(context, 'That approval could not be applied. Try again.');
+      showToast(context, context.l10n.payApprovalNotApplied);
       return;
     }
     final ctrl = ref.read(cartProvider.notifier);
@@ -735,7 +824,67 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _serverDetail = null;
       _offerDiscountApproval = false;
     });
-    showToast(context, 'Approved by ${approval.approverLabel}.', ok: true);
+    showToast(context, context.l10n.payApprovedBy(approval.approverLabel), ok: true);
+    await _complete();
+  }
+
+  /// Confirms the amount going on the customer's account. [credit] is null
+  /// when the total is not known yet (an item has no preview price).
+  Future<bool> _confirmOnAccount(double? credit, String customer) async {
+    final cur = ref.read(cartProvider).currency;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
+        title: Text(context.l10n.payOnAccountTitle),
+        content: Text(credit == null
+            ? context.l10n.payOnAccountBodyUnknown(
+                customer.isEmpty ? context.l10n.payTheCustomer : customer)
+            : context.l10n.payOnAccountBody(formatMoneyParts(credit, cur),
+                customer.isEmpty ? context.l10n.payTheCustomer : customer)),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(context.l10n.commonCancel)),
+          OrbixButton(
+              label: context.l10n.payPutOnAccount,
+              onPressed: () => Navigator.pop(context, true)),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
+  /// Asks a manager to approve putting this sale on account although it takes
+  /// the customer over their credit limit (G-44), then retries under the SAME
+  /// key. The server re-checks the named manager against
+  /// `SALES.CREDIT.OVERRIDE` in this company; an account on hold has no
+  /// approval path at all.
+  Future<void> _approveCreditAndRetry() async {
+    if (_busy || !_offerCreditApproval) return;
+    setState(() => _offerCreditApproval = false);
+    final cart = ref.read(cartProvider);
+    final credit = _onAccountConfirmed;
+    final approval = await showManagerApproval(context, ref,
+        action: GatedAction.creditOverride,
+        detail: context.l10n.payCreditApprovalDetail(
+            cart.customer?.displayName ?? context.l10n.payCustomerFallback,
+            credit == null
+                ? context.l10n.payTheUnpaidRest
+                : formatMoneyParts(credit, cart.currency)),
+        correlationId: _txnId);
+    if (approval == null || !mounted) return;
+    final uid = approval.authoriserUid?.trim() ?? '';
+    if (uid.isEmpty) {
+      showToast(context, context.l10n.payApprovalNotApplied);
+      return;
+    }
+    setState(() {
+      _creditAuthoriserUid = uid;
+      _rejection = null;
+      _serverDetail = null;
+    });
+    showToast(context, context.l10n.payApprovedBy(approval.approverLabel), ok: true);
     await _complete();
   }
 
@@ -889,9 +1038,11 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           Expanded(
             child: Text(
               _resto == null
-                  ? 'Payment'
-                  : 'Payment · ${_resto!.order.where} · ${_resto!.order.orderNumber}'
-                      '${_resto!.order.waiterName.isEmpty ? '' : ' · Waiter: ${_resto!.order.waiterName}'}',
+                  ? context.l10n.payTitle
+                  : _resto!.order.waiterName.isEmpty
+                      ? context.l10n.payTitleOrder(_resto!.order.whereIn(context.l10n), _resto!.order.orderNumber)
+                      : context.l10n.payTitleOrderWaiter(_resto!.order.whereIn(context.l10n),
+                          _resto!.order.orderNumber, _resto!.order.waiterName),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
@@ -919,7 +1070,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                 color: AppColors.brandSoft, borderRadius: AppRadii.brLg),
             child: Column(
               children: [
-                Text('AMOUNT DUE (${cart.currency})',
+                Text(context.l10n.payAmountDue(cart.currency),
                     style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -941,12 +1092,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             _tenderList(shrink: true)
           else
             Expanded(child: _tenderList()),
+          _accountSection(cart.customer),
           const Divider(),
-          _summaryRow('Total', _gross, bold: true),
-          _summaryRow('Paid', _paid),
-          if (_tenders.isNotEmpty && !_hasUnpriced && _remaining > 0)
-            _summaryRow('Remaining', _remaining, bold: true),
-          if (change > 0) _summaryRow('Change', change, accent: true),
+          _summaryRow(context.l10n.payTotal, _gross, bold: true),
+          _summaryRow(context.l10n.payPaid, _paid),
+          if (_onAccount && _onAccountPreview > 0)
+            _summaryRow(context.l10n.payOnAccount, _onAccountPreview, bold: true)
+          else if (_tenders.isNotEmpty && !_hasUnpriced && _remaining > 0)
+            _summaryRow(context.l10n.payRemaining, _remaining, bold: true),
+          if (change > 0) _summaryRow(context.l10n.payChange, change, accent: true),
           if (_ambiguous) ...[
             const SizedBox(height: 10),
             _ambiguousBanner(),
@@ -960,6 +1114,58 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             const SizedBox(height: 10),
             _rejectedBanner(_rejection!),
           ],
+        ],
+      ),
+    );
+  }
+
+  /// G-44: the named customer's balance and the "On account" switch. Nothing
+  /// for the walk-in; a plain note when credit is not possible.
+  Widget _accountSection(Customer? customer) {
+    if (customer == null || customer.isWalkIn) return const SizedBox.shrink();
+    final offline = ref.watch(offlineControllerProvider).offline;
+    final account = (offline || customer.uid.isEmpty)
+        ? null
+        : ref.watch(customerAccountProvider(customer.uid)).value;
+    final verdict = onAccountAvailability(
+        offline: offline, customerKind: customer.customerKind, account: account);
+    // An option that disappeared (went offline, account put on hold) is off.
+    if (!verdict.available && _onAccount) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _onAccount = false);
+      });
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CustomerAccountStrip(customer: customer, allowPayment: false),
+          if (verdict.available)
+            SwitchListTile(
+              key: const Key('pay-on-account'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              value: _onAccount,
+              onChanged: _busy
+                  ? null
+                  : (v) => setState(() {
+                        _onAccount = v;
+                        _onAccountConfirmed = null;
+                        _offerCreditApproval = false;
+                      }),
+              title: Text(context.l10n.payOnAccountSwitch,
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+              subtitle: Text(context.l10n.payOnAccountSwitchHint,
+                  style: const TextStyle(fontSize: 11.5)),
+            )
+          else if (verdict.note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(verdict.note!,
+                  key: const Key('pay-on-account-note'),
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+            ),
         ],
       ),
     );
@@ -993,7 +1199,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                     const SizedBox(height: 4),
                     FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(t.label,
+                      child: Text(t.labelIn(context.l10n),
                           style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
@@ -1014,7 +1220,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       return Center(
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: shrink ? 6 : 0),
-          child: Text(shrink ? 'Quick-cash or add a tender' : 'Quick-cash or add a tender →',
+          child: Text(shrink ? context.l10n.payNoTenders : context.l10n.payNoTendersArrow,
               style: const TextStyle(color: AppColors.ink3)),
         ),
       );
@@ -1091,11 +1297,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       // Read by a cashier mid-sale, with a customer waiting: say what to do, not what
       // went wrong internally. The reassurance is the important part — retrying looks
       // like the risky choice and is in fact the safe one.
-      child: const Text(
-        'No answer from the ERP, so we cannot tell whether this sale went through. '
-        'Press Retry — it is safe. If the sale was already recorded you will get that '
-        'same receipt back, never a second charge.',
-        style: TextStyle(
+      child: Text(
+        context.l10n.payAmbiguous,
+        style: const TextStyle(
             color: AppColors.warn, fontSize: 12.5, fontWeight: FontWeight.w600),
       ),
     );
@@ -1113,7 +1317,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: OrbixButton(
-        label: 'No connection — finish this sale offline',
+        label: context.l10n.payFinishOffline,
         icon: Icons.cloud_off,
         kind: BtnKind.ghost,
         block: true,
@@ -1144,7 +1348,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ),
         Expanded(
           child: Text(
-            'The ERP said: $message',
+            context.l10n.payServerSaid(message),
             style: const TextStyle(
                 color: AppColors.ink2, fontSize: 11.5, height: 1.35),
           ),
@@ -1177,12 +1381,22 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           // Only promise "nothing was charged" for a refusal the server declared.
           // This banner is now reached only on REJECTED/STALE_REPLAY; every other
           // failure routes to the ambiguous banner, which says to press Retry.
-          const Text('Nothing was charged. Fix it and try again.',
-              style: TextStyle(color: AppColors.ink2, fontSize: 11.5)),
+          Text(context.l10n.payNothingCharged,
+              style: const TextStyle(color: AppColors.ink2, fontSize: 11.5)),
+          if (_offerCreditApproval) ...[
+            const SizedBox(height: 10),
+            OrbixButton(
+              label: context.l10n.payApproveCreditLimit,
+              icon: Icons.verified_user_outlined,
+              kind: BtnKind.ghost,
+              block: true,
+              onPressed: _busy ? null : _approveCreditAndRetry,
+            ),
+          ],
           if (_offerDiscountApproval) ...[
             const SizedBox(height: 10),
             OrbixButton(
-              label: 'Get manager approval for the discount',
+              label: context.l10n.payApproveDiscount,
               icon: Icons.verified_user_outlined,
               kind: BtnKind.ghost,
               block: true,
@@ -1274,7 +1488,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       children: [
         SlowWaitHint(active: _busy),
         OrbixButton(
-            label: 'Add tender',
+            label: context.l10n.payAddTender,
             icon: Icons.add,
             kind: BtnKind.ghost,
             block: true,
@@ -1284,10 +1498,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           width: double.infinity,
           child: PayButton(
             label: _busy
-                ? 'Recording the sale…'
+                ? context.l10n.payRecording
                 : _ambiguous
-                    ? 'Retry this sale'
-                    : 'Complete sale',
+                    ? context.l10n.payRetrySale
+                    : context.l10n.payCompleteSale,
             amount: formatAmount(_gross),
             busy: _busy,
             onPressed: _busy ? null : _complete,
@@ -1303,7 +1517,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     final off = _quote?.discountTotal ?? 0;
     return Row(
       children: [
-        const Text('Discount', style: TextStyle(color: AppColors.ink2, fontSize: 12.5)),
+        Text(context.l10n.payDiscount,
+            style: const TextStyle(color: AppColors.ink2, fontSize: 12.5)),
         const SizedBox(width: 8),
         Expanded(
           child: off > 0
@@ -1315,7 +1530,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ),
         if (off > 0)
           IconButton(
-            tooltip: 'Remove discount',
+            tooltip: context.l10n.payRemoveDiscount,
             visualDensity: VisualDensity.compact,
             onPressed: _busy ? null : _clearDiscount,
             icon: const Icon(Icons.close, size: 18),
@@ -1323,7 +1538,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         TextButton.icon(
           onPressed: _busy ? null : _askDiscount,
           icon: const Icon(Icons.percent, size: 16),
-          label: Text(off > 0 ? 'Change' : 'Add'),
+          label: Text(off > 0 ? context.l10n.payDiscountChange : context.l10n.commonAdd),
         ),
       ],
     );
@@ -1360,7 +1575,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         _tenders.clear();
         _amountCtrl.clear();
       });
-      showToast(context, 'Discount applied. Amount due ${formatAmount(q.grossTotal)}.', ok: true);
+      showToast(context, context.l10n.payDiscountApplied(formatAmount(q.grossTotal)), ok: true);
     } on ApiException catch (e) {
       if (mounted) showToast(context, e.message);
     } finally {
@@ -1409,15 +1624,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             borderRadius: AppRadii.brSm,
             border: Border.all(color: AppColors.brand),
           ),
-          child: const FittedBox(
+          child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.call_split, size: 16, color: AppColors.brandD),
-                SizedBox(width: 6),
-                Text('Split bill',
-                    style: TextStyle(
+                const Icon(Icons.call_split, size: 16, color: AppColors.brandD),
+                const SizedBox(width: 6),
+                Text(context.l10n.paySplitBill,
+                    style: const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.brandD)),
               ],
             ),
@@ -1432,7 +1647,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// is covered, so the receipt comes straight up for printing.
   Future<void> _splitBill() async {
     if (_hasUnpriced) {
-      showToast(context, 'An item has no price yet, so the total is not known. Fix the price first.');
+      showToast(context, context.l10n.payUnpricedNoSplit);
       return;
     }
     final parts = await showSplitBill(context,
@@ -1469,7 +1684,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       childAspectRatio: 2,
       children: [
         for (final p in presets)
-          _quickBtn(p == _gross ? 'Exact' : formatAmount(p, decimals: 0),
+          _quickBtn(p == _gross ? context.l10n.payExact : formatAmount(p, decimals: 0),
               () => _setAmount(p.toStringAsFixed(2))),
       ],
     );
@@ -1575,7 +1790,7 @@ Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext conte
         final valid = value > 0 && (!byPercent || value <= 100);
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: const Text('Discount'),
+          title: Text(context.l10n.payDiscount),
           content: SizedBox(
             width: 360,
             child: Column(
@@ -1585,8 +1800,9 @@ Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext conte
                 SegmentedButton<bool>(
                   showSelectedIcon: false,
                   segments: [
-                    const ButtonSegment(value: true, label: Text('Percent (%)')),
-                    ButtonSegment(value: false, label: Text('Amount ($currency)')),
+                    ButtonSegment(value: true, label: Text(context.l10n.payPercentOption)),
+                    ButtonSegment(
+                        value: false, label: Text(context.l10n.payAmountOption(currency))),
                   ],
                   selected: {byPercent},
                   onSelectionChanged: (v) => setState(() => byPercent = v.first),
@@ -1598,24 +1814,27 @@ Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext conte
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [decimalInputFormatter],
                   decoration: InputDecoration(
-                    labelText: byPercent ? 'Percent off' : 'Amount off',
+                    labelText:
+                        byPercent ? context.l10n.payPercentOff : context.l10n.payAmountOff,
                     suffixText: byPercent ? '%' : currency,
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
                 if (byPercent && value > 100)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text('Not more than 100%.',
-                        style: TextStyle(color: AppColors.danger, fontSize: 12)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(context.l10n.payMax100,
+                        style: const TextStyle(color: AppColors.danger, fontSize: 12)),
                   ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.l10n.commonCancel)),
             OrbixButton(
-              label: 'Apply',
+              label: context.l10n.commonApply,
               onPressed: valid
                   ? () => Navigator.pop(
                       context, (percent: byPercent ? value : null, amount: byPercent ? null : value))
@@ -1640,7 +1859,7 @@ Future<String?> askComplimentaryGivenTo(BuildContext context) {
         void done() => Navigator.pop(context, value);
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: const Text('Complimentary — given to'),
+          title: Text(context.l10n.payCompGivenToTitle),
           content: SizedBox(
             width: 340,
             child: TextField(
@@ -1648,17 +1867,20 @@ Future<String?> askComplimentaryGivenTo(BuildContext context) {
               autofocus: true,
               maxLength: 60,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                labelText: 'Name',
-                hintText: 'Who is this for?',
+              decoration: InputDecoration(
+                labelText: context.l10n.payCompName,
+                hintText: context.l10n.payCompHint,
               ),
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => value.isEmpty ? null : done(),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-            OrbixButton(label: 'Continue', onPressed: value.isEmpty ? null : done),
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.l10n.commonCancel)),
+            OrbixButton(
+                label: context.l10n.commonContinue, onPressed: value.isEmpty ? null : done),
           ],
         );
       },
@@ -1730,7 +1952,8 @@ Future<String?> askTenderReference(
         }
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: Text(mobile ? 'Mobile money reference' : 'Card approval number'),
+          title: Text(
+              mobile ? context.l10n.payMobileRefTitle : context.l10n.payCardApprovalTitle),
           content: SizedBox(
             width: 360,
             child: Column(
@@ -1738,8 +1961,11 @@ Future<String?> askTenderReference(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                    '${type.label} ${formatMoneyParts(amount, currency)}. '
-                    '${mobile ? 'Key the transaction ID from the payment message.' : 'Key the approval number from the card slip, or skip.'}',
+                    mobile
+                        ? context.l10n
+                            .payMobileRefBody(type.label, formatMoneyParts(amount, currency))
+                        : context.l10n
+                            .payCardRefBody(type.label, formatMoneyParts(amount, currency)),
                     style: const TextStyle(color: AppColors.ink2, fontSize: 13)),
                 const SizedBox(height: 10),
                 TextField(
@@ -1752,8 +1978,8 @@ Future<String?> askTenderReference(
                   ],
                   decoration: InputDecoration(
                     labelText: mobile
-                        ? 'Transaction reference (required)'
-                        : 'Approval number (optional)',
+                        ? context.l10n.payTxnRefRequired
+                        : context.l10n.payApprovalOptional,
                   ),
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => done(),
@@ -1762,12 +1988,15 @@ Future<String?> askTenderReference(
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.l10n.commonCancel)),
             if (!required)
               TextButton(
-                  onPressed: () => Navigator.pop(context, ''), child: const Text('Skip')),
+                  onPressed: () => Navigator.pop(context, ''),
+                  child: Text(context.l10n.paySkip)),
             OrbixButton(
-                label: 'Continue',
+                label: context.l10n.commonContinue,
                 onPressed: (required && blank()) ? null : done),
           ],
         );
@@ -1791,12 +2020,11 @@ String? splitBillProblem(double due, Map<TenderType, double> parts) {
   final nonCash = parts.entries
       .where((e) => e.key != TenderType.cash)
       .fold(0.0, (s, e) => s + e.value);
-  if (total <= 0) return 'Enter the amount for each payment type.';
+  if (total <= 0) return L10n.ui.paySplitEnterAmounts;
   if (nonCash > due + 0.0001) {
-    return 'Only cash gives change. Card, mobile, cheque and complimentary '
-        'together cannot be more than ${formatAmount(due)}.';
+    return L10n.ui.paySplitOnlyCashChange(formatAmount(due));
   }
-  if (total + 0.0001 < due) return 'Still to pay: ${formatAmount(due - total)}.';
+  if (total + 0.0001 < due) return L10n.ui.paySplitStillToPay(formatAmount(due - total));
   return null;
 }
 
@@ -1848,7 +2076,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
                   const SizedBox(width: 10),
                   SizedBox(
                       width: 110,
-                      child: Text(t.label, style: const TextStyle(fontWeight: FontWeight.w600))),
+                      child: Text(t.labelIn(context.l10n), style: const TextStyle(fontWeight: FontWeight.w600))),
                   Expanded(
                     child: TextField(
                       key: ValueKey('split-${t.wire}'),
@@ -1864,7 +2092,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
                   TextButton(
                     key: ValueKey('split-rest-${t.wire}'),
                     onPressed: total + 0.0001 < due ? () => fillRest(t) : null,
-                    child: const Text('Rest'),
+                    child: Text(context.l10n.paySplitRest),
                   ),
                 ],
               ),
@@ -1887,7 +2115,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
 
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: const Text('Split the bill'),
+          title: Text(context.l10n.paySplitTitle),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -1895,15 +2123,15 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  sum('Amount due ($currency)', due),
+                  sum(context.l10n.paySplitAmountDue(currency), due),
                   const SizedBox(height: 12),
                   for (final t in TenderType.values) row(t),
                   const Divider(),
-                  sum('Entered', total),
+                  sum(context.l10n.paySplitEntered, total),
                   if (total + 0.0001 < due)
-                    sum('Remaining', due - total, color: AppColors.danger)
+                    sum(context.l10n.payRemaining, due - total, color: AppColors.danger)
                   else if (change > 0.0001)
-                    sum('Change (cash)', change, color: AppColors.payD),
+                    sum(context.l10n.payChangeCash, change, color: AppColors.payD),
                   if (problem != null && total > 0 && total + 0.0001 >= due) ...[
                     const SizedBox(height: 6),
                     Text(problem, style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
@@ -1913,9 +2141,11 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(context.l10n.commonCancel)),
             OrbixButton(
-                label: 'Complete sale',
+                label: context.l10n.payCompleteSale,
                 icon: Icons.check,
                 onPressed: problem == null ? done : null),
           ],

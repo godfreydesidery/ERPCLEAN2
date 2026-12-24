@@ -1,7 +1,13 @@
 <section class="admin-page">
   <div class="erp-page-head">
     <div class="erp-page-head__titles">
-      <h1>New Stock Transfer</h1>
+      <h1>{{ requestMode() ? 'Request Stock From Another Branch' : 'New Stock Transfer' }}</h1>
+      @if (requestMode()) {
+        <p class="subtitle">
+          Choose the branch to ask and what you need. The request is saved as a draft transfer to your
+          branch; the other branch reviews it and dispatches it, and you receive it when it arrives.
+        </p>
+      }
     </div>
     <div class="erp-page-head__actions">
       <a routerLink="/admin/stock-transfers" class="btn btn-outline-secondary btn-sm">

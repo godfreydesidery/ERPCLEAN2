@@ -10,8 +10,10 @@ import '../../core/config/app_config.dart';
 import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
 import '../../core/version.dart';
+import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/context.dart';
+import '../../models/customer_account.dart';
 import '../../models/enums.dart';
 import '../../models/pos.dart';
 import '../../models/restaurant.dart';
@@ -25,9 +27,11 @@ import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../offline/sync_sheet.dart';
 import '../catalog/add_product_dialog.dart';
+import '../customer_account/customer_account.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../receipt/receipt_view.dart';
 import '../receipt/report_text.dart';
+import '../settings/language_dialog.dart';
 import '../../models/session_report.dart';
 
 part 'session_reports.dart';
@@ -51,7 +55,7 @@ Future<void> openSessionMenu(BuildContext context, WidgetRef ref) {
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Session',
+    barrierLabel: context.l10n.sessionTitle,
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 160),
     pageBuilder: (_, _, _) => const SizedBox.shrink(),
@@ -88,12 +92,12 @@ class _SessionDrawer extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(18, 14, 8, 6),
                 child: Row(
                   children: [
-                    const Text('Session',
-                        style: TextStyle(
+                    Text(context.l10n.sessionTitle,
+                        style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w700)),
                     const Spacer(),
                     IconButton(
-                        tooltip: 'Close the session menu',
+                        tooltip: context.l10n.sessionCloseMenuTooltip,
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.close)),
                   ],
@@ -113,27 +117,28 @@ class _SessionDrawer extends ConsumerWidget {
                       // we cannot vouch for exactly as it does to actions the
                       // operator cannot have: a zero float printed here is a
                       // drawer figure, and it would be read as one.
-                      if (s.figuresKnown) _info('Session', s.sessionNumber),
-                      _info('Status', s.status.wire),
+                      if (s.figuresKnown)
+                        _info(context.l10n.sessionTitle, s.sessionNumber),
+                      _info(context.l10n.sessionInfoStatus, s.status.wire),
                       _info(
-                          'Opened',
+                          context.l10n.sessionInfoOpened,
                           s.openedAt == null
                               ? '—'
                               : df.format(s.openedAt!.toLocal())),
                       if (s.figuresKnown)
                         _info(
-                            'Float',
+                            context.l10n.sessionInfoFloat,
                             formatMoneyParts(
                                 s.openingFloatAmount, app.currency)),
                     ],
                   ),
                 ),
               if (s != null && !s.figuresKnown)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(18, 2, 18, 4),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 2, 18, 4),
                   child: Text(
-                      'Shift figures unavailable — reconnect to refresh.',
-                      style: TextStyle(fontSize: 12, color: AppColors.warn)),
+                      context.l10n.sessionFiguresUnavailable,
+                      style: const TextStyle(fontSize: 12, color: AppColors.warn)),
                 ),
               const Divider(),
               Expanded(
@@ -145,7 +150,7 @@ class _SessionDrawer extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.all(12),
                 child: OrbixButton(
-                    label: 'Sign out',
+                    label: context.l10n.sessionSignOut,
                     icon: Icons.logout,
                     kind: BtnKind.ghost,
                     block: true,
@@ -191,18 +196,19 @@ class _SessionDrawer extends ConsumerWidget {
     // stays in the menu (a workflow state, not a permission) but is disabled.
     final off = ref.watch(offlineControllerProvider);
     final offline = off.offline;
-    const needsServer = 'Needs the server — the till is offline';
+    final t = context.l10n;
+    final needsServer = t.sessionNeedsServer;
     if (!app.isWaiter &&
         (off.tillAllowed || off.offline || off.waiting > 0 || off.held.isNotEmpty ||
             !off.queueReadable)) {
       out.add(_action(
           off.offline ? Icons.cloud_off : Icons.cloud_upload_outlined,
-          'Offline sales',
+          t.sessionOfflineSalesTitle,
           off.offline
-              ? 'OFFLINE · ${off.waiting} waiting to sync'
+              ? t.sessionOfflineWaiting(off.waiting)
               : off.waiting > 0
-                  ? '${off.waiting} waiting to sync'
-                  : 'Sync, held sales, go offline',
+                  ? t.sessionWaitingToSync(off.waiting)
+                  : t.sessionOfflineSalesSubtitle,
           enabled: true, onTap: () {
         Navigator.pop(context);
         showOfflineSyncSheet(context);
@@ -211,8 +217,8 @@ class _SessionDrawer extends ConsumerWidget {
 
     // A waiter sets or changes their own 4-digit sign-in PIN (V111).
     if (app.isWaiter) {
-      out.add(_action(Icons.pin_outlined, 'Change my PIN',
-          'A 4-digit PIN to sign in with instead of your password',
+      out.add(_action(Icons.pin_outlined, t.sessionChangePinTitle,
+          t.sessionChangePinSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => _changeMyPin(context, ref)));
@@ -220,62 +226,79 @@ class _SessionDrawer extends ConsumerWidget {
 
     if (reportsVisible) {
       out.add(_action(Icons.summarize_outlined, 'X-read',
-          'Mid-shift drawer report — resets nothing',
+          t.sessionXReadSubtitle,
           enabled: s != null && !offline,
           disabledNote: offline ? needsServer : null,
           onTap: () => _xRead(context, ref)));
     }
     if (app.can(Perms.sessionOpen)) {
-      out.add(_action(Icons.payments_outlined, 'Cash payout',
-          'Cash paid out of the drawer — manager approves',
+      out.add(_action(Icons.payments_outlined, t.sessionPayoutTitle,
+          t.sessionPayoutSubtitle,
           enabled: s != null && s.status.isOpen && !offline,
-          disabledNote: offline ? needsServer : 'Only while the session is open',
+          disabledNote: offline ? needsServer : t.sessionOnlyWhileOpen,
           onTap: () => _payout(context, ref)));
     }
     if (app.can(Perms.expenseRecord)) {
-      out.add(_action(Icons.receipt_outlined, 'Till expense',
-          'Cash paid out for the business — by category',
+      out.add(_action(Icons.receipt_outlined, t.sessionExpenseTitle,
+          t.sessionExpenseSubtitle,
           enabled: s != null && s.status.isOpen && !offline,
-          disabledNote: offline ? needsServer : 'Only while the session is open',
+          disabledNote: offline ? needsServer : t.sessionOnlyWhileOpen,
           onTap: () => _expense(context, ref)));
     }
+    // G-44: a named customer's balance, and taking a payment against what they
+    // owe. Needs the server: credit and debt payments are never taken offline.
+    if (!app.isWaiter && (app.can(Perms.arView) || app.can(Perms.arReceiptRecord))) {
+      out.add(_action(Icons.account_balance_wallet_outlined, t.sessionCustomerAccountTitle,
+          t.sessionCustomerAccountSubtitle,
+          enabled: !offline,
+          disabledNote: creditNeedsOnlineMessage,
+          onTap: () {
+        Navigator.pop(context);
+        openCustomerAccount(context, ref);
+      }));
+    }
     if (app.can(Perms.salesInvoiceView)) {
-      out.add(_action(Icons.receipt_long_outlined, "Today's sales",
-          'Look up & reprint a receipt',
+      out.add(_action(Icons.receipt_long_outlined, t.sessionTodaysSalesTitle,
+          t.sessionTodaysSalesSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => _todaysSales(context, ref)));
-      out.add(_action(Icons.insights_outlined, 'Sales dashboard',
-          'Sales by day, payment type and department',
+      out.add(_action(Icons.insights_outlined, t.sessionDashboardTitle,
+          t.sessionDashboardSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => showDashboard(context)));
     }
     if (app.can(Perms.productManage)) {
-      out.add(_action(Icons.add_box_outlined, 'Add a product',
-          'Name, price, department — sellable straight away',
+      out.add(_action(Icons.add_box_outlined, t.sessionAddProductTitle,
+          t.sessionAddProductSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => _addProduct(context)));
     }
-    out.add(_action(Icons.history, 'Recent receipts',
-        'Reprint from this device (offline)',
+    out.add(_action(Icons.history, t.sessionRecentReceiptsTitle,
+        t.sessionRecentReceiptsSubtitle,
         enabled: true, onTap: () => _recent(context, ref)));
+    // G-64: this till's screen and receipt language. A local setting, so it is
+    // there for everyone and works offline.
+    out.add(_action(Icons.translate, t.languageSectionTitle,
+        t.sessionLanguageSubtitle,
+        enabled: true, onTap: () => showLanguageDialog(context)));
 
     out.add(const Divider());
 
     if (app.can(Perms.sessionClose)) {
-      out.add(_action(Icons.lock_outline, 'Close session',
-          'Count the drawer → variance',
+      out.add(_action(Icons.lock_outline, t.sessionCloseTitle,
+          t.sessionCloseSubtitle,
           enabled: s != null && s.status.isOpen && !offline,
-          disabledNote: offline ? needsServer : 'The session is already closed',
+          disabledNote: offline ? needsServer : t.sessionAlreadyClosed,
           onTap: () => _close(context, ref)));
     }
     if (app.can(Perms.sessionReconcile)) {
-      out.add(_action(Icons.fact_check_outlined, 'Reconcile (Z-read)',
-          'Post the variance — this is final',
+      out.add(_action(Icons.fact_check_outlined, t.sessionReconcileTitle,
+          t.sessionReconcileSubtitle,
           enabled: s != null && s.status.isClosed && !offline,
-          disabledNote: offline ? needsServer : 'Close the session first',
+          disabledNote: offline ? needsServer : t.sessionCloseFirst,
           onTap: () => _reconcile(context, ref)));
     }
     // Reprinting the Z-read is a READ (P3 made it repeatable), so a holder of
@@ -285,18 +308,18 @@ class _SessionDrawer extends ConsumerWidget {
     // manager step-up on the PRINT itself is separate and unchanged: it is what
     // keeps the closing statement a supervised document.
     if (reportsVisible) {
-      out.add(_action(Icons.print_outlined, 'Z-read (reprint)',
-          'The final figures for a reconciled session',
+      out.add(_action(Icons.print_outlined, t.sessionZReadReprintTitle,
+          t.sessionZReadReprintSubtitle,
           enabled: s != null && s.status.isReconciled && !offline,
-          disabledNote: offline ? needsServer : 'Available once the session is reconciled',
+          disabledNote: offline ? needsServer : t.sessionAvailableOnceReconciled,
           onTap: () => _zReadReprint(context, ref)));
     }
     // Session reports (2026-12-02): past shifts at this till (or the branch) -
     // the full report, a Z-read copy marked REPRINT, and the items sold as their
     // own print. A read on POS.SESSION.VIEW, the endpoints' own gate.
     if (app.can(Perms.sessionView)) {
-      out.add(_action(Icons.history_edu_outlined, 'Session reports',
-          'Past shifts: report, Z-read copy, items sold',
+      out.add(_action(Icons.history_edu_outlined, t.sessionReportsTitle,
+          t.sessionReportsSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => showSessionReports(context)));
@@ -347,7 +370,7 @@ class _SessionDrawer extends ConsumerWidget {
         builder: (dialogContext, setState) {
           Future<void> save() async {
             if (pin.text != again.text) {
-              setState(() => error = 'The two new PINs do not match.');
+              setState(() => error = context.l10n.sessionPinMismatch);
               return;
             }
             setState(() {
@@ -357,7 +380,7 @@ class _SessionDrawer extends ConsumerWidget {
             try {
               await ref.read(authServiceProvider).changeMyPin(current.text, pin.text);
               if (dialogContext.mounted) Navigator.pop(dialogContext);
-              if (context.mounted) showToast(context, 'Your PIN is set.', ok: true);
+              if (context.mounted) showToast(context, context.l10n.sessionPinSet, ok: true);
             } on ApiException catch (e) {
               setState(() {
                 busy = false;
@@ -369,7 +392,7 @@ class _SessionDrawer extends ConsumerWidget {
           final digits = [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)];
           return AlertDialog(
             shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-            title: const Text('Change my PIN'),
+            title: Text(dialogContext.l10n.sessionChangePinTitle),
             content: SizedBox(
               width: 340,
               child: Column(
@@ -377,17 +400,17 @@ class _SessionDrawer extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   OrbixField(
-                      label: 'Current PIN or password', controller: current, obscure: true),
+                      label: dialogContext.l10n.sessionPinCurrent, controller: current, obscure: true),
                   const SizedBox(height: 12),
                   OrbixField(
-                      label: 'New PIN (4 digits)',
+                      label: dialogContext.l10n.sessionPinNew,
                       controller: pin,
                       obscure: true,
                       keyboardType: TextInputType.number,
                       inputFormatters: digits),
                   const SizedBox(height: 12),
                   OrbixField(
-                      label: 'New PIN again',
+                      label: dialogContext.l10n.sessionPinAgain,
                       controller: again,
                       obscure: true,
                       keyboardType: TextInputType.number,
@@ -402,8 +425,11 @@ class _SessionDrawer extends ConsumerWidget {
             actions: [
               TextButton(
                   onPressed: busy ? null : () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel')),
-              OrbixButton(label: 'Save PIN', busy: busy, onPressed: busy ? null : save),
+                  child: Text(dialogContext.l10n.commonCancel)),
+              OrbixButton(
+                  label: dialogContext.l10n.sessionSavePin,
+                  busy: busy,
+                  onPressed: busy ? null : save),
             ],
           );
         },
@@ -489,7 +515,7 @@ class _SessionDrawer extends ConsumerWidget {
       // Approved, but the server named nobody — there is nothing to send, and
       // guessing would be worse than stopping.
       if (context.mounted) {
-        showToast(context, 'Could not confirm that approval. Please try again.');
+        showToast(context, context.l10n.sessionApprovalNotConfirmed);
       }
       return null;
     }
@@ -509,10 +535,7 @@ class _SessionDrawer extends ConsumerWidget {
         .map((x) => x.message.trim())
         .where((m) => m.isNotEmpty)
         .join('; ');
-    return server.isEmpty
-        ? 'That approval was not accepted. Ask a supervisor who can '
-            'reconcile the till.'
-        : server;
+    return server.isEmpty ? L10n.ui.sessionApprovalNotAccepted : server;
   }
 
   /// The mid-shift X-read. Two doors into the same report:
@@ -583,7 +606,8 @@ class _SessionDrawer extends ConsumerWidget {
         builder: (_) => _ZReadSheet(
           zRead: z,
           reprint: true,
-          approvedBy: approver?.label ?? (approver != null ? 'a manager' : null),
+          approvedBy: approver?.label ??
+              (approver != null ? context.l10n.sessionApprovedByFallback : null),
         ),
       );
     } on ApiException catch (e) {
@@ -599,7 +623,7 @@ class _SessionDrawer extends ConsumerWidget {
   String? _sessionDetail(AppData app) {
     final s = app.shift;
     if (s == null || !s.figuresKnown || s.sessionNumber.isEmpty) return null;
-    return 'Session ${s.sessionNumber}';
+    return L10n.ui.sessionNumber(s.sessionNumber);
   }
 
   Future<void> _payout(BuildContext context, WidgetRef ref) async {
@@ -627,7 +651,7 @@ class _SessionDrawer extends ConsumerWidget {
   Future<void> _addProduct(BuildContext context) async {
     final name = await showAddProductDialog(context);
     if (name != null && context.mounted) {
-      showToast(context, '$name added. Search for it to sell it.', ok: true);
+      showToast(context, context.l10n.sessionProductAdded(name), ok: true);
     }
   }
 
@@ -673,20 +697,20 @@ class _SessionDrawer extends ConsumerWidget {
       return true;
     }
     if (open.isEmpty || !context.mounted) return true;
-    final where = open.map((o) => o.where).toSet().join(', ');
+    final where = open.map((o) => o.whereIn(L10n.ui)).toSet().join(', ');
     final go = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: Text('${open.length} restaurant order${open.length == 1 ? ' is' : 's are'} still open'),
-        content: Text('$where.\n\nThey stay open for the next shift and are paid from any '
-            'till. Close this session anyway?'),
+        title: Text(context.l10n.sessionOpenOrdersTitle(open.length)),
+        content: Text(context.l10n.sessionOpenOrdersBody(where)),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Back')),
+              child: Text(context.l10n.commonBack)),
           OrbixButton(
-              label: 'Close session', onPressed: () => Navigator.pop(context, true)),
+              label: context.l10n.sessionCloseTitle,
+              onPressed: () => Navigator.pop(context, true)),
         ],
       ),
     );
@@ -732,19 +756,19 @@ Future<bool> _printReport(BuildContext context, String text) async {
   final printer = cfg.receiptPrinterName;
   if (printer == null || printer.isEmpty) {
     if (context.mounted) {
-      showToast(context, 'No receipt printer set — configure one in Setup.');
+      showToast(context, context.l10n.sessionNoPrinter);
     }
     return false;
   }
   try {
     await const ReceiptPrinter()
         .printRaw(printer, encodeReportBytes(text, mode: cfg.printMode));
-    if (context.mounted) showToast(context, 'Printed.', ok: true);
+    if (context.mounted) showToast(context, context.l10n.sessionPrinted, ok: true);
     return true;
   } on ReceiptPrinterException catch (e) {
     if (context.mounted) showToast(context, e.message);
   } catch (_) {
-    if (context.mounted) showToast(context, 'Could not print the report.');
+    if (context.mounted) showToast(context, context.l10n.sessionPrintFailed);
   }
   return false;
 }
@@ -774,6 +798,7 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
       x: widget.xRead,
       ctx: _reportContext(app),
       width: cfg.receiptWidthCols,
+      strings: cfg.language.receiptStrings,
     );
     await _printReport(context, text);
     if (mounted) setState(() => _printing = false);
@@ -793,16 +818,16 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _ReportRow('Sales (all tenders)', x.totalSalesAmount,
+              _ReportRow(context.l10n.sessionSalesAllTenders, x.totalSalesAmount,
                   currency: app.currency),
               if (x.tenderSubtotals.isNotEmpty)
                 _TenderBreakdown(subtotals: x.tenderSubtotals),
               const Divider(),
-              _ReportRow('Opening float', x.openingFloatAmount,
+              _ReportRow(context.l10n.sessionOpeningFloat, x.openingFloatAmount,
                   currency: app.currency),
-              _ReportRow('Cash sales', x.cashTenderAmount,
+              _ReportRow(context.l10n.sessionCashSales, x.cashTenderAmount,
                   currency: app.currency),
-              _ReportRow('Payouts', -x.totalPayoutsNetAmount,
+              _ReportRow(context.l10n.sessionPayouts, -x.totalPayoutsNetAmount,
                   currency: app.currency),
               _PayoutBreakdown(subtotals: x.payoutSubtotals),
               const Divider(),
@@ -810,15 +835,15 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
               // (or a manager approving this read) sees what it should hold.
               if (x.expectedCashAmount != null &&
                   (widget.approved || app.can(Perms.sessionReconcile))) ...[
-                _ReportRow('Expected cash', x.expectedCashAmount!,
+                _ReportRow(context.l10n.sessionExpectedCash, x.expectedCashAmount!,
                     currency: app.currency, bold: true),
                 const Divider(),
               ],
-              Text('${x.invoiceCount} invoices',
+              Text(context.l10n.sessionInvoiceCount(x.invoiceCount),
                   style: const TextStyle(color: AppColors.ink3)),
               const SizedBox(height: 4),
-              const Text('An X-read does not close the shift and resets nothing.',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+              Text(context.l10n.sessionXReadNote,
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
             ],
           ),
         ),
@@ -828,12 +853,14 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
         // a control that can only ever fail is not worth the tap.
         if (const ReceiptPrinter().supported)
           OrbixButton(
-              label: 'Print',
+              label: context.l10n.commonPrint,
               icon: Icons.print_outlined,
               kind: BtnKind.ghost,
               busy: _printing,
               onPressed: _printing ? null : _print),
-        OrbixButton(label: 'Close', onPressed: () => Navigator.pop(context)),
+        OrbixButton(
+            label: context.l10n.commonClose,
+            onPressed: () => Navigator.pop(context)),
       ],
     );
   }
@@ -894,7 +921,7 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
         context,
         ref,
         action: GatedAction.zReadPrint,
-        detail: 'Session ${widget.reportContext?.sessionNumber ?? ref.read(appControllerProvider).shift?.sessionNumber ?? ''}',
+        detail: context.l10n.sessionNumber(widget.reportContext?.sessionNumber ?? ref.read(appControllerProvider).shift?.sessionNumber ?? ''),
         correlationId: widget.zRead.sessionUid,
       );
       if (!outcome.allowed || !mounted) return;
@@ -910,12 +937,13 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
       ctx: widget.reportContext ?? _reportContext(app),
       width: cfg.receiptWidthCols,
       reprint: widget.reprint,
+      strings: cfg.language.receiptStrings,
     );
     final ok = await _printReport(context, text);
     if (!mounted) return;
     setState(() => _printing = false);
     if (ok && approverLabel != null && context.mounted) {
-      showToast(context, 'Approved by $approverLabel.', ok: true);
+      showToast(context, context.l10n.sessionApprovedBy(approverLabel), ok: true);
     }
   }
 
@@ -925,7 +953,7 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
     final z = widget.zRead;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Text(widget.reprint ? 'Z-read (reprint)' : 'Z-read'),
+      title: Text(widget.reprint ? context.l10n.sessionZReadReprintTitle : 'Z-read'),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 440),
         child: SingleChildScrollView(
@@ -935,13 +963,15 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
       actions: [
         if (const ReceiptPrinter().supported)
           OrbixButton(
-              label: 'Print',
+              label: context.l10n.commonPrint,
               icon: Icons.print_outlined,
               kind: BtnKind.ghost,
               busy: _printing,
               onPressed: _printing ? null : _print),
         OrbixButton(
-            label: widget.onDone == null ? 'Close' : 'Finish shift',
+            label: widget.onDone == null
+                ? context.l10n.commonClose
+                : context.l10n.sessionFinishShift,
             onPressed: () {
               Navigator.pop(context);
               widget.onDone?.call();
@@ -954,29 +984,27 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _ReportRow('Sales (all tenders)', z.totalSalesAmount,
+          _ReportRow(context.l10n.sessionSalesAllTenders, z.totalSalesAmount,
               currency: currency),
           if (z.tenderSubtotals.isNotEmpty)
             _TenderBreakdown(subtotals: z.tenderSubtotals),
           const Divider(),
-          _ReportRow('Opening float', z.openingFloatAmount, currency: currency),
-          _ReportRow('Cash sales', z.cashTenderAmount, currency: currency),
-          _ReportRow('Payouts', -z.totalPayoutsNetAmount, currency: currency),
+          _ReportRow(context.l10n.sessionOpeningFloat, z.openingFloatAmount, currency: currency),
+          _ReportRow(context.l10n.sessionCashSales, z.cashTenderAmount, currency: currency),
+          _ReportRow(context.l10n.sessionPayouts, -z.totalPayoutsNetAmount, currency: currency),
           _PayoutBreakdown(subtotals: z.payoutSubtotals),
           const Divider(),
-          _ReportRow('Expected', z.expectedCashAmount, currency: currency),
-          _ReportRow('Counted', z.countedCashAmount, currency: currency),
-          _ReportRow('Variance', z.varianceAmount,
+          _ReportRow(context.l10n.sessionExpected, z.expectedCashAmount, currency: currency),
+          _ReportRow(context.l10n.sessionCounted, z.countedCashAmount, currency: currency),
+          _ReportRow(context.l10n.sessionVariance, z.varianceAmount,
               currency: currency, bold: true, danger: z.varianceAmount < 0),
           const SizedBox(height: 6),
-          Text('${z.invoiceCount} invoices',
+          Text(context.l10n.sessionInvoiceCount(z.invoiceCount),
               style: const TextStyle(color: AppColors.ink3)),
           if (widget.reprint) ...[
             const SizedBox(height: 6),
-            const Text(
-                'This is a reprint. The figures are identical to the original — '
-                'the Z-read is read-only and posts nothing.',
-                style: TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+            Text(context.l10n.sessionZReadReprintNote,
+                style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
           ],
         ],
       );
@@ -1032,8 +1060,8 @@ class _TenderBreakdown extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('By tender',
-              style: TextStyle(fontSize: 11, color: AppColors.ink3)),
+          Text(context.l10n.sessionByTender,
+              style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
           const SizedBox(height: 2),
           Text(text, style: numStyle(size: 12.5, weight: FontWeight.w600)),
         ],
@@ -1106,7 +1134,7 @@ Future<String?> _managerApproval(
   final uid = outcome.approval?.authoriserUid?.trim();
   if (uid == null || uid.isEmpty) {
     if (context.mounted) {
-      showToast(context, 'Could not confirm that approval. Please try again.');
+      showToast(context, context.l10n.sessionApprovalNotConfirmed);
     }
     return _declined;
   }
@@ -1152,19 +1180,20 @@ class _PayoutDialogState extends ConsumerState<_PayoutDialog> {
   Future<void> _submit() async {
     final amt = double.tryParse(_amount.text.trim()) ?? 0;
     if (amt <= 0) {
-      showToast(context, 'Enter an amount.');
+      showToast(context, context.l10n.sessionEnterAmount);
       return;
     }
     // Mirrors the server rule (K8: @NotBlank @Size(min=3)) so the cashier is
     // told what to fix here, rather than after a round trip.
     final reason = _reason.text.trim();
     if (reason.length < 3) {
-      showToast(context, 'Say what the cash is for (at least a few words).');
+      showToast(context, context.l10n.sessionReasonTooShort);
       return;
     }
     final approver = await _managerApproval(context, ref,
         action: GatedAction.payout,
-        detail: 'Pay out ${formatMoneyParts(amt, widget.currency)} — $reason');
+        detail: context.l10n.sessionPayoutDetail(
+            formatMoneyParts(amt, widget.currency), reason));
     if (approver == _declined || !mounted) return;
     setState(() => _busy = true);
     try {
@@ -1176,8 +1205,8 @@ class _PayoutDialogState extends ConsumerState<_PayoutDialog> {
         showToast(
             context,
             payout.journalEntryUid == null
-                ? 'Payout recorded.'
-                : 'Payout recorded and posted to the ledger.',
+                ? context.l10n.sessionPayoutRecorded
+                : context.l10n.sessionPayoutPosted,
             ok: true);
       }
     } on ApiException catch (e) {
@@ -1190,19 +1219,16 @@ class _PayoutDialogState extends ConsumerState<_PayoutDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Cash payout'),
+      title: Text(context.l10n.sessionPayoutTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-              'To give a customer their money back, reverse the sale from '
-              "Today's sales instead — that also returns the stock and "
-              'corrects the VAT.',
-              style: TextStyle(fontSize: 12, color: AppColors.ink2)),
+          Text(context.l10n.sessionPayoutRefundHint,
+              style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
           const SizedBox(height: 14),
           OrbixField(
-              label: 'Amount (${widget.currency})',
+              label: context.l10n.sessionAmountLabel(widget.currency),
               controller: _amount,
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
@@ -1211,19 +1237,17 @@ class _PayoutDialogState extends ConsumerState<_PayoutDialog> {
               ],
               big: true),
           const SizedBox(height: 12),
-          OrbixField(label: 'Reason (required)', controller: _reason),
+          OrbixField(label: context.l10n.sessionReasonRequired, controller: _reason),
           const SizedBox(height: 6),
-          const Text(
-              'A paid-out is booked to the ledger as an expense against the '
-              'drawer, so the reason is what the entry is filed under.',
-              style: TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+          Text(context.l10n.sessionPayoutLedgerNote,
+              style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
         ],
       ),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
-        OrbixButton(label: 'Record', busy: _busy, onPressed: _submit),
+            child: Text(context.l10n.commonCancel)),
+        OrbixButton(label: context.l10n.sessionRecord, busy: _busy, onPressed: _submit),
       ],
     );
   }
@@ -1275,18 +1299,18 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
   Future<void> _submit() async {
     final amt = double.tryParse(_amount.text.trim()) ?? 0;
     if (amt <= 0) {
-      showToast(context, 'Enter an amount.');
+      showToast(context, context.l10n.sessionEnterAmount);
       return;
     }
     // Mirror the server's rules so the cashier is told here, not after a trip.
     final category = _category.text.trim();
     if (category.length < 2 || category.length > 40) {
-      showToast(context, 'Choose or type a category (2 to 40 letters).');
+      showToast(context, context.l10n.sessionCategoryInvalid);
       return;
     }
     final reason = _reason.text.trim();
     if (reason.length < 3) {
-      showToast(context, 'Say what the cash is for (at least a few words).');
+      showToast(context, context.l10n.sessionReasonTooShort);
       return;
     }
     final approver = await _managerApproval(context, ref,
@@ -1303,7 +1327,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
           authorisedByUid: approver);
       if (mounted) {
         Navigator.pop(context);
-        showToast(context, 'Expense recorded and posted to the ledger.',
+        showToast(context, context.l10n.sessionExpensePosted,
             ok: true);
       }
     } on ApiException catch (e) {
@@ -1316,7 +1340,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Till expense'),
+      title: Text(context.l10n.sessionExpenseTitle),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(
@@ -1324,7 +1348,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             OrbixField(
-                label: 'Amount (${widget.currency})',
+                label: context.l10n.sessionAmountLabel(widget.currency),
                 controller: _amount,
                 autofocus: true,
                 keyboardType:
@@ -1334,7 +1358,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
                 ],
                 big: true),
             const SizedBox(height: 12),
-            OrbixField(label: 'Category (required)', controller: _category),
+            OrbixField(label: context.l10n.sessionCategoryRequired, controller: _category),
             const SizedBox(height: 8),
             Wrap(
               spacing: 6,
@@ -1348,21 +1372,18 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
               ],
             ),
             const SizedBox(height: 12),
-            OrbixField(label: 'What was it for? (required)', controller: _reason),
+            OrbixField(label: context.l10n.sessionExpenseWhatFor, controller: _reason),
             const SizedBox(height: 6),
-            const Text(
-                'The cash leaves the drawer and is booked to the ledger as an '
-                'expense under this category. It shows on the X-read and '
-                'Z-read.',
-                style: TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+            Text(context.l10n.sessionExpenseNote,
+                style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
           ],
         ),
       ),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
-        OrbixButton(label: 'Record', busy: _busy, onPressed: _submit),
+            child: Text(context.l10n.commonCancel)),
+        OrbixButton(label: context.l10n.sessionRecord, busy: _busy, onPressed: _submit),
       ],
     );
   }
@@ -1482,7 +1503,7 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
     if (hits.length == 1) {
       await _reprint(hits.single);
     } else if (hits.isEmpty && mounted && _error == null) {
-      showToast(context, 'No sale today matches "${_query.text.trim()}".');
+      showToast(context, context.l10n.sessionNoSaleMatches(_query.text.trim()));
     }
   }
 
@@ -1514,14 +1535,14 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
       body = Padding(
           padding: const EdgeInsets.all(40),
           child: Center(
-              child: Text(e is ApiException ? e.message : 'Could not load sales.')));
+              child: Text(e is ApiException ? e.message : context.l10n.sessionCouldNotLoadSales)));
     } else if (list.isEmpty && !_more) {
       body = Padding(
           padding: const EdgeInsets.all(40),
           child: Center(
               child: Text(_query.text.trim().isEmpty
-                  ? 'No sales at this branch today.'
-                  : 'No sale today matches "${_query.text.trim()}".')));
+                  ? context.l10n.sessionNoSalesToday
+                  : context.l10n.sessionNoSaleMatches(_query.text.trim()))));
     } else {
       body = ListView.separated(
         shrinkWrap: true,
@@ -1542,8 +1563,8 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
                         onPressed: _loadMore,
                         icon: const Icon(Icons.expand_more),
                         label: Text(_error == null
-                            ? 'Load earlier sales'
-                            : 'Could not load. Try again')),
+                            ? context.l10n.sessionLoadEarlierSales
+                            : context.l10n.sessionCouldNotLoadTryAgain)),
               ),
             );
           }
@@ -1554,9 +1575,9 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
           final who = inv.createdByName?.trim() ?? '';
           return ListTile(
             title: Text(inv.status.isVoid
-                ? '${inv.invoiceNumber}  ·  Reversed'
+                ? context.l10n.sessionInvoiceReversed(inv.invoiceNumber)
                 : inv.hasReturns
-                    ? '${inv.invoiceNumber}  ·  Items returned'
+                    ? context.l10n.sessionInvoiceItemsReturned(inv.invoiceNumber)
                     : inv.invoiceNumber),
             subtitle: Text(who.isEmpty ? when : '$when  ·  $who'),
             trailing: Text(formatMoneyParts(inv.grossTotalAmount, inv.currency),
@@ -1573,13 +1594,13 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 8),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text("Today's sales",
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                child: Text(context.l10n.sessionTodaysSalesTitle,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w700)),
               ),
             ),
             // POS-G20: find a receipt by number (typed, or scanned with a
@@ -1591,10 +1612,10 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
                 controller: _query,
                 focusNode: _queryFocus,
                 textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
-                  prefixIcon: Icon(Icons.search, size: 20),
-                  hintText: 'Receipt number or customer',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  hintText: context.l10n.sessionSalesSearchHint,
                 ),
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _search(),
@@ -1607,7 +1628,7 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: OrbixButton(
-                    label: 'Close',
+                    label: context.l10n.commonClose,
                     kind: BtnKind.ghost,
                     onPressed: () => Navigator.pop(context)),
               ),
@@ -1635,22 +1656,22 @@ class _RecentReceiptsDialog extends ConsumerWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 10),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Recent receipts (this device)',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                child: Text(context.l10n.sessionRecentReceiptsDialogTitle,
+                    style: const TextStyle(
+                        fontSize: 18, fontWeight: FontWeight.w700)),
               ),
             ),
             const Divider(height: 1),
             Flexible(
               child: receipts.isEmpty
-                  ? const Padding(
-                      padding: EdgeInsets.all(40),
-                      child:
-                          Center(child: Text('No receipts on this device yet.')))
+                  ? Padding(
+                      padding: const EdgeInsets.all(40),
+                      child: Center(
+                          child: Text(context.l10n.sessionNoReceiptsOnDevice)))
                   : ListView.separated(
                       shrinkWrap: true,
                       itemCount: receipts.length,
@@ -1681,7 +1702,7 @@ class _RecentReceiptsDialog extends ConsumerWidget {
               child: Align(
                 alignment: Alignment.centerRight,
                 child: OrbixButton(
-                    label: 'Close',
+                    label: context.l10n.commonClose,
                     kind: BtnKind.ghost,
                     onPressed: () => Navigator.pop(context)),
               ),
@@ -1717,7 +1738,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
   Future<void> _close() async {
     final counted = double.tryParse(_counted.text.trim());
     if (counted == null) {
-      showToast(context, 'Enter the counted cash.');
+      showToast(context, context.l10n.sessionEnterCounted);
       return;
     }
     setState(() => _busy = true);
@@ -1741,17 +1762,19 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
     final s = _closed;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Text(s == null ? 'Close session' : 'Session closed'),
+      title: Text(s == null
+          ? context.l10n.sessionCloseTitle
+          : context.l10n.sessionClosedTitle),
       content: s == null
           ? Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text('Count the drawer and enter the cash total.',
-                    style: TextStyle(color: AppColors.ink2)),
+                Text(context.l10n.sessionCountDrawerPrompt,
+                    style: const TextStyle(color: AppColors.ink2)),
                 const SizedBox(height: 14),
                 OrbixField(
-                    label: 'Counted cash (${widget.currency})',
+                    label: context.l10n.sessionCountedCashLabel(widget.currency),
                     controller: _counted,
                     autofocus: true,
                     big: true,
@@ -1767,13 +1790,13 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
           ? [
               TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel')),
+                  child: Text(context.l10n.commonCancel)),
               OrbixButton(
-                  label: 'Close session', busy: _busy, onPressed: _close),
+                  label: context.l10n.sessionCloseTitle, busy: _busy, onPressed: _close),
             ]
           : [
               OrbixButton(
-                  label: 'Done', onPressed: () => Navigator.pop(context)),
+                  label: context.l10n.commonDone, onPressed: () => Navigator.pop(context)),
             ],
     );
   }
@@ -1786,12 +1809,10 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _vrow('Counted', s.countedCashAmount ?? 0),
+          _vrow(context.l10n.sessionCounted, s.countedCashAmount ?? 0),
           const SizedBox(height: 8),
-          const Text(
-              'Session closed. A supervisor will check the count and settle '
-              'the drawer.',
-              style: TextStyle(fontSize: 12, color: AppColors.ink3)),
+          Text(context.l10n.sessionBlindClosedNote,
+              style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
         ],
       );
     }
@@ -1801,14 +1822,12 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _vrow('Expected', s.expectedCashAmount ?? 0),
-        _vrow('Counted', s.countedCashAmount ?? 0),
-        const Padding(
-          padding: EdgeInsets.only(top: 2, bottom: 2),
-          child: Text(
-              'Expected = float + cash sales − payouts (cash tenders only; '
-              'card & mobile money settle separately).',
-              style: TextStyle(fontSize: 11, color: AppColors.ink3)),
+        _vrow(context.l10n.sessionExpected, s.expectedCashAmount ?? 0),
+        _vrow(context.l10n.sessionCounted, s.countedCashAmount ?? 0),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 2),
+          child: Text(context.l10n.sessionExpectedFormula,
+              style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
         ),
         Container(
           margin: const EdgeInsets.only(top: 10),
@@ -1826,8 +1845,8 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Variance',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(context.l10n.sessionVariance,
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
               Text(formatMoneyParts(variance, widget.currency),
                   style: numStyle(
                       size: 17,
@@ -1839,8 +1858,8 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
           ),
         ),
         const SizedBox(height: 6),
-        const Text('Reconcile (Z-read) posts this variance — supervisor.',
-            style: TextStyle(fontSize: 12, color: AppColors.ink3)),
+        Text(context.l10n.sessionReconcilePostsVariance,
+            style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
       ],
     );
   }
@@ -1904,16 +1923,16 @@ class _ReconcileDialogState extends ConsumerState<_ReconcileDialog> {
     }
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Reconcile session'),
-      content: const Text(
-          'This finalises the session and posts the cash variance to the '
-          'general ledger. This cannot be undone — but the Z-read can be '
-          'reprinted afterwards, so nothing is lost if the paper jams.'),
+      title: Text(context.l10n.sessionReconcileDialogTitle),
+      content: Text(context.l10n.sessionReconcileBody),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel')),
-        OrbixButton(label: 'Reconcile', busy: _busy, onPressed: _reconcile),
+            child: Text(context.l10n.commonCancel)),
+        OrbixButton(
+            label: context.l10n.sessionReconcileButton,
+            busy: _busy,
+            onPressed: _reconcile),
       ],
     );
   }
@@ -1930,17 +1949,15 @@ Future<bool> checkShiftSynced(BuildContext context, WidgetRef ref, PosSession? s
     context: context,
     builder: (dialogContext) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Sync before closing'),
+      title: Text(dialogContext.l10n.sessionSyncBeforeClosingTitle),
       content: Text(openedOffline
-          ? 'This shift was opened offline. It can be closed once it and its sales have '
-              'reached the server.'
-          : 'This shift still has offline sales that have not reached the server. Close it '
-              'once they have synced, so the Z-report includes them.'),
+          ? dialogContext.l10n.sessionOpenedOfflineBody
+          : dialogContext.l10n.sessionUnsyncedSalesBody),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(dialogContext), child: const Text('Back')),
+            onPressed: () => Navigator.pop(dialogContext), child: Text(dialogContext.l10n.commonBack)),
         OrbixButton(
-          label: 'Sync now',
+          label: dialogContext.l10n.sessionSyncNow,
           icon: Icons.cloud_upload_outlined,
           onPressed: () {
             Navigator.pop(dialogContext);
@@ -1962,18 +1979,16 @@ Future<bool> confirmSignOutWhileOffline(BuildContext context, WidgetRef ref) asy
     context: context,
     builder: (dialogContext) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Sign out?'),
+      title: Text(dialogContext.l10n.sessionSignOutQuestion),
       content: Text(off.offline
-          ? 'The till is offline. After signing out, only people who signed in on this till '
-              'while it was online in the last 14 days can sign in again until the connection '
-              'is back. The ${off.waiting} offline sale${off.waiting == 1 ? '' : 's'} stay '
-              'safely on the device.'
-          : '${off.waiting} offline sale${off.waiting == 1 ? ' is' : 's are'} still waiting to '
-              'sync. They stay safely on the device and are sent after the next sign-in.'),
+          ? dialogContext.l10n.sessionSignOutOfflineBody(off.waiting)
+          : dialogContext.l10n.sessionSignOutWaitingBody(off.waiting)),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Back')),
-        OrbixButton(label: 'Sign out', onPressed: () => Navigator.pop(dialogContext, true)),
+            onPressed: () => Navigator.pop(dialogContext, false), child: Text(dialogContext.l10n.commonBack)),
+        OrbixButton(
+            label: dialogContext.l10n.sessionSignOut,
+            onPressed: () => Navigator.pop(dialogContext, true)),
       ],
     ),
   );

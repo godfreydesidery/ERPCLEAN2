@@ -68,8 +68,39 @@ public record PosSaleRequest(
          *
          * <p>A value in the future is ignored (clock skew must never block a live till).
          */
-        java.time.Instant capturedAt
+        java.time.Instant capturedAt,
+        /**
+         * G-44 — sale on account (owner ruling 2026-12-23). Optional; absent or {@code false} keeps
+         * today's rule that the tenders must cover the gross. When {@code true} the tenders may total
+         * LESS than the gross (or be empty — no exact CASH payment is then added) and the unpaid rest
+         * becomes an ordinary credit invoice in AR. Allowed only for a named
+         * {@code CREDIT_ACCOUNT} customer who is not on hold, only through the ONLINE sale endpoint
+         * (offline sync refuses it, ADR-0068), and within the customer's credit limit unless a manager
+         * approves going over it ({@link #creditAuthorisedByUid}).
+         */
+        Boolean onAccount,
+        /**
+         * G-44 — the {@code authoriserUid} from a successful manager step-up
+         * ({@code POST /api/v1/auth/verify-authority}, permission {@code SALES.CREDIT.OVERRIDE}) for
+         * an on-account sale over the customer's credit limit. Re-verified server-side at finalise;
+         * ignored when the sale is within the limit or the cashier holds the authority themselves.
+         */
+        @Size(max = 26) String creditAuthorisedByUid
 ) {
+
+    /** Back-compat: every field up to {@code capturedAt}, no sale on account (pre-G-44 callers). */
+    public PosSaleRequest(String sessionUid, Long customerId, Long agentId, String currency,
+                          List<LineItem> lines, List<PosTender> tenders,
+                          BigDecimal tenderedAmount, String notes, Boolean ageVerified,
+                          Boolean belowCostApproved, java.time.Instant capturedAt) {
+        this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
+                ageVerified, belowCostApproved, capturedAt, null, null);
+    }
+
+    /** True when the till asked for the unpaid rest of this sale to go on the customer's account. */
+    public boolean isOnAccount() {
+        return Boolean.TRUE.equals(onAccount);
+    }
 
     /** Backward-compatible constructor (no tenders, no ageVerified) — existing callers unaffected. */
     public PosSaleRequest(String sessionUid, Long customerId, Long agentId, String currency,

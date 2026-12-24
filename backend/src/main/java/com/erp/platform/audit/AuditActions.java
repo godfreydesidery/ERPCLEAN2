@@ -44,6 +44,11 @@ public final class AuditActions {
     public static final String LOGIN_SUCCESS = "LOGIN.SUCCESS";
     public static final String LOGIN_FAIL    = "LOGIN.FAIL";
     public static final String ACCOUNT_LOCKED = "ACCOUNT.LOCKED";
+    /**
+     * The user ended every one of their sessions ("sign out all devices", e.g. a lost phone):
+     * all their refresh tokens were revoked. Detail carries how many were still active.
+     */
+    public static final String AUTH_SIGN_OUT_ALL = "AUTH.SIGN_OUT_ALL";
 
     // -- Manager step-up / supervisor override --------------------------------
     /**
@@ -339,6 +344,12 @@ public final class AuditActions {
     // ---- Year-End Close (ADR-0019 D-12) ----
     // Both close and reopen emit this action; reopen distinguishes via detail("action","reopen").
     public static final String GL_YEAR_CLOSE = "GL.YEAR.CLOSE";
+
+    // ---- Go-live onboarding imports (G-52) ----
+    /** An opening trial balance imported — the one path that books control accounts directly. */
+    public static final String GL_OPENING_TB_IMPORT = "GL.OPENING_TB.IMPORT";
+    /** Fixed assets taken on at go-live with their accumulated depreciation (no GL posting). */
+    public static final String FA_TAKE_ON = "FA.TAKE_ON";
 
     // ---- Sales Orders / Order-to-Cash (ADR-0021) ----
     public static final String QUOTATION_CREATE   = "SALES.QUOTE.CREATE";

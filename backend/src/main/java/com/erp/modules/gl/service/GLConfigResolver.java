@@ -76,4 +76,17 @@ public class GLConfigResolver {
         }
         return label + " (" + key.name() + ")";
     }
+
+    /**
+     * G-52: the active account mapped for a role, or empty when the role is unmapped or its account
+     * inactive. Never throws, and is not transactional — so a caller can probe an optional role
+     * inside a larger transaction without the failed lookup marking that transaction rollback-only
+     * (which {@link #resolve} would, being a transactional method that throws).
+     */
+    public java.util.Optional<ChartOfAccount> findMapped(Long companyId, GlConfigKey key) {
+        return configs.findByCompanyIdAndConfigKey(companyId, key)
+                .flatMap(c -> accounts.findByCompanyIdAndIdIn(companyId, java.util.List.of(c.getAccountId()))
+                        .stream().findFirst())
+                .filter(ChartOfAccount::isActive);
+    }
 }

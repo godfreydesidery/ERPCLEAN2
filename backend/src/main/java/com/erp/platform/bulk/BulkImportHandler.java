@@ -50,4 +50,26 @@ public interface BulkImportHandler {
     default List<java.util.LinkedHashMap<String, String>> exportRows(Long companyId, Map<String, String> params) {
         return List.of();
     }
+
+    /**
+     * Settings that apply to the whole upload (G-52), e.g. the go-live date of an opening trial
+     * balance. Sent by the wizard as form fields beside the file. Default: none.
+     */
+    default List<ImportOption> options(Long companyId) {
+        return List.of();
+    }
+
+    /**
+     * All-or-nothing per file (G-52). When true the framework validates every row first and commits
+     * nothing if any row fails; otherwise it commits every row in ONE transaction, so a late failure
+     * rolls the whole file back. Default false: each row commits on its own (the master-data imports).
+     */
+    default boolean atomic() {
+        return false;
+    }
+
+    /** One or two sentences the wizard shows for this import (what it books, in what order). */
+    default String guidance() {
+        return null;
+    }
 }

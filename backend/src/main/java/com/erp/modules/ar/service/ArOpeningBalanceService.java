@@ -11,4 +11,12 @@ public interface ArOpeningBalanceService {
      * DR AR control / CR Opening Balance Equity synchronously (ADR-0014 D-4/D-6).
      */
     ArInvoiceDto setOpeningBalance(SetOpeningBalanceRequest req);
+
+    /**
+     * G-52 open-items import: the same open item as {@link #setOpeningBalance}, with the GL leg
+     * optional. {@code postToGl=false} is used once an opening trial balance has been imported —
+     * the TB then already holds the AR control balance, so a second DR AR / CR Opening Balance
+     * Equity posting would double it. The caller (the import) checks the tie afterwards.
+     */
+    ArInvoiceDto importOpeningItem(SetOpeningBalanceRequest req, boolean postToGl);
 }

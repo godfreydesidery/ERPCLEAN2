@@ -1126,7 +1126,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                         })
                         .toList(),
                 req.tenders(), req.tenderedAmount(), saleNote(order), req.ageVerified(),
-                req.belowCostApproved(), null);
+                req.belowCostApproved(), null, req.onAccount(), req.creditAuthorisedByUid());
         SalesInvoiceDto invoice = posSales.processSale(idempotencyKey, sale);
 
         // Belt and braces: the posted sale must be the figure the customer was shown. Throwing here

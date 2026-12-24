@@ -4,10 +4,14 @@ import '../app/app_scope.dart';
 import '../app/brand.dart';
 import '../app/theme.dart';
 import '../app/version.dart';
+import '../core/api/api_exception.dart';
+import '../core/lock/app_lock.dart';
 import '../core/session.dart';
 import '../services/receipt_printer.dart';
 import '../widgets/branch_picker.dart';
 import '../widgets/common.dart';
+import 'change_password_screen.dart';
+import 'lock/pin_setup_screen.dart';
 import 'quick_sale_screen.dart';
 
 /// Profile, branch and server. Short by design.
@@ -68,6 +72,10 @@ class SettingsScreen extends StatelessWidget {
                 ],
               ),
             ),
+            const SizedBox(height: 22),
+            const SectionLabel(text: 'SECURITY'),
+            const SizedBox(height: 10),
+            _SecurityCard(session: session),
             const SizedBox(height: 22),
             SectionLabel(
               text: 'WHAT YOU CAN DO',
@@ -172,6 +180,159 @@ class SettingsScreen extends StatelessWidget {
 
   void _pickBranch(BuildContext context, Session session) {
     showBranchPicker(context, session);
+  }
+}
+
+/// The app lock, the password, and "sign out all devices" (G-33).
+class _SecurityCard extends StatelessWidget {
+  const _SecurityCard({required this.session});
+
+  final Session session;
+
+  AppLock get _lock => session.lock;
+
+  static String _minutes(int m) => m == 1 ? '1 minute' : '$m minutes';
+
+  Future<void> _pickIdle(BuildContext context) async {
+    final picked = await showDialog<int>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Lock the app after'),
+        children: [
+          for (final m in AppLock.idleChoices)
+            ListTile(
+              title: Text('${_minutes(m)} without use'),
+              trailing: m == _lock.idleMinutes
+                  ? const Icon(Icons.check_rounded, color: HqColors.brand)
+                  : null,
+              onTap: () => Navigator.of(context).pop(m),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) await _lock.setIdleMinutes(picked);
+  }
+
+  Future<void> _biometric(BuildContext context, bool on) async {
+    final ok = await _lock.setBiometricEnabled(on);
+    if (!ok && on && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Fingerprint unlock was not turned on.'),
+      ));
+    }
+  }
+
+  Future<void> _signOutEverywhere(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Sign out all devices?'),
+        content: const Text(
+          'Every phone, tablet and browser signed in as you is signed out, '
+          'this one too. Use it if a phone is lost or someone else knows '
+          'your password — then change your password.\n\n'
+          'A device that is open right now can keep working for up to '
+          '15 minutes before it is stopped.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: HqColors.bad),
+            child: const Text('Sign out everywhere'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await session.signOutEverywhere();
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(e.isNetwork || e.isTimeout
+              ? 'Could not reach the server, so nothing was signed out. '
+                  'Try again when you are connected.'
+              : e.message),
+        ));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _lock,
+      builder: (context, _) => HqCard(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          children: [
+            _Row(
+              icon: Icons.pin_outlined,
+              title: 'Change app PIN',
+              value: 'Asked when the app opens',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) =>
+                    PinSetupScreen(session: session, changing: true),
+              )),
+            ),
+            if (_lock.biometricAvailable) ...[
+              const Divider(height: 1),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.fingerprint_rounded,
+                    size: 21, color: HqColors.ink3),
+                title: const Text(
+                  'Unlock with fingerprint',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: HqColors.ink,
+                  ),
+                ),
+                subtitle: const Text('Or your face, where the phone has it',
+                    style: HqText.tiny),
+                value: _lock.biometricEnabled,
+                onChanged: (on) => _biometric(context, on),
+              ),
+            ],
+            const Divider(height: 1),
+            _Row(
+              icon: Icons.timer_outlined,
+              title: 'Lock after',
+              value: '${_minutes(_lock.idleMinutes)} without use',
+              onTap: () => _pickIdle(context),
+            ),
+            const Divider(height: 1),
+            _Row(
+              icon: Icons.lock_clock_outlined,
+              title: 'Lock now',
+              value: 'Hand the phone over safely',
+              onTap: _lock.lock,
+            ),
+            const Divider(height: 1),
+            _Row(
+              icon: Icons.password_rounded,
+              title: 'Change password',
+              value: 'Signs out your other devices',
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const ChangePasswordScreen(),
+              )),
+            ),
+            const Divider(height: 1),
+            _Row(
+              icon: Icons.phonelink_erase_rounded,
+              title: 'Sign out all devices',
+              value: 'For a lost phone or a shared password',
+              onTap: () => _signOutEverywhere(context),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

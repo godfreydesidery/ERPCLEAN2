@@ -1,6 +1,7 @@
 package com.erp.modules.products.repository;
 
 import com.erp.modules.products.domain.entity.ProductBarcode;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -26,4 +27,10 @@ public interface ProductBarcodeRepository extends JpaRepository<ProductBarcode, 
 
     /** Every product's primary barcode in a company — for the bulk product export (download). */
     List<ProductBarcode> findByCompanyIdAndPrimaryTrue(Long companyId);
+
+    /**
+     * Every barcode of a page of products, in one query (the till's offline catalogue page, G-54).
+     * Company-scoped in the DB, so a foreign product id simply returns nothing.
+     */
+    List<ProductBarcode> findByCompanyIdAndProductIdIn(Long companyId, Collection<Long> productIds);
 }

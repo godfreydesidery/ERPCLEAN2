@@ -39,6 +39,7 @@ public class BulkImportService {
     private final XlsxTemplateWriter templateWriter;
     private final XlsxRowReader rowReader;
     private final TransactionTemplate validateTx;
+    private final TransactionTemplate commitTx;
 
     public BulkImportService(List<BulkImportHandler> handlerList,
                              XlsxTemplateWriter templateWriter,
@@ -50,13 +51,15 @@ public class BulkImportService {
         this.templateWriter = templateWriter;
         this.rowReader = rowReader;
         this.validateTx = new TransactionTemplate(transactionManager);
+        this.commitTx = new TransactionTemplate(transactionManager);
     }
 
     /** The importable entities (key + label + permission) for the picker. */
     public List<EntityDescriptor> entities() {
         List<EntityDescriptor> list = new ArrayList<>();
-        handlers.values().forEach(h ->
-                list.add(new EntityDescriptor(h.key(), h.displayName(), h.permissionCode())));
+        Long companyId = currentCompanyIdOrNull();
+        handlers.values().forEach(h -> list.add(new EntityDescriptor(h.key(), h.displayName(),
+                h.permissionCode(), h.atomic(), safeOptions(h, companyId), h.guidance())));
         return list;
     }
 
@@ -87,17 +90,161 @@ public class BulkImportService {
 
     /** Parse the upload and run every row in {@code mode}, returning the aggregate report. */
     public ImportReport run(String key, MultipartFile file, ImportMode mode) {
+        return run(key, file, mode, Map.of());
+    }
+
+    /**
+     * Parse the upload and run it in {@code mode} with the upload-level {@code params}
+     * ({@link ImportOption} values). Master-data handlers commit row by row; an
+     * {@link BulkImportHandler#atomic() atomic} handler commits the whole file or nothing (G-52).
+     */
+    public ImportReport run(String key, MultipartFile file, ImportMode mode, Map<String, String> params) {
         BulkImportHandler h = handler(key);
         Long companyId = activeCompanyId();
         XlsxRowReader.ParsedSheet sheet = parse(file);
         assertSheetMatchesEntity(h, companyId, sheet.headers());
+        assertRequiredOptions(h, companyId, params);
         List<ImportRow> rows = sheet.rows();
-        ImportContext ctx = new ImportContext();
+        if (h instanceof WholeFileImportHandler whole) {
+            return runWholeFile(whole, companyId, rows, mode, params);
+        }
+        if (h.atomic() && mode == ImportMode.COMMIT) {
+            return runAtomicRows(h, companyId, rows, params);
+        }
+        ImportContext ctx = new ImportContext(params);
         List<RowOutcome> outcomes = new ArrayList<>(rows.size());
         for (ImportRow row : rows) {
             outcomes.add(safeProcess(h, companyId, row, mode, ctx));
         }
-        return ImportReport.from(key, mode, outcomes);
+        return ImportReport.from(key, mode, outcomes, ctx.notes(), h.atomic());
+    }
+
+    /**
+     * All-or-nothing commit of a row-by-row handler: validate every row first (each in a rolled-back
+     * transaction, exactly as the preview does) and stop if any fails; then commit every row in ONE
+     * transaction, so a failure that only shows at commit time still rolls the whole file back.
+     */
+    private ImportReport runAtomicRows(BulkImportHandler h, Long companyId, List<ImportRow> rows,
+                                       Map<String, String> params) {
+        ImportContext preview = new ImportContext(params);
+        List<RowOutcome> checked = new ArrayList<>(rows.size());
+        for (ImportRow row : rows) {
+            checked.add(safeProcess(h, companyId, row, ImportMode.VALIDATE, preview));
+        }
+        if (checked.stream().anyMatch(o -> !o.ok())) {
+            return ImportReport.from(h.key(), ImportMode.COMMIT, notImported(checked),
+                    preview.notes(), true);
+        }
+        ImportContext ctx = new ImportContext(params);
+        List<RowOutcome> done = new ArrayList<>(rows.size());
+        try {
+            commitTx.executeWithoutResult(status -> {
+                for (ImportRow row : rows) {
+                    RowOutcome o;
+                    try {
+                        o = h.process(companyId, row, ImportMode.COMMIT, ctx);
+                    } catch (RuntimeException e) {
+                        o = RowOutcome.error(row.rowNumber(), userMessage(e));
+                    }
+                    done.add(o);
+                    if (!o.ok()) {
+                        throw new AtomicAbort();
+                    }
+                }
+            });
+        } catch (RuntimeException abort) {
+            return ImportReport.from(h.key(), ImportMode.COMMIT, abortedOutcomes(rows, done),
+                    ctx.notes(), true);
+        }
+        return ImportReport.from(h.key(), ImportMode.COMMIT, done, ctx.notes(), true);
+    }
+
+    /**
+     * Whole-file handler: one call, one transaction. VALIDATE always rolls back; COMMIT first runs the
+     * same check as the preview and then rolls back on any error outcome.
+     */
+    private ImportReport runWholeFile(WholeFileImportHandler h, Long companyId, List<ImportRow> rows,
+                                      ImportMode mode, Map<String, String> params) {
+        ImportContext preview = new ImportContext(params);
+        List<RowOutcome> checked = wholeFileValidate(h, companyId, rows, preview);
+        if (mode == ImportMode.VALIDATE) {
+            return ImportReport.from(h.key(), mode, checked, preview.notes(), true);
+        }
+        if (checked.stream().anyMatch(o -> !o.ok())) {
+            return ImportReport.from(h.key(), mode, notImported(checked), preview.notes(), true);
+        }
+        ImportContext ctx = new ImportContext(params);
+        List<RowOutcome> done = new ArrayList<>();
+        try {
+            commitTx.executeWithoutResult(status -> {
+                List<RowOutcome> out;
+                try {
+                    out = h.processFile(companyId, rows, ImportMode.COMMIT, ctx);
+                } catch (RuntimeException e) {
+                    out = List.of(RowOutcome.error(0, userMessage(e)));
+                }
+                done.addAll(out);
+                if (out.stream().anyMatch(o -> !o.ok())) {
+                    throw new AtomicAbort();
+                }
+            });
+        } catch (RuntimeException abort) {
+            List<RowOutcome> failed = done.isEmpty()
+                    ? List.of(RowOutcome.error(0, "The file could not be imported. Nothing was saved."))
+                    : done;
+            return ImportReport.from(h.key(), mode, notImported(failed), ctx.notes(), true);
+        }
+        return ImportReport.from(h.key(), mode, done, ctx.notes(), true);
+    }
+
+    private List<RowOutcome> wholeFileValidate(WholeFileImportHandler h, Long companyId,
+                                               List<ImportRow> rows, ImportContext ctx) {
+        try {
+            validateTx.executeWithoutResult(status ->
+                    throwOutcomes(h.processFile(companyId, rows, ImportMode.VALIDATE, ctx)));
+            return List.of(); // unreachable — the callback always throws
+        } catch (WholeFileValidated v) {
+            return v.outcomes;
+        } catch (RuntimeException e) {
+            return List.of(RowOutcome.error(0, userMessage(e)));
+        }
+    }
+
+    /** Rows that were fine but not saved because another row (or the file) failed. */
+    private static List<RowOutcome> notImported(List<RowOutcome> outcomes) {
+        return outcomes.stream()
+                .map(o -> o.ok()
+                        ? RowOutcome.skip(o.rowNumber(), o.reference(),
+                                "Not imported — the file has errors, so nothing was saved.")
+                        : o)
+                .toList();
+    }
+
+    /** The commit stopped at the last row in {@code done}; every other row is reported unsaved. */
+    private static List<RowOutcome> abortedOutcomes(List<ImportRow> rows, List<RowOutcome> done) {
+        List<RowOutcome> out = new ArrayList<>(notImported(done));
+        for (int i = done.size(); i < rows.size(); i++) {
+            out.add(RowOutcome.skip(rows.get(i).rowNumber(), null,
+                    "Not imported — the file has errors, so nothing was saved."));
+        }
+        if (done.isEmpty() || done.get(done.size() - 1).ok()) {
+            out.add(RowOutcome.error(0, "The file could not be imported. Nothing was saved."));
+        }
+        return out;
+    }
+
+    private void assertRequiredOptions(BulkImportHandler h, Long companyId, Map<String, String> params) {
+        for (ImportOption o : safeOptions(h, companyId)) {
+            String v = params == null ? null : params.get(o.key());
+            if (o.required() && (v == null || v.isBlank())) {
+                throw new IllegalArgumentException("Enter \"" + o.label() + "\" before uploading the file.");
+            }
+        }
+    }
+
+    private static List<ImportOption> safeOptions(BulkImportHandler h, Long companyId) {
+        List<ImportOption> o = h.options(companyId);
+        return o == null ? List.of() : o;
     }
 
     /**
@@ -188,15 +335,28 @@ public class BulkImportService {
         throw new ValidationComplete(outcome);
     }
 
+    private static void throwOutcomes(List<RowOutcome> outcomes) {
+        throw new WholeFileValidated(outcomes);
+    }
+
     private XlsxRowReader.ParsedSheet parse(MultipartFile file) {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("No file was uploaded.");
         }
+        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename();
         try (InputStream in = file.getInputStream()) {
+            if (name.toLowerCase(Locale.ROOT).endsWith(".csv")) {
+                return CsvRowReader.readSheet(in);
+            }
             return rowReader.readSheet(in);
         } catch (IOException e) {
             throw new IllegalArgumentException("The file could not be read.");
         }
+    }
+
+    private static Long currentCompanyIdOrNull() {
+        RequestContext.Principal p = RequestContext.get();
+        return p == null ? null : p.companyId();
     }
 
     private Long activeCompanyId() {
@@ -214,6 +374,7 @@ public class BulkImportService {
      */
     private static String userMessage(RuntimeException e) {
         if (e instanceof IllegalArgumentException
+                || e instanceof com.erp.platform.common.api.AccountingSetupException
                 || e instanceof NotFoundException
                 || e instanceof ConflictException) {
             String m = e.getMessage();
@@ -234,7 +395,33 @@ public class BulkImportService {
         }
     }
 
-    /** Lightweight descriptor for the entity picker. */
-    public record EntityDescriptor(String key, String label, String permissionCode) {
+    /** Whole-file outcome carried out of the always-rolled-back validation transaction. */
+    private static final class WholeFileValidated extends RuntimeException {
+        final transient List<RowOutcome> outcomes;
+
+        WholeFileValidated(List<RowOutcome> outcomes) {
+            super(null, null, false, false);
+            this.outcomes = outcomes;
+        }
+    }
+
+    /** Control-flow signal: an all-or-nothing commit met an error — roll the file back. */
+    private static final class AtomicAbort extends RuntimeException {
+        AtomicAbort() {
+            super(null, null, false, false);
+        }
+    }
+
+    /**
+     * Lightweight descriptor for the entity picker. {@code atomic} = the file is imported whole or
+     * not at all; {@code options} = upload-level settings the wizard asks for; {@code guidance} = a
+     * short note the wizard shows (G-52).
+     */
+    public record EntityDescriptor(String key, String label, String permissionCode, boolean atomic,
+                                   List<ImportOption> options, String guidance) {
+
+        public EntityDescriptor(String key, String label, String permissionCode) {
+            this(key, label, permissionCode, false, List.of(), null);
+        }
     }
 }

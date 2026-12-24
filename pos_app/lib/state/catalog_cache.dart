@@ -87,23 +87,42 @@ class Catalogue {
   /// missing carton option must never stop the cashier ringing the item.
   Future<List<SaleUnit>> sellableUnits(
       Product p, Map<String, Unit> unitsByUid) async {
-    final base = unitsByUid[p.baseUnitUid];
-    final out = <SaleUnit>[if (base != null) SaleUnit(base, 1)];
+    List<ProductPack> packs;
     try {
-      for (final pack in await _svc.listPacks(p.uid)) {
-        final unit = unitsByUid[pack.unitUid];
-        // Skip a pack whose unit this company no longer has, a non-positive
-        // factor (defensive — the DB forbids it), and a pack defined ON the base
-        // unit, which would duplicate the entry already added above.
-        if (unit == null || pack.factorToBase <= 0) continue;
-        if (base != null && unit.id == base.id) continue;
-        if (out.any((s) => s.unit.id == unit.id)) continue;
-        out.add(SaleUnit(unit, pack.factorToBase));
-      }
+      packs = await _svc.listPacks(p.uid);
     } catch (_) {
       // Packs unavailable (offline, 403) — the base unit alone is still sellable.
+      packs = const [];
+    }
+    return unitsFromPacks(p, packs, unitsByUid);
+  }
+
+  /// [sellableUnits] from packs already in hand — the one-trip scan (ERP G-54)
+  /// carries them, so the register needs no pack request of its own.
+  static List<SaleUnit> unitsFromPacks(
+      Product p, Iterable<ProductPack> packs, Map<String, Unit> unitsByUid) {
+    final base = unitsByUid[p.baseUnitUid];
+    final out = <SaleUnit>[if (base != null) SaleUnit(base, 1)];
+    for (final pack in packs) {
+      final unit = unitsByUid[pack.unitUid];
+      // Skip a pack whose unit this company no longer has, a non-positive
+      // factor (defensive — the DB forbids it), and a pack defined ON the base
+      // unit, which would duplicate the entry already added above.
+      if (unit == null || pack.factorToBase <= 0) continue;
+      if (base != null && unit.id == base.id) continue;
+      if (out.any((s) => s.unit.id == unit.id)) continue;
+      out.add(SaleUnit(unit, pack.factorToBase));
     }
     return out;
+  }
+
+  /// [sellableUnitById] over packs already in hand (see [unitsFromPacks]).
+  static SaleUnit? unitByIdFromPacks(Product p, String unitId,
+      Iterable<ProductPack> packs, Map<String, Unit> unitsByUid) {
+    for (final s in unitsFromPacks(p, packs, unitsByUid)) {
+      if (s.unit.id == unitId) return s;
+    }
+    return null;
   }
 
   /// The sellable unit of [p] whose numeric id is [unitId] — used to honour the

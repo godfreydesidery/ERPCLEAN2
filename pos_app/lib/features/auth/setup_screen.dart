@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme.dart';
 import '../../core/api/erp_tls.dart';
 import '../../core/config/app_config.dart';
+import '../../core/config/till_language.dart';
+import '../../l10n/l10n.dart';
 import '../../offline/offline_providers.dart';
 import '../../services/receipt_printer.dart';
 import '../receipt/receipt_text.dart';
@@ -44,10 +46,14 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
   bool _kick = false;
   bool _printing = false;
 
+  // G-64: this till's screen and receipt languages.
+  TillLanguage _language = const TillLanguage();
+
   @override
   void initState() {
     super.initState();
     _host = TextEditingController(text: ref.read(baseHostProvider));
+    _language = ref.read(tillLanguageProvider);
     _printers = const ReceiptPrinter().listPrinters();
     _loadConfig();
   }
@@ -89,12 +95,14 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
           ((res.data['data']?['status'] ?? res.data['status']) == 'UP');
       setState(() {
         _ok = up;
-        _status = up ? 'Reachable — ERP is UP.' : 'Reached host, status unclear.';
+        _status = up
+            ? context.l10n.setupReachableUp
+            : context.l10n.setupReachableUnclear;
       });
     } catch (_) {
       setState(() {
         _ok = false;
-        _status = 'Could not reach the ERP at this host.';
+        _status = context.l10n.setupUnreachable;
       });
     } finally {
       setState(() => _testing = false);
@@ -104,21 +112,22 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
   Future<void> _testPrint() async {
     final printer = _printerName;
     if (printer == null || printer.isEmpty) {
-      showToast(context, 'Choose a printer first.');
+      showToast(context, context.l10n.setupChoosePrinterFirst);
       return;
     }
     setState(() => _printing = true);
     try {
-      final text = sampleReceiptText(width: _width);
+      final text = sampleReceiptText(
+          width: _width, strings: L10n.of(_language.receiptLanguage));
       final bytes = _mode == 'plain'
           ? encodePlainText(text)
           : encodeEscPos(text, kickDrawer: _kick);
       await const ReceiptPrinter().printRaw(printer, bytes);
-      if (mounted) showToast(context, 'Test sent to $printer.', ok: true);
+      if (mounted) showToast(context, context.l10n.setupTestSent(printer), ok: true);
     } on ReceiptPrinterException catch (e) {
       if (mounted) showToast(context, e.message);
     } catch (_) {
-      if (mounted) showToast(context, 'Could not print the test receipt.');
+      if (mounted) showToast(context, context.l10n.setupTestPrintFailed);
     } finally {
       if (mounted) setState(() => _printing = false);
     }
@@ -137,21 +146,25 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
         if (mounted) {
           showToast(
               context,
-              '$waiting offline sale${waiting == 1 ? ' is' : 's are'} still waiting for the '
-              'current server. Sync them before changing the server.',
+              context.l10n.setupOfflineSalesWaiting(waiting),
               duration: const Duration(seconds: 6));
         }
         return;
       }
     }
     ref.read(baseHostProvider.notifier).set(host);
-    await AppConfig(
-      baseHost: host,
-      receiptPrinterName: _printerName,
-      receiptWidthCols: _width,
-      printMode: _mode,
-      kickDrawer: _kick,
-    ).save();
+    // Start from the stored settings so the ones this dialog does not show
+    // (kitchen printers, waiter prompt, waiter tiles) are kept.
+    final cfg = await AppConfig.load();
+    cfg
+      ..baseHost = host
+      ..receiptPrinterName = _printerName
+      ..receiptWidthCols = _width
+      ..printMode = _mode
+      ..kickDrawer = _kick;
+    await cfg.save();
+    // G-64: the language takes effect at once, no restart.
+    await ref.read(tillLanguageProvider.notifier).set(_language);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -170,15 +183,15 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(children: const [
-                    Icon(Icons.dns_outlined, color: AppColors.brand),
-                    SizedBox(width: 10),
-                    Text('Setup & diagnostics',
-                        style: TextStyle(
+                  Row(children: [
+                    const Icon(Icons.dns_outlined, color: AppColors.brand),
+                    const SizedBox(width: 10),
+                    Text(context.l10n.setupTitle,
+                        style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w700)),
                   ]),
                   const SizedBox(height: 4),
-                  const Text('Point the till at your ERP server and receipt printer.',
+                  Text(context.l10n.setupSubtitle,
                       style: TextStyle(color: AppColors.ink2, fontSize: 13)),
                 ],
               ),
@@ -191,13 +204,13 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     OrbixField(
-                      label: 'ERP host',
+                      label: context.l10n.setupHostLabel,
                       controller: _host,
                       hint: 'http://localhost:8081',
                       prefixIcon: Icons.link,
                     ),
                     const SizedBox(height: 6),
-                    const Text('The /api/v1 path is added automatically.',
+                    Text(context.l10n.setupHostHelp,
                         style: TextStyle(color: AppColors.ink3, fontSize: 11)),
                     if (_status != null) ...[
                       const SizedBox(height: 14),
@@ -222,7 +235,7 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                     ],
                     const SizedBox(height: 10),
                     OrbixButton(
-                        label: 'Test connection',
+                        label: context.l10n.setupTestConnection,
                         icon: Icons.wifi_tethering,
                         kind: BtnKind.ghost,
                         busy: _testing,
@@ -230,9 +243,9 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                     const SizedBox(height: 22),
                     const Divider(height: 1),
                     const SizedBox(height: 16),
-                    const SectionLabel('Receipt printer'),
+                    SectionLabel(context.l10n.setupReceiptPrinter),
                     _labeled(
-                      'Printer',
+                      context.l10n.setupPrinter,
                       _dropdown<String?>(
                         value: _printerName,
                         items: _printerItems(),
@@ -244,23 +257,23 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                         padding: const EdgeInsets.only(top: 6),
                         child: Text(
                             defaultTargetPlatform == TargetPlatform.android
-                                ? "No paired printers. Pair the printer in Android's Bluetooth "
-                                    'settings, allow "Nearby devices" for OrbixPOS, then open '
-                                    'this screen again.'
-                                : 'No printers detected (Windows desktop only).',
+                                ? context.l10n.setupNoPairedPrinters
+                                : context.l10n.setupNoPrinters,
                             style:
                                 const TextStyle(color: AppColors.ink3, fontSize: 11)),
                       ),
                     const SizedBox(height: 14),
                     _labeled(
-                      'Paper width',
+                      context.l10n.setupPaperWidth,
                       _dropdown<int>(
                         value: _width,
-                        items: const [
+                        items: [
                           DropdownMenuItem(
-                              value: kCols58mm, child: Text('58 mm · 32 cols')),
+                              value: kCols58mm,
+                              child: Text(context.l10n.setupPaper58)),
                           DropdownMenuItem(
-                              value: kCols80mm, child: Text('80 mm · 48 cols')),
+                              value: kCols80mm,
+                              child: Text(context.l10n.setupPaper80)),
                         ],
                         onChanged: (v) =>
                             setState(() => _width = v ?? AppConfig.defaultWidthCols),
@@ -268,15 +281,16 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                     ),
                     const SizedBox(height: 14),
                     _labeled(
-                      'Print mode',
+                      context.l10n.setupPrintMode,
                       _dropdown<String>(
                         value: _mode,
-                        items: const [
+                        items: [
                           DropdownMenuItem(
                               value: 'escpos',
-                              child: Text('Thermal (ESC/POS + cut)')),
+                              child: Text(context.l10n.setupModeThermal)),
                           DropdownMenuItem(
-                              value: 'plain', child: Text('Plain text')),
+                              value: 'plain',
+                              child: Text(context.l10n.setupModePlain)),
                         ],
                         onChanged: (v) => setState(
                             () => _mode = v ?? AppConfig.defaultPrintMode),
@@ -295,8 +309,8 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                               onChanged: (v) =>
                                   setState(() => _kick = v ?? false),
                             ),
-                            const Expanded(
-                              child: Text('Open cash drawer after printing',
+                            Expanded(
+                              child: Text(context.l10n.setupKickDrawer,
                                   style: TextStyle(fontSize: 13.5)),
                             ),
                           ],
@@ -305,11 +319,15 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                     ),
                     const SizedBox(height: 8),
                     OrbixButton(
-                        label: 'Test print',
+                        label: context.l10n.setupTestPrint,
                         icon: Icons.print_outlined,
                         kind: BtnKind.ghost,
                         busy: _printing,
                         onPressed: _testPrint),
+                    const SizedBox(height: 22),
+                    const Divider(height: 1),
+                    const SizedBox(height: 16),
+                    ..._languageSection(context),
                   ],
                 ),
               ),
@@ -321,11 +339,11 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                 children: [
                   const Spacer(),
                   OrbixButton(
-                      label: 'Cancel',
+                      label: context.l10n.commonCancel,
                       kind: BtnKind.ghost,
                       onPressed: () => Navigator.of(context).pop()),
                   const SizedBox(width: 10),
-                  OrbixButton(label: 'Save', onPressed: _save),
+                  OrbixButton(label: context.l10n.commonSave, onPressed: _save),
                 ],
               ),
             ),
@@ -335,13 +353,53 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
     );
   }
 
+  /// G-64: screen language and receipt language, each in its own name.
+  List<Widget> _languageSection(BuildContext context) {
+    final t = context.l10n;
+    String name(String code) =>
+        code == 'sw' ? t.languageSwahili : t.languageEnglish;
+    return [
+      SectionLabel(t.languageSectionTitle),
+      _labeled(
+        t.languageScreen,
+        _dropdown<String>(
+          value: _language.screen,
+          items: [
+            for (final code in kTillLanguages)
+              DropdownMenuItem(value: code, child: Text(name(code))),
+          ],
+          onChanged: (v) =>
+              setState(() => _language = _language.copyWith(screen: v)),
+        ),
+      ),
+      const SizedBox(height: 14),
+      _labeled(
+        t.languageReceipt,
+        _dropdown<String>(
+          value: _language.receipt,
+          items: [
+            DropdownMenuItem(value: '', child: Text(t.languageReceiptSameAsScreen)),
+            for (final code in kTillLanguages)
+              DropdownMenuItem(value: code, child: Text(name(code))),
+          ],
+          onChanged: (v) =>
+              setState(() => _language = _language.copyWith(receipt: v ?? '')),
+        ),
+      ),
+      const SizedBox(height: 6),
+      Text(t.languageReceiptHint,
+          style: const TextStyle(color: AppColors.ink3, fontSize: 11)),
+    ];
+  }
+
   List<DropdownMenuItem<String?>> _printerItems() {
     final names = <String>{..._printers};
     if (_printerName != null && _printerName!.isNotEmpty) {
       names.add(_printerName!);
     }
     return [
-      const DropdownMenuItem<String?>(value: null, child: Text('— none —')),
+      DropdownMenuItem<String?>(
+          value: null, child: Text(context.l10n.commonNoneOption)),
       ...names.map((n) => DropdownMenuItem<String?>(
             value: n,
             child: Text(n, overflow: TextOverflow.ellipsis),

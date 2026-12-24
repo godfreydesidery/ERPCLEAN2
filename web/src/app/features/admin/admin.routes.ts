@@ -211,6 +211,13 @@ export const ADMIN_ROUTES: Routes = [
         'PRICE.MASS_UPDATE',
         'STOCK.IMPORT',
         'PRODUCT.BRANCH.ASSIGN',
+        // G-52 go-live imports — each entity's own endpoint code (opening trial balance, customer and
+        // supplier open items, fixed-asset take-on, employees).
+        'GL.MANAGE',
+        'AR.OPENING.SET',
+        'AP.OPENING.SET',
+        'FA.REGISTER.MANAGE',
+        'HR.EMPLOYEE.MANAGE',
       ),
     ],
     loadComponent: () =>
@@ -811,6 +818,14 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.CashierExceptionsReportComponent,
       ),
   },
+  // G-29 Leakage feed — same code as GET /reports/leakage and the nav entry (POS.CASHUP.VIEW, the
+  // cashier exceptions code: it shows every cashier's till).
+  {
+    path: 'reports/leakage',
+    canActivate: [requirePermission('POS.CASHUP.VIEW')],
+    loadComponent: () =>
+      import('./reporting/leakage-feed.component').then((m) => m.LeakageFeedComponent),
+  },
   // Daily cash-up by payment method — POS.CASHUP.VIEW (managers): it shows every cashier's takings.
   {
     path: 'reports/payment-summary',
@@ -1296,6 +1311,13 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('POS.SESSION.VIEW')],
     loadComponent: () =>
       import('./pos/pos-session-detail.component').then((m) => m.PosSessionDetailComponent),
+  },
+  {
+    // G-54: till sync health — POS.TILL.VIEW, the GET /pos/till-health code.
+    path: 'pos/till-health',
+    canActivate: [requirePermission('POS.TILL.VIEW')],
+    loadComponent: () =>
+      import('./pos/pos-till-health.component').then((m) => m.PosTillHealthComponent),
   },
   {
     path: 'pos/offline-review',

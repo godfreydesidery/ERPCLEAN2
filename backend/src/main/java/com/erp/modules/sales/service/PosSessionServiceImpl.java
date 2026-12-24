@@ -237,6 +237,18 @@ public class PosSessionServiceImpl implements PosSessionService {
      */
     private ZReadBreakdownQuery zReadBreakdown;
 
+    /**
+     * G-44: debts customers paid in CASH at this till go into the same drawer as cash sales, so the
+     * expected cash must include them. Setter-injected like {@link #setZReadBreakdown} so the
+     * hand-built unit tests are unchanged; null there means no debt cash is counted.
+     */
+    private com.erp.modules.ar.service.ArReceiptService tillDebtReceipts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTillDebtReceipts(com.erp.modules.ar.service.ArReceiptService tillDebtReceipts) {
+        this.tillDebtReceipts = tillDebtReceipts;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setZReadBreakdown(ZReadBreakdownQuery zReadBreakdown) {
         this.zReadBreakdown = zReadBreakdown;
@@ -1330,7 +1342,16 @@ public class PosSessionServiceImpl implements PosSessionService {
      * expected-cash arithmetic. See {@link SalesInvoicePaymentRepository#sumCashTenderByPosSession}.
      */
     private BigDecimal computeCashTenderTotal(PosSession session) {
-        return tenderPayments.sumCashTenderByPosSession(session.getId());
+        BigDecimal cashSales = tenderPayments.sumCashTenderByPosSession(session.getId());
+        // G-44: plus customers' debts paid in cash at this till (receipts stamped with the
+        // session's reference by PosDebtPaymentServiceImpl). Without this a debt payment would
+        // read as a drawer overage and post a false cash gain at reconcile.
+        if (tillDebtReceipts == null) {
+            return cashSales;
+        }
+        BigDecimal debtCash = tillDebtReceipts.sumLiveCashByReference(session.getCompanyId(),
+                TillDebtReference.of(session.getSessionNumber()));
+        return debtCash == null || debtCash.signum() == 0 ? cashSales : cashSales.add(debtCash);
     }
 
     /** Gross turnover across every tender type — reporting/display figure only. */

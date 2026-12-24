@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
 import '../models/sale.dart';
@@ -22,11 +23,10 @@ const double kMaxLineQuantity = 9999;
 /// set as fractional (kg, litres) accept one as before.
 String? quantityProblem(Unit unit, double qty) {
   if (qty > kMaxLineQuantity) {
-    return 'That quantity is too large — a line can hold at most 9,999. '
-        'Check the number and key it again.';
+    return L10n.ui.appCtlQtyTooLarge;
   }
   if (!unit.fractional && qty != qty.roundToDouble()) {
-    return '${unit.name} is sold in whole numbers only.';
+    return L10n.ui.appCtlWholeNumbersOnly(unit.name);
   }
   return null;
 }
@@ -224,6 +224,8 @@ class CartState {
     bool ageVerified = false,
     String? notes,
     DateTime? capturedAt,
+    bool onAccount = false,
+    String? creditAuthorisedByUid,
   }) {
     final reqLines = activeLines
         .map((l) => {
@@ -242,10 +244,16 @@ class CartState {
       'agentId': agent?.id,
       'currency': currency,
       'lines': reqLines,
-      if (tenders != null && tenders.isNotEmpty)
+      // G-44: on account the tenders may be fewer than the total, or none at
+      // all — sent explicitly, so the server never settles it as exact cash.
+      if (onAccount)
+        'tenders': (tenders ?? const <PosTender>[]).map((t) => t.toJson()).toList()
+      else if (tenders != null && tenders.isNotEmpty)
         'tenders': tenders.map((t) => t.toJson()).toList(),
       'tenderedAmount': ?tenderedAmount,
       'ageVerified': ageVerified,
+      if (onAccount) 'onAccount': true,
+      'creditAuthorisedByUid': ?creditAuthorisedByUid,
       'notes': ?(notes ?? this.notes),
       if (capturedAt != null) 'capturedAt': capturedAt.toUtc().toIso8601String(),
     };

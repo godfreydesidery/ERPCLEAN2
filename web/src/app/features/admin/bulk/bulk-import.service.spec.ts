@@ -81,4 +81,15 @@ describe('BulkImportService', () => {
     expect((req.request.body as FormData).get('file')).toBe(file);
     req.flush({ entityKey: 'PRODUCT', mode: 'COMMIT', total: 0, created: 0, updated: 0, skipped: 0, errors: 0, rows: [] });
   });
+
+  it('sends upload options as extra form fields and leaves blank ones out (G-52)', () => {
+    const file = new File(['dummy'], 'tb.csv');
+    service.validate('opening-trial-balance', file, { goLiveDate: '2026-12-31', balancingAccount: '' }).subscribe();
+    const req = httpMock.expectOne(`${base}/opening-trial-balance/validate`);
+    const body = req.request.body as FormData;
+    expect(body.get('file')).toBe(file);
+    expect(body.get('goLiveDate')).toBe('2026-12-31');
+    expect(body.has('balancingAccount')).toBe(false);
+    req.flush({ entityKey: 'opening-trial-balance', mode: 'VALIDATE', total: 0, created: 0, updated: 0, skipped: 0, errors: 0, rows: [] });
+  });
 });
