@@ -44,6 +44,8 @@ export interface SalesInvoiceDto {
   taxSummary: string | null;
   finalisedAt: string | null;
   finalisedBy: string | null;
+  /** Display name of the finalising user (null while unfinalised or unresolved). */
+  finalisedByName?: string | null;
   voidedAt: string | null;
   voidedBy: string | null;
   voidReason: string | null;

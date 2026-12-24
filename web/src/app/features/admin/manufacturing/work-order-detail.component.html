@@ -126,7 +126,7 @@
               }
               <div class="col-sm-4">
                 <div class="small text-muted">Created</div>
-                <div class="small">{{ w.createdAt }} by {{ w.createdBy }}</div>
+                <div class="small">{{ w.createdAt | appDate:'datetime' }}</div>
               </div>
             </div>
           </div>
