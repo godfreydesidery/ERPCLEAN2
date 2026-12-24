@@ -221,6 +221,15 @@ public class InventoryValuationServiceImpl implements InventoryValuationService 
         }
     }
 
+    @Override
+    public BigDecimal currentAvgCost(Long companyId, Long productId) {
+        return onHands.findByCompanyIdAndProductId(companyId, productId).stream()
+                .map(StockOnHand::getAvgCost)
+                .filter(java.util.Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
     /**
      * ADR-0028 D-2 FIX (Finding 2): resolves avg_cost from all location rows for (company, product)
      * so that an issue from LOC1 when stock also sits at LOC2 costs at the true company-product avg,
@@ -491,6 +500,63 @@ public class InventoryValuationServiceImpl implements InventoryValuationService 
                 qty, openingCost, openingValue, glEntryUid, BASE_CURRENCY);
     }
 
+    @Override
+    public void flagUnvaluedOpening(Long companyId, Long branchId, LocalDate postingDate,
+                                    String stockOnHandUid, String movementUid, Long productId,
+                                    String productCode, BigDecimal qty) {
+        glPoster.flagUnvaluedIncrease(companyId, branchId, postingDate, true, stockOnHandUid,
+                movementUid, productId, productCode, qty, BASE_CURRENCY);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.REQUIRED)
+    public String valueUnvaluedIncrease(Long companyId, String stockOnHandUid, BigDecimal qty,
+                                        boolean opening, String movementUid,
+                                        LocalDate postingDate, String productCode) {
+        RequestContext.Principal principal = RequestContext.get();
+        StockOnHand soh = onHands.findByUid(stockOnHandUid)
+                .filter(r -> r.getCompanyId().equals(companyId))
+                .orElseThrow(() -> NotFoundException.of("StockOnHand", stockOnHandUid));
+        scopeGuard.assertCanActIn(principal, soh.getCompanyId());
+
+        String label = productCode != null ? productCode : "this product";
+        BigDecimal avg = currentAvgCost(companyId, soh.getProductId());
+        if (avg == null || avg.signum() <= 0) {
+            throw new com.erp.platform.common.api.ConflictException("No cost is set yet for "
+                    + label + ". Set the product's cost or receive stock with a cost, then "
+                    + "re-post.");
+        }
+        BigDecimal onHand = soh.getQuantity();
+        BigDecimal valued = qty == null ? BigDecimal.ZERO : qty.min(onHand);
+        if (valued.signum() <= 0) {
+            throw new com.erp.platform.common.api.ConflictException("There is no stock of "
+                    + label + " left to value. Nothing to re-post.");
+        }
+
+        if (opening && soh.getAvgCost() == null && soh.getOnHandValue().signum() == 0) {
+            OpeningValuationResultDto r = setOpeningValue(
+                    new SetOpeningValuationRequest(soh.getUid(), avg), postingDate);
+            return r.glEntryUid();
+        }
+
+        BigDecimal value = round4(valued.multiply(avg));
+        soh.applyCostRecompute(soh.getAvgCost() != null ? soh.getAvgCost() : avg,
+                soh.getOnHandValue().add(value), actorId(principal));
+        onHands.save(soh);
+        JournalEntryDto posted = glPoster.postAdjustmentDirect(soh.getCompanyId(),
+                soh.getBranchId(), postingDate,
+                new InventoryGlPoster.AdjustmentPostCmd(movementUid, BASE_CURRENCY, value, false,
+                        actorId(principal), null, null, productCode, "UNVALUED_INCREASE"));
+        audit.record(AuditEvent.of(AuditActions.STOCK_ADJUST, "stock_on_hand",
+                        soh.getId(), soh.getUid())
+                .detail(Map.of(
+                        "action", "valueUnvaluedIncrease",
+                        "qty", valued.toPlainString(),
+                        "value", value.toPlainString(),
+                        "glEntryUid", posted != null ? posted.uid() : "none")));
+        return posted != null ? posted.uid() : null;
+    }
+
     // -------------------------------------------------------------------------
     // (f) Adjustment revaluation (ADR-0020 D-7)
     //     ADR-0028 D-2: soh passed in from caller — applies to the specific location row.
@@ -547,7 +613,14 @@ public class InventoryValuationServiceImpl implements InventoryValuationService 
                                       String productCode, String reasonCode) {
         BigDecimal signedValue = applyAdjustmentValue(movementUid, soh, adjustQty);
         if (signedValue == null) {
-            return; // no avg cost yet — nothing revalued, no GL leg (D-2 edge)
+            // No avg cost yet - nothing revalued, no GL leg (D-2 edge). An INCREASE then adds
+            // quantity with no value: list it (G-11 / INT-G20) so it is not silent.
+            if (adjustQty != null && adjustQty.signum() > 0) {
+                glPoster.flagUnvaluedIncrease(soh.getCompanyId(), soh.getBranchId(), postingDate,
+                        false, soh.getUid(), movementUid, soh.getProductId(), productCode,
+                        adjustQty, BASE_CURRENCY);
+            }
+            return;
         }
         BigDecimal value  = signedValue.abs();
         boolean decrease  = adjustQty.compareTo(BigDecimal.ZERO) < 0;

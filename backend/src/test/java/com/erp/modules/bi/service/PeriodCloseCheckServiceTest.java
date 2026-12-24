@@ -1,10 +1,13 @@
 package com.erp.modules.bi.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.erp.modules.bi.domain.dto.PeriodCloseCheckDto;
@@ -13,7 +16,9 @@ import com.erp.modules.bi.domain.enums.CloseCheckSeverity;
 import com.erp.modules.fixedassets.domain.enums.FixedAssetStatus;
 import com.erp.modules.fixedassets.service.DepreciationRunService;
 import com.erp.modules.fixedassets.service.FixedAssetService;
+import com.erp.modules.gl.domain.dto.ClosePeriodRequest;
 import com.erp.modules.gl.domain.dto.FiscalPeriodDto;
+import com.erp.modules.gl.domain.dto.PeriodCloseOverride;
 import com.erp.modules.gl.domain.enums.PeriodStatus;
 import com.erp.modules.gl.service.FiscalCalendarService;
 import com.erp.modules.gl.service.GlPostingExceptionService;
@@ -22,6 +27,7 @@ import com.erp.modules.sales.service.PosSessionService;
 import com.erp.modules.tax.domain.dto.VatReturnDto;
 import com.erp.modules.tax.domain.enums.VatReturnStatus;
 import com.erp.modules.tax.service.VatReturnService;
+import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.events.StuckDomainEventService;
 import com.erp.platform.events.StuckDomainEventSummaryDto;
 import java.time.LocalDate;
@@ -34,7 +40,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 
-/** G-32: the advisory period-close checklist — each check, and one failing check isolated. */
+/** G-32: the period-close checklist — each check, one failing check isolated, and the close guard. */
 class PeriodCloseCheckServiceTest {
 
     private static final LocalDate START = LocalDate.of(2026, 11, 1);
@@ -141,5 +147,70 @@ class PeriodCloseCheckServiceTest {
         assertThat(failed.severity()).isEqualTo(CloseCheckSeverity.INFO);
         assertThat(failed.message()).isEqualTo("This check could not be run.");
         assertThat(items.get("OFFLINE_SALES_HELD").count()).isEqualTo(2);
+    }
+
+    // ---------------------------------------------------------------------------------------------
+    // Owner ruling 2026-12-23: warnings block the close unless "Close anyway" + a reason
+    // ---------------------------------------------------------------------------------------------
+
+    /** One WARNING (a failed background update); every other check is left unmocked → INFO. */
+    private void oneFailedEvent() {
+        when(events.summary(1L)).thenReturn(new StuckDomainEventSummaryDto(2, 0));
+    }
+
+    @Test
+    void close_withWarnings_isRefused_andNothingIsClosed() {
+        oneFailedEvent();
+        assertThatThrownBy(() -> service.closeWithChecks("P11", null))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("cannot be closed yet")
+                .hasMessageContaining("background update")
+                .hasMessageContaining("Close anyway");
+        assertThatThrownBy(() -> service.closeWithChecks("P11", new ClosePeriodRequest(false, "x")))
+                .isInstanceOf(ConflictException.class);
+        verify(periods, never()).closePeriod(any(String.class), any());
+    }
+
+    @Test
+    void closeAnyway_needsAReason() {
+        oneFailedEvent();
+        assertThatThrownBy(() -> service.closeWithChecks("P11", new ClosePeriodRequest(true, "   ")))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage(PeriodCloseCheckServiceImpl.REASON_REQUIRED);
+        assertThatThrownBy(() -> service.closeWithChecks("P11",
+                new ClosePeriodRequest(true, "x".repeat(ClosePeriodRequest.REASON_MAX + 1))))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage(PeriodCloseCheckServiceImpl.REASON_TOO_LONG);
+        verify(periods, never()).closePeriod(any(String.class), any());
+    }
+
+    @Test
+    void closeAnyway_withAReason_closes_carryingTheReasonAndTheWarningsIntoTheAudit() {
+        oneFailedEvent();
+        service.closeWithChecks("P11", new ClosePeriodRequest(true, "  Auditor signed off  "));
+
+        org.mockito.ArgumentCaptor<PeriodCloseOverride> override =
+                org.mockito.ArgumentCaptor.forClass(PeriodCloseOverride.class);
+        verify(periods).closePeriod(eq("P11"), override.capture());
+        assertThat(override.getValue().reason()).isEqualTo("Auditor signed off");
+        assertThat(override.getValue().warnings()).singleElement()
+                .asString().contains("background update");
+    }
+
+    @Test
+    void aCleanChecklist_closesWithoutAnOverride() {
+        // Nothing mocked: every check is "could not be checked" (INFO), none is a WARNING.
+        service.closeWithChecks("P11", null);
+        verify(periods).closePeriod("P11", (PeriodCloseOverride) null);
+    }
+
+    @Test
+    void anAlreadyClosedPeriod_saysSo_beforeAnyChecklist() {
+        when(periods.getPeriodByUid("P11")).thenReturn(new FiscalPeriodDto(
+                40L, "P11", 1L, 7L, 11, START, END, PeriodStatus.CLOSED, null));
+        oneFailedEvent();
+        assertThatThrownBy(() -> service.closeWithChecks("P11", null))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage(PeriodCloseCheckServiceImpl.ALREADY_CLOSED);
     }
 }

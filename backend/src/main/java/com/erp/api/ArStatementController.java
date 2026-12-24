@@ -15,7 +15,7 @@ import com.erp.modules.ar.domain.enums.ArLedgerEntryType;
 import com.erp.modules.ar.service.ArAgeingQuery;
 import com.erp.modules.ar.service.ArBalanceService;
 import com.erp.modules.ar.service.ArCustomerLedgerQuery;
-import com.erp.modules.ar.service.ArReconciliationQuery;
+import com.erp.modules.ar.service.ArReconciliationAsAtQuery;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.reporting.domain.enums.ExportFormat;
 import com.erp.modules.reporting.export.TabularExporter;
@@ -57,13 +57,13 @@ public class ArStatementController {
     private final TabularExporter       exporter;
     private final ExportLetterhead      letterhead;
     private final CompanyCalendar calendar;
-    private final ArReconciliationQuery reconciliationQuery;
+    private final ArReconciliationAsAtQuery reconciliationQuery;
 
     public ArStatementController(ArAgeingQuery ageingQuery, ArBalanceService balanceService,
                                  ArCustomerLedgerQuery ledgerQuery, TabularExporter exporter,
                                  ExportLetterhead letterhead,
                                  CompanyCalendar calendar,
-                                 ArReconciliationQuery reconciliationQuery) {
+                                 ArReconciliationAsAtQuery reconciliationQuery) {
         this.ageingQuery    = ageingQuery;
         this.balanceService = balanceService;
         this.ledgerQuery    = ledgerQuery;
@@ -201,13 +201,18 @@ public class ArStatementController {
     }
 
     /**
-     * Customer sub-ledger vs the AR control account, company-wide (F-33, ADR-0014 D-8, FR-AR-18).
-     * Read-only; same gate as its AP twin {@code /ap/statement/reconciliation} (the module's VIEW).
+     * Customer sub-ledger vs the AR control account, company-wide (F-33, ADR-0014 D-8, FR-AR-18),
+     * as at {@code asAt} (G-59): the sub-ledger at the end of that day against the journals posted
+     * on or before it. {@code asAt} defaults to today in the company's zone. Read-only; same gate
+     * as its AP twin {@code /ap/statement/reconciliation} (the module's VIEW).
      */
     @GetMapping("/reconciliation")
     @PreAuthorize("@perm.has('AR.VIEW')")
-    public ArReconciliationDto reconcile(@RequestParam Long companyId) {
-        return reconciliationQuery.reconcile(companyId);
+    public ArReconciliationDto reconcile(
+            @RequestParam Long companyId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate asAt) {
+        return reconciliationQuery.reconcile(companyId, asAt);
     }
 
     // -------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
 import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import {
+  ConfirmFinalPayRequest,
   CreateEmployeeRequest,
   CreateLoanRequest,
   CreatePayComponentRequest,
@@ -13,6 +14,8 @@ import {
   DisburseRequest,
   EmployeeDto,
   EmployeeLoanDto,
+  FinalPayDto,
+  FinalPayFlags,
   LeaveRequestDto,
   PayComponentDto,
   PayrollLineDto,
@@ -28,6 +31,7 @@ import {
   StatutoryLiabilityBalanceDto,
   StatutoryPaymentResultDto,
 } from './models/payroll-statutory.model';
+import { PayrollGlReconciliationDto } from './models/payroll-gl-reconciliation.model';
 
 export interface EmployeePage {
   rows: EmployeeDto[];
@@ -64,8 +68,10 @@ export class HrPayrollService {
   private readonly payRunBase = `${environment.apiBaseUrl}/hr/payroll-runs`;
   private readonly leaveBase = `${environment.apiBaseUrl}/hr/leave-requests`;
   private readonly loanBase = `${environment.apiBaseUrl}/hr/loans`;
+  private readonly finalPayBase = `${environment.apiBaseUrl}/hr/final-pay`;
   private readonly payslipBase = `${environment.apiBaseUrl}/hr/payslips`;
   private readonly statutoryReportBase = `${environment.apiBaseUrl}/reports/payroll-statutory`;
+  private readonly payrollGlReconBase = `${environment.apiBaseUrl}/reports/payroll-gl-reconciliation`;
   private readonly statutoryPaymentBase = `${environment.apiBaseUrl}/hr/payroll/statutory-payments`;
 
   // ── Employees ─────────────────────────────────────────────────────────────────
@@ -206,6 +212,15 @@ export class HrPayrollService {
     return this.http.get<PayrollStatutoryPeriodReportDto>(this.statutoryReportBase, { params });
   }
 
+  /**
+   * Payroll-to-GL reconciliation over a pay-date range (G-59). Server gate: HR.PAYROLL.VIEW AND
+   * GL.VIEW. The company comes from the session server-side.
+   */
+  getPayrollGlReconciliation(fromDate: string, toDate: string): Observable<PayrollGlReconciliationDto> {
+    const params = new HttpParams().set('fromDate', fromDate).set('toDate', toDate);
+    return this.http.get<PayrollGlReconciliationDto>(this.payrollGlReconBase, { params });
+  }
+
   exportStatutoryPeriodReport(
     fromDate: string,
     toDate: string,
@@ -296,5 +311,21 @@ export class HrPayrollService {
 
   approveLoan(uid: string): Observable<EmployeeLoanDto> {
     return this.http.post<EmployeeLoanDto>(`${this.loanBase}/uid/${uid}/approve`, {});
+  }
+
+  // ── Final pay (G-39) ───────────────────────────────────────────────────────────
+
+  /** GET /api/v1/hr/final-pay/employee/{uid} — suggested notice pay, leave encashment, severance. */
+  getFinalPay(employeeUid: string, flags: FinalPayFlags): Observable<FinalPayDto> {
+    const params = new HttpParams()
+      .set('noticeServed', String(flags.noticeServed))
+      .set('resigned', String(flags.resigned))
+      .set('misconduct', String(flags.misconduct));
+    return this.http.get<FinalPayDto>(`${this.finalPayBase}/employee/${employeeUid}`, { params });
+  }
+
+  /** POST /api/v1/hr/final-pay/employee/{uid}/confirm — replaces the confirmed lines. */
+  confirmFinalPay(employeeUid: string, request: ConfirmFinalPayRequest): Observable<FinalPayDto> {
+    return this.http.post<FinalPayDto>(`${this.finalPayBase}/employee/${employeeUid}/confirm`, request);
   }
 }

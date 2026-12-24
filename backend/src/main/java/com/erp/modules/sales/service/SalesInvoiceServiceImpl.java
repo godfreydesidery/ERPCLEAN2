@@ -153,6 +153,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
      */
     private final com.erp.modules.iam.service.StepUpAuthService stepUpAuth;
 
+    private final LateOfflineSaleVoidReversal lateSaleVoidReversal;
+
     public SalesInvoiceServiceImpl(SalesInvoiceRepository invoices,
                                    SalesInvoiceLineRepository lines,
                                    SalesInvoicePaymentRepository payments,
@@ -188,7 +190,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                    com.erp.modules.sales.repository.PosSessionRepository posSessions,
                                    CompanyCalendar calendar,
                                    com.erp.modules.sales.repository.PosSaleReturnRepository posReturns,
+                                   LateOfflineSaleVoidReversal lateSaleVoidReversal,
                                    com.erp.modules.iam.service.StepUpAuthService stepUpAuth) {
+        this.lateSaleVoidReversal = lateSaleVoidReversal;
         this.posReturns = posReturns;
         this.stepUpAuth = stepUpAuth;
         this.counterAgents = counterAgents;
@@ -286,6 +290,15 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         SalesInvoice inv = requireInvoice(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
         return toDto(inv);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isVoid(Long companyId, String invoiceUid) {
+        return companyId != null && invoiceUid != null
+                && invoices.findByUidAndCompanyId(invoiceUid, companyId)
+                        .map(i -> i.getStatus() == com.erp.modules.sales.domain.enums.InvoiceStatus.VOID)
+                        .orElse(false);
     }
 
     @Override
@@ -717,6 +730,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         inv.setVoidReason(req.reason());
         inv.setUpdatedAt(Instant.now());
         inv.setUpdatedBy(actorId());
+
+        // ADR-0076 (G-15): a late offline sale's cash reclass is reversed with the void.
+        lateSaleVoidReversal.reverseIfLate(inv);
 
         // Emit SALE.VOIDED in the same TX (ADR-0009 D-3) — Stock reverses the issued movements
         // for this invoice from its own ledger (OQ-STOCK-10). No-op if the invoice never issued

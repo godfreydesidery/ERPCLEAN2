@@ -342,10 +342,12 @@ public class SalesReportQuery {
 
         String sql = """
                 SELECT sm.product_id AS product_id,
-                       COALESCE(SUM(ABS(sm.value_amount)), 0) AS cogs,
+                       COALESCE(SUM(ABS(sm.value_amount) * """ + DeliveryInvoiceCostSql.SHARE + """
+                       ), 0) AS cogs,
                        COUNT(*) FILTER (WHERE sm.value_amount IS NULL) AS unvalued
                 FROM stock_movements sm
-                JOIN sales_invoices i ON i.uid = sm.source_document_uid
+                JOIN sales_invoices i ON sm.source_document_uid = """ + DeliveryInvoiceCostSql.ISSUE_DOC_UID + """
+                """ + DeliveryInvoiceCostSql.JOINS + """
                 LEFT JOIN products p ON p.id = sm.product_id
                 WHERE sm.company_id = ?
                   AND sm.movement_type = 'SALE_ISSUE'

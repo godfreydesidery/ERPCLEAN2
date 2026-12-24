@@ -2,6 +2,7 @@ package com.erp.modules.sales.domain.dto;
 
 import com.erp.modules.sales.domain.enums.OfflineReviewKind;
 import com.erp.modules.sales.domain.enums.OfflineReviewStatus;
+import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
@@ -21,5 +22,14 @@ public record PosOfflineReviewDto(
         Instant createdAt,
         String acknowledgedByName,
         Instant acknowledgedAt,
-        String acknowledgeNote
+        String acknowledgeNote,
+        /**
+         * ADR-0076: true for an OPEN held sale whose shift is already closed, so a manager may
+         * book it into that shift ("Post sale"). Other offline rules are re-checked on posting.
+         */
+        boolean postable,
+        /** ADR-0076: the held sale's cash (net of change) that posting moves out of over/short. */
+        BigDecimal heldCashAmount,
+        /** The shift the sale was rung in, when known. */
+        String sessionNumber
 ) {}

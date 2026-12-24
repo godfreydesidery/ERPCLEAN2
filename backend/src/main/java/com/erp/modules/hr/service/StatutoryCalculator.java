@@ -69,24 +69,61 @@ public class StatutoryCalculator {
                                     BigDecimal pensionable, int headcount,
                                     BigDecimal unpaidLeaveDays, int periodWorkingDays) {
         // FR-HR-13 pro-rata: reduce gross by proportion of unpaid leave
-        // grossForPeriod = grossAmount × (periodWorkingDays − unpaidLeaveDays) / periodWorkingDays
-        BigDecimal grossForPeriod = grossAmount;
-        if (unpaidLeaveDays != null && unpaidLeaveDays.compareTo(BigDecimal.ZERO) > 0
-                && periodWorkingDays > 0) {
-            BigDecimal workingDays = BigDecimal.valueOf(periodWorkingDays);
-            BigDecimal factor = workingDays.subtract(unpaidLeaveDays)
-                    .divide(workingDays, 4, RoundingMode.HALF_UP);
-            // clamp to [0, 1] — unpaid days cannot exceed working days
-            if (factor.compareTo(BigDecimal.ZERO) < 0) factor = BigDecimal.ZERO;
-            grossForPeriod = grossAmount.multiply(factor).setScale(4, RoundingMode.HALF_UP);
-        }
+        BigDecimal grossForPeriod = proRate(grossAmount, unpaidLeaveDays, periodWorkingDays);
+        // This overload treats all of gross as taxable and the employee as an NSSF member.
+        return computeForPeriod(companyId, payDate, grossForPeriod, grossForPeriod, basicAmount,
+                pensionable, headcount, true);
+    }
 
-        BigDecimal paye = computePaye(companyId, payDate, grossForPeriod);
-        // WCF/SDL use GROSS basis → apply pro-rated grossForPeriod; NSSF uses PENSIONABLE (not reduced by leave)
-        StatutoryRateResult nssf  = computeNssf(companyId, payDate, pensionable, grossForPeriod, basicAmount);
-        StatutoryRateResult wcf   = computeEmployerOnly(companyId, payDate, StatutoryRateType.WCF,   grossForPeriod, basicAmount, headcount);
-        StatutoryRateResult sdl   = computeEmployerOnly(companyId, payDate, StatutoryRateType.SDL,   grossForPeriod, basicAmount, headcount);
-        StatutoryRateResult heslb = computeEmployeeOnly(companyId, payDate, StatutoryRateType.HESLB, grossForPeriod, basicAmount, headcount);
+    /**
+     * Pro-rates a monthly amount for unpaid leave (FR-HR-13):
+     * {@code amount × (periodWorkingDays − unpaidLeaveDays) / periodWorkingDays}, the factor
+     * rounded to 4 places and clamped to [0, 1]. Returned unchanged when there is no unpaid leave.
+     * Shared by payroll (so pay and the statutory base use one figure) and {@link #compute}.
+     */
+    public static BigDecimal proRate(BigDecimal amount, BigDecimal unpaidLeaveDays,
+                                     int periodWorkingDays) {
+        if (unpaidLeaveDays == null || unpaidLeaveDays.compareTo(BigDecimal.ZERO) <= 0
+                || periodWorkingDays <= 0) {
+            return amount;
+        }
+        BigDecimal workingDays = BigDecimal.valueOf(periodWorkingDays);
+        BigDecimal factor = workingDays.subtract(unpaidLeaveDays)
+                .divide(workingDays, 4, RoundingMode.HALF_UP);
+        // clamp to [0, 1] — unpaid days cannot exceed working days
+        if (factor.compareTo(BigDecimal.ZERO) < 0) factor = BigDecimal.ZERO;
+        return amount.multiply(factor).setScale(4, RoundingMode.HALF_UP);
+    }
+
+    /**
+     * Statutory deductions for amounts that are already the pay for the period (any unpaid-leave
+     * reduction applied by the caller).
+     *
+     * <p>PAYE is charged on {@code taxablePay − employee NSSF contribution} (floored at zero),
+     * not on gross: non-taxable allowances are outside {@code taxablePay}, and the employee's NSSF
+     * share is deductible (hr-payroll.md FR-HR-40). A non-member ({@code nssfMember = false})
+     * gets no NSSF deduction. WCF / SDL / HESLB bases are unchanged: they follow
+     * {@code grossPay}.
+     *
+     * @param grossPay     gross pay for the period (basic + all earnings, after unpaid leave)
+     * @param taxablePay   the taxable part of gross pay (after unpaid leave)
+     * @param basicAmount  basic salary (HESLB basis = BASIC)
+     * @param pensionable  pensionable pay (NSSF basis = PENSIONABLE; not reduced by leave)
+     * @param nssfMember   whether the employee contributes to NSSF (deductible from the PAYE base)
+     */
+    public StatutoryResult computeForPeriod(Long companyId, LocalDate payDate,
+                                            BigDecimal grossPay, BigDecimal taxablePay,
+                                            BigDecimal basicAmount, BigDecimal pensionable,
+                                            int headcount, boolean nssfMember) {
+        // WCF/SDL use GROSS basis → grossPay; NSSF uses PENSIONABLE
+        StatutoryRateResult nssf  = computeNssf(companyId, payDate, pensionable, grossPay, basicAmount);
+        BigDecimal nssfDeductible = nssfMember ? nssf.employeeAmt() : BigDecimal.ZERO;
+        BigDecimal payeBase = taxablePay.subtract(nssfDeductible);
+        if (payeBase.signum() < 0) payeBase = BigDecimal.ZERO;
+        BigDecimal paye = computePaye(companyId, payDate, payeBase);
+        StatutoryRateResult wcf   = computeEmployerOnly(companyId, payDate, StatutoryRateType.WCF,   grossPay, basicAmount, headcount);
+        StatutoryRateResult sdl   = computeEmployerOnly(companyId, payDate, StatutoryRateType.SDL,   grossPay, basicAmount, headcount);
+        StatutoryRateResult heslb = computeEmployeeOnly(companyId, payDate, StatutoryRateType.HESLB, grossPay, basicAmount, headcount);
 
         return new StatutoryResult(
                 paye,

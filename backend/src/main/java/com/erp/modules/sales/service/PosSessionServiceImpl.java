@@ -696,7 +696,8 @@ public class PosSessionServiceImpl implements PosSessionService {
                 z,
                 zReadBreakdown.items(session.getCompanyId(), session.getId()),
                 zReadBreakdown.waiters(session.getCompanyId(), session.getId()),
-                sessionReportQuery.openBills(session.getCompanyId(), session.getBranchId(), asAt));
+                sessionReportQuery.openBills(session.getCompanyId(), session.getBranchId(), asAt),
+                lateSyncedSales(session));
     }
 
     /** Read-write for the same reason as {@link #xReadAuthorised} — see the note there. */
@@ -1419,10 +1420,41 @@ public class PosSessionServiceImpl implements PosSessionService {
     }
 
     private PosSessionDto toDto(PosSession s) {
-        return toDto(s, labelsFor(List.of(s)));
+        return toDto(s, labelsFor(List.of(s)), lateSyncedSales(s));
     }
 
+    /** List rows: no late-sales figure (one more read per row is not worth it on a list). */
     private PosSessionDto toDto(PosSession s, SessionLabels labels) {
+        return toDto(s, labels, null);
+    }
+
+    /**
+     * ADR-0076 D-6: late synced sales of a closed shift — offline sales linked to it that reached
+     * the server after it closed — and the over/short once their cash is explained. Derived from
+     * the invoices; null for an open shift and when there are none.
+     */
+    private com.erp.modules.sales.domain.dto.LateSyncedSalesDto lateSyncedSales(PosSession s) {
+        if (s.getStatus() == PosSessionStatus.OPEN || s.getClosedAt() == null || s.getId() == null) {
+            return null;
+        }
+        long count = invoices.countLateSyncedByPosSession(s.getCompanyId(), s.getId(), s.getClosedAt());
+        if (count <= 0) {
+            return null;
+        }
+        BigDecimal gross = Objects.requireNonNullElse(
+                invoices.sumLateSyncedGrossByPosSession(s.getCompanyId(), s.getId(), s.getClosedAt()),
+                BigDecimal.ZERO);
+        BigDecimal cash = Objects.requireNonNullElse(
+                tenderPayments.sumLateSyncedCashByPosSession(s.getCompanyId(), s.getId(),
+                        s.getClosedAt()),
+                BigDecimal.ZERO);
+        BigDecimal adjusted = s.getVarianceAmount() == null ? null
+                : s.getVarianceAmount().subtract(cash);
+        return new com.erp.modules.sales.domain.dto.LateSyncedSalesDto(count, gross, cash, adjusted);
+    }
+
+    private PosSessionDto toDto(PosSession s, SessionLabels labels,
+                                com.erp.modules.sales.domain.dto.LateSyncedSalesDto lateSales) {
         return new PosSessionDto(s.getId(), s.getUid(), s.getCompanyId(),
                 s.getBranchId(), labels.branchName(s.getBranchId()),
                 s.getPosTillId(), labels.tillName(s.getPosTillId()),
@@ -1433,7 +1465,7 @@ public class PosSessionServiceImpl implements PosSessionService {
                 s.getReconciledAt() == null ? null : s.getReconciledAt().toString(),
                 s.getOpeningFloatAmount(), s.getCountedCashAmount(),
                 s.getExpectedCashAmount(), s.getVarianceAmount(),
-                s.getVarianceJournalId(), s.getNotes());
+                s.getVarianceJournalId(), s.getNotes(), lateSales);
     }
 
     // ---- who/where labels (UAT, 2026-08) ---------------------------------------

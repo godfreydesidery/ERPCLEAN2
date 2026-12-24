@@ -27,7 +27,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  *
  * <p>Acceptance bars:
  * <ol>
- *   <li>PAYE: gross 800,000 TZS → band 4 → 25% on excess over 760,001 + 68,000 cumulative.
+ *   <li>PAYE: on gross less employee NSSF (800,000 → 720,000 → band 3 → 60,000).
  *   <li>PAYE: gross below threshold (200,000) → 0 PAYE.
  *   <li>NSSF: 10% employee + 10% employer on pensionable pay (PENSIONABLE basis).
  *   <li>SDL: 0 if headcount < 10 (threshold check).
@@ -78,27 +78,47 @@ class StatutoryCalculatorIT extends PostgresIntegrationTest {
     }
 
     // =========================================================================
-    // Bar 1: PAYE banded — gross 800,000 → band 4 (25% on excess + 68,000 fixed)
-    //   excess = 800,000 - 760,001 = 39,999; marginal = 39,999 * 0.25 = 9,999.75
-    //   total = 68,000 + 9,999.75 = 77,999.75 → rounded = 78,000 TZS
+    // Bar 1: PAYE banded — taxable base = gross − employee NSSF (G-01, hr-payroll.md FR-HR-40)
+    //   gross 800,000, NSSF employee = 10% of 800,000 pensionable = 80,000
+    //   PAYE base = 800,000 − 80,000 = 720,000 → band 3 (lower 520,001, 20%, cumulative 20,000)
+    //   excess = 720,000 − 520,001 = 199,999; marginal = 199,999 × 20% = 39,999.80
+    //   total = 20,000 + 39,999.80 = 59,999.80 → rounded = 60,000 TZS
+    //   (before the fix PAYE was charged on the full 800,000 and came to 78,000)
     // =========================================================================
 
     @Test
-    void paye_gross800k_inBand4() {
+    void paye_gross800k_isChargedOnGrossLessNssf() {
         BigDecimal gross      = new BigDecimal("800000");
-        BigDecimal basic      = new BigDecimal("700000");
-        BigDecimal pensionable = new BigDecimal("700000");
+        BigDecimal basic      = new BigDecimal("800000");
+        BigDecimal pensionable = new BigDecimal("800000");
 
         StatutoryResult result = calculator.compute(
                 company.getId(), PAY_DATE, gross, basic, pensionable, 20, BigDecimal.ZERO, 22);
 
-        // Band 4: lowerBound 760,001, cumulative 68,000, marginalRate 25%
-        // excess = 800,000 - 760,001 = 39,999
-        // marginal = 39,999 * 25 / 100 = 9,999.75 → rounded to 10,000
-        // total = 68,000 + 10,000 = 78,000
+        assertThat(result.nssfEmployee()).isEqualByComparingTo(new BigDecimal("80000"));
         assertThat(result.paye())
-                .isEqualByComparingTo(new BigDecimal("78000"))
-                .as("PAYE for 800k gross should be 78,000 TZS");
+                .as("PAYE for 800k gross = PAYE on 720k (gross less 80k NSSF) = 60,000 TZS")
+                .isEqualByComparingTo(new BigDecimal("60000"));
+    }
+
+    /** Non-taxable allowance is outside the taxable pay; a non-member gets no NSSF deduction. */
+    @Test
+    void paye_taxablePayAndNssfMembership() {
+        BigDecimal gross = new BigDecimal("800000");       // 700k taxable + 100k non-taxable allowance
+        BigDecimal taxable = new BigDecimal("700000");
+        BigDecimal basic = new BigDecimal("700000");
+
+        // member: NSSF = 10% of 700k pensionable = 70k → base 630k → 20,000 + (630,000−520,001)×20% = 41,999.80 → 42,000
+        StatutoryResult member = calculator.computeForPeriod(
+                company.getId(), PAY_DATE, gross, taxable, basic, basic, 20, true);
+        assertThat(member.paye()).isEqualByComparingTo(new BigDecimal("42000"));
+
+        // non-member: no deduction → base 700k → 20,000 + (700,000−520,001)×20% = 55,999.80 → 56,000
+        StatutoryResult nonMember = calculator.computeForPeriod(
+                company.getId(), PAY_DATE, gross, taxable, basic, basic, 20, false);
+        assertThat(nonMember.paye()).isEqualByComparingTo(new BigDecimal("56000"));
+        // the non-taxable allowance does not change SDL/WCF (still on gross)
+        assertThat(nonMember.wcfEmployer()).isEqualByComparingTo(new BigDecimal("4000"));
     }
 
     // =========================================================================

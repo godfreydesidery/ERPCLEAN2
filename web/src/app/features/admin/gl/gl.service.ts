@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
-import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
+import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import { ExportFormat } from '../reporting/models/reporting.model';
 import { todayLocal } from '../../../shared/date.util';
@@ -19,11 +19,14 @@ import {
   JournalEntryDto,
   JournalFilter,
   OpenFiscalYearRequest,
+  ClosePeriodRequest,
   PeriodCloseCheckDto,
+  ReopenPeriodRequest,
   PostJournalRequest,
   SetGlConfigRequest,
   StuckDomainEventDto,
   StuckDomainEventSummaryDto,
+  CashBookCatchUpDto,
   TrialBalanceDto,
   TrialBalanceRangeDto,
   TrialBalanceRangeFilter,
@@ -166,6 +169,17 @@ export class GlService {
     return this.http.get(`${this.base}/journals/export`, { params, responseType: 'blob' });
   }
 
+  /**
+   * The audit pack (G-59): one Excel workbook for [from, to] — trial balance, journal day book,
+   * AR/AP control reconciliations as at `to`, fixed assets, inventory vs GL, payroll vs GL and the
+   * posting exceptions, read as one snapshot. Server-gated GL.VIEW + REPORT.EXPORT; each further
+   * section only when the caller also holds that report's own view permission. Raw bytes.
+   */
+  exportAuditPack(companyId: string, from: string, to: string): Observable<Blob> {
+    const params = new HttpParams().set('companyId', companyId).set('from', from).set('to', to);
+    return this.http.get(`${this.base}/audit-pack/export`, { params, responseType: 'blob' });
+  }
+
   getJournalByUid(uid: string): Observable<JournalEntryDto> {
     return this.http.get<JournalEntryDto>(`${this.base}/journals/uid/${uid}`);
   }
@@ -226,11 +240,43 @@ export class GlService {
     );
   }
 
+  /**
+   * G-14 dry run: re-posted sales (and voids, item returns, late-sale cash moves) whose cash-book
+   * rows were never written. GL.POST; writes nothing. Errors stay silent: the screen toasts its own.
+   */
+  previewCashBookCatchUp(companyId: string): Observable<CashBookCatchUpDto> {
+    return this.http.get<CashBookCatchUpDto>(
+      `${this.base}/posting-exceptions/cash-book-catch-up`,
+      { params: { companyId }, context: new HttpContext().set(SILENT_ERROR, true) },
+    );
+  }
+
+  /** G-14 run: writes the missing cash-book rows (idempotent; audited). GL.POST. */
+  runCashBookCatchUp(companyId: string): Observable<CashBookCatchUpDto> {
+    return this.http.post<CashBookCatchUpDto>(
+      `${this.base}/posting-exceptions/cash-book-catch-up`,
+      null,
+      { params: { companyId }, context: new HttpContext().set(SILENT_ERROR, true) },
+    );
+  }
+
   /** Counts of the company's undelivered background events (INT-G01). GL.VIEW; read-only. */
   getFailedEventsSummary(companyId: string): Observable<StuckDomainEventSummaryDto> {
     return this.http.get<StuckDomainEventSummaryDto>(
       `${this.base}/posting-exceptions/failed-events/summary`,
       { params: { companyId } },
+    );
+  }
+
+  /**
+   * Put one FAILED background event back in the queue so it is delivered again (INT-G01). GL.POST,
+   * the same code as re-posting an exception. Errors stay silent here: the screen toasts its own.
+   */
+  replayFailedEvent(companyId: string, uid: string): Observable<StuckDomainEventDto> {
+    return this.http.post<StuckDomainEventDto>(
+      `${this.base}/posting-exceptions/failed-events/uid/${uid}/replay`,
+      null,
+      { params: { companyId }, context: new HttpContext().set(SILENT_ERROR, true) },
     );
   }
 
@@ -272,17 +318,19 @@ export class GlService {
     });
   }
 
-  /** Advisory pre-close checklist for a period (G-32). GL.VIEW; read-only, never blocks a close. */
+  /** Pre-close checklist for a period (G-32). GL.VIEW; read-only. The close re-runs it server-side. */
   getCloseCheck(uid: string): Observable<PeriodCloseCheckDto> {
     return this.http.get<PeriodCloseCheckDto>(`${this.base}/periods/uid/${uid}/close-check`);
   }
 
-  closePeriod(uid: string): Observable<FiscalPeriodDto> {
-    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/close`, {});
+  /** Refused (409) while the checklist has warnings, unless `closeAnyway` with a `reason`. */
+  closePeriod(uid: string, request: ClosePeriodRequest = {}): Observable<FiscalPeriodDto> {
+    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/close`, request);
   }
 
-  reopenPeriod(uid: string): Observable<FiscalPeriodDto> {
-    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/reopen`, {});
+  /** Needs a second person's username + password (G-32); root may reopen alone. */
+  reopenPeriod(uid: string, request: ReopenPeriodRequest = {}): Observable<FiscalPeriodDto> {
+    return this.http.post<FiscalPeriodDto>(`${this.base}/periods/uid/${uid}/reopen`, request);
   }
 
   listFiscalYears(companyId: string): Observable<FiscalYearDto[]> {

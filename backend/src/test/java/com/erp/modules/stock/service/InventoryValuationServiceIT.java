@@ -142,6 +142,7 @@ class InventoryValuationServiceIT extends PostgresIntegrationTest {
     @Autowired private GlConfigRepository      glConfigRepo;
     @Autowired private JournalLineRepository   journalLines;
     @Autowired private JournalEntryRepository  journalEntryRepo;
+    @Autowired private com.erp.modules.gl.service.GlPostingExceptionService postingExceptions;
 
     // ---- AP ----
     @Autowired private ApGlSeeder              apGlSeeder;
@@ -1656,5 +1657,158 @@ class InventoryValuationServiceIT extends PostgresIntegrationTest {
         return safeBalance(glConfigRepo
                 .findByCompanyIdAndConfigKey(company.getId(), GlConfigKey.STOCK_ADJUSTMENT)
                 .orElseThrow().getAccountId());
+    }
+
+    // =========================================================================
+    // G-11 re-post: an invoice with one costed and one uncosted line
+    //
+    // The costed line books the invoice's COGS journal (source ref = invoice uid). Re-posting the
+    // uncosted line's exception used to go through that same by-source idempotency guard, find the
+    // invoice's existing COGS journal and post nothing - the cost of sales stayed understated. The
+    // catch-up is now its own journal (source ref invoice uid + ":UNC:" + product id).
+    // =========================================================================
+
+    /** Σ on_hand_value over the company's products. */
+    private BigDecimal totalOnHandValue() {
+        return stockOnHandRepo.findAll().stream()
+                .filter(r -> company.getId().equals(r.getCompanyId()))
+                .map(StockOnHand::getOnHandValue)
+                .filter(java.util.Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private java.util.List<com.erp.modules.gl.domain.entity.JournalEntry> cogsJournals(String ref) {
+        return journalEntryRepo.findAll().stream()
+                .filter(e -> e.getSourceType() == com.erp.modules.gl.domain.enums.JournalSourceType.COGS
+                        && ref.equals(e.getSourceRef()))
+                .toList();
+    }
+
+    private SalesInvoiceDto mixedInvoiceAndDispatch(ProductDto costed, ProductDto uncosted) {
+        setCtx();
+        salesSettingsService.update(new UpdateSalesSettingsRequest(
+                company.getUid(), false, null, "TZS", true));
+        setCtx();
+        SalesInvoiceDto draft = makeSaleInvoice(costed.uid(), new BigDecimal("2"));
+        setCtx();
+        salesInvoiceService.addLine(draft.uid(),
+                new AddInvoiceLineRequest(uncosted.uid(), pcsUid, new BigDecimal("3"), null, null));
+        setCtx();
+        salesInvoiceService.finalise(draft.uid(), new FinaliseInvoiceRequest());
+        dispatcher.dispatchOne(pendingEvent(DomainEventType.SALE_FINALISED));
+        return draft;
+    }
+
+    private com.erp.modules.gl.domain.dto.GlPostingExceptionDto openCogsException(String invoiceUid) {
+        setCtx();
+        return postingExceptions.list(company.getId(), null, null, null, false,
+                        org.springframework.data.domain.PageRequest.of(0, 50)).getContent().stream()
+                .filter(e -> invoiceUid.equals(e.sourceRef()) && "UNCOSTED_ISSUE".equals(e.kind()))
+                .findFirst().orElseThrow(() -> new AssertionError("no open SALE_COGS exception"));
+    }
+
+    @Test
+    void uncostedLineRepost_booksASecondCogsJournal_stockAndGlAgree_andIsIdempotent() {
+        ProductDto costed = stockableProduct("MixCosted");
+        ProductDto uncosted = stockableProduct("MixUncosted");
+        dispatcher.dispatchOne(publishReceiptEvent("RCPT-MIX-A", costed,
+                new BigDecimal("20"), new BigDecimal("600"), 1L));
+
+        SalesInvoiceDto invoice = mixedInvoiceAndDispatch(costed, uncosted);
+
+        assertThat(cogsJournals(invoice.uid())).as("COGS for the costed line only").hasSize(1);
+        var exception = openCogsException(invoice.uid());
+
+        // The cost arrives: a receipt of the uncosted product (on-hand -3 -> 7 at avg 500).
+        dispatcher.dispatchOne(publishReceiptEvent("RCPT-MIX-B", uncosted,
+                new BigDecimal("10"), new BigDecimal("500"), 2L));
+        BigDecimal avg = requireSoh(uncosted.id()).getAvgCost();
+        BigDecimal catchUp = new BigDecimal("3").multiply(avg)
+                .setScale(4, java.math.RoundingMode.HALF_UP);
+
+        setCtx();
+        postingExceptions.repost(company.getId(), exception.uid(), null);
+
+        // (1) the invoice's own COGS journal is untouched; the catch-up is a separate journal
+        assertThat(cogsJournals(invoice.uid())).hasSize(1);
+        var catchUps = cogsJournals(InventoryGlPoster.uncostedCatchUpRef(invoice.uid(), uncosted.id()));
+        assertThat(catchUps).as("one catch-up journal for the uncosted product").hasSize(1);
+        assertThat(catchUps.get(0).getTotalDebit()).isEqualByComparingTo(catchUp);
+
+        // (2) stock value (qty x avg) and the GL inventory account tell the same story
+        assertThat(totalOnHandValue()).isEqualByComparingTo(inventoryBalance());
+        assertThat(requireSoh(uncosted.id()).getOnHandValue())
+                .isEqualByComparingTo(new BigDecimal("7").multiply(avg));
+
+        // (3) a second re-post does nothing more
+        BigDecimal valueAfter = totalOnHandValue();
+        BigDecimal glAfter = inventoryBalance();
+        setCtx();
+        assertThatThrownBy(() -> postingExceptions.repost(company.getId(), exception.uid(), null))
+                .isInstanceOf(com.erp.platform.common.api.ConflictException.class);
+        assertThat(cogsJournals(InventoryGlPoster.uncostedCatchUpRef(invoice.uid(), uncosted.id())))
+                .hasSize(1);
+        assertThat(totalOnHandValue()).isEqualByComparingTo(valueAfter);
+        assertThat(inventoryBalance()).isEqualByComparingTo(glAfter);
+    }
+
+    @Test
+    void uncostedExceptionRepostedAfterTheSaleWasVoided_isNotNeeded_andBooksNothing() {
+        ProductDto costed = stockableProduct("MixVoidedCosted");
+        ProductDto uncosted = stockableProduct("MixVoidedUncosted");
+        dispatcher.dispatchOne(publishReceiptEvent("RCPT-NV-A", costed,
+                new BigDecimal("20"), new BigDecimal("600"), 1L));
+        SalesInvoiceDto invoice = mixedInvoiceAndDispatch(costed, uncosted);
+        var exception = openCogsException(invoice.uid());
+
+        setCtx();
+        salesInvoiceService.voidInvoice(invoice.uid(), new VoidInvoiceRequest("test void"));
+        dispatcher.dispatchOne(pendingEvent(DomainEventType.SALE_VOIDED));
+        dispatcher.dispatchOne(publishReceiptEvent("RCPT-NV-B", uncosted,
+                new BigDecimal("10"), new BigDecimal("500"), 2L));
+        BigDecimal cogsBefore = cogsBalance();
+        long journalsBefore = journalEntryRepo.count();
+
+        setCtx();
+        var result = postingExceptions.repost(company.getId(), exception.uid(), null);
+
+        assertThat(result.outcome()).isEqualTo("NOT_NEEDED");
+        assertThat(journalEntryRepo.count()).isEqualTo(journalsBefore);
+        assertThat(cogsBalance()).isEqualByComparingTo(cogsBefore);
+        assertThat(cogsJournals(InventoryGlPoster.uncostedCatchUpRef(invoice.uid(), uncosted.id())))
+                .isEmpty();
+        setCtx();
+        var closed = postingExceptions.list(company.getId(), null, null, null, true,
+                        org.springframework.data.domain.PageRequest.of(0, 50)).getContent().stream()
+                .filter(e -> exception.uid().equals(e.uid())).findFirst().orElseThrow();
+        assertThat(closed.status()).isEqualTo("RESOLVED");
+        assertThat(closed.outcome()).isEqualTo("NOT_NEEDED");
+    }
+
+    @Test
+    void voidAfterUncostedRepost_reversesTheCatchUpToo() {
+        ProductDto costed = stockableProduct("MixVoidCosted");
+        ProductDto uncosted = stockableProduct("MixVoidUncosted");
+        dispatcher.dispatchOne(publishReceiptEvent("RCPT-MV-A", costed,
+                new BigDecimal("20"), new BigDecimal("600"), 1L));
+        SalesInvoiceDto invoice = mixedInvoiceAndDispatch(costed, uncosted);
+        var exception = openCogsException(invoice.uid());
+        dispatcher.dispatchOne(publishReceiptEvent("RCPT-MV-B", uncosted,
+                new BigDecimal("10"), new BigDecimal("500"), 2L));
+        setCtx();
+        postingExceptions.repost(company.getId(), exception.uid(), null);
+        BigDecimal cogsAfterRepost = cogsBalance();
+        assertThat(cogsAfterRepost).isEqualByComparingTo(new BigDecimal("2700"));   // 2x600 + 3x500
+
+        setCtx();
+        salesInvoiceService.voidInvoice(invoice.uid(), new VoidInvoiceRequest("test void"));
+        dispatcher.dispatchOne(pendingEvent(DomainEventType.SALE_VOIDED));
+
+        assertThat(cogsBalance()).as("all cost of sales, catch-up included, is reversed")
+                .isEqualByComparingTo(BigDecimal.ZERO);
+        assertThat(totalOnHandValue()).as("stock value comes back with the units")
+                .isEqualByComparingTo(inventoryBalance());
+        assertThat(requireSoh(uncosted.id()).getOnHandValue())
+                .isEqualByComparingTo(new BigDecimal("10").multiply(new BigDecimal("500")));
     }
 }

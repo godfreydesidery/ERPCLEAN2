@@ -32,8 +32,20 @@ public record SessionReportDto(
         ZReadDto zRead,
         List<Item> items,
         List<Waiter> waiters,
-        OpenBills openBills
+        OpenBills openBills,
+        /** ADR-0076 D-6: late synced sales posted into this shift; null when none. */
+        LateSyncedSalesDto lateSyncedSales
 ) {
+
+    /** Shape before ADR-0076 (no late synced sales) — kept so existing callers compile unchanged. */
+    public SessionReportDto(String sessionUid, String sessionNumber, PosSessionStatus status,
+                            String branchName, String tillName, String cashierName,
+                            String openedAt, String closedAt, String reconciledAt,
+                            boolean provisional, ZReadDto zRead, List<Item> items,
+                            List<Waiter> waiters, OpenBills openBills) {
+        this(sessionUid, sessionNumber, status, branchName, tillName, cashierName, openedAt,
+                closedAt, reconciledAt, provisional, zRead, items, waiters, openBills, null);
+    }
 
     /** One item sold in the session (sold − returned), by item and unit, largest amount first. */
     public record Item(String productCode, String productName, String unitName,

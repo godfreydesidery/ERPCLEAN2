@@ -26,7 +26,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.NoTransactionException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
  * REQUIRES_NEW wrapper around GL posting operations for use by outbox event handlers.
@@ -120,6 +122,10 @@ public class GLPostingSafeInvoker {
                                            Long costCentreValueId, Long departmentValueId,
                                            Long projectId, Long projectTaskId) {
         try {
+            JournalEntryDto existing = alreadyPosted(companyId, JournalSourceType.SALES, invoiceUid);
+            if (existing != null) {
+                return existing;
+            }
             // ── ADR-0036 D-3: convert face amounts to BASE before building LineDrafts ──────
             // The GL engine (GLPostingServiceImpl) is BYTE-UNTOUCHED; it only ever sees base
             // currency lines. validateLine BR-GL-06 passes by construction. (D-3)
@@ -132,6 +138,7 @@ public class GLPostingSafeInvoker {
                     List.of(), postingDate, costCentreValueId, departmentValueId,
                     projectId, projectTaskId, baseCurrency);
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: sale GL post failed for company={} invoice={} — "
                             + "GL not configured or period closed. error={}",
                     companyId, invoiceUid, ex.getMessage());
@@ -198,6 +205,10 @@ public class GLPostingSafeInvoker {
                                                       Long departmentValueId,
                                                       Long projectId, Long projectTaskId) {
         try {
+            JournalEntryDto existing = alreadyPosted(companyId, JournalSourceType.SALES, invoiceUid);
+            if (existing != null) {
+                return existing;
+            }
             String baseCurrency = companies.findScopedById(companyId)
                     .map(com.erp.modules.iam.domain.entity.Company::getBaseCurrency)
                     .orElse("TZS");
@@ -205,6 +216,7 @@ public class GLPostingSafeInvoker {
                     tenders == null ? List.of() : tenders, postingDate, costCentreValueId,
                     departmentValueId, projectId, projectTaskId, baseCurrency);
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: sale GL post failed for company={} invoice={} — "
                             + "GL not configured or period closed. error={}",
                     companyId, invoiceUid, ex.getMessage());
@@ -239,6 +251,11 @@ public class GLPostingSafeInvoker {
                                                  Long departmentValueId, Long projectId,
                                                  Long projectTaskId) {
         try {
+            JournalEntryDto existing =
+                    alreadyPosted(companyId, JournalSourceType.SALES_REVERSAL, returnUid);
+            if (existing != null) {
+                return existing;
+            }
             String baseCurrency = companies.findScopedById(companyId)
                     .map(com.erp.modules.iam.domain.entity.Company::getBaseCurrency)
                     .orElse("TZS");
@@ -270,6 +287,7 @@ public class GLPostingSafeInvoker {
                     companyId, branchId, postingDate, "Item return " + label,
                     JournalSourceType.SALES_REVERSAL, returnUid, null, null, lines));
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: item-return GL post failed for company={} return={} — "
                             + "GL not configured or period closed. error={}",
                     companyId, returnUid, ex.getMessage());
@@ -290,6 +308,27 @@ public class GLPostingSafeInvoker {
             }
             return null;
         }
+    }
+
+    /**
+     * Idempotency by source: the live journal already posted for this (company, source type,
+     * source ref) - the key the partial unique index {@code uq_journal_entry_sales_source}
+     * enforces for sales - or {@code null} when there is none. These posters commit in their OWN
+     * transaction, so when the outbox dispatch around them rolls back (a sibling handler threw) and
+     * the event is retried, the journal is already there: it is returned as the result, nothing is
+     * posted and, crucially, no un-resolvable posting exception is recorded.
+     *
+     * <p>Deliberately NOT applied to {@link #postInNewTx} (callers legitimately post several drafts
+     * under one source) or {@link #postReversalInNewTx} (guarded by BR-GL-11 in the engine).
+     */
+    private JournalEntryDto alreadyPosted(Long companyId, JournalSourceType type, String ref) {
+        JournalEntryDto existing = postingService.findLiveEntry(companyId, type, ref)
+                .orElse(null);
+        if (existing != null) {
+            log.info("GLPostingSafeInvoker: {} {} already has live journal {} - not posting again",
+                    type, ref, existing.uid());
+        }
+        return existing;
     }
 
     /** Builds and posts the sale entry (shared by both sale entry points; runs in their TX). */
@@ -486,6 +525,7 @@ public class GLPostingSafeInvoker {
         try {
             return postingService.post(draft);
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: GL post failed for company={} sourceRef={} — "
                             + "GL not configured or period closed. error={}",
                     draft.companyId(), draft.sourceRef(), ex.getMessage());
@@ -515,6 +555,7 @@ public class GLPostingSafeInvoker {
             return postingService.postReversal(
                     originalEntryUid, reversalDate, sourceType, sourceRef, postedBy);
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("GLPostingSafeInvoker: GL reversal failed for originalUid={} sourceRef={} — "
                             + "error={}", originalEntryUid, sourceRef, ex.getMessage());
             recordReversalFailure(originalEntryUid, reversalDate, sourceType, sourceRef, postedBy, ex);
@@ -540,5 +581,23 @@ public class GLPostingSafeInvoker {
                                 sourceType, sourceRef, null, reversalDate)
                         .arg("originalEntryUid", originalEntryUid)
                         .arg("postedBy", postedBy), ex);
+    }
+
+    /**
+     * INT-G02: roll this poster's own REQUIRES_NEW transaction back QUIETLY after swallowing a
+     * failure. A {@code MANDATORY} collaborator that threw ({@code GLConfigResolver.resolve} on an
+     * unmapped role, {@code GLPostingService.post} on a closed period) has already marked the
+     * transaction rollback-only; committing it would then throw {@code UnexpectedRollbackException}
+     * out of the proxy — into a stock handler with no catch, rolling back the stock movement and
+     * the whole dispatch while the posting exception (recorded in its own transaction) survived. A
+     * LOCAL rollback-only mark makes the commit a plain rollback, so the method really does return
+     * null to its caller.
+     */
+    private static void rollBackQuietly() {
+        try {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        } catch (NoTransactionException ex) {
+            // called without the transactional proxy (unit fixtures) — nothing to roll back
+        }
     }
 }

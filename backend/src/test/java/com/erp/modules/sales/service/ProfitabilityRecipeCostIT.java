@@ -96,6 +96,49 @@ class ProfitabilityRecipeCostIT extends ReportQueryTestBase {
         assertThat(r.totals().costOfSales()).isEqualByComparingTo("4200");
     }
 
+    /**
+     * An invoice raised from a sales order's delivery moves no stock of its own: the SALE_ISSUE sits
+     * on the delivery (DeliveryIssueStockHandler). Its cost used to read as 0 (100% margin); it now
+     * comes from the delivery's movements, and an uncosted delivery issue shows as unknown.
+     */
+    @Test
+    void anInvoiceRaisedFromADelivery_isCostedFromTheDeliverysMovements() {
+        long companyId = company.getId();
+        long unit = seed.unit(companyId, "BOX");
+        long loc = seed.location(companyId, ownBranch.getId(), "DEL");
+        long widget = seed.product(companyId, unit, "WIDGET", "Widget", null);
+        long gadget = seed.product(companyId, unit, "GADGET", "Gadget", null);
+        long customer = seed.customer(companyId, "C2", "Account customer");
+        long agent = seed.agent(companyId, "A2", "Agent 2");
+
+        Invoice inv = seed.invoice(companyId, ownBranch.getId(), customer, agent, null,
+                clerk.getId(), "FINALISED", at(1, 14));
+        seed.line(inv, 1, widget, unit, bd("3"), bd("3"), bd("9000"), bd("0"), bd("0"));
+        seed.line(inv, 2, gadget, unit, bd("1"), bd("1"), bd("2000"), bd("0"), bd("0"));
+        String deliveryUid = com.erp.platform.common.domain.Ulid.next();
+        jdbc.update("UPDATE sales_invoices SET origin = 'SALES_ORDER', source_order_uid = ?, "
+                + "source_delivery_uid = ? WHERE id = ?",
+                com.erp.platform.common.domain.Ulid.next(), deliveryUid, inv.id());
+        jdbc.update("UPDATE sales_invoice_lines l SET product_code = p.code FROM products p "
+                + "WHERE p.id = l.product_id AND l.invoice_id = ?", inv.id());
+        // The stock left on the delivery, not on the invoice.
+        seed.movement(companyId, ownBranch.getId(), loc, widget, "SALE_ISSUE", bd("-3"),
+                at(1, 10), bd("1500"), bd("-4500"), deliveryUid);
+        seed.movement(companyId, ownBranch.getId(), loc, gadget, "SALE_ISSUE", bd("-1"),
+                at(1, 10), null, null, deliveryUid);
+
+        ProfitabilityReportDto r = profitability.report(company.getId(), today().minusDays(5),
+                today(), null);
+
+        ProfitabilityRowDto widgetRow = row(r, "WIDGET");
+        assertThat(widgetRow.costOfSales()).isEqualByComparingTo("4500");
+        assertThat(widgetRow.profit()).isEqualByComparingTo("4500");
+        // Uncosted delivery issue: unknown, never 0.
+        ProfitabilityRowDto gadgetRow = row(r, "GADGET");
+        assertThat(gadgetRow.costOfSales()).isNull();
+        assertThat(gadgetRow.profit()).isNull();
+    }
+
     private static ProfitabilityRowDto row(ProfitabilityReportDto r, String code) {
         return r.rows().stream().filter(x -> code.equals(x.productCode())).findFirst()
                 .orElseThrow(() -> new AssertionError("no row " + code + " in " + r.rows()));

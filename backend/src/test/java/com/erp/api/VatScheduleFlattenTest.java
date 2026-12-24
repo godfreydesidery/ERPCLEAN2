@@ -59,4 +59,19 @@ class VatScheduleFlattenTest {
                 "Supplier Co", "111", "222", "2000.00", "360.00");
         assertThat(m.headerLines()).anyMatch(l -> l.contains("DRAFT"));
     }
+
+    @Test
+    void priorPeriodRows_areLabelledAndExplainedInTheFooter() {
+        VatScheduleDto dto = new VatScheduleDto("VATR-0002", 1L,
+                LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31), VatReturnStatus.DRAFT,
+                List.of(new VatScheduleDto.Row(LocalDate.of(2026, 9, 20), "PRIOR_BILL", "SI-9",
+                        "BILL-0042", "Supplier Co", null, null, new BigDecimal("1000"),
+                        new BigDecimal("180"), null)),
+                new BigDecimal("1000"), new BigDecimal("180"));
+
+        TabularRenderModel m = VatReturnController.flattenSchedule(dto, false, null, NOW);
+
+        assertThat(m.rows().get(0)).startsWith("2026-09-20", "Bill (prior period)", "SI-9");
+        assertThat(m.footerLines()).anyMatch(l -> l.contains("original date"));
+    }
 }

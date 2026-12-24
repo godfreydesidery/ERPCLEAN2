@@ -15,12 +15,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.NoTransactionException;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 /**
  * Builds and posts GL drafts for all inventory valuation legs (ADR-0020 D-4).
@@ -77,6 +80,42 @@ public class InventoryGlPoster {
         this(directPosting, configResolver, null);
     }
 
+    /**
+     * INT-G02: roll this poster's own REQUIRES_NEW transaction back QUIETLY after swallowing a
+     * failure. A {@code MANDATORY} collaborator that threw ({@code GLConfigResolver.resolve} on an
+     * unmapped role, {@code GLPostingService.post} on a closed period) has already marked the
+     * transaction rollback-only; committing it would then throw {@code UnexpectedRollbackException}
+     * out of the proxy — into a stock handler with no catch, rolling back the stock movement and
+     * the whole dispatch while the posting exception (recorded in its own transaction) survived. A
+     * LOCAL rollback-only mark makes the commit a plain rollback, so the method really does return
+     * null to its caller.
+     */
+    private static void rollBackQuietly() {
+        try {
+            TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        } catch (NoTransactionException ex) {
+            // called without the transactional proxy (unit fixtures) — nothing to roll back
+        }
+    }
+
+    /**
+     * Idempotency by source for the REQUIRES_NEW posters: the uid of the live journal already
+     * posted for (company, source type, source ref), or null. These posters commit in their own
+     * transaction, so when the outbox dispatch around them rolls back and the event is retried the
+     * journal already exists - it is reported as the result and nothing is posted or recorded as an
+     * exception. Not applied to the receipt/sale REVERSAL posters (they post under the same source
+     * key as the original journal) nor the direct, non-swallowing posters.
+     */
+    private String existingJournalUid(Long companyId, JournalSourceType type, String ref) {
+        String uid = directPosting.findLiveEntry(companyId, type, ref)
+                .map(JournalEntryDto::uid).orElse(null);
+        if (uid != null) {
+            log.info("InventoryGlPoster: {} {} already has live journal {} - not posting again",
+                    type, ref, uid);
+        }
+        return uid;
+    }
+
     /** ACC-02: hand a swallowed failure to the recorder (which never throws). */
     private void recordFailure(GlPostingFailure failure, Exception ex) {
         if (failures != null) {
@@ -109,6 +148,10 @@ public class InventoryGlPoster {
                                       List<ReceiptLeg> legs) {
         String docLabel = receiptNumber != null ? receiptNumber : receiptUid;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.STOCK_RECEIPT, receiptUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
             ChartOfAccount grniAcct      = configResolver.resolve(companyId, GlConfigKey.GRNI);
 
@@ -134,6 +177,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: receipt GL post failed for company={} receipt={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.STOCK_RECEIPT, companyId,
@@ -168,6 +212,10 @@ public class InventoryGlPoster {
         if (legs.isEmpty()) return null;
         String docLabel = invoiceNumber != null ? invoiceNumber : invoiceUid;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.COGS, invoiceUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount cogsAcct      = configResolver.resolve(companyId, GlConfigKey.COGS);
             ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
 
@@ -191,6 +239,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: COGS GL post failed for company={} invoice={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.SALE_COGS, companyId,
@@ -202,6 +251,169 @@ public class InventoryGlPoster {
                     .arg("legs", legs), ex);
             return null;
         }
+    }
+
+    /**
+     * Source ref of the catch-up COGS journal for one product of a sale/delivery whose stock left
+     * with no cost: {@code <documentUid>:UNC:<productId>} (26 + 5 + up to 19 chars, within the
+     * VARCHAR(60) column). Distinct from the document's original COGS journal (source ref = the
+     * bare uid) so the by-source idempotency guard on that journal does not swallow the catch-up,
+     * and deterministic so a second catch-up for the same product of the same document is a no-op.
+     */
+    public static String uncostedCatchUpRef(String documentUid, Long productId) {
+        return documentUid + ":UNC:" + productId;
+    }
+
+    /**
+     * G-11 catch-up: DR COGS / CR Inventory for one product whose issue had no cost at the time,
+     * now valued at its current average. Returns the existing live catch-up journal when one is
+     * already posted for (document, product) - nothing is posted twice. REQUIRES_NEW; returns null
+     * on a GL anomaly (never propagates), like {@link #postCogsInNewTx}.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String postUncostedCatchUpInNewTx(Long companyId, Long branchId, LocalDate postingDate,
+                                              String documentUid, String documentNumber,
+                                              String currency, CogsLeg leg, BigDecimal qty) {
+        String docLabel = documentNumber != null ? documentNumber : documentUid;
+        String ref = uncostedCatchUpRef(documentUid, leg.productId());
+        try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.COGS, ref);
+            if (existingUid != null) {
+                return existingUid;
+            }
+            ChartOfAccount cogsAcct      = configResolver.resolve(companyId, GlConfigKey.COGS);
+            ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
+            List<LineDraft> lines = List.of(
+                    new LineDraft(cogsAcct.getId(), leg.value(), BigDecimal.ZERO, currency,
+                            "COGS " + leg.productCode() + " (cost set later) — " + docLabel),
+                    new LineDraft(inventoryAcct.getId(), BigDecimal.ZERO, leg.value(), currency,
+                            "Inventory out " + leg.productCode() + " (cost set later) — "
+                                    + docLabel));
+            // Description ends in the document number so the journal list shows the document ref.
+            JournalEntryDto result = directPosting.post(new JournalEntryDraft(
+                    companyId, branchId, postingDate, "COGS — sale " + docLabel,
+                    JournalSourceType.COGS, ref, null, null, lines));
+            return result != null ? result.uid() : null;
+        } catch (Exception ex) {
+            rollBackQuietly();
+            log.warn("InventoryGlPoster: catch-up COGS post failed for company={} document={} "
+                    + "product={} — {}", companyId, docLabel, leg.productCode(), ex.getMessage());
+            recordFailure(GlPostingFailure.of(GlPostingFailureKind.UNCOSTED_ISSUE, companyId, branchId,
+                            JournalSourceType.COGS, documentUid, documentNumber, postingDate)
+                    .amount(leg.value())
+                    .arg("currency", currency)
+                    .arg("legs", List.of())
+                    .arg("uncosted", List.of(new UncostedLeg(leg.productId(), leg.productCode(),
+                            qty))), ex);
+            return null;
+        }
+    }
+
+    /**
+     * Value of the live catch-up COGS journal for (document, product), or zero when none was
+     * posted. Used by the void path to restore the stock value the catch-up lowered.
+     */
+    public BigDecimal liveCatchUpValue(Long companyId, String documentUid, Long productId) {
+        return directPosting.findLiveEntry(companyId, JournalSourceType.COGS,
+                        uncostedCatchUpRef(documentUid, productId))
+                .map(JournalEntryDto::totalDebit).orElse(BigDecimal.ZERO);
+    }
+
+    /**
+     * G-11: lists a sale/delivery whose stock left with no average cost, so no cost of sales was
+     * posted for those quantities. The business document stands; the case appears on the GL
+     * Posting Exceptions list as a {@code SALE_COGS} exception naming the document and the
+     * products. Re-posting it (once a cost exists) books the missing COGS — see
+     * {@code InventoryGlRetryHandler}. Never throws (the recorder swallows its own failures).
+     *
+     * @param sourceRef  invoice / delivery uid
+     * @param docNumber  human-readable document number (nullable)
+     */
+    public void flagUncostedIssue(Long companyId, Long branchId, LocalDate postingDate,
+                                  String sourceRef, String docNumber, String currency,
+                                  List<UncostedLeg> uncosted) {
+        if (uncosted == null || uncosted.isEmpty()) {
+            return;
+        }
+        String names = uncosted.stream().map(UncostedLeg::productCode)
+                .distinct().collect(java.util.stream.Collectors.joining(", "));
+        String docLabel = docNumber != null ? docNumber : sourceRef;
+        log.warn("InventoryGlPoster: no average cost for {} on {} — COGS not posted, flagged "
+                + "as a posting exception", names, docLabel);
+        recordFailure(GlPostingFailure.of(GlPostingFailureKind.UNCOSTED_ISSUE, companyId, branchId,
+                        JournalSourceType.COGS, sourceRef, docNumber, postingDate)
+                .arg("currency", currency)
+                .arg("legs", List.of())
+                .arg("uncosted", uncosted),
+                new IllegalStateException("No cost of sales was posted for " + names
+                        + " on " + docLabel + " because the product had no cost when it was "
+                        + "sold. Set the product's cost or receive stock with a cost, then "
+                        + "re-post to book the missing cost of sales."));
+    }
+
+    /**
+     * G-11 / INT-G20: lists a stock increase that carries no value - an opening balance entered
+     * without the opening-valuation permission or for a product with no cost, or an adjustment
+     * increase while the product has no average cost. The quantity stands (the user is not
+     * blocked); the case appears on GL Posting Exceptions as an {@code UNVALUED_INCREASE}
+     * exception, and re-posting it once the product has a cost books DR Inventory at that cost.
+     * Never throws.
+     *
+     * @param opening    true for an opening balance (source = the on-hand row), false for an
+     *                   adjustment (source = the movement)
+     * @param qty        the quantity that arrived, in base units
+     */
+    public void flagUnvaluedIncrease(Long companyId, Long branchId, LocalDate postingDate,
+                                     boolean opening, String stockOnHandUid, String movementUid,
+                                     Long productId, String productCode, BigDecimal qty,
+                                     String currency) {
+        if (qty == null || qty.signum() <= 0) {
+            return;
+        }
+        String what = opening ? "opening balance" : "stock increase";
+        String code = productCode != null ? productCode : "the product";
+        log.warn("InventoryGlPoster: {} of {} has no cost - quantity {} left unvalued, flagged as "
+                + "a posting exception", what, code, qty);
+        recordFailure(GlPostingFailure.of(GlPostingFailureKind.UNVALUED_INCREASE, companyId,
+                        branchId,
+                        opening ? JournalSourceType.OPENING_INVENTORY
+                                : JournalSourceType.STOCK_ADJUSTMENT,
+                        opening ? stockOnHandUid : movementUid, productCode, postingDate)
+                .arg("currency", currency)
+                .arg("opening", opening)
+                .arg("stockOnHandUid", stockOnHandUid)
+                .arg("movementUid", movementUid)
+                .arg("productId", productId)
+                .arg("productCode", productCode)
+                .arg("qty", qty),
+                new IllegalStateException("The " + what + " of " + qty.stripTrailingZeros()
+                        .toPlainString() + " for " + code + " was recorded without a value "
+                        + "because the product has no cost, so stock value and the ledger are "
+                        + "understated. Set the product's cost or receive stock with a cost, "
+                        + "then re-post to value it."));
+    }
+
+    /**
+     * G-12: lists a lot / serial write of a goods receipt that failed. The receipt's stock and
+     * journal stand. {@code args} carries what {@code InventoryGlRetryHandler} needs to repeat
+     * the one write ("type" = BATCH or SERIAL). Never throws.
+     */
+    public void flagTrackingWriteFailure(Long companyId, Long branchId, LocalDate postingDate,
+                                         String receiptUid, String receiptNumber,
+                                         Map<String, Object> args, Throwable cause) {
+        GlPostingFailure failure = GlPostingFailure.of(GlPostingFailureKind.TRACKING_WRITE,
+                companyId, branchId, null, receiptUid, receiptNumber, postingDate);
+        for (Map.Entry<String, Object> e : args.entrySet()) {
+            failure = failure.arg(e.getKey(), e.getValue());
+        }
+        String what = "SERIAL".equals(args.get("type")) ? "serial number " + args.get("serialNumber")
+                : "lot " + args.get("lotNumber");
+        // Generic on purpose: the underlying error text stays in the server log.
+        log.warn("InventoryGlPoster: {} of receipt {} not recorded - {}", what, receiptUid,
+                cause != null ? cause.getMessage() : "unknown");
+        recordFailure(failure, new IllegalStateException("The goods receipt "
+                + (receiptNumber != null ? receiptNumber + " " : "") + "was posted but its "
+                + what + " could not be recorded. Re-post to try again."));
     }
 
     // -------------------------------------------------------------------------
@@ -228,6 +440,10 @@ public class InventoryGlPoster {
         if (legs.isEmpty()) return null;
         String docLabel = issueNumber != null ? issueNumber : issueRef;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.COGS, issueRef);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount cogsAcct      = configResolver.resolve(companyId, GlConfigKey.COGS);
             ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
 
@@ -255,6 +471,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: project COGS GL post failed for company={} issue={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.PROJECT_COGS, companyId,
@@ -310,6 +527,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: receipt reversal GL post failed for company={} receipt={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.STOCK_RECEIPT_REVERSAL,
@@ -363,6 +581,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: sale reversal GL post failed for company={} invoice={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.SALE_COGS_REVERSAL,
@@ -500,6 +719,10 @@ public class InventoryGlPoster {
                                          BigDecimal totalAmount) {
         String docLabel = landedCostNumber != null ? landedCostNumber : landedCostUid;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.LANDED_COST, landedCostUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount inventoryAcct     = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
             ChartOfAccount landedClearAcct   = configResolver.resolve(companyId, GlConfigKey.LANDED_COST_CLEARING);
 
@@ -522,6 +745,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: landed cost GL post failed for company={} landedCost={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.LANDED_COST, companyId,
@@ -554,6 +778,10 @@ public class InventoryGlPoster {
                                              BigDecimal totalReturnValue) {
         String docLabel = returnNumber != null ? returnNumber : returnUid;
         try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.PURCHASE_RETURN, returnUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
             ChartOfAccount grniAcct      = configResolver.resolve(companyId, GlConfigKey.GRNI);
             ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
 
@@ -576,6 +804,7 @@ public class InventoryGlPoster {
             return result != null ? result.uid() : null;
 
         } catch (Exception ex) {
+            rollBackQuietly();
             log.warn("InventoryGlPoster: purchase return GL post failed for company={} return={} — {}",
                     companyId, docLabel, ex.getMessage());
             recordFailure(GlPostingFailure.of(GlPostingFailureKind.PURCHASE_RETURN, companyId,
@@ -597,6 +826,9 @@ public class InventoryGlPoster {
 
     /** Per sale-component GL leg data. */
     public record CogsLeg(Long productId, String productCode, BigDecimal value) {}
+
+    /** A sold/issued quantity that had no average cost, so no COGS leg could be built (G-11). */
+    public record UncostedLeg(Long productId, String productCode, BigDecimal qty) {}
 
     /** Per project-issue GL leg data (ADR-0033 D-5). */
     public record ProjectCogsLeg(Long productId, String productCode, BigDecimal value,

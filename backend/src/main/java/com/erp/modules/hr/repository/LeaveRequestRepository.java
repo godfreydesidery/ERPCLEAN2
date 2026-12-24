@@ -58,4 +58,23 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
             """)
     BigDecimal sumApprovedUnpaidDaysOverlapping(Long companyId, Long employeeId,
                                                  LocalDate periodStart, LocalDate periodEnd);
+
+    /**
+     * G-39: days on approved requests of one leave type (by code) starting inside [from, to] —
+     * the leave already taken in the current leave year, for leave encashment on final pay.
+     * Returns 0 when there are none.
+     */
+    @Query("""
+            SELECT COALESCE(SUM(r.days), 0) FROM LeaveRequest r
+            JOIN LeaveType t ON t.id = r.leaveTypeId
+            WHERE r.companyId   = :companyId
+              AND r.employeeId  = :employeeId
+              AND r.status      = com.erp.modules.hr.domain.enums.LeaveRequestStatus.APPROVED
+              AND t.companyId   = :companyId
+              AND t.code        = :leaveTypeCode
+              AND r.fromDate   >= :from
+              AND r.fromDate   <= :to
+            """)
+    BigDecimal sumApprovedDaysOfTypeStartingBetween(Long companyId, Long employeeId,
+                                                     String leaveTypeCode, LocalDate from, LocalDate to);
 }

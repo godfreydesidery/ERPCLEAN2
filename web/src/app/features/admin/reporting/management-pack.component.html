@@ -1,0 +1,125 @@
+<section class="admin-page">
+  <header class="page-head">
+    <h1>
+      <i class="bi bi-journal-richtext me-2" aria-hidden="true"></i>Management Accounts Pack
+    </h1>
+    <p class="subtitle">
+      One file for the month: profit and loss, balance sheet, branches, cash forecast, debtors and
+      creditors, and the top products — made from the same figures as the statements.
+    </p>
+  </header>
+
+  @if (!canDownload()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You need permission to view the Income Statement and the Balance Sheet, and to export
+      reports, to download the management pack.
+    </div>
+  } @else {
+
+    @switch (companyState()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2 mb-3" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading companies…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger mb-3" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load companies.
+        </p>
+      }
+      @default {
+        <div class="erp-card mb-3">
+          <div class="erp-card__head">
+            <h2>Month</h2>
+          </div>
+          <div class="erp-card__body">
+            <div class="row g-3 align-items-end">
+              @if (companies().length > 1) {
+                <div class="col-sm-6 col-lg-3">
+                  <label class="form-label" for="mp-company">Company</label>
+                  <select id="mp-company" name="mp-company" class="form-select"
+                          [ngModel]="selectedCompanyId()"
+                          (ngModelChange)="onCompanyChange($event)">
+                    @for (c of companies(); track c.uid) {
+                      <option [value]="c.id">{{ c.name }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label" for="mp-month">Month</label>
+                <input id="mp-month" name="mp-month" type="month" class="form-control"
+                       [max]="maxMonth"
+                       [ngModel]="month()" (ngModelChange)="month.set($event)" />
+              </div>
+              <div class="col-sm-6 col-lg-3">
+                <label class="form-label" for="mp-branch">
+                  Branch <span class="text-muted small">(optional)</span>
+                </label>
+                <app-uid-picker id="mp-branch" name="mp-branch"
+                                [ngModel]="branch.value()"
+                                (ngModelChange)="onBranchChange($event)"
+                                [options]="branch.options()"
+                                placeholder="All branches" />
+              </div>
+              <div class="col-auto d-flex gap-2">
+                <button type="button" class="btn btn-primary"
+                        (click)="download('PDF')"
+                        [disabled]="exporting() !== null || !selectedCompanyId() || !monthValid()">
+                  @if (exporting() === 'PDF') {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Preparing…
+                  } @else {
+                    <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Download PDF
+                  }
+                </button>
+                <button type="button" class="btn btn-outline-primary"
+                        (click)="download('XLSX')"
+                        [disabled]="exporting() !== null || !selectedCompanyId() || !monthValid()">
+                  @if (exporting() === 'XLSX') {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Preparing…
+                  } @else {
+                    <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Download Excel
+                  }
+                </button>
+              </div>
+            </div>
+            @if (!monthValid()) {
+              <p class="text-danger small mt-2 mb-0" role="alert">
+                Choose a month that has already started.
+              </p>
+            }
+            @if (error(); as e) {
+              <p class="text-danger small mt-2 mb-0" role="alert">
+                <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ e }}
+              </p>
+            }
+          </div>
+        </div>
+
+        <div class="erp-card">
+          <div class="erp-card__head">
+            <h2>What is in the pack</h2>
+          </div>
+          <div class="erp-card__body">
+            <ul class="list-unstyled mb-0">
+              @for (s of sections; track s.title) {
+                <li class="d-flex gap-2 mb-2">
+                  @if (included(s)) {
+                    <i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>
+                    <span><strong>{{ s.title }}</strong> — {{ s.detail }}</span>
+                  } @else {
+                    <i class="bi bi-dash-circle text-muted" aria-hidden="true"></i>
+                    <span class="text-muted">
+                      <strong>{{ s.title }}</strong> — left out: your role cannot open this report.
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      }
+    }
+  }
+</section>

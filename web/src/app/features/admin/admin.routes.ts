@@ -509,6 +509,13 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./gl/posting-exceptions.component').then((m) => m.PostingExceptionsComponent),
   },
+  // G-59: the audit pack workbook. Gate = GET /api/v1/gl/audit-pack/export (GL.VIEW AND REPORT.EXPORT).
+  {
+    path: 'gl/audit-pack',
+    canActivate: [requireAllPermissions('GL.VIEW', 'REPORT.EXPORT')],
+    loadComponent: () =>
+      import('./gl/audit-pack.component').then((m) => m.AuditPackComponent),
+  },
   {
     path: 'gl/periods',
     canActivate: [requirePermission('GL.VIEW')],
@@ -728,6 +735,26 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requireAllPermissions('REPORT.PL.VIEW', 'REPORT.BS.VIEW')],
     loadComponent: () =>
       import('./reporting/financial-ratios.component').then((m) => m.FinancialRatiosComponent),
+  },
+  // ── Owner planning (G-60) — gates equal the endpoints' own ──────────────────
+  {
+    path: 'reporting/branch-comparison',
+    canActivate: [requirePermission('REPORT.PL.VIEW')],
+    loadComponent: () =>
+      import('./reporting/branch-comparison.component').then((m) => m.BranchComparisonComponent),
+  },
+  {
+    path: 'reporting/cash-forecast',
+    canActivate: [requirePermission('REPORT.CASHFLOW.VIEW')],
+    loadComponent: () =>
+      import('./reporting/cash-forecast.component').then((m) => m.CashForecastComponent),
+  },
+  {
+    // The pack is a download only: its endpoint needs both statements AND the export right.
+    path: 'reporting/management-pack',
+    canActivate: [requireAllPermissions('REPORT.PL.VIEW', 'REPORT.BS.VIEW', 'REPORT.EXPORT')],
+    loadComponent: () =>
+      import('./reporting/management-pack.component').then((m) => m.ManagementPackComponent),
   },
   {
     path: 'reporting/account-ledger',
@@ -1118,6 +1145,15 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./hr-payroll/payroll-statutory-report.component').then(
         (m) => m.PayrollStatutoryReportComponent,
+      ),
+  },
+  // G-59: payroll runs vs their GL journals. Same pair as GET /api/v1/reports/payroll-gl-reconciliation.
+  {
+    path: 'reports/payroll-gl-reconciliation',
+    canActivate: [requireAllPermissions('HR.PAYROLL.VIEW', 'GL.VIEW')],
+    loadComponent: () =>
+      import('./hr-payroll/payroll-gl-reconciliation.component').then(
+        (m) => m.PayrollGlReconciliationComponent,
       ),
   },
   {

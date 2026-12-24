@@ -27,8 +27,8 @@
         </p>
       }
       @default {
-        @if (companies().length > 1) {
-          <div class="erp-toolbar mb-4">
+        <div class="erp-toolbar mb-4">
+          @if (companies().length > 1) {
             <div class="erp-field" style="min-width:220px">
               <label class="form-label small text-muted mb-1" for="arReconCompany">Company</label>
               <select id="arReconCompany" name="arReconCompany" class="form-select"
@@ -39,8 +39,17 @@
                 }
               </select>
             </div>
+          }
+          <div class="erp-field" style="min-width:180px">
+            <label class="form-label small text-muted mb-1" for="arReconAsAt">As at</label>
+            <input id="arReconAsAt" name="arReconAsAt" type="date" class="form-control"
+                   aria-describedby="arReconAsAtHint"
+                   [ngModel]="asAt()" (ngModelChange)="onAsAtChange($event)" />
+            <div id="arReconAsAtHint" class="form-text">
+              Customer balances and the GL control account at the end of this day.
+            </div>
           </div>
-        }
+        </div>
 
         @if (selectedCompanyId()) {
           <div class="erp-card mb-4">
@@ -98,6 +107,8 @@
                       }
                     </p>
                     <dl class="row mb-0">
+                      <dt class="col-sm-4">As at</dt>
+                      <dd class="col-sm-8">{{ rec.asAt ?? asAt() }}</dd>
                       <dt class="col-sm-4">Customer sub-ledger total</dt>
                       <dd class="col-sm-8 mono">{{ rec.currency }} {{ fmtMoney(rec.subLedgerTotal) }}</dd>
                       <dt class="col-sm-4">GL control account balance</dt>

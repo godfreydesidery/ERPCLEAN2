@@ -3,7 +3,6 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { AlertService } from '../../../../core/feedback/alert.service';
-import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { Company } from '../../models/company.model';
 import { CompanyService } from '../../company/company.service';
@@ -15,6 +14,7 @@ import {
   ContractType,
   CreateContractRequest,
   EmployeeDto,
+  TerminateContractRequest,
 } from '../models/hr-payroll.model';
 import { UidPickerComponent, UidOption } from '../../../../shared/uid-picker/uid-picker.component';
 
@@ -39,7 +39,6 @@ export class ContractListComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
-  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ──────────────────────────────────────────────────────
@@ -208,21 +207,49 @@ export class ContractListComponent {
     });
   }
 
-  async terminate(contract: ContractDto): Promise<void> {
-    const ok = await this.confirmDialog.confirm({
-      title: 'Terminate this contract?',
-      message: 'The contract ends and the employee will no longer be paid under it. This cannot be undone.',
-      confirmLabel: 'Terminate contract',
-      tone: 'danger',
-    });
-    if (!ok) return;
-    this.contractService.terminate(contract.uid).subscribe({
+  // ── Terminate (G-39): the last working day decides the final payroll ───────
+  readonly terminating = signal<ContractDto | null>(null);
+  readonly tLastDay = signal('');
+  readonly tReason = signal('');
+  readonly tError = signal('');
+  readonly tSaving = signal(false);
+
+  terminate(contract: ContractDto): void {
+    this.terminating.set(contract);
+    this.tLastDay.set(new Date().toISOString().slice(0, 10));
+    this.tReason.set('');
+    this.tError.set('');
+  }
+
+  cancelTerminate(): void {
+    if (this.tSaving()) return;
+    this.terminating.set(null);
+  }
+
+  confirmTerminate(): void {
+    const contract = this.terminating();
+    if (!contract) return;
+    if (!this.tLastDay()) {
+      this.tError.set('Enter the last working day.');
+      return;
+    }
+    this.tSaving.set(true);
+    this.tError.set('');
+    const req: TerminateContractRequest = {
+      terminationDate: this.tLastDay(),
+      reason: this.tReason().trim() || null,
+    };
+    this.contractService.terminate(contract.uid, req).subscribe({
       next: () => {
-        this.alerts.success('Contract terminated');
+        this.tSaving.set(false);
+        this.terminating.set(null);
+        this.alerts.success('Contract terminated', `Last working day ${req.terminationDate}`);
         this.loadContracts();
       },
-      error: (err: unknown) =>
-        this.alerts.error('Terminate failed', this.messageFrom(err, 'Could not terminate contract.')),
+      error: (err: unknown) => {
+        this.tSaving.set(false);
+        this.tError.set(this.messageFrom(err, 'Could not terminate contract.'));
+      },
     });
   }
 

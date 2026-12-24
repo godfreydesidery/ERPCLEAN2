@@ -880,6 +880,29 @@ class PurchaseOrderServiceImplTest {
     }
 
     @Test
+    void headerUpdate_changingTheSupplierOfADraft_movesTheForeignKeyWithTheSnapshot() {
+        PurchaseOrder po = stubDraftPo(30L, "PO-UID-30", 10L, new BigDecimal("50000.00"));
+        when(po.getSupplierId()).thenReturn(1L);
+        when(po.getSupplierCode()).thenReturn("SUP-01");
+        when(orders.findByUid("PO-UID-30")).thenReturn(Optional.of(po));
+        Supplier other = mock(Supplier.class);
+        when(other.getId()).thenReturn(2L);
+        when(other.getCode()).thenReturn("SUP-02");
+        when(other.getDisplayName()).thenReturn("Other Supplier Ltd");
+        when(other.getStatus()).thenReturn(MasterStatus.ACTIVE);
+        when(other.getPaymentTermsId()).thenReturn(7L);
+        when(suppliers.findByCompanyIdAndUid(10L, "SUP-UID-2")).thenReturn(Optional.of(other));
+
+        service.update("PO-UID-30", new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderRequest(
+                "SUP-UID-2", null, null));
+
+        verify(po).setSupplierId(2L);
+        verify(po).setSupplierCode("SUP-02");
+        verify(po).setSupplierName("Other Supplier Ltd");
+        verify(po).setPaymentTermsId(7L);   // payment terms follow the new supplier
+    }
+
+    @Test
     void editWhilePending_isRefused_theApproverReviewsWhatWasSubmitted() {
         stubPoUnderApproval(PoApprovalStatus.PENDING, PoApprovalGate.ApprovalRequirement.REQUIRED);
         stubEditableLine();
@@ -907,6 +930,7 @@ class PurchaseOrderServiceImplTest {
 
         verify(po).setNotes("Deliver to gate 2");
         verify(line).setOrderedQty(new BigDecimal("10.000"));
+        verify(po, never()).setPaymentTermsId(any());   // same supplier keeps its terms
     }
 
     @Test

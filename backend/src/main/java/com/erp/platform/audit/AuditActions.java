@@ -225,6 +225,12 @@ public final class AuditActions {
     public static final String GL_JOURNAL_POST       = "GL.JOURNAL.POST";
     public static final String GL_PERIOD_OPEN        = "GL.PERIOD.OPEN";
     public static final String GL_PERIOD_CLOSE       = "GL.PERIOD.CLOSE";
+    /**
+     * A period reopen was refused for want of a valid second person (G-32): none was given, the
+     * step-up check refused them, or they were the user who closed the period. Written
+     * independently, since the refusal rolls the reopen back.
+     */
+    public static final String GL_PERIOD_REOPEN_REFUSED = "GL.PERIOD.REOPEN_REFUSED";
     public static final String GL_CONFIG_SET         = "GL.CONFIG.SET";
     /**
      * An automatic (system) GL posting failed and was swallowed so the business document could
@@ -237,6 +243,12 @@ public final class AuditActions {
      * the FAILED row — audit_logs stays append-only.
      */
     public static final String GL_POSTING_RESOLVED   = "GL.POSTING.RESOLVED";
+    /**
+     * A FAILED outbox event was put back in the queue by a person (INT-G01). target_type
+     * {@code domain_events}, target_uid the event's uid; detail keeps the attempt count it had,
+     * which the requeue resets so the event gets a fresh retry budget.
+     */
+    public static final String OUTBOX_EVENT_REPLAYED = "OUTBOX.EVENT.REPLAYED";
 
     // -- AR module (ADR-0014 D-13; target_type = plural table names) ---------
     public static final String AR_OPENITEM_CREATE  = "AR.OPENITEM.CREATE";
@@ -295,6 +307,8 @@ public final class AuditActions {
     public static final String CASH_TRANSFER_RECORD    = "CASH.TRANSFER.RECORD";
     public static final String CASH_ENTRY_RECORD       = "CASH.ENTRY.RECORD";
     public static final String CASH_SETTLEMENT_RECORD  = "CASH.SETTLEMENT.RECORD";
+    /** G-14: the one-off back-fill of cash-book rows for sales re-posted before the cash book followed. */
+    public static final String CASH_BOOK_CATCH_UP      = "CASH.BOOK.CATCH_UP";
     public static final String CHEQUE_REGISTER         = "CHEQUE.REGISTER";
     public static final String CHEQUE_CLEAR            = "CHEQUE.CLEAR";
     public static final String CHEQUE_CANCEL           = "CHEQUE.CANCEL";
@@ -456,6 +470,8 @@ public final class AuditActions {
     public static final String HR_PAYROLL_RUN_POST     = "HR.PAYROLL.RUN.POST";
     public static final String HR_PAYROLL_RUN_DISBURSE = "HR.PAYROLL.RUN.DISBURSE";
     public static final String HR_PAYROLL_RUN_REVERSE  = "HR.PAYROLL.RUN.REVERSE";
+    /** G-39: HR confirmed a leaver's final-pay lines (notice pay, leave encashment, severance). */
+    public static final String HR_FINAL_PAY_CONFIRM    = "HR.FINAL_PAY.CONFIRM";
     /** ACC-07: PAYE / NSSF / WCF / SDL / HESLB paid to the authority from a cash/bank account. */
     public static final String HR_STATUTORY_PAY        = "HR.PAYROLL.STATUTORY.PAY";
 
@@ -525,6 +541,12 @@ public final class AuditActions {
     public static final String POS_OFFLINE_SALE_HELD     = "POS.OFFLINE.SALE_HELD";
     /** A manager acknowledged an item on the offline review list. */
     public static final String POS_OFFLINE_REVIEW_ACK    = "POS.OFFLINE.REVIEW_ACK";
+    /** ADR-0076: a manager booked a held offline sale into its already-closed shift. */
+    public static final String POS_OFFLINE_SALE_POST_LATE = "POS.OFFLINE.SALE_POST_LATE";
+    /** ADR-0076: that sale's cash was moved out of the shift's cash over/short. */
+    public static final String POS_OFFLINE_CASH_RECLASS  = "POS.OFFLINE.CASH_RECLASS";
+    /** ADR-0076: a late sale was voided, so its cash reclass was reversed (a new posting). */
+    public static final String POS_OFFLINE_CASH_RECLASS_REVERSED = "POS.OFFLINE.CASH_RECLASS_REV";
     // Pricing rules
     public static final String PRICING_TIER_CREATE       = "PRICING.TIER.CREATE";
     public static final String PRICING_TIER_UPDATE       = "PRICING.TIER.UPDATE";

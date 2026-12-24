@@ -31,8 +31,9 @@ import org.springframework.stereotype.Service;
  * (ACC-06/24), so legs 1–2 leave 2200 and 1400 at zero for the period. Each adjustment moves VAT
  * Due by its signed amount and posts its counter leg where the underlying VAT sits:
  * <ul>
- *   <li>CREDIT_NOTE_VAT → VAT_PAYABLE (an output-side correction, e.g. a back-dated credit note
- *       that debited 2200 in an already-filed month);</li>
+ *   <li>CREDIT_NOTE_VAT → VAT_PAYABLE (an output-side correction). A credit note, debit note,
+ *       bill or invoice back-dated into an already-filed month no longer needs one: it is carried
+ *       automatically inside O / I as a prior-period document (G-20, VatPriorPeriodQuery);</li>
  *   <li>DEBIT_NOTE_VAT → VAT_INPUT (an input-side correction);</li>
  *   <li>BAD_DEBT_RELIEF → BAD_DEBT_EXPENSE (the relief recovers the VAT part of a written-off
  *       debt);</li>

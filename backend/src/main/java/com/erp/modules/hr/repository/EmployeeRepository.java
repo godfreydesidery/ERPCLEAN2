@@ -22,6 +22,16 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     Optional<Employee> findByCompanyIdAndUserId(Long companyId, Long userId);
 
+    /** Company-scoped by-id read (tenant isolation — never a bare findById). */
+    Optional<Employee> findByCompanyIdAndId(Long companyId, Long id);
+
+    /**
+     * G-39: leavers who still belong on a payroll — terminated on or after the given date (the
+     * first day of the pay period), so their last month is paid and later months are not.
+     */
+    List<Employee> findByCompanyIdAndStatusAndTerminationDateGreaterThanEqual(
+            Long companyId, EmploymentStatus status, java.time.LocalDate onOrAfter);
+
     boolean existsByCompanyIdAndEmployeeNumber(Long companyId, String employeeNumber);
 
     long countByCompanyId(Long companyId);

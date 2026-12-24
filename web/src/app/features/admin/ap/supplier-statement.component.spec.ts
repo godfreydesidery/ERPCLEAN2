@@ -86,9 +86,21 @@ describe('SupplierStatementComponent', () => {
     makeBed();
     const comp = TestBed.createComponent(SupplierStatementComponent).componentInstance as any;
     const ap = TestBed.inject(ApService) as any;
-    expect(ap.getReconciliation).toHaveBeenCalledWith('10');
+    expect(ap.getReconciliation).toHaveBeenCalledWith('10', comp.reconAsAt());
     expect(comp.selectedSupplier()).toBeNull();
     expect(comp.reconciled()).toBe(true);
+  });
+
+  it('re-reads the reconciliation as at the chosen date (G-59)', () => {
+    makeBed();
+    const fixture = TestBed.createComponent(SupplierStatementComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance as any;
+    const ap = TestBed.inject(ApService) as any;
+    comp.onReconAsAtChange('2026-11-30');
+    expect(ap.getReconciliation).toHaveBeenLastCalledWith('10', '2026-11-30');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('label[for="apReconAsAt"]')).not.toBeNull();
   });
 
   it('reads "out by X" when the sub-ledger and the GL control account disagree', () => {

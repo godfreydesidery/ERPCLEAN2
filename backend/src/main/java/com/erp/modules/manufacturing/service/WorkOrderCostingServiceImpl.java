@@ -30,6 +30,7 @@ import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 
+import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEventType;
@@ -314,6 +315,35 @@ public class WorkOrderCostingServiceImpl implements WorkOrderCostingService {
             throw new IllegalArgumentException(
                     "The total output quantity (" + totalOut + ") exceeds the planned quantity ("
                     + wo.getPlannedQty() + "). Enable the over-run option if you intend to produce more than planned.");
+        }
+
+        // G-11 (owner ruling 2026-12-23, "block"): never receive finished goods at a cost that is
+        // missing or understated. (a) Nothing was ever charged to WIP -> the goods would enter
+        // stock at zero cost. (b) A component was issued with no average cost (BR-MFG-06) -> the
+        // finished-goods cost would be understated. A completion after an earlier partial
+        // completion has already relieved the WIP (INT-G23) is left as it was: that is not "nothing
+        // issued", and blocking it would stop legitimate partial batches.
+        if (goodQty.compareTo(BigDecimal.ZERO) > 0) {
+            if (wo.getWipDebitTotal().compareTo(BigDecimal.ZERO) <= 0) {
+                throw new ConflictException("Nothing has been issued to work order " + wo.getWoNumber()
+                        + " yet, so the finished goods would enter stock at zero cost. Issue the "
+                        + "materials first, then complete the work order.");
+            }
+            List<WorkOrderComponent> uncosted = components
+                    .findByWorkOrderIdOrderByLineNoAsc(wo.getId()).stream()
+                    .filter(WorkOrderComponent::isCostSkipped).toList();
+            if (wo.isIncompleteCost() || !uncosted.isEmpty()) {
+                String names = uncosted.isEmpty() ? "one or more components"
+                        : uncosted.stream().map(c -> c.getComponentProductCode()
+                                + (c.getComponentProductName() != null
+                                        ? " (" + c.getComponentProductName() + ")" : ""))
+                                .collect(java.util.stream.Collectors.joining(", "));
+                throw new ConflictException("Work order " + wo.getWoNumber() + " cannot be "
+                        + "completed: " + names + " had no cost when issued, so the finished "
+                        + "goods cost would be understated. Set or receive a cost for "
+                        + (uncosted.size() == 1 ? "this component" : "these components")
+                        + ", then cancel this work order and raise a new one.");
+            }
         }
 
         // Compute WIP cost allocated to this completion: wipDebit − wipCredit so far = open WIP

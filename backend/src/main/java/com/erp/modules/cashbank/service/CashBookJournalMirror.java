@@ -6,6 +6,7 @@ import com.erp.modules.cashbank.domain.enums.CashTxnDirection;
 import com.erp.modules.cashbank.domain.enums.CashTxnType;
 import com.erp.modules.cashbank.repository.CashBankAccountRepository;
 import com.erp.modules.cashbank.repository.CashTransactionRepository;
+import com.erp.modules.gl.domain.dto.GlSaleRepostedPayload;
 import com.erp.modules.gl.domain.dto.JournalEntryDto;
 import com.erp.modules.gl.domain.dto.JournalLineDto;
 import com.erp.modules.gl.domain.enums.JournalSourceType;
@@ -157,6 +158,82 @@ public class CashBookJournalMirror {
             return -1;
         }
         return mirror(companyId, branchId, journal.get(), type, sourceUid, memo, null);
+    }
+
+    /**
+     * The reversal of a POS till cash journal (a late offline sale voided, ADR-0076): mirrors the
+     * reversal journal as {@code POS_VARIANCE} rows linked to the rows it undoes. Idempotent: a
+     * source that already has a reversal row is skipped.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int mirrorPosCashReversal(Long companyId, Long branchId, String sourceUid,
+                                     String journalUid, String memo) {
+        boolean already = txns.findByCompanyIdAndSourceRef(companyId, sourceUid).stream()
+                .anyMatch(t -> t.getTxnType() == CashTxnType.POS_VARIANCE
+                        && t.getReversalOfTransactionId() != null);
+        if (already) {
+            return 0;
+        }
+        Optional<JournalEntryDto> journal = journals.findPostedByUid(companyId, journalUid);
+        if (journal.isEmpty()) {
+            log.warn("Cash book: POS reversal journal {} not found in company {} - no cash row "
+                    + "written", journalUid, companyId);
+            return -1;
+        }
+        return mirror(companyId, branchId, journal.get(), CashTxnType.POS_VARIANCE, sourceUid, memo,
+                CashTxnType.POS_VARIANCE);
+    }
+
+    /**
+     * Dry run of {@link CashBookRepostMirroring}: how many cash-book rows the mirror WOULD write
+     * for a re-posted document. Writes nothing.
+     *
+     * @return rows it would write; 0 when already mirrored or no line touches a cash/bank account;
+     *         -1 when the journal is not in the ledger
+     */
+    @Transactional(readOnly = true)
+    public int pendingRows(String kind, Long companyId, String sourceRef, String journalUid) {
+        Optional<JournalEntryDto> journal;
+        switch (kind) {
+            case GlSaleRepostedPayload.SALE -> {
+                if (hasRows(companyId, sourceRef, CashTxnType.SALE_TENDER)) {
+                    return 0;
+                }
+                journal = journals.findPostedBySource(companyId, JournalSourceType.SALES, sourceRef);
+            }
+            case GlSaleRepostedPayload.SALE_VOID, GlSaleRepostedPayload.SALE_RETURN -> {
+                if (hasRows(companyId, sourceRef, CashTxnType.SALE_REFUND)) {
+                    return 0;
+                }
+                journal = journals.findPostedBySource(companyId,
+                        JournalSourceType.SALES_REVERSAL, sourceRef);
+            }
+            case GlSaleRepostedPayload.POS_CASH_VARIANCE -> {
+                if (hasRows(companyId, sourceRef, CashTxnType.POS_VARIANCE)) {
+                    return 0;
+                }
+                journal = journals.findPostedByUid(companyId, journalUid);
+            }
+            default -> throw new IllegalStateException("Unknown cash-book mirror " + kind);
+        }
+        if (journal.isEmpty()) {
+            return -1;
+        }
+        Map<Long, BigDecimal> net = new LinkedHashMap<>();
+        for (JournalLineDto line : journal.get().lines() == null ? List.<JournalLineDto>of()
+                : journal.get().lines()) {
+            BigDecimal dr = line.debitAmount() != null ? line.debitAmount() : BigDecimal.ZERO;
+            BigDecimal cr = line.creditAmount() != null ? line.creditAmount() : BigDecimal.ZERO;
+            net.merge(line.accountId(), dr.subtract(cr), BigDecimal::add);
+        }
+        int rows = 0;
+        for (Map.Entry<Long, BigDecimal> e : net.entrySet()) {
+            if (e.getValue().signum() != 0
+                    && accounts.findByCompanyIdAndGlAccountId(companyId, e.getKey()).isPresent()) {
+                rows++;
+            }
+        }
+        return rows;
     }
 
     // -------------------------------------------------------------------------

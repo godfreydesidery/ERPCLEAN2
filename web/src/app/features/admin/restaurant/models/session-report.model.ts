@@ -92,6 +92,16 @@ export interface SessionOpenBill {
   billedAmount: Amount | null;
 }
 
+/** ADR-0076 D-6: offline sales posted into the shift after it closed (null/absent when none). */
+export interface SessionLateSales {
+  count: Count;
+  grossTotalAmount: Amount;
+  /** Their net cash: already in the counted drawer, so it explains part of the variance. */
+  cashAmount: Amount;
+  /** Variance minus {@link cashAmount}; null when the shift has no count. */
+  adjustedVarianceAmount: Amount | null;
+}
+
 export interface SessionReport {
   sessionUid: string;
   sessionNumber: string;
@@ -107,5 +117,7 @@ export interface SessionReport {
   zRead: SessionZRead;
   items: SessionItem[];
   waiters: SessionWaiter[];
+  /** ADR-0076 D-6: late synced sales of a closed shift. */
+  lateSyncedSales?: SessionLateSales | null;
   openBills: { asAt: string; count: Count; billedAmount: Amount; bills: SessionOpenBill[] } | null;
 }

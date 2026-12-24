@@ -121,7 +121,7 @@
       </div>
     </div>
 
-    <!-- Undelivered background events (INT-G01) — read-only -->
+    <!-- Undelivered background events (INT-G01); Retry re-queues a FAILED one (GL.POST) -->
     <div class="card mb-3" aria-labelledby="peEventsTitle">
       <div class="card-body">
         <h2 id="peEventsTitle" class="h6 mb-2">Background updates not delivered</h2>
@@ -149,8 +149,9 @@
                     </span>
                   }
                   Updates that one module sends another (stock, ledger, receivables…) after a sale,
-                  receipt or posting. Failed ones are not retried automatically — share the
-                  reference with support. Figures that depend on them may be incomplete.
+                  receipt or posting. Failed ones are not retried automatically: fix the cause, then
+                  retry them, or share the reference with support. Figures that depend on them may
+                  be incomplete.
                 </p>
                 @if (eventState() === 'hidden') {
                   <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadEvents(0)">
@@ -177,6 +178,7 @@
                               <th scope="col">Status</th>
                               <th scope="col" class="num">Attempts</th>
                               <th scope="col">Reference</th>
+                              <th scope="col"><span class="visually-hidden">Actions</span></th>
                             </tr>
                           </thead>
                           <tbody>
@@ -194,6 +196,22 @@
                                 </td>
                                 <td class="num mono small">{{ ev.attemptCount }}</td>
                                 <td class="mono small">{{ ev.uid }}</td>
+                                <td>
+                                  @if (ev.status === 'FAILED') {
+                                    <button type="button" class="btn btn-sm btn-outline-primary text-nowrap"
+                                            [disabled]="!canRepost() || retryingUid() !== null"
+                                            [attr.title]="canRepost() ? null : 'Retrying needs permission to post journals.'"
+                                            [attr.aria-label]="'Retry ' + eventLabel(ev.eventType) + ' ' + ev.uid"
+                                            (click)="retryEvent(ev)">
+                                      @if (retryingUid() === ev.uid) {
+                                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                                      } @else {
+                                        <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>
+                                      }
+                                      Retry
+                                    </button>
+                                  }
+                                </td>
                               </tr>
                             }
                           </tbody>
@@ -209,6 +227,79 @@
         }
       </div>
     </div>
+
+    @if (canRepost()) {
+      <div class="card mb-3" role="region" aria-labelledby="peCatchUpTitle">
+        <div class="card-body">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <h2 id="peCatchUpTitle" class="h6 mb-0">Cash book catch-up</h2>
+            <span class="spacer flex-grow-1"></span>
+            <button type="button" class="btn btn-outline-primary btn-sm"
+                    [disabled]="catchUpBusy() !== null || !selectedCompanyId()" (click)="checkCashBook()">
+              @if (catchUpBusy() === 'checking') {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+              }
+              Check cash book
+            </button>
+          </div>
+          <p class="small text-muted mb-0 mt-1">
+            A sale re-posted from this screen before the cash book followed the re-post is in the ledger
+            but not in the cash book. Check lists them without changing anything.
+          </p>
+          @if (catchUpError()) {
+            <p class="text-danger small mt-2 mb-0" role="alert">{{ catchUpError() }}</p>
+          }
+          @if (catchUp(); as c) {
+            <div class="mt-2" aria-live="polite">
+              @if (c.rows.length === 0) {
+                <p class="small mb-0">Nothing to catch up: every re-posted document is already in the cash book.</p>
+              } @else {
+                <p class="small mb-1">
+                  @if (c.dryRun) {
+                    {{ c.found }} document{{ c.found === 1 ? '' : 's' }} missing from the cash book{{ c.truncated ? ' (showing the first batch; run again for the rest)' : '' }}.
+                  } @else {
+                    {{ c.written }} written{{ c.failed > 0 ? ', ' + c.failed + ' failed' : '' }}{{ c.truncated ? '; more remain, run again' : '' }}.
+                  }
+                </p>
+                <div class="erp-table-wrap">
+                  <table class="erp-table">
+                    <caption class="visually-hidden">Re-posted documents missing from the cash book</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Type</th><th scope="col">Document</th>
+                        <th scope="col" class="num">Cash rows</th><th scope="col">Result</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (r of c.rows; track r.sourceRef + r.mirror) {
+                        <tr>
+                          <td>{{ mirrorLabel(r.mirror) }}</td>
+                          <td>{{ r.documentNumber ?? r.sourceRef }}</td>
+                          <td class="num">{{ r.cashRows }}</td>
+                          <td>{{ r.outcome === 'WILL_WRITE' ? 'Will be written' : r.outcome === 'WRITTEN' ? 'Written' : 'Failed' }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              <div class="d-flex gap-2 mt-2">
+                @if (c.dryRun && c.found > 0) {
+                  <button type="button" class="btn btn-primary btn-sm" [disabled]="catchUpBusy() !== null"
+                          (click)="runCashBookCatchUp()">
+                    @if (catchUpBusy() === 'running') {
+                      <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+                    }
+                    Write {{ c.found }} to the cash book
+                  </button>
+                }
+                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="closeCatchUp()">Close</button>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+    }
 
     @if (notice()) {
       <div class="alert alert-success" role="status">{{ notice() }}</div>
@@ -266,7 +357,7 @@
                         <span class="status-tag status-tag--warn">Open</span>
                       } @else {
                         <span class="status-tag status-tag--ok">
-                          {{ e.outcome === 'ALREADY_POSTED' ? 'Already posted' : 'Re-posted' }}
+                          {{ e.outcome === 'ALREADY_POSTED' ? 'Already posted' : e.outcome === 'NOT_NEEDED' ? 'Not needed' : 'Re-posted' }}
                         </span>
                         @if (e.journalEntryUid) {
                           <a class="small ms-1" [routerLink]="['/admin/gl/journals/uid', e.journalEntryUid]">

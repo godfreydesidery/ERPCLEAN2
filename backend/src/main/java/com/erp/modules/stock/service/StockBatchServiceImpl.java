@@ -5,6 +5,8 @@ import com.erp.modules.stock.domain.entity.StockBatch;
 import com.erp.modules.stock.repository.StockBatchRepository;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.time.CompanyCalendar;
+import com.erp.platform.security.BranchReadGuard;
+import com.erp.platform.security.BranchReadScope;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -33,10 +35,13 @@ public class StockBatchServiceImpl implements StockBatchService {
     private final StockBatchRepository batches;
     private final ScopeGuard           scopeGuard;
     private final CompanyCalendar calendar;
+    private final BranchReadGuard branchGuard;
 
     public StockBatchServiceImpl(StockBatchRepository batches,
                                   ScopeGuard scopeGuard,
-                                  CompanyCalendar calendar) {
+                                  CompanyCalendar calendar,
+                                  BranchReadGuard branchGuard) {
+        this.branchGuard = branchGuard;
         this.batches    = batches;
         this.scopeGuard = scopeGuard;
         this.calendar   = calendar;
@@ -176,7 +181,15 @@ public class StockBatchServiceImpl implements StockBatchService {
     public Page<StockBatchDto> listExpiring(Long companyId, LocalDate horizon, Pageable pageable) {
         RequestContext.Principal principal = RequestContext.get();
         scopeGuard.assertCanActIn(principal, companyId);
-        return batches.findExpiring(companyId, horizon, pageable)
+        // Branch read restriction: a branch-limited caller sees only their assigned branches.
+        BranchReadScope scope = branchGuard.readScope(principal, companyId, null);
+        if (scope.everyBranchOfCompany()) {
+            return batches.findExpiring(companyId, horizon, pageable).map(this::toDto);
+        }
+        if (scope.branchIds().isEmpty()) {
+            return Page.empty(pageable);
+        }
+        return batches.findExpiringInBranches(companyId, horizon, scope.branchIds(), pageable)
                 .map(this::toDto);
     }
 

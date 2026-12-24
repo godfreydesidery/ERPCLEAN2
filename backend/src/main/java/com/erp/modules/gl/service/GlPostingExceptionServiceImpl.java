@@ -16,7 +16,10 @@ import com.erp.modules.sales.domain.dto.VatOutputSummaryDto;
 import com.erp.modules.sales.service.SalesInvoiceService;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
+import com.erp.modules.gl.domain.dto.GlSaleRepostedPayload;
 import com.erp.platform.audit.AuditLog;
+import com.erp.platform.events.DomainEventType;
+import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.audit.AuditOpenItemsQuery;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
@@ -68,6 +71,12 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     static final String RESOLVED = "RESOLVED";
     static final String REPOSTED = "REPOSTED";
     static final String ALREADY_POSTED = "ALREADY_POSTED";
+    /** User-safe reason shown on a reclass closed because its sale was voided. */
+    static final String VOIDED_COGS_NOTE = "Not needed: the sale was voided, so the cost of sales "
+            + "for stock that had no cost when it was sold no longer needs to be booked. "
+            + "Nothing was posted.";
+    static final String VOIDED_NOTE = "Not needed: the sale was voided, so its cash no longer "
+            + "needs to be moved out of the shift's cash over/short. Nothing was posted.";
 
     private final AuditOpenItemsQuery openItems;
     private final AuditService audit;
@@ -81,6 +90,8 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     private final GlConfigRepository glConfigs;
     private final JournalLineRepository lines;
     private final CompanyCalendar calendar;
+    private final OutboxPublisher outbox;
+    private final GlPostingExceptionDismissalService dismissal;
 
     public GlPostingExceptionServiceImpl(AuditOpenItemsQuery openItems, AuditService audit,
                                          JournalEntryRepository entries,
@@ -91,7 +102,11 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                                          SalesInvoiceService salesInvoices,
                                          GlConfigRepository glConfigs,
                                          JournalLineRepository lines,
-                                         CompanyCalendar calendar) {
+                                         CompanyCalendar calendar,
+                                         OutboxPublisher outbox,
+                                         GlPostingExceptionDismissalService dismissal) {
+        this.dismissal = dismissal;
+        this.outbox = outbox;
         this.calendar = calendar;
         this.salesInvoices = salesInvoices;
         this.glConfigs  = glConfigs;
@@ -164,6 +179,27 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
         if (kind == null || effectiveDate == null) {
             throw new ConflictException("This posting exception cannot be re-posted automatically. "
                     + "Post a manual journal for it instead.");
+        }
+
+        // (2b) G-15 / G-11: a posting that only makes sense while its sale stands is not needed
+        // once the sale is voided - a late offline sale's cash reclass (waiting for a closed
+        // period) and the catch-up cost of sales of an uncosted sale. Close it without posting.
+        if (sourceRef != null && salesInvoices.isVoid(companyId, sourceRef)) {
+            String note = null;
+            if (kind == GlPostingFailureKind.JOURNAL_DRAFT
+                    && sourceType == JournalSourceType.POS_VARIANCE) {
+                note = VOIDED_NOTE;
+            } else if (kind == GlPostingFailureKind.UNCOSTED_ISSUE
+                    || (kind == GlPostingFailureKind.SALE_COGS
+                            && d.path("args").path("uncosted").isArray()
+                            && !d.path("args").path("uncosted").isEmpty())) {
+                note = VOIDED_COGS_NOTE;
+            }
+            if (note != null) {
+                dismissal.dismissOne(companyId, exceptionUid, note);
+                return new GlPostingRepostResultDto(exceptionUid,
+                        GlPostingExceptionDismissalService.NOT_NEEDED, null, null, null);
+            }
         }
 
         // (3) idempotency: has a journal for this source appeared since the failure?
@@ -275,6 +311,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
     private GlPostingRepostResultDto resolve(Long companyId, AuditLog failed,
                                              RequestContext.Principal caller, String outcome,
                                              JournalEntry journal) {
+        publishCashBookBackfill(companyId, failed, journal);
         String batchNumber = batchNumberOf(companyId, journal);
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("outcome", outcome);
@@ -291,6 +328,44 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
         return new GlPostingRepostResultDto(failed.getTargetUid(), outcome,
                 journal != null ? journal.getUid() : null, batchNumber,
                 journal != null ? journal.getPostingDate() : null);
+    }
+
+    /**
+     * A sale / void / item-return whose posting failed never reached the cash book (the cash-book
+     * handler found no journal and moved on). Now that the journal exists, ask the cash book - via
+     * the outbox, in this transaction - to mirror it. The mirror is idempotent, so publishing for
+     * an ALREADY_POSTED closure is safe too.
+     */
+    private void publishCashBookBackfill(Long companyId, AuditLog failed, JournalEntry journal) {
+        if (journal == null) {
+            return;
+        }
+        JsonNode d = parse(failed.getDetail());
+        GlPostingFailureKind kind = enumOrNull(GlPostingFailureKind.class, text(d, "kind"));
+        JournalSourceType sourceType = enumOrNull(JournalSourceType.class, text(d, "sourceType"));
+        String sourceRef = text(d, "sourceRef");
+        if (kind == null || sourceRef == null) {
+            return;
+        }
+        String mirror = switch (kind) {
+            case SALE -> GlSaleRepostedPayload.SALE;
+            case SALE_VOID -> GlSaleRepostedPayload.SALE_VOID;
+            case SALE_RETURN -> GlSaleRepostedPayload.SALE_RETURN;
+            case REVERSAL -> sourceType == JournalSourceType.SALES_REVERSAL
+                    ? GlSaleRepostedPayload.SALE_VOID : null;
+            // G-15: a late offline sale's cash reclass that waited for a closed period.
+            case JOURNAL_DRAFT -> sourceType == JournalSourceType.POS_VARIANCE
+                    ? GlSaleRepostedPayload.POS_CASH_VARIANCE : null;
+            default -> null;
+        };
+        if (mirror == null) {
+            return;
+        }
+        Long branchId = failed.getBranchId();
+        outbox.publish(DomainEventType.GL_SALE_REPOSTED, DomainEventType.AGG_GL_POSTING_EXCEPTION,
+                journal.getId(), failed.getTargetUid(), companyId, branchId,
+                new GlSaleRepostedPayload(mirror, sourceRef, text(d, "documentNumber"),
+                        journal.getUid(), companyId, branchId));
     }
 
     private String batchNumberOf(Long companyId, JournalEntry journal) {
@@ -314,7 +389,7 @@ public class GlPostingExceptionServiceImpl implements GlPostingExceptionService 
                 text(d, "documentNumber"),
                 dateOrNull(text(d, "postingDate")),
                 amount != null ? new BigDecimal(amount) : null,
-                text(d, "reason"),
+                resolution != null && text(r, "note") != null ? text(r, "note") : text(d, "reason"),
                 row.getAt(),
                 resolution != null ? RESOLVED : OPEN,
                 resolution != null ? resolution.getAt() : null,

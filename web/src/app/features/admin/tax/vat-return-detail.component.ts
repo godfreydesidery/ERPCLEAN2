@@ -12,8 +12,11 @@ import {
   VatAdjustmentDto,
   VatAdjustmentReason,
   VatAdjustmentSign,
+  VatGlTieOutDto,
+  VatPriorPeriodDto,
   VatReturnDto,
   VatScheduleKind,
+  VatTieOutItemKind,
 } from './models/tax.model';
 import { TaxService } from './tax.service';
 import { CashbankService } from '../cashbank/cashbank.service';
@@ -43,6 +46,12 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  *  - Remove line
  *
  * FILED: shows filingRef/date + posted journal link, all read-only.
+ *
+ * G-20 (read-only, VAT.VIEW like the screen):
+ *  - Prior-period documents: documents dated in an already-filed month that this return carries at
+ *    their original dates (they are inside the output / input totals)
+ *  - Ledger tie-out: output / input VAT vs the VAT control accounts' movement for the period, the
+ *    difference and the items that explain it
  */
 @Component({
   selector: 'app-vat-return-detail',
@@ -80,6 +89,13 @@ export class VatReturnDetailComponent implements OnInit {
 
   // Remove loading set
   readonly removingUid = signal<string | null>(null);
+
+  // ── G-20: prior-period documents + ledger tie-out ─────────────────────────
+  readonly priorPeriod = signal<VatPriorPeriodDto | null>(null);
+  readonly tieOut = signal<VatGlTieOutDto | null>(null);
+  readonly insightsError = signal(false);
+  readonly priorOutput = computed(() => +(this.priorPeriod()?.outputVat ?? 0));
+  readonly priorInput = computed(() => +(this.priorPeriod()?.inputVat ?? 0));
 
   // ── Recompute ─────────────────────────────────────────────────────────────
   readonly recomputing = signal(false);
@@ -230,8 +246,22 @@ export class VatReturnDetailComponent implements OnInit {
         this.vatReturn.set(ret);
         this.state.set('idle');
         this.loadAdjustments();
+        this.loadInsights();
       },
       error: () => this.state.set('error'),
+    });
+  }
+
+  /** G-20: the prior-period documents and the ledger tie-out — both follow the return's figures. */
+  loadInsights(): void {
+    this.insightsError.set(false);
+    this.taxService.getPriorPeriodDocuments(this.uid()).subscribe({
+      next: (p) => this.priorPeriod.set(p),
+      error: () => this.insightsError.set(true),
+    });
+    this.taxService.getGlTieOut(this.uid()).subscribe({
+      next: (t) => this.tieOut.set(t),
+      error: () => this.insightsError.set(true),
     });
   }
 
@@ -255,6 +285,7 @@ export class VatReturnDetailComponent implements OnInit {
       next: (ret) => {
         this.vatReturn.set(ret);
         this.recomputing.set(false);
+        this.loadInsights();
         this.alerts.success('Recomputed', ret.returnNumber);
       },
       error: (err) => {
@@ -293,6 +324,7 @@ export class VatReturnDetailComponent implements OnInit {
         this.vatReturn.set(ret);
         this.filing.set(false);
         this.showFileForm.set(false);
+        this.loadInsights();
         this.alerts.success('VAT Return filed', ret.returnNumber);
       },
       error: (err) => {
@@ -388,6 +420,33 @@ export class VatReturnDetailComponent implements OnInit {
   /** Same as fmtMoney but renders an em-dash for null/undefined (e.g. purchasesTurnover — out of scope). */
   fmtOrDash(v: number | string | null | undefined): string {
     return v === null || v === undefined ? '—' : formatMoney(v);
+  }
+
+  /** Plain-language name of a prior-period document type. */
+  docTypeLabel(type: string): string {
+    switch (type) {
+      case 'INVOICE': return 'Invoice';
+      case 'CREDIT_NOTE': return 'Credit note';
+      case 'BILL': return 'Supplier bill';
+      case 'DEBIT_NOTE': return 'Debit note';
+      case 'CASH_EXPENSE': return 'Cash expense';
+      default: return type;
+    }
+  }
+
+  /** Plain-language name of a tie-out item. */
+  tieOutKindLabel(kind: VatTieOutItemKind): string {
+    switch (kind) {
+      case 'PRIOR_PERIOD_ON_RETURN': return 'Earlier-month document on this return';
+      case 'ENTERED_AFTER_FILING': return 'Entered after filing (carried on a later return)';
+      case 'OTHER_GL_ENTRY': return 'Journal with no VAT document';
+      default: return kind;
+    }
+  }
+
+  /** True when an amount is (numerically) non-zero — for the "ties out" check. */
+  nonZero(v: number | string | null | undefined): boolean {
+    return Math.abs(+(v ?? 0)) > 0.001;
   }
 
   adjReasonLabel(reason: VatAdjustmentReason): string {

@@ -45,6 +45,23 @@ public class TabularCsvRenderer {
         return baos.toByteArray();
     }
 
+    /**
+     * Several reports one after another in ONE file, separated by a blank line — the
+     * management-accounts pack (G-60).
+     */
+    public byte[] renderAll(List<TabularRenderModel> models) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        boolean first = true;
+        for (TabularRenderModel model : models) {
+            if (!first) {
+                out.writeBytes(System.lineSeparator().getBytes(StandardCharsets.UTF_8));
+            }
+            first = false;
+            out.writeBytes(render(model));
+        }
+        return out.toByteArray();
+    }
+
     // -------------------------------------------------------------------------
 
     private String join(String... cells) {

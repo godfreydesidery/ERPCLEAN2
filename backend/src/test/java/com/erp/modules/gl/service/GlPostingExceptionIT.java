@@ -261,12 +261,12 @@ class GlPostingExceptionIT extends PostgresIntegrationTest {
                 .orElseThrow();
     }
 
-    /** The posters swallow; their REQUIRES_NEW commit may still report the rollback. */
+    /**
+     * The posters swallow, and since INT-G02 their REQUIRES_NEW commit no longer reports the
+     * rollback either: an {@code UnexpectedRollbackException} here used to escape into the stock
+     * handlers and roll the stock movement back. Any exception now fails the test.
+     */
     private static void attempt(Runnable call) {
-        try {
-            call.run();
-        } catch (org.springframework.transaction.TransactionException expected) {
-            // swallowed posting — the poster's own transaction was rolled back
-        }
+        call.run();
     }
 }
