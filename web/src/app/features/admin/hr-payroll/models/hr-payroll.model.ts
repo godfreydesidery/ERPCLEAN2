@@ -100,6 +100,8 @@ export interface PayrollRunDto {
   paidAt: string | null;
   reversedAt: string | null;
   approvedBy: string | null;
+  /** Display name of the approving user (null when unapproved or unresolved). */
+  approvedByName?: string | null;
   postedBy: string | null;
   glEntryUid: string | null;
   reversalOfRunUid: string | null;

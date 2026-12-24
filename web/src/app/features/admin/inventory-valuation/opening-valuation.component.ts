@@ -2,6 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { EMPTY, expand, map, reduce } from 'rxjs';
+import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
@@ -43,7 +45,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-opening-valuation',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './opening-valuation.component.html',
   styleUrl: './opening-valuation.component.scss',
 })
@@ -83,6 +85,11 @@ export class OpeningValuationComponent implements OnInit {
     isNaN(+(String(this.openingCostStr() ?? '').trim())) ||
     this.saving() ||
     this.loadState() === 'loading',
+  );
+
+  /** The unvalued rows as picker options (filter box over a native select, all rows loaded). */
+  readonly productOptions = computed<UidOption[]>(() =>
+    this.unvaluedRows().map((r) => ({ uid: r.stockOnHandUid, label: r.label })),
   );
 
   readonly hasUnvalued = computed(() => this.unvaluedRows().length > 0);
@@ -141,11 +148,12 @@ export class OpeningValuationComponent implements OnInit {
           return;
         }
 
-        // Cross-reference with on-hand list to get stockOnHandUid (= StockOnHandDto.uid).
-        // Fetch a broad page; product IDs are matched by productId (Long id as string).
+        // Cross-reference with the on-hand rows to get stockOnHandUid (= StockOnHandDto.uid),
+        // matched by productId (Long id as string). EVERY page is read: a branch with more rows
+        // than one page used to lose the uncosted products that sat beyond the first 500.
         // Scope (company + active branch) is governed server-side by the request context.
-        this.stockService.listOnHand(undefined, 0, 500).subscribe({
-          next: ({ rows: onHandRows }) => {
+        this.loadAllOnHand().subscribe({
+          next: (onHandRows) => {
             const productIdToOnHandUid = new Map<string, string>(
               onHandRows.map((oh: StockOnHandDto) => [oh.productId, oh.uid]),
             );
@@ -175,6 +183,16 @@ export class OpeningValuationComponent implements OnInit {
           err instanceof HttpErrorResponse && err.status === 403 ? 'forbidden' : 'error',
         ),
     });
+  }
+
+  /** Every on-hand row of the active branch, following the pager until it runs out. */
+  private loadAllOnHand() {
+    const size = 500;
+    return this.stockService.listOnHand(undefined, 0, size).pipe(
+      expand((p) => (p.meta.hasNext ? this.stockService.listOnHand(undefined, p.meta.page + 1, size) : EMPTY)),
+      map((p) => p.rows),
+      reduce((all, rows) => all.concat(rows), [] as StockOnHandDto[]),
+    );
   }
 
   submit(): void {

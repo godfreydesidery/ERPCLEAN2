@@ -4,6 +4,9 @@ import { Component, computed, DestroyRef, inject, input, signal } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { SupplierModel } from '../models/party.model';
+import { SupplierService } from '../parties/supplier.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
@@ -55,7 +58,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-purchase-order-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './purchase-order-detail.component.html',
   styleUrl: './purchase-order-detail.component.scss',
 })
@@ -64,6 +67,7 @@ export class PurchaseOrderDetailComponent {
   private readonly purchaseSettingsService = inject(PurchaseSettingsService);
   private readonly productService = inject(ProductService);
   private readonly stockService = inject(StockService);
+  private readonly supplierService = inject(SupplierService);
   private readonly documentsService = inject(DocumentsService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
@@ -167,6 +171,16 @@ export class PurchaseOrderDetailComponent {
   readonly voiding = signal(false);
   readonly voidError = signal<string | null>(null);
 
+  // ── Change supplier (DRAFT only) ───────────────────────────────────────────
+  readonly showChangeSupplier = signal(false);
+  readonly supplierSearchQ = signal('');
+  readonly supplierResults = signal<SupplierModel[]>([]);
+  readonly pickedSupplier = signal<{ uid: string; label: string } | null>(null);
+  readonly confirmSupplier = signal(false);
+  readonly changingSupplier = signal(false);
+  readonly supplierError = signal<string | null>(null);
+  private readonly supplierSearch$ = new Subject<string>();
+
   // ── Print PDF ────────────────────────────────────────────────────────────
   readonly printing = signal(false);
   readonly printError = signal<string | null>(null);
@@ -197,6 +211,16 @@ export class PurchaseOrderDetailComponent {
     const p = this.po();
     if (!p) return '';
     return p.orderNumber ?? 'DRAFT';
+  });
+
+  /**
+   * "Change supplier": DRAFT only, and not while the order is under approval (the server refuses
+   * that too — this just avoids offering a dead button), and only to PO creators.
+   */
+  readonly canChangeSupplier = computed(() => {
+    if (!this.isDraft() || !this.canCreate()) return false;
+    const status = this.effectiveApprovalStatus();
+    return status !== 'PENDING' && status !== 'APPROVED';
   });
 
   readonly hasLines = computed(() => this.lines().length > 0);
@@ -302,6 +326,22 @@ export class PurchaseOrderDetailComponent {
       .subscribe({
         next: ({ rows }) => this.productResults.set(rows.filter((r) => r.status !== 'ARCHIVED')),
         error: () => this.productResults.set([]),
+      });
+
+    this.supplierSearch$
+      .pipe(
+        debounceTime(300),
+        distinctUntilChanged(),
+        switchMap((q) => {
+          const companyId = this.po()?.companyId;
+          if (!companyId || !q.trim()) { this.supplierResults.set([]); return []; }
+          return this.supplierService.list(companyId, q.trim(), 0, 10);
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe({
+        next: ({ rows }) => this.supplierResults.set(rows.filter((s) => s.status === 'ACTIVE')),
+        error: () => this.supplierResults.set([]),
       });
 
     queueMicrotask(() => this.init());
@@ -622,6 +662,67 @@ export class PurchaseOrderDetailComponent {
       error: (err) => {
         this.placeError.set(this.messageFrom(err, 'Could not place order.'));
         this.placing.set(false);
+      },
+    });
+  }
+
+  // ── Change supplier ────────────────────────────────────────────────────────
+
+  openChangeSupplier(): void {
+    this.supplierSearchQ.set('');
+    this.supplierResults.set([]);
+    this.pickedSupplier.set(null);
+    this.confirmSupplier.set(false);
+    this.supplierError.set(null);
+    this.showChangeSupplier.set(true);
+  }
+
+  closeChangeSupplier(): void {
+    if (this.changingSupplier()) return;
+    this.showChangeSupplier.set(false);
+  }
+
+  onSupplierSearchChange(q: string): void {
+    this.supplierSearchQ.set(q);
+    this.pickedSupplier.set(null);
+    this.confirmSupplier.set(false);
+    this.supplierSearch$.next(q);
+  }
+
+  pickSupplier(s: SupplierModel): void {
+    const label = `${s.code} — ${s.displayName}`;
+    this.pickedSupplier.set({ uid: s.uid, label });
+    this.supplierSearchQ.set(label);
+    this.supplierResults.set([]);
+    this.supplierError.set(null);
+  }
+
+  /** First click asks for confirmation (the order's payment terms follow the new supplier). */
+  askChangeSupplier(): void {
+    if (!this.pickedSupplier()) {
+      this.supplierError.set('Choose a supplier.');
+      return;
+    }
+    this.supplierError.set(null);
+    this.confirmSupplier.set(true);
+  }
+
+  changeSupplier(): void {
+    const picked = this.pickedSupplier();
+    if (!picked || this.changingSupplier()) return;
+    this.changingSupplier.set(true);
+    this.supplierError.set(null);
+    this.purchasesService.updateOrder(this.uid(), { supplierUid: picked.uid }).subscribe({
+      next: () => {
+        this.changingSupplier.set(false);
+        this.showChangeSupplier.set(false);
+        this.alerts.success('Supplier changed');
+        this.refetchPo();
+      },
+      error: (err) => {
+        this.supplierError.set(this.messageFrom(err, 'Could not change the supplier.'));
+        this.confirmSupplier.set(false);
+        this.changingSupplier.set(false);
       },
     });
   }

@@ -120,7 +120,7 @@ class PayrollRunServiceImplTest {
                 employees, contracts, recurringItems, loans, payComponents,
                 departments, leaveRequests, calculator, numberGenerator,
                 outbox, scopeGuard, audit, cashDirectEntryService, glConfigResolver, companies,
-                loanInstallments);
+                loanInstallments, mock(com.erp.modules.iam.service.UserLookupService.class));
 
         RequestContext.set(new RequestContext.Principal(1L, "test@erp.com", false, 10L, null, null));
     }

@@ -279,6 +279,12 @@ export class SalesInvoiceDetailComponent {
     this.isDraft() && this.hasLines() && this.canCreate(),
   );
 
+  /** The line's VAT rate is a fraction (0.18); show it as a percentage ("18"). */
+  vatPercent(rate: string | number | null | undefined): string {
+    const pct = Number(rate ?? 0) * 100;
+    return Number.isFinite(pct) ? String(Number(pct.toFixed(4))) : '0';
+  }
+
   constructor() {
     // Debounced product search for the line picker.
     this.productSearch$
