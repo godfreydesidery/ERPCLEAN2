@@ -340,7 +340,7 @@ export class BulkImportComponent {
     const ok = await this.confirmDialog.confirm({
       title: 'Commit this import?',
       message: this.isAtomic()
-        ? 'The whole file is imported now, or nothing is if any row fails. The changes are not rolled back automatically.'
+        ? 'The whole file is imported now, or nothing is if any row fails. Once imported, the changes stay: they are not undone automatically.'
         : 'Valid rows are created or updated now. The changes are not rolled back automatically.',
       confirmLabel: 'Commit import',
       tone: 'danger',
