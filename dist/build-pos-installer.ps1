@@ -1,9 +1,14 @@
 <#
     Builds the OrbixPOS Windows installer from a release zip. MAINTAINER TOOL - never shipped.
 
-      .\dist\build-pos-installer.ps1                         # from the zip of pubspec's version
-      .\dist\build-pos-installer.ps1 -Zip dist\OrbixPOS-1.15.0+38-windows.zip
+      .\dist\build-pos-installer.ps1                         # from the newest general zip of pubspec's version
+      .\dist\build-pos-installer.ps1 -Zip dist\orbixpos\2026-12-25_1840_1.15.0+38\OrbixPOS-1.15.0+38-windows.zip
       .\dist\build-pos-installer.ps1 -Force                  # replace an existing setup.exe
+
+    The setup.exe is written NEXT TO the zip it was built from (same dated folder). Without -Zip
+    it takes the newest dist\orbixpos\*\OrbixPOS-<pubspec version>-windows.zip (general build, no
+    tag; folders sort by their date prefix), else the legacy dist\ root path. When it is run
+    directly, BUILD.txt in that folder is not touched (build-pos.ps1 writes it).
 
     dist\build-pos.ps1 runs this at the end of every release build, so normally you never call
     it yourself. Call it directly to make the installer for a zip that was built before the
@@ -11,7 +16,7 @@
 
     It unzips the release zip, checks pos_app.exe carries the zip's version, and compiles
     pos_app\windows\installer\orbixpos.iss over those exact files into
-    dist\OrbixPOS-<version>-setup.exe. The installer and the zip of one version therefore hold
+    OrbixPOS-<version>-setup.exe beside the zip. The installer and the zip of one version therefore hold
     the same app, byte for byte. It prints the SHA-256.
 
     What the installer does (install, upgrade in place, settings reset, uninstall) is described
@@ -25,9 +30,10 @@
 
 [CmdletBinding()]
 param(
-    # The release zip. Default: dist\OrbixPOS-<pubspec version>-windows.zip.
+    # The release zip. Default: the newest dist\orbixpos\<stamp>_<ver>\OrbixPOS-<pubspec version>-windows.zip
+    # (legacy fallback: dist\OrbixPOS-<pubspec version>-windows.zip).
     [string] $Zip,
-    # Overwrite dist\OrbixPOS-<version>-setup.exe if it already exists.
+    # Overwrite OrbixPOS-<version>-setup.exe next to the zip if it already exists.
     [switch] $Force
 )
 
@@ -67,7 +73,18 @@ Write-Ok "Inno Setup: $Iscc"
 if (-not $Zip) {
     $line = Select-String -Path (Join-Path $PosDir 'pubspec.yaml') -Pattern '^version:\s*(\S+)' | Select-Object -First 1
     if ($null -eq $line) { Stop-WithError "No 'version:' line in pos_app\pubspec.yaml." }
-    $Zip = Join-Path $ScriptDir "OrbixPOS-$($line.Matches[0].Groups[1].Value)-windows.zip"
+    $ver = $line.Matches[0].Groups[1].Value
+    $zipName = "OrbixPOS-$ver-windows.zip"
+    # Newest dated build folder (names start with yyyy-MM-dd_HHmm, so name order = time order)
+    # holding the general (untagged) zip of this version; else the legacy dist-root path.
+    $found = $null
+    $posRoot = Join-Path $ScriptDir 'orbixpos'
+    if (Test-Path $posRoot) {
+        $found = Get-ChildItem $posRoot -Directory | Sort-Object Name -Descending |
+            ForEach-Object { Join-Path $_.FullName $zipName } |
+            Where-Object { Test-Path $_ } | Select-Object -First 1
+    }
+    if ($found) { $Zip = $found } else { $Zip = Join-Path $ScriptDir $zipName }
 }
 if (-not (Test-Path $Zip)) { Stop-WithError "Release zip not found: $Zip`n`nBuild it first with dist\build-pos.ps1." }
 $Zip = (Resolve-Path $Zip).Path
@@ -80,7 +97,7 @@ $Version  = $Matches[1]
 $Numeric  = "$($Matches[2]).$($Matches[3]).$($Matches[4]).$($Matches[5])"
 $BuildName = "$($Matches[2]).$($Matches[3]).$($Matches[4])"
 $Suffix   = "$($Matches[6])"            # '' for the general build, '-kilimanjaro' for a client build
-$SetupPath = Join-Path $ScriptDir "OrbixPOS-$Version$Suffix-setup.exe"
+$SetupPath = Join-Path (Split-Path -Parent $Zip) "OrbixPOS-$Version$Suffix-setup.exe"   # next to the zip
 Write-Ok "zip $ZipName (version $Version)"
 
 if ((Test-Path $SetupPath) -and -not $Force) {

@@ -3,8 +3,10 @@
 ## Building — double-click `dist\build-hq.cmd`
 
 It asks which app(s) to build, then each one's server address (press Enter to
-keep the default shown), tests, builds, and leaves the APKs here with a `.json`
-record beside each (brand, app id, server, commit, SHA-256). The window stays
+keep the default shown), tests, builds, and leaves the APKs in a dated folder
+`dist\orbixhq\<yyyy-MM-dd_HHmm>_<version>[_<tag>]\` (e.g. `2026-12-25_1840_1.7.0+17`)
+with a `.json` record beside each APK (brand, app id, server, commit, SHA-256) and a
+`BUILD.txt` for the run. Every build keeps its own folder, so you can fetch a given build date. The window stays
 open at the end. Options for a terminal are listed at the top of
 `dist\build-hq.ps1`.
 

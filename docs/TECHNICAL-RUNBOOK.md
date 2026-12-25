@@ -1114,7 +1114,7 @@ The live test drives the real service layer end to end: login → numeric contex
 catalogue/units/prices → walk-in customer + agent → till → open session → ring (server-priced,
 FINALISED) → idempotent replay (same invoice) → receipt → x-read → close → reconcile.
 
-Ship as `dist/OrbixPOS-<version>-windows.zip`, zipped from the `Release` directory.
+Ship as `dist/orbixpos/<yyyy-MM-dd_HHmm>_<version>/OrbixPOS-<version>-windows.zip` (built by `dist/build-pos.ps1`), zipped from the `Release` directory.
 
 **Host configuration** is done in the app: login screen → *Server setup* → set the ERP host and
 *Test connection*. `/api/v1` is appended automatically.

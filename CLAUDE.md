@@ -194,6 +194,22 @@ Deployment lives under `infra/`, not in the app modules:
 
 Prod/QA never wipe the DB (see the migration rules). `backend/Dockerfile` builds the API image.
 
+### App build outputs — one dated folder per build (owner rule, 2026-12-25)
+
+Every OrbixHQ APK, Orbix App (PWA) and Orbix POS build goes into its **own dated folder** under
+`D:\My_Works\ERP\ERPCLEAN2\dist\`. The root is ERPCLEAN2, not its parent `D:\My_Works\ERP\`,
+where the `wt-*` worktrees live. A build run in a worktree is moved into ERPCLEAN2's `dist` and
+removed from the worktree. Never leave a build loose in `dist\`:
+
+- `dist\orbixhq\<yyyy-MM-dd_HHmm>_<version>[_<tag>]\`: all brand APKs of one run, each with its `.json`
+- `dist\orbixapp\<yyyy-MM-dd_HHmm>_<version>\`: the PWA zip and its `.json`
+- `dist\orbixpos\<yyyy-MM-dd_HHmm>_<version>[_<tag>]\`: Windows zip, `setup.exe` and Android APK of one version
+
+Each folder holds a `BUILD.txt` with the build time, version, commit, branch, and the SHA-256 of every
+file. File names inside the folder stay as they are. `build-hq.ps1`, `build-pwa.ps1` and `build-pos.ps1`
+do this themselves. An output built by hand (e.g. the POS Android APK) goes in the same version's folder
+and is added to its `BUILD.txt`. Nothing under these folders is ever committed.
+
 ## Config quick reference
 
 - Ports: API `8081` (`ERP_API_PORT`), actuator/Prometheus `9090` (`ERP_MANAGEMENT_PORT`, separate

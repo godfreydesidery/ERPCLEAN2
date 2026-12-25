@@ -3,7 +3,7 @@
 
       .\dist\build-pos.ps1               # test, build, zip (notes from pos_app\release\notes\)
       .\dist\build-pos.ps1 -SkipTests    # skip `flutter test` (not for a release)
-      .\dist\build-pos.ps1 -Force        # overwrite an existing zip of this version
+      .\dist\build-pos.ps1 -Force        # overwrite a zip already in this minute's folder
       .\dist\build-pos.ps1 -Notes x.txt  # use another notes file (e.g. a throwaway test build)
       .\dist\build-pos.ps1 -Tag kilimanjaro -Server https://erp-kilimanjaro.orbixsystems.app
                                          # a client build: fresh installs start on that server;
@@ -11,10 +11,14 @@
 
     Steps: read the version from pos_app\pubspec.yaml, run `flutter test`, run
     `flutter build windows --release`, check pos_app.exe is there and carries that version, then
-    zip the Release folder with the documents below into dist\OrbixPOS-<version>-windows.zip and
-    print its SHA-256. Then build the installer dist\OrbixPOS-<version>-setup.exe from that zip
+    zip the Release folder with the documents below into
+    dist\orbixpos\<yyyy-MM-dd_HHmm>_<version>[_<tag>]\OrbixPOS-<version>-windows.zip and print its
+    SHA-256. Then build OrbixPOS-<version>-setup.exe from that zip into the SAME folder
     (dist\build-pos-installer.ps1, needs Inno Setup 6), so the two hold the same app. Without
-    Inno Setup it warns and still finishes with the zip.
+    Inno Setup it warns and still finishes with the zip. The folder also gets BUILD.txt (version,
+    build time, commit, branch, tag/server, SHA-256 of each file). The timestamp is taken once
+    at start, local time, e.g. dist\orbixpos\2026-12-25_1840_1.15.2+40\. Folder names sort by
+    date, so the newest build is last.
 
     One version, one zip. Every materially different build gets a NEW version. To release:
       1. bump `version:` in pos_app\pubspec.yaml (e.g. 1.5.2+10 -> 1.5.3+11);
@@ -23,8 +27,8 @@
       3. if the cashier-facing behaviour changed, update docs\pos-user-manual\ and rebuild the
          manual (bash docs/tools/build-pos-manual.sh) so docs\POS-USER-MANUAL.docx is current;
       4. commit, then run this script.
-    It refuses to overwrite an existing zip of the same version unless -Force, so two different
-    builds can never be told apart only by their date.
+    Each run writes a new dated folder, so earlier builds are never overwritten; -Force only
+    matters for a same-minute re-run into the same folder.
 
     What goes in the zip besides the app (every document as .md AND .txt):
       README.md / .txt                    pos_app\release\README.md (install / setup / HTTPS /
@@ -51,7 +55,7 @@ param(
     [string] $Notes,
     # Skip `flutter test`. For a quick local build only - never for a release.
     [switch] $SkipTests,
-    # Overwrite dist\OrbixPOS-<version>-windows.zip if it already exists.
+    # Overwrite the zip if this run's dated folder already holds one (same-minute re-run).
     [switch] $Force,
     # Server address a fresh install starts with (POS_HOST), e.g. https://erp-kilimanjaro.orbixsystems.app.
     # A till that already has a server keeps its own; only a new install or a settings reset uses it.
@@ -73,10 +77,23 @@ $NotesDir   = Join-Path $PosDir 'release\notes'
 $Manual     = Join-Path $RepoRoot 'docs\POS-USER-MANUAL.docx'
 $ManualMd   = Join-Path $RepoRoot 'docs\POS-USER-MANUAL.md'
 $Md2Txt     = Join-Path $ScriptDir 'md2txt.js'
+$Stamp      = Get-Date    # taken ONCE: zip, setup.exe and BUILD.txt of this run share one folder
 
 function Write-Step { param([string]$m) Write-Host ''; Write-Host "==> $m" -ForegroundColor White }
 function Write-Ok   { param([string]$m) Write-Host "  ok  $m" -ForegroundColor Green }
 function Write-Warn { param([string]$m) Write-Host "  !!  $m" -ForegroundColor Yellow }
+# Earlier build folders of this same version (and tag). Two different builds that carry one
+# version cannot be told apart on a phone or till, so a rebuild meant for hand-out wants a bump.
+function Get-SameVersionBuilds {
+    param([string]$Root, [string]$Version, [string]$Tag, [string]$Current)
+    if (-not (Test-Path $Root)) { return @() }
+    $tail = [regex]::Escape($Version)
+    if ($Tag) { $tail = $tail + '_' + [regex]::Escape($Tag) }
+    $pattern = '^\d{4}-\d{2}-\d{2}_\d{4}_' + $tail + '$'
+    return @(Get-ChildItem -LiteralPath $Root -Directory |
+        Where-Object { $_.Name -match $pattern -and $_.Name -ne $Current } |
+        Sort-Object Name | ForEach-Object { $_.Name })
+}
 function Stop-WithError {
     param([string]$m)
     Write-Host ''; Write-Host 'ERROR' -ForegroundColor Red; Write-Host ''; Write-Host $m; Write-Host ''
@@ -110,13 +127,23 @@ if ($Server -and $Server -notmatch '^https?://[^/\s]+$') {
     Stop-WithError "-Server must be like https://erp.example.com (no path, no /api/v1), not '$Server'."
 }
 $Suffix  = if ($Tag) { "-$Tag" } else { '' }
-$ZipPath = Join-Path $ScriptDir "OrbixPOS-$Version$Suffix-windows.zip"
+# One dated folder per run: dist\orbixpos\<yyyy-MM-dd_HHmm>_<version>[_<tag>]\ holds the zip,
+# the setup.exe and BUILD.txt. File names inside are unchanged.
+$FolderName = "$($Stamp.ToString('yyyy-MM-dd_HHmm'))_$Version"
+if ($Tag) { $FolderName = "${FolderName}_$Tag" }
+$OutDir  = Join-Path (Join-Path $ScriptDir 'orbixpos') $FolderName
+$ZipPath = Join-Path $OutDir "OrbixPOS-$Version$Suffix-windows.zip"
 Write-Ok "version $Version"
+$SameVersion = Get-SameVersionBuilds -Root (Join-Path $ScriptDir 'orbixpos') -Version $Version -Tag $Tag -Current $FolderName
+if ($SameVersion.Count -gt 0) {
+    Write-Warn ("version $Version was already built: " + ($SameVersion -join ', '))
+    Write-Warn "phones and tills cannot tell two builds of one version apart - bump 'version:' in pos_app\pubspec.yaml if this build is to be handed out"
+}
 if ($Server) { Write-Ok "fresh installs start on $Server (tag $Tag)" }
 
 if ((Test-Path $ZipPath) -and -not $Force) {
     Stop-WithError ("$ZipPath already exists.`n`n" +
-        "Bump 'version:' in pos_app\pubspec.yaml for a new build, or pass -Force to replace it.")
+        "Wait a minute (the folder name carries the build minute), or pass -Force to replace it.")
 }
 
 # Plain ASCII only: the documents are opened in Notepad on whatever code page the till has, and
@@ -260,6 +287,7 @@ try {
         if (-not (Test-Path (Join-Path $Staging $f))) { Stop-WithError "The converter did not produce $f." }
     }
 
+    New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
     if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::CreateFromDirectory($Staging, $ZipPath)
@@ -274,7 +302,7 @@ Write-Ok "SHA-256 $Sha"
 
 # ---------------------------------------------------------------------------
 Write-Step 'Building the installer'
-$SetupPath = Join-Path $ScriptDir "OrbixPOS-$Version$Suffix-setup.exe"
+$SetupPath = Join-Path $OutDir "OrbixPOS-$Version$Suffix-setup.exe"   # the installer writes next to -Zip
 $InstallerScript = Join-Path $ScriptDir 'build-pos-installer.ps1'
 $HaveInno = ($null -ne (Get-Command ISCC.exe -ErrorAction SilentlyContinue)) -or @(
     (Join-Path $env:LOCALAPPDATA 'Programs\Inno Setup 6\ISCC.exe'),
@@ -290,8 +318,36 @@ if ($HaveInno) {
     $SetupPath = $null
 }
 
+if ($SetupPath -and -not (Test-Path $SetupPath)) { Stop-WithError "The installer reported success but $SetupPath is missing." }
+
+# BUILD.txt: what this folder is, and the SHA-256 of every file in it.
+$FullCommit = ''
+Push-Location $RepoRoot
+try { $FullCommit = (& git rev-parse HEAD | Select-Object -First 1).Trim() } finally { Pop-Location }
+$Lines = @(
+    'OrbixPOS Windows build',
+    '',
+    'Product : OrbixPOS (Windows till)',
+    "Version : $Version",
+    "Built   : $($Stamp.ToString('yyyy-MM-dd HH:mm:ss zzz'))",
+    "Commit  : $Commit  ($FullCommit)",
+    "Branch  : $Branch"
+)
+if ($Tag)    { $Lines += "Tag     : $Tag" }
+if ($Server) { $Lines += "Server  : $Server (fresh installs start here)" }
+$Lines += ''
+$Lines += 'Files (SHA-256  file):'
+foreach ($f in @($ZipPath, $SetupPath) | Where-Object { $_ -and (Test-Path $_) }) {
+    $Lines += "$((Get-FileHash -Algorithm SHA256 $f).Hash.ToLower())  $(Split-Path -Leaf $f)"
+}
+[IO.File]::WriteAllText((Join-Path $OutDir 'BUILD.txt'), (($Lines -join "`r`n") + "`r`n"), $Utf8)
+
 Write-Host ''
 Write-Host "Done. OrbixPOS $Version from $Branch @ $Commit" -ForegroundColor Green
+Write-Host "Folder:    $OutDir"
+if ($SameVersion.Count -gt 0) {
+    Write-Warn ("same version as earlier build(s): " + ($SameVersion -join ', ') + ' - bump the version before handing it out')
+}
 Write-Host "Zip:       $ZipPath"
 if ($SetupPath) { Write-Host "Installer: $SetupPath" }
 Write-Host 'Before handing it over: install it on a test PC, start OrbixPOS, and do a test sale + print.'
