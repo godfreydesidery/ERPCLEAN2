@@ -328,13 +328,38 @@ public class OrganisationServiceImpl implements OrganisationService {
             throw new ConflictException("This is the platform organisation. Use \"Return to my "
                     + "organisation\" to go back to it.");
         }
-        var company = companies.findByOrganisationIdOrderByName(org.getId()).stream().findFirst()
-                .orElseThrow(() -> new NotFoundException("This organisation has no company yet."));
-        var branch = branches.findByCompanyIdAndIsDefaultTrue(company.getId())
-                .or(() -> branches.findByCompanyIdOrderByName(company.getId()).stream().findFirst())
-                .orElseThrow(() -> new NotFoundException("This organisation has no branch yet."));
+        var orgCompanies = companies.findByOrganisationIdOrderByName(org.getId());
+        if (orgCompanies.isEmpty()) {
+            throw new NotFoundException("This organisation has no company yet.");
+        }
+        var branch = entryBranch(orgCompanies)
+                .orElseThrow(() -> new NotFoundException(
+                        "None of this organisation's companies has a branch yet."));
         return new com.erp.modules.iam.domain.dto.TenantEntryDto(org.getUid(), org.getName(),
-                company.getName(), branch.getUid(), branch.getName(), branch.getCode());
+                branch.getCompany().getName(), branch.getUid(), branch.getName(), branch.getCode());
+    }
+
+    /**
+     * The branch the operator lands in, searched across ALL the tenant's companies (by name): a
+     * usable default branch first, then any usable branch, then any branch at all. Looking only at
+     * the first company by name refused a tenant whose newest company had no branch yet, while its
+     * other company had several.
+     */
+    private java.util.Optional<com.erp.modules.iam.domain.entity.Branch> entryBranch(
+            List<com.erp.modules.iam.domain.entity.Company> orgCompanies) {
+        for (var c : orgCompanies) {
+            var preferred = branches.findByCompanyIdAndIsDefaultTrue(c.getId())
+                    .filter(com.erp.modules.iam.domain.entity.Branch::isUsableForSession);
+            if (preferred.isPresent()) {
+                return preferred;
+            }
+        }
+        List<com.erp.modules.iam.domain.entity.Branch> all = orgCompanies.stream()
+                .flatMap(c -> branches.findByCompanyIdOrderByName(c.getId()).stream())
+                .toList();
+        return all.stream().filter(com.erp.modules.iam.domain.entity.Branch::isUsableForSession)
+                .findFirst()
+                .or(() -> all.stream().findFirst());
     }
 
     @Override
