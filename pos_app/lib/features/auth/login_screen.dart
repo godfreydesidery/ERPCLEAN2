@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/theme.dart';
 import '../../core/config/app_config.dart';
 import '../../core/version.dart';
+import '../../l10n/l10n.dart';
 import '../../models/restaurant.dart';
 import '../../state/app_controller.dart';
 import '../../widgets/on_screen_keyboard.dart';
@@ -54,7 +55,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       showSetupDialog(context, ref);
     } else if (_taps >= 4) {
       final left = _setupTaps - _taps;
-      showToast(context, '$left more ${left == 1 ? 'tap' : 'taps'} for Server setup.');
+      showToast(context, context.l10n.loginTapsLeft(left));
     }
   }
 
@@ -171,7 +172,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: OnScreenKeyboard(
                         controller: _activeController,
                         onEnter: _enter,
-                        enterLabel: _active == _Field.pass ? 'Sign in' : 'Enter',
+                        enterLabel: _active == _Field.pass ? context.l10n.loginSignIn : context.l10n.loginEnter,
                       ),
                     ),
                   ),
@@ -236,14 +237,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text('Waiters', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        Text(context.l10n.loginWaiters,
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
-        const Text('Tap your name, then enter your PIN or password.',
-            style: TextStyle(color: AppColors.ink2)),
+        Text(context.l10n.loginTapYourName,
+            style: const TextStyle(color: AppColors.ink2)),
         const SizedBox(height: 12),
         if (_waiters.length > 6) ...[
           _tapToType(OrbixField(
-            hint: 'Search waiters',
+            hint: context.l10n.loginSearchWaiters,
             controller: _search,
             focusNode: _searchFocus,
             prefixIcon: Icons.search,
@@ -277,14 +279,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           children: [
             const Brand(large: true),
             const SizedBox(height: 26),
-            const Text('Sign in',
-                style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
+            Text(context.l10n.loginSignIn,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            const Text('Open your till and start your shift.',
-                style: TextStyle(color: AppColors.ink2)),
+            Text(context.l10n.loginSubtitle,
+                style: const TextStyle(color: AppColors.ink2)),
             const SizedBox(height: 24),
             _tapToType(OrbixField(
-              label: 'Username',
+              label: context.l10n.loginUsername,
               controller: _user,
               focusNode: _userFocus,
               prefixIcon: Icons.person_outline,
@@ -293,7 +295,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             )),
             const SizedBox(height: 16),
             _tapToType(OrbixField(
-              label: 'Password',
+              label: context.l10n.loginPassword,
               controller: _pass,
               focusNode: _passFocus,
               obscure: true,
@@ -307,7 +309,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ],
             const SizedBox(height: 22),
             OrbixButton(
-              label: 'Sign in',
+              label: context.l10n.loginSignIn,
               block: true,
               large: true,
               busy: app.busy,
@@ -326,17 +328,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('No connection to the ERP',
-                        style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.danger)),
+                    Text(context.l10n.loginNoConnection,
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: AppColors.danger)),
                     const SizedBox(height: 4),
-                    const Text(
-                        'If you signed in on this till while it was online in the last 14 days, '
-                        'you can sign in offline and keep selling. Sales are kept on the till and '
-                        'sent once you sign in online again.',
-                        style: TextStyle(color: AppColors.ink2, fontSize: 12.5)),
+                    Text(context.l10n.loginOfflineHelp,
+                        style: const TextStyle(color: AppColors.ink2, fontSize: 12.5)),
                     const SizedBox(height: 10),
                     OrbixButton(
-                      label: 'Sign in offline',
+                      label: context.l10n.loginSignInOffline,
                       icon: Icons.cloud_off,
                       kind: BtnKind.danger,
                       block: true,
@@ -353,7 +352,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 onPressed: () => setState(() => _keyboard = !_keyboard),
                 icon: Icon(_keyboard ? Icons.keyboard_hide_outlined : Icons.keyboard_outlined,
                     size: 16),
-                label: Text(_keyboard ? 'Hide keyboard' : 'Show keyboard'),
+                label: Text(_keyboard ? context.l10n.loginHideKeyboard : context.l10n.loginShowKeyboard),
                 style: TextButton.styleFrom(foregroundColor: AppColors.ink2),
               ),
             ),
@@ -364,7 +363,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: TextButton.icon(
                   onPressed: () => showSetupDialog(context, ref),
                   icon: const Icon(Icons.settings_outlined, size: 16),
-                  label: const Text('Server setup'),
+                  label: Text(context.l10n.loginServerSetup),
                   style: TextButton.styleFrom(foregroundColor: AppColors.ink2),
                 ),
               ),
@@ -414,16 +413,16 @@ class _ErrorBanner extends StatelessWidget {
 
 class _Aside extends StatelessWidget {
   const _Aside();
-  static const _ticks = [
-    'Fast, scanner-first checkout',
-    'Multi-tender: cash, card, mobile money, cheque & split',
-    'Server-authoritative pricing, VAT & totals',
-    'Reliable sales that ride out brief network blips',
-    'Built-in X-read, close, and Z-read reconcile',
-  ];
-
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final ticks = [
+      l.loginAsideTick1,
+      l.loginAsideTick2,
+      l.loginAsideTick3,
+      l.loginAsideTick4,
+      l.loginAsideTick5,
+    ];
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -440,16 +439,16 @@ class _Aside extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'A fast, dependable till for every counter.',
-              style: TextStyle(
+            Text(
+              l.loginAsideHeadline,
+              style: const TextStyle(
                   color: Colors.white,
                   fontSize: 30,
                   height: 1.2,
                   fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 26),
-            ..._ticks.map((t) => Padding(
+            ...ticks.map((t) => Padding(
                   padding: const EdgeInsets.only(bottom: 14),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,

@@ -100,6 +100,8 @@ export interface PayrollRunDto {
   paidAt: string | null;
   reversedAt: string | null;
   approvedBy: string | null;
+  /** Display name of the approving user (null when unapproved or unresolved). */
+  approvedByName?: string | null;
   postedBy: string | null;
   glEntryUid: string | null;
   reversalOfRunUid: string | null;
@@ -284,6 +286,61 @@ export interface CreateContractRequest {
   heslbBorrower: boolean;
   wcfCovered: boolean;
   sdlCounted: boolean;
+}
+
+// ── Final pay (G-39) ───────────────────────────────────────────────────────────
+
+export type FinalPayKind = 'NOTICE_PAY' | 'LEAVE_ENCASHMENT' | 'SEVERANCE';
+
+/** One suggested final-pay line; HR confirms it (amount may be changed) before it is paid. */
+export interface FinalPayLineDto {
+  kind: FinalPayKind;
+  label: string;
+  applicable: boolean;
+  days: number;
+  dailyRate: number;
+  amount: number;
+  basis: string;
+  confirmedAmount: number | null;
+  confirmedPayComponent: string | null;
+}
+
+export interface FinalPayDto {
+  employeeUid: string;
+  employeeNumber: string;
+  employeeName: string;
+  hireDate: string;
+  terminationDate: string;
+  terminationReason: string | null;
+  monthlyBasic: number;
+  currency: string;
+  completedYears: number;
+  noticeServed: boolean;
+  resigned: boolean;
+  misconduct: boolean;
+  finalPeriod: string;
+  finalRunNumber: string | null;
+  finalRunStatus: string | null;
+  canConfirm: boolean;
+  outstandingLoanTotal: number;
+  lines: FinalPayLineDto[];
+  notes: string[];
+}
+
+export interface FinalPayFlags {
+  noticeServed: boolean;
+  resigned: boolean;
+  misconduct: boolean;
+}
+
+export interface ConfirmFinalPayRequest extends FinalPayFlags {
+  lines: { kind: FinalPayKind; payComponentUid: string; amount: string }[];
+}
+
+/** G-39: end a contract on the employee's last working day (yyyy-MM-dd); omitted = today. */
+export interface TerminateContractRequest {
+  terminationDate: string;
+  reason: string | null;
 }
 
 // ── PAYE Band Sets ─────────────────────────────────────────────────────────────

@@ -15,6 +15,9 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ExportFormat } from '../reporting/models/reporting.model';
+import { downloadBlob } from '../reporting/reporting.utils';
+import { firstOfMonthIso, todayIso } from '../reporting/ledger-export.util';
 const DEFAULT_SIZE = 20;
 
 /** Source-type filter choices (the backend JournalSourceType names). */
@@ -84,6 +87,13 @@ export class JournalEntryListComponent {
     !!(this.fromDate() || this.toDate() || this.sourceType() || this.accountUid() || this.searchText().trim()));
 
   readonly canPost = computed(() => this.session.hasPermission('GL.POST'));
+  /** The day-book export is gated REPORT.EXPORT on top of GL.VIEW (F-37). */
+  readonly canExport = computed(() => this.session.hasPermission('REPORT.EXPORT'));
+  readonly exporting = signal(false);
+  readonly exportError = signal<string | null>(null);
+  /** The range the day book covers: the From/To filter, else this month to date. */
+  readonly exportFrom = computed(() => this.fromDate() || firstOfMonthIso());
+  readonly exportTo = computed(() => this.toDate() || todayIso());
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
   private readonly loadTrigger$ = new Subject<number>();
@@ -174,6 +184,39 @@ export class JournalEntryListComponent {
     this.accountUid.set('');
     this.searchText.set('');
     this.load(0);
+  }
+
+  /**
+   * Download the journal day book (F-37): every journal in the From/To range (this month to date
+   * when none is set) with all its lines, honouring the other filters too. Read-only.
+   */
+  exportDayBook(format: ExportFormat): void {
+    const companyId = this.selectedCompanyId();
+    if (!companyId || this.exporting()) return;
+    const from = this.exportFrom();
+    const to = this.exportTo();
+    if (to < from) {
+      this.exportError.set('The To date must be on or after the From date.');
+      return;
+    }
+    this.exporting.set(true);
+    this.exportError.set(null);
+    this.glService.exportDayBook(companyId, from, to, format, this.currentFilter()).subscribe({
+      next: (blob) => {
+        downloadBlob(blob, `journal-day-book_${from}_${to}.${format.toLowerCase()}`);
+        this.exporting.set(false);
+      },
+      error: (err) => {
+        this.exporting.set(false);
+        this.exportError.set(
+          err instanceof HttpErrorResponse && err.status === 403
+            ? "You don't have permission to export journals."
+            : err instanceof HttpErrorResponse && err.status === 400
+              ? 'The day book could not be produced for this range. Check the dates, or choose a shorter range.'
+              : 'The export could not be produced. Please try again.',
+        );
+      },
+    });
   }
 
   /** The document a person recognises: its number when known, else a shortened machine ref. */

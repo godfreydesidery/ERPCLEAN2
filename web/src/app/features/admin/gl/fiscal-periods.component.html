@@ -206,4 +206,168 @@
       }
     }
   }
+  <!-- Close dialog (G-32): the checklist; warnings block unless "Close anyway" + a reason -->
+  @if (closeCheckTarget(); as target) {
+    <app-modal [title]="'Close period ' + target.periodNo + '?'" size="md" [busy]="closing()"
+               (closed)="cancelClose()">
+      <form (ngSubmit)="confirmClose()" aria-label="Close period">
+        <p class="small text-muted mb-2">
+          {{ target.startDate }} to {{ target.endDate }}. Postings to this period are blocked until it
+          is reopened, and reopening needs a second person.
+        </p>
+        <h3 class="h6 mb-2">Before you close</h3>
+        @switch (closeCheckState()) {
+          @case ('loading') {
+            <p class="text-muted small mb-2" aria-live="polite">
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Running the pre-close checks…
+            </p>
+          }
+          @case ('error') {
+            <p class="text-muted small mb-2" role="alert">
+              The pre-close checks could not be shown. They run again when you close; if they find
+              anything, the close is refused unless you choose "Close anyway" and give a reason.
+            </p>
+          }
+          @default {
+            @if (closeCheck(); as cc) {
+              <p class="small mb-2" role="status">
+                @if (cc.warnings === 0) {
+                  <span class="text-success">No problems found.</span>
+                } @else {
+                  <span class="text-warning-emphasis fw-semibold">
+                    {{ cc.warnings }} warning{{ cc.warnings === 1 ? '' : 's' }}.
+                  </span>
+                  The period cannot be closed while these are open, unless you choose "Close anyway".
+                }
+              </p>
+              <ul class="list-unstyled small mb-3">
+                @for (item of cc.items; track item.code) {
+                  <li class="d-flex gap-2 mb-1">
+                    @switch (item.severity) {
+                      @case ('WARNING') {
+                        <i class="bi bi-exclamation-triangle-fill text-warning" aria-hidden="true"></i>
+                        <span class="visually-hidden">Warning:</span>
+                      }
+                      @case ('OK') {
+                        <i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i>
+                        <span class="visually-hidden">OK:</span>
+                      }
+                      @default {
+                        <i class="bi bi-info-circle text-muted" aria-hidden="true"></i>
+                        <span class="visually-hidden">Note:</span>
+                      }
+                    }
+                    <span>{{ item.message }}</span>
+                  </li>
+                }
+              </ul>
+            }
+          }
+        }
+
+        @if (closeNeedsOverride()) {
+          <div class="form-check mb-2">
+            <input id="closeAnyway" name="closeAnyway" type="checkbox" class="form-check-input"
+                   [ngModel]="closeAnyway()" (ngModelChange)="closeAnyway.set($event)"
+                   [disabled]="closing()" aria-describedby="closeAnywayHint" />
+            <label class="form-check-label" for="closeAnyway">Close anyway</label>
+            <div id="closeAnywayHint" class="form-text">
+              Your name, your reason and the warnings above are kept in the audit log.
+            </div>
+          </div>
+          @if (closeAnyway()) {
+            <div class="mb-2">
+              <label class="form-label small mb-1" for="closeReason">
+                Reason for closing anyway <span class="text-danger" aria-hidden="true">*</span>
+              </label>
+              <textarea id="closeReason" name="closeReason" class="form-control form-control-sm" rows="3"
+                        [attr.maxlength]="closeReasonMax"
+                        [ngModel]="closeReason()" (ngModelChange)="closeReason.set($event)"
+                        required [disabled]="closing()"
+                        aria-describedby="closeReasonCount"></textarea>
+              <div id="closeReasonCount" class="form-text">
+                {{ closeReason().length }} of {{ closeReasonMax }} characters.
+              </div>
+            </div>
+          }
+        }
+
+        @if (closeError(); as msg) {
+          <p class="text-danger small mb-2" role="alert">{{ msg }}</p>
+        }
+
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="closing()"
+                  (click)="cancelClose()">Cancel</button>
+          <button type="submit" class="btn btn-warning" [disabled]="!canSubmitClose()">
+            @if (closing()) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Closing…
+            } @else {
+              <i class="bi bi-lock me-1" aria-hidden="true"></i>{{ closeAnyway() && closeNeedsOverride() ? 'Close anyway' : 'Close period' }}
+            }
+          </button>
+        </div>
+      </form>
+    </app-modal>
+  }
+
+  <!-- Reopen dialog (G-32): a second person approves with their own sign-in details -->
+  @if (reopenTarget(); as target) {
+    <app-modal [title]="'Reopen period ' + target.periodNo + '?'" size="sm" [busy]="reopening()"
+               (closed)="cancelReopen()">
+      <form (ngSubmit)="confirmReopen()" aria-label="Reopen period">
+        <p id="reopenExplain" class="small text-muted mb-2">
+          The period accepts postings again, which can change figures already reported for it.
+          A second person who may reopen periods must approve by entering their own username and
+          password here. The person who closed the period cannot approve it. You stay signed in.
+        </p>
+        @if (isRoot()) {
+          <p class="small text-muted mb-2">
+            As the root user you may leave these blank; the reopen is then recorded as a root reopen
+            without a second person.
+          </p>
+        }
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="reopenApproverUsername">
+            Second person’s username
+            @if (!isRoot()) {
+              <span class="text-danger" aria-hidden="true">*</span>
+            }
+          </label>
+          <input id="reopenApproverUsername" name="reopenApproverUsername" type="text"
+                 class="form-control form-control-sm" autocomplete="off" maxlength="80"
+                 [ngModel]="approverUsername()" (ngModelChange)="approverUsername.set($event)"
+                 [required]="!isRoot()" [disabled]="reopening()" aria-describedby="reopenExplain" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label small mb-1" for="reopenApproverPassword">
+            Second person’s password
+            @if (!isRoot()) {
+              <span class="text-danger" aria-hidden="true">*</span>
+            }
+          </label>
+          <input id="reopenApproverPassword" name="reopenApproverPassword" type="password"
+                 class="form-control form-control-sm" autocomplete="off" maxlength="200"
+                 [ngModel]="approverPassword()" (ngModelChange)="approverPassword.set($event)"
+                 [required]="!isRoot()" [disabled]="reopening()" />
+        </div>
+
+        @if (reopenError(); as msg) {
+          <p class="text-danger small mb-2" role="alert">{{ msg }}</p>
+        }
+
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="reopening()"
+                  (click)="cancelReopen()">Cancel</button>
+          <button type="submit" class="btn btn-success" [disabled]="reopening()">
+            @if (reopening()) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Reopening…
+            } @else {
+              <i class="bi bi-unlock me-1" aria-hidden="true"></i>Reopen period
+            }
+          </button>
+        </div>
+      </form>
+    </app-modal>
+  }
 </section>

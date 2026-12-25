@@ -8,6 +8,8 @@ import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.repository.StockLocationRepository;
 import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.security.BranchReadGuard;
+import com.erp.platform.security.BranchReadScope;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -44,11 +46,14 @@ public class LocationOnHandQuery {
     private final StockLocationRepository  locations;
     private final ProductService           productService;
     private final ScopeGuard               scopeGuard;
+    private final BranchReadGuard          branchGuard;
 
     public LocationOnHandQuery(StockOnHandRepository onHands,
                                 StockLocationRepository locations,
                                 ProductService productService,
-                                ScopeGuard scopeGuard) {
+                                ScopeGuard scopeGuard,
+                                BranchReadGuard branchGuard) {
+        this.branchGuard    = branchGuard;
         this.onHands        = onHands;
         this.locations      = locations;
         this.productService = productService;
@@ -62,12 +67,17 @@ public class LocationOnHandQuery {
      * @param companyId tenant
      * @param branchId  branch (caller's active branch)
      * @param pageable  pagination
+     * @param includeCost whether value and average cost are returned (INVENTORY.VALUATION.VIEW);
+     *                  otherwise they are null
      */
     @Transactional(readOnly = true)
     public Page<LocationOnHandRowDto> queryForBranch(Long companyId, Long branchId,
-                                                      Pageable pageable) {
+                                                      Pageable pageable, boolean includeCost) {
         RequestContext.Principal principal = RequestContext.get();
         scopeGuard.assertCanActIn(principal, companyId);
+        // Branch read restriction: a branch-limited caller asking for a branch they are not
+        // assigned to is refused with the guard's friendly 403 (same as the report endpoints).
+        branchGuard.readScope(principal, companyId, branchId);
 
         // All on-hand rows for this (company, branch)
         List<StockOnHand> allRows = onHands.findByCompanyIdAndBranchId(
@@ -86,7 +96,7 @@ public class LocationOnHandQuery {
         Map<Long, ProductDto> productById = productMap(pageRows);
         List<LocationOnHandRowDto> rows = new ArrayList<>(pageRows.size());
         for (StockOnHand soh : pageRows) {
-            rows.add(row(soh, locById.get(soh.getLocationId()), productById.get(soh.getProductId())));
+            rows.add(row(soh, locById.get(soh.getLocationId()), productById.get(soh.getProductId()), includeCost));
         }
         return new PageImpl<>(rows, pageable, total);
     }
@@ -98,14 +108,30 @@ public class LocationOnHandQuery {
      * the LOADED product's company (never the caller's parameter). A uid that resolves outside the
      * requested company is reported as not found — a caller must not be able to probe another
      * tenant's catalogue through the {@code companyId} query parameter.
+     *
+     * <p>Branch read restriction: a branch-limited caller sees only the rows of their assigned
+     * branches; root and company-wide grant holders see every branch. Value and average cost are
+     * returned only when {@code includeCost} (INVENTORY.VALUATION.VIEW) — otherwise null.
      */
     @Transactional(readOnly = true)
-    public List<LocationOnHandRowDto> queryForProductByUid(Long companyId, String productUid) {
+    public List<LocationOnHandRowDto> queryForProductByUid(Long companyId, String productUid,
+                                                            boolean includeCost) {
         ProductDto product = productService.getByUid(productUid);
         if (!Objects.equals(product.companyId(), companyId)) {
             throw new NotFoundException("Product not found.");
         }
-        return rowsForProduct(product.companyId(), product.id(), product);
+        RequestContext.Principal principal = RequestContext.get();
+        BranchReadScope scope = branchGuard.readScope(principal, product.companyId(), null);
+        List<StockOnHand> rows;
+        if (scope.everyBranchOfCompany()) {
+            rows = onHands.findByCompanyIdAndProductId(product.companyId(), product.id());
+        } else if (scope.branchIds().isEmpty()) {
+            rows = List.of();
+        } else {
+            rows = onHands.findByCompanyIdAndProductIdAndBranchIdIn(
+                    product.companyId(), product.id(), scope.branchIds());
+        }
+        return toRows(product.companyId(), rows, product, includeCost);
     }
 
     /**
@@ -115,26 +141,27 @@ public class LocationOnHandQuery {
     public List<LocationOnHandRowDto> queryForProduct(Long companyId, Long productId) {
         RequestContext.Principal principal = RequestContext.get();
         scopeGuard.assertCanActIn(principal, companyId);
-        return rowsForProduct(companyId, productId, loadProductQuietly(productId));
+        List<StockOnHand> rows = onHands.findByCompanyIdAndProductId(companyId, productId);
+        return toRows(companyId, rows, loadProductQuietly(productId), true);
     }
 
     // -------------------------------------------------------------------------
     // Internals
     // -------------------------------------------------------------------------
 
-    private List<LocationOnHandRowDto> rowsForProduct(Long companyId, Long productId,
-                                                       ProductDto product) {
-        List<StockOnHand> rows = onHands.findByCompanyIdAndProductId(companyId, productId);
+    private List<LocationOnHandRowDto> toRows(Long companyId, List<StockOnHand> rows,
+                                               ProductDto product, boolean includeCost) {
         Map<Long, StockLocation> locById = locationMap(companyId, rows);
         List<LocationOnHandRowDto> result = new ArrayList<>(rows.size());
         for (StockOnHand soh : rows) {
-            result.add(row(soh, locById.get(soh.getLocationId()), product));
+            result.add(row(soh, locById.get(soh.getLocationId()), product, includeCost));
         }
         return result;
     }
 
     /** One wire row: on-hand figures plus the location and product labels needed to display them. */
-    private LocationOnHandRowDto row(StockOnHand soh, StockLocation loc, ProductDto product) {
+    private LocationOnHandRowDto row(StockOnHand soh, StockLocation loc, ProductDto product,
+                                     boolean includeCost) {
         return new LocationOnHandRowDto(
                 soh.getLocationId(),
                 loc != null ? loc.getUid()  : null,
@@ -146,8 +173,9 @@ public class LocationOnHandQuery {
                 product != null ? product.name() : null,
                 unitLabel(product),
                 soh.getQuantity(),
-                soh.getOnHandValue() != null ? soh.getOnHandValue() : BigDecimal.ZERO,
-                soh.getAvgCost(),
+                !includeCost ? null
+                        : soh.getOnHandValue() != null ? soh.getOnHandValue() : BigDecimal.ZERO,
+                includeCost ? soh.getAvgCost() : null,
                 "TZS");
     }
 

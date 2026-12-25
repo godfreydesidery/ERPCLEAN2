@@ -802,6 +802,167 @@ class PurchaseOrderServiceImplTest {
         return reqLine;
     }
 
+    // -------------------------------------------------------------------------
+    // B-01: an order in the approval chain cannot be changed behind the approver's back
+    // -------------------------------------------------------------------------
+
+    /** A DRAFT PO in the approval chain, with the company's approval rule in the given state. */
+    private PurchaseOrder stubPoUnderApproval(PoApprovalStatus status,
+                                              PoApprovalGate.ApprovalRequirement requirement) {
+        PurchaseOrder po = stubDraftPo(30L, "PO-UID-30", 10L, new BigDecimal("50000.00"));
+        when(po.getApprovalRequestUid()).thenReturn("APR-UID-30");
+        when(po.getApprovalStatus()).thenReturn(status);
+        when(po.getSupplierCode()).thenReturn("SUP-01");
+        when(orders.findByUid("PO-UID-30")).thenReturn(Optional.of(po));
+        when(approvalGate.evaluate(po))
+                .thenReturn(new PoApprovalGate.Decision(requirement, null, null));
+        // Engine still agrees with the mirror — no reconcile surprises.
+        when(approvalGate.queryState("PO-UID-30", 10L)).thenReturn(Optional.empty());
+        return po;
+    }
+
+    /** A line of 10 @ 1,000 in the product's base unit, ready for updateLine to recompute. */
+    private PurchaseOrderLine stubEditableLine() {
+        PurchaseOrderLine line = stubLine();   // carries what the line DTO mapper reads
+        when(line.getUnitId()).thenReturn(200L);
+        when(line.getOrderedQty()).thenReturn(new BigDecimal("10"));
+        when(line.getUnitCostAmount()).thenReturn(new BigDecimal("1000"));
+        when(lines.findByUidAndPurchaseOrderId("LINE-30", 30L)).thenReturn(Optional.of(line));
+        UnitOfMeasure unit = mock(UnitOfMeasure.class);
+        when(unit.getId()).thenReturn(200L);
+        when(units.findById(200L)).thenReturn(Optional.of(unit));
+        Product product = mock(Product.class);
+        when(product.getId()).thenReturn(100L);
+        when(product.getBaseUnit()).thenReturn(unit);
+        when(products.findById(100L)).thenReturn(Optional.of(product));
+        when(lines.findByPurchaseOrderIdOrderByLineNo(30L)).thenReturn(List.of(line));
+        return line;
+    }
+
+    @Test
+    void editAfterApproval_raisingTheQuantity_isRefused_soTheApprovedOrderIsWhatGetsPlaced() {
+        PurchaseOrder po = stubPoUnderApproval(PoApprovalStatus.APPROVED,
+                PoApprovalGate.ApprovalRequirement.REQUIRED);
+        PurchaseOrderLine line = stubEditableLine();
+
+        assertThatThrownBy(() -> service.updateLine("PO-UID-30", "LINE-30",
+                new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderLineRequest(
+                        new BigDecimal("500"), new BigDecimal("1000"), null)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("already been approved")
+                .hasMessageContaining("raise a new purchase order");
+
+        verify(line, never()).setOrderedQty(any());
+        verify(po, never()).setApprovalStatus(any());
+    }
+
+    @Test
+    void editAfterApproval_addRemoveOrChangeSupplier_isRefused() {
+        stubPoUnderApproval(PoApprovalStatus.APPROVED, PoApprovalGate.ApprovalRequirement.REQUIRED);
+        PurchaseOrderLine line = stubEditableLine();
+        Supplier other = mock(Supplier.class);
+        when(other.getCode()).thenReturn("SUP-02");
+        when(other.getStatus()).thenReturn(MasterStatus.ACTIVE);
+        when(suppliers.findByCompanyIdAndUid(10L, "SUP-UID-2")).thenReturn(Optional.of(other));
+
+        assertThatThrownBy(() -> service.addLine("PO-UID-30",
+                new com.erp.modules.purchases.domain.dto.AddPurchaseOrderLineRequest(
+                        "PROD-UID", "UNIT-UID", BigDecimal.ONE, BigDecimal.TEN, null)))
+                .hasMessageContaining("already been approved");
+        assertThatThrownBy(() -> service.removeLine("PO-UID-30", "LINE-30"))
+                .hasMessageContaining("already been approved");
+        assertThatThrownBy(() -> service.update("PO-UID-30",
+                new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderRequest(
+                        "SUP-UID-2", null, null)))
+                .hasMessageContaining("already been approved");
+
+        verify(lines, never()).delete(line);
+    }
+
+    @Test
+    void headerUpdate_changingTheSupplierOfADraft_movesTheForeignKeyWithTheSnapshot() {
+        PurchaseOrder po = stubDraftPo(30L, "PO-UID-30", 10L, new BigDecimal("50000.00"));
+        when(po.getSupplierId()).thenReturn(1L);
+        when(po.getSupplierCode()).thenReturn("SUP-01");
+        when(orders.findByUid("PO-UID-30")).thenReturn(Optional.of(po));
+        Supplier other = mock(Supplier.class);
+        when(other.getId()).thenReturn(2L);
+        when(other.getCode()).thenReturn("SUP-02");
+        when(other.getDisplayName()).thenReturn("Other Supplier Ltd");
+        when(other.getStatus()).thenReturn(MasterStatus.ACTIVE);
+        when(other.getPaymentTermsId()).thenReturn(7L);
+        when(suppliers.findByCompanyIdAndUid(10L, "SUP-UID-2")).thenReturn(Optional.of(other));
+
+        service.update("PO-UID-30", new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderRequest(
+                "SUP-UID-2", null, null));
+
+        verify(po).setSupplierId(2L);
+        verify(po).setSupplierCode("SUP-02");
+        verify(po).setSupplierName("Other Supplier Ltd");
+        verify(po).setPaymentTermsId(7L);   // payment terms follow the new supplier
+    }
+
+    @Test
+    void editWhilePending_isRefused_theApproverReviewsWhatWasSubmitted() {
+        stubPoUnderApproval(PoApprovalStatus.PENDING, PoApprovalGate.ApprovalRequirement.REQUIRED);
+        stubEditableLine();
+
+        assertThatThrownBy(() -> service.removeLine("PO-UID-30", "LINE-30"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("waiting for approval");
+    }
+
+    @Test
+    void editAfterApproval_notesAndSameFigures_stayEditable() {
+        PurchaseOrder po = stubPoUnderApproval(PoApprovalStatus.APPROVED,
+                PoApprovalGate.ApprovalRequirement.REQUIRED);
+        PurchaseOrderLine line = stubEditableLine();
+        Supplier same = mock(Supplier.class);
+        when(same.getCode()).thenReturn("SUP-01");
+        when(same.getStatus()).thenReturn(MasterStatus.ACTIVE);
+        when(suppliers.findByCompanyIdAndUid(10L, "SUP-UID-1")).thenReturn(Optional.of(same));
+
+        service.update("PO-UID-30", new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderRequest(
+                "SUP-UID-1", "Deliver to gate 2", null));
+        service.updateLine("PO-UID-30", "LINE-30",
+                new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderLineRequest(
+                        new BigDecimal("10.000"), new BigDecimal("1000.00"), null));
+
+        verify(po).setNotes("Deliver to gate 2");
+        verify(line).setOrderedQty(new BigDecimal("10.000"));
+        verify(po, never()).setPaymentTermsId(any());   // same supplier keeps its terms
+    }
+
+    @Test
+    void editWhenApprovalIsNotRequired_isUnchanged() {
+        // A company without PO approval: the order never entered the approval chain.
+        PurchaseOrder po = stubDraftPo(30L, "PO-UID-30", 10L, new BigDecimal("50000.00"));
+        when(orders.findByUid("PO-UID-30")).thenReturn(Optional.of(po));
+        PurchaseOrderLine line = stubEditableLine();
+
+        service.updateLine("PO-UID-30", "LINE-30",
+                new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderLineRequest(
+                        new BigDecimal("500"), new BigDecimal("1000"), null));
+        service.removeLine("PO-UID-30", "LINE-30");
+
+        verify(line).setOrderedQty(new BigDecimal("500"));
+        verify(lines).delete(line);
+        verify(approvalGate, never()).evaluate(any());
+    }
+
+    @Test
+    void editAfterApproval_whenApprovalWasSwitchedOffSince_isUnchanged() {
+        stubPoUnderApproval(PoApprovalStatus.APPROVED,
+                PoApprovalGate.ApprovalRequirement.DISABLED_COMPANY_WIDE);
+        PurchaseOrderLine line = stubEditableLine();
+
+        service.updateLine("PO-UID-30", "LINE-30",
+                new com.erp.modules.purchases.domain.dto.UpdatePurchaseOrderLineRequest(
+                        new BigDecimal("500"), new BigDecimal("1000"), null));
+
+        verify(line).setOrderedQty(new BigDecimal("500"));
+    }
+
     private PurchaseOrder stubDraftPo(Long id, String uid, Long companyId, BigDecimal total) {
         PurchaseOrder po = mock(PurchaseOrder.class);
         when(po.getId()).thenReturn(id);

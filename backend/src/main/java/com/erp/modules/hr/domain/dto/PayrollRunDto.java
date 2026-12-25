@@ -27,5 +27,7 @@ public record PayrollRunDto(
         Long approvedBy,
         Long postedBy,
         String glEntryUid,
-        String reversalOfRunUid
+        String reversalOfRunUid,
+        // Display name of the approving user (null when unapproved or unresolved). Additive.
+        String approvedByName
 ) {}

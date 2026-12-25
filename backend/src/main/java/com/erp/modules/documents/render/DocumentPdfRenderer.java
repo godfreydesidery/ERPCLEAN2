@@ -227,7 +227,11 @@ public class DocumentPdfRenderer {
      *       invoice, the proforma and the delivery note the day the GRN asked for one (K9). When the
      *       code column is shown the line-number column is dropped — two identifiers side by side on
      *       a document whose reader is looking things up by code is noise.</li>
-     *   <li><b>Prices</b> — Unit Price / Total, whenever any line carries either.</li>
+     *   <li><b>Prices</b> — Unit Price / Total, whenever any line carries either. The Unit Price
+     *       column itself is dropped when no line carries one (a payslip or debit note line is an
+     *       amount, not a priced quantity).</li>
+     *   <li><b>Qty / Unit</b> — dropped only when no line carries either. Every product document
+     *       populates them; a payslip or debit note line has neither.</li>
      *   <li><b>Discount</b> — only when some line carries one. A document type with no discount
      *       concept at all — a GRN — would otherwise print a permanently blank column between two
      *       figures, which reads as a rendering fault rather than as "no discount" (K2). An invoice
@@ -237,7 +241,8 @@ public class DocumentPdfRenderer {
      * </ul>
      */
     private void renderLineTable(Document doc, List<DocLine> lines, boolean hasPrices, Layout layout) {
-        ColumnPlan plan = planColumns(lines, hasPrices, layout.showItemCode());
+        ColumnPlan plan = planColumns(lines, hasPrices, layout.showItemCode(),
+                layout.codeHeading(), layout.descriptionHeading());
         List<Col> cols = plan.cols();
 
         PdfPTable table = new PdfPTable(cols.size());
@@ -289,10 +294,20 @@ public class DocumentPdfRenderer {
     /** Which columns this document's lines earn, in print order. */
     record ColumnPlan(List<Col> cols, boolean showCode, boolean prices,
                        boolean discount, boolean selling, boolean lastCost,
-                       boolean margin) {}
+                       boolean margin, boolean qtyUnit, boolean unitPrice) {}
 
     /** Package-private so the alignment rule can be asserted without parsing a PDF. */
     static ColumnPlan planColumns(List<DocLine> lines, boolean hasPrices, boolean showCode) {
+        return planColumns(lines, hasPrices, showCode, null, null);
+    }
+
+    /** As above, with the code / description headings a non-product document names (Layout). */
+    static ColumnPlan planColumns(List<DocLine> lines, boolean hasPrices, boolean showCode,
+                                  String codeHeading, String descriptionHeading) {
+        boolean qtyUnit  = lines.isEmpty()
+                || lines.stream().anyMatch(l -> l.qty() != null || l.unit() != null);
+        boolean unitPrice = hasPrices
+                && (lines.isEmpty() || lines.stream().anyMatch(l -> l.unitPrice() != null));
         boolean discount = hasPrices && lines.stream().anyMatch(l -> l.discount() != null);
         boolean selling  = lines.stream().anyMatch(l -> l.sellingPrice() != null);
         boolean lastCost = lines.stream().anyMatch(l -> l.lastCost() != null);
@@ -302,14 +317,19 @@ public class DocumentPdfRenderer {
         final int right = Element.ALIGN_RIGHT;
 
         List<Col> cols = new ArrayList<>();
-        cols.add(showCode ? new Col("Code", 11f, left) : new Col("#", 6f, left));
-        cols.add(new Col("Product Description", showCode ? 25f : 34f, left));
-        cols.add(new Col("Qty",  7f, left));   // a count, not money
-        cols.add(new Col("Unit", 7f, left));
+        cols.add(showCode
+                ? new Col(codeHeading != null ? codeHeading : "Code", 11f, left)
+                : new Col("#", 6f, left));
+        cols.add(new Col(descriptionHeading != null ? descriptionHeading : "Product Description",
+                showCode ? 25f : 34f, left));
+        if (qtyUnit) {
+            cols.add(new Col("Qty",  7f, left));   // a count, not money
+            cols.add(new Col("Unit", 7f, left));
+        }
         if (hasPrices) {
             // "CP" only where an "SP" sits beside it to contrast with; on an invoice or a PO the
             // column is just the price and "Unit Price" says so without a glossary.
-            cols.add(new Col(selling ? "CP" : "Unit Price", 11f, right));
+            if (unitPrice) cols.add(new Col(selling ? "CP" : "Unit Price", 11f, right));
             if (discount) cols.add(new Col("Discount", 10f, right));
             if (selling)  cols.add(new Col("SP",       11f, right));
             if (lastCost) cols.add(new Col("Last CP",  11f, right));
@@ -317,7 +337,7 @@ public class DocumentPdfRenderer {
             cols.add(new Col("Amount", 12f, right));
         }
         return new ColumnPlan(List.copyOf(cols), showCode,
-                hasPrices, discount, selling, lastCost, margin);
+                hasPrices, discount, selling, lastCost, margin, qtyUnit, unitPrice);
     }
 
     /**
@@ -332,10 +352,12 @@ public class DocumentPdfRenderer {
                 ? (l.code() != null ? l.code() : "")
                 : String.valueOf(l.lineNo()));
         v.add(l.description() != null ? l.description() : "");
-        v.add(fmt(l.qty()));
-        v.add(l.unit() != null ? l.unit() : "");
+        if (plan.qtyUnit()) {
+            v.add(fmt(l.qty()));
+            v.add(l.unit() != null ? l.unit() : "");
+        }
         if (plan.prices()) {
-            v.add(fmtAmt(l.unitPrice()));
+            if (plan.unitPrice()) v.add(fmtAmt(l.unitPrice()));
             if (plan.discount()) v.add(fmtAmt(l.discount()));
             if (plan.selling())  v.add(fmtAmt(l.sellingPrice()));
             if (plan.lastCost()) v.add(fmtAmt(l.lastCost()));

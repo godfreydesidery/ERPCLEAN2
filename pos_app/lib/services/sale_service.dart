@@ -114,10 +114,14 @@ class SaleService {
   ///
   /// The day starts at the TILL's midnight, sent as an instant, so a server that
   /// keeps UTC still answers for the shop's calendar day.
+  ///
+  /// [page] counts from 0 (POS-G20: a busy day has more than one page). The
+  /// list is a bare array, so a full page implies there may be more.
   Future<List<SalesInvoice>> listTodaysSales(
     String companyId, {
     required String branchId,
     DateTime? now,
+    int page = 0,
     int size = 100,
   }) async {
     final local = (now ?? DateTime.now()).toLocal();
@@ -126,7 +130,7 @@ class SaleService {
       'companyId': companyId,
       'branchId': branchId,
       'finalisedFrom': midnight.toUtc().toIso8601String(),
-      'page': 0,
+      'page': page,
       'size': size,
     });
     return asList(data, SalesInvoice.fromJson);

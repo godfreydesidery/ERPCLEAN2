@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../core/api/api_exception.dart';
 import '../core/json.dart';
+import '../l10n/l10n.dart';
 import '../models/enums.dart';
 import '../models/pos.dart';
 import '../services/catalog_service.dart';
@@ -522,7 +523,7 @@ class OfflineController extends Notifier<OfflineState> {
   Future<void> _enter(PosTill till, OfflineReason reason, String? by) async {
     final app = ref.read(appControllerProvider);
     final ctx = app.context;
-    if (ctx == null) throw OfflineSaleRefused('Sign in first.');
+    if (ctx == null) throw OfflineSaleRefused(L10n.ui.offCtlSignInFirst);
     await _queue.load();
     final key = _uuid.v4();
     final at = clock().toUtc();
@@ -629,7 +630,7 @@ class OfflineController extends Notifier<OfflineState> {
     await _queue.load();
     final till = _catalog.snapshot.till;
     if (till == null || !till.offlineAllowed) {
-      return (user: null, error: 'This till is not allowed to sell offline.');
+      return (user: null, error: L10n.ui.offCtlTillNotAllowed);
     }
     Duration? latency;
     try {
@@ -638,27 +639,24 @@ class OfflineController extends Notifier<OfflineState> {
       latency = null;
     }
     if (latency != null) {
-      return (user: null, error: 'The server answers — sign in as usual.');
+      return (user: null, error: L10n.ui.offCtlServerAnswers);
     }
     final r = await store.verify(username, secret, pin: pin, now: clock());
     final u = r.user;
     if (r.outcome != OfflineSignInOutcome.ok || u == null) return (user: null, error: r.message);
     if (!u.canSellOffline) {
-      return (user: null, error: 'Offline sign-in is for people who run a till and sell.');
+      return (user: null, error: L10n.ui.offCtlSignInNotSeller);
     }
     if (u.context.branchId != till.branchId) {
-      return (user: null, error: 'You last signed in at another branch, so you cannot sign in '
-          'offline on this till.');
+      return (user: null, error: L10n.ui.offCtlOtherBranch);
     }
     if (_catalog.snapshot.walkIn == null || _catalog.snapshot.isEmpty) {
-      return (user: null, error: 'This till has no saved products or prices yet, so it cannot '
-          'sell offline.');
+      return (user: null, error: L10n.ui.offCtlNoCatalog);
     }
     // The saved menu and prices are one branch's (ERP ADR-0073): never sell
     // another branch's items at its prices.
     if (_catalog.snapshot.branchUid != u.context.branchUid) {
-      return (user: null, error: 'This till has no saved products or prices for your branch '
-          'yet, so it cannot sell offline.');
+      return (user: null, error: L10n.ui.offCtlNoCatalogForBranch);
     }
     return (user: u, error: null);
   }
@@ -672,7 +670,7 @@ class OfflineController extends Notifier<OfflineState> {
     await _queue.load();
     await _catalog.load();
     final till = currentTill ?? _catalog.snapshot.till;
-    if (till == null) throw OfflineSaleRefused('This till is not allowed to sell offline.');
+    if (till == null) throw OfflineSaleRefused(L10n.ui.offCtlTillNotAllowed);
     final open = _queue.snapshot.periods
         .where((p) => !p.ended && p.tillUid == till.uid)
         .toList();
@@ -747,22 +745,21 @@ class OfflineController extends Notifier<OfflineState> {
 
   /// Why an offline sale cannot be rung right now, or null when it can.
   String? sellingProblem() {
-    if (!state.offline) return 'The till is online.';
+    final t = L10n.ui;
+    if (!state.offline) return t.offCtlTillOnline;
     if (!_queue.readable) {
-      return 'The offline sales stored on this device cannot be opened, so no new ones '
-          'are taken. Ask your supervisor.';
+      return t.offCtlQueueUnreadableNoNew;
     }
     if (offlineCapReached(_queue.snapshot.firstUnsyncedSoldAt, clock())) {
-      return 'This till has sold offline for 24 hours without reaching the server. '
-          'Reconnect and sync before selling again.';
+      return t.offCtlCapReached;
     }
     final till = currentTill;
-    if (till == null || !till.offlineAllowed) return 'This till is not allowed to sell offline.';
+    if (till == null || !till.offlineAllowed) return t.offCtlTillNotAllowed;
     final app = ref.read(appControllerProvider);
     if (app.defaultCustomer == null) {
-      return 'No walk-in customer is saved on this till, so it cannot sell offline.';
+      return t.offCtlNoWalkIn;
     }
-    if (app.shift == null) return 'Open a shift first.';
+    if (app.shift == null) return t.offCtlOpenShiftFirst;
     return null;
   }
 
@@ -783,7 +780,7 @@ class OfflineController extends Notifier<OfflineState> {
     final problem = sellingProblem() ?? offlineBasketProblem(cart);
     if (problem != null) throw OfflineSaleRefused(problem);
     if (cart.hasRestricted && !ageVerified) {
-      throw OfflineSaleRefused('Confirm the customer\'s age first.');
+      throw OfflineSaleRefused(L10n.ui.offCtlConfirmAge);
     }
     final minor = minorUnitsFor(cart.currency);
     final lines = offlineLinesFrom(cart);
@@ -834,14 +831,13 @@ class OfflineController extends Notifier<OfflineState> {
   /// Opens a provisional shift while offline (D-4). The server creates the real
   /// shift at sync (idempotent on the client key) and its sales land in it.
   Future<PosSession> openOfflineShift(double openingFloat) async {
-    if (!state.offline) throw OfflineSaleRefused('The till is online: open the shift as usual.');
+    if (!state.offline) throw OfflineSaleRefused(L10n.ui.offCtlOpenShiftOnline);
     final till = currentTill;
     if (till == null || !till.offlineAllowed) {
-      throw OfflineSaleRefused('This till is not allowed to sell offline.');
+      throw OfflineSaleRefused(L10n.ui.offCtlTillNotAllowed);
     }
     if (till.hasOpenSession) {
-      throw OfflineSaleRefused('${till.name} already has a shift open on the server '
-          '(${till.occupantHolder}). An offline shift cannot be opened on it.');
+      throw OfflineSaleRefused(L10n.ui.offCtlTillHasServerShift(till.name, till.occupantHolder));
     }
     final app = ref.read(appControllerProvider);
     final ctx = app.context!;
@@ -909,14 +905,14 @@ class OfflineController extends Notifier<OfflineState> {
   /// was nothing to send). Retries on its own with backoff after a failure.
   Future<String?> syncNow() async {
     // Never on the credentials of an offline sign-in (D-7): sign in online first.
-    if (_offlineSession) return 'Sign in online to send the offline sales.';
+    if (_offlineSession) return L10n.ui.offCtlSyncNeedsOnlineSignIn;
     if (state.offline || state.syncing || !_signedIn) return null;
     final ctx = ref.read(appControllerProvider).context;
     if (ctx == null) return null;
     await _queue.load();
     if (!_queue.readable) {
       _publishQueue();
-      return 'The offline sales stored on this device cannot be opened.';
+      return L10n.ui.offCtlQueueUnreadable;
     }
     if (_queue.nextBatch(branchUid: ctx.branchUid) == null) {
       _publishQueue();
@@ -951,13 +947,11 @@ class OfflineController extends Notifier<OfflineState> {
       error = e.message;
     } catch (e) {
       debugPrint('POS offline sync failed: $e');
-      error = 'The offline sales could not be sent. The till tries again by itself.';
+      error = L10n.ui.offCtlSyncFailed;
     }
     if (error == null && deferred > 0) {
       // ERP ADR-0075 D-8: kept on the till, not lost; they post once the subscription is paid.
-      error = '$deferred sale${deferred == 1 ? ' was' : 's were'} made after the system became '
-          'read-only for an overdue subscription. ${deferred == 1 ? 'It stays' : 'They stay'} on '
-          'this till and ${deferred == 1 ? 'is' : 'are'} sent again once the subscription is paid.';
+      error = L10n.ui.offCtlSyncDeferred(deferred);
     }
     if (error != null || stalled) {
       _syncFailures++;

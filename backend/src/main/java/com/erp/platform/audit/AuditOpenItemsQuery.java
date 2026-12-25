@@ -45,6 +45,18 @@ public class AuditOpenItemsQuery {
                 blank(kind), blank(sourceType), blank(sourceRef));
     }
 
+    /** The open items recorded for one source document (same sourceType + sourceRef). */
+    @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
+    public List<AuditLog> findOpenItemsBySource(Long companyId, String targetType,
+                                                String openAction, String closeAction,
+                                                String sourceType, String sourceRef) {
+        if (blank(sourceType).isEmpty() || blank(sourceRef).isEmpty()) {
+            return List.of();
+        }
+        return audit.findOpenItemsBySource(companyId, targetType, openAction, closeAction,
+                blank(sourceType), blank(sourceRef));
+    }
+
     /** Rows of one company for the given targets and action. */
     @Transactional(propagation = Propagation.SUPPORTS, readOnly = true)
     public List<AuditLog> findByTargets(Long companyId, String targetType, String action,

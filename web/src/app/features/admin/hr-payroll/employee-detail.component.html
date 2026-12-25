@@ -185,6 +185,10 @@
             <dt class="col-sm-2">HESLB No.</dt><dd class="col-sm-4">{{ e.heslbNumber || '—' }}</dd>
           </dl>
         }
+
+        @if (e.status === 'TERMINATED') {
+          <app-final-pay-panel [employeeUid]="e.uid" [companyId]="e.companyId" />
+        }
       }
     }
   }

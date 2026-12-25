@@ -441,11 +441,22 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         Instant now = Instant.now();
         short course = req.course() != null ? req.course() : line.getCourse();
         boolean held = req.held() != null ? req.held() : line.isHeld();
+        BigDecimal before = line.getQuantity();
+        boolean wasBilled = order.getStatus() == RestaurantOrderStatus.BILLED;
         line.changePending(req.quantity(), blankToNull(req.note()), actor, now);
         line.plan(course, held, actor, now);
         for (var child : childrenOf(line, lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId()))) {
             child.changePending(req.quantity(), null, actor, now);
             child.plan(course, held, actor, now);
+        }
+        if (req.quantity() != null && req.quantity().compareTo(before) < 0) {
+            // RST-G19: a reduction before sending needs no approval, but it must leave a trace —
+            // especially once a bill has been printed with the higher quantity on it.
+            Map<String, Object> detail = unsentLineDetail("QUANTITY_REDUCED", order, line, wasBilled);
+            detail.put("quantityBefore", before.toPlainString());
+            detail.put("quantityAfter", req.quantity().toPlainString());
+            audit.record(AuditEvent.of(AuditActions.RESTAURANT_ORDER_LINE_REDUCE, "restaurant_orders",
+                    order.getId(), order.getUid()).detail(detail));
         }
         order.reopenAfterChange();
         touch(order);
@@ -463,10 +474,19 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             throw new IllegalStateException(
                     "This item has already been sent to the kitchen or bar. Void it instead.");
         }
+        // RST-G19: captured before the row goes — removing an unsent item needs no approval, but
+        // it must leave a trace, especially once a bill has been printed with it on.
+        Map<String, Object> detail = unsentLineDetail("REMOVED", order, line,
+                order.getStatus() == RestaurantOrderStatus.BILLED);
+        detail.put("quantity", line.getQuantity().toPlainString());
+        var children = childrenOf(line, lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId()));
+        detail.put("addOnsRemoved", String.valueOf(children.size()));
         // Children first: they reference the parent.
-        lines.deleteAll(childrenOf(line, lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId())));
+        lines.deleteAll(children);
         lines.flush();
         lines.delete(line);
+        audit.record(AuditEvent.of(AuditActions.RESTAURANT_ORDER_LINE_REMOVE, "restaurant_orders",
+                order.getId(), order.getUid()).detail(detail));
         order.reopenAfterChange();
         touch(order);
         return toDto(order);
@@ -1106,7 +1126,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                         })
                         .toList(),
                 req.tenders(), req.tenderedAmount(), saleNote(order), req.ageVerified(),
-                req.belowCostApproved(), null);
+                req.belowCostApproved(), null, req.onAccount(), req.creditAuthorisedByUid());
         SalesInvoiceDto invoice = posSales.processSale(idempotencyKey, sale);
 
         // Belt and braces: the posted sale must be the figure the customer was shown. Throwing here
@@ -1434,6 +1454,30 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             return UNNAMED;
         }
         return userLookup.displayNamesByIds(Set.of(userId)).getOrDefault(userId, UNNAMED);
+    }
+
+    /**
+     * What an auditor needs about an unsent item taken off (or cut down on) an order: which item,
+     * at what list price, on which order, and whether a bill had already been printed with it.
+     */
+    private Map<String, Object> unsentLineDetail(String outcome, RestaurantOrder order,
+                                                 RestaurantOrderLine line, boolean wasBilled) {
+        Long companyId = order.getCompanyId();
+        Product p = products.findByCompanyIdAndId(companyId, line.getProductId()).orElse(null);
+        BigDecimal price = calculator.listUnitPriceOrNull(companyId, order.getBranchId(),
+                line.getProductId(), line.getUnitId());
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("outcome", outcome);
+        d.put("orderNumber", order.getOrderNumber() == null ? "" : order.getOrderNumber());
+        d.put("lineUid", line.getUid());
+        d.put("productId", String.valueOf(line.getProductId()));
+        d.put("productCode", p == null || p.getCode() == null ? "" : p.getCode());
+        d.put("productName", p == null ? "" : p.getName());
+        d.put("unitPrice", price == null ? "" : price.toPlainString());
+        d.put("wasBilled", String.valueOf(wasBilled));
+        int prints = order.getBillPrintCount() == null ? 0 : order.getBillPrintCount();
+        d.put("billPrintCount", String.valueOf(prints));
+        return d;
     }
 
     private static Map<String, Object> voidDetail(String outcome, String lineUid, BigDecimal qty,

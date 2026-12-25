@@ -2,6 +2,8 @@
 // JSON value) and a tolerant `fromWire`. The UI branches on these, never on
 // free text.
 
+import '../l10n/l10n.dart';
+
 /// `TenderType` — CASH / MOBILE_MONEY / CHEQUE / CARD (sales enums).
 enum TenderType {
   cash('CASH', 'Cash'),
@@ -14,7 +16,18 @@ enum TenderType {
 
   const TenderType(this.wire, this.label);
   final String wire;
+
+  /// English name — printed documents and English-only callers.
   final String label;
+
+  /// The name in the strings [t] (on screen: `context.l10n` / `L10n.ui`).
+  String labelIn(AppLocalizations t) => switch (this) {
+        cash => t.enumLabelTenderCash,
+        mobileMoney => t.enumLabelTenderMobile,
+        cheque => t.enumLabelTenderCheque,
+        card => t.enumLabelTenderCard,
+        complimentary => t.enumLabelTenderComplimentary,
+      };
 
   static TenderType fromWire(String? w) =>
       TenderType.values.firstWhere((t) => t.wire == w, orElse: () => cash);
@@ -30,7 +43,16 @@ enum PosPayoutType {
 
   const PosPayoutType(this.wire, this.label);
   final String wire;
+
+  /// English name — printed documents and English-only callers.
   final String label;
+
+  /// The name in the strings [t] (on screen: `context.l10n` / `L10n.ui`).
+  String labelIn(AppLocalizations t) => switch (this) {
+        refund => t.enumLabelPayoutRefund,
+        paidOut => t.enumLabelPayoutPaidOut,
+        expense => t.enumLabelPayoutExpense,
+      };
 
   /// Unknown types fall back to PAID_OUT: a payout the client cannot name is
   /// still cash out of the drawer, and dropping it would make a printed
@@ -62,7 +84,36 @@ bool refusalOffersDiscountApproval({
 }) =>
     status == PosSaleFlowStatus.rejected &&
     errorCode != kNotOnBranchMenu &&
+    !isCreditRefusal(errorCode) &&
     hasUnapprovedDiscount;
+
+// G-44: the refusing rules of a sale put on the customer's account.
+
+/// Not a credit-account customer (e.g. the walk-in).
+const String kCreditWalkIn = 'CREDIT_WALK_IN';
+
+/// The customer's account is on hold or stopped. No override at the till.
+const String kCreditOnHold = 'CREDIT_ON_HOLD';
+
+/// Over the credit limit — a manager may approve it (`SALES.CREDIT.OVERRIDE`).
+const String kCreditLimitExceeded = 'CREDIT_LIMIT_EXCEEDED';
+
+/// The manager approval sent with the sale did not check out.
+const String kCreditApprovalRefused = 'CREDIT_APPROVAL_REFUSED';
+
+/// True for any of the credit refusal tokens above.
+bool isCreditRefusal(String? errorCode) =>
+    errorCode != null && errorCode.startsWith('CREDIT_');
+
+/// Whether a refused sale may be offered the manager credit-approval path:
+/// an explicit REJECTED for being over the limit, or for an approval that did
+/// not check out (a different manager may approve it).
+bool refusalOffersCreditApproval({
+  required PosSaleFlowStatus status,
+  required String? errorCode,
+}) =>
+    status == PosSaleFlowStatus.rejected &&
+    (errorCode == kCreditLimitExceeded || errorCode == kCreditApprovalRefused);
 
 enum PosSaleFlowStatus {
   /// 409 — an earlier attempt under the SAME key has not finished. The only
@@ -233,4 +284,18 @@ enum BusinessMode {
   final String label;
   final String glyph;
   final String blurb;
+
+  /// [label] in the strings [t] (on screen: `context.l10n` / `L10n.ui`).
+  String labelIn(AppLocalizations t) => switch (this) {
+        supermarket => t.enumLabelModeSupermarket,
+        pharmacy => t.enumLabelModePharmacy,
+        restaurant => t.enumLabelModeRestaurant,
+      };
+
+  /// [blurb] in the strings [t].
+  String blurbIn(AppLocalizations t) => switch (this) {
+        supermarket => t.enumLabelModeSupermarketBlurb,
+        pharmacy => t.enumLabelModePharmacyBlurb,
+        restaurant => t.enumLabelModeRestaurantBlurb,
+      };
 }

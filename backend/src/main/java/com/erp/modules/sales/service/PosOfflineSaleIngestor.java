@@ -195,6 +195,27 @@ public class PosOfflineSaleIngestor {
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public IngestOutcome ingest(PosTill till, OfflineSale sale, Long sessionId) {
+        return doIngest(till, sale, sessionId, false);
+    }
+
+    /**
+     * ADR-0076: books a HELD sale into the shift it was rung in, which was closed on the server
+     * before the sale arrived. The same path as {@link #ingest} with the stored sale, skipping ONLY
+     * the "shift already closed" rule: every other offline rule still refuses (answered as a hold
+     * reason, nothing written) and every review flag is still raised. Same idempotency key, so a
+     * sale already posted comes back ALREADY_POSTED instead of a second invoice.
+     *
+     * <p>Joins the caller's transaction ({@code MANDATORY}), unlike {@link #ingest}: the manager's
+     * "Post sale" books the invoice, moves its cash out of over/short and acknowledges the review
+     * row as one act.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public IngestOutcome ingestIntoClosedShift(PosTill till, OfflineSale sale, Long sessionId) {
+        return doIngest(till, sale, sessionId, true);
+    }
+
+    private IngestOutcome doIngest(PosTill till, OfflineSale sale, Long sessionId,
+                                   boolean intoClosedShift) {
         Long companyId = till.getCompanyId();
 
         // 1 — Already posted by an earlier sync? Answer it exactly as the online path does.
@@ -206,7 +227,7 @@ public class PosOfflineSaleIngestor {
         }
 
         // 2 — Rules offline selling never permits: hold, post nothing.
-        String refusal = offlineRuleViolation(till, sale, sessionId);
+        String refusal = offlineRuleViolation(till, sale, sessionId, intoClosedShift);
         if (refusal != null) {
             return IngestOutcome.hold(refusal, sessionId);
         }
@@ -370,7 +391,8 @@ public class PosOfflineSaleIngestor {
     // -------------------------------------------------------------------------
 
     /** Why this sale can never be posted as an offline sale, or null when it may be. */
-    private String offlineRuleViolation(PosTill till, OfflineSale sale, Long sessionId) {
+    private String offlineRuleViolation(PosTill till, OfflineSale sale, Long sessionId,
+                                        boolean intoClosedShift) {
         if (!till.isOfflineAllowed()) {
             return "This till is not allowed to sell offline, so its offline sales were not posted.";
         }
@@ -381,13 +403,20 @@ public class PosOfflineSaleIngestor {
         if (session == null || !session.getPosTillId().equals(till.getId())) {
             return "The shift this sale was rung in belongs to a different till.";
         }
-        if (session.getStatus() != PosSessionStatus.OPEN) {
+        if (session.getStatus() != PosSessionStatus.OPEN && !intoClosedShift) {
             return "The shift this sale was rung in was already closed on the server.";
         }
         if (sale.soldAt().isAfter(Instant.now().plus(CLOCK_SKEW))) {
             return "The sale's time is in the future; check the till's clock.";
         }
         var customer = customers.findByCompanyIdAndId(till.getCompanyId(), sale.customerId());
+        // G-44 (owner ruling 2026-12-23): credit at the till is online only. Named first so the
+        // manager's review list says why, rather than the generic walk-in sentence below.
+        if (customer.isPresent()
+                && customer.get().getCustomerKind() == CustomerKind.CREDIT_ACCOUNT) {
+            return "Sales on account need the till to be online, so this offline sale to a credit"
+                    + " customer was not posted.";
+        }
         if (customer.isEmpty() || customer.get().getCustomerKind() != CustomerKind.CASH_WALK_IN) {
             return "Offline sales must be to the walk-in customer.";
         }

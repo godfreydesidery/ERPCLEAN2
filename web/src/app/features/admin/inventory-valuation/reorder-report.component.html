@@ -43,6 +43,24 @@
                             [search]="searchSuppliers"
                             placeholder="Type a supplier name…" />
           </div>
+          <div class="col-6 col-sm-4 col-lg-1">
+            <label class="form-label" for="ro-window">Sales days</label>
+            <input id="ro-window" name="ro-window" type="number" min="1" max="365" step="1"
+                   class="form-control" aria-describedby="ro-velocity-help"
+                   [ngModel]="velocityDays()" (ngModelChange)="velocityDays.set($event)" />
+          </div>
+          <div class="col-6 col-sm-4 col-lg-1">
+            <label class="form-label" for="ro-lead">Lead time</label>
+            <input id="ro-lead" name="ro-lead" type="number" min="0" max="365" step="1"
+                   class="form-control" placeholder="Item's" aria-describedby="ro-velocity-help"
+                   [ngModel]="leadTimeDays()" (ngModelChange)="leadTimeDays.set($event)" />
+          </div>
+          <div class="col-6 col-sm-4 col-lg-1">
+            <label class="form-label" for="ro-buffer">Buffer days</label>
+            <input id="ro-buffer" name="ro-buffer" type="number" min="0" max="365" step="1"
+                   class="form-control" aria-describedby="ro-velocity-help"
+                   [ngModel]="bufferDays()" (ngModelChange)="bufferDays.set($event)" />
+          </div>
           <div class="col-auto">
             <button type="button" class="btn btn-primary"
                     (click)="run()" [disabled]="state() === 'loading'">
@@ -54,6 +72,11 @@
             </button>
           </div>
         </div>
+        <p id="ro-velocity-help" class="text-muted small mt-2 mb-0">
+          Velocity quantity = average daily sales over the sales days × (lead time + buffer days),
+          less what the branch has on hand, on order and in transit. Leave lead time blank to use each
+          item's own (product, else supplier).
+        </p>
       </div>
     </div>
 
@@ -113,6 +136,76 @@
             · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
           </p>
 
+          @if (canSelect() && r.rows.length > 0) {
+            <div class="erp-card mb-2">
+              <div class="erp-card__body">
+                <div class="d-flex flex-wrap align-items-end gap-3">
+                  <div>
+                    <label class="form-label small mb-1" for="ro-basis">Order quantity from</label>
+                    <select id="ro-basis" class="form-select form-select-sm"
+                            [value]="qtyBasis()"
+                            (change)="setQtyBasis($any($event.target).value)">
+                      <option value="LEVELS">Suggested qty (reorder levels)</option>
+                      <option value="VELOCITY">Velocity qty (sales speed)</option>
+                    </select>
+                  </div>
+                  @if (canCreateRequisition()) {
+                    <button type="button" class="btn btn-sm btn-primary"
+                            [disabled]="selectedCount() === 0 || creatingRequisition()"
+                            (click)="createRequisition()">
+                      @if (creatingRequisition()) {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Creating…
+                      } @else {
+                        <i class="bi bi-cart-plus me-1" aria-hidden="true"></i>Create purchase requisition
+                      }
+                    </button>
+                  }
+                  @if (canCreatePurchaseOrder()) {
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            [disabled]="selectedCount() === 0 || creatingOrders()"
+                            (click)="createPurchaseOrders()">
+                      @if (creatingOrders()) {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Creating…
+                      } @else {
+                        <i class="bi bi-receipt me-1" aria-hidden="true"></i>Create purchase orders
+                      }
+                    </button>
+                  }
+                  @if (canCreateTransfer()) {
+                    <div>
+                      <label class="form-label small mb-1" for="ro-source">Request from branch</label>
+                      <app-uid-picker id="ro-source" name="ro-source"
+                                      [(ngModel)]="sourceBranchUid"
+                                      [options]="sourceBranchOptions()"
+                                      placeholder="Choose a branch" />
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-primary"
+                            [disabled]="selectedCount() === 0 || creatingTransfers()"
+                            (click)="createTransfers()">
+                      @if (creatingTransfers()) {
+                        <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Creating…
+                      } @else {
+                        <i class="bi bi-truck me-1" aria-hidden="true"></i>Request transfer
+                      }
+                    </button>
+                  }
+                </div>
+                <p class="small text-muted mb-0 mt-2" aria-live="polite">
+                  {{ selectedCount() }} item(s) selected. Only drafts are created: review and edit them,
+                  then submit through the normal approvals. Purchase orders go one per supplier
+                  (preferred, else the last one that delivered) for the branch you are working in; a
+                  transfer request waits for the other branch to dispatch it.
+                </p>
+                @if (requisitionError(); as msg) {
+                  <p class="text-danger small mb-0 mt-1" role="alert">{{ msg }}</p>
+                }
+                @if (documentError(); as msg) {
+                  <p class="text-danger small mb-0 mt-1" role="alert">{{ msg }}</p>
+                }
+              </div>
+            </div>
+          }
+
           <div class="erp-table-wrap">
             <table class="erp-table">
               <caption class="visually-hidden">
@@ -120,6 +213,15 @@
               </caption>
               <thead>
                 <tr>
+                  @if (canSelect()) {
+                    <th scope="col">
+                      <input type="checkbox" class="form-check-input"
+                             aria-label="Select all items"
+                             [checked]="allSelected()"
+                             [disabled]="selectableRows().length === 0"
+                             (change)="toggleAll($any($event.target).checked)" />
+                    </th>
+                  }
                   <th scope="col">Code</th>
                   <th scope="col">Description</th>
                   <th scope="col">Branch / location</th>
@@ -127,7 +229,9 @@
                   <th scope="col" class="num">Reorder level</th>
                   <th scope="col" class="num">Shortfall</th>
                   <th scope="col" class="num">Suggested qty</th>
-                  <th scope="col">Preferred supplier</th>
+                  <th scope="col" class="num">Avg / day</th>
+                  <th scope="col" class="num">Velocity qty</th>
+                  <th scope="col">Supplier</th>
                   @if (costVisible()) {
                     <th scope="col" class="num">Last cost</th>
                     <th scope="col" class="num">Order value</th>
@@ -137,6 +241,15 @@
               <tbody>
                 @for (row of r.rows; track $index) {
                   <tr>
+                    @if (canSelect()) {
+                      <td>
+                        <input type="checkbox" class="form-check-input"
+                               [attr.aria-label]="'Select ' + row.productCode + ' ' + row.productName + ' at ' + row.locationName"
+                               [checked]="isSelected(row)"
+                               [disabled]="qtyFor(row) <= 0"
+                               (change)="toggleRow(row, $any($event.target).checked)" />
+                      </td>
+                    }
                     <td class="mono">{{ row.productCode }}</td>
                     <td>{{ row.productName }}</td>
                     <td>{{ row.branchName }} / {{ row.locationName }}</td>
@@ -144,7 +257,25 @@
                     <td class="num">{{ fmtQty(row.reorderLevel) }}</td>
                     <td class="num">{{ fmtQty(row.shortfall) }}</td>
                     <td class="num fw-semibold">{{ fmtQty(row.suggestedOrderQty) }}</td>
-                    <td>{{ row.supplierName ?? '—' }}</td>
+                    @if (row.velocitySuggestedQty !== null) {
+                      <td class="num">{{ fmtQty(row.avgDailySales) }}</td>
+                      <td class="num fw-semibold"
+                          [attr.title]="'Covers ' + row.coverDays + ' days; branch on hand ' + fmtQty(row.branchOnHand) + ', on order ' + fmtQty(row.onOrder) + ', in transit ' + fmtQty(row.inTransit)">
+                        {{ fmtQty(row.velocitySuggestedQty) }}
+                      </td>
+                    } @else {
+                      <td class="num text-muted">—</td>
+                      <td class="num text-muted" title="Shown once per branch, on the item's main row">—</td>
+                    }
+                    <td>
+                      @if (row.supplierName) {
+                        {{ row.supplierName }}
+                      } @else if (row.lastSupplierName) {
+                        {{ row.lastSupplierName }} <span class="text-muted small">(last)</span>
+                      } @else {
+                        —
+                      }
+                    </td>
                     @if (costVisible()) {
                       <td class="num">{{ fmtAmount(row.lastCost) }}</td>
                       <td class="num">{{ fmtAmount(row.estimatedOrderValue) }}</td>
@@ -161,7 +292,7 @@
               @if (costVisible() && r.rows.length > 0) {
                 <tfoot>
                   <tr class="fw-semibold totals-row">
-                    <td colspan="9">Estimated order value ({{ r.currency }})</td>
+                    <td [attr.colspan]="columnCount() - 1">Estimated order value ({{ r.currency }})</td>
                     <td class="num">{{ fmtAmount(r.estimatedOrderValue) }}</td>
                   </tr>
                 </tfoot>
@@ -172,6 +303,11 @@
           <p class="text-muted small mt-2">
             The suggested quantity fills the item back up to its maximum level when one is set,
             otherwise uses the product's usual reorder quantity, otherwise just covers the shortfall.
+            The velocity quantity is for the whole branch and is shown once per branch: sales over
+            the last {{ r.velocityDays }} days, covering
+            @if (r.leadTimeDays !== null) { {{ r.leadTimeDays }} days lead time } @else { each item's lead time }
+            + {{ r.bufferDays }} buffer days. A supplier marked "(last)" is the one that last delivered
+            the item; it has no preferred supplier.
             @if (costVisible()) {
               Last cost is what the latest goods receipt of the item cost.
             }

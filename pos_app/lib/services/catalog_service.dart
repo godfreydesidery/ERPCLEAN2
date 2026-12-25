@@ -1,6 +1,8 @@
 import '../core/api/api_client.dart';
+import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../models/catalog.dart';
+import '../models/pos_scan.dart';
 
 /// Catalogue + pricing reads (§03/§04). List endpoints return a bare array in
 /// `data` (pagination lives in the envelope `meta`), so the caller pages by
@@ -58,6 +60,67 @@ class CatalogService {
     return data is List ? [for (final c in data) if (c is String && c.trim().isNotEmpty) c] : const [];
   }
 
+  /// Set once a server answered the one-trip reads with 404/405: it predates
+  /// them (ERP G-54), so the till keeps to the separate calls for this run.
+  bool _laneReadsUnsupported = false;
+
+  /// Whether the last [scan] / [posCataloguePage] found the server too old.
+  bool get laneReadsUnsupported => _laneReadsUnsupported;
+
+  /// Resolves a scan in ONE round trip (ERP G-54, POS-G08): the barcode (or an
+  /// exact product code on this branch's menu), the product, its packs, the
+  /// server's price for [customerUid] in [currency] and the branch stock.
+  ///
+  /// Returns null when this server has no such read (an older ERP answers
+  /// 404) or refuses it (403): the caller then makes the separate calls it
+  /// always made. Any other failure — an unreachable server included — is
+  /// thrown as before.
+  Future<PosScanResult?> scan(String companyId, String code,
+      {String? customerUid, String? currency}) async {
+    if (_laneReadsUnsupported) return null;
+    try {
+      final data = await _api.get('/pos/scan', query: {
+        'companyId': companyId,
+        'code': code,
+        'customerUid': ?customerUid,
+        'currency': ?currency,
+      });
+      return PosScanResult.fromJson(asMap(data));
+    } on ApiException catch (e) {
+      if (_isMissingRead(e)) return null;
+      rethrow;
+    }
+  }
+
+  /// One page (by id) of this branch's catalogue with every product's
+  /// barcodes and packs (ERP G-54, ADR-0068 D-2 phase 3) — the offline cache
+  /// fills a page per request instead of two requests per product.
+  ///
+  /// Null when the server has no such read (404) or refuses it (403): the
+  /// caller pages [listProductsPage] and sweeps product by product instead.
+  Future<List<PosCatalogueItem>?> posCataloguePage(String companyId,
+      {required int page, int size = 200}) async {
+    if (_laneReadsUnsupported) return null;
+    try {
+      final data = await _api.get('/pos/catalogue',
+          query: {'companyId': companyId, 'page': page, 'size': size});
+      return asList(data, PosCatalogueItem.fromJson);
+    } on ApiException catch (e) {
+      if (_isMissingRead(e)) return null;
+      rethrow;
+    }
+  }
+
+  /// A 404/405 means "not on this server" (latched); a 403 means "not for this
+  /// user" — not latched, the next user may hold the permission.
+  bool _isMissingRead(ApiException e) {
+    if (e.isNotFound || e.statusCode == 405) {
+      _laneReadsUnsupported = true;
+      return true;
+    }
+    return e.isForbidden;
+  }
+
   Future<Product> getProduct(String uid) async =>
       Product.fromJson(asMap(await _api.get('/products/uid/$uid')));
 
@@ -94,19 +157,7 @@ class CatalogService {
       'page': page,
       'size': size,
     });
-    final out = <String, StockLevel>{};
-    if (data is List) {
-      for (final row in data) {
-        if (row is Map) {
-          final pid = asStr(row['productId']);
-          if (pid == null) continue;
-          final level = StockLevel.fromJson(row.cast<String, dynamic>());
-          final prior = out[pid];
-          out[pid] = prior == null ? level : prior.plus(level);
-        }
-      }
-    }
-    return out;
+    return data is List ? stockRowsByProduct(data) : <String, StockLevel>{};
   }
 
   /// Batch price read (P2) — "what will the server charge for these products?".

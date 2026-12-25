@@ -1,5 +1,6 @@
 package com.erp.modules.manufacturing.service;
 
+import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.costing.repository.DimensionValueRepository;
 import com.erp.modules.manufacturing.domain.dto.AddOperationRequest;
 import com.erp.modules.manufacturing.domain.dto.CreateWorkOrderRequest;
@@ -50,6 +51,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class WorkOrderServiceImpl implements WorkOrderService {
 
+    private final UserLookupService userLookup;
+
     private static final Logger log = LoggerFactory.getLogger(WorkOrderServiceImpl.class);
 
     private final WorkOrderRepository          workOrders;
@@ -80,7 +83,9 @@ public class WorkOrderServiceImpl implements WorkOrderService {
                                  WorkOrderNumberGenerator numberGenerator,
                                  ScopeGuard scopeGuard,
                                  AuditService audit,
-                                 OutboxPublisher outbox) {
+                                 OutboxPublisher outbox,
+                                 UserLookupService userLookup) {
+        this.userLookup      = userLookup;
         this.workOrders      = workOrders;
         this.components      = components;
         this.operations      = operations;
@@ -359,7 +364,7 @@ public class WorkOrderServiceImpl implements WorkOrderService {
                 wo.getPlannedDate(), wo.getReleasedAt(), wo.getCompletedAt(),
                 wo.getClosedAt(), wo.getCancelledAt(), wo.getNotes(),
                 wo.getCreatedAt(), wo.getCreatedBy(),
-                List.of(), List.of());
+                List.of(), List.of(), createdByName(wo));
     }
 
     private WorkOrderDto toDtoWithLines(WorkOrder wo) {
@@ -384,7 +389,7 @@ public class WorkOrderServiceImpl implements WorkOrderService {
                 wo.getPlannedDate(), wo.getReleasedAt(), wo.getCompletedAt(),
                 wo.getClosedAt(), wo.getCancelledAt(), wo.getNotes(),
                 wo.getCreatedAt(), wo.getCreatedBy(),
-                compDtos, opDtos);
+                compDtos, opDtos, createdByName(wo));
     }
 
     /**
@@ -393,6 +398,12 @@ public class WorkOrderServiceImpl implements WorkOrderService {
      */
     private Branch resolveBranchQuiet(Long branchId) {
         return branches.findById(branchId).orElse(null);
+    }
+
+    /** The creator's display name for the screen; null (never an error) when it cannot be found. */
+    private String createdByName(WorkOrder wo) {
+        Long creator = wo.getCreatedBy();
+        return creator == null ? null : userLookup.displayNamesByIds(List.of(creator)).get(creator);
     }
 
     WorkOrderComponentDto toCompDto(WorkOrderComponent c) {

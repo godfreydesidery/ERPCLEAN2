@@ -1,4 +1,5 @@
 import '../core/json.dart';
+import '../l10n/l10n.dart';
 import 'sale.dart';
 
 /// Restaurant orders on the server (ERP ADR-0065): tables, prep stations, the
@@ -265,6 +266,11 @@ class RestaurantOrder {
   /// Where the order is being served, for headers and slips.
   String get where => takeaway ? 'Takeaway' : 'Table ${tableName ?? ''}'.trim();
 
+  /// [where] in the strings [t], for the screen (`context.l10n` / `L10n.ui`).
+  /// [where] itself stays English: it is printed on receipts and slips.
+  String whereIn(AppLocalizations t) =>
+      takeaway ? t.msgOrderTakeaway : t.msgOrderTable(tableName ?? '').trim();
+
   List<RestaurantOrderLine> get activeLines =>
       lines.where((l) => !l.isVoided).toList();
 
@@ -526,10 +532,12 @@ class ModifierGroup {
 
   /// The rule in words, for the dialog: "Choose 1", "Optional".
   String get rule {
-    if (minSelect == 0 && maxSelect == null) return 'Optional';
-    if (minSelect == 0) return 'Optional — up to $maxSelect';
-    if (minSelect == maxSelect) return 'Choose $minSelect';
-    return 'Choose $minSelect to ${maxSelect ?? 'any'}';
+    final t = L10n.ui;
+    if (minSelect == 0 && maxSelect == null) return t.msgModifierOptional;
+    if (minSelect == 0) return t.msgModifierOptionalUpTo(maxSelect!);
+    if (minSelect == maxSelect) return t.msgModifierChoose(minSelect);
+    final max = maxSelect;
+    return max == null ? t.msgModifierChooseAny(minSelect) : t.msgModifierChooseRange(minSelect, max);
   }
 
   factory ModifierGroup.fromJson(Map<String, dynamic> j) => ModifierGroup(

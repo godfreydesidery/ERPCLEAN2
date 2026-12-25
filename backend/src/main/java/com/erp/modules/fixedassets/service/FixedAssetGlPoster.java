@@ -47,16 +47,42 @@ public class FixedAssetGlPoster {
     public JournalEntryDto postCapitalisation(FixedAsset asset, AssetCategory category,
                                                LocalDate postingDate, String currency,
                                                Long postedBy) {
-        Long clearingAccountId = resolver.resolve(asset.getCompanyId(), GlConfigKey.FIXED_ASSET_CLEARING)
-                .getId();
+        return postCapitalisation(asset, category, postingDate, currency, postedBy, false, null);
+    }
+
+    /**
+     * Capitalisation with a choice of offset. For an asset bought on a supplier bill
+     * ({@code fromBill}) the bill has already debited an expense account (the bill line's own
+     * GL account, else PURCHASES), so the capitalisation credits THAT account — moving the cost
+     * off the P&amp;L — instead of FIXED_ASSET_CLEARING, which AP never debits (that left the
+     * cost counted twice). A manual asset still credits FIXED_ASSET_CLEARING.
+     *
+     * @param billLineGlAccountId the bill line's GL account override, or null for the PURCHASES default
+     */
+    public JournalEntryDto postCapitalisation(FixedAsset asset, AssetCategory category,
+                                               LocalDate postingDate, String currency,
+                                               Long postedBy, boolean fromBill,
+                                               Long billLineGlAccountId) {
+        Long offsetAccountId;
+        String offsetMemo;
+        if (fromBill) {
+            offsetAccountId = billLineGlAccountId != null
+                    ? billLineGlAccountId
+                    : resolver.resolve(asset.getCompanyId(), GlConfigKey.PURCHASES).getId();
+            offsetMemo = "Reclass from supplier bill — " + asset.getAssetNumber();
+        } else {
+            offsetAccountId = resolver.resolve(asset.getCompanyId(), GlConfigKey.FIXED_ASSET_CLEARING)
+                    .getId();
+            offsetMemo = "FA clearing — " + asset.getAssetNumber();
+        }
 
         List<LineDraft> lines = List.of(
                 new LineDraft(category.getAssetAccountId(),
                         asset.getAcquisitionCost(), BigDecimal.ZERO,
                         currency, "Capitalise " + asset.getAssetNumber() + " — " + asset.getName()),
-                new LineDraft(clearingAccountId,
+                new LineDraft(offsetAccountId,
                         BigDecimal.ZERO, asset.getAcquisitionCost(),
-                        currency, "FA clearing — " + asset.getAssetNumber())
+                        currency, offsetMemo)
         );
 
         JournalEntryDraft draft = new JournalEntryDraft(
@@ -113,10 +139,13 @@ public class FixedAssetGlPoster {
 
     /**
      * Post the disposal (SALE) journal.
-     * CR Fixed Asset = acquisitionCost (gross removal)
+     * CR Fixed Asset = carryingCost (gross removal at the amount actually on the books: cost
+     * plus any revaluation, so a revalued asset still balances)
      * DR Accum Dep = accumulated_depreciation
      * DR Fixed Asset Clearing = proceeds
      * +/- Gain/Loss to GAIN_LOSS_ON_DISPOSAL (CR gain, DR loss)
+     * Any remaining revaluation surplus is released: DR Revaluation Reserve / CR Retained Earnings
+     * (a reserve transfer, not through P&amp;L).
      */
     public JournalEntryDto postDisposal(FixedAsset asset, AssetCategory category,
                                          AssetDisposalType disposalType,
@@ -132,6 +161,21 @@ public class FixedAssetGlPoster {
                 .getId();
 
         List<LineDraft> lines = new ArrayList<>();
+
+        // Release the revaluation surplus still held against this asset (equity-to-equity).
+        BigDecimal reserve = asset.getRevaluationReserveBalance();
+        if (reserve != null && reserve.compareTo(BigDecimal.ZERO) > 0) {
+            Long reserveAccountId = resolver.resolve(asset.getCompanyId(), GlConfigKey.REVALUATION_RESERVE)
+                    .getId();
+            Long retainedAccountId = resolver.resolve(asset.getCompanyId(), GlConfigKey.RETAINED_EARNINGS)
+                    .getId();
+            lines.add(new LineDraft(reserveAccountId,
+                    reserve, BigDecimal.ZERO,
+                    currency, "Release revaluation reserve — " + asset.getAssetNumber()));
+            lines.add(new LineDraft(retainedAccountId,
+                    BigDecimal.ZERO, reserve,
+                    currency, "Reserve transfer to retained earnings — " + asset.getAssetNumber()));
+        }
 
         // DR Accumulated Depreciation (reverse the contra)
         if (asset.getAccumulatedDepreciation().compareTo(BigDecimal.ZERO) > 0) {
@@ -154,9 +198,9 @@ public class FixedAssetGlPoster {
                     currency, "Loss on disposal — " + asset.getAssetNumber()));
         }
 
-        // CR Fixed Asset (gross removal)
+        // CR Fixed Asset (gross removal at carrying cost = cost +/- revaluations posted to the asset account)
         lines.add(new LineDraft(category.getAssetAccountId(),
-                BigDecimal.ZERO, asset.getAcquisitionCost(),
+                BigDecimal.ZERO, asset.getCarryingCost(),
                 currency, "Remove asset cost — " + asset.getAssetNumber()));
 
         // Gain is a CR to gain/loss

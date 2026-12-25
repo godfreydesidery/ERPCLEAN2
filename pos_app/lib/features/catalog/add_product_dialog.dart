@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
+import '../../l10n/l10n.dart';
 import '../../models/catalog.dart';
 import '../../models/restaurant.dart';
 import '../../state/app_controller.dart';
@@ -155,6 +156,7 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
 
   Future<void> _save() async {
     if (!_valid) return;
+    final t = context.l10n;
     final app = ref.read(appControllerProvider);
     final catalog = ref.read(catalogServiceProvider);
     final name = _name.text.trim();
@@ -191,25 +193,24 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
       try {
         await ref.read(restaurantServiceProvider).setCategoryRoute(department, routeTo);
       } on ApiException catch (e) {
-        problems.add('"$department" will print at the default station until a manager sets it '
-            'in Restaurant Setup (${e.message})');
+        problems.add(t.addProdUnroutedProblem(department, e.message));
       }
     }
     final pl = _priceList;
     if (pl == null) {
-      problems.add('no price list was found, so it has no price yet');
+      problems.add(t.addProdNoPriceListProblem);
     } else {
       try {
         await catalog.setPrice(uid, priceListUid: pl.uid, amount: _amount, currency: pl.currency);
       } on ApiException catch (e) {
-        problems.add('the price was not saved (${e.message})');
+        problems.add(t.addProdPriceNotSaved(e.message));
       }
     }
     if (_barcode.text.trim().isNotEmpty) {
       try {
         await catalog.addBarcode(uid, _barcode.text);
       } on ApiException catch (e) {
-        problems.add('the barcode was not saved (${e.message})');
+        problems.add(t.addProdBarcodeNotSaved(e.message));
       }
     }
     if (!mounted) return;
@@ -217,10 +218,11 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('$name was added'),
-          content: Text('But ${problems.join(', and ')}. Fix it in the ERP under Products.'),
+          title: Text(context.l10n.addProdWasAdded(name)),
+          content: Text(context.l10n.addProdProblemsBody(
+              problems.join(context.l10n.addProdProblemsJoin))),
           actions: [
-            OrbixButton(label: 'OK', onPressed: () => Navigator.pop(context)),
+            OrbixButton(label: context.l10n.commonOk, onPressed: () => Navigator.pop(context)),
           ],
         ),
       );
@@ -244,7 +246,9 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
       return [
         Padding(
           padding: const EdgeInsets.only(top: 6),
-          child: Text('No department: orders print at ${_defaultStationName ?? 'the default station'}.',
+          child: Text(
+              context.l10n.addProdNoDeptPrintsAt(
+                  _defaultStationName ?? context.l10n.addProdDefaultStation),
               style: _note),
         ),
       ];
@@ -254,15 +258,14 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-              'Orders print at ${routedTo ?? 'the default station'}, like the rest of this department. '
-              'To change it, use Restaurant Setup in the ERP.',
+              context.l10n.addProdOrdersPrintAt(routedTo ?? context.l10n.addProdDefaultStation),
               style: _note),
         ),
       ];
     }
     return [
       const SizedBox(height: 10),
-      const Text('Prints at', style: TextStyle(fontWeight: FontWeight.w600)),
+      Text(context.l10n.addProdPrintsAt, style: const TextStyle(fontWeight: FontWeight.w600)),
       const SizedBox(height: 6),
       Wrap(
         spacing: 6,
@@ -276,9 +279,9 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
             ),
         ],
       ),
-      const Padding(
-        padding: EdgeInsets.only(top: 4),
-        child: Text('A new department: choose where its orders print.', style: _note),
+      Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(context.l10n.addProdNewDeptChoose, style: _note),
       ),
     ];
   }
@@ -297,13 +300,13 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
     final priceNote = !_priceListKnown
         ? null
         : pl == null
-            ? 'No price list in the ERP: the product is added without a price.'
+            ? context.l10n.addProdNoPriceListNote
             : pl.includesVat
-                ? 'Selling price in ${pl.currency}, VAT included.'
-                : 'Selling price in ${pl.currency}, before VAT.';
+                ? context.l10n.addProdPriceVatIncluded(pl.currency)
+                : context.l10n.addProdPriceBeforeVat(pl.currency);
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: const Text('Add a product'),
+      title: Text(context.l10n.addProdTitle),
       content: SizedBox(
         width: 420,
         child: SingleChildScrollView(
@@ -312,13 +315,13 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               OrbixField(
-                  label: 'Name',
+                  label: context.l10n.addProdName,
                   controller: _name,
                   autofocus: true,
                   onChanged: (_) => setState(() {})),
               const SizedBox(height: 12),
               OrbixField(
-                label: 'Selling price',
+                label: context.l10n.addProdSellingPrice,
                 controller: _price,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [decimalInputFormatter],
@@ -332,8 +335,8 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
                 ),
               const SizedBox(height: 12),
               OrbixField(
-                  label: 'Department',
-                  hint: 'e.g. Drinks',
+                  label: context.l10n.addProdDepartment,
+                  hint: context.l10n.addProdDepartmentHint,
                   controller: _department,
                   onChanged: (_) => setState(() {})),
               if (suggestions.isNotEmpty)
@@ -356,7 +359,7 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
               DropdownButtonFormField<Unit>(
                 initialValue: _unit,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Sold by'),
+                decoration: InputDecoration(labelText: context.l10n.addProdSoldBy),
                 items: [
                   for (final u in _units)
                     DropdownMenuItem(value: u, child: Text(u.name, overflow: TextOverflow.ellipsis)),
@@ -365,22 +368,24 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Charge VAT'),
-                subtitle: Text(_vatable ? 'Standard rate' : 'Exempt'),
+                title: Text(context.l10n.addProdChargeVat),
+                subtitle: Text(_vatable ? context.l10n.addProdStandardRate : context.l10n.addProdExempt),
                 value: _vatable,
                 onChanged: (v) => setState(() => _vatable = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Track stock'),
-                subtitle: const Text('Turn off for services or items made to order'),
+                title: Text(context.l10n.addProdTrackStock),
+                subtitle: Text(context.l10n.addProdTrackStockHint),
                 value: _stockable,
                 onChanged: (v) => setState(() => _stockable = v),
               ),
-              OrbixField(label: 'Barcode (optional)', controller: _barcode),
+              OrbixField(label: context.l10n.addProdBarcodeOptional, controller: _barcode),
               const SizedBox(height: 12),
               OrbixField(
-                  label: 'Code (optional)', hint: 'Left blank, the ERP numbers it', controller: _code),
+                  label: context.l10n.addProdCodeOptional,
+                  hint: context.l10n.addProdCodeHint,
+                  controller: _code),
               if (_error != null) ...[
                 const SizedBox(height: 10),
                 Text(_error!, style: const TextStyle(color: AppColors.danger, fontSize: 12.5)),
@@ -391,8 +396,8 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
       ),
       actions: [
         TextButton(
-            onPressed: _busy ? null : () => Navigator.pop(context), child: const Text('Cancel')),
-        OrbixButton(label: 'Add product', busy: _busy, onPressed: _valid ? _save : null),
+            onPressed: _busy ? null : () => Navigator.pop(context), child: Text(context.l10n.commonCancel)),
+        OrbixButton(label: context.l10n.addProdAddProduct, busy: _busy, onPressed: _valid ? _save : null),
       ],
     );
   }

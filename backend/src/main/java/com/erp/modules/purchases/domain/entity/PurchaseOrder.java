@@ -62,6 +62,7 @@ public class PurchaseOrder extends UidEntity {
 
     /** FK → suppliers.id; scalar (ADR-0011 D-1). */
     @Column(name = "supplier_id", nullable = false)
+    @Setter
     private Long supplierId;
 
     /** Snapshot of supplier code at order-placement (immutable record). */

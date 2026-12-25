@@ -2,6 +2,8 @@ package com.erp.modules.gl.service;
 
 import com.erp.modules.gl.domain.dto.GlPostingFailure;
 import com.erp.modules.gl.repository.JournalEntryRepository;
+import com.erp.modules.gl.domain.enums.GlPostingFailureKind;
+import com.erp.modules.gl.domain.enums.JournalSourceType;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditOpenItemsQuery;
@@ -103,6 +105,13 @@ public class GlPostingFailureRecorder {
         } catch (RuntimeException ex) {
             log.error("Could not record GL reversal failure: {}", ex.getMessage(), ex);
         }
+    }
+
+    /** Whether the sale's own posting (kind SALE) is listed as a still-open exception. */
+    public boolean hasOpenSaleException(Long companyId, String invoiceUid) {
+        return openItems.existsOpenItem(companyId, TARGET_TYPE, AuditActions.GL_POSTING_FAILED,
+                AuditActions.GL_POSTING_RESOLVED, GlPostingFailureKind.SALE.name(),
+                JournalSourceType.SALES.name(), invoiceUid);
     }
 
     private static boolean captured(String reason) {

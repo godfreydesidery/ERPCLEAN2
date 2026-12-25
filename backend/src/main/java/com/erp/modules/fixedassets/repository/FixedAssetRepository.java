@@ -38,4 +38,13 @@ public interface FixedAssetRepository extends JpaRepository<FixedAsset, Long> {
             WHERE fa.companyId = :companyId AND fa.status = 'IN_SERVICE'
             """)
     java.math.BigDecimal sumAccumulatedDepreciationInService(@Param("companyId") Long companyId);
+
+    /** Σ acquisition cost already capitalised from a supplier bill (any status — a disposed asset still used the bill). */
+    @Query("""
+            SELECT COALESCE(SUM(fa.acquisitionCost), 0)
+            FROM FixedAsset fa
+            WHERE fa.companyId = :companyId AND fa.sourceBillUid = :billUid
+            """)
+    java.math.BigDecimal sumAcquisitionCostByBill(@Param("companyId") Long companyId,
+                                                  @Param("billUid") String billUid);
 }

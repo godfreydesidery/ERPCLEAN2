@@ -4,7 +4,14 @@
       <h1>Stock Transfers</h1>
     </div>
     <div class="erp-page-head__actions">
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="showRequestsToSend()">
+        <i class="bi bi-inbox" aria-hidden="true"></i> Requests to send
+      </button>
       @if (canCreate()) {
+        <a routerLink="/admin/stock-transfers/create" [queryParams]="{ request: 1 }"
+           class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-box-arrow-in-down" aria-hidden="true"></i> Request stock
+        </a>
         <a routerLink="/admin/stock-transfers/create" class="btn btn-primary btn-sm">
           <i class="bi bi-plus-circle" aria-hidden="true"></i> New transfer
         </a>

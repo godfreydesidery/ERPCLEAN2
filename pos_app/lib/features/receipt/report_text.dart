@@ -8,11 +8,16 @@
 ///
 /// Every emitted line is `<= width` characters, so the printer never soft-wraps
 /// a figure out of alignment.
+///
+/// G-64: the words come from `strings` (the till's receipt language); omitted,
+/// the report prints in English. A label that no longer fits beside its figure
+/// (a longer Swahili label at 58 mm) gets its own line, the figure under it.
 library;
 
 import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/pos.dart';
 import '../../models/session_report.dart';
 import 'receipt_text.dart';
@@ -48,35 +53,37 @@ String buildXReadText({
   required ReportContext ctx,
   required int width,
   DateTime? now,
+  AppLocalizations? strings,
 }) {
+  final t = strings ?? L10n.en;
   final lines = <String>[];
-  _header(lines, ctx, width, 'X-READ', 'MID-SHIFT - NOT A CLOSE');
-  _identity(lines, ctx, width,
+  _header(lines, ctx, width, 'X-READ', t.prtXReadSubtitle);
+  _identity(lines, ctx, width, t,
       openedAt: x.openedAt, printedAt: now ?? DateTime.now());
 
   lines.add(rule(width));
-  lines.add(leftRight('Sales (all tenders)',
-      formatAmount(x.totalSalesAmount), width));
-  _tenderBreakdown(lines, x.tenderSubtotals, width);
+  _row(lines, t.prtSalesAllTenders, formatAmount(x.totalSalesAmount), width);
+  _tenderBreakdown(lines, x.tenderSubtotals, width, t);
 
   lines.add(rule(width));
-  lines.add(leftRight('Opening float', formatAmount(x.openingFloatAmount), width));
-  lines.add(leftRight('Cash sales', formatAmount(x.cashTenderAmount), width));
-  _payouts(lines, x.totalPayoutsNetAmount, x.payoutSubtotals, width);
+  _row(lines, t.prtOpeningFloat, formatAmount(x.openingFloatAmount), width);
+  _row(lines, t.prtCashSales, formatAmount(x.cashTenderAmount), width);
+  _payouts(lines, x.totalPayoutsNetAmount, x.payoutSubtotals, width, t);
   lines.add(rule(width));
-  lines.add(leftRight(
-      'EXPECTED CASH ${ctx.currency}',
+  _row(
+      lines,
+      t.prtExpectedCashCurrency(ctx.currency),
       // POS-04: withheld for a reader who may not settle the till.
       x.expectedCashAmount == null ? '-' : formatAmount(x.expectedCashAmount!),
-      width));
+      width);
   lines.add(rule(width));
-  lines.add(leftRight('Invoices', '${x.invoiceCount}', width));
+  _row(lines, t.prtInvoices, '${x.invoiceCount}', width);
 
   lines.add('');
-  lines.add(centered('X-read does not close the shift', width));
-  lines.add(centered('and resets nothing.', width));
+  lines.add(centered(t.prtXReadNoClose1, width));
+  lines.add(centered(t.prtXReadNoClose2, width));
   lines.add('');
-  lines.add(centered('*** NOT A FISCAL RECEIPT ***', width));
+  lines.add(centered(t.prtNotFiscalBanner, width));
   return lines.join('\n');
 }
 
@@ -92,62 +99,72 @@ String buildZReadText({
   required int width,
   bool reprint = false,
   DateTime? now,
+  AppLocalizations? strings,
 }) {
+  final t = strings ?? L10n.en;
   final lines = <String>[];
-  _header(lines, ctx, width, 'Z-READ', 'END OF SHIFT');
-  _identity(lines, ctx, width,
+  _header(lines, ctx, width, 'Z-READ', t.prtZReadSubtitle);
+  _identity(lines, ctx, width, t,
       openedAt: z.openedAt,
       closedAt: z.closedAt,
       reconciledAt: z.reconciledAt,
       printedAt: now ?? DateTime.now());
 
   lines.add(rule(width));
-  lines.add(leftRight(
-      'Sales (all tenders)', formatAmount(z.totalSalesAmount), width));
-  _tenderBreakdown(lines, z.tenderSubtotals, width);
+  _row(lines, t.prtSalesAllTenders, formatAmount(z.totalSalesAmount), width);
+  _tenderBreakdown(lines, z.tenderSubtotals, width, t);
 
   lines.add(rule(width));
-  lines.add(leftRight('Opening float', formatAmount(z.openingFloatAmount), width));
-  lines.add(leftRight('Cash sales', formatAmount(z.cashTenderAmount), width));
-  _payouts(lines, z.totalPayoutsNetAmount, z.payoutSubtotals, width);
+  _row(lines, t.prtOpeningFloat, formatAmount(z.openingFloatAmount), width);
+  _row(lines, t.prtCashSales, formatAmount(z.cashTenderAmount), width);
+  _payouts(lines, z.totalPayoutsNetAmount, z.payoutSubtotals, width, t);
   lines.add(rule(width));
-  lines.add(leftRight('Expected cash', formatAmount(z.expectedCashAmount), width));
-  lines.add(leftRight('Counted cash', formatAmount(z.countedCashAmount), width));
-  lines.add(leftRight(
-      'VARIANCE ${ctx.currency}', formatAmount(z.varianceAmount), width));
+  _row(lines, t.prtExpectedCash, formatAmount(z.expectedCashAmount), width);
+  _row(lines, t.prtCountedCash, formatAmount(z.countedCashAmount), width);
+  _row(lines, t.prtVarianceCurrency(ctx.currency),
+      formatAmount(z.varianceAmount), width);
   // Spelled out: a bare signed number gets read the wrong way round at 2am.
-  lines.add(centered(_varianceWord(z.varianceAmount), width));
+  for (final w in wrapText(_varianceWord(z.varianceAmount, t), width)) {
+    lines.add(centered(w, width));
+  }
   lines.add(rule(width));
-  lines.add(leftRight('Invoices', '${z.invoiceCount}', width));
+  _row(lines, t.prtInvoices, '${z.invoiceCount}', width);
 
   // The sales sections (when the server sends them), after every figure the
   // Z-read already printed, so the drawer statement above reads as before.
   final b = z.breakdown;
   if (b != null) {
     lines.add('');
-    lines.add(centered('SUMMARY', width));
-    lines.add(leftRight('Gross sales', formatAmount(b.gross), width));
-    lines.add(leftRight('Discounts', formatAmount(b.discount), width));
-    lines.add(leftRight('Net sales', formatAmount(b.net), width));
-    lines.add(leftRight('of which VAT', formatAmount(b.vat), width));
-    lines.add(leftRight('Transactions', '${b.transactions}', width));
-    _named(lines, 'CATEGORIES', b.categories, width, withCount: false);
-    _named(lines, 'DEPARTMENTS', b.departments, width, withCount: false);
-    _named(lines, 'TEAM MEMBERS', b.team, width, withCount: true);
+    lines.add(centered(t.prtSummary, width));
+    _row(lines, t.prtGrossSales, formatAmount(b.gross), width);
+    _row(lines, t.prtDiscounts, formatAmount(b.discount), width);
+    _row(lines, t.prtNetSales, formatAmount(b.net), width);
+    _row(lines, t.prtOfWhichVat, formatAmount(b.vat), width);
+    _row(lines, t.prtTransactions, '${b.transactions}', width);
+    // G-29: voids and returns, so a shift's reversals show on the slip.
+    if (b.voids != null) {
+      _row(lines, t.prtVoidedSales(b.voids!), formatAmount(b.voidAmount), width);
+    }
+    if (b.returns != null) {
+      _row(lines, t.prtReturnsCount(b.returns!), formatAmount(b.returnAmount), width);
+    }
+    _named(lines, t.prtCategories, b.categories, width, withCount: false);
+    _named(lines, t.prtDepartments, b.departments, width, withCount: false);
+    _named(lines, t.prtTeamMembers, b.team, width, withCount: true);
     lines.add(rule(width));
   }
 
   lines.add('');
   if (reprint) {
-    lines.add(centered('*** REPRINT ***', width));
-    lines.add(centered('Same figures as the original.', width));
+    lines.add(centered(t.prtReprintBanner, width));
+    lines.add(centered(t.prtSameFigures, width));
     lines.add('');
   }
-  lines.add(centered('Cashier ______________________', width));
+  lines.add(centered(t.prtCashierSign, width));
   lines.add('');
-  lines.add(centered('Manager ______________________', width));
+  lines.add(centered(t.prtManagerSign, width));
   lines.add('');
-  lines.add(centered('*** NOT A FISCAL RECEIPT ***', width));
+  lines.add(centered(t.prtNotFiscalBanner, width));
   return lines.join('\n');
 }
 
@@ -163,20 +180,22 @@ String buildItemsSoldText({
   required ReportContext ctx,
   required int width,
   DateTime? now,
+  AppLocalizations? strings,
 }) {
+  final t = strings ?? L10n.en;
   final lines = <String>[];
-  _header(lines, ctx, width, 'ITEMS SOLD',
-      report.provisional ? 'PROVISIONAL - NOT RECONCILED' : 'SESSION REPORT');
-  _identity(lines, ctx, width,
+  _header(lines, ctx, width, t.prtItemsSoldTitle,
+      report.provisional ? t.prtProvisional : t.prtSessionReport);
+  _identity(lines, ctx, width, t,
       openedAt: report.openedAt,
       closedAt: report.closedAt,
       printedAt: now ?? DateTime.now());
   if (report.tillName.isNotEmpty) {
-    lines.add(leftRight('Till', report.tillName, width));
+    _row(lines, t.prtTill, report.tillName, width);
   }
   lines.add(rule(width));
   if (report.items.isEmpty) {
-    lines.add(centered('Nothing sold.', width));
+    lines.add(centered(t.prtNothingSold, width));
   }
   for (final i in report.items) {
     final unit = i.unit.isEmpty ? '' : ' ${i.unit}';
@@ -184,14 +203,14 @@ String buildItemsSoldText({
         ' ${formatAmount(i.amount)}', width));
   }
   lines.add(rule(width));
-  lines.add(leftRight('TOTAL ${ctx.currency}', formatAmount(report.itemsTotal), width));
-  lines.add(leftRight('Lines', '${report.items.length}', width));
+  _row(lines, t.prtTotalCurrency(ctx.currency), formatAmount(report.itemsTotal), width);
+  _row(lines, t.prtLines, '${report.items.length}', width);
   lines.add('');
-  for (final w in wrapText('Net of items returned in this session.', width)) {
+  for (final w in wrapText(t.prtNetOfReturns, width)) {
     lines.add(centered(w, width));
   }
   lines.add('');
-  lines.add(centered('*** NOT A FISCAL RECEIPT ***', width));
+  lines.add(centered(t.prtNotFiscalBanner, width));
   return lines.join('\n');
 }
 
@@ -204,6 +223,16 @@ String formatQty(double q) {
 // --------------------------------------------------------------------------
 // Shared sections
 // --------------------------------------------------------------------------
+
+/// A `label .... value` line; a label too long to sit beside its value gets
+/// its own line with the value flush-right beneath it (never cut short).
+void _row(List<String> lines, String label, String value, int width) {
+  if (label.length + 1 + value.length <= width) {
+    lines.add(leftRight(label, value, width));
+  } else {
+    lines.addAll(labelValue(label, value, width));
+  }
+}
 
 /// A titled list of name → amount lines; nothing at all when [items] is empty.
 /// The amount always fits; a long name is cut to the width that is left.
@@ -233,42 +262,44 @@ void _header(List<String> lines, ReportContext ctx, int width, String title,
   if (ctx.branchName.isNotEmpty) lines.add(centered(ctx.branchName, width));
   lines.add('');
   lines.add(centered(title, width));
-  lines.add(centered(subtitle, width));
+  for (final w in wrapText(subtitle, width)) {
+    lines.add(centered(w, width));
+  }
   lines.add('');
 }
 
 void _identity(
   List<String> lines,
   ReportContext ctx,
-  int width, {
+  int width,
+  AppLocalizations t, {
   DateTime? openedAt,
   DateTime? closedAt,
   DateTime? reconciledAt,
   required DateTime printedAt,
 }) {
-  lines.add(leftRight('Session', ctx.sessionNumber, width));
+  _row(lines, t.prtSession, ctx.sessionNumber, width);
   if (ctx.cashierName.isNotEmpty) {
-    lines.add(leftRight('Cashier', ctx.cashierName, width));
+    _row(lines, t.prtCashier, ctx.cashierName, width);
   }
   if (openedAt != null) {
-    lines.add(leftRight('Opened', _stamp.format(openedAt.toLocal()), width));
+    _row(lines, t.prtOpened, _stamp.format(openedAt.toLocal()), width);
   }
   if (closedAt != null) {
-    lines.add(leftRight('Closed', _stamp.format(closedAt.toLocal()), width));
+    _row(lines, t.prtClosed, _stamp.format(closedAt.toLocal()), width);
   }
   if (reconciledAt != null) {
-    lines.add(
-        leftRight('Reconciled', _stamp.format(reconciledAt.toLocal()), width));
+    _row(lines, t.prtReconciled, _stamp.format(reconciledAt.toLocal()), width);
   }
-  lines.add(leftRight('Printed', _stamp.format(printedAt.toLocal()), width));
+  _row(lines, t.prtPrinted, _stamp.format(printedAt.toLocal()), width);
 }
 
 /// Per-tender turnover, indented under the sales line. Explains why gross sales
 /// legitimately exceed the cash retained in the drawer.
-void _tenderBreakdown(
-    List<String> lines, List<TenderSubtotal> subtotals, int width) {
+void _tenderBreakdown(List<String> lines, List<TenderSubtotal> subtotals,
+    int width, AppLocalizations t) {
   for (final s in subtotals) {
-    lines.add(leftRight('  ${s.tenderType.label}', formatAmount(s.amount), width));
+    lines.add(leftRight('  ${s.tenderType.labelIn(t)}', formatAmount(s.amount), width));
   }
 }
 
@@ -280,21 +311,20 @@ void _tenderBreakdown(
 /// "Refund 0.00", so the reader can tell "none happened" from "the report
 /// forgot to mention it".
 void _payouts(List<String> lines, double totalNet,
-    List<PayoutSubtotal> subtotals, int width) {
-  lines.add(leftRight('Payouts', '-${formatAmount(totalNet)}', width));
+    List<PayoutSubtotal> subtotals, int width, AppLocalizations t) {
+  _row(lines, t.prtPayouts, '-${formatAmount(totalNet)}', width);
   for (final s in subtotals) {
-    final label = s.count == 0
-        ? '  ${s.payoutType.label}'
-        : '  ${s.payoutType.label} (${s.count})';
+    final name = s.payoutType.labelIn(t);
+    final label = s.count == 0 ? '  $name' : '  $name (${s.count})';
     lines.add(leftRight(label, '-${formatAmount(s.amount)}', width));
   }
 }
 
-String _varianceWord(double variance) {
-  if (variance == 0) return 'Drawer balances exactly.';
+String _varianceWord(double variance, AppLocalizations t) {
+  if (variance == 0) return t.prtDrawerExact;
   return variance > 0
-      ? 'Drawer is OVER by ${formatAmount(variance)}.'
-      : 'Drawer is SHORT by ${formatAmount(variance.abs())}.';
+      ? t.prtDrawerOver(formatAmount(variance))
+      : t.prtDrawerShort(formatAmount(variance.abs()));
 }
 
 // --------------------------------------------------------------------------

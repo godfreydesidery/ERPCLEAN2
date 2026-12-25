@@ -14,6 +14,9 @@ import java.util.List;
  * @param estimatedOrderValue  sum of the rows' estimated order values that are known; null when
  *                             cost is hidden
  * @param rowsWithoutCost      rows left out of that sum because the product was never received
+ * @param velocityDays         the sales window the velocity suggestion averaged over (G-51)
+ * @param leadTimeDays         the lead-time override the caller gave; null = each item's own
+ * @param bufferDays           safety days added to the lead time
  */
 public record ReorderReportDto(
         ReportCompanyHeaderDto company,
@@ -25,5 +28,8 @@ public record ReorderReportDto(
         int itemCount,
         BigDecimal estimatedOrderValue,
         int rowsWithoutCost,
-        String generatedAt) {
+        String generatedAt,
+        int velocityDays,
+        Integer leadTimeDays,
+        int bufferDays) {
 }

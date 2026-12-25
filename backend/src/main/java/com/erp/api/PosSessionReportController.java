@@ -125,6 +125,9 @@ public class PosSessionReportController {
             rows.add(row("Discounts", b.discountAmount(), null, ""));
             rows.add(row("Net sales", b.netSalesAmount(), b.transactionCount(), "sales"));
             rows.add(row("VAT included", b.vatAmount(), null, ""));
+            // G-29 / POS-G18: the shift's reversals, counted — not in the sales above.
+            rows.add(row("Voided sales", b.voidAmount(), b.voidCount(), "voids"));
+            rows.add(row("Returns refunded", b.returnAmount(), b.returnCount(), "returns"));
         } else {
             rows.add(row("Sales", z.totalSalesAmount(), z.invoiceCount(), "sales"));
         }
@@ -143,6 +146,14 @@ public class PosSessionReportController {
         rows.add(List.of("Counted", ExportLetterhead.fmtAmt(z.countedCashAmount()), "",
                 z.countedCashAmount() == null ? "not counted yet" : ""));
         rows.add(row("Variance", z.varianceAmount(), null, ""));
+        // ADR-0076 D-6: offline sales that reached the server after the shift closed were posted
+        // into it; their cash was already counted, so it explains part of the over/short.
+        if (r.lateSyncedSales() != null) {
+            rows.add(row("Late synced sales (cash)", r.lateSyncedSales().cashAmount(),
+                    r.lateSyncedSales().count(), "sales"));
+            rows.add(row("Variance after late sales",
+                    r.lateSyncedSales().adjustedVarianceAmount(), null, ""));
+        }
         for (PayoutSubtotalDto p : z.payoutSubtotals()) {
             if (p.count() != null && p.count() > 0) {
                 rows.add(row("  " + label(p.payoutType().name()), p.amount(), p.count(), ""));

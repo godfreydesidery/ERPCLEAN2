@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../core/json.dart';
+import '../l10n/l10n.dart';
 import '../models/auth.dart';
 import '../models/context.dart';
 import 'blob_store.dart';
@@ -183,18 +184,13 @@ class OfflineSignInResult {
   /// What the cashier reads. Says nothing about whether a username exists
   /// beyond "not known on this till".
   String get message => switch (outcome) {
-        OfflineSignInOutcome.ok => 'Signed in offline.',
-        OfflineSignInOutcome.unknown =>
-          'Offline sign-in is only for people who signed in on this till while it was '
-              'online in the last 14 days.',
+        OfflineSignInOutcome.ok => L10n.ui.offCtlSignedIn,
+        OfflineSignInOutcome.unknown => L10n.ui.offCtlSignInUnknown,
         OfflineSignInOutcome.wrong => triesLeft > 0
-            ? 'That is not correct. $triesLeft more ${triesLeft == 1 ? 'try' : 'tries'} '
-                'before offline sign-in is locked for 15 minutes.'
-            : 'That is not correct.',
-        OfflineSignInOutcome.locked =>
-          'Too many wrong tries. Offline sign-in is locked for this user for 15 minutes.',
-        OfflineSignInOutcome.unavailable =>
-          'This device cannot open its offline sign-in data. Wait for the connection.',
+            ? L10n.ui.offCtlSignInWrongTries(triesLeft)
+            : L10n.ui.offCtlSignInWrong,
+        OfflineSignInOutcome.locked => L10n.ui.offCtlSignInLocked,
+        OfflineSignInOutcome.unavailable => L10n.ui.offCtlSignInUnavailable,
       };
 }
 

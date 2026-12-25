@@ -48,6 +48,8 @@ public class VatReturnServiceImpl implements VatReturnService {
     private final CompanyRepository            companies;
     private final VatReturnNumberGenerator     numberGen;
     private final VatReturnComputationReader   computationReader;
+    /** G-20: documents dated into an already-filed month, carried by the next return. */
+    private final VatPriorPeriodQuery          priorPeriod;
     private final VatReturnFilingPoster        filingPoster;
     private final TaxPaymentPoster             paymentPoster;
     private final ScopeGuard                   scopeGuard;
@@ -62,6 +64,7 @@ public class VatReturnServiceImpl implements VatReturnService {
                                  CompanyRepository companies,
                                  VatReturnNumberGenerator numberGen,
                                  VatReturnComputationReader computationReader,
+                                 VatPriorPeriodQuery priorPeriod,
                                  VatReturnFilingPoster filingPoster,
                                  TaxPaymentPoster paymentPoster,
                                  ScopeGuard scopeGuard,
@@ -73,6 +76,7 @@ public class VatReturnServiceImpl implements VatReturnService {
         this.companies        = companies;
         this.numberGen        = numberGen;
         this.computationReader = computationReader;
+        this.priorPeriod      = priorPeriod;
         this.filingPoster     = filingPoster;
         this.paymentPoster    = paymentPoster;
         this.scopeGuard       = scopeGuard;
@@ -121,7 +125,7 @@ public class VatReturnServiceImpl implements VatReturnService {
         vatReturn = returns.save(vatReturn);
 
         // First compute
-        vatReturn = compute(vatReturn, companyId, periodStart, periodEnd);
+        vatReturn = compute(vatReturn, companyId, periodStart, periodEnd).vatReturn();
 
         audit.record(AuditEvent.of(AuditActions.VAT_RETURN_PREPARE, "vat_returns",
                 vatReturn.getId(), vatReturn.getUid())
@@ -147,7 +151,7 @@ public class VatReturnServiceImpl implements VatReturnService {
         }
 
         vatReturn = compute(vatReturn, vatReturn.getCompanyId(),
-                vatReturn.getPeriodStart(), vatReturn.getPeriodEnd());
+                vatReturn.getPeriodStart(), vatReturn.getPeriodEnd()).vatReturn();
 
         audit.record(AuditEvent.of(AuditActions.VAT_RETURN_PREPARE, "vat_returns",
                 vatReturn.getId(), vatReturn.getUid())
@@ -190,8 +194,9 @@ public class VatReturnServiceImpl implements VatReturnService {
         }
 
         // Step 1: final recompute (freeze figures)
-        vatReturn = compute(vatReturn, vatReturn.getCompanyId(),
+        Computed computed = compute(vatReturn, vatReturn.getCompanyId(),
                 vatReturn.getPeriodStart(), vatReturn.getPeriodEnd());
+        vatReturn = computed.vatReturn();
 
         // Step 2: record filing metadata
         vatReturn.setFilingReference(req.filingReference());
@@ -212,12 +217,18 @@ public class VatReturnServiceImpl implements VatReturnService {
         vatReturn.setUpdatedBy(actorId());
         vatReturn = returns.save(vatReturn);
 
+        // G-20: the marker says this filing carried prior-period documents (VatPriorPeriodQuery) —
+        // the next return's window starts at this filing. Same transaction as the filing.
         audit.record(AuditEvent.of(AuditActions.VAT_RETURN_FILE, "vat_returns",
                 vatReturn.getId(), vatReturn.getUid())
                 .detail(Map.of("returnNumber", vatReturn.getReturnNumber(),
                         "filingReference", req.filingReference(),
                         "glEntryUid", journalUid != null ? journalUid : "(nil return — no journal)",
-                        "netVat", vatReturn.getNetVat().toPlainString())));
+                        "netVat", vatReturn.getNetVat().toPlainString(),
+                        VatPriorPeriodQuery.MARKER, "1",
+                        "priorPeriodOutputVat", computed.carried().outputVat().toPlainString(),
+                        "priorPeriodInputVat", computed.carried().inputVat().toPlainString(),
+                        "priorPeriodDocuments", String.valueOf(computed.carried().lines().size()))));
 
         return toDto(vatReturn);
     }
@@ -298,10 +309,20 @@ public class VatReturnServiceImpl implements VatReturnService {
     // Internal compute helper
     // -------------------------------------------------------------------------
 
+    /** The saved return plus the prior-period documents its totals include. */
+    private record Computed(VatReturn vatReturn, VatPriorPeriodQuery.Carried carried) {}
+
     /** Rebuild band rows, refresh totals, update net/closing_credit. Returns saved entity. */
-    private VatReturn compute(VatReturn vatReturn, Long companyId,
-                               LocalDate start, LocalDate end) {
+    private Computed compute(VatReturn vatReturn, Long companyId,
+                             LocalDate start, LocalDate end) {
         VatReturnComputationDto comp = computationReader.compute(companyId, start, end);
+        // G-20 / F-17: documents dated into an already-FILED month and entered after it was filed
+        // are carried here, at their original dates. They join the output / input totals (so the
+        // filing settlement also clears what they left on VAT Payable / VAT Input) but not the
+        // band rows, which stay this period's own supplies.
+        VatPriorPeriodQuery.Carried carried = priorPeriod.carried(vatReturn);
+        BigDecimal totalOutput = comp.totalOutput().add(carried.outputVat());
+        BigDecimal totalInput  = comp.totalInput().add(carried.inputVat());
 
         // Rebuild band rows (delete + reinsert)
         bands.deleteByVatReturnId(vatReturn.getId());
@@ -328,8 +349,8 @@ public class VatReturnServiceImpl implements VatReturnService {
         }
 
         // Refresh totals
-        vatReturn.setOutputVat(comp.totalOutput());
-        vatReturn.setInputVat(comp.totalInput());
+        vatReturn.setOutputVat(totalOutput);
+        vatReturn.setInputVat(totalInput);
 
         // Sales-turnover breakdown from the output bands (Amina #4): the return form reports the
         // taxable value of supplies by band, not just the net-payable figure. Turnover here is the
@@ -348,8 +369,8 @@ public class VatReturnServiceImpl implements VatReturnService {
         vatReturn.setAdjustmentsTotal(adjTotal);
 
         // net = output − input + adjustments − opening_credit
-        BigDecimal net = comp.totalOutput()
-                .subtract(comp.totalInput())
+        BigDecimal net = totalOutput
+                .subtract(totalInput)
                 .add(adjTotal)
                 .subtract(vatReturn.getOpeningCredit());
         vatReturn.setNetVat(net);
@@ -360,7 +381,7 @@ public class VatReturnServiceImpl implements VatReturnService {
 
         vatReturn.setUpdatedAt(Instant.now());
         vatReturn.setUpdatedBy(actorId);
-        return returns.save(vatReturn);
+        return new Computed(returns.save(vatReturn), carried);
     }
 
     /** Taxable base for a single output band, or zero when the period has no supplies in that band. */

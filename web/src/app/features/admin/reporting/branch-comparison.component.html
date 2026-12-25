@@ -1,0 +1,189 @@
+<section class="admin-page">
+  <header class="page-head">
+    <h1>
+      <i class="bi bi-diagram-3-fill me-2" aria-hidden="true"></i>Branch Comparison
+    </h1>
+    <p class="subtitle">
+      The profit and loss of every branch side by side — revenue, cost of sales, gross margin,
+      expenses and net profit — straight from the ledger, with nothing shared out.
+    </p>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You need permission to view the Income Statement to compare branches.
+    </div>
+  } @else {
+
+    @switch (companyState()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2 mb-3" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading companies…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger mb-3" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load companies.
+        </p>
+      }
+      @default {
+        <div class="erp-card mb-3">
+          <div class="erp-card__head">
+            <h2>Filters</h2>
+          </div>
+          <div class="erp-card__body">
+            <div class="row g-3 align-items-end">
+              @if (companies().length > 1) {
+                <div class="col-sm-6 col-lg-3">
+                  <label class="form-label" for="bc-company">Company</label>
+                  <select id="bc-company" name="bc-company" class="form-select"
+                          [ngModel]="selectedCompanyId()"
+                          (ngModelChange)="onCompanyChange($event)">
+                    @for (c of companies(); track c.uid) {
+                      <option [value]="c.id">{{ c.name }}</option>
+                    }
+                  </select>
+                </div>
+              }
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label" for="bc-from">Period from</label>
+                <input id="bc-from" name="bc-from" type="date" class="form-control"
+                       [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+              </div>
+              <div class="col-sm-6 col-lg-2">
+                <label class="form-label" for="bc-to">Period to</label>
+                <input id="bc-to" name="bc-to" type="date" class="form-control"
+                       [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+              </div>
+              <div class="col-auto">
+                <button type="button" class="btn btn-primary"
+                        (click)="run()"
+                        [disabled]="state() === 'loading' || !selectedCompanyId() || !datesValid()">
+                  @if (state() === 'loading') {
+                    <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Running…
+                  } @else {
+                    <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run
+                  }
+                </button>
+              </div>
+            </div>
+            @if (!datesValid()) {
+              <p class="text-danger small mt-2 mb-0" role="alert">
+                Choose a start date that is on or before the end date.
+              </p>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Comparing branches…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+          {{ loadError() ?? 'Could not load the branch comparison. Please try again.' }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty" role="alert">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          {{ loadError() ?? "You don't have permission to compare branches." }}
+        </div>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty">
+            <i class="bi bi-diagram-3" aria-hidden="true"></i>
+            Select a company and period, then click Run.
+          </div>
+        }
+
+        @if (report(); as r) {
+          <div class="erp-page-head mb-3">
+            <div class="erp-page-head__titles">
+              <h2 class="h4 mb-1">{{ r.header.companyName }}</h2>
+              <p class="subtitle">
+                {{ r.header.periodLabel }} · {{ r.header.branchLabel }} · {{ r.header.currency }}
+              </p>
+            </div>
+            @if (canExport()) {
+              <div class="erp-page-head__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Excel
+                </button>
+              </div>
+            }
+          </div>
+
+          @if (r.columns.length === 0) {
+            <div class="erp-empty">
+              <i class="bi bi-diagram-3" aria-hidden="true"></i>
+              There are no branches to compare for this period.
+            </div>
+          } @else {
+            <div class="bc-charts mb-3">
+              <div class="erp-card">
+                <div class="erp-card__head"><h3 class="h6 mb-0">Revenue by branch</h3></div>
+                <div class="erp-card__body">
+                  <app-bar-list [rows]="revenueRows()" [unit]="r.header.currency" label="Revenue by branch" />
+                </div>
+              </div>
+              <div class="erp-card">
+                <div class="erp-card__head"><h3 class="h6 mb-0">Net profit by branch</h3></div>
+                <div class="erp-card__body">
+                  <app-bar-list [rows]="netRows()" [unit]="r.header.currency" [color]="netColor"
+                                label="Net profit by branch" />
+                </div>
+              </div>
+            </div>
+
+            <div class="erp-table-wrap">
+              <table class="erp-table bc-grid">
+                <caption class="visually-hidden">Profit and loss by branch, {{ r.header.periodLabel }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ r.header.currency }}</th>
+                    @for (c of r.columns; track c.branchUid ?? c.branchName) {
+                      <th scope="col" class="num">{{ c.branchName }}</th>
+                    }
+                    <th scope="col" class="num bc-total">{{ r.total.branchName }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of metrics; track m.key) {
+                    <tr>
+                      <th scope="row" class="small" [class.fw-semibold]="m.strong">{{ m.label }}</th>
+                      @for (c of r.columns; track c.branchUid ?? c.branchName) {
+                        <td class="num mono small" [class.fw-semibold]="m.strong"
+                            [class.bc-neg]="isNegative(c, m)">{{ cell(c, m) }}</td>
+                      }
+                      <td class="num mono small bc-total" [class.fw-semibold]="m.strong"
+                          [class.bc-neg]="isNegative(r.total, m)">{{ cell(r.total, m) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+
+          <ul class="small text-muted mt-3 mb-0">
+            @for (n of r.notes; track n) {
+              <li>{{ n }}</li>
+            }
+          </ul>
+        }
+      }
+    }
+  }
+</section>

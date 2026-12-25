@@ -5,6 +5,7 @@
  *  2. They are hidden without DOCUMENT.RENDER (same gate as the endpoint and the GRN print).
  *  3. Each button requests its own format for this return's uid.
  *  4. A failed download surfaces the server's friendly message.
+ *  5. P-22: the AP debit note the return raised prints as DEBIT_NOTE, for DOCUMENT.RENDER + AP.VIEW.
  */
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
@@ -14,6 +15,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AlertService } from '../../../../core/feedback/alert.service';
 import { SessionStore } from '../../../../core/auth/session.store';
+import { DocumentsService } from '../../documents/documents.service';
 import { PurchaseReturnService } from './purchase-return.service';
 import { PurchaseReturnDetailComponent } from './purchase-return-detail.component';
 
@@ -30,8 +32,10 @@ const STUB_RETURN = {
 function makeBed(opts: {
   hasPermission?: (code: string) => boolean;
   exportBlob?: ReturnType<typeof vi.fn>;
+  renderBlob?: ReturnType<typeof vi.fn>;
 } = {}) {
   const exportBlob = opts.exportBlob ?? vi.fn(() => of(new Blob(['%PDF'])));
+  const renderBlob = opts.renderBlob ?? vi.fn(() => of(new Blob(['%PDF'])));
   TestBed.configureTestingModule({
     imports: [PurchaseReturnDetailComponent],
     providers: [
@@ -47,6 +51,7 @@ function makeBed(opts: {
         },
       },
       { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
+      { provide: DocumentsService, useValue: { renderBlob } },
       {
         provide: SessionStore,
         useValue: {
@@ -59,7 +64,7 @@ function makeBed(opts: {
       },
     ],
   });
-  return { exportBlob };
+  return { exportBlob, renderBlob };
 }
 
 async function setup(opts: Parameters<typeof makeBed>[0] = {}) {
@@ -134,5 +139,22 @@ describe('PurchaseReturnDetailComponent — print / export', () => {
 
     const alert: HTMLElement | null = fixture.nativeElement.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('Purchase return not found.');
+  });
+
+  it('prints the AP debit note the return raised (DEBIT_NOTE) for AP.VIEW + DOCUMENT.RENDER', async () => {
+    const { fixture, renderBlob } = await setup();
+
+    button(fixture, 'Print debit note')!.click();
+    await vi.runAllTimersAsync();
+
+    expect(renderBlob).toHaveBeenCalledWith('DEBIT_NOTE', 'DN1');
+    expect(HTMLAnchorElement.prototype.click).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows "Issued" instead of the debit note print without AP.VIEW', async () => {
+    const { fixture } = await setup({ hasPermission: (code) => code !== 'AP.VIEW' });
+
+    expect(button(fixture, 'Print debit note')).toBeUndefined();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Issued');
   });
 });

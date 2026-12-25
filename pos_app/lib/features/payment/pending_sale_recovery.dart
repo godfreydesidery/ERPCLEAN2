@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../models/sale.dart';
 import '../../state/pending_sale_store.dart';
@@ -98,10 +99,7 @@ Future<bool> _checkWithServer(
     if (context.mounted) {
       showToast(
           context,
-          e.isAmbiguous
-              ? 'Cannot reach the ERP to check. Try again when the connection '
-                  'is back.'
-              : e.message);
+          e.isAmbiguous ? context.l10n.pendingCannotReach : e.message);
     }
     return false;
   }
@@ -113,8 +111,7 @@ Future<bool> _checkWithServer(
     case PosSaleLookupVerdict.neverPosted:
       return _settleNeverPosted(context, ref, pending);
     case PosSaleLookupVerdict.unknown:
-      showToast(context,
-          'That sale is still going through. Give it a moment, then check again.');
+      showToast(context, context.l10n.pendingStillGoing);
       return false;
   }
 }
@@ -131,8 +128,9 @@ Future<bool> _settlePosted(BuildContext context, WidgetRef ref,
   if (!context.mounted) return true;
   showToast(
       context,
-      'That sale went through as ${lookup.invoiceNumber ?? 'a receipt'}. '
-      'Nothing more to do.',
+      lookup.invoiceNumber == null
+          ? context.l10n.pendingWentThrough
+          : context.l10n.pendingWentThroughAs(lookup.invoiceNumber!),
       ok: true);
   if (receipt != null) await showReceiptSheet(context, ref, receipt);
   return true;
@@ -160,7 +158,7 @@ Future<bool> _settleNeverPosted(
   if (complete != true) {
     await store.clear();
     if (context.mounted) {
-      showToast(context, 'Discarded — nothing was charged.', ok: true);
+      showToast(context, context.l10n.pendingDiscarded, ok: true);
     }
     return true;
   }
@@ -184,7 +182,7 @@ Future<bool> _settleNeverPosted(
     }
     await ref.read(receiptJournalProvider).add(receipt);
     if (!context.mounted) return true;
-    showToast(context, 'That sale is settled — here is the receipt.', ok: true);
+    showToast(context, context.l10n.pendingSettled, ok: true);
     await showReceiptSheet(context, ref, receipt);
     return true;
   } on ApiException catch (e) {
@@ -200,24 +198,20 @@ Future<bool> _handleReplayFailure(
   final store = ref.read(pendingSaleStoreProvider);
   if (e.isAmbiguousWrite) {
     if (context.mounted) {
-      showToast(context,
-          'Still no answer from the ERP. Check the connection and try again.');
+      showToast(context, context.l10n.pendingStillNoAnswer);
     }
     return false;
   }
   switch (PosSaleFlowStatus.resolve(e.code, e.statusCode)) {
     case PosSaleFlowStatus.inFlight:
       if (context.mounted) {
-        showToast(context,
-            'That sale is still going through. Give it a moment, then check again.');
+        showToast(context, context.l10n.pendingStillGoing);
       }
       return false;
     case PosSaleFlowStatus.staleReplay:
       await store.clear();
       if (context.mounted) {
-        showToast(context,
-            'That basket is too old to complete. Nothing was charged — ring it '
-            'again.');
+        showToast(context, context.l10n.pendingBasketTooOld);
       }
       return true;
     case PosSaleFlowStatus.rejected:
@@ -290,13 +284,14 @@ Future<bool> _abandon(
     context,
     ref,
     action: GatedAction.abandonUnfinishedSale,
-    detail: 'Sale of ${formatMoneyParts(pending.amount, pending.currency)} '
-        'started ${DateFormat('MMM d, HH:mm').format(pending.startedAt.toLocal())}.',
+    detail: context.l10n.pendingAbandonDetail(
+        formatMoneyParts(pending.amount, pending.currency),
+        DateFormat('MMM d, HH:mm').format(pending.startedAt.toLocal())),
     correlationId: pending.txnId,
   );
   if (!outcome.allowed) {
     if (context.mounted) {
-      showToast(context, 'Not approved — the sale is still unresolved.');
+      showToast(context, context.l10n.pendingNotApproved);
     }
     return false;
   }
@@ -307,9 +302,8 @@ Future<bool> _abandon(
     showToast(
         context,
         by == null
-            ? "Left unresolved. Check Today's sales before ringing it again."
-            : "Left unresolved, approved by $by. Check Today's sales before "
-                'ringing it again.',
+            ? context.l10n.pendingLeftUnresolved
+            : context.l10n.pendingLeftUnresolvedBy(by),
         ok: true);
   }
   return true;
@@ -326,10 +320,10 @@ class _PendingSaleDialog extends StatelessWidget {
     final at = DateFormat('MMM d, HH:mm').format(pending.startedAt.toLocal());
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Row(children: const [
-        Icon(Icons.help_outline, color: AppColors.warn),
-        SizedBox(width: 10),
-        Flexible(child: Text('Unfinished sale')),
+      title: Row(children: [
+        const Icon(Icons.help_outline, color: AppColors.warn),
+        const SizedBox(width: 10),
+        Flexible(child: Text(context.l10n.pendingTitle)),
       ]),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -338,9 +332,8 @@ class _PendingSaleDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'A sale of ${formatMoneyParts(pending.amount, pending.currency)} '
-              'started at $at was interrupted before we knew whether it went '
-              'through.',
+              context.l10n
+                  .pendingBody(formatMoneyParts(pending.amount, pending.currency), at),
               style: const TextStyle(color: AppColors.ink2),
             ),
             const SizedBox(height: 12),
@@ -354,12 +347,12 @@ class _PendingSaleDialog extends StatelessWidget {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context, _Choice.giveUp),
-            child: const Text('Leave unresolved…')),
+            child: Text(context.l10n.pendingLeaveUnresolvedEllipsis)),
         TextButton(
             onPressed: () => Navigator.pop(context, _Choice.later),
-            child: const Text('Not now')),
+            child: Text(context.l10n.pendingNotNow)),
         OrbixButton(
-            label: 'Check sale',
+            label: context.l10n.pendingCheckSale,
             icon: Icons.sync,
             onPressed: () => Navigator.pop(context, _Choice.check)),
       ],
@@ -399,15 +392,10 @@ class _WhatEachButtonDoes extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        row(Icons.sync, 'Check sale',
-            'asks the ERP what happened. This only reads — it charges nothing '
-            'and it decides nothing.'),
-        row(Icons.schedule, 'Not now',
-            'leaves the question open. The till stays blocked until it is '
-            'settled.'),
-        row(Icons.lock_outline, 'Leave unresolved',
-            'gives up without an answer. Needs a manager, and is recorded on '
-            'the ERP.'),
+        row(Icons.sync, context.l10n.pendingCheckSale, context.l10n.pendingCheckSaleWhat),
+        row(Icons.schedule, context.l10n.pendingNotNow, context.l10n.pendingNotNowWhat),
+        row(Icons.lock_outline, context.l10n.pendingLeaveUnresolved,
+            context.l10n.pendingLeaveUnresolvedWhat),
       ],
     );
   }
@@ -422,10 +410,10 @@ class _NeverPostedDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Row(children: const [
-        Icon(Icons.check_circle_outline, color: AppColors.ok),
-        SizedBox(width: 10),
-        Flexible(child: Text('Nothing was recorded')),
+      title: Row(children: [
+        const Icon(Icons.check_circle_outline, color: AppColors.ok),
+        const SizedBox(width: 10),
+        Flexible(child: Text(context.l10n.pendingNothingRecorded)),
       ]),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
@@ -434,23 +422,19 @@ class _NeverPostedDialog extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'The ERP has no sale under this reference, so the customer was '
-              'not charged. The basket '
-              '(${formatMoneyParts(pending.amount, pending.currency)}) is still '
-              'here.',
+              context.l10n.pendingNeverPostedBody(
+                  formatMoneyParts(pending.amount, pending.currency)),
               style: const TextStyle(color: AppColors.ink2),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Complete it now — this is the safe option. It is sent under the '
-              'same reference, so even if the first attempt lands this second, '
-              'you get that same receipt back, never a second charge.',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+            Text(
+              context.l10n.pendingCompleteAdvice,
+              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Discard if the customer has left or no longer wants it.',
-              style: TextStyle(fontSize: 12.5, color: AppColors.ink3),
+            Text(
+              context.l10n.pendingDiscardAdvice,
+              style: const TextStyle(fontSize: 12.5, color: AppColors.ink3),
             ),
           ],
         ),
@@ -458,9 +442,9 @@ class _NeverPostedDialog extends StatelessWidget {
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Discard')),
+            child: Text(context.l10n.pendingDiscard)),
         OrbixButton(
-            label: 'Complete the sale',
+            label: context.l10n.pendingComplete,
             icon: Icons.point_of_sale,
             onPressed: () => Navigator.pop(context, true)),
       ],

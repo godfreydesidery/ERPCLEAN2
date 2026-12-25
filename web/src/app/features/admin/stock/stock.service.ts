@@ -13,6 +13,7 @@ import {
   StockOnHandDto,
 } from '../models/stock.model';
 import { ItemInquiryDto } from './item-inquiry.model';
+import { BranchStockDto } from './branch-stock.model';
 
 export interface StockOnHandPage {
   rows: StockOnHandDto[];
@@ -170,5 +171,17 @@ export class StockService {
     // ignores — they must not raise the global error modal over a form the user is filling in.
     const context = new HttpContext().set(SILENT_ERROR, silent);
     return this.http.get<ItemInquiryDto>(`${this.base}/item-inquiry`, { params, context });
+  }
+
+  /**
+   * GET /api/v1/stock/branch-availability — one item's stock in each branch the caller may read
+   * (STOCK.VIEW; a branch-limited user gets only their own branches). SILENT_ERROR: it is a hint
+   * beside a sales line, so a failed lookup must never raise the global error modal over the form.
+   */
+  branchAvailability(productUid: string): Observable<BranchStockDto> {
+    return this.http.get<BranchStockDto>(`${this.base}/branch-availability`, {
+      params: new HttpParams().set('productUid', productUid),
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
   }
 }

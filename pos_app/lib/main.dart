@@ -7,6 +7,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
+import 'core/config/till_language.dart';
 import 'offline/blob_store.dart';
 import 'offline/offline_catalog.dart';
 import 'offline/offline_providers.dart';
@@ -16,6 +17,12 @@ import 'offline/secret_cipher.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // G-64: the till's language, read before the first frame.
+  try {
+    TillLanguage.initial = await TillLanguage.load();
+  } catch (e) {
+    debugPrint('POS language setting unavailable: $e');
+  }
   runApp(ProviderScope(
     overrides: await _offlineStorage(),
     child: const OrbixPosApp(),

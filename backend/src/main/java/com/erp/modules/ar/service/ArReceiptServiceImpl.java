@@ -631,6 +631,16 @@ public class ArReceiptServiceImpl implements ArReceiptService {
 
     @Override
     @Transactional(readOnly = true)
+    public BigDecimal sumLiveCashByReference(Long companyId, String reference) {
+        if (companyId == null || reference == null || reference.isBlank()) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal total = receipts.sumLiveCashByReference(companyId, reference);
+        return total != null ? total : BigDecimal.ZERO;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public ArReceiptDto getByUid(String uid) {
         ArReceipt receipt = Lookups.orNotFound(receipts.findByUid(uid), "ArReceipt", uid);
         scopeGuard.assertCanActIn(RequestContext.get(), receipt.getCompanyId());

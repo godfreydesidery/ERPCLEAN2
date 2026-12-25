@@ -162,6 +162,72 @@
             </div>
           }
 
+          <!-- Credit terms: credit accounts only (the limit is the same field the detail screen edits). -->
+          @if (isNewCreditAccount()) {
+            <div class="row g-2 mb-2">
+              <div class="col-sm-4">
+                <label class="form-label small text-muted mb-1" for="newCreditAmount">Credit limit amount</label>
+                <input id="newCreditAmount" name="newCreditAmount" type="text" inputmode="decimal"
+                       class="form-control" placeholder="e.g. 1000000.00" autocomplete="off"
+                       [ngModel]="newCreditAmount()" (ngModelChange)="newCreditAmount.set($event)"
+                       [disabled]="saving()" />
+              </div>
+              <div class="col-sm-3">
+                <label class="form-label small text-muted mb-1" for="newCreditCurrency">Currency</label>
+                <app-currency-select id="newCreditCurrency" name="newCreditCurrency"
+                                     [(ngModel)]="newCreditCurrency"
+                                     [companyUid]="selectedCompanyUid()"
+                                     [disabled]="saving()" />
+              </div>
+              <div class="col-sm-3">
+                <label class="form-label small text-muted mb-1" for="newPaymentTermsDays">Payment terms (days)</label>
+                <input id="newPaymentTermsDays" name="newPaymentTermsDays" type="number" min="0"
+                       class="form-control"
+                       [ngModel]="newPaymentTermsDays()"
+                       (ngModelChange)="newPaymentTermsDays.set(coerceNumStr($event))"
+                       [disabled]="saving()" />
+              </div>
+            </div>
+          }
+
+          <!-- Contact + address -->
+          <div class="row g-2 mb-2">
+            <div class="col-sm-4">
+              <label class="form-label small text-muted mb-1" for="newPhone">Phone</label>
+              <input id="newPhone" name="newPhone" type="tel" class="form-control" autocomplete="off"
+                     [ngModel]="newPhone()" (ngModelChange)="newPhone.set($event)" [disabled]="saving()" />
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small text-muted mb-1" for="newEmail">Email</label>
+              <input id="newEmail" name="newEmail" type="email" class="form-control" autocomplete="off"
+                     [ngModel]="newEmail()" (ngModelChange)="newEmail.set($event)" [disabled]="saving()" />
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small text-muted mb-1" for="newPhysicalAddress">Physical address</label>
+              <input id="newPhysicalAddress" name="newPhysicalAddress" type="text" class="form-control"
+                     autocomplete="off"
+                     [ngModel]="newPhysicalAddress()" (ngModelChange)="newPhysicalAddress.set($event)"
+                     [disabled]="saving()" />
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small text-muted mb-1" for="newPostalAddress">Postal address</label>
+              <input id="newPostalAddress" name="newPostalAddress" type="text" class="form-control"
+                     autocomplete="off"
+                     [ngModel]="newPostalAddress()" (ngModelChange)="newPostalAddress.set($event)"
+                     [disabled]="saving()" />
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small text-muted mb-1" for="newRegion">Region</label>
+              <input id="newRegion" name="newRegion" type="text" class="form-control" autocomplete="off"
+                     [ngModel]="newRegion()" (ngModelChange)="newRegion.set($event)" [disabled]="saving()" />
+            </div>
+            <div class="col-sm-4">
+              <label class="form-label small text-muted mb-1" for="newDistrict">District</label>
+              <input id="newDistrict" name="newDistrict" type="text" class="form-control" autocomplete="off"
+                     [ngModel]="newDistrict()" (ngModelChange)="newDistrict.set($event)" [disabled]="saving()" />
+            </div>
+          </div>
+
           @if (formError(); as msg) {
             <output class="d-block text-danger small mt-2" aria-live="polite" aria-atomic="true">{{ msg }}</output>
           }

@@ -55,6 +55,22 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Long> {
             @Param("horizon") LocalDate horizon,
             Pageable pageable);
 
+    /** Expiry report narrowed to the branches the caller may read (branch read restriction). */
+    @Query("""
+            SELECT sb FROM StockBatch sb
+            WHERE sb.companyId = :companyId
+              AND sb.branchId IN :branchIds
+              AND sb.expiryDate IS NOT NULL
+              AND sb.expiryDate <= :horizon
+              AND sb.qtyOnHand > 0
+            ORDER BY sb.expiryDate ASC
+            """)
+    Page<StockBatch> findExpiringInBranches(
+            @Param("companyId") Long companyId,
+            @Param("horizon") LocalDate horizon,
+            @Param("branchIds") java.util.Collection<Long> branchIds,
+            Pageable pageable);
+
     /** ScopeGuard resolution (D-10). */
     @Query("SELECT sb.companyId FROM StockBatch sb WHERE sb.uid = :uid")
     Optional<Long> findCompanyIdByUid(@Param("uid") String uid);

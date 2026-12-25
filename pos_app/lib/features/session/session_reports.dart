@@ -23,12 +23,12 @@ Future<void> showSessionReports(BuildContext context) => showDialog(
 String _sessionReportError(Object e) {
   if (e is ApiException) {
     if (e.statusCode == 404) {
-      return 'This server does not have session reports yet. Ask for the ERP update.';
+      return L10n.ui.sessionReportsNotOnServer;
     }
-    if (e.isForbidden) return 'You do not have permission to view session reports.';
+    if (e.isForbidden) return L10n.ui.sessionReportsForbidden;
     return e.message;
   }
-  return 'Could not load the session reports.';
+  return L10n.ui.sessionReportsLoadFailed;
 }
 
 class _SessionReportsDialog extends ConsumerStatefulWidget {
@@ -92,15 +92,19 @@ class _SessionReportsDialogState extends ConsumerState<_SessionReportsDialog> {
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
               child: Row(
                 children: [
-                  const Expanded(
-                    child: Text('Session reports',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  Expanded(
+                    child: Text(context.l10n.sessionReportsTitle,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                   ),
                   if (app.till != null)
                     SegmentedButton<_SessionScope>(
-                      segments: const [
-                        ButtonSegment(value: _SessionScope.till, label: Text('This till')),
-                        ButtonSegment(value: _SessionScope.branch, label: Text('Branch')),
+                      segments: [
+                        ButtonSegment(
+                            value: _SessionScope.till,
+                            label: Text(context.l10n.sessionScopeThisTill)),
+                        ButtonSegment(
+                            value: _SessionScope.branch,
+                            label: Text(context.l10n.sessionScopeBranch)),
                       ],
                       selected: {_scope},
                       onSelectionChanged: (s) => setState(() {
@@ -111,12 +115,12 @@ class _SessionReportsDialogState extends ConsumerState<_SessionReportsDialog> {
                 ],
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 10),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('The last $_sessionReportDays days, newest first.',
-                    style: TextStyle(fontSize: 12, color: AppColors.ink3)),
+                child: Text(context.l10n.sessionReportsLastDays(_sessionReportDays),
+                    style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
               ),
             ),
             const Divider(height: 1),
@@ -138,9 +142,10 @@ class _SessionReportsDialogState extends ConsumerState<_SessionReportsDialog> {
                   }
                   final list = snap.data ?? const <SessionSearchRow>[];
                   if (list.isEmpty) {
-                    return const Padding(
-                        padding: EdgeInsets.all(40),
-                        child: Center(child: Text('No sessions in the last 30 days.')));
+                    return Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Center(
+                            child: Text(context.l10n.sessionReportsNone(_sessionReportDays))));
                   }
                   return ListView.separated(
                     shrinkWrap: true,
@@ -173,7 +178,7 @@ class _SessionReportsDialogState extends ConsumerState<_SessionReportsDialog> {
               padding: const EdgeInsets.all(12),
               child: Align(
                 alignment: Alignment.centerRight,
-                child: OrbixButton(label: 'Close', onPressed: () => Navigator.pop(context)),
+                child: OrbixButton(label: context.l10n.commonClose, onPressed: () => Navigator.pop(context)),
               ),
             ),
           ],
@@ -184,9 +189,9 @@ class _SessionReportsDialogState extends ConsumerState<_SessionReportsDialog> {
 }
 
 String _statusWord(PosSessionStatus s) => switch (s) {
-      PosSessionStatus.open => 'Open',
-      PosSessionStatus.closed => 'Closed',
-      PosSessionStatus.reconciled => 'Reconciled',
+      PosSessionStatus.open => L10n.ui.sessionStatusOpen,
+      PosSessionStatus.closed => L10n.ui.sessionStatusClosed,
+      PosSessionStatus.reconciled => L10n.ui.sessionStatusReconciled,
       PosSessionStatus.unknown => '-',
     };
 
@@ -223,6 +228,7 @@ class _SessionReportSheetState extends ConsumerState<_SessionReportSheet> {
       report: widget.report,
       ctx: _pastReportContext(app, widget.report),
       width: cfg.receiptWidthCols,
+      strings: cfg.language.receiptStrings,
     );
     await _printReport(context, text);
     if (mounted) setState(() => _printing = false);
@@ -253,7 +259,7 @@ class _SessionReportSheetState extends ConsumerState<_SessionReportSheet> {
     final printer = const ReceiptPrinter().supported;
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-      title: Text('Session ${r.sessionNumber}'),
+      title: Text(context.l10n.sessionNumber(r.sessionNumber)),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
         child: SingleChildScrollView(
@@ -270,67 +276,72 @@ class _SessionReportSheetState extends ConsumerState<_SessionReportSheet> {
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Text(
-                '${r.openedAt == null ? '' : df.format(r.openedAt!.toLocal())}'
-                '${r.closedAt == null ? '  ·  still open' : '  -  ${df.format(r.closedAt!.toLocal())}'}',
+                r.closedAt == null
+                    ? context.l10n.sessionOpenedStillOpen(
+                        r.openedAt == null ? '' : df.format(r.openedAt!.toLocal()))
+                    : '${r.openedAt == null ? '' : df.format(r.openedAt!.toLocal())}'
+                        '  -  ${df.format(r.closedAt!.toLocal())}',
                 style: const TextStyle(fontSize: 12, color: AppColors.ink3),
               ),
               if (r.provisional) ...[
                 const SizedBox(height: 8),
-                const Text(
-                    'Provisional: this session is not reconciled yet, so its sales '
-                    'can still change and the cash is not counted.',
-                    style: TextStyle(fontSize: 12, color: AppColors.ink3)),
+                Text(context.l10n.sessionProvisionalNote,
+                    style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
               ],
               const Divider(),
-              _ReportRow(b == null ? 'Sales' : 'Net sales', z.totalSalesAmount, currency: cur, bold: true),
+              _ReportRow(b == null ? context.l10n.sessionSales : context.l10n.sessionNetSales,
+                  z.totalSalesAmount, currency: cur, bold: true),
               if (b != null) ...[
-                _ReportRow('Discounts', b.discount, currency: cur),
-                _ReportRow('of which VAT', b.vat, currency: cur),
+                _ReportRow(context.l10n.sessionDiscounts, b.discount, currency: cur),
+                _ReportRow(context.l10n.sessionOfWhichVat, b.vat, currency: cur),
               ],
-              Text('${b?.transactions ?? z.invoiceCount} paid sales',
+              Text(context.l10n.sessionPaidSales(b?.transactions ?? z.invoiceCount),
                   style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
               if (z.tenderSubtotals.isNotEmpty) ...[
                 const Divider(),
-                const _SectionTitle('Payment types'),
+                _SectionTitle(context.l10n.sessionPaymentTypes),
                 _TenderBreakdown(subtotals: z.tenderSubtotals),
               ],
               if (b != null && b.departments.isNotEmpty) ...[
                 const Divider(),
-                const _SectionTitle('Departments'),
+                _SectionTitle(context.l10n.sessionDepartments),
                 for (final d in b.departments)
                   _WrapRow(d.name, formatMoneyParts(d.amount, cur)),
               ],
               if (r.waiters.isNotEmpty) ...[
                 const Divider(),
-                const _SectionTitle('Waiters'),
+                _SectionTitle(context.l10n.sessionWaiters),
                 for (final w in r.waiters)
                   _WrapRow(
-                      '${w.name}  (${w.bills} bill${w.bills == 1 ? '' : 's'}'
-                      '${w.guests > 0 ? ', ${w.guests} guests' : ''}'
-                      '${w.voidedItems > 0 ? ', ${formatQty(w.voidedItems)} voided' : ''})',
+                      '${w.name}  (${[
+                        context.l10n.sessionWaiterBills(w.bills),
+                        if (w.guests > 0) context.l10n.sessionWaiterGuests(w.guests),
+                        if (w.voidedItems > 0)
+                          context.l10n.sessionWaiterVoided(formatQty(w.voidedItems)),
+                      ].join(', ')})',
                       formatMoneyParts(w.amount, cur)),
               ],
               const Divider(),
-              const _SectionTitle('Items sold'),
+              _SectionTitle(context.l10n.sessionItemsSold),
               Text(
                   r.items.isEmpty
-                      ? 'Nothing sold.'
-                      : '${r.items.length} item${r.items.length == 1 ? '' : 's'}, '
-                          '${formatMoneyParts(r.itemsTotal, cur)} - print the list below.',
+                      ? context.l10n.sessionNothingSold
+                      : context.l10n.sessionItemsSoldSummary(
+                          r.items.length, formatMoneyParts(r.itemsTotal, cur)),
                   style: const TextStyle(fontSize: 12.5)),
               if (r.openBills.isNotEmpty) ...[
                 const Divider(),
                 _SectionTitle(r.closedAt == null
-                    ? 'Bills open now'
-                    : 'Bills still open at close'),
+                    ? context.l10n.sessionBillsOpenNow
+                    : context.l10n.sessionBillsOpenAtClose),
                 for (final o in r.openBills)
                   Text(
-                      '${o.orderNumber}  ·  ${o.table ?? 'Takeaway'}'
+                      '${o.orderNumber}  ·  ${o.table ?? context.l10n.sessionTakeaway}'
                       '${o.waiter == null ? '' : '  ·  ${o.waiter}'}'
-                      '${o.billed && o.billedAmount != null ? '  ·  bill ${formatMoneyParts(o.billedAmount!, cur)}' : '  ·  not billed'}',
+                      '  ·  ${o.billed && o.billedAmount != null ? context.l10n.sessionBillAmount(formatMoneyParts(o.billedAmount!, cur)) : context.l10n.sessionNotBilled}',
                       style: const TextStyle(fontSize: 12.5)),
-                const Text('Not in this session\'s sales.',
-                    style: TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+                Text(context.l10n.sessionNotInSales,
+                    style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
               ],
             ],
           ),
@@ -339,18 +350,18 @@ class _SessionReportSheetState extends ConsumerState<_SessionReportSheet> {
       actions: [
         if (printer)
           OrbixButton(
-              label: 'Print items sold',
+              label: context.l10n.sessionPrintItemsSold,
               icon: Icons.list_alt_outlined,
               kind: BtnKind.ghost,
               busy: _printing,
               onPressed: _printing ? null : _printItems),
         if (r.status.isReconciled)
           OrbixButton(
-              label: 'Z-read copy',
+              label: context.l10n.sessionZReadCopy,
               icon: Icons.print_outlined,
               kind: BtnKind.ghost,
               onPressed: _zReadCopy),
-        OrbixButton(label: 'Close', onPressed: () => Navigator.pop(context)),
+        OrbixButton(label: context.l10n.commonClose, onPressed: () => Navigator.pop(context)),
       ],
     );
   }

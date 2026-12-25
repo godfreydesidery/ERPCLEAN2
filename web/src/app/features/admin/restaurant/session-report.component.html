@@ -83,6 +83,12 @@
                 <tr><th scope="row">Discounts</th><td class="num">{{ fmtMoney(b.discountAmount) }}</td></tr>
                 <tr><th scope="row">Net sales ({{ b.transactionCount }} paid sales)</th><td class="num fw-semibold">{{ fmtMoney(b.netSalesAmount) }}</td></tr>
                 <tr><th scope="row">VAT included</th><td class="num">{{ fmtMoney(b.vatAmount) }}</td></tr>
+                @if (b.voidCount != null) {
+                  <tr><th scope="row">Voided sales ({{ b.voidCount }})</th><td class="num">{{ fmtMoney(b.voidAmount ?? 0) }}</td></tr>
+                }
+                @if (b.returnCount != null) {
+                  <tr><th scope="row">Returns refunded ({{ b.returnCount }})</th><td class="num">{{ fmtMoney(b.returnAmount ?? 0) }}</td></tr>
+                }
               } @else {
                 <tr><th scope="row">Sales ({{ r.zRead.invoiceCount }} paid sales)</th><td class="num fw-semibold">{{ fmtMoney(r.zRead.totalSalesAmount) }}</td></tr>
               }
@@ -124,9 +130,25 @@
                   <tr><th scope="row">Expected in the drawer</th><td class="num">{{ fmtMoney(r.zRead.expectedCashAmount) }}</td></tr>
                   <tr><th scope="row">Counted</th><td class="num">{{ r.zRead.countedCashAmount === null ? 'Not counted yet' : fmtMoney(r.zRead.countedCashAmount) }}</td></tr>
                   <tr><th scope="row">Variance</th><td class="num">{{ fmtMoney(r.zRead.varianceAmount) }}</td></tr>
+                  @if (r.lateSyncedSales; as late) {
+                    <tr>
+                      <th scope="row">Late synced sales ({{ fmtCount(late.count) }})</th>
+                      <td class="num">{{ fmtMoney(late.grossTotalAmount) }}
+                        <span class="small text-muted d-block">cash {{ fmtMoney(late.cashAmount) }}</span></td>
+                    </tr>
+                    @if (late.adjustedVarianceAmount !== null && late.adjustedVarianceAmount !== undefined) {
+                      <tr><th scope="row">Variance after late sales</th><td class="num">{{ fmtMoney(late.adjustedVarianceAmount) }}</td></tr>
+                    }
+                  }
                 </tbody>
               </table>
             </div>
+            @if (r.lateSyncedSales) {
+              <p class="text-muted small mt-2 mb-0">
+                Offline sales that reached the server after this shift was closed were posted into it.
+                Their cash was already in the counted drawer, so it explains part of the variance.
+              </p>
+            }
           </div>
         </div>
 

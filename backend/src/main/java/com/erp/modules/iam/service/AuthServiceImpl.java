@@ -314,6 +314,20 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
+    public void signOutEverywhere() {
+        RequestContext.Principal principal = RequestContext.get();
+        if (principal == null || principal.userId() == null) {
+            throw new AuthenticationException("Authentication is required.");
+        }
+        AppUser user = users.findScopedById(principal.userId()) // id from the verified JWT
+                .orElseThrow(AuthenticationException::invalidCredentials);
+        int revoked = refreshTokens.revokeAllForUser(user.getId(), Instant.now());
+        audit.record(AuditEvent.of(AuditActions.AUTH_SIGN_OUT_ALL, "app_users",
+                        user.getId(), user.getUid())
+                .detail(java.util.Map.of("sessionsEnded", String.valueOf(revoked))));
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public MeResponse me() {
         RequestContext.Principal principal = RequestContext.get();

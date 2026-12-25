@@ -112,12 +112,32 @@ describe('SessionReportComponent (report)', () => {
     }
     expect(t).toContain('Mobile money');
     expect(t).toContain('Paid out (1)');
+    expect(t).toContain('Voided sales (1)');     // G-29: the shift's voids and returns
+    expect(t).toContain('Returns refunded (2)');
     expect(t).toContain('59,000.00');            // average bill
     expect(t).toContain('5,000.00');             // complimentary
     expect(t).toContain('Cappuccino');
     expect(t).toContain('ORD-0009');
     expect(t).toContain('Bill printed');
     expect(t).not.toContain('Provisional');
+  });
+
+  it('shows late synced sales and the variance after them when the shift has some (ADR-0076)', async () => {
+    const { el } = await open(VIEW, report({
+      zRead: { ...report().zRead, varianceAmount: 7000 },
+      lateSyncedSales: { count: 2, grossTotalAmount: 12000, cashAmount: 7000, adjustedVarianceAmount: 0 },
+    }));
+    const t = text(el);
+    expect(t).toContain('Late synced sales (2)');
+    expect(t).toContain('12,000.00');
+    expect(t).toContain('cash 7,000.00');
+    expect(t).toContain('Variance after late sales');
+    expect(t).toContain('reached the server after this shift was closed');
+  });
+
+  it('shows no late-sales rows when there are none', async () => {
+    const { el } = await open(VIEW);
+    expect(text(el)).not.toContain('Late synced sales');
   });
 
   it('marks an unreconciled session provisional and the cash not counted', async () => {

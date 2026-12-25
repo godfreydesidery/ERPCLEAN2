@@ -237,6 +237,18 @@ public class PosSessionServiceImpl implements PosSessionService {
      */
     private ZReadBreakdownQuery zReadBreakdown;
 
+    /**
+     * G-44: debts customers paid in CASH at this till go into the same drawer as cash sales, so the
+     * expected cash must include them. Setter-injected like {@link #setZReadBreakdown} so the
+     * hand-built unit tests are unchanged; null there means no debt cash is counted.
+     */
+    private com.erp.modules.ar.service.ArReceiptService tillDebtReceipts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setTillDebtReceipts(com.erp.modules.ar.service.ArReceiptService tillDebtReceipts) {
+        this.tillDebtReceipts = tillDebtReceipts;
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void setZReadBreakdown(ZReadBreakdownQuery zReadBreakdown) {
         this.zReadBreakdown = zReadBreakdown;
@@ -684,7 +696,8 @@ public class PosSessionServiceImpl implements PosSessionService {
                 z,
                 zReadBreakdown.items(session.getCompanyId(), session.getId()),
                 zReadBreakdown.waiters(session.getCompanyId(), session.getId()),
-                sessionReportQuery.openBills(session.getCompanyId(), session.getBranchId(), asAt));
+                sessionReportQuery.openBills(session.getCompanyId(), session.getBranchId(), asAt),
+                lateSyncedSales(session));
     }
 
     /** Read-write for the same reason as {@link #xReadAuthorised} — see the note there. */
@@ -1329,7 +1342,16 @@ public class PosSessionServiceImpl implements PosSessionService {
      * expected-cash arithmetic. See {@link SalesInvoicePaymentRepository#sumCashTenderByPosSession}.
      */
     private BigDecimal computeCashTenderTotal(PosSession session) {
-        return tenderPayments.sumCashTenderByPosSession(session.getId());
+        BigDecimal cashSales = tenderPayments.sumCashTenderByPosSession(session.getId());
+        // G-44: plus customers' debts paid in cash at this till (receipts stamped with the
+        // session's reference by PosDebtPaymentServiceImpl). Without this a debt payment would
+        // read as a drawer overage and post a false cash gain at reconcile.
+        if (tillDebtReceipts == null) {
+            return cashSales;
+        }
+        BigDecimal debtCash = tillDebtReceipts.sumLiveCashByReference(session.getCompanyId(),
+                TillDebtReference.of(session.getSessionNumber()));
+        return debtCash == null || debtCash.signum() == 0 ? cashSales : cashSales.add(debtCash);
     }
 
     /** Gross turnover across every tender type — reporting/display figure only. */
@@ -1398,10 +1420,41 @@ public class PosSessionServiceImpl implements PosSessionService {
     }
 
     private PosSessionDto toDto(PosSession s) {
-        return toDto(s, labelsFor(List.of(s)));
+        return toDto(s, labelsFor(List.of(s)), lateSyncedSales(s));
     }
 
+    /** List rows: no late-sales figure (one more read per row is not worth it on a list). */
     private PosSessionDto toDto(PosSession s, SessionLabels labels) {
+        return toDto(s, labels, null);
+    }
+
+    /**
+     * ADR-0076 D-6: late synced sales of a closed shift — offline sales linked to it that reached
+     * the server after it closed — and the over/short once their cash is explained. Derived from
+     * the invoices; null for an open shift and when there are none.
+     */
+    private com.erp.modules.sales.domain.dto.LateSyncedSalesDto lateSyncedSales(PosSession s) {
+        if (s.getStatus() == PosSessionStatus.OPEN || s.getClosedAt() == null || s.getId() == null) {
+            return null;
+        }
+        long count = invoices.countLateSyncedByPosSession(s.getCompanyId(), s.getId(), s.getClosedAt());
+        if (count <= 0) {
+            return null;
+        }
+        BigDecimal gross = Objects.requireNonNullElse(
+                invoices.sumLateSyncedGrossByPosSession(s.getCompanyId(), s.getId(), s.getClosedAt()),
+                BigDecimal.ZERO);
+        BigDecimal cash = Objects.requireNonNullElse(
+                tenderPayments.sumLateSyncedCashByPosSession(s.getCompanyId(), s.getId(),
+                        s.getClosedAt()),
+                BigDecimal.ZERO);
+        BigDecimal adjusted = s.getVarianceAmount() == null ? null
+                : s.getVarianceAmount().subtract(cash);
+        return new com.erp.modules.sales.domain.dto.LateSyncedSalesDto(count, gross, cash, adjusted);
+    }
+
+    private PosSessionDto toDto(PosSession s, SessionLabels labels,
+                                com.erp.modules.sales.domain.dto.LateSyncedSalesDto lateSales) {
         return new PosSessionDto(s.getId(), s.getUid(), s.getCompanyId(),
                 s.getBranchId(), labels.branchName(s.getBranchId()),
                 s.getPosTillId(), labels.tillName(s.getPosTillId()),
@@ -1412,7 +1465,7 @@ public class PosSessionServiceImpl implements PosSessionService {
                 s.getReconciledAt() == null ? null : s.getReconciledAt().toString(),
                 s.getOpeningFloatAmount(), s.getCountedCashAmount(),
                 s.getExpectedCashAmount(), s.getVarianceAmount(),
-                s.getVarianceJournalId(), s.getNotes());
+                s.getVarianceJournalId(), s.getNotes(), lateSales);
     }
 
     // ---- who/where labels (UAT, 2026-08) ---------------------------------------
@@ -1497,5 +1550,14 @@ public class PosSessionServiceImpl implements PosSessionService {
         String branchName(Long branchId) {
             return branchId == null ? null : branchNames.get(branchId);
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countClosedNotReconciled(Long companyId, LocalDate from, LocalDate to) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        return sessions.countByCompanyIdAndStatusAndClosedAtGreaterThanEqualAndClosedAtLessThan(
+                companyId, PosSessionStatus.CLOSED,
+                calendar.startOfDay(companyId, from), calendar.endOfDayExclusive(companyId, to));
     }
 }

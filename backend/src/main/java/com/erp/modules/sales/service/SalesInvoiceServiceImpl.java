@@ -147,6 +147,13 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     private final CompanyCalendar calendar;
     /** ADR-0072: a sale with item returns is not voided whole — that would refund the goods twice. */
     private final com.erp.modules.sales.repository.PosSaleReturnRepository posReturns;
+    /**
+     * G-44: re-verifies a manager's step-up for a credit sale over the limit. Reached through the IAM
+     * service interface and a DTO return type only, exactly as the POS reversal does.
+     */
+    private final com.erp.modules.iam.service.StepUpAuthService stepUpAuth;
+
+    private final LateOfflineSaleVoidReversal lateSaleVoidReversal;
 
     public SalesInvoiceServiceImpl(SalesInvoiceRepository invoices,
                                    SalesInvoiceLineRepository lines,
@@ -182,8 +189,12 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                    DeliveryService deliveryService,
                                    com.erp.modules.sales.repository.PosSessionRepository posSessions,
                                    CompanyCalendar calendar,
-                                   com.erp.modules.sales.repository.PosSaleReturnRepository posReturns) {
+                                   com.erp.modules.sales.repository.PosSaleReturnRepository posReturns,
+                                   LateOfflineSaleVoidReversal lateSaleVoidReversal,
+                                   com.erp.modules.iam.service.StepUpAuthService stepUpAuth) {
+        this.lateSaleVoidReversal = lateSaleVoidReversal;
         this.posReturns = posReturns;
+        this.stepUpAuth = stepUpAuth;
         this.counterAgents = counterAgents;
         this.invoices = invoices;
         this.lines = lines;
@@ -251,6 +262,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 customer.getId(), agentId, req.currency(), actorId());
         inv.setNotes(req.notes());
         inv.setRouteId(routeId);
+        // S-09: the customer's own LPO / PO reference (blank → null).
+        String customerPo = req.customerPoNumber() == null ? "" : req.customerPoNumber().trim();
+        inv.setCustomerPoNumber(customerPo.isEmpty() ? null : customerPo);
 
         // ADR-0041 D1 — early payment-terms override on a DIRECT invoice (optional). When present,
         // resolve scoped to this company and stamp it now; a finalise-time override still wins.
@@ -276,6 +290,26 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         SalesInvoice inv = requireInvoice(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
         return toDto(inv);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean isVoid(Long companyId, String invoiceUid) {
+        return companyId != null && invoiceUid != null
+                && invoices.findByUidAndCompanyId(invoiceUid, companyId)
+                        .map(i -> i.getStatus() == com.erp.modules.sales.domain.enums.InvoiceStatus.VOID)
+                        .orElse(false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<String> findInvoiceNumber(Long companyId, String invoiceUid) {
+        if (companyId == null || invoiceUid == null) {
+            return java.util.Optional.empty();
+        }
+        return invoices.findByUidAndCompanyId(invoiceUid, companyId)
+                .map(i -> i.getInvoiceNumber())
+                .filter(n -> !n.isBlank());
     }
 
     @Override
@@ -502,21 +536,49 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 if (exposure.breached()) {
                     boolean hasOverride = permissionResolver.hasPermission(
                             RequestContext.get(), "SALES.CREDIT.OVERRIDE", System.currentTimeMillis());
+                    // G-44: a cashier without the authority may still go over the limit when a
+                    // manager approved it at the till. The approval is re-resolved here, never
+                    // trusted: a real, active, different user who holds SALES.CREDIT.OVERRIDE in
+                    // THIS invoice's company.
+                    String approvedBy = null;
+                    String approverUid = safeReq.creditOverrideAuthorisedByUid();
+                    if (!hasOverride && approverUid != null && !approverUid.isBlank()) {
+                        var verdict = stepUpAuth.verifyAuthoriserUid(
+                                approverUid.strip(), "SALES.CREDIT.OVERRIDE", inv.getCompanyId());
+                        if (!verdict.authorised()) {
+                            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                                    com.erp.modules.sales.domain.exception.CreditLimitException
+                                            .APPROVAL_REFUSED,
+                                    "The approval to go over this customer's credit limit could not"
+                                            + " be confirmed. Ask a manager who can approve credit to"
+                                            + " approve it, then try again.");
+                        }
+                        approvedBy = verdict.authoriserUsername();
+                        hasOverride = true;
+                    }
                     if (!hasOverride) {
                         // ADR-0014 D-9 / SALES.CREDIT.OVERRIDE permission required for override
                         if (exposure.rateMissing()) {
-                            throw new IllegalStateException(
+                            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                                    com.erp.modules.sales.domain.exception.CreditLimitException
+                                            .LIMIT_EXCEEDED,
                                     CreditExposureCalculator.missingRateSentence(
                                             exposure.missingRateCurrencies())
                                             + " You do not have permission to override the credit limit.");
                         }
                         // ARC-21: name the limit, the exposure and the shortfall so the counter can
                         // tell the customer exactly how much to pay to continue.
-                        throw new IllegalStateException(
+                        throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                                com.erp.modules.sales.domain.exception.CreditLimitException
+                                        .LIMIT_EXCEEDED,
                                 CreditExposureCalculator.breachSentence(exposure)
                                         + " You do not have permission to override the credit limit.");
                     }
                     Map<String, Object> detail = new java.util.LinkedHashMap<>();
+                    if (approvedBy != null) {
+                        detail.put("authorisedBy", approvedBy);
+                        detail.put("authorisedByUid", approverUid.strip());
+                    }
                     detail.put("customerUid", customer.getUid());
                     detail.put("creditLimit", creditLimit.getAmount().toPlainString());
                     detail.put("creditLimitCurrency", creditLimit.getCurrency().value());
@@ -679,6 +741,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         inv.setVoidReason(req.reason());
         inv.setUpdatedAt(Instant.now());
         inv.setUpdatedBy(actorId());
+
+        // ADR-0076 (G-15): a late offline sale's cash reclass is reversed with the void.
+        lateSaleVoidReversal.reverseIfLate(inv);
 
         // Emit SALE.VOIDED in the same TX (ADR-0009 D-3) — Stock reverses the issued movements
         // for this invoice from its own ledger (OQ-STOCK-10). No-op if the invoice never issued
@@ -1803,6 +1868,12 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         return creator == null ? null : userLookup.displayNamesByIds(List.of(creator)).get(creator);
     }
 
+    /** Display name of the user who finalised {@code inv}; null while unfinalised or unresolved. */
+    private String finaliserNameOf(SalesInvoice inv) {
+        Long finaliser = inv.getFinalisedBy();
+        return finaliser == null ? null : userLookup.displayNamesByIds(List.of(finaliser)).get(finaliser);
+    }
+
     /** Build response DTO with enriched customer, agent, route and creator fields. */
     private SalesInvoiceDto toDto(SalesInvoice inv) {
         String createdByName = creatorNameOf(inv);
@@ -1827,7 +1898,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
         String postedGlEntryUid = resolvePostedGlEntryUid(inv);
         return SalesInvoiceDto.from(inv, customerName, agentName, routeUid, routeCode, routeName,
-                postedGlEntryUid, createdByName, customerUid);
+                postedGlEntryUid, createdByName, customerUid)
+                .withFinalisedByName(finaliserNameOf(inv));
     }
 
     /**

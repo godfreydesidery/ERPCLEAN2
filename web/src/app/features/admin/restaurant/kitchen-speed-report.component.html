@@ -1,0 +1,153 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-stopwatch me-2" aria-hidden="true"></i>Kitchen Speed</h1>
+      <p class="subtitle">
+        How long items took from being sent to the kitchen or bar until the station marked them
+        ready. Only items marked ready can be timed.
+      </p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view restaurant reports.
+    </div>
+  } @else {
+    <div class="erp-card mb-3">
+      <div class="erp-card__head"><h2>Filters</h2></div>
+      <div class="erp-card__body">
+        <div class="row g-3 align-items-end">
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="ks-from">From</label>
+            <input id="ks-from" name="ks-from" type="date" class="form-control"
+                   [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-2">
+            <label class="form-label" for="ks-to">To</label>
+            <input id="ks-to" name="ks-to" type="date" class="form-control"
+                   [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="ks-branch">
+              Branch <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="ks-branch" name="ks-branch" [(ngModel)]="branchUid"
+                            [options]="branchOptions()" placeholder="All branches" />
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-primary" (click)="run()"
+                    [disabled]="state() === 'loading' || !datesValid()">
+              <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run report
+            </button>
+          </div>
+        </div>
+        @if (!datesValid()) {
+          <p class="text-danger small mb-0 mt-2" role="alert">
+            Choose a start date and an end date, with the end date on or after the start.
+          </p>
+        }
+      </div>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Timing the kitchen…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ loadError() }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>{{ loadError() }}
+        </div>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty"><i class="bi bi-stopwatch" aria-hidden="true"></i>Click Run report.</div>
+        }
+        @if (report(); as r) {
+          @if (canExport()) {
+            <div class="erp-page-head mb-3">
+              <div class="erp-page-head__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Export Excel
+                </button>
+              </div>
+            </div>
+          }
+          <p class="text-muted small mb-3">
+            {{ r.fromDate }} to {{ r.toDate }}
+            · @if (r.branchName) { Branch: {{ r.branchName }} } @else { All branches }
+            · Times in minutes · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+          </p>
+          @if (r.total.linesSent > 0 && r.total.linesReady === 0) {
+            <p class="alert alert-info small" role="status">
+              No item in this period was marked ready, so nothing could be timed. Ask the kitchen
+              and bar to press Ready on their screens when an item is done.
+            </p>
+          }
+
+          @for (section of [{ title: 'By station', caption: 'Kitchen speed per prep station', rows: r.stations, col: 'Station' },
+                            { title: 'By day', caption: 'Kitchen speed per day', rows: r.days, col: 'Day' }]; track section.title) {
+            <h2 class="h6">{{ section.title }}</h2>
+            <div class="erp-table-wrap mb-4">
+              <table class="erp-table">
+                <caption class="visually-hidden">{{ section.caption }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{{ section.col }}</th>
+                    <th scope="col" class="num">Items sent</th>
+                    <th scope="col" class="num">Marked ready</th>
+                    <th scope="col" class="num">Not marked</th>
+                    <th scope="col" class="num">Average</th>
+                    <th scope="col" class="num">Median</th>
+                    <th scope="col" class="num">Slowest</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of section.rows; track row.label) {
+                    <tr>
+                      <td>{{ row.label }}</td>
+                      <td class="num mono">{{ row.linesSent }}</td>
+                      <td class="num mono">{{ row.linesReady }}</td>
+                      <td class="num mono">{{ notMarked(row) }}</td>
+                      <td class="num mono">{{ fmtMin(row.avgMinutes) }}</td>
+                      <td class="num mono">{{ fmtMin(row.medianMinutes) }}</td>
+                      <td class="num mono">{{ fmtMin(row.maxMinutes) }}</td>
+                    </tr>
+                  } @empty {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Nothing was sent to a station in this period.</td></tr>
+                  }
+                </tbody>
+                @if (section.rows.length > 0) {
+                  <tfoot>
+                    <tr class="fw-semibold">
+                      <td>Total</td>
+                      <td class="num mono">{{ r.total.linesSent }}</td>
+                      <td class="num mono">{{ r.total.linesReady }}</td>
+                      <td class="num mono">{{ notMarked(r.total) }}</td>
+                      <td class="num mono">{{ fmtMin(r.total.avgMinutes) }}</td>
+                      <td class="num mono">{{ fmtMin(r.total.medianMinutes) }}</td>
+                      <td class="num mono">{{ fmtMin(r.total.maxMinutes) }}</td>
+                    </tr>
+                  </tfoot>
+                }
+              </table>
+            </div>
+          }
+        }
+      }
+    }
+  }
+</section>

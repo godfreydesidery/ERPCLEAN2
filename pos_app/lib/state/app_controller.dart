@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/api/api_exception.dart';
 import '../core/config/app_config.dart';
 import '../core/jwt.dart';
+import '../l10n/l10n.dart';
 import '../models/auth.dart';
 import '../models/catalog.dart';
 import '../models/context.dart';
@@ -219,7 +220,7 @@ class AppController extends Notifier<AppData> {
       try {
         await tokens.clear();
       } catch (_) {/* nothing more to do: sign-in replaces it */}
-      state = state.copyWith(phase: AppPhase.login, error: 'Please sign in again.');
+      state = state.copyWith(phase: AppPhase.login, error: L10n.ui.appCtlSignInAgain);
       unawaited(_offerOfflineSignIn());
       return;
     }
@@ -313,7 +314,7 @@ class AppController extends Notifier<AppData> {
     ref.read(apiClientProvider).branchUidOverride = null;
     state = AppData(
       phase: AppPhase.login,
-      error: 'The server is back. Sign in to send the offline sales and carry on.',
+      error: L10n.ui.appCtlServerBack,
     );
   }
 
@@ -454,12 +455,10 @@ class AppController extends Notifier<AppData> {
       }
     } on ApiException catch (e) {
       debugPrint('POS resume lookup failed: ${e.statusCode} ${e.message}');
-      notice = "We couldn't check whether you already have a shift open. "
-          'If your till shows as in use, open it again from the list below.';
+      notice = L10n.ui.appCtlResumeCheckFailed;
     } catch (e) {
       debugPrint('POS resume lookup failed: $e');
-      notice = "We couldn't check whether you already have a shift open. "
-          'If your till shows as in use, open it again from the list below.';
+      notice = L10n.ui.appCtlResumeCheckFailed;
     }
 
     // A shift this cashier opened OFFLINE is not on the server yet; the device's
@@ -708,9 +707,9 @@ class AppController extends Notifier<AppData> {
   void onAuthLost() {
     unawaited(ref.read(offlineControllerProvider.notifier).signedOut());
     ref.read(apiClientProvider).branchUidOverride = null;
-    state = const AppData(
+    state = AppData(
       phase: AppPhase.login,
-      error: 'Your session ended. Please sign in again.',
+      error: L10n.ui.appCtlSessionEnded,
     );
   }
 
@@ -723,10 +722,7 @@ class AppController extends Notifier<AppData> {
   String _friendly(Object e) => e is StateError ? e.message : e.toString();
 
   /// Shown on the sign-in screen when start-up failed before the server was asked anything.
-  static const startupFailedMessage =
-      'OrbixPOS could not finish starting. Check the server address in Server setup, '
-      'then sign in. If this keeps happening, reinstall OrbixPOS with '
-      '"Reset this till\'s settings" ticked.';
+  static String get startupFailedMessage => L10n.ui.appCtlStartupFailed;
 }
 
 final appControllerProvider =

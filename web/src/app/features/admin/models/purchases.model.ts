@@ -171,6 +171,8 @@ export interface CreatePurchaseOrderRequest {
 }
 
 export interface UpdatePurchaseOrderRequest {
+  /** New supplier (DRAFT only); the server re-derives the supplier's name, code and payment terms. */
+  supplierUid?: string;
   notes?: string;
   expectedDate?: string;
 }

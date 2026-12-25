@@ -11,12 +11,14 @@ import {
   OfflinePeriodDto,
   OfflineReviewDto,
   OfflineReviewStatus,
+  PostedHeldSaleDto,
   OpenSessionRequest,
   PosPayoutRequest,
   PosSaleRequest,
   PosSessionDto,
   PosSessionStatus,
   PosTillDto,
+  PosTillHealthDto,
   ReconcileSessionRequest,
   XReadDto,
   ZReadDto,
@@ -73,6 +75,12 @@ export class PosService {
     return this.http.post<PosTillDto>(`${this.tillBase}/uid/${uid}/reactivate`, {});
   }
 
+  /** Sync health of one branch's tills (G-54) — POS.TILL.VIEW. */
+  listTillHealth(companyId: string, branchId: string): Observable<PosTillHealthDto[]> {
+    const params = new HttpParams().set('companyId', companyId).set('branchId', branchId);
+    return this.http.get<PosTillHealthDto[]>(`${environment.apiBaseUrl}/pos/till-health`, { params });
+  }
+
   /** Allow / disallow offline selling on a till (POS.TILL.MANAGE). */
   setTillOffline(uid: string, offlineAllowed: boolean): Observable<PosTillDto> {
     return this.http.put<PosTillDto>(`${this.tillBase}/uid/${uid}/offline`, { offlineAllowed });
@@ -91,6 +99,11 @@ export class PosService {
       `${this.offlineReviewBase}/uid/${uid}/acknowledge`,
       trimmed ? { note: trimmed } : {},
     );
+  }
+
+  /** ADR-0076: books a held sale whose shift was already closed into that shift. */
+  postHeldSale(uid: string): Observable<PostedHeldSaleDto> {
+    return this.http.post<PostedHeldSaleDto>(`${this.offlineReviewBase}/uid/${uid}/post`, {});
   }
 
   listOfflinePeriods(page = 0, size = 20): Observable<PagedRows<OfflinePeriodDto>> {

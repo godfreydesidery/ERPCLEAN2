@@ -1,6 +1,7 @@
 package com.erp.modules.hr.service;
 
 import com.erp.modules.hr.domain.dto.PayslipDto;
+import com.erp.modules.hr.domain.dto.PayslipPrintDto;
 import java.util.List;
 
 /**
@@ -15,4 +16,11 @@ public interface PayslipService {
 
     /** A single payslip by its own uid. */
     PayslipDto getByUid(String uid);
+
+    /**
+     * The printable payslip (P-06): the payslip plus its earnings / deductions breakdown and the
+     * pay period, all copied from what the payroll run stored. Same tenant check as
+     * {@link #getByUid}; the caller's HR.PAYROLL.VIEW is enforced by the document render path.
+     */
+    PayslipPrintDto printByUid(String uid);
 }

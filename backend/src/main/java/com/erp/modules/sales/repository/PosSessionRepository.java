@@ -17,6 +17,9 @@ public interface PosSessionRepository extends JpaRepository<PosSession, Long> {
     /** Company-scoped by-id lookup (tenant rule: never a bare findById in a service). */
     Optional<PosSession> findByCompanyIdAndId(Long companyId, Long id);
 
+    /** Several sessions of one company at once (offline review list, ADR-0076). */
+    List<PosSession> findByCompanyIdAndIdIn(Long companyId, java.util.Collection<Long> ids);
+
     /** ADR-0068 D-4: the server shift created for a shift a till opened offline. */
     Optional<PosSession> findByCompanyIdAndOfflineClientKey(Long companyId, String offlineClientKey);
 
@@ -67,4 +70,55 @@ public interface PosSessionRepository extends JpaRepository<PosSession, Long> {
     List<PosSession> findByCompanyIdAndStatus(
             @Param("companyId") Long companyId,
             @Param("status") PosSessionStatus status);
+
+    /** Sessions in a status closed inside [from, to) — the period-close pre-check. */
+    long countByCompanyIdAndStatusAndClosedAtGreaterThanEqualAndClosedAtLessThan(
+            Long companyId, PosSessionStatus status, java.time.Instant from, java.time.Instant to);
+
+    /** Per till: when its most recent shift opened and closed (the till health view, G-54). */
+    interface TillShiftTimes {
+        Long getTillId();
+
+        java.time.Instant getLastOpenedAt();
+
+        java.time.Instant getLastClosedAt();
+    }
+
+    @Query("""
+            SELECT s.posTillId AS tillId, MAX(s.openedAt) AS lastOpenedAt,
+                   MAX(s.closedAt) AS lastClosedAt
+            FROM PosSession s
+            WHERE s.companyId = :companyId AND s.posTillId IN :tillIds
+            GROUP BY s.posTillId
+            """)
+    List<TillShiftTimes> findShiftTimesByCompanyIdAndTillIds(
+            @Param("companyId") Long companyId,
+            @Param("tillIds") java.util.Collection<Long> tillIds);
+
+    /** Per till: the time of the last sale rung in its OPEN shift (the till health view, G-54). */
+    interface TillLastSale {
+        Long getTillId();
+
+        java.time.Instant getLastSaleAt();
+    }
+
+    /**
+     * The newest invoice of each till's open shift. Bounded by {@code since} (the earliest open
+     * shift's start) so the read walks the company's recent invoices by the created-at index
+     * rather than every invoice the branch ever made.
+     */
+    @Query("""
+            SELECT s.posTillId AS tillId, MAX(i.createdAt) AS lastSaleAt
+            FROM SalesInvoice i, PosSession s
+            WHERE i.posSessionId = s.id
+              AND i.companyId = :companyId AND s.companyId = :companyId
+              AND s.status = com.erp.modules.sales.domain.enums.PosSessionStatus.OPEN
+              AND s.posTillId IN :tillIds
+              AND i.createdAt >= :since
+            GROUP BY s.posTillId
+            """)
+    List<TillLastSale> findLastOpenShiftSaleByCompanyIdAndTillIds(
+            @Param("companyId") Long companyId,
+            @Param("tillIds") java.util.Collection<Long> tillIds,
+            @Param("since") java.time.Instant since);
 }

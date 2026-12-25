@@ -13,6 +13,8 @@ import com.erp.modules.stock.domain.dto.StockMovementReportDto;
 import com.erp.modules.stock.domain.dto.StockMovementReportFiltersDto;
 import com.erp.modules.stock.domain.dto.StockMovementReportTotalsDto;
 import com.erp.modules.stock.domain.dto.StockMovementSummaryRowDto;
+import com.erp.modules.stock.domain.enums.AdjustmentReason;
+import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.domain.enums.StockMovementReportMode;
 import com.erp.modules.stock.service.StockMovementReportQuery;
 import com.erp.platform.security.RequestContext;
@@ -82,12 +84,16 @@ public class StockMovementReportController {
             @RequestParam(defaultValue = "SUMMARY") StockMovementReportMode mode,
             @RequestParam(required = false) String branchUid,
             @RequestParam(required = false) String productUid,
+            @RequestParam(required = false) MovementType movementType,
+            @RequestParam(required = false) AdjustmentReason reason,
+            @RequestParam(required = false) String userUid,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
         Long companyId = RequestContext.get().companyId();
         return reportQuery.report(
                 companyId,
-                new StockMovementReportFiltersDto(fromDate, toDate, mode, branchUid, productUid),
+                new StockMovementReportFiltersDto(fromDate, toDate, mode, branchUid, productUid,
+                        movementType, reason, userUid),
                 page, size);
     }
 
@@ -106,21 +112,27 @@ public class StockMovementReportController {
             @RequestParam(defaultValue = "SUMMARY") StockMovementReportMode mode,
             @RequestParam(required = false) String branchUid,
             @RequestParam(required = false) String productUid,
+            @RequestParam(required = false) MovementType movementType,
+            @RequestParam(required = false) AdjustmentReason reason,
+            @RequestParam(required = false) String userUid,
             @RequestParam(defaultValue = "PDF") ExportFormat format) {
         Long companyId = RequestContext.get().companyId();
-        StockMovementReportDto dto = reportQuery.reportForExport(
-                companyId,
-                new StockMovementReportFiltersDto(fromDate, toDate, mode, branchUid, productUid));
+        StockMovementReportFiltersDto filters = new StockMovementReportFiltersDto(fromDate, toDate,
+                mode, branchUid, productUid, movementType, reason, userUid);
+        StockMovementReportDto dto = reportQuery.reportForExport(companyId, filters);
         return download(exporter.export(
-                BranchScopeHeader.apply(flatten(dto), branchGuard, branchUid), format));
+                BranchScopeHeader.apply(flatten(dto, filters), branchGuard, branchUid), format));
     }
 
     // -------------------------------------------------------------------------
     // Export flattening
     // -------------------------------------------------------------------------
 
-    private TabularRenderModel flatten(StockMovementReportDto dto) {
-        return dto.mode() == StockMovementReportMode.DETAIL ? flattenDetail(dto) : flattenSummary(dto);
+    private TabularRenderModel flatten(StockMovementReportDto dto,
+                                       StockMovementReportFiltersDto filters) {
+        return dto.mode() == StockMovementReportMode.DETAIL
+                ? flattenDetail(dto, filters)
+                : flattenSummary(dto);
     }
 
     private TabularRenderModel flattenSummary(StockMovementReportDto dto) {
@@ -160,7 +172,8 @@ public class StockMovementReportController {
                 columns, rows, totalsRow);
     }
 
-    private TabularRenderModel flattenDetail(StockMovementReportDto dto) {
+    private TabularRenderModel flattenDetail(StockMovementReportDto dto,
+                                             StockMovementReportFiltersDto filters) {
         List<Column> columns = List.of(
                 new Column("Date", Align.LEFT),
                 new Column("Code", Align.LEFT),
@@ -171,7 +184,8 @@ public class StockMovementReportController {
                 new Column("Qty", Align.RIGHT),
                 new Column("Balance", Align.RIGHT),
                 new Column("Reason", Align.LEFT),
-                new Column("Source", Align.LEFT));
+                new Column("Source", Align.LEFT),
+                new Column("User", Align.LEFT));
 
         List<List<String>> rows = new ArrayList<>(dto.detailRows().size());
         for (StockMovementDetailRowDto r : dto.detailRows()) {
@@ -185,20 +199,38 @@ public class StockMovementReportController {
                     fmtQty(r.quantity()),
                     fmtQty(r.runningBalance()),
                     humanise(r.reason()),
-                    sourceLabel(r)));
+                    sourceLabel(r),
+                    nullToEmpty(r.userName())));
         }
 
         // The detail grid has no per-column sum that means anything except the period's net
         // movement (closing − opening) and the closing balance itself — show exactly those two.
+        // B-26: with row filters the listed rows are a subset, so the footer sums THEM and leaves
+        // the closing balance out (it still counts every movement and would not tie to the rows).
         StockMovementReportTotalsDto t = dto.totals();
-        BigDecimal netMovement = t.closingQty().subtract(t.openingQty());
+        boolean filtered = filters.hasRowFilters();
+        BigDecimal netMovement = filtered
+                ? dto.detailRows().stream().map(StockMovementDetailRowDto::quantity)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                : t.closingQty().subtract(t.openingQty());
         List<String> totalsRow = List.of(
                 "TOTAL", "", "", "", "", "",
                 fmtQty(netMovement),
-                fmtQty(t.closingQty()),
-                "", "");
+                filtered ? "" : fmtQty(t.closingQty()),
+                "", "", "");
 
-        return new TabularRenderModel("Stock Movement Detail", headerLines(dto), dto.generatedAt(),
+        List<String> header = headerLines(dto);
+        if (filters.movementType() != null) {
+            header.add("Movement type: " + humanise(filters.movementType().name()));
+        }
+        if (filters.reason() != null) {
+            header.add("Reason: " + humanise(filters.reason().name()));
+        }
+        if (filters.userUid() != null && !filters.userUid().isBlank()) {
+            String who = dto.detailRows().isEmpty() ? null : dto.detailRows().get(0).userName();
+            header.add("Posted by: " + (who != null ? who : "the selected user"));
+        }
+        return new TabularRenderModel("Stock Movement Detail", header, dto.generatedAt(),
                 columns, rows, totalsRow);
     }
 

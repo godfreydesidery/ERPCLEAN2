@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
+import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
@@ -94,31 +95,29 @@ class _RestaurantOffline extends ConsumerWidget {
             children: [
               const Icon(Icons.cloud_off, size: 46, color: AppColors.danger),
               const SizedBox(height: 12),
-              const Text('Restaurant orders need the server',
+              Text(context.l10n.regRestaurantOfflineTitle,
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
-              const Text(
-                'Tables, kitchen and bar slips and bills are kept on the server, so they '
-                'cannot be worked while the till is offline. Open orders are safe — nothing '
-                'is lost — and are billed as usual once the till is back online.',
+              Text(
+                context.l10n.regRestaurantOfflineBody,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.ink2),
+                style: const TextStyle(color: AppColors.ink2),
               ),
               const SizedBox(height: 18),
               if (quick)
                 OrbixButton(
-                  label: 'Use the quick-sale register',
+                  label: context.l10n.regUseQuickSale,
                   icon: Icons.shopping_cart_outlined,
                   large: true,
                   onPressed: () =>
                       ref.read(appControllerProvider.notifier).setMode(BusinessMode.supermarket),
                 )
               else
-                const Text(
-                  'This till runs the restaurant only, so it cannot sell until it is back online.',
+                Text(
+                  context.l10n.regRestaurantOnlyOffline,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.warn, fontWeight: FontWeight.w600),
+                  style: const TextStyle(color: AppColors.warn, fontWeight: FontWeight.w600),
                 ),
             ],
           ),
@@ -193,15 +192,19 @@ class _TopBar extends ConsumerWidget {
           if (shift != null && !compact)
             InfoChip(
                 icon: Icons.receipt_long_outlined,
-                label: 'Session',
+                label: context.l10n.regChipSession,
                 value: shift.sessionNumber,
                 ok: true),
           if (app.isWaiter && !compact)
-            const InfoChip(
-                icon: Icons.room_service_outlined, label: 'Waiter', value: 'Orders only'),
+            InfoChip(
+                icon: Icons.room_service_outlined,
+                label: context.l10n.regChipWaiter,
+                value: context.l10n.regChipOrdersOnly),
           if (app.isKitchenOnly && !compact)
-            const InfoChip(
-                icon: Icons.print_outlined, label: 'Kitchen printer', value: 'Prints slips'),
+            InfoChip(
+                icon: Icons.print_outlined,
+                label: context.l10n.regChipKitchenPrinter,
+                value: context.l10n.regChipPrintsSlips),
           const Spacer(),
           // A waiter works the restaurant only; the other modes sell over a till.
           if (!app.isWaiter && !app.isKitchenOnly)
@@ -212,7 +215,7 @@ class _TopBar extends ConsumerWidget {
                     child: FittedBox(fit: BoxFit.scaleDown, child: _ModeSwitch())),
           const Spacer(),
           IconButton(
-            tooltip: 'Session menu',
+            tooltip: context.l10n.regSessionMenu,
             onPressed: () => openSessionMenu(context, ref),
             icon: const Icon(Icons.menu, color: AppColors.ink2),
           ),
@@ -228,7 +231,7 @@ class _TopBar extends ConsumerWidget {
 void _switchMode(BuildContext context, WidgetRef ref, BusinessMode m) {
   final mode = ref.read(appControllerProvider).mode;
   if (!ref.read(cartProvider).isEmpty && m != mode) {
-    showToast(context, 'Finish or clear the current sale before switching mode.');
+    showToast(context, context.l10n.regFinishBeforeSwitch);
     return;
   }
   ref.read(appControllerProvider.notifier).setMode(m);
@@ -252,7 +255,7 @@ class _ModeMenu extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('${mode.glyph}  ${mode.label}',
+          Text('${mode.glyph}  ${mode.labelIn(context.l10n)}',
               style: const TextStyle(
                   fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.ink)),
           if (modes.length > 1) const Icon(Icons.arrow_drop_down, color: AppColors.ink2),
@@ -261,12 +264,12 @@ class _ModeMenu extends ConsumerWidget {
     );
     if (modes.length < 2) return label;
     return PopupMenuButton<BusinessMode>(
-      tooltip: 'Change mode',
+      tooltip: context.l10n.regChangeMode,
       onSelected: (m) => _switchMode(context, ref, m),
       itemBuilder: (_) => [
         for (final m in modes)
           CheckedPopupMenuItem<BusinessMode>(
-              value: m, checked: m == mode, child: Text('${m.glyph}  ${m.label}')),
+              value: m, checked: m == mode, child: Text('${m.glyph}  ${m.labelIn(context.l10n)}')),
       ],
       child: label,
     );
@@ -300,7 +303,7 @@ class _ModeSwitch extends ConsumerWidget {
                 color: active ? AppColors.ink : Colors.transparent,
                 borderRadius: AppRadii.brPill,
               ),
-              child: Text('${m.glyph}  ${m.label}',
+              child: Text('${m.glyph}  ${m.labelIn(context.l10n)}',
                   style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,

@@ -1,3 +1,4 @@
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
@@ -43,7 +44,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-work-order-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './work-order-detail.component.html',
   styleUrl: './work-order-detail.component.scss',
 })

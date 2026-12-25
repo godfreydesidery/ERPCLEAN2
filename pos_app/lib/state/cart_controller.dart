@@ -4,11 +4,32 @@ import 'package:collection/collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
 import '../models/sale.dart';
 
 const _uuid = Uuid();
+
+/// The most of one item a single basket line may carry (POS-G23). Far above
+/// any real counter sale, and far below a barcode keyed into the Qty box by
+/// mistake (6001234567), which would otherwise post.
+const double kMaxLineQuantity = 9999;
+
+/// Why [qty] cannot be rung in [unit] — or null when it can (POS-G23).
+///
+/// A unit the company has set as whole-number only (pieces, bottles) refuses a
+/// fraction, so 1.5 bottles cannot be sold and leave stock fractional; units
+/// set as fractional (kg, litres) accept one as before.
+String? quantityProblem(Unit unit, double qty) {
+  if (qty > kMaxLineQuantity) {
+    return L10n.ui.appCtlQtyTooLarge;
+  }
+  if (!unit.fractional && qty != qty.roundToDouble()) {
+    return L10n.ui.appCtlWholeNumbersOnly(unit.name);
+  }
+  return null;
+}
 
 /// One basket line. Money on a line is a **preview** (PRIN-2); the server
 /// re-derives the authoritative price/VAT. A `voided` line stays visible
@@ -203,6 +224,8 @@ class CartState {
     bool ageVerified = false,
     String? notes,
     DateTime? capturedAt,
+    bool onAccount = false,
+    String? creditAuthorisedByUid,
   }) {
     final reqLines = activeLines
         .map((l) => {
@@ -221,10 +244,16 @@ class CartState {
       'agentId': agent?.id,
       'currency': currency,
       'lines': reqLines,
-      if (tenders != null && tenders.isNotEmpty)
+      // G-44: on account the tenders may be fewer than the total, or none at
+      // all — sent explicitly, so the server never settles it as exact cash.
+      if (onAccount)
+        'tenders': (tenders ?? const <PosTender>[]).map((t) => t.toJson()).toList()
+      else if (tenders != null && tenders.isNotEmpty)
         'tenders': tenders.map((t) => t.toJson()).toList(),
       'tenderedAmount': ?tenderedAmount,
       'ageVerified': ageVerified,
+      if (onAccount) 'onAccount': true,
+      'creditAuthorisedByUid': ?creditAuthorisedByUid,
       'notes': ?(notes ?? this.notes),
       if (capturedAt != null) 'capturedAt': capturedAt.toUtc().toIso8601String(),
     };
@@ -360,12 +389,22 @@ class CartController extends Notifier<CartState> {
     state = state.copyWith(lines: lines);
   }
 
-  void setQuantity(String localId, double qty) =>
-      _mutate(localId, (l) => l.quantity = qty <= 0 ? 1 : qty);
+  /// Sets a line's quantity (zero or less means 1). Returns why [qty] was
+  /// refused — see [quantityProblem] — and leaves the line as it was; null when
+  /// it was set.
+  String? setQuantity(String localId, double qty) {
+    final line = state.lines.where((l) => l.localId == localId).firstOrNull;
+    if (line == null) return null;
+    final q = qty <= 0 ? 1.0 : qty;
+    final problem = quantityProblem(line.unit, q);
+    if (problem != null) return problem;
+    _mutate(localId, (l) => l.quantity = q);
+    return null;
+  }
 
   void addQuantity(String localId, double delta) => _mutate(localId, (l) {
         final q = l.quantity + delta;
-        l.quantity = q < 1 ? 1 : q;
+        l.quantity = q < 1 ? 1 : (q > kMaxLineQuantity ? l.quantity : q);
       });
 
   /// Sets a line discount, **dropping any manager approval attached to it**.

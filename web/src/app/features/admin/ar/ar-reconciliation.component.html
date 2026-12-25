@@ -1,0 +1,144 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-bank me-2" aria-hidden="true"></i>AR Control Reconciliation</h1>
+      <p class="subtitle">
+        Compare what customers owe (the customer sub-ledger) with the balance of the accounts
+        receivable control account in the general ledger.
+      </p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty mt-3" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view the receivables reconciliation.
+    </div>
+  } @else {
+    @switch (companyState()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2 mb-3" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading companies…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger mb-3" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load companies.
+        </p>
+      }
+      @default {
+        <div class="erp-toolbar mb-4">
+          @if (companies().length > 1) {
+            <div class="erp-field" style="min-width:220px">
+              <label class="form-label small text-muted mb-1" for="arReconCompany">Company</label>
+              <select id="arReconCompany" name="arReconCompany" class="form-select"
+                      [ngModel]="selectedCompanyId()"
+                      (ngModelChange)="onCompanyChange($event)">
+                @for (c of companies(); track c.uid) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select>
+            </div>
+          }
+          <div class="erp-field" style="min-width:180px">
+            <label class="form-label small text-muted mb-1" for="arReconAsAt">As at</label>
+            <input id="arReconAsAt" name="arReconAsAt" type="date" class="form-control"
+                   aria-describedby="arReconAsAtHint"
+                   [ngModel]="asAt()" (ngModelChange)="onAsAtChange($event)" />
+            <div id="arReconAsAtHint" class="form-text">
+              Customer balances and the GL control account at the end of this day.
+            </div>
+          </div>
+        </div>
+
+        @if (selectedCompanyId()) {
+          <div class="erp-card mb-4">
+            <div class="erp-card__head">
+              <h2 class="erp-section-title mb-0">
+                <i class="bi bi-bank me-1" aria-hidden="true"></i>AR Sub-ledger vs GL Control Account
+              </h2>
+              <span class="spacer"></span>
+              <button type="button" class="btn btn-outline-secondary btn-sm"
+                      (click)="load()" [disabled]="state() === 'loading'">
+                <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Re-check
+              </button>
+            </div>
+            <div class="erp-card__body">
+              @switch (state()) {
+                @case ('loading') {
+                  <p class="text-muted d-flex align-items-center gap-2 mb-0" aria-live="polite">
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Checking the AR control account…
+                  </p>
+                }
+                @case ('error') {
+                  <p class="text-danger mb-0" role="alert">
+                    <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+                    Could not check the reconciliation. Please try again.
+                  </p>
+                }
+                @case ('forbidden') {
+                  <p class="text-muted mb-0">
+                    <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+                    You don't have permission to view the reconciliation.
+                  </p>
+                }
+                @default {
+                  @if (reconciliation(); as rec) {
+                    <p class="mb-3" role="status">
+                      @if (reconciled()) {
+                        <span class="status-tag status-tag--ok">
+                          <span class="status-tag__dot" aria-hidden="true"></span>Reconciled
+                        </span>
+                        <span class="ms-2 small text-muted">
+                          The customer balances add up to the GL control account.
+                        </span>
+                      } @else {
+                        <span class="status-tag status-tag--danger">
+                          <span class="status-tag__dot" aria-hidden="true"></span>Out by {{ rec.currency }} {{ fmtMoney(absDifference()) }}
+                        </span>
+                        <span class="ms-2 small text-muted">
+                          @if (difference() > 0) {
+                            The customer sub-ledger is higher than the GL control account.
+                          } @else {
+                            The GL control account is higher than the customer sub-ledger.
+                          }
+                          Review manual journals posted to the AR control account.
+                        </span>
+                      }
+                    </p>
+                    <dl class="row mb-0">
+                      <dt class="col-sm-4">As at</dt>
+                      <dd class="col-sm-8">{{ rec.asAt ?? asAt() }}</dd>
+                      <dt class="col-sm-4">Customer sub-ledger total</dt>
+                      <dd class="col-sm-8 mono">{{ rec.currency }} {{ fmtMoney(rec.subLedgerTotal) }}</dd>
+                      <dt class="col-sm-4">GL control account balance</dt>
+                      <dd class="col-sm-8 mono">{{ rec.currency }} {{ fmtMoney(rec.glControlBalance) }}</dd>
+                      <dt class="col-sm-4">Difference</dt>
+                      <dd class="col-sm-8 mono"
+                          [class.text-danger]="!reconciled()"
+                          [class.text-success]="reconciled()">
+                        {{ rec.currency }} {{ fmtMoney(rec.difference) }}
+                      </dd>
+                      @if (rec.unconverted?.length) {
+                        <dt class="col-sm-4">Unconverted (per currency)</dt>
+                        <dd class="col-sm-8">
+                          @for (u of rec.unconverted; track u.currency; let last = $last) {
+                            <span class="mono">{{ u.currency }} {{ fmtMoney(u.amount) }}</span>{{ last ? '' : ', ' }}
+                          }
+                          <div class="small text-muted">
+                            Older foreign-currency items with no reliable exchange rate. They are
+                            excluded from the comparison above.
+                          </div>
+                        </dd>
+                      }
+                    </dl>
+                  }
+                }
+              }
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+</section>

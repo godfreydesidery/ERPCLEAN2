@@ -1,11 +1,15 @@
 /// Pure text layouts for the restaurant's printouts (ERP ADR-0065): the kitchen
 /// and bar slips, and the bill. Free of Flutter so they unit-test in isolation,
 /// and built on the receipt's column helpers so every line fits the paper.
+///
+/// G-64: words come from `strings` (the till's receipt language; English when
+/// omitted). Product names, notes and reasons print as entered.
 library;
 
 import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
+import '../../l10n/l10n.dart';
 import '../../models/restaurant.dart';
 import '../receipt/receipt_text.dart';
 
@@ -35,24 +39,27 @@ class SlipLine {
 /// kitchen; the order number, time and who sent it stay normal size (Cafe
 /// Tulia 2026-11-01: "order zitoke na font kubwa"). Bills and receipts are not
 /// slips and keep the normal size.
-List<SlipLine> buildSlipLines(PrepSlip slip, {required int width}) {
+List<SlipLine> buildSlipLines(PrepSlip slip,
+    {required int width, AppLocalizations? strings}) {
+  final t = strings ?? L10n.en;
   final big = width ~/ 2;
   List<SlipLine> large(List<String> lines) => [for (final l in lines) SlipLine(l, big: true)];
   List<SlipLine> normal(List<String> lines) => [for (final l in lines) SlipLine(l)];
   List<SlipLine> largeCentered(String text) =>
       large([for (final l in wrapText(text, big)) centered(l, big)]);
 
-  final where = slip.takeaway ? 'TAKEAWAY' : 'TABLE ${slip.tableName ?? ''}'.trim();
+  final where =
+      slip.takeaway ? t.prtSlipTakeaway : t.prtSlipTable(slip.tableName ?? '').trim();
   final lines = <SlipLine>[
     ...largeCentered(slip.stationName.toUpperCase()),
-    if (slip.isVoid) ...largeCentered('VOID - DO NOT MAKE'),
-    if (slip.reprint) SlipLine(centered('REPRINT', width)),
+    if (slip.isVoid) ...largeCentered(t.prtSlipVoid),
+    if (slip.reprint) SlipLine(centered(t.prtSlipReprint, width)),
     SlipLine(doubleRule(width)),
     ...largeCentered(where),
     SlipLine(leftRight(slip.orderNumber, _time(slip.at), width)),
-    SlipLine(leftRight(slip.isVoid ? 'Voided' : 'Round ${slip.round}',
-        slip.guestCount == null ? '' : 'Guests ${slip.guestCount}', width)),
-    ...normal(labelValue('By', slip.byName, width)),
+    SlipLine(leftRight(slip.isVoid ? t.prtSlipVoided : t.prtSlipRound(slip.round),
+        slip.guestCount == null ? '' : t.prtSlipGuests(slip.guestCount!), width)),
+    ...normal(labelValue(t.prtSlipBy, slip.byName, width)),
     SlipLine(rule(width)),
   ];
   // Course headings only when the slip spans more than one course.
@@ -66,14 +73,14 @@ List<SlipLine> buildSlipLines(PrepSlip slip, {required int width}) {
     }
     if (courses.length > 1 && l.course != course) {
       course = l.course;
-      lines.add(SlipLine(centered('-- COURSE $course --', width)));
+      lines.add(SlipLine(centered(t.prtSlipCourse(l.course), width)));
     }
     lines.addAll(large(wrapText('${_qty(l.quantity)} x ${l.productName}', big)));
     if (l.note != null && l.note!.trim().isNotEmpty) {
       lines.addAll(large(_indented('>> ${l.note!.trim()}', 2, big)));
     }
     if (slip.isVoid && l.voidReason != null && l.voidReason!.trim().isNotEmpty) {
-      lines.addAll(normal(_indented('Reason: ${l.voidReason!.trim()}', 2, width)));
+      lines.addAll(normal(_indented(t.prtSlipReason(l.voidReason!.trim()), 2, width)));
     }
   }
   lines.add(SlipLine(rule(width)));
@@ -82,8 +89,11 @@ List<SlipLine> buildSlipLines(PrepSlip slip, {required int width}) {
 
 /// The slip as plain text (one string, large lines included at their half
 /// width) — for previews and tests; the printer gets [encodeSlip].
-String buildSlipText(PrepSlip slip, {required int width}) =>
-    buildSlipLines(slip, width: width).map((l) => l.text).join('\n');
+String buildSlipText(PrepSlip slip,
+        {required int width, AppLocalizations? strings}) =>
+    buildSlipLines(slip, width: width, strings: strings)
+        .map((l) => l.text)
+        .join('\n');
 
 /// `GS ! 0x11` / `GS ! 0x00` — character size double width and height / normal.
 const List<int> escLargeOn = [0x1D, 0x21, 0x11];
@@ -120,21 +130,24 @@ String buildBillText(
   required String branchName,
   required int width,
   List<String> companyDetailLines = const [],
+  AppLocalizations? strings,
 }) {
-  final where = bill.takeaway ? 'Takeaway' : 'Table ${bill.tableName ?? ''}'.trim();
+  final t = strings ?? L10n.en;
+  final where =
+      bill.takeaway ? t.prtBillTakeaway : t.prtBillTable(bill.tableName ?? '').trim();
   final lines = <String>[
     centered(companyName, width),
     for (final d in companyDetailLines) centered(d, width),
     if (branchName.isNotEmpty) centered(branchName, width),
     '',
-    centered('BILL - NOT A RECEIPT', width),
-    if (bill.printCount > 1) centered('REPRINT ${bill.printCount - 1}', width),
+    centered(t.prtBillNotReceipt, width),
+    if (bill.printCount > 1) centered(t.prtBillReprint(bill.printCount - 1), width),
     doubleRule(width),
     leftRight(where, bill.orderNumber, width),
-    if ((bill.customerName ?? '').isNotEmpty) ...labelValue('Customer', bill.customerName!, width),
-    if (bill.guestCount != null) leftRight('Guests', '${bill.guestCount}', width),
-    ...labelValue('Served by', bill.serverName, width),
-    leftRight('Date', _time(bill.billedAt), width),
+    if ((bill.customerName ?? '').isNotEmpty) ...labelValue(t.prtBillCustomer, bill.customerName!, width),
+    if (bill.guestCount != null) leftRight(t.prtBillGuests, '${bill.guestCount}', width),
+    ...labelValue(t.prtBillServedBy, bill.serverName, width),
+    leftRight(t.prtDate, _time(bill.billedAt), width),
     rule(width),
   ];
   for (final l in bill.lines) {
@@ -144,15 +157,15 @@ String buildBillText(
   }
   lines.addAll([
     rule(width),
-    leftRight('Net', formatAmount(bill.netTotal), width),
+    leftRight(t.prtBillNet, formatAmount(bill.netTotal), width),
     leftRight('VAT', formatAmount(bill.vatTotal), width),
     doubleRule(width),
-    leftRight('TOTAL ${bill.currency}', formatAmount(bill.grossTotal), width),
+    leftRight(t.prtTotalCurrency(bill.currency), formatAmount(bill.grossTotal), width),
     doubleRule(width),
     '',
-    centered('Please pay at the cashier.', width),
-    centered('Your receipt is printed', width),
-    centered('after payment.', width),
+    centered(t.prtBillPayAtCashier, width),
+    centered(t.prtBillReceiptAfter1, width),
+    centered(t.prtBillReceiptAfter2, width),
   ]);
   return lines.join('\n');
 }

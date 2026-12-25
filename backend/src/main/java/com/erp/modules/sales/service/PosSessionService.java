@@ -152,4 +152,10 @@ public interface PosSessionService {
      * must already be RECONCILED before a Z-read exists at all).
      */
     ZReadDto zReadAuthorised(String sessionUid, AuthorisedReadRequest request);
+
+    /**
+     * How many sessions were closed between {@code from} and {@code to} (company calendar days,
+     * inclusive) and are still not reconciled. Read-only; the period-close pre-check.
+     */
+    long countClosedNotReconciled(Long companyId, java.time.LocalDate from, java.time.LocalDate to);
 }

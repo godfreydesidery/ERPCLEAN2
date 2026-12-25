@@ -30,7 +30,9 @@ import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.LocationResolver;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.platform.audit.AuditService;
+import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.modules.manufacturing.domain.dto.CompleteWorkOrderRequest;
 import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
@@ -95,7 +97,7 @@ class WorkOrderCostingServiceImplTest {
 
         service = new WorkOrderCostingServiceImpl(workOrders, components, operations,
                 bomExplosion, stockPosting, valuation, locationResolver, glPoster,
-                scopeGuard, audit, outbox, branches, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+                scopeGuard, audit, outbox, branches, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()), mock(com.erp.modules.iam.service.UserLookupService.class));
 
         RequestContext.set(new RequestContext.Principal(
                 USER_ID, "supervisor@test.com", false, COMPANY_ID, BRANCH_ID, null));
@@ -289,6 +291,80 @@ class WorkOrderCostingServiceImplTest {
 
         assertThat(dto.incompleteCost()).isTrue();
         verify(glPoster, never()).postComponentIssue(any(), any(), any(), any());
+    }
+
+    // -------------------------------------------------------------------------
+    // G-11 — complete() refuses zero / understated finished-goods cost
+    // -------------------------------------------------------------------------
+    @Test
+    void complete_nothingIssued_blockedWithFriendlyConflict() {
+        WorkOrder wo = releasedWorkOrder(910L);
+        ReflectionTestUtils.setField(wo, "status",
+                com.erp.modules.manufacturing.domain.enums.WorkOrderStatus.IN_PROGRESS);
+        when(workOrders.findByUid(WO_UID)).thenReturn(Optional.of(wo));
+
+        assertThatThrownBy(() -> service.complete(WO_UID, new CompleteWorkOrderRequest(
+                new BigDecimal("10"), null, false, LocalDate.now())))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("WO-0001")
+                .hasMessageContaining("Issue the materials first");
+        verifyNoInteractions(stockPosting, glPoster);
+    }
+
+    @Test
+    void complete_componentIssuedWithoutCost_blockedNamingTheComponent() {
+        WorkOrder wo = releasedWorkOrder(911L);
+        WorkOrderComponent costed = componentLine(wo.getId(), "COMPUID0000000000000000007",
+                70L, "RM-007", "Flour", new BigDecimal("10"));
+        WorkOrderComponent uncosted = componentLine(wo.getId(), "COMPUID0000000000000000008",
+                80L, "RM-008", "Sugar", new BigDecimal("10"));
+        stubWorkOrderAndComponents(wo, costed, uncosted);
+        when(valuation.costIssue(COMPANY_ID, BRANCH_ID, 70L, new BigDecimal("10")))
+                .thenReturn(new BigDecimal("500"));
+        when(valuation.costIssue(COMPANY_ID, BRANCH_ID, 80L, new BigDecimal("10"))).thenReturn(null);
+        service.issueComponents(WO_UID, new IssueComponentsRequest(true, null, LocalDate.now(), null));
+
+        assertThatThrownBy(() -> service.complete(WO_UID, new CompleteWorkOrderRequest(
+                new BigDecimal("10"), null, false, LocalDate.now())))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("RM-008")
+                .hasMessageNotContaining("RM-007")
+                .hasMessageContaining("had no cost");
+        verify(glPoster, never()).postFinishedGoodsReceipt(any(), any(), any(), any());
+    }
+
+    @Test
+    void complete_onlyComponentIssuedWithoutCost_saysNoCostNotNothingIssued() {
+        WorkOrder wo = releasedWorkOrder(913L);
+        WorkOrderComponent uncosted = componentLine(wo.getId(), "COMPUID0000000000000000010",
+                100L, "RM-010", "Salt", new BigDecimal("10"));
+        stubWorkOrderAndComponents(wo, uncosted);
+        when(valuation.costIssue(COMPANY_ID, BRANCH_ID, 100L, new BigDecimal("10"))).thenReturn(null);
+        service.issueComponents(WO_UID, new IssueComponentsRequest(true, null, LocalDate.now(), null));
+
+        assertThatThrownBy(() -> service.complete(WO_UID, new CompleteWorkOrderRequest(
+                new BigDecimal("10"), null, false, LocalDate.now())))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("RM-010")
+                .hasMessageContaining("had no cost")
+                .hasMessageNotContaining("Issue the materials first");
+        verify(glPoster, never()).postFinishedGoodsReceipt(any(), any(), any(), any());
+    }
+
+    @Test
+    void complete_fullyCostedIssue_stillCompletesAtComputedCost() {
+        WorkOrder wo = releasedWorkOrder(912L);
+        WorkOrderComponent comp = componentLine(wo.getId(), "COMPUID0000000000000000009",
+                90L, "RM-009", "Butter", new BigDecimal("10"));
+        stubWorkOrderAndComponents(wo, comp);
+        when(valuation.costIssue(COMPANY_ID, BRANCH_ID, 90L, new BigDecimal("10")))
+                .thenReturn(new BigDecimal("500"));
+        service.issueComponents(WO_UID, new IssueComponentsRequest(true, null, LocalDate.now(), null));
+
+        service.complete(WO_UID, new CompleteWorkOrderRequest(
+                new BigDecimal("10"), null, false, LocalDate.now()));
+
+        verify(glPoster).postFinishedGoodsReceipt(any(), eq(new BigDecimal("500")), any(), any());
     }
 
     // -------------------------------------------------------------------------

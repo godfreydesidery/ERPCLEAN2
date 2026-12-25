@@ -29,6 +29,8 @@ import java.util.List;
  * @param totalElements total rows across all pages (products in SUMMARY, movements in DETAIL)
  * @param totalPages    ceil(totalElements / size)
  * @param generatedAt   ISO-8601 instant the report was produced
+ * @param users         DETAIL mode: everyone who posted a movement in the period (B-26 "Posted by"
+ *                      filter options); empty in SUMMARY mode
  */
 public record StockMovementReportDto(
         ReportCompanyHeaderDto               company,
@@ -45,5 +47,6 @@ public record StockMovementReportDto(
         int                                  size,
         int                                  totalElements,
         int                                  totalPages,
-        String                               generatedAt) {
+        String                               generatedAt,
+        List<StockMovementUserDto>           users) {
 }

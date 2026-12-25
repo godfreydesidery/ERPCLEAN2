@@ -178,11 +178,14 @@ describe('PosSessionDetailComponent — shift report matches the session status'
     expect(text).not.toContain('Z-Read');
   });
 
-  it('a CLOSED session still reads x-read (valid until the session is reconciled)', async () => {
-    const { svc } = await renderFor({ ...stubSession, status: 'CLOSED', closedAt: '2025-01-01T18:00:00' });
+  it('a CLOSED session hides the mid-shift X-read panel and does not load it', async () => {
+    const { svc, text } = await renderFor({ ...stubSession, status: 'CLOSED', closedAt: '2025-01-01T18:00:00' });
 
-    expect(svc.xRead).toHaveBeenCalledWith('SESS1');
+    expect(svc.xRead).not.toHaveBeenCalled();
     expect(svc.zRead).not.toHaveBeenCalled();
+    expect(text).not.toContain('X-Read');
+    expect(text).not.toContain('Live');
+    expect(text).toContain('This shift is closed');
   });
 
   it('renders a friendly, detail-free message when the report cannot be loaded', async () => {
@@ -259,5 +262,24 @@ describe('PosSessionDetailComponent — names the cashier, till and branch', () 
     // Never fall back to printing the internal id as a label.
     expect(overview).not.toContain('99');
     expect(overview).not.toContain('Asha Mrema');
+  });
+
+  it('shows late synced sales and the variance once their cash is explained (ADR-0076)', async () => {
+    const { overview } = await render({
+      ...reconciledSession,
+      varianceAmount: '11800.00',
+      lateSyncedSales: { count: 1, grossTotalAmount: 11800, cashAmount: 11800, adjustedVarianceAmount: 0 },
+    });
+
+    expect(overview).toContain('Late synced sales');
+    expect(overview).toContain('11,800.00');
+    expect(overview).toContain('Variance after late sales');
+    expect(overview).toContain('posted into it');
+  });
+
+  it('shows no late-sales line when the shift has none', async () => {
+    const { overview } = await render(reconciledSession);
+
+    expect(overview).not.toContain('Late synced sales');
   });
 });

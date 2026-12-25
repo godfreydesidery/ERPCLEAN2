@@ -109,6 +109,25 @@ describe('RestaurantReportsComponent', () => {
     expect(text).toContain('—');
   });
 
+  it('Pending bills shows how long each bill has waited and flags the old ones', () => {
+    makeReportsBed();
+    const fixture = TestBed.createComponent(RestaurantReportsComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    comp.setKind('pending-bills');
+    comp.run();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain('2 h 40 min');
+    expect(el.textContent).toContain('20 min');
+    // default limit 2 h: the 160-minute bill is flagged, the 20-minute one is not
+    expect(el.querySelectorAll('tbody tr.table-warning')).toHaveLength(1);
+
+    comp.staleHours.set(3);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr.table-warning')).toHaveLength(0);
+  });
+
   it('offers the waiter filter only to a login with a restaurant permission', () => {
     const svc = makeReportsBed(['SALES.INVOICE.VIEW']);
     const fixture = TestBed.createComponent(RestaurantReportsComponent);

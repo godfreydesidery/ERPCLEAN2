@@ -122,6 +122,80 @@ export interface WhtPaymentResultDto {
 /** RPT-14 / PAR-06: which VAT schedule to export. */
 export type VatScheduleKind = 'sales' | 'purchases';
 
+// ── G-20: prior-period documents + ledger tie-out ──────────────────────────────
+
+/** One document dated in an already-filed month, carried by a later return at its original date. */
+export interface VatPriorPeriodLine {
+  side: 'OUTPUT' | 'INPUT';
+  /** INVOICE | CREDIT_NOTE (output); BILL | DEBIT_NOTE | CASH_EXPENSE (input) */
+  documentType: string;
+  originalDate: string;
+  /** Number of the filed return of that month, which did not include it. */
+  originalReturn: string | null;
+  enteredOn: string | null;
+  documentNumber: string | null;
+  ourReference: string | null;
+  partyName: string | null;
+  tin: string | null;
+  vrn: string | null;
+  /** Wire: number — coerce with +v. Credit and debit notes are negative. */
+  net: number | string;
+  /** Wire: number — coerce with +v. Credit and debit notes are negative. */
+  vat: number | string;
+}
+
+/** GET /vat/returns/uid/{uid}/prior-period-documents (VAT.VIEW). */
+export interface VatPriorPeriodDto {
+  returnNumber: string;
+  status: VatReturnStatus;
+  /** False for a return filed before prior-period carry existed (it carried nothing). */
+  carried: boolean;
+  /** Wire: number — part of the return's output VAT from earlier months. */
+  outputVat: number | string;
+  /** Wire: number — part of the return's input VAT from earlier months. */
+  inputVat: number | string;
+  lines: VatPriorPeriodLine[];
+  /** Missed by returns filed before the carry existed — for review only, not in the totals. */
+  notCarried: VatPriorPeriodLine[];
+}
+
+export type VatTieOutItemKind = 'PRIOR_PERIOD_ON_RETURN' | 'ENTERED_AFTER_FILING' | 'OTHER_GL_ENTRY';
+
+export interface VatTieOutItem {
+  kind: VatTieOutItemKind;
+  date: string | null;
+  reference: string | null;
+  description: string | null;
+  journalUid: string | null;
+  /** Wire: number — the item's effect on (return − ledger). */
+  amount: number | string;
+}
+
+export interface VatTieOutSide {
+  accountCode: string | null;
+  accountName: string | null;
+  /** Wire: number */
+  returnVat: number | string;
+  /** Wire: number */
+  glMovement: number | string;
+  /** Wire: number — returnVat − glMovement */
+  difference: number | string;
+  items: VatTieOutItem[];
+  /** Wire: number — difference not explained by the items */
+  unexplained: number | string;
+}
+
+/** GET /vat/returns/uid/{uid}/gl-tie-out (VAT.VIEW). */
+export interface VatGlTieOutDto {
+  returnNumber: string;
+  status: VatReturnStatus;
+  periodStart: string;
+  periodEnd: string;
+  figuresAsOf: string | null;
+  output: VatTieOutSide;
+  input: VatTieOutSide;
+}
+
 // ── VAT Adjustment ─────────────────────────────────────────────────────────────
 
 /**

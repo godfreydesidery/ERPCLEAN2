@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
-    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+    <!-- AppCompat: the fingerprint prompt of the app lock (local_auth) crashes on Android 8
+         and below under a platform theme. -->
+    <style name="LaunchTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <!-- Show a splash screen on the activity. Automatically removed when
              the Flutter engine draws its first frame. launch_background is a solid
              brand teal #0F766E (@color/hq_brand_teal) so the splash matches OrbixHQ. -->

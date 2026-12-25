@@ -2,6 +2,7 @@ package com.erp.modules.ap.service;
 
 import com.erp.modules.ap.domain.dto.ApDebitNoteDto;
 import com.erp.modules.ap.domain.dto.ApDebitNoteDto.AllocationDto;
+import com.erp.modules.ap.domain.dto.ApDebitNotePrintDto;
 import com.erp.modules.ap.domain.dto.ApplyDebitNoteRequest;
 import com.erp.modules.ap.domain.dto.ApplyDebitNoteRequest.AllocationLineRequest;
 import com.erp.modules.ap.domain.dto.RaiseDebitNoteRequest;
@@ -23,6 +24,7 @@ import com.erp.modules.gl.service.GLConfigResolver;
 import com.erp.modules.gl.service.GLPostingService;
 import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.repository.CompanyRepository;
+import com.erp.modules.parties.domain.entity.Supplier;
 import com.erp.modules.parties.repository.SupplierRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -42,6 +44,9 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -361,6 +366,80 @@ public class ApDebitNoteServiceImpl implements ApDebitNoteService {
         ApDebitNote note = Lookups.orNotFound(notes.findByUid(uid), "ApDebitNote", uid);
         scopeGuard.assertCanActIn(RequestContext.get(), note.getCompanyId());
         return toDto(note, dnAllocations.findByDebitNoteId(note.getId()), bills);
+    }
+
+    /**
+     * The reason a purchase-return debit note is raised with:
+     * {@code "Purchase return PR-0001 [<return uid>]: <reason>"} (PurchaseReturnServiceImpl). The
+     * number is lifted out for the reference block and the internal uid is dropped from the print.
+     */
+    private static final Pattern RETURN_REASON =
+            Pattern.compile("^Purchase return (\\S+) \\[[0-9A-Z]{26}\\]");
+    private static final Pattern BRACKETED_UID = Pattern.compile(" \\[[0-9A-Z]{26}\\]");
+
+    @Override
+    @Transactional(readOnly = true)
+    public ApDebitNotePrintDto printByUid(String uid) {
+        ApDebitNote note = Lookups.orNotFound(notes.findByUid(uid), "ApDebitNote", uid);
+        Long companyId = note.getCompanyId();
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+
+        // Company-scoped reads keyed on the LOADED note, never a caller-supplied id.
+        Supplier supplier = suppliers.findByCompanyIdAndIdIn(companyId, List.of(note.getSupplierId()))
+                .stream().findFirst().orElse(null);
+        SupplierBill raisedAgainst = note.getSupplierBillId() == null ? null
+                : bills.findByCompanyIdAndId(companyId, note.getSupplierBillId()).orElse(null);
+        List<String> appliedTo = dnAllocations.findByDebitNoteId(note.getId()).stream()
+                .map(a -> bills.findByCompanyIdAndId(companyId, a.getSupplierBillId())
+                        .map(SupplierBill::getBillNumber).orElse(null))
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        String reason = note.getReason();
+        String returnNumber = null;
+        if (reason != null) {
+            Matcher m = RETURN_REASON.matcher(reason);
+            if (m.find()) {
+                returnNumber = m.group(1);
+            }
+            reason = BRACKETED_UID.matcher(reason).replaceAll("");
+        }
+
+        List<String> address = new ArrayList<>();
+        if (supplier != null) {
+            addIfPresent(address, supplier.getPhysicalAddress());
+            String districtRegion = String.join(", ",
+                    java.util.stream.Stream.of(supplier.getDistrict(), supplier.getRegion())
+                            .filter(v -> v != null && !v.isBlank()).map(String::trim).toList());
+            addIfPresent(address, districtRegion);
+            addIfPresent(address, supplier.getCountry());
+        }
+
+        return new ApDebitNotePrintDto(
+                companyId, note.getUid(), note.getDebitNoteNumber(), note.getNoteDate(),
+                note.getStatus() == null ? null : note.getStatus().name(),
+                note.getCurrency() == null ? null : note.getCurrency().value(),
+                supplier == null ? null : supplier.getDisplayName(),
+                supplier == null ? null : blankToNull(supplier.getTin()),
+                supplier == null ? null : blankToNull(supplier.getVrn()),
+                List.copyOf(address),
+                reason,
+                raisedAgainst == null ? null : raisedAgainst.getBillNumber(),
+                raisedAgainst == null ? null : blankToNull(raisedAgainst.getSupplierInvoiceNo()),
+                appliedTo, returnNumber,
+                note.getNetAmount(), note.getVatAmount(), note.getAmount(),
+                note.getUnappliedAmount());
+    }
+
+    private static void addIfPresent(List<String> out, String value) {
+        if (value != null && !value.isBlank()) {
+            out.add(value.trim());
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     @Override

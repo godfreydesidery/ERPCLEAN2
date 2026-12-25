@@ -312,6 +312,18 @@ export interface ApDebitNoteDto {
   currency: string;
   reason: string;
   glEntryUid: string | null;
+  /** Wire: number — coerce with +v. Absent on older servers. */
+  unappliedAmount?: number | string;
+  status?: ApDebitNoteStatus;
+}
+
+export type ApDebitNoteStatus = 'UNAPPLIED' | 'PARTIAL' | 'APPLIED';
+
+/** One slice of an apply request: how much of the debit note reduces one open bill. */
+export interface ApplyDebitNoteLine {
+  supplierBillUid: string;
+  /** Send as string. */
+  allocatedAmount: string;
 }
 
 export interface RaiseDebitNoteRequest {
@@ -398,4 +410,6 @@ export interface ApReconciliationDto {
   currency: string;
   /** Foreign amounts EXCLUDED from the base comparison (per currency). */
   unconverted?: ApUnconvertedAmountDto[];
+  /** The date both sides were read at (yyyy-MM-dd); absent on older servers. */
+  asAt?: string | null;
 }

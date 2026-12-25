@@ -1,0 +1,11 @@
+.bc-grid {
+  th[scope='row'] { min-width: 10rem; }
+  .bc-total { border-left: 2px solid var(--erp-border); }
+  .bc-neg { color: var(--erp-danger-fg, var(--erp-danger)); }
+}
+
+.bc-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: 1rem;
+}

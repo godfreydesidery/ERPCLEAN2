@@ -1,0 +1,165 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-hourglass-split me-2" aria-hidden="true"></i>Backorders</h1>
+      <p class="subtitle">
+        Confirmed sales orders with goods still to deliver, next to the stock the branch holds now.
+      </p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view sales orders.
+    </div>
+  } @else {
+    <div class="erp-card mb-3">
+      <div class="erp-card__head"><h2>Filters</h2></div>
+      <div class="erp-card__body">
+        <div class="row g-3 align-items-end">
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="bo-branch">
+              Branch <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="bo-branch" name="bo-branch" [(ngModel)]="branchUid"
+                            [options]="branchOptions()" placeholder="All branches" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="bo-customer">
+              Customer <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="bo-customer" name="bo-customer" [(ngModel)]="customerUid"
+                            [search]="pickers.searchCustomers"
+                            placeholder="All customers" />
+          </div>
+          <div class="col-auto">
+            <button type="button" class="btn btn-primary" (click)="run()"
+                    [disabled]="state() === 'loading'">
+              <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run report
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Finding backorders…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ loadError() }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>{{ loadError() }}
+        </div>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty"><i class="bi bi-hourglass-split" aria-hidden="true"></i>Click Run report.</div>
+        }
+        @if (report(); as r) {
+          @if (canExport()) {
+            <div class="erp-page-head mb-3">
+              <div class="erp-page-head__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Export Excel
+                </button>
+              </div>
+            </div>
+          }
+          <p class="text-muted small mb-3">
+            @if (r.branchName) { Branch: {{ r.branchName }} } @else { All branches }
+            @if (r.customerName) { · Customer: {{ r.customerName }} }
+            · Outstanding = ordered − delivered; on hand = stock at the order's branch now, before
+            other orders' reservations; quantities in each product's base unit
+            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+          </p>
+          @if (r.rows.length > 0) {
+            <p class="small mb-2" aria-live="polite">
+              <span class="badge text-bg-success">{{ shippableCount() }}</span>
+              line(s) could ship in full from stock now.
+            </p>
+          }
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">Sales-order lines still to deliver</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Order</th>
+                  <th scope="col">Order date</th>
+                  <th scope="col">Wanted by</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col">Branch</th>
+                  <th scope="col">Product</th>
+                  <th scope="col" class="num">Ordered</th>
+                  <th scope="col" class="num">Delivered</th>
+                  <th scope="col" class="num">Outstanding</th>
+                  <th scope="col" class="num">On hand</th>
+                  <th scope="col" class="num">Age (days)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (r.rows.length === 0) {
+                  <tr>
+                    <td colspan="11" class="text-center text-muted py-4">
+                      Nothing is waiting to be delivered.
+                    </td>
+                  </tr>
+                }
+                @for (row of r.rows; track $index) {
+                  <tr>
+                    <td class="mono">
+                      <a [routerLink]="['/admin/sales-orders/uid', row.orderUid]">{{ row.orderNumber }}</a>
+                    </td>
+                    <td class="small">{{ row.orderDate ?? '—' }}</td>
+                    <td class="small">{{ row.requestedDate ?? '—' }}</td>
+                    <td>{{ row.customerName }}</td>
+                    <td class="small">{{ row.branchName }}</td>
+                    <td>
+                      <span class="mono">{{ row.productCode }}</span> {{ row.productName }}
+                      @if (row.unitLabel) { <span class="small text-muted">({{ row.unitLabel }})</span> }
+                    </td>
+                    <td class="num mono">{{ fmtQty(row.orderedQty) }}</td>
+                    <td class="num mono">{{ fmtQty(row.deliveredQty) }}</td>
+                    <td class="num mono fw-semibold">{{ fmtQty(row.outstandingQty) }}</td>
+                    <td class="num mono">
+                      @if (row.onHandQty === null) {
+                        <span class="small text-muted">Drop-ship</span>
+                      } @else {
+                        {{ fmtQty(row.onHandQty) }}
+                        @if (canShip(row)) {
+                          <span class="badge text-bg-success ms-1">Can ship</span>
+                        } @else {
+                          <span class="badge text-bg-warning ms-1">Short</span>
+                        }
+                      }
+                    </td>
+                    <td class="num mono">{{ row.ageDays }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr class="fw-semibold">
+                  <td colspan="11" class="text-end">
+                    {{ r.orders }} order(s), {{ r.rows.length }} line(s)
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        }
+      }
+    }
+  }
+</section>

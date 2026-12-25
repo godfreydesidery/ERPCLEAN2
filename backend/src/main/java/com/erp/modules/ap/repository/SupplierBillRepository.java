@@ -187,4 +187,17 @@ public interface SupplierBillRepository extends JpaRepository<SupplierBill, Long
     java.util.List<SupplierBill> findOpenForeignForRevaluation(
             @Param("companyId") Long companyId,
             @Param("baseCurrency") CurrencyCode baseCurrency);
+
+    /**
+     * G-52: the supplier opening balances in base currency — every bill that came in as an opening
+     * balance, at its gross value (what the AP control should hold at go-live, as a credit).
+     */
+    @org.springframework.data.jpa.repository.Query("""
+            SELECT COALESCE(SUM(COALESCE(b.baseGrossAmount, b.grossAmount)), 0)
+            FROM SupplierBill b
+            WHERE b.companyId = :companyId
+              AND b.source = com.erp.modules.ap.domain.enums.SupplierBillSource.OPENING_BALANCE
+            """)
+    java.math.BigDecimal sumOpeningBalanceBase(
+            @org.springframework.data.repository.query.Param("companyId") Long companyId);
 }

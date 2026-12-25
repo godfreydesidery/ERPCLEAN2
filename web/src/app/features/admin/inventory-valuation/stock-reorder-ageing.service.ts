@@ -49,6 +49,9 @@ export class StockReorderAgeingService {
     let p = new HttpParams();
     if (f.branchUid) p = p.set('branchUid', f.branchUid);
     if (f.supplierUid) p = p.set('supplierUid', f.supplierUid);
+    if (f.velocityDays != null) p = p.set('velocityDays', String(f.velocityDays));
+    if (f.leadTimeDays != null) p = p.set('leadTimeDays', String(f.leadTimeDays));
+    if (f.bufferDays != null) p = p.set('bufferDays', String(f.bufferDays));
     return p;
   }
 

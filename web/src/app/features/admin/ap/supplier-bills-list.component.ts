@@ -8,6 +8,8 @@ import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
+import { blobErrorMessage } from '../../../core/api/blob-error';
+import { DocumentsService } from '../documents/documents.service';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
@@ -64,6 +66,7 @@ export class SupplierBillsListComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly supplierService = inject(SupplierService);
   private readonly alerts = inject(AlertService);
+  private readonly documentsService = inject(DocumentsService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ────────────────────────────────────────────────────────
@@ -109,6 +112,16 @@ export class SupplierBillsListComponent {
   readonly canMatch = computed(() => this.session.hasPermission('AP.BILL.MATCH'));
   readonly canPay = computed(() => this.session.hasPermission('AP.PAYMENT.RUN'));
   readonly canDebitNote = computed(() => this.session.hasPermission('AP.DEBITNOTE'));
+
+  // ── P-22: print the debit note just raised ─────────────────────────────────
+  /** The debit note raised from this screen in this visit, offered for printing. */
+  readonly lastDebitNote = signal<{ uid: string; number: string } | null>(null);
+  /** The server renders DEBIT_NOTE only for callers holding AP.VIEW as well as DOCUMENT.RENDER. */
+  readonly canPrintDebitNote = computed(
+    () => this.session.hasPermission('DOCUMENT.RENDER') && this.session.hasPermission('AP.VIEW'),
+  );
+  readonly printingDebitNote = signal(false);
+  readonly debitNotePrintError = signal<string | null>(null);
 
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
@@ -316,11 +329,38 @@ export class SupplierBillsListComponent {
         this.raisingDebitNote.set(false);
         this.closeDebitNote();
         this.alerts.success('Debit note raised', note.debitNoteNumber);
+        this.lastDebitNote.set({ uid: note.uid, number: note.debitNoteNumber });
+        this.debitNotePrintError.set(null);
         this.load(this.currentPage());
       },
       error: (err) => {
         this.debitNoteError.set(this.messageFrom(err, 'Could not raise debit note.'));
         this.raisingDebitNote.set(false);
+      },
+    });
+  }
+
+  /** Download the debit note just raised as a PDF (documents pipeline, DEBIT_NOTE). */
+  printDebitNote(): void {
+    const dn = this.lastDebitNote();
+    if (!dn || this.printingDebitNote()) return;
+    this.printingDebitNote.set(true);
+    this.debitNotePrintError.set(null);
+    this.documentsService.renderBlob('DEBIT_NOTE', dn.uid).subscribe({
+      next: (blob) => {
+        this.printingDebitNote.set(false);
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = url;
+        anchor.download = `debit-note-${dn.number}.pdf`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => {
+        this.printingDebitNote.set(false);
+        void blobErrorMessage(err, 'Could not generate the debit note PDF.').then((m) =>
+          this.debitNotePrintError.set(m),
+        );
       },
     });
   }

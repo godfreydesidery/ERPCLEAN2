@@ -210,6 +210,51 @@ export interface PeriodBranchSupplierFilter {
   supplierUid: string | null;
 }
 
+// ── Goods Received Not Invoiced (GRNI, B-15) ─────────────────────────────────
+
+/** A receipt line not (fully) billed. Values are null when the caller may not see stock values. */
+export interface GrniRowDto {
+  grnNumber: string | null;
+  grnUid: string;
+  receivedDate: string | null;
+  supplierCode: string | null;
+  supplierName: string | null;
+  branchName: string | null;
+  productCode: string | null;
+  productName: string | null;
+  unitName: string | null;
+  receivedQty: number;
+  returnedQty: number;
+  billedQty: number;
+  unbilledQty: number;
+  unitCost: Amount;
+  unbilledValue: Amount;
+  currency: string;
+  ageDays: number;
+}
+
+export interface GrniReportDto {
+  company: ReportCompanyHeaderDto;
+  fromDate: string | null;
+  toDate: string | null;
+  branchName: string | null;
+  supplierName: string | null;
+  currency: string;
+  valuesShown: boolean;
+  rows: GrniRowDto[];
+  receipts: number;
+  unbilledValue: Amount;
+  otherCurrencyRows: number;
+  generatedAt: string;
+}
+
+export interface GrniFilter {
+  fromDate: string | null;
+  toDate: string | null;
+  branchUid: string | null;
+  supplierUid: string | null;
+}
+
 // ── Display helpers (shared by the four screens) ─────────────────────────────
 
 /** Money at 2 dp; null/undefined renders as an em dash, never as 0.00. */

@@ -138,7 +138,28 @@ public class FixedAssetServiceImpl implements FixedAssetService {
                 .orElseThrow(() -> new NotFoundException(
                         "The specified bill line was not found on this supplier bill."));
 
+        if (line.grLineUid() != null) {
+            // A goods-receipt line is already in stock/GRNI — it cannot also be capitalised.
+            throw new IllegalArgumentException(
+                    "This bill line is for received goods and cannot be registered as a fixed asset. "
+                            + "Use a service or expense line instead.");
+        }
+
         BigDecimal acquisitionCost = line.lineNetAmount(); // net, VAT excluded (BR-FA-07)
+
+        // Double-capitalisation guard. source_bill_uid carries no line reference, so the guard is
+        // on the bill: what was already capitalised from it plus this cost may not exceed the net
+        // of its non-goods lines. (A per-line guard needs a column - see the handoff DDL.)
+        BigDecimal capitalisable = bill.lines().stream()
+                .filter(l -> l.grLineUid() == null && l.lineNetAmount() != null)
+                .map(SupplierBillLineDto::lineNetAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal already = assets.sumAcquisitionCostByBill(req.companyId(), bill.uid());
+        if (already.add(acquisitionCost).compareTo(capitalisable) > 0) {
+            throw new IllegalArgumentException(
+                    "This supplier bill has already been registered as fixed assets, "
+                            + "so it cannot be registered again.");
+        }
         BigDecimal salvage = req.salvageValue() != null ? req.salvageValue() : BigDecimal.ZERO;
 
         String assetNumber = numberGenerator.nextAssetNumber(req.companyId());
@@ -156,7 +177,7 @@ public class FixedAssetServiceImpl implements FixedAssetService {
         asset = assets.save(asset);
 
         // Place in service immediately (same TX)
-        asset = placeInServiceInternal(asset, req.acquisitionDate());
+        asset = placeInServiceInternal(asset, req.acquisitionDate(), true, line.glAccountId());
 
         audit.record(AuditEvent.of(AuditActions.FA_ASSET_IN_SERVICE, "fixed_assets",
                         asset.getId(), asset.getUid())
@@ -219,7 +240,10 @@ public class FixedAssetServiceImpl implements FixedAssetService {
             throw new IllegalArgumentException("Asset must be DRAFT to place in service.");
         }
 
-        asset = placeInServiceInternal(asset, req.postingDate());
+        // A bill-sourced draft capitalises against the bill line's expense account; the line's own
+        // GL override is not retained on the asset, so it falls back to PURCHASES (the default).
+        asset = placeInServiceInternal(asset, req.postingDate(),
+                asset.getSourceBillUid() != null, null);
 
         audit.record(AuditEvent.of(AuditActions.FA_ASSET_IN_SERVICE, "fixed_assets",
                         asset.getId(), asset.getUid())
@@ -258,7 +282,8 @@ public class FixedAssetServiceImpl implements FixedAssetService {
 
     // -------------------------------------------------------------------------
 
-    private FixedAsset placeInServiceInternal(FixedAsset asset, java.time.LocalDate postingDate) {
+    private FixedAsset placeInServiceInternal(FixedAsset asset, java.time.LocalDate postingDate,
+                                              boolean fromBill, Long billLineGlAccountId) {
         AssetCategory category = requireCategory(asset.getCompanyId(), asset.getCategoryId());
 
         // Determine currency — use "TZS" as default (company base currency; a proper currency
@@ -270,7 +295,7 @@ public class FixedAssetServiceImpl implements FixedAssetService {
 
         // Post the capitalisation journal (D-6a, D-7)
         JournalEntryDto journal = glPoster.postCapitalisation(
-                asset, category, postingDate, currency, actorId());
+                asset, category, postingDate, currency, actorId(), fromBill, billLineGlAccountId);
 
         asset.setStatus(FixedAssetStatus.IN_SERVICE);
         asset.setCapitalisedGlEntryUid(journal.uid());
@@ -337,5 +362,67 @@ public class FixedAssetServiceImpl implements FixedAssetService {
                 a.getSerialNumber(), a.getModel(), a.getManufacturer(), a.getBarcode(),
                 a.getParentAssetId(), a.getWarrantyExpiry(), a.getInsuredValue(), a.getInsurancePolicyNo(),
                 a.getCapitalisedGlEntryUid(), a.getDisposedAt());
+    }
+
+    @Override
+    public FixedAssetDto takeOn(com.erp.modules.fixedassets.domain.dto.TakeOnAssetRequest req) {
+        scopeGuard.assertCanActIn(RequestContext.get(), req.companyId());
+        requireCategory(req.companyId(), req.categoryId());
+        requireBranchInCompany(req.companyId(), req.branchId());
+
+        BigDecimal cost = req.cost();
+        BigDecimal accum = req.accumulatedDepreciation() != null ? req.accumulatedDepreciation() : BigDecimal.ZERO;
+        BigDecimal salvage = req.salvageValue() != null ? req.salvageValue() : BigDecimal.ZERO;
+        if (cost == null || cost.signum() <= 0) {
+            throw new IllegalArgumentException("The cost must be more than zero.");
+        }
+        if (accum.signum() < 0 || salvage.signum() < 0) {
+            throw new IllegalArgumentException("Accumulated depreciation and salvage value cannot be negative.");
+        }
+        if (salvage.compareTo(cost) >= 0) {
+            throw new IllegalArgumentException("The salvage value must be less than the cost.");
+        }
+        BigDecimal depreciable = cost.subtract(salvage);
+        if (accum.compareTo(depreciable) > 0) {
+            throw new IllegalArgumentException("Accumulated depreciation is more than cost less salvage value.");
+        }
+        boolean fullyDepreciated = accum.compareTo(depreciable) == 0;
+        if (req.remainingLifePeriods() < 0 || (req.remainingLifePeriods() == 0 && !fullyDepreciated)) {
+            throw new IllegalArgumentException("Enter the months of life remaining (0 only when the asset "
+                    + "is fully depreciated).");
+        }
+        if (req.depreciationMethod() == DepreciationMethod.REDUCING_BALANCE
+                && (req.reducingRate() == null || req.reducingRate().signum() <= 0)) {
+            throw new IllegalArgumentException("Reducing balance needs a positive rate.");
+        }
+        if (req.acquisitionDate() == null || req.depreciationStartDate() == null
+                || req.depreciationStartDate().isBefore(req.acquisitionDate())) {
+            throw new IllegalArgumentException("The acquisition date must be on or before the go-live date.");
+        }
+
+        String assetNumber = numberGenerator.nextAssetNumber(req.companyId());
+        // life_periods > 0 (DB CHECK): a fully depreciated asset keeps one nominal period and gets
+        // no schedule, so it is never charged again.
+        int life = Math.max(1, req.remainingLifePeriods());
+        FixedAsset asset = new FixedAsset(
+                req.companyId(), req.branchId(), assetNumber, req.categoryId(),
+                req.name(), cost, salvage, req.depreciationMethod(), life, req.reducingRate(),
+                req.acquisitionDate(), req.depreciationStartDate(), actorId());
+        asset.setLocation(req.location());
+        asset.setAssetTag(req.assetTag());
+        asset.setAccumulatedDepreciation(accum);
+        asset.setStatus(FixedAssetStatus.IN_SERVICE);
+        asset = assets.save(asset);
+        if (!fullyDepreciated) {
+            scheduleService.generateTakeOn(asset, accum, actorId());
+        }
+
+        audit.record(AuditEvent.of(AuditActions.FA_TAKE_ON, "fixed_assets", asset.getId(), asset.getUid())
+                .detail(Map.of("assetNumber", asset.getAssetNumber(),
+                        "cost", cost.toPlainString(),
+                        "accumulatedDepreciation", accum.toPlainString(),
+                        "remainingLifePeriods", String.valueOf(req.remainingLifePeriods()),
+                        "gl", "none — cost and accumulated depreciation come from the opening trial balance")));
+        return toDto(asset);
     }
 }

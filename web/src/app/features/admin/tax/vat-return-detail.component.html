@@ -261,6 +261,13 @@
                   </td>
                 </tr>
               }
+              @if (nonZero(priorOutput())) {
+                <tr>
+                  <td>Earlier-month documents (listed below)</td>
+                  <td class="num"></td>
+                  <td class="num">{{ fmtMoney(priorOutput()) }}</td>
+                </tr>
+              }
             </tbody>
             <tfoot class="erp-tfoot fw-semibold">
               <tr>
@@ -305,6 +312,12 @@
                 <td class="w-50">Total Input VAT</td>
                 <td class="num">({{ fmtMoney(vatReturn()!.inputVat) }})</td>
               </tr>
+              @if (nonZero(priorInput())) {
+                <tr>
+                  <td class="text-muted small ps-3">of which earlier-month documents (listed below)</td>
+                  <td class="num text-muted small">({{ fmtMoney(priorInput()) }})</td>
+                </tr>
+              }
               <tr>
                 <td>Adjustments Total</td>
                 <td class="num">{{ fmtMoney(vatReturn()!.adjustmentsTotal) }}</td>
@@ -329,6 +342,189 @@
       </div>
     </div>
 
+    <!-- G-20: documents dated in an already-filed month, carried here at their original dates -->
+    @if (priorPeriod(); as pp) {
+      <div class="erp-card mb-4">
+        <div class="erp-card__head">
+          <h2>Earlier-month documents</h2>
+        </div>
+        <div class="erp-card__body">
+          @if (!pp.carried) {
+            <p class="text-muted small mb-0">
+              This return was filed before earlier-month documents were carried automatically,
+              so it carries none.
+            </p>
+          } @else if (pp.lines.length === 0) {
+            <p class="text-muted small mb-0">
+              No documents dated in an already-filed month are carried on this return.
+            </p>
+          } @else {
+            <p class="text-muted small mb-0">
+              These documents are dated in a month whose return was already filed when they were
+              entered. They are included in this return's output and input VAT, at their original
+              dates. Each one is carried once only.
+            </p>
+          }
+        </div>
+        @if (pp.lines.length > 0) {
+          <div class="erp-table-wrap">
+            <table class="erp-table" aria-label="Earlier-month documents on this return">
+              <caption class="visually-hidden">
+                Documents from already-filed months carried on this return, with their original dates
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Original date</th>
+                  <th scope="col">Side</th>
+                  <th scope="col">Document</th>
+                  <th scope="col">Party</th>
+                  <th scope="col">Month filed on</th>
+                  <th scope="col">Entered</th>
+                  <th scope="col" class="num">VAT</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (l of pp.lines; track $index) {
+                  <tr>
+                    <td>{{ l.originalDate }}</td>
+                    <td>{{ l.side === 'OUTPUT' ? 'Output' : 'Input' }}</td>
+                    <td>
+                      {{ docTypeLabel(l.documentType) }} {{ l.documentNumber ?? '' }}
+                      @if (l.ourReference) { <span class="text-muted small">({{ l.ourReference }})</span> }
+                    </td>
+                    <td>{{ l.partyName ?? '—' }}</td>
+                    <td>{{ l.originalReturn ?? '—' }}</td>
+                    <td>{{ l.enteredOn ?? '—' }}</td>
+                    <td class="num">{{ fmtMoney(l.vat) }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot class="erp-tfoot fw-semibold">
+                <tr>
+                  <td colspan="6">Output VAT {{ fmtMoney(pp.outputVat) }} · Input VAT {{ fmtMoney(pp.inputVat) }}</td>
+                  <td class="num"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        }
+        @if (pp.notCarried.length > 0) {
+          <div class="erp-card__body border-top">
+            <div class="alert alert-warning py-2 mb-2" role="status">
+              <strong>For review — not on any return.</strong>
+              These documents are dated in already-filed months and were entered before the previous
+              return was filed, when earlier-month documents were not yet carried automatically.
+              They are not in this return's totals. If one was not already corrected with a manual
+              adjustment, add a Prior Period Correction for it.
+            </div>
+            <div class="erp-table-wrap">
+              <table class="erp-table" aria-label="Earlier-month documents for review">
+                <caption class="visually-hidden">Earlier-month documents that no return carried</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Original date</th>
+                    <th scope="col">Side</th>
+                    <th scope="col">Document</th>
+                    <th scope="col">Party</th>
+                    <th scope="col" class="num">VAT</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of pp.notCarried; track $index) {
+                    <tr>
+                      <td>{{ l.originalDate }}</td>
+                      <td>{{ l.side === 'OUTPUT' ? 'Output' : 'Input' }}</td>
+                      <td>{{ docTypeLabel(l.documentType) }} {{ l.documentNumber ?? '' }}</td>
+                      <td>{{ l.partyName ?? '—' }}</td>
+                      <td class="num">{{ fmtMoney(l.vat) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- G-20 / INT-G18: the return against the VAT control accounts (read-only) -->
+    @if (tieOut(); as t) {
+      <div class="erp-card mb-4">
+        <div class="erp-card__head">
+          <h2>Ledger tie-out</h2>
+        </div>
+        <div class="erp-card__body">
+          <p class="text-muted small mb-0">
+            The return's VAT against the movement on the VAT accounts for postings dated in
+            {{ t.periodStart }} – {{ t.periodEnd }} (VAT filing entries left out).
+            @if (isDraft()) {
+              Figures are as at the last recompute — recompute first for an up-to-date comparison.
+            }
+          </p>
+        </div>
+        <div class="erp-table-wrap">
+          <table class="erp-table" aria-label="VAT return against the ledger">
+            <caption class="visually-hidden">Output and input VAT against the VAT control accounts</caption>
+            <thead>
+              <tr>
+                <th scope="col">Side</th>
+                <th scope="col">Account</th>
+                <th scope="col" class="num">Return</th>
+                <th scope="col" class="num">Ledger</th>
+                <th scope="col" class="num">Difference</th>
+                <th scope="col" class="num">Unexplained</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of [{ label: 'Output VAT', side: t.output }, { label: 'Input VAT', side: t.input }]; track row.label) {
+                <tr>
+                  <td>{{ row.label }}</td>
+                  <td>{{ row.side.accountCode ?? '—' }} {{ row.side.accountName ?? '' }}</td>
+                  <td class="num">{{ fmtMoney(row.side.returnVat) }}</td>
+                  <td class="num">{{ fmtMoney(row.side.glMovement) }}</td>
+                  <td class="num">{{ fmtMoney(row.side.difference) }}</td>
+                  <td class="num" [class.text-danger]="nonZero(row.side.unexplained)"
+                      [class.fw-bold]="nonZero(row.side.unexplained)">
+                    {{ nonZero(row.side.unexplained) ? fmtMoney(row.side.unexplained) : 'Ties out' }}
+                  </td>
+                </tr>
+                @for (item of row.side.items; track $index) {
+                  <tr>
+                    <td></td>
+                    <td class="small text-muted" colspan="3">
+                      {{ tieOutKindLabel(item.kind) }} — {{ item.date ?? '' }}
+                      {{ item.reference ?? '' }}
+                      @if (item.description) { · {{ item.description }} }
+                      @if (item.journalUid) {
+                        <a [routerLink]="['/admin/gl/journals/uid', item.journalUid]"
+                           class="ms-1 text-decoration-none">View journal</a>
+                      }
+                    </td>
+                    <td class="num small text-muted">{{ fmtMoney(item.amount) }}</td>
+                    <td></td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (nonZero(t.output.unexplained) || nonZero(t.input.unexplained)) {
+          <div class="erp-card__body border-top">
+            <p class="small text-danger mb-0" role="status">
+              Part of the difference has no matching document. A common cause is a sale or bill whose
+              ledger posting failed — check the GL posting exceptions.
+            </p>
+          </div>
+        }
+      </div>
+    }
+    @if (insightsError()) {
+      <div class="alert alert-warning py-2 mb-4" role="status">
+        Could not load the earlier-month documents or the ledger tie-out.
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="loadInsights()">Retry</button>
+      </div>
+    }
+
     <!-- Adjustments section -->
     <div class="erp-card mb-4">
       <div class="erp-card__head">
@@ -348,6 +544,10 @@
             @if (adjError()) {
               <div class="alert alert-danger py-2" role="alert">{{ adjError() }}</div>
             }
+            <p class="text-muted small mb-3">
+              Credit notes, debit notes, bills and invoices dated in an already-filed month are carried
+              automatically (see Earlier-month documents) — do not add an adjustment for them as well.
+            </p>
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label class="form-label" for="adjReason">Reason <span aria-hidden="true">*</span></label>

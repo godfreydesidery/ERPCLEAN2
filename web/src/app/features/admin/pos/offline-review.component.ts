@@ -5,6 +5,7 @@ import { RouterLink } from '@angular/router';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { SessionStore } from '../../../core/auth/session.store';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import {
@@ -40,6 +41,7 @@ type LoadState = 'loading' | 'idle' | 'error';
 export class OfflineReviewComponent {
   private readonly pos = inject(PosService);
   private readonly alerts = inject(AlertService);
+  private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
 
   readonly canReview = computed(() => this.session.hasPermission('POS.OFFLINE.REVIEW'));
@@ -56,6 +58,9 @@ export class OfflineReviewComponent {
   readonly ackNote = signal('');
   readonly ackBusy = signal(false);
   readonly ackError = signal<string | null>(null);
+
+  /** ADR-0076: the held row being posted right now (one at a time). */
+  readonly postBusyUid = signal<string | null>(null);
 
   // ── Periods ────────────────────────────────────────────────────────────────
   readonly periods = signal<OfflinePeriodDto[]>([]);
@@ -162,6 +167,50 @@ export class OfflineReviewComponent {
         this.ackError.set(this.messageFrom(err, 'Could not acknowledge this item.'));
       },
     });
+  }
+
+  /**
+   * ADR-0076: books a held sale whose shift was already closed into that shift. Same permission as
+   * the list (POS.OFFLINE.REVIEW, also the endpoint's gate); the server re-checks every offline rule.
+   */
+  async postSale(item: OfflineReviewDto): Promise<void> {
+    if (!item.postable || this.postBusyUid()) return;
+    const cash = this.money(item.heldCashAmount);
+    const shift = item.sessionNumber ? `shift ${item.sessionNumber}` : 'its own shift';
+    const ok = await this.confirmDialog.confirm({
+      title: item.offlineNumber ? `Post offline sale ${item.offlineNumber}?` : 'Post this offline sale?',
+      message:
+        `This books the sale into ${shift}, which was already closed, and moves TZS ${cash} of cash ` +
+        'out of cash over/short. Revenue, VAT and stock are booked as the sale was rung.',
+      confirmLabel: 'Post sale',
+      tone: 'primary',
+    });
+    if (!ok) return;
+    this.postBusyUid.set(item.uid);
+    this.pos.postHeldSale(item.uid).subscribe({
+      next: (res) => {
+        this.postBusyUid.set(null);
+        const moved = this.money(res.cashReclassAmount);
+        const detail = res.glPending
+          ? 'Its cash journal waits in the GL posting exceptions (closed period).'
+          : `TZS ${moved} of cash moved out of over/short.`;
+        this.alerts.success(`Posted as ${res.invoiceNumber}`, detail);
+        if (this.expandedUid() === item.uid) this.expandedUid.set(null);
+        this.loadItems(this.itemsMeta().page);
+      },
+      error: (err: unknown) => {
+        this.postBusyUid.set(null);
+        this.alerts.error(this.messageFrom(err, 'Could not post this sale. Please try again.'));
+        this.loadItems(this.itemsMeta().page);
+      },
+    });
+  }
+
+  /** Amount for a sentence: thousands separated, no decimals for whole shillings. */
+  money(value: number | string | null | undefined): string {
+    const n = Number(value ?? 0);
+    if (!Number.isFinite(n)) return '0';
+    return n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
   }
 
   private messageFrom(err: unknown, fallback: string): string {

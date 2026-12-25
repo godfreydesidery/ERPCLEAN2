@@ -33,6 +33,37 @@ export interface PosTillDto {
   mobileUserId?: string | null;
 }
 
+// ── PosTillHealthDto (G-54, POS-G32) ──────────────────────────────────────────
+
+/**
+ * One till's sync health, as far as the server can tell (GET /pos/till-health). Tills send no
+ * heartbeat, app version or unsent count yet, so "last contact" is the newest thing the till is
+ * known to have done: opened/closed a shift, rung a sale in its open shift, uploaded offline work.
+ * Every time is an ISO-8601 instant, null when it never happened.
+ */
+export interface PosTillHealthDto {
+  tillUid: string;
+  code: string | null;
+  name: string;
+  status: MasterStatus;
+  mobile: boolean;
+  offlineAllowed: boolean;
+  shiftOpen: boolean;
+  openSessionUid: string | null;
+  openCashierName: string | null;
+  openSince: string | null;
+  lastSaleAt: string | null;
+  lastShiftOpenedAt: string | null;
+  lastShiftClosedAt: string | null;
+  lastSyncAt: string | null;
+  lastOfflineAt: string | null;
+  /** Offline sales still waiting on a manager (all kinds). */
+  openReviewCount: number;
+  /** Of those, sales held and not posted. */
+  heldCount: number;
+  lastContactAt: string | null;
+}
+
 // ── Offline POS (ADR-0068) ────────────────────────────────────────────────────
 
 export type OfflineReviewKind = 'PRICE_DIFFERENCE' | 'NEGATIVE_STOCK' | 'CLOSED_PERIOD' | 'BELOW_COST' | 'HELD';
@@ -53,6 +84,37 @@ export interface OfflineReviewDto {
   acknowledgedByName: string | null;
   acknowledgedAt: string | null;
   acknowledgeNote: string | null;
+  /**
+   * ADR-0076: an OPEN held sale whose shift is already closed, so a manager may book it into that
+   * shift ("Post sale"). The other offline rules are re-checked on posting.
+   */
+  postable?: boolean;
+  /** The held sale's cash (net of change) that posting moves out of cash over/short. */
+  heldCashAmount?: number | string | null;
+  /** The shift the sale was rung in. */
+  sessionNumber?: string | null;
+}
+
+/** ADR-0076: answer to "Post sale" on a held offline sale. */
+export interface PostedHeldSaleDto {
+  review: OfflineReviewDto;
+  invoiceUid: string;
+  invoiceNumber: string;
+  flags: string[];
+  cashReclassAmount: number | string;
+  fromCashOverAmount: number | string;
+  toCashShortAmount: number | string;
+  /** True when the cash journal waits in the GL posting exceptions (closed period). */
+  glPending: boolean;
+}
+
+/** ADR-0076 D-6: offline sales posted into a shift after it was closed. */
+export interface LateSyncedSalesDto {
+  count: number;
+  grossTotalAmount: number | string;
+  cashAmount: number | string;
+  /** Variance minus the late sales' cash; negative = short. Null when the shift has no count. */
+  adjustedVarianceAmount: number | string | null;
 }
 
 export interface OfflinePeriodDto {
@@ -95,6 +157,8 @@ export interface PosSessionDto {
   varianceAmount: string | null;
   varianceJournalId: string | null;
   notes: string | null;
+  /** ADR-0076 D-6: late synced sales of a closed shift; absent/null when none. */
+  lateSyncedSales?: LateSyncedSalesDto | null;
 }
 
 // ── XReadDto ──────────────────────────────────────────────────────────────────

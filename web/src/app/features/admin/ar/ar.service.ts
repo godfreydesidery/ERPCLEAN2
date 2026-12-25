@@ -10,6 +10,7 @@ import {
   ArInvoiceDto,
   ArAgeingRowDto,
   ArReceiptDto,
+  ArReconciliationDto,
   ArStatementDto,
   ArWriteOffDto,
   ArCreditNoteDto,
@@ -21,6 +22,11 @@ import { ExportFormat } from '../reporting/models/reporting.model';
 
 export interface ArInvoicePage {
   rows: ArInvoiceDto[];
+  meta: PageMeta;
+}
+
+export interface ArPage<T> {
+  rows: T[];
   meta: PageMeta;
 }
 
@@ -150,6 +156,33 @@ export class ArService {
     return this.http.post<ArCreditNoteDto>(`${this.base}/credit-notes`, request);
   }
 
+  listCreditNotes(companyId: string, page = 0, size = 100): Observable<ArPage<ArCreditNoteDto>> {
+    return this.listPaged<ArCreditNoteDto>(`${this.base}/credit-notes`, companyId, page, size);
+  }
+
+  /** Apply a credit note to open invoices: POST /ar/credit-notes/uid/{uid}/apply (AR.CREDITNOTE). */
+  applyCreditNote(uid: string, allocations: AllocationLineRequest[]): Observable<ArCreditNoteDto> {
+    return this.http.post<ArCreditNoteDto>(`${this.base}/credit-notes/uid/${uid}/apply`, { allocations });
+  }
+
+  listWriteOffs(companyId: string, page = 0, size = 100): Observable<ArPage<ArWriteOffDto>> {
+    return this.listPaged<ArWriteOffDto>(`${this.base}/write-offs`, companyId, page, size);
+  }
+
+  private listPaged<T>(url: string, companyId: string, page: number, size: number): Observable<ArPage<T>> {
+    const params = new HttpParams()
+      .set('companyId', companyId)
+      .set('page', String(page))
+      .set('size', String(size));
+    const context = new HttpContext().set(SKIP_UNWRAP, true);
+    return this.http.get<ApiResponse<T[]>>(url, { params, context }).pipe(
+      map((env) => ({
+        rows: env.data ?? [],
+        meta: env.meta ?? { page, size, totalElements: env.data?.length ?? 0, totalPages: 1, hasNext: false },
+      })),
+    );
+  }
+
   // ── Opening balances ──────────────────────────────────────────────────────
 
   setOpeningBalance(request: SetOpeningBalanceRequest): Observable<ArInvoiceDto> {
@@ -169,9 +202,11 @@ export class ArService {
   /**
    * Per-customer ageing (one row per customer with open items).
    * Backed by GET /api/v1/ar/ageing/by-customer — company-wide, not per-customer-filtered.
+   * `branchUid` (S-44) narrows it to the open items raised at that branch; omitted = company-wide.
    */
-  getAgeing(companyId: string): Observable<ArAgeingRowDto[]> {
-    const params = new HttpParams().set('companyId', companyId);
+  getAgeing(companyId: string, branchUid?: string | null): Observable<ArAgeingRowDto[]> {
+    let params = new HttpParams().set('companyId', companyId);
+    if (branchUid) params = params.set('branchUid', branchUid);
     return this.http.get<ArAgeingRowDto[]>(`${this.base}/ageing/by-customer`, { params });
   }
 
@@ -198,9 +233,15 @@ export class ArService {
   }
 
   /** Per-customer ageing document (buckets per customer + totals). */
-  exportAgeing(companyId: string, format: ExportFormat, asAt?: string): Observable<Blob> {
+  exportAgeing(
+    companyId: string,
+    format: ExportFormat,
+    asAt?: string,
+    branchUid?: string | null,
+  ): Observable<Blob> {
     let params = new HttpParams().set('companyId', companyId).set('format', format);
     if (asAt) params = params.set('asAt', asAt);
+    if (branchUid) params = params.set('branchUid', branchUid);
     return this.http.get(`${this.base}/ageing/by-customer/export`, { params, responseType: 'blob' });
   }
 
@@ -210,5 +251,17 @@ export class ArService {
     return this.http.get<ArBalanceDto>(`${this.base}/balance`, {
       params: { companyId, customerUid },
     });
+  }
+
+  // ── Reconciliation ────────────────────────────────────────────────────────
+
+  /**
+   * Customer sub-ledger vs the AR control account for the whole company (AR.VIEW), as at `asAt`
+   * (yyyy-MM-dd; the server defaults to today when omitted) — G-59.
+   */
+  getReconciliation(companyId: string, asAt?: string): Observable<ArReconciliationDto> {
+    let params = new HttpParams().set('companyId', companyId);
+    if (asAt) params = params.set('asAt', asAt);
+    return this.http.get<ArReconciliationDto>(`${this.base}/reconciliation`, { params });
   }
 }

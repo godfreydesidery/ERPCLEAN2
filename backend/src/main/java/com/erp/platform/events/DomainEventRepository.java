@@ -151,4 +151,52 @@ public interface DomainEventRepository extends JpaRepository<DomainEvent, Long> 
             + "GROUP BY e.companyId")
     java.util.List<Object[]> countByStatusGroupedByCompany(
             @Param("status") DomainEventStatus status);
+
+    /**
+     * One company's events that need attention (INT-G01): parked FAILED rows and, when
+     * {@code includeRetrying}, PENDING rows that have already failed at least once. Newest first.
+     * Read-only — the outbox failed-events view never changes a row.
+     */
+    @Query(value = """
+            SELECT e FROM DomainEvent e
+            WHERE e.companyId = :companyId
+              AND (e.status = com.erp.platform.events.DomainEventStatus.FAILED
+                   OR (:includeRetrying = true
+                       AND e.status = com.erp.platform.events.DomainEventStatus.PENDING
+                       AND e.attemptCount > 0))
+            ORDER BY e.occurredAt DESC, e.id DESC
+            """,
+            countQuery = """
+            SELECT COUNT(e) FROM DomainEvent e
+            WHERE e.companyId = :companyId
+              AND (e.status = com.erp.platform.events.DomainEventStatus.FAILED
+                   OR (:includeRetrying = true
+                       AND e.status = com.erp.platform.events.DomainEventStatus.PENDING
+                       AND e.attemptCount > 0))
+            """)
+    org.springframework.data.domain.Page<DomainEvent> findNeedingAttentionByCompanyId(
+            @Param("companyId") Long companyId,
+            @Param("includeRetrying") boolean includeRetrying,
+            Pageable pageable);
+
+    /**
+     * One company's event by uid, row-locked for the replay (INT-G01): two clicks on Retry
+     * serialise, and the second sees the event already back in the queue. Company-scoped, so an
+     * event of another company is simply not found.
+     */
+    @Query(value = """
+            SELECT * FROM domain_events
+            WHERE company_id = :companyId AND uid = :uid
+            FOR UPDATE
+            """, nativeQuery = true)
+    Optional<DomainEvent> lockByCompanyIdAndUid(@Param("companyId") Long companyId,
+                                                @Param("uid") String uid);
+
+    /** One company's events in a status — the failed-events count (INT-G01). */
+    long countByCompanyIdAndStatus(Long companyId, DomainEventStatus status);
+
+    /** One company's PENDING events that have failed at least once and are still being retried. */
+    long countByCompanyIdAndStatusAndAttemptCountGreaterThan(Long companyId,
+                                                             DomainEventStatus status,
+                                                             int attempts);
 }

@@ -18,6 +18,9 @@ public interface LeaveTypeRepository extends JpaRepository<LeaveType, Long> {
 
     boolean existsByCompanyIdAndCode(Long companyId, String code);
 
+    /** G-39: the company's ANNUAL leave type, for leave encashment on final pay. */
+    Optional<LeaveType> findByCompanyIdAndCode(Long companyId, String code);
+
     /** Company-scoped id lookup — used by LeaveServiceImpl to prevent cross-tenant leave-type binding. */
     Optional<LeaveType> findByIdAndCompanyId(Long id, Long companyId);
 }

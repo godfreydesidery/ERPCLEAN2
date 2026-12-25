@@ -103,6 +103,14 @@ public class XlsxRowReader {
      * its plain digits. Everything else keeps the formatter's rendering.
      */
     String cellText(Cell cell, String header) {
+        // G-52: a date cell reads back as ISO yyyy-MM-dd, not in the workbook's display format
+        // (Excel's default "m/d/yy" is ambiguous with day-first dates).
+        if (cell.getCellType() == CellType.NUMERIC && DateUtil.isCellDateFormatted(cell)) {
+            java.time.LocalDateTime when = cell.getLocalDateTimeCellValue();
+            if (when != null) {
+                return when.toLocalDate().toString();
+            }
+        }
         if (cell.getCellType() == CellType.NUMERIC && !DateUtil.isCellDateFormatted(cell)) {
             double d = cell.getNumericCellValue();
             boolean integral = d == Math.rint(d) && !Double.isInfinite(d);

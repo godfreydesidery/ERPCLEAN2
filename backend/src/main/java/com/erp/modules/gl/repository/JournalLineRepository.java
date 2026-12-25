@@ -124,4 +124,35 @@ public interface JournalLineRepository extends JpaRepository<JournalLine, Long> 
             @Param("toDate") LocalDate toDate,
             @Param("sourceTypes") java.util.Collection<
                     com.erp.modules.gl.domain.enums.JournalSourceType> sourceTypes);
+
+    /**
+     * G-52 opening trial balance: every account's balance per branch as at {@code asOf} (posting
+     * date on or before). Rows {@code [branchId (nullable), accountId, totalDebit, totalCredit]}.
+     */
+    @Query("""
+            SELECT l.branchId, l.accountId, SUM(l.debitAmount), SUM(l.creditAmount)
+            FROM JournalLine l, com.erp.modules.gl.domain.entity.JournalEntry e
+            WHERE l.entryId = e.id
+              AND l.companyId = :companyId
+              AND e.postingDate <= :asOf
+            GROUP BY l.branchId, l.accountId
+            """)
+    List<Object[]> balancesByBranchAndAccountAsOf(@Param("companyId") Long companyId,
+                                                  @Param("asOf") java.time.LocalDate asOf);
+
+    /**
+     * G-52: debit-normal balance of one account as at {@code asOf} (posting date on or before), all
+     * branches. Null when no line exists.
+     */
+    @Query("""
+            SELECT SUM(l.debitAmount) - SUM(l.creditAmount)
+            FROM JournalLine l, com.erp.modules.gl.domain.entity.JournalEntry e
+            WHERE l.entryId = e.id
+              AND l.companyId = :companyId
+              AND l.accountId = :accountId
+              AND e.postingDate <= :asOf
+            """)
+    BigDecimal accountBalanceAsOf(@Param("companyId") Long companyId,
+                                  @Param("accountId") Long accountId,
+                                  @Param("asOf") java.time.LocalDate asOf);
 }

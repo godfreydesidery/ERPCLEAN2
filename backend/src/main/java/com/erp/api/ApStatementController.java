@@ -14,7 +14,7 @@ import com.erp.modules.ap.domain.dto.ApSupplierRefDto;
 import com.erp.modules.ap.domain.enums.ApLedgerEntryType;
 import com.erp.modules.ap.service.ApAgeingQuery;
 import com.erp.modules.ap.service.ApBalanceService;
-import com.erp.modules.ap.service.ApReconciliationQuery;
+import com.erp.modules.ap.service.ApReconciliationAsAtQuery;
 import com.erp.modules.ap.service.ApSupplierLedgerQuery;
 import com.erp.modules.ar.domain.enums.AgeingBucket;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
@@ -53,7 +53,7 @@ public class ApStatementController {
 
     private final ApBalanceService      balanceService;
     private final ApAgeingQuery         ageingQuery;
-    private final ApReconciliationQuery reconciliationQuery;
+    private final ApReconciliationAsAtQuery reconciliationQuery;
     private final ApSupplierLedgerQuery ledgerQuery;
     private final TabularExporter       exporter;
     private final ExportLetterhead      letterhead;
@@ -61,7 +61,7 @@ public class ApStatementController {
 
     public ApStatementController(ApBalanceService balanceService,
                                   ApAgeingQuery ageingQuery,
-                                  ApReconciliationQuery reconciliationQuery,
+                                  ApReconciliationAsAtQuery reconciliationQuery,
                                   ApSupplierLedgerQuery ledgerQuery,
                                   TabularExporter exporter,
                                   ExportLetterhead letterhead,
@@ -184,11 +184,18 @@ public class ApStatementController {
                 flattenStatement(sections, head, letterhead.now(companyId)), format));
     }
 
-    /** Sub-ledger vs GL 2100 reconciliation. */
+    /**
+     * Sub-ledger vs the AP control account as at {@code asAt} (G-59): the supplier sub-ledger at the
+     * end of that day against the journals posted on or before it. {@code asAt} defaults to today in
+     * the company's zone.
+     */
     @GetMapping("/reconciliation")
     @PreAuthorize("@perm.has('AP.VIEW')")
-    public ApReconciliationDto reconcile(@RequestParam Long companyId) {
-        return reconciliationQuery.reconcile(companyId);
+    public ApReconciliationDto reconcile(
+            @RequestParam Long companyId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate asAt) {
+        return reconciliationQuery.reconcile(companyId, asAt);
     }
 
     // -------------------------------------------------------------------------

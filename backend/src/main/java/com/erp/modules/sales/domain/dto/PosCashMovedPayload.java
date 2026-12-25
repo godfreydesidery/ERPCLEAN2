@@ -6,7 +6,8 @@ package com.erp.modules.sales.domain.dto;
  * event. The cash book reads the posted journal back by {@code journalEntryUid} and mirrors its
  * cash leg — the payload carries no amounts, so the cash row can never disagree with the ledger.
  *
- * @param kind            {@code PAYOUT} (cash out of the till) or {@code VARIANCE} (over/short)
+ * @param kind            {@code PAYOUT} (cash out of the till), {@code VARIANCE} (over/short) or
+ *                        {@code VARIANCE_REVERSAL}
  * @param sourceUid       the payout uid (PAYOUT) or the session uid (VARIANCE)
  * @param journalEntryUid the GL entry just posted for it
  * @param memo            human-readable line for the cash book, e.g. "Till payout POS-0003"
@@ -19,4 +20,9 @@ public record PosCashMovedPayload(
 ) {
     public static final String KIND_PAYOUT   = "PAYOUT";
     public static final String KIND_VARIANCE = "VARIANCE";
+    /**
+     * A late offline sale was voided and its cash reclass journal reversed (ADR-0076): the cash
+     * book mirrors the reversal journal's cash leg and links it to the reclass row.
+     */
+    public static final String KIND_VARIANCE_REVERSAL = "VARIANCE_REVERSAL";
 }

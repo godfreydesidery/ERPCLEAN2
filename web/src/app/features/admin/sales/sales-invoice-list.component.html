@@ -216,6 +216,13 @@
                 </select>
               </div>
 
+              <div class="erp-field">
+                <label for="newCustomerPo">Customer LPO / PO number</label>
+                <input id="newCustomerPo" name="newCustomerPo" type="text" class="form-control"
+                       maxlength="60" [ngModel]="newCustomerPo()" (ngModelChange)="newCustomerPo.set($event)"
+                       [disabled]="saving()" autocomplete="off" />
+              </div>
+
               <!-- Notes + submit -->
               <div class="erp-field">
                 <label for="newNotes">Notes</label>

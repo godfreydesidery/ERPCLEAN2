@@ -87,6 +87,39 @@ public class AccountMovementQuery {
         return toAccountMap(q.getResultList());
     }
 
+    /**
+     * Period movement by BRANCH and account inside a {@link StatementScope} — the branch P&amp;L
+     * comparison (G-60). One GROUP BY over the journal lines' own branch stamp; a line with no
+     * branch comes back with a null branch id.
+     *
+     * @return rows of {@code [branchId (Long, nullable), accountId (Long), sumDebit, sumCredit]}
+     */
+    public List<Object[]> periodMovementByBranchAndAccount(Long companyId, StatementScope scope,
+                                                           LocalDate fromDate, LocalDate toDate,
+                                                           boolean excludeClosing) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        TypedQuery<Object[]> q = em.createQuery("""
+                SELECT l.branchId, l.accountId,
+                       SUM(l.debitAmount)  AS d,
+                       SUM(l.creditAmount) AS c
+                FROM JournalLine l
+                JOIN JournalEntry e ON e.id = l.entryId
+                WHERE l.companyId = :companyId
+                  AND e.postingDate BETWEEN :fromDate AND :toDate
+                """ + scopePredicate(scope) + closingPredicate(excludeClosing)
+                + " GROUP BY l.branchId, l.accountId", Object[].class)
+                .setParameter("companyId", companyId)
+                .setParameter("fromDate", fromDate)
+                .setParameter("toDate", toDate);
+        bindScope(q, scope);
+        bindClosing(q, excludeClosing);
+        List<Object[]> out = new ArrayList<>();
+        for (Object[] r : q.getResultList()) {
+            out.add(new Object[]{r[0], r[1], toBD(r[2]), toBD(r[3])});
+        }
+        return out;
+    }
+
     // -------------------------------------------------------------------------
     // (b) Cumulative balance as-at a date by account — inception → asAtDate (D-3(b))
     // Returns Map<accountId, [sumDebit, sumCredit]>

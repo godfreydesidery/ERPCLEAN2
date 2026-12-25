@@ -2,6 +2,7 @@ package com.erp.api;
 
 import com.erp.modules.hr.domain.dto.ContractDto;
 import com.erp.modules.hr.domain.dto.CreateContractRequest;
+import com.erp.modules.hr.domain.dto.TerminateContractRequest;
 import com.erp.modules.hr.service.ContractServiceImpl;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
@@ -58,5 +59,17 @@ public class HrContractController {
     @PreAuthorize("@perm.scoped(#uid,'employmentcontract','HR.EMPLOYEE.MANAGE')")
     public void terminate(@PathVariable String uid) {
         service.terminate(uid);
+    }
+
+    /**
+     * G-39: terminate with the employee's last working day (and an optional reason). The leaver
+     * is paid, pro-rated, in that month's payroll and left out of later ones. Same gate as the
+     * DELETE form, which ends the contract today.
+     */
+    @PostMapping("/uid/{uid}/terminate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("@perm.scoped(#uid,'employmentcontract','HR.EMPLOYEE.MANAGE')")
+    public void terminateOn(@PathVariable String uid, @Valid @RequestBody TerminateContractRequest req) {
+        service.terminate(uid, req);
     }
 }

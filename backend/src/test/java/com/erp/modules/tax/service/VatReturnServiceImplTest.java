@@ -55,6 +55,7 @@ class VatReturnServiceImplTest {
     @Mock CompanyRepository companies;
     @Mock VatReturnNumberGenerator numberGen;
     @Mock VatReturnComputationReader computationReader;
+    @Mock VatPriorPeriodQuery priorPeriod;
     @Mock VatReturnFilingPoster filingPoster;
     @Mock TaxPaymentPoster paymentPoster;
     @Mock ScopeGuard scopeGuard;
@@ -72,7 +73,7 @@ class VatReturnServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new VatReturnServiceImpl(returns, bands, adjustments, companies, numberGen,
-                computationReader, filingPoster, paymentPoster, scopeGuard, audit,
+                computationReader, priorPeriod, filingPoster, paymentPoster, scopeGuard, audit,
                 com.erp.platform.common.time.CompanyCalendar.fixed(
                         com.erp.platform.common.time.BusinessZone.DEFAULT, FIXED_CLOCK));
     }
@@ -109,6 +110,7 @@ class VatReturnServiceImplTest {
                 .thenReturn(Optional.empty());
         when(computationReader.compute(COMPANY_ID, vatReturn.getPeriodStart(), vatReturn.getPeriodEnd()))
                 .thenReturn(new VatReturnComputationDto(Map.of(), BigDecimal.ZERO, BigDecimal.ZERO));
+        when(priorPeriod.carried(vatReturn)).thenReturn(VatPriorPeriodQuery.Carried.NONE);
         when(adjustments.findByVatReturnId(901L)).thenReturn(List.of());
         when(returns.save(any(VatReturn.class))).thenAnswer(inv -> inv.getArgument(0));
         when(filingPoster.post(any(VatReturn.class), any())).thenReturn(null);

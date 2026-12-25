@@ -50,13 +50,17 @@
                   {{ inv.routeCode }}{{ inv.routeName ? ' — ' + inv.routeName : '' }}
                 </dd>
               }
+              @if (inv.customerPoNumber) {
+                <dt class="col-sm-3 text-muted fw-normal">Customer LPO / PO</dt>
+                <dd class="col-sm-9 mb-0">{{ inv.customerPoNumber }}</dd>
+              }
               @if (inv.notes) {
                 <dt class="col-sm-3 text-muted fw-normal">Notes</dt>
                 <dd class="col-sm-9 mb-0">{{ inv.notes }}</dd>
               }
               @if (inv.finalisedAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Finalised</dt>
-                <dd class="col-sm-9 mb-0">{{ inv.finalisedAt | appDate:'datetime' }} by {{ inv.finalisedBy }}</dd>
+                <dd class="col-sm-9 mb-0">{{ inv.finalisedAt | appDate:'datetime' }}@if (inv.finalisedByName) { by {{ inv.finalisedByName }}}</dd>
               }
               @if (inv.postedGlEntryUid) {
                 <dt class="col-sm-3 text-muted fw-normal">GL Entry</dt>
@@ -350,7 +354,7 @@
                         </td>
                         <td class="small">
                           <span class="status-tag status-tag--neutral">{{ line.vatStatus | enumLabel }}</span>
-                          <span class="text-muted ms-1">{{ line.vatRate }}%</span>
+                          <span class="text-muted ms-1">{{ vatPercent(line.vatRate) }}%</span>
                         </td>
                         <td class="num">{{ line.netAmount }}</td>
                         <td class="num">{{ line.vatAmount }}</td>
@@ -423,6 +427,8 @@
                     <span class="small text-muted">{{ selectedProduct()!.label }}</span>
                   </div>
                 }
+                <!-- G-51 / PSL-03: can another branch fill it? (STOCK.VIEW; own branches only when branch-limited) -->
+                <app-branch-stock [productUid]="selectedProduct()?.uid" />
                 @if (productResults().length > 0) {
                   <ul class="list-group position-absolute shadow-sm mt-1" role="listbox"
                       aria-label="Product suggestions" style="z-index:1050;max-height:200px;overflow-y:auto;">

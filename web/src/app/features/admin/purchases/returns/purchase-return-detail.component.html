@@ -65,7 +65,23 @@
               @if (r.debitNoteUid) {
                 <div class="col-sm-3">
                   <div class="small text-muted">Debit Note</div>
-                  <div class="small text-muted fst-italic">Issued</div>
+                  @if (canPrintDebitNote()) {
+                    <button type="button" class="btn btn-sm btn-outline-secondary mt-1"
+                            [disabled]="printingDebitNote()"
+                            (click)="printDebitNote()">
+                      @if (printingDebitNote()) {
+                        <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
+                      } @else {
+                        <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
+                      }
+                      Print debit note
+                    </button>
+                    @if (debitNoteError(); as msg) {
+                      <div class="text-danger small mt-1" role="alert">{{ msg }}</div>
+                    }
+                  } @else {
+                    <div class="small text-muted fst-italic">Issued</div>
+                  }
                 </div>
               }
               @if (r.glEntryUid) {

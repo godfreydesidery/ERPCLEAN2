@@ -33,6 +33,7 @@ import { DISCOUNT_OVERRIDE_PERMISSION, DiscountPolicyService } from './discount-
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { BranchStockComponent } from '../stock/branch-stock.component';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -53,7 +54,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-invoice-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent, BranchStockComponent],
   templateUrl: './sales-invoice-detail.component.html',
   styleUrl: './sales-invoice-detail.component.scss',
 })
@@ -277,6 +278,12 @@ export class SalesInvoiceDetailComponent {
   readonly canFinalise = computed(() =>
     this.isDraft() && this.hasLines() && this.canCreate(),
   );
+
+  /** The line's VAT rate is a fraction (0.18); show it as a percentage ("18"). */
+  vatPercent(rate: string | number | null | undefined): string {
+    const pct = Number(rate ?? 0) * 100;
+    return Number.isFinite(pct) ? String(Number(pct.toFixed(4))) : '0';
+  }
 
   constructor() {
     // Debounced product search for the line picker.

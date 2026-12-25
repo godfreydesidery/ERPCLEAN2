@@ -70,18 +70,23 @@ public class BulkImportController {
         return xlsx(bulk.export(key, params), key + "-export.xlsx");
     }
 
-    /** Dry-run: parse + validate every row, write nothing, return the per-row preview. */
+    /**
+     * Dry-run: parse + validate every row, write nothing, return the per-row preview. Extra form
+     * fields beside {@code file} are the import's upload-level options (G-52, e.g. a go-live date).
+     */
     @PostMapping(path = "/{key}/validate", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@bulkAccess.canImport(#key)")
-    public ImportReport validate(@PathVariable String key, @RequestParam("file") MultipartFile file) {
-        return bulk.run(key, file, ImportMode.VALIDATE);
+    public ImportReport validate(@PathVariable String key, @RequestParam("file") MultipartFile file,
+                                 @RequestParam(required = false) Map<String, String> params) {
+        return bulk.run(key, file, ImportMode.VALIDATE, params == null ? Map.of() : params);
     }
 
     /** Commit: create/update each row through the module service; returns the per-row result. */
     @PostMapping(path = "/{key}/commit", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("@bulkAccess.canImport(#key)")
-    public ImportReport commit(@PathVariable String key, @RequestParam("file") MultipartFile file) {
-        return bulk.run(key, file, ImportMode.COMMIT);
+    public ImportReport commit(@PathVariable String key, @RequestParam("file") MultipartFile file,
+                               @RequestParam(required = false) Map<String, String> params) {
+        return bulk.run(key, file, ImportMode.COMMIT, params == null ? Map.of() : params);
     }
 
     private static ResponseEntity<byte[]> xlsx(byte[] content, String filename) {

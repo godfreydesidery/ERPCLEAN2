@@ -13,6 +13,9 @@ public interface PayrollRunRepository extends JpaRepository<PayrollRun, Long> {
 
     Optional<PayrollRun> findByUid(String uid);
 
+    /** Company-scoped by-id read (tenant isolation — never a bare findById). */
+    Optional<PayrollRun> findByCompanyIdAndId(Long companyId, Long id);
+
     @Query("SELECT r.companyId FROM PayrollRun r WHERE r.uid = :uid")
     Optional<Long> findCompanyIdByUid(String uid);
 

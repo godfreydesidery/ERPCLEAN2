@@ -62,6 +62,18 @@ export class BulkImportComponent {
   );
   readonly isPricesEntity = computed(() => this.selectedKey() === PRICES_ENTITY_KEY);
   readonly isStockEntity = computed(() => this.selectedKey() === STOCK_ENTITY_KEY);
+  /** Upload-level settings the selected import asks for (G-52, e.g. the go-live date). */
+  readonly entityOptions = computed(() => this.selectedEntity()?.options ?? []);
+  readonly isAtomic = computed(() => this.selectedEntity()?.atomic === true);
+
+  // ── Upload options (sent as form fields beside the file) ──────────────────────
+  readonly optionValues = signal<Record<string, string>>({});
+  /** Labels of required options still blank — the upload waits until they're filled. */
+  readonly missingOptions = computed(() =>
+    this.entityOptions()
+      .filter((o) => o.required && !(this.optionValues()[o.key] ?? '').trim())
+      .map((o) => o.label),
+  );
 
   // ── Company + price-list context (prices export only) ─────────────────────────
   readonly companies = signal<Company[]>([]);
@@ -126,9 +138,26 @@ export class BulkImportComponent {
     this.templateError.set(null);
     this.exportError.set(null);
     this.selectedPriceListCode.set('');
+    this.optionValues.set({});
     this.resetFileState();
     if (key === PRICES_ENTITY_KEY) this.ensurePriceListsLoaded();
   }
+
+  optionValue(key: string): string {
+    return this.optionValues()[key] ?? '';
+  }
+
+  /** A changed option invalidates the preview: the file is validated again with the new value. */
+  setOption(key: string, value: string | boolean): void {
+    const text = typeof value === 'boolean' ? (value ? 'true' : '') : value;
+    this.optionValues.update((v) => ({ ...v, [key]: text }));
+    const file = this.selectedFile();
+    if (file && !this.committed() && this.wrongEntityFile() === null) {
+      this.report.set(null);
+      this.validateFile(file);
+    }
+  }
+
 
   // ── Company + price-list context (prices export only) ─────────────────────────
 
@@ -236,8 +265,9 @@ export class BulkImportComponent {
     const file = input.files?.[0] ?? null;
     input.value = ''; // allow re-selecting the same file later
     if (!file) return;
-    if (!file.name.toLowerCase().endsWith('.xlsx')) {
-      this.validateError.set('Please choose an .xlsx file — the template you downloaded in step 2.');
+    const lower = file.name.toLowerCase();
+    if (!lower.endsWith('.xlsx') && !lower.endsWith('.csv')) {
+      this.validateError.set('Please choose an .xlsx or .csv file — the template you downloaded in step 2.');
       return;
     }
     this.report.set(null);
@@ -282,9 +312,14 @@ export class BulkImportComponent {
   private validateFile(file: File): void {
     const key = this.selectedKey();
     if (!key || this.validating()) return;
+    const missing = this.missingOptions();
+    if (missing.length > 0) {
+      this.validateError.set(`Enter ${missing.join(', ')} above, then the file is checked.`);
+      return;
+    }
     this.validating.set(true);
     this.validateError.set(null);
-    this.bulkService.validate(key, file).subscribe({
+    this.bulkService.validate(key, file, this.optionValues()).subscribe({
       next: (rep) => {
         this.report.set(rep);
         this.validating.set(false);
@@ -304,14 +339,16 @@ export class BulkImportComponent {
     if (!key || !file || !this.canCommit() || this.committing()) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Commit this import?',
-      message: 'Valid rows are created or updated now. The changes are not rolled back automatically.',
+      message: this.isAtomic()
+        ? 'The whole file is imported now, or nothing is if any row fails. Once imported, the changes stay: they are not undone automatically.'
+        : 'Valid rows are created or updated now. The changes are not rolled back automatically.',
       confirmLabel: 'Commit import',
       tone: 'danger',
     });
     if (!ok) return;
     this.committing.set(true);
     this.commitError.set(null);
-    this.bulkService.commit(key, file).subscribe({
+    this.bulkService.commit(key, file, this.optionValues()).subscribe({
       next: (rep) => {
         this.report.set(rep);
         this.committing.set(false);
@@ -320,7 +357,9 @@ export class BulkImportComponent {
         // unqualified success (persona-reported "can't trust it") — only an error-free commit gets
         // the green success toast; any errors surface as an acknowledged error toast stating the
         // failure count, even though the clean rows above it did commit.
-        if (rep.errors > 0) {
+        if (rep.errors > 0 && rep.atomic) {
+          this.alerts.error('Nothing was imported', `${rep.errors} problem(s) found — see the table. Fix them and upload again.`);
+        } else if (rep.errors > 0) {
           this.alerts.error(
             'Import completed with errors',
             `Imported ${rep.created + rep.updated}, ${rep.errors} failed — see the table.`,

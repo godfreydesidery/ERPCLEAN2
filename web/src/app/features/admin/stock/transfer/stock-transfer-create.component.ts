@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AlertService } from '../../../../core/feedback/alert.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { CompanyService } from '../../company/company.service';
@@ -67,6 +67,11 @@ function costString(n: number): string {
  *
  * The default stays IN_TRANSIT: it is the mode that leaves a receiving record, so a mis-click is
  * recoverable. Choosing INSTANT is a deliberate act.
+ *
+ * G-51 branch stock request: `?request=1` opens the same form as a REQUEST — the destination is
+ * preset to the branch the user is working in (its default location), the mode to IN_TRANSIT, and
+ * the user picks the branch to ask. It is an ordinary DRAFT transfer: the source branch reviews it
+ * and dispatches it (only the source branch may), or it is cancelled; nothing moves before then.
  */
 @Component({
   selector: 'app-stock-transfer-create',
@@ -83,7 +88,11 @@ export class StockTransferCreateComponent {
   private readonly stockService = inject(StockService);
   private readonly alerts = inject(AlertService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   protected readonly session = inject(SessionStore);
+
+  /** G-51: opened as a stock request to another branch (`?request=1`). */
+  readonly requestMode = signal(this.route?.snapshot.queryParamMap.get('request') === '1');
 
   // ── Context ───────────────────────────────────────────────────────────────────
   readonly companies = signal<Company[]>([]);
@@ -156,6 +165,10 @@ export class StockTransferCreateComponent {
   private readonly productCodes = new Map<string, string>();
 
   constructor() {
+    if (this.requestMode()) {
+      this.transferMode.set('IN_TRANSIT');
+      this.notes.set('Stock request');
+    }
     this.loadContext();
   }
 
@@ -189,7 +202,14 @@ export class StockTransferCreateComponent {
   private loadBranches(companyUid: string): void {
     this.branchesUnavailable.set(false);
     this.branchService.list(companyUid).subscribe({
-      next: (list) => this.branches.set(list),
+      next: (list) => {
+        this.branches.set(list);
+        // G-51 request: the stock comes TO the branch the user is working in.
+        const active = this.session.activeBranchUid() ?? this.session.user()?.activeBranchUid ?? null;
+        if (this.requestMode() && active && list.some((b) => b.uid === active)) {
+          this.onDestBranchChange(active, true);
+        }
+      },
       error: () => { this.branches.set([]); this.branchesUnavailable.set(true); },
     });
   }
@@ -239,13 +259,17 @@ export class StockTransferCreateComponent {
     }
   }
 
-  onDestBranchChange(uid: string): void {
+  onDestBranchChange(uid: string, preselectDefault = false): void {
     this.destBranchUid.set(uid);
     this.destLocationUid.set('');
     this.destLocations.set([]);
     if (uid) {
       this.transferService.activeLocations(uid).subscribe({
-        next: (locs) => this.destLocations.set(locs),
+        next: (locs) => {
+          this.destLocations.set(locs);
+          const def = preselectDefault ? locs.find((l) => l.isDefault) : undefined;
+          if (def && this.destBranchUid() === uid) this.destLocationUid.set(def.uid);
+        },
         error: () => this.destLocations.set([]),
       });
     }

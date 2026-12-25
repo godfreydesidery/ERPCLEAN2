@@ -23,6 +23,19 @@ public interface PosOfflineSyncService {
     /** A manager acknowledges one review item. */
     PosOfflineReviewDto acknowledge(String reviewUid, AcknowledgeOfflineReviewRequest request);
 
+    /**
+     * ADR-0076: a manager books a HELD sale whose shift was already closed into that shift, moves
+     * its cash out of the shift's cash over/short and acknowledges the review row ("Posted as
+     * INV-..."). Refused (409) for any other row, or when another offline rule now fails.
+     */
+    com.erp.modules.sales.domain.dto.PostedHeldSaleDto postHeldSale(String reviewUid);
+
     /** Offline periods of the caller's active branch, newest first. */
     Page<PosOfflinePeriodDto> listPeriods(int page, int size);
+
+    /**
+     * Offline sales HELD (not posted) and still awaiting a manager's review, company-wide, any
+     * date. Read-only; the period-close pre-check.
+     */
+    long countOpenHeldSales(Long companyId);
 }

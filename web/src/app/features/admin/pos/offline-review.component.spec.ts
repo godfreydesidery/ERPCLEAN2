@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { OfflineReviewComponent } from './offline-review.component';
 
@@ -108,6 +109,79 @@ describe('OfflineReviewComponent', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Nothing to review.');
     expect(el.textContent).toContain('No till has gone offline.');
+  });
+
+  // ── ADR-0076: Post sale ────────────────────────────────────────────────────
+  const POSTABLE = { ...ITEMS[1], uid: 'R4', offlineNumber: 'OFF-4', postable: true,
+    heldCashAmount: 11800, sessionNumber: 'POS-0009' };
+
+  function flushWithPostable(http: HttpTestingController) {
+    http.expectOne((r) => r.url.endsWith('/pos/offline-reviews') && r.params.get('status') === 'OPEN')
+      .flush({ data: [ITEMS[1], POSTABLE], errors: [], meta: META });
+    http.expectOne((r) => r.url.endsWith('/pos/offline-periods')).flush({ data: PERIODS, errors: [], meta: META });
+  }
+
+  it('offers Post sale only on a held sale whose shift is closed', () => {
+    const { http, fixture, el } = setup();
+    flushWithPostable(http);
+    fixture.detectChanges();
+    const postButtons = Array.from(el.querySelectorAll('button')).filter((b) => b.textContent?.includes('Post sale'));
+    expect(postButtons.length).toBe(1);
+    expect(postButtons[0].getAttribute('aria-label')).toBe('Post sale OFF-4');
+    expect(el.textContent).toContain('POS-0009');
+    expect(el.textContent).toContain('TZS 11,800');
+    http.verify();
+  });
+
+  it('Post sale confirms with the cash moved, POSTs, toasts and refreshes', async () => {
+    const { http, fixture } = setup();
+    flushWithPostable(http);
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+    const alerts = TestBed.inject(AlertService);
+
+    await fixture.componentInstance.postSale(POSTABLE as never);
+
+    expect(confirm).toHaveBeenCalledWith(expect.objectContaining({
+      confirmLabel: 'Post sale',
+      message: expect.stringContaining('moves TZS 11,800 of cash out of cash over/short'),
+    }));
+    const post = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/pos/offline-reviews/uid/R4/post'));
+    post.flush({ review: { ...POSTABLE, status: 'ACKNOWLEDGED', postable: false }, invoiceUid: 'I9',
+      invoiceNumber: 'INV-0042', flags: [], cashReclassAmount: 11800, fromCashOverAmount: 11800,
+      toCashShortAmount: 0, glPending: false });
+    expect(alerts.success).toHaveBeenCalledWith('Posted as INV-0042', expect.stringContaining('11,800'));
+    http.expectOne((r) => r.url.endsWith('/pos/offline-reviews') && r.params.get('status') === 'OPEN')
+      .flush({ data: [ITEMS[1]], errors: [], meta: META });
+    expect(fixture.componentInstance.postBusyUid()).toBeNull();
+    http.verify();
+  });
+
+  it('Post sale does nothing when the confirmation is declined', async () => {
+    const { http, fixture } = setup();
+    flushWithPostable(http);
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(false);
+
+    await fixture.componentInstance.postSale(POSTABLE as never);
+
+    http.expectNone((r) => r.method === 'POST');
+    http.verify();
+  });
+
+  it('Post sale shows the server\'s friendly refusal and refreshes the row', async () => {
+    const { http, fixture } = setup();
+    flushWithPostable(http);
+    vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+    const alerts = TestBed.inject(AlertService);
+
+    await fixture.componentInstance.postSale(POSTABLE as never);
+    http.expectOne((r) => r.method === 'POST').flush(
+      { errors: ['This till is not allowed to sell offline, so its offline sales were not posted.'] },
+      { status: 409, statusText: 'Conflict' });
+
+    expect(alerts.error).toHaveBeenCalledWith('This till is not allowed to sell offline, so its offline sales were not posted.');
+    http.expectOne((r) => r.url.endsWith('/pos/offline-reviews')).flush({ data: [POSTABLE], errors: [], meta: META });
+    expect(fixture.componentInstance.postBusyUid()).toBeNull();
+    http.verify();
   });
 
   it('without permission renders no data and makes no calls', () => {

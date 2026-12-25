@@ -51,6 +51,13 @@ export class PosSessionDetailComponent {
   readonly reportState = signal<'idle' | 'loading' | 'error'>('idle');
   readonly reportKind = computed<'X' | 'Z'>(() => (this.entity()?.status === 'RECONCILED' ? 'Z' : 'X'));
 
+  /**
+   * An X-read is a mid-shift snapshot: shown only while the shift is running (X) or once it is
+   * reconciled (Z). A CLOSED shift is neither, so the "Live" panel is hidden rather than
+   * presenting a stale snapshot as live.
+   */
+  readonly showShiftReport = computed(() => this.entity()?.status !== 'CLOSED');
+
   // ── Payout form ────────────────────────────────────────────────────────────
   readonly showPayoutForm = signal(false);
   readonly payoutType = signal<PosPayoutType>('PAID_OUT');
@@ -99,6 +106,7 @@ export class PosSessionDetailComponent {
 
   /** Loads the report the session's status allows — Z-read once RECONCILED, X-read before that. */
   loadReport(uid: string): void {
+    if (!this.showShiftReport()) return;
     this.reportState.set('loading');
     if (this.reportKind() === 'Z') {
       this.posService.zRead(uid).subscribe({

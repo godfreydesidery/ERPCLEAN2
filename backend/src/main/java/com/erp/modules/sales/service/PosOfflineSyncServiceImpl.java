@@ -10,12 +10,16 @@ import com.erp.modules.sales.domain.dto.OfflineSyncResultDto.SaleResult;
 import com.erp.modules.sales.domain.dto.OfflineSyncResultDto.SessionResult;
 import com.erp.modules.sales.domain.dto.PosOfflinePeriodDto;
 import com.erp.modules.sales.domain.dto.PosOfflineReviewDto;
+import com.erp.modules.sales.domain.dto.PostedHeldSaleDto;
 import com.erp.modules.sales.domain.entity.PosOfflinePeriod;
 import com.erp.modules.sales.domain.entity.PosOfflineReview;
 import com.erp.modules.sales.domain.entity.PosSession;
 import com.erp.modules.sales.domain.entity.PosTill;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
+import com.erp.modules.sales.domain.enums.OfflineReviewKind;
 import com.erp.modules.sales.domain.enums.OfflineReviewStatus;
+import com.erp.modules.sales.domain.enums.PosSessionStatus;
+import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.repository.PosOfflinePeriodRepository;
 import com.erp.modules.sales.repository.PosOfflineReviewRepository;
@@ -32,8 +36,11 @@ import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -72,6 +79,8 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
     private final ObjectMapper json;
     /** ADR-0069 D-6: which offline sales a read-only tenant may still sync. */
     private final com.erp.modules.subscription.service.SubscriptionGate subscriptionGate;
+    /** ADR-0076 D-4: moves a late-posted sale's cash out of its shift's over/short. */
+    private final LateOfflineSaleCashReclass cashReclass;
 
     /** ADR-0075 D-8: the status of a sale the till keeps until the subscription is paid. */
     static final String DEFERRED = "DEFERRED";
@@ -85,8 +94,10 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
                                      SalesInvoiceRepository invoices, AppUserRepository users,
                                      PosOfflineSaleIngestor ingestor, ScopeGuard scopeGuard,
                                      AuditService audit, ObjectMapper json,
-                                     com.erp.modules.subscription.service.SubscriptionGate subscriptionGate) {
+                                     com.erp.modules.subscription.service.SubscriptionGate subscriptionGate,
+                                     LateOfflineSaleCashReclass cashReclass) {
         this.subscriptionGate = subscriptionGate;
+        this.cashReclass = cashReclass;
         this.tills = tills;
         this.sessions = sessions;
         this.reviews = reviews;
@@ -203,7 +214,9 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
                 .filter(i -> i.getCompanyId().equals(p.companyId()))
                 .collect(Collectors.toMap(SalesInvoice::getId, Function.identity()));
         Map<Long, String> userNames = userNames(rows.map(PosOfflineReview::getAcknowledgedBy).toList());
-        return rows.map(r -> toDto(r, tillNames, invoiceById, userNames));
+        Map<Long, PosSession> sessionById = sessionsById(p.companyId(),
+                rows.map(PosOfflineReview::getPosSessionId).toList());
+        return rows.map(r -> toDto(r, tillNames, invoiceById, userNames, sessionById));
     }
 
     @Override
@@ -233,7 +246,102 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
                     .forEach(i -> invoiceById.put(i.getId(), i));
         }
         return toDto(review, tillNames(p.companyId(), List.of(review.getPosTillId())), invoiceById,
-                userNames(List.of(p.userId())));
+                userNames(List.of(p.userId())),
+                sessionsById(p.companyId(), java.util.Collections.singletonList(review.getPosSessionId())));
+    }
+
+    // -------------------------------------------------------------------------
+    // Post a held sale into its closed shift (ADR-0076)
+    // -------------------------------------------------------------------------
+
+    static final String NOT_POSTABLE = "Only a sale held because its shift was already closed can"
+            + " be posted. Acknowledge this item instead.";
+
+    @Override
+    @Transactional
+    public PostedHeldSaleDto postHeldSale(String reviewUid) {
+        RequestContext.Principal p = requireBranch();
+        PosOfflineReview review = reviews.findByUid(reviewUid)
+                .orElseThrow(() -> NotFoundException.of("PosOfflineReview", reviewUid));
+        scopeGuard.assertCanActIn(p, review.getCompanyId());
+        if (!review.getBranchId().equals(p.branchId())) {
+            throw new NotFoundException("That review item was not found in this branch.");
+        }
+        if (review.getKind() != OfflineReviewKind.HELD) {
+            throw new ConflictException(NOT_POSTABLE);
+        }
+        if (review.getStatus() != OfflineReviewStatus.OPEN) {
+            throw new ConflictException("This held sale has already been dealt with.");
+        }
+        // D-1: identified by its linked shift being closed — never by the stored reason text.
+        PosSession session = review.getPosSessionId() == null ? null
+                : sessions.findByCompanyIdAndId(review.getCompanyId(), review.getPosSessionId())
+                        .orElse(null);
+        if (session == null || session.getStatus() == PosSessionStatus.OPEN
+                || session.getClosedAt() == null) {
+            throw new ConflictException(NOT_POSTABLE);
+        }
+        PosTill till = tills.findByCompanyIdAndId(review.getCompanyId(), review.getPosTillId())
+                .orElseThrow(() -> new ConflictException(
+                        "The till this sale was rung on no longer exists, so it cannot be posted."));
+        OfflineSale sale = readHeld(review.getHeldRequest());
+        if (sale == null) {
+            throw new ConflictException("The sale as rung could not be read, so it cannot be posted."
+                    + " Acknowledge this item instead.");
+        }
+
+        PosOfflineSaleIngestor.IngestOutcome outcome;
+        try {
+            outcome = ingestor.ingestIntoClosedShift(till, sale, session.getId());
+        } catch (PosOfflineSaleIngestor.InFlightException ex) {
+            throw new ConflictException(
+                    "This sale is being posted right now. Refresh the list in a moment.");
+        } catch (RuntimeException ex) {
+            if (!isBusinessRefusal(ex)) {
+                log.error("Held offline sale {} could not be posted", review.getOfflineNumber(), ex);
+            }
+            throw new ConflictException(friendlyReason(ex));
+        }
+        if (outcome.result() == null) {
+            // Another offline rule fails now: nothing was written; the row stays for a manager.
+            throw new ConflictException(outcome.holdReason());
+        }
+        SaleResult result = outcome.result();
+        SalesInvoice invoice = invoices.findByUid(result.invoiceUid())
+                .filter(i -> i.getCompanyId().equals(review.getCompanyId()))
+                .orElseThrow(() -> new ConflictException("The posted sale could not be found."));
+
+        // Only a sale booked NOW moves cash: ALREADY_POSTED means an earlier sync booked it while
+        // its shift was open (so the cash was expected) or an earlier "Post sale" did both.
+        LateOfflineSaleCashReclass.Result moved = "POSTED".equals(result.status())
+                ? cashReclass.reclass(session, invoice)
+                : new LateOfflineSaleCashReclass.Result(BigDecimal.ZERO, BigDecimal.ZERO,
+                        BigDecimal.ZERO, null, false);
+
+        review.acknowledge(p.userId(), "Posted as " + invoice.getInvoiceNumber());
+        reviews.save(review);
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("reviewUid", review.getUid());
+        detail.put("offlineNumber", review.getOfflineNumber() == null ? "" : review.getOfflineNumber());
+        detail.put("sessionNumber", session.getSessionNumber());
+        detail.put("invoiceNumber", invoice.getInvoiceNumber());
+        detail.put("outcome", result.status());
+        detail.put("flags", String.join(",", result.flags() == null ? List.of() : result.flags()));
+        detail.put("cashReclassed", moved.cashAmount().toPlainString());
+        audit.record(AuditEvent.of(AuditActions.POS_OFFLINE_SALE_POST_LATE, "pos_offline_reviews",
+                review.getId(), review.getUid()).detail(detail));
+        audit.record(AuditEvent.of(AuditActions.POS_OFFLINE_REVIEW_ACK, "pos_offline_reviews",
+                review.getId(), review.getUid())
+                .detail(Map.of("kind", review.getKind().name(),
+                        "offlineNumber", review.getOfflineNumber() == null ? "" : review.getOfflineNumber())));
+
+        PosOfflineReviewDto dto = toDto(review,
+                tillNames(p.companyId(), List.of(review.getPosTillId())), Map.of(),
+                userNames(List.of(p.userId())), Map.of(session.getId(), session));
+        return new PostedHeldSaleDto(dto, invoice.getUid(), invoice.getInvoiceNumber(),
+                result.flags() == null ? List.of() : result.flags(), moved.cashAmount(),
+                moved.fromOverAmount(), moved.toShortAmount(), moved.glPending());
     }
 
     @Override
@@ -308,14 +416,73 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
 
     private PosOfflineReviewDto toDto(PosOfflineReview r, Map<Long, String> tillNames,
                                       Map<Long, SalesInvoice> invoiceById,
-                                      Map<Long, String> userNames) {
+                                      Map<Long, String> userNames,
+                                      Map<Long, PosSession> sessionById) {
         SalesInvoice inv = r.getSalesInvoiceId() == null ? null : invoiceById.get(r.getSalesInvoiceId());
+        PosSession session = r.getPosSessionId() == null ? null : sessionById.get(r.getPosSessionId());
+        boolean postable = r.getKind() == OfflineReviewKind.HELD
+                && r.getStatus() == OfflineReviewStatus.OPEN
+                && session != null && session.getStatus() != PosSessionStatus.OPEN
+                && session.getClosedAt() != null;
         return new PosOfflineReviewDto(r.getUid(), r.getKind(), r.getStatus(), r.getOfflineNumber(),
                 r.getDetail(), tillNames.get(r.getPosTillId()),
                 inv == null ? null : inv.getUid(), inv == null ? null : inv.getInvoiceNumber(),
                 r.getHeldRequest(), r.getCreatedAt(),
                 r.getAcknowledgedBy() == null ? null : userNames.get(r.getAcknowledgedBy()),
-                r.getAcknowledgedAt(), r.getAcknowledgeNote());
+                r.getAcknowledgedAt(), r.getAcknowledgeNote(),
+                postable, postable ? heldCash(r.getHeldRequest()) : null,
+                session == null ? null : session.getSessionNumber());
+    }
+
+    /** The sessions behind a page of review rows, in one company-scoped read. */
+    private Map<Long, PosSession> sessionsById(Long companyId, Collection<Long> ids) {
+        List<Long> wanted = ids.stream().filter(Objects::nonNull).distinct().toList();
+        if (wanted.isEmpty()) {
+            return Map.of();
+        }
+        return sessions.findByCompanyIdAndIdIn(companyId, wanted).stream()
+                .collect(Collectors.toMap(PosSession::getId, Function.identity()));
+    }
+
+    /** The held sale as rung, or null when its stored JSON cannot be read. */
+    private OfflineSale readHeld(String heldRequest) {
+        if (heldRequest == null || heldRequest.isBlank()) {
+            return null;
+        }
+        try {
+            return json.readValue(heldRequest, OfflineSale.class);
+        } catch (JsonProcessingException ex) {
+            log.warn("A held offline sale could not be read back: {}", ex.getOriginalMessage());
+            return null;
+        }
+    }
+
+    /**
+     * The cash a held sale would put through the drawer: its CASH tenders less the change the
+     * over-tender would give (only cash gives change). What "Post sale" moves out of over/short.
+     */
+    static BigDecimal heldCash(OfflineSale sale) {
+        if (sale == null || sale.tenders() == null) {
+            return null;
+        }
+        BigDecimal cash = BigDecimal.ZERO;
+        BigDecimal tendered = BigDecimal.ZERO;
+        for (var t : sale.tenders()) {
+            if (t.amount() == null) {
+                continue;
+            }
+            tendered = tendered.add(t.amount());
+            if (t.tenderType() == TenderType.CASH) {
+                cash = cash.add(t.amount());
+            }
+        }
+        BigDecimal change = sale.grossTotal() == null ? BigDecimal.ZERO
+                : tendered.subtract(sale.grossTotal()).max(BigDecimal.ZERO);
+        return cash.subtract(change).max(BigDecimal.ZERO);
+    }
+
+    private BigDecimal heldCash(String heldRequest) {
+        return heldCash(readHeld(heldRequest));
     }
 
     private String asJson(OfflineSale sale) {
@@ -351,5 +518,13 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
 
     private static <T> List<T> nullSafe(List<T> list) {
         return list == null ? List.of() : list;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long countOpenHeldSales(Long companyId) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        return reviews.countByCompanyIdAndStatusAndKind(companyId, OfflineReviewStatus.OPEN,
+                com.erp.modules.sales.domain.enums.OfflineReviewKind.HELD);
     }
 }

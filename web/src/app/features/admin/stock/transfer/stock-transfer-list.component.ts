@@ -62,6 +62,12 @@ export class StockTransferListComponent {
     this.load(0);
   }
 
+  /** G-51: drafts other branches raised against this one — stock requests waiting for us to send. */
+  showRequestsToSend(): void {
+    this.filters.set({ direction: 'OUTGOING', status: 'DRAFT' });
+    this.load(0);
+  }
+
   clearFilters(): void {
     this.filters.set({ direction: 'BRANCH' });
     this.load(0);

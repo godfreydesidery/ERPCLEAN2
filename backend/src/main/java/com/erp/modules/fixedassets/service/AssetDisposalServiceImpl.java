@@ -150,6 +150,9 @@ public class AssetDisposalServiceImpl implements AssetDisposalService {
                 asset, category, disposalType, proceeds, disposalDate,
                 disposal.getUid(), currency, actorId());
 
+        // The surplus was released inside the disposal journal; clear it on the register.
+        asset.setRevaluationReserveBalance(BigDecimal.ZERO);
+
         disposal.setGlEntryUid(journal.uid());
         disposal.setUpdatedAt(Instant.now());
         disposal.setUpdatedBy(actorId());

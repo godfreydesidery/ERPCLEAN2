@@ -57,6 +57,7 @@ class SalesReport {
     required this.discount,
     required this.currency,
     this.generatedAt,
+    this.costVisible = true,
   });
 
   /// The `SalesReportDto` envelope body. Totals the server declares win; a
@@ -87,6 +88,10 @@ class SalesReport {
       discount: sum('discount', (r) => r.discount),
       currency: asStrOr(map['currency'], 'TZS'),
       generatedAt: asStr(map['generatedAt']),
+      // False when the server WITHHELD cost from this caller (no
+      // INVENTORY.VALUATION.VIEW): the margin is then hidden, not unknown.
+      // An older server sends no flag and never withholds.
+      costVisible: asBool(map['costVisible'], true),
     );
   }
 
@@ -105,11 +110,69 @@ class SalesReport {
   final String currency;
   final String? generatedAt;
 
+  /// Whether the caller may see cost and margin at all.
+  final bool costVisible;
+
   /// The margin covers only part of the sales and must be shown as partial.
   bool get marginIsPartial => marginRowsUnknown > 0;
 
   /// No row's margin is known at all — there is no margin figure to show.
   bool get marginUnknown => rows.isNotEmpty && marginRowsUnknown >= rows.length;
+}
+
+/// One branch's line of `SalesByBranchDto`.
+class BranchSalesRow {
+  const BranchSalesRow({
+    required this.branchName,
+    required this.branchCode,
+    required this.total,
+    required this.count,
+  });
+
+  factory BranchSalesRow.fromJson(Map<String, dynamic> j) => BranchSalesRow(
+        branchName: asStrOr(j['branchName'], asStrOr(j['branchCode'])),
+        branchCode: asStrOr(j['branchCode']),
+        total: asNumOr(j['total']),
+        count: asIntOr(j['count']),
+      );
+
+  final String branchName;
+  final String branchCode;
+  final double total;
+
+  /// Invoices finalised; 0 when the branch only had returns.
+  final int count;
+}
+
+/// Sales by branch (`/bi/sales-by-branch`), biggest first as the server sends.
+class BranchSales {
+  const BranchSales({
+    required this.rows,
+    required this.total,
+    required this.invoiceCount,
+    required this.currency,
+  });
+
+  factory BranchSales.fromJson(Map<String, dynamic> map) {
+    final rows = asList(map['rows'], BranchSalesRow.fromJson)
+      ..sort((a, b) => b.total.compareTo(a.total));
+    return BranchSales(
+      rows: rows,
+      total: asNum(map['grandTotal']) ??
+          rows.fold<double>(0, (a, r) => a + r.total),
+      invoiceCount: asInt(map['invoiceCount']) ??
+          rows.fold<int>(0, (a, r) => a + r.count),
+      currency: asStrOr(map['currency'], 'TZS'),
+    );
+  }
+
+  final List<BranchSalesRow> rows;
+  final double total;
+  final int invoiceCount;
+  final String currency;
+
+  /// A branch's share of the total, 0..1; 0 when there is no positive total.
+  double shareOf(BranchSalesRow r) => total > 0 ? r.total / total : 0;
 }
 
 class SalesService {
@@ -141,6 +204,23 @@ class SalesService {
     });
 
     return SalesReport.fromJson(asMap(res));
+  }
+
+  /// Sales per branch over a period — `/bi/sales-by-branch` (BI.FINANCE.VIEW).
+  ///
+  /// Covers every branch of the active company that the caller may read (the
+  /// server applies the branch rule), so it is the all-branches comparison.
+  /// Finalised invoices, VAT included, net of POS returns in the period.
+  Future<BranchSales> byBranch({
+    required DateTime from,
+    required DateTime to,
+  }) async {
+    final res = await session.api.get('/bi/sales-by-branch', query: {
+      'companyId': session.companyId,
+      'from': _d(from),
+      'to': _d(to),
+    });
+    return BranchSales.fromJson(asMap(res));
   }
 
   /// Today's takings, used by the dashboard.

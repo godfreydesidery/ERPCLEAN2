@@ -14,13 +14,14 @@ import { HrDepartmentService } from './departments/hr-department.service';
 import { CreateEmployeeRequest, DepartmentDto, EmployeeDto, EmploymentStatus } from './models/hr-payroll.model';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { FinalPayPanelComponent } from './final-pay/final-pay-panel.component';
 /**
  * Employee detail + edit screen.
  * Route: /admin/hr/employees/uid/:uid
  */
 @Component({
   selector: 'app-employee-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, FinalPayPanelComponent],
   templateUrl: './employee-detail.component.html',
   styleUrl: './employee-detail.component.scss',
 })

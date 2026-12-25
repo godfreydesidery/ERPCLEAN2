@@ -1,0 +1,113 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-x-octagon me-2" aria-hidden="true"></i>AR Write-offs</h1>
+      <p class="subtitle">Customer invoices written off as bad debt (read-only).</p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <p class="text-muted d-flex align-items-center gap-2 mt-3" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view write-offs.
+    </p>
+  } @else {
+    @switch (companyState()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2 mb-3" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading companies…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger mb-3" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load companies.
+        </p>
+      }
+      @default {
+        <div class="d-flex flex-wrap gap-3 mb-3 align-items-end">
+          @if (companies().length > 1) {
+            <div style="min-width:220px">
+              <label for="woCompany" class="form-label small text-muted mb-1">Company</label>
+              <select id="woCompany" class="form-select form-select-sm"
+                      [ngModel]="selectedCompanyId()" (ngModelChange)="onCompanyChange($event)">
+                @for (c of companies(); track c.id) {
+                  <option [value]="c.id">{{ c.name }}</option>
+                }
+              </select>
+            </div>
+          }
+          <div style="min-width:260px">
+            <label id="woCustomerLabel" class="form-label small text-muted mb-1">Customer</label>
+            <app-uid-picker [options]="customerOptions()" placeholder="All customers"
+                            [id]="'woCustomer'" [ariaLabelledby]="'woCustomerLabel'"
+                            [ngModel]="fCustomerUid()" (ngModelChange)="fCustomerUid.set($event ?? '')" />
+          </div>
+          <div>
+            <label for="woFrom" class="form-label small text-muted mb-1">From date</label>
+            <input id="woFrom" type="date" class="form-control form-control-sm"
+                   [ngModel]="fFrom()" (ngModelChange)="fFrom.set($event)" />
+          </div>
+          <div>
+            <label for="woTo" class="form-label small text-muted mb-1">To date</label>
+            <input id="woTo" type="date" class="form-control form-control-sm"
+                   [ngModel]="fTo()" (ngModelChange)="fTo.set($event)" />
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" (click)="clearFilters()">
+            Clear filters
+          </button>
+        </div>
+        <p class="small text-muted">Filters narrow the page of write-offs shown below.</p>
+      }
+    }
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading write-offs…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+          Could not load write-offs. Please try again.
+        </p>
+      }
+      @case ('forbidden') {
+        <p class="text-muted" role="alert">
+          <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+          You don't have permission to view write-offs.
+        </p>
+      }
+      @default {
+        @if (isEmpty()) {
+          <div class="erp-empty"><i class="bi bi-inbox"></i> No write-offs found for the selected filters.</div>
+        } @else {
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">AR write-offs</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Customer</th>
+                  <th scope="col" class="num">Amount</th>
+                  <th scope="col">Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (row of filtered(); track row.uid) {
+                  <tr>
+                    <td>{{ row.writeOffDate }}</td>
+                    <td>{{ customerLabel(row) }}</td>
+                    <td class="num">{{ row.currency }} {{ fmtMoney(row.amount) }}</td>
+                    <td>{{ row.reason }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <app-paginator [meta]="meta()" label="Write-offs" (pageChange)="goToPage($event)" />
+        }
+      }
+    }
+  }
+</section>

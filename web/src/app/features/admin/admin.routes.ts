@@ -211,6 +211,13 @@ export const ADMIN_ROUTES: Routes = [
         'PRICE.MASS_UPDATE',
         'STOCK.IMPORT',
         'PRODUCT.BRANCH.ASSIGN',
+        // G-52 go-live imports — each entity's own endpoint code (opening trial balance, customer and
+        // supplier open items, fixed-asset take-on, employees).
+        'GL.MANAGE',
+        'AR.OPENING.SET',
+        'AP.OPENING.SET',
+        'FA.REGISTER.MANAGE',
+        'HR.EMPLOYEE.MANAGE',
       ),
     ],
     loadComponent: () =>
@@ -458,6 +465,13 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.PurchasePriceVarianceComponent,
       ),
   },
+  {
+    // GRNI (B-15): receipts beside the supplier bills that claim them — both codes, as the endpoint.
+    path: 'reports/purchases/grni',
+    canActivate: [requireAllPermissions('PURCHASE.GOODS_RECEIPT.VIEW', 'AP.VIEW')],
+    loadComponent: () =>
+      import('./purchases/reports/grni-report.component').then((m) => m.GrniReportComponent),
+  },
   // ── General Ledger (Accounting) ───────────────────────────────────────────
   {
     path: 'gl/accounts',
@@ -495,6 +509,13 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./gl/posting-exceptions.component').then((m) => m.PostingExceptionsComponent),
   },
+  // G-59: the audit pack workbook. Gate = GET /api/v1/gl/audit-pack/export (GL.VIEW AND REPORT.EXPORT).
+  {
+    path: 'gl/audit-pack',
+    canActivate: [requireAllPermissions('GL.VIEW', 'REPORT.EXPORT')],
+    loadComponent: () =>
+      import('./gl/audit-pack.component').then((m) => m.AuditPackComponent),
+  },
   {
     path: 'gl/periods',
     canActivate: [requirePermission('GL.VIEW')],
@@ -525,6 +546,13 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('AR.STATEMENT.VIEW')],
     loadComponent: () =>
       import('./ar/customer-statement.component').then((m) => m.CustomerStatementComponent),
+  },
+  {
+    // F-33: customer sub-ledger vs the AR control account. Gate = GET /ar/reconciliation (AR.VIEW).
+    path: 'ar/reconciliation',
+    canActivate: [requirePermission('AR.VIEW')],
+    loadComponent: () =>
+      import('./ar/ar-reconciliation.component').then((m) => m.ArReconciliationComponent),
   },
   {
     path: 'ar/opening-balance',
@@ -708,6 +736,26 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./reporting/financial-ratios.component').then((m) => m.FinancialRatiosComponent),
   },
+  // ── Owner planning (G-60) — gates equal the endpoints' own ──────────────────
+  {
+    path: 'reporting/branch-comparison',
+    canActivate: [requirePermission('REPORT.PL.VIEW')],
+    loadComponent: () =>
+      import('./reporting/branch-comparison.component').then((m) => m.BranchComparisonComponent),
+  },
+  {
+    path: 'reporting/cash-forecast',
+    canActivate: [requirePermission('REPORT.CASHFLOW.VIEW')],
+    loadComponent: () =>
+      import('./reporting/cash-forecast.component').then((m) => m.CashForecastComponent),
+  },
+  {
+    // The pack is a download only: its endpoint needs both statements AND the export right.
+    path: 'reporting/management-pack',
+    canActivate: [requireAllPermissions('REPORT.PL.VIEW', 'REPORT.BS.VIEW', 'REPORT.EXPORT')],
+    loadComponent: () =>
+      import('./reporting/management-pack.component').then((m) => m.ManagementPackComponent),
+  },
   {
     path: 'reporting/account-ledger',
     canActivate: [requirePermission('REPORT.LEDGER.VIEW')],
@@ -734,6 +782,22 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.ProfitabilityReportComponent,
       ),
   },
+  {
+    // PSL-09 — same code as GET /reports/sales-fulfilment/backorders and the nav entry.
+    path: 'reports/sales/backorders',
+    canActivate: [requirePermission('SALES.ORDER.VIEW')],
+    loadComponent: () =>
+      import('./sales/reports/backorders.component').then((m) => m.BackordersComponent),
+  },
+  {
+    // S-02 — same code as GET /reports/sales-fulfilment/delivered-not-invoiced and the nav entry.
+    path: 'reports/sales/delivered-not-invoiced',
+    canActivate: [requirePermission('SALES.DELIVERY.VIEW')],
+    loadComponent: () =>
+      import('./sales/reports/delivered-not-invoiced.component').then(
+        (m) => m.DeliveredNotInvoicedComponent,
+      ),
+  },
   // Sales Summary (sales by customer / agent / route / branch / day / cashier) — same guard as the
   // Sales Report, which already discloses margin at it; equal to the endpoint's @PreAuthorize.
   {
@@ -743,6 +807,24 @@ export const ADMIN_ROUTES: Routes = [
       import('./reporting/sales-summary-report.component').then(
         (m) => m.SalesSummaryReportComponent,
       ),
+  },
+  // G-29 Cashier exceptions — same code as GET /reports/cashier-exceptions and the nav entry
+  // (POS.CASHUP.VIEW, managers: it shows every cashier's till).
+  {
+    path: 'reports/cashier-exceptions',
+    canActivate: [requirePermission('POS.CASHUP.VIEW')],
+    loadComponent: () =>
+      import('./reporting/cashier-exceptions-report.component').then(
+        (m) => m.CashierExceptionsReportComponent,
+      ),
+  },
+  // G-29 Leakage feed — same code as GET /reports/leakage and the nav entry (POS.CASHUP.VIEW, the
+  // cashier exceptions code: it shows every cashier's till).
+  {
+    path: 'reports/leakage',
+    canActivate: [requirePermission('POS.CASHUP.VIEW')],
+    loadComponent: () =>
+      import('./reporting/leakage-feed.component').then((m) => m.LeakageFeedComponent),
   },
   // Daily cash-up by payment method — POS.CASHUP.VIEW (managers): it shows every cashier's takings.
   {
@@ -1065,6 +1147,15 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.PayrollStatutoryReportComponent,
       ),
   },
+  // G-59: payroll runs vs their GL journals. Same pair as GET /api/v1/reports/payroll-gl-reconciliation.
+  {
+    path: 'reports/payroll-gl-reconciliation',
+    canActivate: [requireAllPermissions('HR.PAYROLL.VIEW', 'GL.VIEW')],
+    loadComponent: () =>
+      import('./hr-payroll/payroll-gl-reconciliation.component').then(
+        (m) => m.PayrollGlReconciliationComponent,
+      ),
+  },
   {
     path: 'hr/payslips/uid/:uid',
     canActivate: [requirePermission('HR.PAYROLL.VIEW')],
@@ -1222,6 +1313,13 @@ export const ADMIN_ROUTES: Routes = [
       import('./pos/pos-session-detail.component').then((m) => m.PosSessionDetailComponent),
   },
   {
+    // G-54: till sync health — POS.TILL.VIEW, the GET /pos/till-health code.
+    path: 'pos/till-health',
+    canActivate: [requirePermission('POS.TILL.VIEW')],
+    loadComponent: () =>
+      import('./pos/pos-till-health.component').then((m) => m.PosTillHealthComponent),
+  },
+  {
     path: 'pos/offline-review',
     canActivate: [requirePermission('POS.OFFLINE.REVIEW')],
     loadComponent: () =>
@@ -1251,6 +1349,16 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('RESTAURANT.KITCHEN.MANAGE')],
     loadComponent: () =>
       import('./restaurant/restaurant-kitchen.component').then((m) => m.RestaurantKitchenComponent),
+  },
+  // RST-G27 Kitchen speed — SALES.INVOICE.VIEW, the same code as GET
+  // /reports/restaurant/kitchen-speed and the nav entry.
+  {
+    path: 'restaurant/kitchen-speed',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/kitchen-speed-report.component').then(
+        (m) => m.KitchenSpeedReportComponent,
+      ),
   },
   // Reports per waiter (J COB 2026-10-30) — the Sales Report's code, equal to the endpoints.
   {
@@ -1569,6 +1677,26 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('AR.VIEW')],
     loadComponent: () =>
       import('./ar/ar-receipt-detail.component').then((m) => m.ArReceiptDetailComponent),
+  },
+  // ── AP debit notes list + apply (B-18) ────────────────────────────────────
+  {
+    path: 'ap/debit-notes',
+    canActivate: [requirePermission('AP.VIEW')],
+    loadComponent: () =>
+      import('./ap/debit-notes-list.component').then((m) => m.DebitNotesListComponent),
+  },
+  // ── AR credit notes + write-offs lists (S-43) ─────────────────────────────
+  {
+    path: 'ar/credit-notes',
+    canActivate: [requirePermission('AR.VIEW')],
+    loadComponent: () =>
+      import('./ar/ar-credit-notes-list.component').then((m) => m.ArCreditNotesListComponent),
+  },
+  {
+    path: 'ar/write-offs',
+    canActivate: [requirePermission('AR.VIEW')],
+    loadComponent: () =>
+      import('./ar/ar-write-offs-list.component').then((m) => m.ArWriteOffsListComponent),
   },
   // ── AR Ageing + Balance ───────────────────────────────────────────────────
   {

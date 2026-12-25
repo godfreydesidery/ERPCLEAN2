@@ -85,6 +85,8 @@ export interface WorkOrderDto {
   createdBy: string;
   components: WorkOrderComponentDto[];
   operations: WorkOrderOperationDto[];
+  /** Display name of createdBy; null when it cannot be resolved. */
+  createdByName?: string | null;
 }
 
 // ── Report: WorkOrderCostReportDto ───────────────────────────────────────────

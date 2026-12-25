@@ -38,14 +38,25 @@ public record DocumentRenderModel(
      * @param signatories   sign-off labels printed as blank ruled lines at the foot ("Prepared By",
      *                      "Checked By", …); empty for documents that are not signed on paper
      * @param printFooter   the print footprint line (printed on / at / by / from); null to omit
+     * @param codeHeading   heading over the item-code column; null = "Code". A payslip uses the
+     *                      column for the line's kind ("Earning" / "Deduction"), not an item code
+     * @param descriptionHeading heading over the description column; null = "Product Description".
+     *                      Only documents that do not list products (payslip, debit note) set it
      */
     public record Layout(
             boolean      showItemCode,
             List<String> signatories,
-            String       printFooter
+            String       printFooter,
+            String       codeHeading,
+            String       descriptionHeading
     ) {
         public Layout {
             signatories = signatories != null ? List.copyOf(signatories) : List.of();
+        }
+
+        /** Product documents: the standard "Code" / "Product Description" headings. */
+        public Layout(boolean showItemCode, List<String> signatories, String printFooter) {
+            this(showItemCode, signatories, printFooter, null, null);
         }
 
         /** The default: no item-code column, no signature block, no print footprint. */

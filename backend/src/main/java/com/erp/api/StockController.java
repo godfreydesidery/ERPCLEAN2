@@ -10,6 +10,7 @@ import com.erp.modules.stock.service.LocationOnHandQuery;
 import com.erp.modules.stock.service.StockService;
 import com.erp.platform.common.api.ApiResponse;
 import com.erp.platform.common.api.PageMeta;
+import com.erp.platform.security.PermissionChecks;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.data.domain.Page;
@@ -46,9 +47,12 @@ public class StockController {
 
     private final StockService         stockService;
     private final LocationOnHandQuery  locationOnHandQuery;
+    private final PermissionChecks     perm;
 
     public StockController(StockService stockService,
-                            LocationOnHandQuery locationOnHandQuery) {
+                            LocationOnHandQuery locationOnHandQuery,
+                            PermissionChecks perm) {
+        this.perm                = perm;
         this.stockService        = stockService;
         this.locationOnHandQuery = locationOnHandQuery;
     }
@@ -137,19 +141,23 @@ public class StockController {
             @RequestParam Long branchId,
             Pageable pageable) {
         Page<LocationOnHandRowDto> page =
-                locationOnHandQuery.queryForBranch(companyId, branchId, pageable);
+                locationOnHandQuery.queryForBranch(companyId, branchId, pageable,
+                        perm.has("INVENTORY.VALUATION.VIEW"));
         return ApiResponse.ok(page.getContent(), PageMeta.from(page));
     }
 
     /**
      * GET /api/v1/stock/on-hand/by-product/uid/{productUid}?companyId= — all locations holding the
      * product identified by uid. Requires STOCK.VIEW.
+     * Narrowed to the caller's readable branches; value and average cost are null unless the caller
+     * also holds INVENTORY.VALUATION.VIEW.
      */
     @GetMapping("/on-hand/by-product/uid/{productUid}")
     @PreAuthorize("@perm.has('STOCK.VIEW')")
     public List<LocationOnHandRowDto> listOnHandByProduct(
             @PathVariable String productUid,
             @RequestParam Long companyId) {
-        return locationOnHandQuery.queryForProductByUid(companyId, productUid);
+        return locationOnHandQuery.queryForProductByUid(companyId, productUid,
+                perm.has("INVENTORY.VALUATION.VIEW"));
     }
 }

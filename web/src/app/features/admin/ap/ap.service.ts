@@ -8,6 +8,7 @@ import {
   AcceptVarianceRequest,
   ApBalanceDto,
   ApDebitNoteDto,
+  ApplyDebitNoteLine,
   ApPaymentDto,
   ApAgeingRowDto,
   ApSupplierAgeingRowDto,
@@ -172,9 +173,15 @@ export class ApService {
     return this.http.post<ApDebitNoteDto>(`${this.base}/debit-notes`, request);
   }
 
+  /** Apply a debit note to open bills: POST /ap/debit-notes/uid/{uid}/apply (AP.DEBITNOTE). */
+  applyDebitNote(uid: string, allocations: ApplyDebitNoteLine[]): Observable<ApDebitNoteDto> {
+    return this.http.post<ApDebitNoteDto>(`${this.base}/debit-notes/uid/${uid}/apply`, { allocations });
+  }
+
+  /** The server filters by `supplierId` (a body id), not a uid. */
   listDebitNotes(
     companyId: string,
-    supplierUid?: string,
+    supplierId?: string,
     page = 0,
     size = 20,
   ): Observable<ApDebitNotePage> {
@@ -182,7 +189,7 @@ export class ApService {
       .set('companyId', companyId)
       .set('page', String(page))
       .set('size', String(size));
-    if (supplierUid?.trim()) params = params.set('supplierUid', supplierUid.trim());
+    if (supplierId?.trim()) params = params.set('supplierId', supplierId.trim());
 
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     return this.http
@@ -222,10 +229,14 @@ export class ApService {
     return this.http.get<ApSupplierAgeingRowDto[]>(`${this.base}/statement/ageing/by-supplier`, { params });
   }
 
-  getReconciliation(companyId: string): Observable<ApReconciliationDto> {
-    return this.http.get<ApReconciliationDto>(`${this.base}/statement/reconciliation`, {
-      params: { companyId },
-    });
+  /**
+   * Supplier sub-ledger vs the AP control account (AP.VIEW), as at `asAt` (yyyy-MM-dd; the server
+   * defaults to today when omitted) — G-59.
+   */
+  getReconciliation(companyId: string, asAt?: string): Observable<ApReconciliationDto> {
+    let params = new HttpParams().set('companyId', companyId);
+    if (asAt) params = params.set('asAt', asAt);
+    return this.http.get<ApReconciliationDto>(`${this.base}/statement/reconciliation`, { params });
   }
 
   // ── Exports (binary download; gated AP.VIEW + REPORT.EXPORT) ──────────────

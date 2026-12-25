@@ -101,3 +101,9 @@ gradle.taskGraph.whenReady {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The app lock's fingerprint prompt (local_auth, G-33) needs an AppCompat launch theme on
+    // Android 8 and below; this makes that theme available whatever local_auth pulls in.
+    implementation("androidx.appcompat:appcompat:1.6.1")
+}

@@ -14,6 +14,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { CustomerService } from './customer.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 const DEFAULT_SIZE = 20;
@@ -30,7 +31,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-customer-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
+  imports: [CurrencySelectComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './customer-list.component.html',
   styleUrl: './customer-list.component.scss',
 })
@@ -65,6 +66,20 @@ export class CustomerListComponent {
   readonly newVatRegistered = signal(false);
   readonly newVrn = signal('');
   readonly newBusinessRegNo = signal('');
+  // Contact, address and credit terms (PSL-01) — sent with the create so a new customer is complete.
+  readonly newPhone = signal('');
+  readonly newEmail = signal('');
+  readonly newPhysicalAddress = signal('');
+  readonly newPostalAddress = signal('');
+  readonly newRegion = signal('');
+  readonly newDistrict = signal('');
+  readonly newCreditAmount = signal('');
+  readonly newCreditCurrency = signal('TZS');
+  readonly newPaymentTermsDays = signal('');
+  readonly isNewCreditAccount = computed(() => this.newCustomerKind() === 'CREDIT_ACCOUNT');
+  readonly selectedCompanyUid = computed(
+    () => this.companies().find((c) => c.id === this.selectedCompanyId())?.uid ?? '',
+  );
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
   readonly showCreateForm = signal(false);
@@ -185,6 +200,20 @@ export class CustomerListComponent {
     this.newVatRegistered.set(false);
     this.newVrn.set('');
     this.newBusinessRegNo.set('');
+    this.newPhone.set('');
+    this.newEmail.set('');
+    this.newPhysicalAddress.set('');
+    this.newPostalAddress.set('');
+    this.newRegion.set('');
+    this.newDistrict.set('');
+    this.newCreditAmount.set('');
+    this.newCreditCurrency.set('TZS');
+    this.newPaymentTermsDays.set('');
+  }
+
+  /** Coerce a value from ngModel on type="number" to string; prevents .trim() crashes. */
+  coerceNumStr(v: string | number | null | undefined): string {
+    return v === null || v === undefined ? '' : String(v);
   }
 
   onNewVatRegisteredChange(checked: boolean): void {
@@ -204,6 +233,18 @@ export class CustomerListComponent {
       this.formError.set('A business party must have a TIN (BR-PARTY-04).');
       return;
     }
+    // Credit terms only apply to a credit account (same rule as the detail screen).
+    const creditAmount = this.newCreditAmount().trim();
+    if (this.isNewCreditAccount() && creditAmount && !/^\d+(\.\d{1,4})?$/.test(creditAmount)) {
+      this.formError.set('Credit limit must be a positive number, e.g. 1000000.00.');
+      return;
+    }
+    const termsText = this.newPaymentTermsDays().trim();
+    const termsDays = this.isNewCreditAccount() && termsText ? parseInt(termsText, 10) : undefined;
+    if (termsDays !== undefined && (!Number.isInteger(termsDays) || termsDays < 0)) {
+      this.formError.set('Payment terms must be a whole number of days.');
+      return;
+    }
     this.saving.set(true);
     this.formError.set(null);
     const vatRegistered = this.newVatRegistered();
@@ -218,6 +259,17 @@ export class CustomerListComponent {
       vrn: vatRegistered ? (this.newVrn().trim() || undefined) : undefined,
       businessRegNo: this.newBusinessRegNo().trim() || undefined,
       customerKind: this.newCustomerKind(),
+      phone: this.newPhone().trim() || undefined,
+      email: this.newEmail().trim() || undefined,
+      physicalAddress: this.newPhysicalAddress().trim() || undefined,
+      postalAddress: this.newPostalAddress().trim() || undefined,
+      region: this.newRegion().trim() || undefined,
+      district: this.newDistrict().trim() || undefined,
+      creditLimit:
+        this.isNewCreditAccount() && creditAmount
+          ? { amount: creditAmount, currency: this.newCreditCurrency().trim() || 'TZS' }
+          : undefined,
+      paymentTermsDays: termsDays,
     };
     this.customerService.create(request).subscribe({
       next: (created) => {
