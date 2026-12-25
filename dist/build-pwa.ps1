@@ -5,7 +5,7 @@
       double-click dist\build-pwa.cmd           # the easy way
       .\dist\build-pwa.ps1                       # tests, build, stamp, zip
       .\dist\build-pwa.ps1 -SkipTests            # quick local build only - never for a deploy
-      .\dist\build-pwa.ps1 -Force                # overwrite an existing zip of this version
+      .\dist\build-pwa.ps1 -Force                # overwrite a zip already in this minute's folder
 
     WEB ONLY. It does not touch the Android build: it compiles the separate web
     entry point lib\main_web.dart, and build-hq.ps1 / the APKs are unaffected.
@@ -22,8 +22,11 @@
       5. stamps web\sw.js with VERSION = <app version>-<content hash> and the
          precache list - so EVERY deploy that changes any file is a new
          version, and the browser offers "A new version is ready";
-      6. zips build\web to dist\orbixapp\OrbixApp-<version>.zip with a .json
-         record (version, commit, SHA-256). Zips are git-ignored.
+      6. zips build\web to
+         dist\orbixapp\<yyyy-MM-dd_HHmm>_<version>\OrbixApp-<fileversion>.zip (e.g.
+         dist\orbixapp\2026-12-25_1840_1.7.0+17\OrbixApp-1.7.0-17.zip) with a .json record
+         (version, commit, SHA-256) and a BUILD.txt. One dated folder per run; zips are
+         git-ignored. deploy-pwa-iis.ps1 still finds OrbixApp-*.zip - copy the zip to its drop folder.
 
     Deploy the zip with WINDOWS_EC2_DEPLOYMENT.md (repo root).
     Requirements: Flutter, git.
@@ -42,7 +45,8 @@ $RepoRoot  = Split-Path -Parent $ScriptDir
 $AppDir    = Join-Path $RepoRoot 'mobile_exec'
 $Pubspec   = Join-Path $AppDir 'pubspec.yaml'
 $WebOut    = Join-Path $AppDir 'build\web'
-$OutDir    = Join-Path $ScriptDir 'orbixapp'
+$OutRoot   = Join-Path $ScriptDir 'orbixapp'
+$Stamp     = Get-Date    # taken ONCE: every output of this run shares one folder
 $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
 function Write-Step { param([string]$m) Write-Host ''; Write-Host "==> $m" -ForegroundColor White }
@@ -70,9 +74,11 @@ $Commit = (& git -C $RepoRoot rev-parse --short HEAD).Trim()
 $Dirty = [bool](& git -C $RepoRoot status --porcelain -- mobile_exec)
 Write-Step "Orbix App $AppVersion (commit $Commit$(if ($Dirty) { ', UNCOMMITTED changes' }))"
 
+$FolderName = "$($Stamp.ToString('yyyy-MM-dd_HHmm'))_$AppVersion"
+$OutDir = Join-Path $OutRoot $FolderName
 $Zip = Join-Path $OutDir "OrbixApp-$FileVersion.zip"
 if ((Test-Path $Zip) -and -not $Force) {
-    Stop-WithError "$Zip already exists. Bump the version in pubspec.yaml, or pass -Force."
+    Stop-WithError "$Zip already exists (same-minute re-run). Wait a minute, or pass -Force."
 }
 
 # ---------------------------------------------------------------- 2. tests
@@ -174,5 +180,24 @@ $record = [ordered]@{
 }
 [IO.File]::WriteAllText(($Zip -replace '\.zip$', '.json'), ($record | ConvertTo-Json), $Utf8NoBom)
 Write-Ok ("{0}  ({1:N1} MB site, sha256 {2}...)" -f $Zip, ($total / 1MB), $zipHash.Substring(0, 12))
+$fullCommit = (& git -C $RepoRoot rev-parse HEAD).Trim()
+$branch = (& git -C $RepoRoot rev-parse --abbrev-ref HEAD).Trim()
+$jsonPath = $Zip -replace '\.zip$', '.json'
+$lines = @(
+    'Orbix App (PWA) build',
+    '',
+    'Product : Orbix App (PWA, served by IIS at https://app.orbixsystems.app)',
+    "Version : $AppVersion  (service worker $Version)",
+    "Built   : $($Stamp.ToString('yyyy-MM-dd HH:mm:ss zzz'))",
+    "Commit  : $Commit$(if ($Dirty) { '+uncommitted' })  ($fullCommit)",
+    "Branch  : $branch",
+    '',
+    'Files (SHA-256  file):'
+)
+foreach ($f in $Zip, $jsonPath) {
+    $lines += "$((Get-FileHash -Algorithm SHA256 -LiteralPath $f).Hash.ToLower())  $(Split-Path -Leaf $f)"
+}
+[IO.File]::WriteAllText((Join-Path $OutDir 'BUILD.txt'), (($lines -join "`r`n") + "`r`n"), $Utf8NoBom)
 Write-Host ''
+Write-Host "Folder: $OutDir" -ForegroundColor White
 Write-Host "Deploy: unzip into the IIS site folder - see WINDOWS_EC2_DEPLOYMENT.md" -ForegroundColor White

@@ -18,7 +18,7 @@ on port **8081**.
 
 | | |
 |---|---|
-| Artefact | `dist\orbixapp\OrbixApp-<version>.zip` (built by `dist\build-pwa.cmd`) |
+| Artefact | `dist\orbixapp\<yyyy-MM-dd_HHmm>_<version>\OrbixApp-<version>.zip` (built by `dist\build-pwa.cmd`) |
 | Contents | static files only — `index.html`, `main.dart.js`, CanvasKit engine, icons, `manifest.webmanifest`, `sw.js` (service worker), `offline.html`, `web.config` |
 | Server-side code | none. The app talks to the ERP API that is already running. |
 | Secrets in the build | none. No passwords, keys or server addresses are compiled in; the app calls `/api/v1` on its own origin. |
@@ -152,9 +152,10 @@ Double-click `dist\build-pwa.cmd`, or:
 .\dist\build-pwa.ps1            # runs flutter test, builds, stamps sw.js, zips
 ```
 
-Output: `dist\orbixapp\OrbixApp-<version>.zip` plus a `.json` record beside it
-(version, commit, SHA-256). The script refuses to overwrite an existing zip of
-the same version unless you pass `-Force`. Bump `version:` in
+Output: `dist\orbixapp\<yyyy-MM-dd_HHmm>_<version>\OrbixApp-<version>.zip` plus a `.json`
+record beside it (version, commit, SHA-256) and a `BUILD.txt`. Each run gets its own
+dated folder, so earlier builds are kept; `-Force` only matters for a re-run in the
+same minute. Bump `version:` in
 `mobile_exec/pubspec.yaml` (and `lib/app/version.dart`) for a new release.
 
 ### 4.2 Deploy (server)

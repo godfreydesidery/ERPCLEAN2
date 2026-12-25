@@ -30,10 +30,14 @@
     Steps: read the version from mobile_exec\pubspec.yaml, run `flutter test` once, then per brand
     check its compiled profile (test\brand_test.dart with that brand's defines), run
     `flutter build apk --release --flavor <id>` and copy the APK to
-    dist\orbixhq\<AppName>-<version>[-<tag>].apk with a .json record beside it (brand, app id,
-    version, commit, server, SHA-256). APKs are git-ignored.
+    dist\orbixhq\<yyyy-MM-dd_HHmm>_<version>[_<tag>]\<AppName>-<version>[-<tag>].apk with a .json
+    record beside it (brand, app id, version, commit, server, SHA-256). Every run gets its own
+    dated folder (stamp taken once at start, local time), e.g.
+    dist\orbixhq\2026-12-25_1840_1.7.0+17\Kilimanjaro-1.7.0.apk, plus a BUILD.txt listing the
+    commit, branch and SHA-256 of every APK built in that run. APKs are git-ignored.
 
-    It refuses to overwrite an existing APK unless -Force. Never builds with
+    A run never collides with an earlier build (new folder per run). -Force only matters if the
+    same folder already holds the APK (two runs in the same minute). Never builds with
     POS_ALLOW_INSECURE_TLS.
 
     Requirements: Flutter with the Android toolchain, git.
@@ -53,7 +57,7 @@ param(
     [switch] $NoProbe,
     # Skip the test suite. For a quick local build only - never for a client.
     [switch] $SkipTests,
-    # Overwrite an existing APK of this version.
+    # Overwrite an existing APK in this run's folder (same-minute re-run).
     [switch] $Force
 )
 
@@ -64,7 +68,8 @@ $RepoRoot  = Split-Path -Parent $ScriptDir
 $AppDir    = Join-Path $RepoRoot 'mobile_exec'
 $BrandsDir = Join-Path $AppDir 'brands'
 $Pubspec   = Join-Path $AppDir 'pubspec.yaml'
-$OutDir    = Join-Path $ScriptDir 'orbixhq'
+$OutRoot   = Join-Path $ScriptDir 'orbixhq'
+$Stamp     = Get-Date                    # taken ONCE: every output of this run shares one folder
 $BaseAppId = 'net.otapp.orbix.hq'      # android/app/build.gradle.kts; customer = <base>.<id>
 $Generic   = 'orbix'
 
@@ -248,6 +253,9 @@ foreach ($b in $Brands) {
 
 # ---------------------------------------------------------------------------
 Write-Step 'Checking outputs'
+$FolderName = "$($Stamp.ToString('yyyy-MM-dd_HHmm'))_$Version"
+if ($Tag) { $FolderName = "${FolderName}_$Tag" }
+$OutDir = Join-Path $OutRoot $FolderName
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 foreach ($b in $Brands) {
     $name = "$($b.FileBase)-$BuildName"
@@ -255,11 +263,11 @@ foreach ($b in $Brands) {
     $b | Add-Member -NotePropertyName ApkPath -NotePropertyValue (Join-Path $OutDir "$name.apk")
     if ((Test-Path $b.ApkPath) -and -not $Force) {
         if (-not $NonInteractive) {
-            Write-Warn "$(Split-Path -Leaf $b.ApkPath) already exists (a build of this same version)"
+            Write-Warn "$(Split-Path -Leaf $b.ApkPath) already exists in $FolderName"
             if (Read-YesNo '  Replace it?') { continue }
         }
         Stop-WithError ("$($b.ApkPath) already exists.`n`n" +
-            "Bump 'version:' in mobile_exec\pubspec.yaml (and lib\app\version.dart), pass -Tag, or -Force to replace it.")
+            "Wait a minute (the folder name carries the build minute), or pass -Force to replace it.")
     }
 }
 Write-Ok 'output names checked'
@@ -343,12 +351,34 @@ foreach ($b in $Brands) {
 }
 
 # ---------------------------------------------------------------------------
+$full = ''
+Push-Location $RepoRoot
+try { $full = (& git rev-parse HEAD | Select-Object -First 1).Trim() } finally { Pop-Location }
+$lines = @(
+    'OrbixHQ Android build',
+    '',
+    "Product : OrbixHQ (Android APK)",
+    "Version : $Version",
+    "Built   : $($Stamp.ToString('yyyy-MM-dd HH:mm:ss zzz'))",
+    "Commit  : $Commit  ($full)",
+    "Branch  : $GitBranch"
+)
+if ($Tag) { $lines += "Tag     : $Tag" }
+$lines += ''
+$lines += 'Files (SHA-256  file  brand  server):'
+foreach ($b in $Built) {
+    $h = (Get-FileHash -Algorithm SHA256 $b.ApkPath).Hash
+    $srv = $(if ($b.Server) { $b.Server } else { '(none - asks on first launch)' })
+    $lines += "$h  $(Split-Path -Leaf $b.ApkPath)  $($b.Id)  $srv"
+}
+[IO.File]::WriteAllText((Join-Path $OutDir 'BUILD.txt'), (($lines -join "`r`n") + "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+
 Write-Step 'Done'
 foreach ($b in $Built) {
     $srv = $(if ($b.Server) { $b.Server } else { '(asks on first launch)' })
     Write-Host ("  {0,-30} {1,-30} {2}" -f (Split-Path -Leaf $b.ApkPath), $b.AppId, $srv)
 }
 Write-Host ''
-Write-Host "  in $OutDir  (version $Version, $Commit)"
-Write-Host '  Each APK has a .json record beside it: brand, app id, server, commit, SHA-256.'
+Write-Host "  Build folder: $OutDir"
+Write-Host "  (version $Version, $Commit). Each APK has a .json record beside it; BUILD.txt lists them all."
 Write-Host ''

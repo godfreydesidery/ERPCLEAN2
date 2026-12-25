@@ -1,6 +1,6 @@
 @echo off
 rem Builds the Orbix App PWA. Double-click this file (or right-click, Open).
-rem Runs the tests, builds the web app and zips it to dist\orbixapp\.
+rem Runs the tests, builds the web app and zips it to a dated folder under dist\orbixapp\.
 rem Options still work from a terminal:  build-pwa.cmd -SkipTests
 rem Everything else lives in build-pwa.ps1 beside this file.
 setlocal
