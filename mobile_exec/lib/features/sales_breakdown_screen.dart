@@ -290,7 +290,7 @@ class _Bar extends StatelessWidget {
               backgroundColor: HqColors.line,
               color: highlight ? HqColors.warn : HqColors.brand,
               semanticsLabel: label,
-              semanticsValue: pct(share * 100),
+              semanticsValue: shareSemantics(share),
             ),
           ),
           const SizedBox(height: 4),

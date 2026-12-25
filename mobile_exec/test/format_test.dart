@@ -76,4 +76,19 @@ void main() {
       expect(pp(-2.5), '-2.5pp');
     });
   });
+
+  group('shareSemantics', () {
+    test('is a plain number, which a progress bar\'s semantics value must be',
+        () {
+      expect(shareSemantics(1), '100.0');
+      expect(shareSemantics(0.885), '88.5');
+      expect(shareSemantics(0), '0.0');
+      expect(double.tryParse(shareSemantics(0.333)), isNotNull);
+    });
+
+    test('stays within 0..100 for a share outside 0..1', () {
+      expect(shareSemantics(1.4), '100.0');
+      expect(shareSemantics(-0.2), '0.0');
+    });
+  });
 }
