@@ -76,6 +76,18 @@ $Generic   = 'orbix'
 function Write-Step { param([string]$m) Write-Host ''; Write-Host "==> $m" -ForegroundColor White }
 function Write-Ok   { param([string]$m) Write-Host "  ok  $m" -ForegroundColor Green }
 function Write-Warn { param([string]$m) Write-Host "  !!  $m" -ForegroundColor Yellow }
+# Earlier build folders of this same version (and tag). Two different builds that carry one
+# version cannot be told apart on a phone or till, so a rebuild meant for hand-out wants a bump.
+function Get-SameVersionBuilds {
+    param([string]$Root, [string]$Version, [string]$Tag, [string]$Current)
+    if (-not (Test-Path $Root)) { return @() }
+    $tail = [regex]::Escape($Version)
+    if ($Tag) { $tail = $tail + '_' + [regex]::Escape($Tag) }
+    $pattern = '^\d{4}-\d{2}-\d{2}_\d{4}_' + $tail + '$'
+    return @(Get-ChildItem -LiteralPath $Root -Directory |
+        Where-Object { $_.Name -match $pattern -and $_.Name -ne $Current } |
+        Sort-Object Name | ForEach-Object { $_.Name })
+}
 function Stop-WithError {
     param([string]$m)
     Write-Host ''; Write-Host 'ERROR' -ForegroundColor Red; Write-Host ''; Write-Host $m; Write-Host ''
@@ -256,6 +268,11 @@ Write-Step 'Checking outputs'
 $FolderName = "$($Stamp.ToString('yyyy-MM-dd_HHmm'))_$Version"
 if ($Tag) { $FolderName = "${FolderName}_$Tag" }
 $OutDir = Join-Path $OutRoot $FolderName
+$SameVersion = Get-SameVersionBuilds -Root $OutRoot -Version $Version -Tag $Tag -Current $FolderName
+if ($SameVersion.Count -gt 0) {
+    Write-Warn ("version $Version was already built: " + ($SameVersion -join ', '))
+    Write-Warn "phones and tills cannot tell two builds of one version apart - bump 'version:' in mobile_exec\pubspec.yaml (and lib\app\version.dart) if this build is to be handed out"
+}
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 foreach ($b in $Brands) {
     $name = "$($b.FileBase)-$BuildName"
@@ -381,4 +398,7 @@ foreach ($b in $Built) {
 Write-Host ''
 Write-Host "  Build folder: $OutDir"
 Write-Host "  (version $Version, $Commit). Each APK has a .json record beside it; BUILD.txt lists them all."
+if ($SameVersion.Count -gt 0) {
+    Write-Warn ("same version as earlier build(s): " + ($SameVersion -join ', ') + ' - bump the version before handing it out')
+}
 Write-Host ''

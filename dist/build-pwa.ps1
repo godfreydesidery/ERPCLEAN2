@@ -51,6 +51,19 @@ $Utf8NoBom = New-Object System.Text.UTF8Encoding $false
 
 function Write-Step { param([string]$m) Write-Host ''; Write-Host "==> $m" -ForegroundColor White }
 function Write-Ok   { param([string]$m) Write-Host "  ok  $m" -ForegroundColor Green }
+function Write-Warn { param([string]$m) Write-Host "  !!  $m" -ForegroundColor Yellow }
+# Earlier build folders of this same version (and tag). Two different builds that carry one
+# version cannot be told apart on a phone or till, so a rebuild meant for hand-out wants a bump.
+function Get-SameVersionBuilds {
+    param([string]$Root, [string]$Version, [string]$Tag, [string]$Current)
+    if (-not (Test-Path $Root)) { return @() }
+    $tail = [regex]::Escape($Version)
+    if ($Tag) { $tail = $tail + '_' + [regex]::Escape($Tag) }
+    $pattern = '^\d{4}-\d{2}-\d{2}_\d{4}_' + $tail + '$'
+    return @(Get-ChildItem -LiteralPath $Root -Directory |
+        Where-Object { $_.Name -match $pattern -and $_.Name -ne $Current } |
+        Sort-Object Name | ForEach-Object { $_.Name })
+}
 function Stop-WithError {
     param([string]$m)
     Write-Host ''; Write-Host 'ERROR' -ForegroundColor Red; Write-Host ''; Write-Host $m; Write-Host ''
@@ -76,6 +89,11 @@ Write-Step "Orbix App $AppVersion (commit $Commit$(if ($Dirty) { ', UNCOMMITTED 
 
 $FolderName = "$($Stamp.ToString('yyyy-MM-dd_HHmm'))_$AppVersion"
 $OutDir = Join-Path $OutRoot $FolderName
+$SameVersion = Get-SameVersionBuilds -Root $OutRoot -Version $AppVersion -Tag '' -Current $FolderName
+if ($SameVersion.Count -gt 0) {
+    Write-Warn ("version $AppVersion was already built: " + ($SameVersion -join ', '))
+    Write-Warn "phones and tills cannot tell two builds of one version apart - bump 'version:' in mobile_exec\pubspec.yaml (and lib\app\version.dart) if this build is to be handed out"
+}
 $Zip = Join-Path $OutDir "OrbixApp-$FileVersion.zip"
 if ((Test-Path $Zip) -and -not $Force) {
     Stop-WithError "$Zip already exists (same-minute re-run). Wait a minute, or pass -Force."
@@ -200,4 +218,7 @@ foreach ($f in $Zip, $jsonPath) {
 [IO.File]::WriteAllText((Join-Path $OutDir 'BUILD.txt'), (($lines -join "`r`n") + "`r`n"), $Utf8NoBom)
 Write-Host ''
 Write-Host "Folder: $OutDir" -ForegroundColor White
+if ($SameVersion.Count -gt 0) {
+    Write-Warn ("same version as earlier build(s): " + ($SameVersion -join ', ') + ' - bump the version before handing it out')
+}
 Write-Host "Deploy: unzip into the IIS site folder - see WINDOWS_EC2_DEPLOYMENT.md" -ForegroundColor White

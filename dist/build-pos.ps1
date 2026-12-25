@@ -82,6 +82,18 @@ $Stamp      = Get-Date    # taken ONCE: zip, setup.exe and BUILD.txt of this run
 function Write-Step { param([string]$m) Write-Host ''; Write-Host "==> $m" -ForegroundColor White }
 function Write-Ok   { param([string]$m) Write-Host "  ok  $m" -ForegroundColor Green }
 function Write-Warn { param([string]$m) Write-Host "  !!  $m" -ForegroundColor Yellow }
+# Earlier build folders of this same version (and tag). Two different builds that carry one
+# version cannot be told apart on a phone or till, so a rebuild meant for hand-out wants a bump.
+function Get-SameVersionBuilds {
+    param([string]$Root, [string]$Version, [string]$Tag, [string]$Current)
+    if (-not (Test-Path $Root)) { return @() }
+    $tail = [regex]::Escape($Version)
+    if ($Tag) { $tail = $tail + '_' + [regex]::Escape($Tag) }
+    $pattern = '^\d{4}-\d{2}-\d{2}_\d{4}_' + $tail + '$'
+    return @(Get-ChildItem -LiteralPath $Root -Directory |
+        Where-Object { $_.Name -match $pattern -and $_.Name -ne $Current } |
+        Sort-Object Name | ForEach-Object { $_.Name })
+}
 function Stop-WithError {
     param([string]$m)
     Write-Host ''; Write-Host 'ERROR' -ForegroundColor Red; Write-Host ''; Write-Host $m; Write-Host ''
@@ -122,6 +134,11 @@ if ($Tag) { $FolderName = "${FolderName}_$Tag" }
 $OutDir  = Join-Path (Join-Path $ScriptDir 'orbixpos') $FolderName
 $ZipPath = Join-Path $OutDir "OrbixPOS-$Version$Suffix-windows.zip"
 Write-Ok "version $Version"
+$SameVersion = Get-SameVersionBuilds -Root (Join-Path $ScriptDir 'orbixpos') -Version $Version -Tag $Tag -Current $FolderName
+if ($SameVersion.Count -gt 0) {
+    Write-Warn ("version $Version was already built: " + ($SameVersion -join ', '))
+    Write-Warn "phones and tills cannot tell two builds of one version apart - bump 'version:' in pos_app\pubspec.yaml if this build is to be handed out"
+}
 if ($Server) { Write-Ok "fresh installs start on $Server (tag $Tag)" }
 
 if ((Test-Path $ZipPath) -and -not $Force) {
@@ -328,6 +345,9 @@ foreach ($f in @($ZipPath, $SetupPath) | Where-Object { $_ -and (Test-Path $_) }
 Write-Host ''
 Write-Host "Done. OrbixPOS $Version from $Branch @ $Commit" -ForegroundColor Green
 Write-Host "Folder:    $OutDir"
+if ($SameVersion.Count -gt 0) {
+    Write-Warn ("same version as earlier build(s): " + ($SameVersion -join ', ') + ' - bump the version before handing it out')
+}
 Write-Host "Zip:       $ZipPath"
 if ($SetupPath) { Write-Host "Installer: $SetupPath" }
 Write-Host 'Before handing it over: install it on a test PC, start OrbixPOS, and do a test sale + print.'
