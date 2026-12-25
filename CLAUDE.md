@@ -196,8 +196,10 @@ Prod/QA never wipe the DB (see the migration rules). `backend/Dockerfile` builds
 
 ### App build outputs — one dated folder per build (owner rule, 2026-12-25)
 
-Every OrbixHQ APK, Orbix App (PWA) and Orbix POS build goes into its **own dated folder** in the
-main checkout's `dist\`, never loose in `dist\` and never only in a worktree's `dist\`:
+Every OrbixHQ APK, Orbix App (PWA) and Orbix POS build goes into its **own dated folder** under
+`D:\My_Works\ERP\ERPCLEAN2\dist\`. The root is ERPCLEAN2, not its parent `D:\My_Works\ERP\`,
+where the `wt-*` worktrees live. A build run in a worktree is moved into ERPCLEAN2's `dist` and
+removed from the worktree. Never leave a build loose in `dist\`:
 
 - `dist\orbixhq\<yyyy-MM-dd_HHmm>_<version>[_<tag>]\`: all brand APKs of one run, each with its `.json`
 - `dist\orbixapp\<yyyy-MM-dd_HHmm>_<version>\`: the PWA zip and its `.json`
