@@ -67,6 +67,12 @@ String pct(num v, {bool sign = false}) {
   return '$p${v.toStringAsFixed(1)}%';
 }
 
+/// A share (0..1) as the screen-reader value of a progress bar: a plain
+/// number from 0 to 100, no "%" sign. Flutter requires a progress bar's
+/// semantics value to be a valid number; "100.0%" fails its check.
+String shareSemantics(num share) =>
+    (share * 100).clamp(0, 100).toStringAsFixed(1);
+
 /// Percentage-point change - never write "%" for a change in a percentage.
 String pp(num v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(1)}pp';
 
