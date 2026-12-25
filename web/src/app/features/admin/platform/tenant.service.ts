@@ -1,6 +1,7 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { SILENT_ERROR } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import { Organisation } from '../models/organisation.model';
 import { CreateTenantRequest, TenantEntry, TenantSummary } from './tenant.model';
@@ -31,9 +32,14 @@ export class TenantService {
     return this.http.post<Organisation>(`${this.base}/platform`, { confirmName });
   }
 
-  /** The branch the platform operator enters this tenant through (its default branch). */
+  /**
+   * The branch the platform operator enters this tenant through (a default branch, in any of its
+   * companies). SILENT_ERROR: the Tenants screen shows a refusal inline, so no global pop-up too.
+   */
   entry(uid: string): Observable<TenantEntry> {
-    return this.http.get<TenantEntry>(`${this.base}/uid/${uid}/entry`);
+    return this.http.get<TenantEntry>(`${this.base}/uid/${uid}/entry`, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
   }
 
   /** Sets a tenant's brand colour (`#rrggbb`), or clears it back to the default with null (V118). */

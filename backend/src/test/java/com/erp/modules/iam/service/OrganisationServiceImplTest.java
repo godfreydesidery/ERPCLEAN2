@@ -421,6 +421,93 @@ class OrganisationServiceImplTest {
         verify(organisations, never()).save(any(Organisation.class));
     }
 
+    // ---- Enter a tenant: land in a branch of ANY of its companies -------------------------------
+
+    private com.erp.modules.iam.repository.BranchRepository entryBranches;
+
+    /** The service with a branch repository the entry tests can stub. */
+    private OrganisationServiceImpl serviceForEntry() {
+        entryBranches = org.mockito.Mockito.mock(com.erp.modules.iam.repository.BranchRepository.class);
+        return new OrganisationServiceImpl(organisations, provisioning, audit,
+                new com.erp.platform.fiscal.FiscalisationProperties(null), companies, users,
+                entryBranches,
+                org.mockito.Mockito.mock(com.erp.modules.iam.repository.UserRoleRepository.class),
+                org.mockito.Mockito.mock(com.erp.platform.security.PlatformOrganisationRegistry.class),
+                org.mockito.Mockito.mock(com.erp.modules.subscription.service.SubscriptionService.class),
+                unrestrictedGate());
+    }
+
+    private static com.erp.modules.iam.domain.entity.Company company(Organisation org, Long id, String name) {
+        var c = new com.erp.modules.iam.domain.entity.Company(org, "C" + id, name);
+        ReflectionTestUtils.setField(c, "id", id);
+        return c;
+    }
+
+    private static com.erp.modules.iam.domain.entity.Branch branch(
+            com.erp.modules.iam.domain.entity.Company c, Long id, String code) {
+        var b = new com.erp.modules.iam.domain.entity.Branch(c, code, code + " branch");
+        ReflectionTestUtils.setField(b, "id", id);
+        ReflectionTestUtils.setField(b, "uid", "BRANCH-UID-" + id);   // assigned on persist otherwise
+        return b;
+    }
+
+    @Test
+    @DisplayName("enter: the first company by name has no branch, so the operator lands in the other company's default branch")
+    void entryUsesAnotherCompanyWhenTheFirstHasNoBranch() {
+        var svc = serviceForEntry();
+        Organisation org = organisation(42L, "Demo");
+        when(organisations.findByUid("demo-uid")).thenReturn(Optional.of(org));
+        var empty = company(org, 1L, "A New Company");
+        var trading = company(org, 2L, "Demo Trading");
+        var hq = branch(trading, 20L, "HQ");
+        when(companies.findByOrganisationIdOrderByName(42L)).thenReturn(List.of(empty, trading));
+        when(entryBranches.findByCompanyIdAndIsDefaultTrue(1L)).thenReturn(Optional.empty());
+        when(entryBranches.findByCompanyIdAndIsDefaultTrue(2L)).thenReturn(Optional.of(hq));
+        actingAs(7L, true);
+
+        var entry = svc.entryPoint("demo-uid");
+
+        assertThat(entry.branchUid()).isEqualTo("BRANCH-UID-20");
+        assertThat(entry.branchCode()).isEqualTo("HQ");
+        assertThat(entry.companyName()).isEqualTo("Demo Trading");
+    }
+
+    @Test
+    @DisplayName("enter: an active branch is preferred over an inactive default branch")
+    void entryPrefersAnActiveBranchOverAnInactiveDefault() {
+        var svc = serviceForEntry();
+        Organisation org = organisation(42L, "Demo");
+        when(organisations.findByUid("demo-uid")).thenReturn(Optional.of(org));
+        var first = company(org, 1L, "Alpha");
+        var closedDefault = branch(first, 10L, "OLD");
+        closedDefault.setStatus(MasterStatus.INACTIVE);
+        var open = branch(first, 11L, "SHOP");
+        when(companies.findByOrganisationIdOrderByName(42L)).thenReturn(List.of(first));
+        when(entryBranches.findByCompanyIdAndIsDefaultTrue(1L)).thenReturn(Optional.of(closedDefault));
+        when(entryBranches.findByCompanyIdOrderByName(1L)).thenReturn(List.of(closedDefault, open));
+        actingAs(7L, true);
+
+        assertThat(svc.entryPoint("demo-uid").branchCode()).isEqualTo("SHOP");
+    }
+
+    @Test
+    @DisplayName("enter: no branch in any company is refused with a message that says so")
+    void entryIsRefusedWhenNoCompanyHasABranch() {
+        var svc = serviceForEntry();
+        Organisation org = organisation(42L, "Demo");
+        when(organisations.findByUid("demo-uid")).thenReturn(Optional.of(org));
+        var a = company(org, 1L, "Alpha");
+        var b = company(org, 2L, "Beta");
+        when(companies.findByOrganisationIdOrderByName(42L)).thenReturn(List.of(a, b));
+        when(entryBranches.findByCompanyIdAndIsDefaultTrue(any())).thenReturn(Optional.empty());
+        when(entryBranches.findByCompanyIdOrderByName(any())).thenReturn(List.of());
+        actingAs(7L, true);
+
+        assertThatThrownBy(() -> svc.entryPoint("demo-uid"))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("None of this organisation's companies has a branch yet.");
+    }
+
     /** An organisation with an id, which a mock repository never assigns. */
     private static Organisation organisation(Long id, String name) {
         Organisation org = new Organisation(name);

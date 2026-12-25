@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
 import { SessionStore } from '../../../core/auth/session.store';
+import { SILENT_ERROR } from '../../../core/api/http-context.tokens';
 import { assertA11y } from '../../../../testing/a11y.helper';
 import { TenantSummary } from './tenant.model';
 import { TenantListComponent } from './tenant-list.component';
@@ -326,6 +327,19 @@ describe('TenantListComponent', () => {
     expect(s.activeBranchUid()).toBe('BR-ACME');
     expect(s.platformTenant()?.organisationName).toBe('Acme Traders');
     expect(nav).toHaveBeenCalledWith('/admin/home');
+  });
+
+  it('a refused Enter is shown on the page only, not as a global pop-up too', () => {
+    setup([tenant()]);
+    comp.enter(tenant());
+    const req = http.expectOne(`${base}/uid/T1/entry`);
+    expect(req.request.context.get(SILENT_ERROR)).toBe(true);
+    req.flush(
+      { data: null, errors: ["None of this organisation's companies has a branch yet."] },
+      { status: 404, statusText: 'Not Found' },
+    );
+    expect(comp.enterError()).toContain('has a branch yet');
+    expect(comp.entering()).toBeNull();
   });
 
   function asRoot(): void {
