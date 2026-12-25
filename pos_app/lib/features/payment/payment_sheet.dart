@@ -988,10 +988,20 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ],
       );
     } else {
+      // A named customer's balance strip plus a refusal or an "unsure" banner (with the
+      // manager-approval button under it) can be taller than the 620 sheet: the column then
+      // scrolls, with the tender list at its natural height, so no button falls off the bottom.
+      final customer = ref.read(cartProvider).customer;
+      final crowded = _rejection != null ||
+          _ambiguous ||
+          (customer != null && !customer.isWalkIn);
       body = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: _left(change)),
+          Expanded(
+              child: crowded
+                  ? SingleChildScrollView(child: _left(change, shrinkList: true))
+                  : _left(change)),
           SizedBox(width: 320, child: _right()),
         ],
       );
@@ -1057,7 +1067,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   }
 
   /// [compact]: the sheet scrolls, so nothing in it may claim the leftover height.
-  Widget _left(double change, {bool compact = false}) {
+  Widget _left(double change, {bool compact = false, bool shrinkList = false}) {
     final cart = ref.watch(cartProvider);
     return Padding(
       padding: EdgeInsets.all(compact ? 14 : 20),
@@ -1088,7 +1098,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           const SizedBox(height: 16),
           _tenderTypes(),
           const SizedBox(height: 14),
-          if (compact)
+          if (compact || shrinkList)
             _tenderList(shrink: true)
           else
             Expanded(child: _tenderList()),
