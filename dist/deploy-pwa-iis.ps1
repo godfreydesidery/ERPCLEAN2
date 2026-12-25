@@ -4,7 +4,7 @@
     SERVER TOOL: runs on the IIS server, not on the build machine. Copy this file
     to C:\deploy on the server once (WINDOWS_EC2_DEPLOYMENT.md section 4.2). For
     each release, copy OrbixApp-<version>.zip AND its OrbixApp-<version>.json from
-    dist\orbixapp\ into C:\deploy, then in an Administrator PowerShell:
+    dist\orbixapp\<date>_<version>\ into C:\deploy, then in an Administrator PowerShell:
 
       C:\deploy\deploy-pwa-iis.ps1                     # newest OrbixApp-*.zip in C:\deploy
       C:\deploy\deploy-pwa-iis.ps1 -Version 1.4.3-10   # a specific one

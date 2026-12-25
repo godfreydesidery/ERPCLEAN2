@@ -1069,8 +1069,8 @@ localhost. Command in §12 of the technical runbook.
 **Current builds are debug-signed.** Android warns on install; they are not distribution builds. A
 real release keystore is required before an app goes to a customer or a store.
 
-**Naming and delivery convention:** `dist/orbixhq/OrbixHQ-<version>-<target>.apk` and
-`dist/OrbixPOS-<version>-windows.zip`, with a README table recording which build carries which server
+**Naming and delivery convention:** `dist/orbixhq/<yyyy-MM-dd_HHmm>_<version>[_<tag>]/<App>-<version>.apk` and
+`dist/orbixpos/<yyyy-MM-dd_HHmm>_<version>[_<tag>]/OrbixPOS-<version>-windows.zip` (one dated folder per build, with a BUILD.txt), with a README table recording which build carries which server
 address. Keep that table current — it is how support answers "what is this phone pointed at?".
 
 **Support:** the OrbixHQ server address is behind a seven-tap gesture on the footer line, and is
