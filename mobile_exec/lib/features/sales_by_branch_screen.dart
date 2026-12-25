@@ -227,7 +227,7 @@ class _BranchRow extends StatelessWidget {
               backgroundColor: HqColors.line,
               color: HqColors.brand,
               semanticsLabel: '${row.branchName} share of sales',
-              semanticsValue: pct(share * 100),
+              semanticsValue: shareSemantics(share),
             ),
           ),
           const SizedBox(height: 4),

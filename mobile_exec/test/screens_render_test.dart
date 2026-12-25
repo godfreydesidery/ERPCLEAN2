@@ -176,6 +176,9 @@ void main() {
           tester.view.physicalSize = size;
           tester.view.devicePixelRatio = 1.0;
           addTearDown(tester.view.reset);
+          // Semantics on, as with a screen reader: catches invalid
+          // semantics values (e.g. a progress bar given "100.0%").
+          final semantics = tester.ensureSemantics();
 
           await tester.pumpWidget(
             AppScope(
@@ -185,8 +188,9 @@ void main() {
           );
           await tester.pump(const Duration(milliseconds: 50));
 
-          expect(tester.takeException(), isNull,
-              reason: '$name threw at $sizeName');
+          final thrown = tester.takeException();
+          semantics.dispose();
+          expect(thrown, isNull, reason: '$name threw at $sizeName');
         });
       });
     });
