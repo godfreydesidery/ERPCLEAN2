@@ -48,6 +48,7 @@ class NotificationsIT extends PostgresIntegrationTest {
     @Autowired NotificationTypeSeeder      typeSeeder;
     @Autowired NotificationRaiser          raiser;
     @Autowired NotificationScanner         scanner;
+    @Autowired NotificationNames           names;
     @Autowired NotificationInboxService    inboxService;
     @Autowired NotificationPreferenceService prefService;
     @Autowired NotificationTypeService     typeService;
@@ -203,6 +204,19 @@ class NotificationsIT extends PostgresIntegrationTest {
                     .setParameter("uid", userId).setParameter("cid", companyId)
                     .setParameter("bid", branchId).executeUpdate();
         });
+    }
+
+    /** The name lookups are plain SQL over other modules' tables: prove each one runs. */
+    @Test
+    void names_unknownDocuments_giveNull_andKnownRowsTheirName() {
+        assertThat(names.goodsReceiptNumber(companyId, "NO-SUCH-UID")).isNull();
+        assertThat(names.deliveryNumber(companyId, "NO-SUCH-UID")).isNull();
+        assertThat(names.approvalDocumentNumber(companyId, "PURCHASE_ORDER", "NO-SUCH-UID")).isNull();
+        assertThat(names.approvalDocumentNumber(companyId, "SALES_ORDER", "NO-SUCH-UID")).isNull();
+        assertThat(names.approvalDocumentNumber(companyId, "OTHER", "NO-SUCH-UID")).isNull();
+        assertThat(names.activeProducts(companyId, List.of(-1L))).isEmpty();
+        assertThat(names.branch(companyId, branchId)).isEqualTo("Main Branch");
+        assertThat(names.user(userId)).isEqualTo("Test User");
     }
 
     // ---- Inbox service ----

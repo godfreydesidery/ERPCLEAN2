@@ -1,6 +1,7 @@
 package com.erp.modules.notifications.events;
 
 import com.erp.modules.approvals.domain.dto.ApprovalSubmittedPayload;
+import com.erp.modules.notifications.service.NotificationNames;
 import com.erp.modules.notifications.service.NotificationTrigger;
 import com.erp.platform.events.DomainEvent;
 import com.erp.platform.events.DomainEventHandler;
@@ -8,6 +9,7 @@ import com.erp.platform.events.DomainEventType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -38,11 +40,14 @@ public class ApprovalSubmittedNotificationHandler implements DomainEventHandler 
 
     private final NotificationDispatcherCore core;
     private final ObjectMapper               objectMapper;
+    private final NotificationNames          names;
 
     public ApprovalSubmittedNotificationHandler(NotificationDispatcherCore core,
-                                                 ObjectMapper objectMapper) {
+                                                 ObjectMapper objectMapper,
+                                             NotificationNames names) {
         this.core         = core;
         this.objectMapper = objectMapper;
+        this.names        = names;
     }
 
     @Override
@@ -55,9 +60,11 @@ public class ApprovalSubmittedNotificationHandler implements DomainEventHandler 
     public void handle(DomainEvent event) {
         ApprovalSubmittedPayload payload = deserialise(event.getPayload());
         Map<String, String> vals = new HashMap<>();
-        vals.put("documentType", payload.documentType() != null ? payload.documentType() : "Document");
-        vals.put("documentUid",  payload.documentUid() != null ? payload.documentUid() : payload.requestUid());
-        vals.put("submittedBy",  "User#" + payload.submittedByUserId());
+        vals.put("documentType", readable(payload.documentType()));
+        // The template's placeholder is {documentUid}; people need the number.
+        vals.put("documentUid",  Objects.requireNonNullElse(names.approvalDocumentNumber(
+                event.getCompanyId(), payload.documentType(), payload.documentUid()), ""));
+        vals.put("submittedBy",  Objects.requireNonNullElse(names.user(payload.submittedByUserId()), "a colleague"));
         vals.put("sourceUid",    payload.requestUid());
 
         // Dynamic audience: the approver permission from the payload, falling back to catalogue default
@@ -70,6 +77,15 @@ public class ApprovalSubmittedNotificationHandler implements DomainEventHandler 
                 vals, event.getUid());
 
         core.dispatch(CONSUMER, event, trigger);
+    }
+
+    /** PURCHASE_ORDER → "Purchase order". */
+    static String readable(String documentType) {
+        if (documentType == null || documentType.isBlank()) {
+            return "Document";
+        }
+        String words = documentType.replace('_', ' ').toLowerCase(java.util.Locale.ROOT);
+        return Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 
     private ApprovalSubmittedPayload deserialise(String json) {

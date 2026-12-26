@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -10,6 +9,7 @@ import { NotificationDeliveryDto } from './models/notifications.model';
 import { NotificationsService, DeliveryLogPage } from './notifications.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
@@ -21,7 +21,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-notification-delivery-log',
-  imports: [EnumLabelPipe, FormsModule, SlicePipe, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './notification-delivery-log.component.html',
   styleUrl: './notification-delivery-log.component.scss',
 })

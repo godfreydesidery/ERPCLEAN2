@@ -65,7 +65,7 @@ public class NotificationScanner {
     private final StockOnHandRepository            stockOnHand;
     private final NotificationScanMarkerRepository markers;
     private final NotificationRaiser               raiser;
-    private final NotificationScanNames            names;
+    private final NotificationNames            names;
     private final CompanyCalendar                  calendar;
     private final TransactionTemplate              tx;
 
@@ -74,7 +74,7 @@ public class NotificationScanner {
                                 StockOnHandRepository stockOnHand,
                                 NotificationScanMarkerRepository markers,
                                 NotificationRaiser raiser,
-                                NotificationScanNames names,
+                                NotificationNames names,
                                 CompanyCalendar calendar,
                                 PlatformTransactionManager transactionManager) {
         this.companies   = companies;

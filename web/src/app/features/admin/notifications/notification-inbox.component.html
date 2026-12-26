@@ -102,7 +102,7 @@
                     }
                   </td>
                   <td class="text-muted" style="max-width:300px;white-space:normal">{{ n.body }}</td>
-                  <td class="text-muted">{{ n.createdAt | slice:0:16 }}</td>
+                  <td class="text-muted">{{ n.createdAt | appDate:'datetime' }}</td>
                   <td>
                     @if (n.read) {
                       <span class="status-tag status-tag--neutral">Read</span>

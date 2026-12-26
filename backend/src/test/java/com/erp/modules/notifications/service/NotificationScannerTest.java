@@ -50,7 +50,7 @@ class NotificationScannerTest {
     private NotificationRaiser               raiser;
     private NotificationScanner             scanner;
 
-    private NotificationScanNames            names;
+    private NotificationNames            names;
 
     @BeforeEach
     void setUp() {
@@ -59,7 +59,7 @@ class NotificationScannerTest {
         stockOnHand = mock(StockOnHandRepository.class);
         markers     = mock(NotificationScanMarkerRepository.class);
         raiser      = mock(NotificationRaiser.class);
-        names       = mock(NotificationScanNames.class);
+        names       = mock(NotificationNames.class);
         when(names.activeProducts(any(), any())).thenReturn(Map.of(42L, "Sugar 1kg"));
         when(names.customers(any(), any())).thenReturn(Map.of(99L, "Asha Stores"));
         when(names.branches(any(), any())).thenReturn(Map.of(1L, "Main"));
