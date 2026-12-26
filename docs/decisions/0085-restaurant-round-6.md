@@ -55,6 +55,10 @@ amount in the close counts. Voiding the sale leaves the tip. The cash book mirro
 
 **B-1. Waste and staff meals.** Write-offs accept `WASTE` and `STAFF_MEAL`. A dish with a recipe that is not `madeInBatches` is exploded into its ingredients on
 the document's lines when it is created. A second person approves, as today. Debit `FOOD_WASTE` or `STAFF_MEALS`. Neither reason can be chosen on a plain adjustment.
+`locationUid` is optional on create and update; omitted = the branch's default stock location. A caller with `STOCK.WRITEOFF.CREATE` but not `INVENTORY.EXPIRY.VIEW`
+may read the list and one document, but only those they created (another's = not found).
+A `WASTE` or `STAFF_MEAL` line that names no batch takes the item's batches at approval, earliest expiry first, then stock in no batch, then expired batches.
+Other reasons are refused at approval when only stock in batches is left, as today.
 
 **B-2. Voided cooked food.** Voiding a sent line and cancelling an order take `outcome` `MADE` or `NOT_MADE`; omitted = not asked and nothing moves.
 `MADE` issues the ingredients (or the item itself, when it is held in stock) to `FOOD_WASTE` at once, through an outbox event handled in the stock module.
@@ -72,7 +76,7 @@ A sale's movements record which dish used them and how many, so a return puts ba
 **B-4. Batches.** `/api/v1/kitchen/batches`, stock module. Create and list: `STOCK.WRITEOFF.CREATE`. Reverse: `STOCK.WRITEOFF.APPROVE`.
 `POST` `{branchUid?, locationUid?, productUid, quantity, lines?:[{productUid, quantity}], lotNumber?, expiryDate?, note?, idempotencyKey?}`; no lines = what the recipe says.
 `GET ?branchUid&from&to&page&size`, `GET /uid/{uid}`, `GET /preview?productUid&quantity&branchUid?&locationUid?` (lines with on hand and short), `POST /uid/{uid}/reverse` `{reason}`.
-Movements `PRODUCTION_ISSUE` and `PRODUCTION_RECEIPT`. The batch costs what went in, so stock value moves between items and total stock value does not change: no journal.
+Movements `PRODUCTION_ISSUE` and `PRODUCTION_RECEIPT`. A reversal posts `PRODUCTION_ISSUE_REVERSAL` and a negative `PRODUCTION_RECEIPT`. The batch costs what went in, so stock value moves between items and total stock value does not change: no journal.
 Refused when an ingredient is short, and on reverse when some of the batch was used. Numbers KB-0001.
 The product must be `madeInBatches`. Items tracked by serial number cannot be made or used. When the product keeps batches and no `lotNumber` is given, the batch number is the lot.
 One exception to the unchanged total: an item sold below zero before it ever had a cost is valued as on its first goods receipt, because those sales

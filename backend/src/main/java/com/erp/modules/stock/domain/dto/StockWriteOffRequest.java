@@ -11,9 +11,12 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.util.List;
 
-/** Creates a write-off, or replaces a draft. Quantities are in base units. */
+/**
+ * Creates a write-off, or replaces a draft. Quantities are in base units. No location = the branch's
+ * default stock location.
+ */
 public record StockWriteOffRequest(
-        @NotBlank(message = "Choose a location.") String locationUid,
+        String locationUid,
         @NotNull(message = "Choose a reason.") WriteOffReason reason,
         @Size(max = 500, message = "The note is too long.") String note,
         @NotEmpty(message = "Add at least one item.")

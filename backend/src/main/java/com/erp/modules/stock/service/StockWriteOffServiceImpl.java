@@ -84,7 +84,7 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
     @Override
     public StockWriteOffDto create(StockWriteOffRequest request) {
         RequestContext.Principal principal = principal();
-        StockLocation location = location(principal, request.locationUid(), PERM_CREATE);
+        StockLocation location = location(principal, request.locationUid(), principal.branchId());
         StockWriteOff doc = new StockWriteOff(principal.companyId(), location.getBranchId(),
                 location.getId(), numbers.nextWriteOff(principal.companyId()), request.reason(),
                 clean(request.note()), principal.userId());
@@ -97,7 +97,7 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
     public StockWriteOffDto update(String uid, StockWriteOffRequest request) {
         RequestContext.Principal principal = principal();
         StockWriteOff doc = lock(principal, uid, PERM_CREATE);
-        StockLocation location = location(principal, request.locationUid(), PERM_CREATE);
+        StockLocation location = location(principal, request.locationUid(), doc.getBranchId());
         doc.redraft(location.getBranchId(), location.getId(), request.reason(),
                 clean(request.note()), principal.userId());
         writeOffs.flush();   // the old lines go first: line numbers are unique per document
@@ -207,26 +207,39 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
         }
     }
 
-    private StockLocation location(RequestContext.Principal principal, String uid,
-                                   String permission) {
-        StockLocation location = locations.findByUid(uid)
-                .filter(l -> l.getCompanyId().equals(principal.companyId()))
-                .orElseThrow(() -> new NotFoundException("That location was not found."));
+    /** @param branchId whose default stock location to use when none is named */
+    private StockLocation location(RequestContext.Principal principal, String uid, Long branchId) {
+        StockLocation location;
+        if (uid == null || uid.isBlank()) {
+            if (branchId == null) {
+                throw new IllegalArgumentException("Choose a branch.");
+            }
+            assertAllowedAt(principal, branchId, PERM_CREATE);
+            location = locations.findByCompanyIdAndId(principal.companyId(),
+                            locationResolver.defaultLocationId(principal.companyId(), branchId))
+                    .orElseThrow(() -> new NotFoundException("That location was not found."));
+        } else {
+            location = locations.findByUid(uid)
+                    .filter(l -> l.getCompanyId().equals(principal.companyId()))
+                    .orElseThrow(() -> new NotFoundException("That location was not found."));
+        }
         if (location.getStatus() != MasterStatus.ACTIVE) {
             throw new IllegalArgumentException("That location is no longer in use.");
         }
-        assertAllowedAt(principal, location.getBranchId(), permission);
+        assertAllowedAt(principal, location.getBranchId(), PERM_CREATE);
         return location;
     }
 
     /** Setter-injected so hand-built services keep compiling. */
     private RecipeExplosionResolver recipes;
+    private LocationResolver locationResolver;
     private com.erp.modules.gl.service.RestaurantGlAccounts restaurantAccounts;
 
     @org.springframework.beans.factory.annotation.Autowired
-    void setKitchen(RecipeExplosionResolver recipes,
+    void setKitchen(RecipeExplosionResolver recipes, LocationResolver locationResolver,
                     com.erp.modules.gl.service.RestaurantGlAccounts restaurantAccounts) {
         this.recipes = recipes;
+        this.locationResolver = locationResolver;
         this.restaurantAccounts = restaurantAccounts;
     }
 
