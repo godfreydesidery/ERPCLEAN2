@@ -35,14 +35,28 @@ public record AdjustStockRequest(
          * one of its pack sizes. Null = base unit (every caller that predates this). The quantity is
          * converted to base units with the pack factor before it is posted.
          */
-        String unitUid
+        String unitUid,
+        /**
+         * ADR-0078: the IMEI / serial numbers coming in or going out, for a product tracked by
+         * serial number. Required on a decrease (unless it only removes units that have no number);
+         * optional on an increase (they can be registered afterwards). Omitted for other products.
+         */
+        java.util.List<String> serialNumbers
 ) {
+
+    /** Shape before serial numbers. */
+    public AdjustStockRequest(String productUid, BigDecimal quantity, AdjustmentReason reasonCode,
+                              String note, String costCentreValueUid, String departmentValueUid,
+                              String locationUid, String unitUid) {
+        this(productUid, quantity, reasonCode, note, costCentreValueUid, departmentValueUid,
+                locationUid, unitUid, null);
+    }
 
     /** Pre-STK-08 shape: quantity in base units. */
     public AdjustStockRequest(String productUid, BigDecimal quantity, AdjustmentReason reasonCode,
                               String note, String costCentreValueUid, String departmentValueUid,
                               String locationUid) {
         this(productUid, quantity, reasonCode, note, costCentreValueUid, departmentValueUid,
-                locationUid, null);
+                locationUid, null, null);
     }
 }

@@ -6,6 +6,7 @@ import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.repository.StockMovementRepository;
 import com.erp.modules.stock.service.InventoryGlPoster;
 import com.erp.modules.stock.service.InventoryValuationService;
+import com.erp.modules.stock.service.SoldSerialStockWriter;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEvent;
@@ -49,13 +50,18 @@ public class SaleReversalStockHandler implements DomainEventHandler {
     private final ObjectMapper               objectMapper;
     private final CompanyCalendar calendar;
 
+    /** ADR-0078: takes the IMEI / serial numbers named on the document out of, or into, stock. */
+    private final SoldSerialStockWriter soldSerials;
+
     public SaleReversalStockHandler(IdempotencyGuard guard,
                                      StockPostingService posting,
                                      StockMovementRepository movementRepository,
                                      InventoryValuationService valuation,
                                      InventoryGlPoster glPoster,
                                      ObjectMapper objectMapper,
-                                     CompanyCalendar calendar) {
+                                     CompanyCalendar calendar,
+                                    SoldSerialStockWriter soldSerials) {
+        this.soldSerials    = soldSerials;
         this.guard              = guard;
         this.posting            = posting;
         this.movementRepository = movementRepository;
@@ -170,6 +176,16 @@ public class SaleReversalStockHandler implements DomainEventHandler {
                 log.warn("SaleReversalStockHandler: all original SALE_ISSUE movements for invoice uid={} " +
                                  "lacked value_amount — no COGS reversal GL posted",
                         payload.invoiceUid());
+            }
+
+            if (payload.serials() != null) {
+                for (SaleVoidedPayload.SerialUnits units : payload.serials()) {
+                    soldSerials.restock(new SoldSerialStockWriter.Source(event.getUid(),
+                                    event.getCompanyId(), event.getBranchId(),
+                                    calendar.today(event.getCompanyId()),
+                                    payload.invoiceUid(), payload.invoiceNumber()),
+                            units.productId(), units.serialNumbers());
+                }
             }
 
         } finally {

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../core/api/api_client.dart';
+import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../core/session.dart';
 import 'operations_service.dart';
@@ -96,6 +97,8 @@ class QsProduct {
     required this.baseUnitCode,
     this.vatStatus = 'STANDARD',
     this.restricted = false,
+    this.serialTracked = false,
+    this.warrantyMonths,
   });
 
   factory QsProduct.fromJson(Map<String, dynamic> j) {
@@ -109,6 +112,9 @@ class QsProduct {
       baseUnitCode: asStrOr(j['baseUnitCode'], 'unit'),
       vatStatus: asStrOr(j['vatStatus'], 'STANDARD'),
       restricted: kind != null && kind.isNotEmpty && kind != 'NONE',
+      serialTracked:
+          asBool(j['serialTracked']) && asBool(j['stockable'], true),
+      warrantyMonths: asNum(j['warrantyMonths'])?.toInt(),
     );
   }
 
@@ -123,6 +129,10 @@ class QsProduct {
   /// Age-restricted (alcohol, tobacco …): the attendant confirms the customer's
   /// age before the sale, and the sale says so (`ageVerified`).
   final bool restricted;
+
+  /// Sold by IMEI / serial number, one per base unit (ERP ADR-0078).
+  final bool serialTracked;
+  final int? warrantyMonths;
 }
 
 /// A unit of measure, with the numeric id a sale line needs.
@@ -172,6 +182,7 @@ class QsScan {
     this.unit,
     this.quantity,
     this.amount,
+    this.serial,
   });
 
   final QsProduct product;
@@ -185,6 +196,9 @@ class QsScan {
 
   /// A price read from a price-embedded label.
   final double? amount;
+
+  /// The code scanned was this very unit's IMEI / serial number.
+  final String? serial;
 }
 
 /// The payment ways Quick sale offers.
@@ -220,6 +234,15 @@ class QsLine {
   int minorUnits;
   double quantity;
   double discount = 0;
+
+  /// The IMEI / serial number of each unit; empty for an untracked item.
+  List<String> serials = const [];
+
+  /// One per unit: a tracked item is always sold here in its base unit.
+  int get serialsNeeded => product.serialTracked ? quantity.ceil() : 0;
+
+  bool get serialsMissing =>
+      product.serialTracked && serials.length != quantity;
 
   /// The supervisor who approved this line's discount (K7), posted as
   /// `discountAuthorisedByUid`. Per line: one approval never covers another.
@@ -259,6 +282,7 @@ class QsLine {
         if (discount > 0) 'lineDiscountAmount': discount,
         if (discount > 0 && discountAuthorisedByUid != null)
           'discountAuthorisedByUid': discountAuthorisedByUid,
+        if (serials.isNotEmpty) 'serialNumbers': serials,
       };
 }
 
@@ -367,6 +391,8 @@ class QsReceiptLine {
     required this.unitCode,
     required this.amount,
     this.discount = 0,
+    this.serials = const [],
+    this.warrantyMonths,
   });
 
   factory QsReceiptLine.of(QsLine l) => QsReceiptLine(
@@ -375,7 +401,19 @@ class QsReceiptLine {
         unitCode: l.unitCode,
         amount: l.gross,
         discount: l.discount,
+        serials: List.of(l.serials),
+        warrantyMonths: l.serials.isEmpty ? null : l.product.warrantyMonths,
       );
+
+  /// ERP ADR-0078: what identifies the units sold, and their warranty.
+  final List<String> serials;
+  final int? warrantyMonths;
+
+  List<String> get serialText => [
+        for (final s in serials) 'IMEI/SN: $s',
+        if (serials.isNotEmpty && warrantyMonths != null)
+          'Warranty: $warrantyMonths month${warrantyMonths == 1 ? '' : 's'}',
+      ];
 
   final String name;
   final double quantity;
@@ -455,11 +493,18 @@ class QuickSaleService {
   /// Resolves a scanned code. Throws an [ApiException] 404 when the code is
   /// unknown or the item is not sold at this branch.
   Future<QsScan> scan(String code, Map<String, QsUnit> unitsByUid) async {
-    final hit = asMap(await _api.get('/products/barcode-lookup', query: {
-      'companyId': session.companyId,
-      'barcode': code.trim(),
-      'soldHere': true,
-    }));
+    final Map<String, dynamic> hit;
+    try {
+      hit = asMap(await _api.get('/products/barcode-lookup', query: {
+        'companyId': session.companyId,
+        'barcode': code.trim(),
+        'soldHere': true,
+      }));
+    } on ApiException catch (e) {
+      final unit = e.isNotFound ? await _scanSerial(code) : null;
+      if (unit == null) rethrow;
+      return unit;
+    }
     final productUid = asStrOr(hit['productUid']);
     final product = QsProduct.fromJson(
         asMap(await _api.get('/products/uid/$productUid')));
@@ -476,6 +521,26 @@ class QuickSaleService {
       quantity: asNum(hit['derivedQuantity']),
       amount: asNum(hit['derivedAmount']),
     );
+  }
+
+  /// [code] as the IMEI / serial number of a unit in stock (ERP ADR-0078);
+  /// null when it is not one, or the user may not look.
+  Future<QsScan?> _scanSerial(String code) async {
+    try {
+      final number = code.trim().toUpperCase();
+      final rows = await _api
+          .get('/stock-serials/search', query: {'serialNumber': number});
+      final here = [
+        for (final r in rows is List ? rows : const [])
+          if (r is Map && asStr(r['status']) == 'IN_STOCK') r,
+      ];
+      if (here.length != 1) return null;
+      final product = QsProduct.fromJson(asMap(
+          await _api.get('/products/uid/${asStrOr(here.single['productUid'])}')));
+      return QsScan(product: product, serial: number);
+    } on ApiException {
+      return null;
+    }
   }
 
   /// The price the server will charge for [productUid] in [unitUid] (null =

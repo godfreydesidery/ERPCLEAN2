@@ -184,6 +184,26 @@ describe('OfflineReviewComponent', () => {
     http.verify();
   });
 
+  it('Post sale on a tracked item needs its numbers first, then sends them (ADR-0078)', async () => {
+    const { http, fixture, el } = setup();
+    const tracked = { ...POSTABLE, serialLines: [{ lineIndex: 1, productName: 'Phone', quantity: 1 }] };
+    http.expectOne((r) => r.url.endsWith('/pos/offline-reviews')).flush({ data: [tracked], errors: [], meta: META });
+    http.expectOne((r) => r.url.endsWith('/pos/offline-periods')).flush({ data: [], errors: [], meta: META });
+    fixture.detectChanges();
+    expect(el.querySelector('#serials-R4-1')).toBeTruthy();
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'confirm').mockResolvedValue(true);
+
+    await fixture.componentInstance.postSale(tracked as never);
+    fixture.detectChanges();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(el.textContent).toContain('Enter the IMEI / serial number for each unit of Phone.');
+
+    fixture.componentInstance.setSerials('R4', 1, ' sn-1 ');
+    await fixture.componentInstance.postSale(tracked as never);
+    const post = http.expectOne((r) => r.method === 'POST' && r.url.endsWith('/pos/offline-reviews/uid/R4/post'));
+    expect(post.request.body).toEqual({ lines: [{ lineIndex: 1, serialNumbers: ['SN-1'] }] });
+  });
+
   it('without permission renders no data and makes no calls', () => {
     const { http, el } = setup(false);
     expect(el.textContent).toContain('permission');

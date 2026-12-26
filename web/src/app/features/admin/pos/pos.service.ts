@@ -120,8 +120,14 @@ export class PosService {
   }
 
   /** ADR-0076: books a held sale whose shift was already closed into that shift. */
-  postHeldSale(uid: string): Observable<PostedHeldSaleDto> {
-    return this.http.post<PostedHeldSaleDto>(`${this.offlineReviewBase}/uid/${uid}/post`, {});
+  postHeldSale(
+    uid: string,
+    lines: { lineIndex: number; serialNumbers: string[] }[] = [],
+  ): Observable<PostedHeldSaleDto> {
+    return this.http.post<PostedHeldSaleDto>(
+      `${this.offlineReviewBase}/uid/${uid}/post`,
+      lines.length > 0 ? { lines } : {},
+    );
   }
 
   listOfflinePeriods(page = 0, size = 20): Observable<PagedRows<OfflinePeriodDto>> {

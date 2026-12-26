@@ -7222,6 +7222,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Print slip'**
   String get returnPrintSlip;
+
+  /// No description provided for @serialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'IMEI / serial number'**
+  String get serialTitle;
+
+  /// No description provided for @serialTag.
+  ///
+  /// In en, this message translates to:
+  /// **'IMEI {done}/{needed}'**
+  String serialTag(int done, int needed);
+
+  /// No description provided for @serialPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan or type the number of each {name}. {done} of {needed} entered.'**
+  String serialPrompt(String name, int done, int needed);
+
+  /// No description provided for @serialAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add number'**
+  String get serialAdd;
+
+  /// No description provided for @serialRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {number}'**
+  String serialRemove(String number);
+
+  /// No description provided for @serialMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the IMEI / serial number of each {name} before payment.'**
+  String serialMissing(String name);
+
+  /// No description provided for @serialNotInStock.
+  ///
+  /// In en, this message translates to:
+  /// **'{number} is not in stock. It has already been sold or taken out.'**
+  String serialNotInStock(String number);
+
+  /// No description provided for @serialAlreadyInBasket.
+  ///
+  /// In en, this message translates to:
+  /// **'{number} is already in this sale.'**
+  String serialAlreadyInBasket(String number);
+
+  /// No description provided for @serialTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'That number is too long.'**
+  String get serialTooLong;
+
+  /// No description provided for @serialEnough.
+  ///
+  /// In en, this message translates to:
+  /// **'All {needed} numbers are entered. Remove one to change it.'**
+  String serialEnough(int needed);
+
+  /// No description provided for @serialNoAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is sold by IMEI / serial number, not by amount.'**
+  String serialNoAmount(String name);
+
+  /// No description provided for @serialWholeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is sold by IMEI / serial number, so the quantity must be a whole number.'**
+  String serialWholeOnly(String name);
+
+  /// No description provided for @serialNotOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs its IMEI / serial number checked, so it cannot be sold offline.'**
+  String serialNotOffline(String name);
+
+  /// No description provided for @serialReturnTick.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick each unit that came back.'**
+  String get serialReturnTick;
+
+  /// No description provided for @prtSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'IMEI/SN'**
+  String get prtSerial;
+
+  /// No description provided for @prtWarrantyUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty until'**
+  String get prtWarrantyUntil;
 }
 
 class _AppLocalizationsDelegate

@@ -411,6 +411,13 @@ public class InventoryGlPoster {
         // Generic on purpose: the underlying error text stays in the server log.
         log.warn("InventoryGlPoster: {} of receipt {} not recorded - {}", what, receiptUid,
                 cause != null ? cause.getMessage() : "unknown");
+        if (args.get("op") != null) {
+            // ADR-0078: a unit named on a sale, void or return.
+            recordFailure(failure, new IllegalStateException("The document "
+                    + (receiptNumber != null ? receiptNumber + " " : "") + "was posted but its "
+                    + what + " could not be updated in stock. Re-post to try again."));
+            return;
+        }
         recordFailure(failure, new IllegalStateException("The goods receipt "
                 + (receiptNumber != null ? receiptNumber + " " : "") + "was posted but its "
                 + what + " could not be recorded. Re-post to try again."));

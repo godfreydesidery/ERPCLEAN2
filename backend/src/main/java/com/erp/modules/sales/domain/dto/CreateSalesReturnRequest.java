@@ -2,6 +2,7 @@ package com.erp.modules.sales.domain.dto;
 
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,6 +29,13 @@ public record CreateSalesReturnRequest(
      */
     public record ReturnLineRequest(
             @NotNull String deliveryLineUid,
-            @NotNull BigDecimal qtyReturned
-    ) {}
+            @NotNull BigDecimal qtyReturned,
+            /** ADR-0078: which units came back, when the line was delivered with numbers. */
+            @Size(max = 500) List<String> serialNumbers
+    ) {
+        /** Back-compat: a line with no IMEI / serial numbers. */
+        public ReturnLineRequest(String deliveryLineUid, BigDecimal qtyReturned) {
+            this(deliveryLineUid, qtyReturned, null);
+        }
+    }
 }

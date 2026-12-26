@@ -275,6 +275,7 @@ Deliveries are always created from a Sales Order. The **Deliveries** list (`/adm
 1. Open a **CONFIRMED** (or **PARTIALLY_FULFILLED**) Sales Order and click its **Create Delivery** action (needs `SALES.DELIVERY.CREATE`). This opens the delivery form for that order.
 2. The form's **Lines to Deliver** table lists all open (undelivered) lines with the remaining **Open Qty (in unit)** pre-filled in **Deliver Qty (in unit)**. For a pack line the form shows how many base units one pack holds.
 3. Untick a line's **Include** checkbox to leave it out, or lower its **Deliver Qty** if you are making a **partial delivery** (backorder). The quantity cannot exceed the open balance.
+   - For an item tracked by serial number, type or scan the **IMEI / serial numbers** of the units going out, one per line. The invoice raised from the delivery does not ask for them again.
 4. Set **Delivery Date** (required) and optionally enter **Notes**.
 5. Click **Create Delivery**. The new delivery opens.
 
@@ -375,6 +376,8 @@ The override is applied to that line only, and the line's net, VAT, and gross re
 
 - **The price must be greater than zero.** A zero or negative override is refused with *"Enter a valid unit price greater than zero."* — you cannot give the goods away or drive the line total negative through this field. (The server enforces the same rule with its own message, *"The override price must be greater than zero."*, for direct API callers.)
 - **A wildly-off price asks for confirmation (soft guard).** If the price you enter is more than about **10×** or less than about **0.1×** the line's list price, a confirmation pops up — *"This is about 12× the list price (2,000). Apply anyway?"* — before it is applied. This is a fat-finger guard, **not** a hard block: any positive price is allowed once you confirm. Confirm to apply, or cancel to keep editing. When the list price is unknown or the entered price is within the normal range, no confirmation appears.
+
+**IMEI / serial numbers.** A line for an item tracked by serial number shows an **IMEI / serial numbers (0 of 2)** button while the invoice is a draft. Click it, type or scan one number per line and click **Save numbers**. The invoice cannot be finalised until every unit has a number that is in stock at the branch. A number saved on a draft is held for that invoice: nobody else can sell that unit until the line or the invoice is removed. After finalising, each number is shown with its **warranty until** date.
 
 ### 4.3 Record a payment
 
@@ -509,7 +512,7 @@ The **Sales Returns** list (`/admin/sales-returns`) is view-only — it has no "
 - Go directly to `/admin/sales-returns/create`, select the **Delivery** from the picker, then click **Load** to pull in its lines.
 
 1. With the delivery loaded, the form shows the delivered lines with **Delivered (base units)**, **Already Returned (base units)** and **Returnable (base units)**.
-2. Enter the **Return Qty (base units)** for each line being returned. Quantities are entered in base units even for pack lines — for a carton of 12, returning one carton means entering `12`. The quantity cannot exceed the returnable balance. Lines already fully returned read *Fully returned*.
+2. Enter the **Return Qty (base units)** for each line being returned. Quantities are entered in base units even for pack lines — for a carton of 12, returning one carton means entering `12`. The quantity cannot exceed the returnable balance. Lines already fully returned read *Fully returned*. For an item delivered with IMEI / serial numbers, tick the units that came back instead; the quantity follows the ticks.
 3. Check the **Return Date** (today by default) and optionally enter a **Reason**.
 4. Click **Confirm Return**. The new return opens.
 
@@ -922,6 +925,7 @@ A till can be allowed to keep selling cash, mobile money and card sales while it
   - **Sold below cost** (when the below-cost policy is on);
   - **Closed accounting period** — dated in a period that is already closed;
   - **Held — not posted** — the system held the sale without recording it; **View sale as rung** shows it exactly as the till sent it.
+- **A held sale of an item tracked by serial number** cannot be posted until you enter the **IMEI / serial numbers** of the units that were sold, in the box on its row. Then click **Post sale**.
 - **Acknowledge** an item once you have looked at it: add an optional **Note** and click **Confirm acknowledge** (*Review item acknowledged*). Acknowledged items show who acknowledged them and when. Nothing on the list blocks the books.
 - **Offline periods** lists every time a till went offline: **Till**, **Reason** (*No connection* or *Switched by a manager*), **Switched by**, **Started**, **Ended** (*Still offline* while it lasts) and **Sales**.
 

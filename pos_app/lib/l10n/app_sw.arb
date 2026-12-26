@@ -1185,5 +1185,21 @@
   "returnInCashFromDrawer": "taslimu kutoka droo ya pesa",
   "returnRefundNo": "Marejesho {number}",
   "returnRefundNoApproved": "Marejesho {number} · yameidhinishwa na {name}",
-  "returnPrintSlip": "Chapisha stakabadhi"
+  "returnPrintSlip": "Chapisha stakabadhi",
+  "serialTitle": "IMEI / namba ya utambulisho",
+  "serialTag": "IMEI {done}/{needed}",
+  "serialPrompt": "Skani au andika namba ya kila {name}. {done} kati ya {needed} zimeingizwa.",
+  "serialAdd": "Ongeza namba",
+  "serialRemove": "Ondoa {number}",
+  "serialMissing": "Ingiza IMEI / namba ya utambulisho ya kila {name} kabla ya malipo.",
+  "serialNotInStock": "{number} haipo stoo. Tayari imeuzwa au imetolewa.",
+  "serialAlreadyInBasket": "{number} tayari ipo kwenye mauzo haya.",
+  "serialTooLong": "Namba hiyo ni ndefu mno.",
+  "serialEnough": "Namba zote {needed} zimeingizwa. Ondoa moja ili kubadilisha.",
+  "serialNoAmount": "{name} huuzwa kwa IMEI / namba ya utambulisho, si kwa kiasi cha pesa.",
+  "serialWholeOnly": "{name} huuzwa kwa IMEI / namba ya utambulisho, hivyo idadi lazima iwe namba kamili.",
+  "serialNotOffline": "IMEI / namba ya utambulisho ya {name} lazima ihakikiwe, hivyo haiwezi kuuzwa nje ya mtandao.",
+  "serialReturnTick": "Weka tiki kwa kila kifaa kilichorudishwa.",
+  "prtSerial": "IMEI/SN",
+  "prtWarrantyUntil": "Dhamana hadi"
 }

@@ -30,6 +30,13 @@ public interface PosOfflineSyncService {
      */
     com.erp.modules.sales.domain.dto.PostedHeldSaleDto postHeldSale(String reviewUid);
 
+    /**
+     * {@link #postHeldSale(String)} with the IMEI / serial numbers of the sale's tracked items, which
+     * a till cannot sell offline (ADR-0078).
+     */
+    com.erp.modules.sales.domain.dto.PostedHeldSaleDto postHeldSale(
+            String reviewUid, com.erp.modules.sales.domain.dto.PostHeldSaleRequest request);
+
     /** Offline periods of the caller's active branch, newest first. */
     Page<PosOfflinePeriodDto> listPeriods(int page, int size);
 

@@ -2,6 +2,7 @@ package com.erp.modules.sales.domain.dto;
 
 import com.erp.modules.sales.domain.entity.DeliveryLine;
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * One delivery line.
@@ -31,8 +32,17 @@ public record DeliveryLineDto(
         BigDecimal returnedQtyBase,
         BigDecimal issueValueAmount,
         String currency,
-        BigDecimal factorToBase
+        BigDecimal factorToBase,
+        /** ADR-0078: the units delivered and their warranty; empty for an untracked product. */
+        List<SoldSerialDto> serials
 ) {
+    /** This line with the units delivered on it. */
+    public DeliveryLineDto withSerials(List<SoldSerialDto> units) {
+        return new DeliveryLineDto(id, uid, lineNo, salesOrderLineId, salesOrderLineUid, productId,
+                productCode, productName, unitId, unitName, qtyDelivered, qtyDeliveredBase,
+                qtyInvoicedBase, returnedQtyBase, issueValueAmount, currency, factorToBase, units);
+    }
+
     /** The stored values as they are, without a sales-order line to derive the factor from. */
     public static DeliveryLineDto from(DeliveryLine l) {
         return from(l, null, null);
@@ -60,6 +70,7 @@ public record DeliveryLineDto(
                 l.getQtyInvoicedBase(), l.getReturnedQtyBase(),
                 l.getIssueValueAmount(),
                 l.getCurrency().value(),
-                factorToBase);
+                factorToBase,
+                List.of());
     }
 }

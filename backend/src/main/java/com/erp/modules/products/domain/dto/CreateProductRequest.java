@@ -59,8 +59,28 @@ public record CreateProductRequest(
         Boolean expiryTracked,
         // ADR-0073 — optional: sell the new item at this branch ONLY. Null/blank → no branch rows
         // → sold at every branch, including branches opened later (the behaviour before).
-        String soldOnlyAtBranchUid
+        String soldOnlyAtBranchUid,
+        /** #488 — optional: warranty per unit sold, 1 to 120 months; null = none. */
+        Integer warrantyMonths
 ) {
+
+    /** Back-compatible form predating {@code warrantyMonths} — no warranty. */
+    public CreateProductRequest(String companyUid, String code, String name, String description,
+                                ProductType type, boolean sellable, boolean stockable,
+                                String baseUnitUid, MoneyDto cost, VatStatus vatStatus,
+                                BigDecimal reorderLevel, BigDecimal reorderQty,
+                                BigDecimal safetyStock, BigDecimal minStock, BigDecimal maxStock,
+                                Integer leadTimeDays, Boolean purchasable, Long preferredSupplierId,
+                                RestrictedKind restrictedKind, String category, String brand,
+                                String manufacturer, String hsCode, String imageUrl, String notes,
+                                Boolean lotTracked, Boolean serialTracked, Boolean expiryTracked,
+                                String soldOnlyAtBranchUid) {
+        this(companyUid, code, name, description, type, sellable, stockable, baseUnitUid, cost,
+                vatStatus, reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
+                purchasable, preferredSupplierId, restrictedKind, category, brand, manufacturer,
+                hsCode, imageUrl, notes, lotTracked, serialTracked, expiryTracked,
+                soldOnlyAtBranchUid, null);
+    }
 
     /** Back-compatible form predating {@code soldOnlyAtBranchUid} — the item is sold everywhere. */
     public CreateProductRequest(String companyUid, String code, String name, String description,

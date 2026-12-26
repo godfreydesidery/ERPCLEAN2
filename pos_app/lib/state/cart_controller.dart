@@ -50,6 +50,7 @@ class CartLine {
     this.vatFraction = 0,
     this.minorUnits = 2,
     this.saleAmount,
+    this.serialNumbers = const [],
   });
 
   final String localId;
@@ -99,6 +100,17 @@ class CartLine {
   /// 500"), VAT included; null for a line sold by quantity. [quantity] is then
   /// worked out from it, here for the screen and again by the server.
   double? saleAmount;
+
+  /// The IMEI / serial number of each unit on this line (ERP ADR-0078); always
+  /// empty for a product that is not tracked. Never mutated in place.
+  List<String> serialNumbers;
+
+  /// How many numbers the line needs: one per base unit, 0 when not tracked.
+  int get serialsNeeded => product.needsSerials ? baseQuantity.ceil() : 0;
+
+  /// True when a tracked line does not name exactly its units yet.
+  bool get serialsMissing =>
+      product.needsSerials && serialNumbers.length != baseQuantity;
 
   /// Re-derives [quantity] from [saleAmount] at the line's current price.
   void applySaleAmount() {
@@ -157,6 +169,7 @@ class CartLine {
         vatFraction: vatFraction,
         minorUnits: minorUnits,
         saleAmount: saleAmount,
+        serialNumbers: serialNumbers,
       );
 }
 
@@ -262,6 +275,7 @@ class CartState {
               if (l.discountAuthorisedByUid != null)
                 'discountAuthorisedByUid': l.discountAuthorisedByUid,
               'saleAmount': ?l.saleAmount,
+              if (l.serialNumbers.isNotEmpty) 'serialNumbers': l.serialNumbers,
             })
         .toList();
     return {
@@ -402,6 +416,7 @@ class CartController extends Notifier<CartState> {
       // cartons, so the merge is 2 + the twin's cartons. Converting instead would
       // yield fractional cartons (2 pcs of 24 → 0.083), which no till can ring.
       twin.quantity += line.quantity;
+      twin.serialNumbers = [...twin.serialNumbers, ...line.serialNumbers];
       final mergedDiscount = twin.lineDiscountAmount + line.lineDiscountAmount;
       // The merged discount is one the manager never saw as a single figure, so
       // any approval on either half lapses. If it still needs one, the server
@@ -440,6 +455,10 @@ class CartController extends Notifier<CartState> {
     final q = qty <= 0 ? 1.0 : qty;
     final problem = quantityProblem(line.unit, q);
     if (problem != null) return problem;
+    final base = q * line.unitFactor;
+    if (line.product.needsSerials && base != base.roundToDouble()) {
+      return L10n.ui.serialWholeOnly(line.product.name);
+    }
     _mutate(localId, (l) {
       l.quantity = q;
       l.saleAmount = null;
@@ -454,6 +473,9 @@ class CartController extends Notifier<CartState> {
     final line = state.lines.where((l) => l.localId == localId).firstOrNull;
     if (line == null) return null;
     if (amount <= 0) return L10n.ui.appCtlAmountZero;
+    if (line.product.needsSerials) {
+      return L10n.ui.serialNoAmount(line.product.name);
+    }
     if (!line.unit.sellsByAmount) return L10n.ui.appCtlWholeNumbersOnly(line.unit.name);
     final q = quantityForAmount(
         amount, line.unitNetPrice, line.unitPricePreview, line.vatFraction);
@@ -470,6 +492,15 @@ class CartController extends Notifier<CartState> {
     });
     return null;
   }
+
+  /// The units of a tracked line, by IMEI / serial number (ERP ADR-0078).
+  void setSerials(String localId, List<String> numbers) =>
+      _mutate(localId, (l) => l.serialNumbers = List.unmodifiable(numbers));
+
+  /// The active line whose number [number] already is, ignoring [exceptLine].
+  CartLine? lineWithSerial(String number, {String? exceptLine}) => state.activeLines
+      .where((l) => l.localId != exceptLine && l.serialNumbers.contains(number))
+      .firstOrNull;
 
   void addQuantity(String localId, double delta) => _mutate(localId, (l) {
         final q = l.quantity + delta;

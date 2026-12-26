@@ -50,12 +50,14 @@ public record PosSaleReturnRequest(
     public record LineDto(
             @NotBlank @Size(max = 26) String invoiceLineUid,
             @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal qty,
-            PosReturnDisposition disposition
+            PosReturnDisposition disposition,
+            /** ADR-0078: which units came back, when the line was sold with IMEI / serial numbers. */
+            @Size(max = 500) List<String> serialNumbers
     ) {
 
-        /** Back-compat: goods that go back on the shelf. */
+        /** Back-compat: goods that go back on the shelf, sold without IMEI / serial numbers. */
         public LineDto(String invoiceLineUid, BigDecimal qty) {
-            this(invoiceLineUid, qty, null);
+            this(invoiceLineUid, qty, null, null);
         }
 
         public boolean isDamaged() {

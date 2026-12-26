@@ -417,6 +417,11 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         if (!product.isSellable() || product.getStatus() != MasterStatus.ACTIVE) {
             throw new IllegalArgumentException(product.getName() + " is not for sale.");
         }
+        // ADR-0078: an order has no place for the IMEI, so refuse now rather than at the bill.
+        if (SoldSerialService.isTracked(product)) {
+            throw new IllegalArgumentException(product.getName() + " is tracked by IMEI / serial number."
+                    + " Sell it at the shop till, not on a restaurant order.");
+        }
         return product;
     }
 

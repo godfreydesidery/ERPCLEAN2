@@ -8,6 +8,7 @@ import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
 import com.erp.modules.sales.domain.dto.SalesInvoicePaymentDto;
+import com.erp.modules.sales.domain.dto.SetLineSerialsRequest;
 import com.erp.modules.sales.domain.dto.UpdateInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.VoidInvoiceRequest;
 import com.erp.modules.sales.service.PosSaleReturnService;
@@ -157,6 +158,14 @@ public class SalesInvoiceController {
     public SalesInvoiceLineDto updateLine(@PathVariable String uid, @PathVariable String lineUid,
                                           @Valid @RequestBody UpdateInvoiceLineRequest request) {
         return salesInvoiceService.updateLine(uid, lineUid, request);
+    }
+
+    /** ADR-0078: the IMEI / serial numbers of a DRAFT line, replacing any there. */
+    @PutMapping("/uid/{uid}/lines/{lineUid}/serials")
+    @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.CREATE')")
+    public SalesInvoiceLineDto setLineSerials(@PathVariable String uid, @PathVariable String lineUid,
+                                              @Valid @RequestBody SetLineSerialsRequest request) {
+        return salesInvoiceService.setLineSerials(uid, lineUid, request.serialNumbers());
     }
 
     @DeleteMapping("/uid/{uid}/lines/{lineUid}")

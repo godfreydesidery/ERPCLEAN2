@@ -20,6 +20,7 @@ class ParkedLine {
     required this.quantity,
     required this.lineDiscountAmount,
     this.saleAmount,
+    this.serialNumbers = const [],
   });
 
   final Product product;
@@ -31,6 +32,9 @@ class ParkedLine {
   /// #487 — set when the line was sold by amount.
   final double? saleAmount;
 
+  /// ERP ADR-0078 — the units of a tracked line.
+  final List<String> serialNumbers;
+
   Map<String, dynamic> toJson() => {
         'product': product.toJson(),
         'unitUid': unitUid,
@@ -38,6 +42,7 @@ class ParkedLine {
         'quantity': quantity,
         'lineDiscountAmount': lineDiscountAmount,
         'saleAmount': ?saleAmount,
+        if (serialNumbers.isNotEmpty) 'serialNumbers': serialNumbers,
       };
 
   factory ParkedLine.fromJson(Map<String, dynamic> j) => ParkedLine(
@@ -47,6 +52,9 @@ class ParkedLine {
         quantity: (j['quantity'] as num?)?.toDouble() ?? 1,
         lineDiscountAmount: (j['lineDiscountAmount'] as num?)?.toDouble() ?? 0,
         saleAmount: (j['saleAmount'] as num?)?.toDouble(),
+        serialNumbers: [
+          for (final s in (j['serialNumbers'] as List?) ?? const []) s.toString(),
+        ],
       );
 }
 
@@ -133,6 +141,7 @@ class ParkedSale {
               quantity: l.quantity,
               lineDiscountAmount: l.lineDiscountAmount,
               saleAmount: l.saleAmount,
+              serialNumbers: l.serialNumbers,
             ),
         ],
         customer: cart.customer,

@@ -39,6 +39,7 @@ class Product {
     this.variantGroupUid,
     this.variantGroupName,
     this.attributes = const [],
+    this.serialTracked = false,
   });
 
   final String id;
@@ -65,6 +66,12 @@ class Product {
   final String? variantGroupUid;
   final String? variantGroupName;
   final List<VariantAttribute> attributes;
+  /// Each unit is sold by its own IMEI / serial number (ERP ADR-0078). False
+  /// when the server or an older offline copy does not say.
+  final bool serialTracked;
+
+  /// The till must ask for one number per unit.
+  bool get needsSerials => serialTracked && stockable;
 
   bool get isActive => status == 'ACTIVE';
 
@@ -86,6 +93,7 @@ class Product {
         variantGroupUid: asStr(j['variantGroupUid']),
         variantGroupName: asStr(j['variantGroupName']),
         attributes: asList(j['attributes'], VariantAttribute.fromJson),
+        serialTracked: asBool(j['serialTracked']),
       );
 
   /// Round-trips through [Product.fromJson] — used to keep a parked basket on
@@ -110,7 +118,21 @@ class Product {
           'variantGroupName': variantGroupName,
           'attributes': [for (final a in attributes) a.toJson()],
         },
+        'serialTracked': serialTracked,
       };
+}
+
+/// A unit found by its IMEI / serial number (`SerialSearchDto`).
+class SerialHit {
+  const SerialHit({required this.productUid, required this.inStock});
+
+  final String productUid;
+  final bool inStock;
+
+  factory SerialHit.fromJson(Map<String, dynamic> j) => SerialHit(
+        productUid: asStrOr(j['productUid']),
+        inStock: asStr(j['status']) == 'IN_STOCK',
+      );
 }
 
 /// A barcode lookup result (`ProductBarcodeDto`). The `derived*` fields are

@@ -838,7 +838,7 @@ class PosLaterShiftReturnIT extends PostgresIntegrationTest {
 
     private static List<PosSaleReturnRequest.LineDto> lines(String lineUid, String qty,
                                                             PosReturnDisposition disposition) {
-        return List.of(new PosSaleReturnRequest.LineDto(lineUid, new BigDecimal(qty), disposition));
+        return List.of(new PosSaleReturnRequest.LineDto(lineUid, new BigDecimal(qty), disposition, null));
     }
 
     private PosSaleRequest newSale(String session, ProductDto product,

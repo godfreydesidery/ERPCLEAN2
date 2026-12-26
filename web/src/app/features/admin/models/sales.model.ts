@@ -103,6 +103,20 @@ export interface SalesInvoiceLineDto {
   currency: string;
   createdAt: string | null;
   createdBy: string | null;
+  /** ADR-0078: each unit needs an IMEI / serial number before the invoice can be finalised. */
+  serialTracked?: boolean;
+  /** The units on this line; empty for any other product. */
+  serials?: SoldSerialDto[];
+}
+
+/** ADR-0078: a unit on a sale or delivery line and the warranty given on it. */
+export interface SoldSerialDto {
+  serialNumber: string;
+  warrantyMonths: number | null;
+  /** Last day covered; null on a draft or without warranty. */
+  warrantyUntil: string | null;
+  /** The unit came back (return or void). */
+  returned: boolean;
 }
 
 // ── SalesInvoicePaymentDto ────────────────────────────────────────────────────

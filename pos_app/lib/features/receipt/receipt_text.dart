@@ -158,6 +158,25 @@ String _ratePercent(double rate) {
 /// payment; a later reprint from the sales list does not carry it.
 typedef ServedBy = ({String waiter, String where, String order});
 
+/// The units of a tracked line and their warranty (ERP ADR-0078), printed on a
+/// gift receipt too: the warranty is claimed on the number. Nothing otherwise.
+List<String> serialLines(InvoiceLine l, int width, AppLocalizations t) {
+  final out = <String>[];
+  for (var i = 0; i < l.serials.length; i++) {
+    final s = l.serials[i];
+    for (final part in wrapText('${t.prtSerial}: ${s.number}', width - 2)) {
+      out.add('  $part');
+    }
+    // Units of one line share a warranty: said once, under the last of them.
+    final until = DateTime.tryParse(s.warrantyUntil ?? '');
+    final next = i + 1 < l.serials.length ? l.serials[i + 1].warrantyUntil : null;
+    if (until != null && next != s.warrantyUntil) {
+      out.add('  ${t.prtWarrantyUntil} ${DateFormat('dd-MM-yyyy').format(until)}');
+    }
+  }
+  return out;
+}
+
 /// Builds the full receipt as a newline-joined string for [width] columns.
 ///
 /// Laid out after the TRA-style supermarket receipt: centred company header
@@ -303,6 +322,7 @@ String buildReceiptText({
           lines.add(t.prtLessDiscount(formatAmount(l.lineDiscountAmount)));
         }
       }
+      lines.addAll(serialLines(l, width, t));
     }
   }
   lines.add(doubleRule(width));

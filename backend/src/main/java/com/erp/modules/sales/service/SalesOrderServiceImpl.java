@@ -290,8 +290,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     public List<SalesOrderLineDto> listLines(String orderUid) {
         SalesOrder order = require(orderUid);
         scopeGuard.assertCanActIn(RequestContext.get(), order.getCompanyId());
-        return orderLines.findBySalesOrderIdOrderByLineNo(order.getId())
-                .stream().map(SalesOrderLineDto::from).toList();
+        return lineDtos(order);
     }
 
     @Override
@@ -947,9 +946,20 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     }
 
     private SalesOrderDto toDto(SalesOrder o) {
+        return buildDto(o, lineDtos(o));
+    }
+
+    /** The order's lines, marking those whose delivery must name IMEI / serial numbers (ADR-0078). */
+    private List<SalesOrderLineDto> lineDtos(SalesOrder o) {
         List<SalesOrderLineDto> lines = orderLines.findBySalesOrderIdOrderByLineNo(o.getId())
                 .stream().map(SalesOrderLineDto::from).toList();
-        return buildDto(o, lines);
+        if (lines.isEmpty()) {
+            return lines;
+        }
+        List<Long> tracked = products.findSerialTrackedIds(o.getCompanyId(),
+                lines.stream().map(SalesOrderLineDto::productId).distinct().toList());
+        return tracked.isEmpty() ? lines : lines.stream()
+                .map(l -> tracked.contains(l.productId()) ? l.withSerialTracked(true) : l).toList();
     }
 
     private SalesOrderDto toDtoNoLines(SalesOrder o) {

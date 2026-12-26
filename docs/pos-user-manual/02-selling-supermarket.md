@@ -120,6 +120,16 @@ Scanning the barcode, or typing the full code, still adds that exact item withou
 
 > **What the + button does.** Tapping **+** sends whatever is in the search bar through the same barcode → search steps described at the start of this section. If the search list is already showing for what you typed, **Enter** adds the highlighted row instead.
 
+### 2.6 Phones and other items with an IMEI
+
+Some items are sold by their **IMEI / serial number**. The ERP must know exactly which one the customer takes.
+
+1. Scan the IMEI itself: the phone goes into the sale with its number. Or add the item as usual, and the **IMEI / serial number** box opens.
+2. Scan or type the number of each unit and press **Add number** until all are entered. For a phone with two IMEIs, use IMEI 1.
+3. The line shows how many are entered, for example **IMEI 1/2**. Tap it to add or change a number.
+
+You cannot take payment until every unit has its number. If the till says a number *is not in stock*, check that you scanned the right one; if it is right, ask your manager to register it in the ERP. These items cannot be sold by amount or while the till is offline.
+
 ---
 
 ## 3. Working with lines in the grid

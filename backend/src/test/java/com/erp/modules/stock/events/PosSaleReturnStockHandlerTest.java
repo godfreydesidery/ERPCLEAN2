@@ -21,6 +21,7 @@ import com.erp.modules.stock.service.InventoryGlPoster;
 import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.LocationResolver;
 import com.erp.modules.stock.service.RecipeExplosionResolver;
+import com.erp.modules.stock.service.SoldSerialStockWriter;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEvent;
@@ -50,7 +51,8 @@ class PosSaleReturnStockHandlerTest {
     private final PosSaleReturnStockHandler handler = new PosSaleReturnStockHandler(
             mock(IdempotencyGuard.class), posting, movements, products, explosion, valuation,
             mock(InventoryGlPoster.class), new ObjectMapper().findAndRegisterModules(),
-            mock(CompanyCalendar.class), locations, onHands);
+            mock(CompanyCalendar.class), locations, onHands,
+            mock(SoldSerialStockWriter.class));
 
     @BeforeEach
     void setUp() {

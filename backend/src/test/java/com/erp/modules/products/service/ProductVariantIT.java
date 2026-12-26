@@ -187,7 +187,7 @@ class ProductVariantIT extends PostgresIntegrationTest {
         ProductDto source = productService.create(new CreateProductRequest(company.getUid(), null,
                 "Old phone", null, ProductType.GOODS, true, true, pcs.uid(), null, null, null, null,
                 null, null, null, null, null, null, null, "Phones", "Acme", null, null, null, null,
-                null, true, null, branch.getUid()));
+                null, true, null, branch.getUid(), 12));
         productService.addBulkPack(source.uid(),
                 new CreateBulkPackRequest(box.uid(), new BigDecimal("10")));
         productService.addBarcode(source.uid(), new AddBarcodeRequest("111", true));
@@ -199,6 +199,7 @@ class ProductVariantIT extends PostgresIntegrationTest {
         assertThat(p.category()).isEqualTo("Phones");
         assertThat(p.brand()).isEqualTo("Acme");
         assertThat(p.serialTracked()).isTrue();
+        assertThat(p.warrantyMonths()).isEqualTo(12);
         assertThat(productService.listBulkPacks(p.uid())).hasSize(1);
         assertThat(productBranches.findByProductId(p.id()))
                 .extracting(b -> b.getBranchId()).containsExactly(branch.getId());

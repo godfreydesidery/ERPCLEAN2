@@ -13,6 +13,7 @@ import com.erp.modules.stock.service.InventoryGlPoster;
 import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.LocationResolver;
 import com.erp.modules.stock.service.RecipeExplosionResolver;
+import com.erp.modules.stock.service.SoldSerialStockWriter;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEvent;
@@ -79,6 +80,9 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
     private final LocationResolver          locations;
     private final StockOnHandRepository     onHands;
 
+    /** ADR-0078: takes the IMEI / serial numbers named on the document out of, or into, stock. */
+    private final SoldSerialStockWriter soldSerials;
+
     public PosSaleReturnStockHandler(IdempotencyGuard guard,
                                      StockPostingService posting,
                                      StockMovementRepository movementRepository,
@@ -89,7 +93,9 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
                                      ObjectMapper objectMapper,
                                      CompanyCalendar calendar,
                                      LocationResolver locations,
-                                     StockOnHandRepository onHands) {
+                                     StockOnHandRepository onHands,
+                                     SoldSerialStockWriter soldSerials) {
+        this.soldSerials    = soldSerials;
         this.guard              = guard;
         this.posting            = posting;
         this.movementRepository = movementRepository;
@@ -174,6 +180,21 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
                     log.warn("PosSaleReturnStockHandler: COGS-reversal GL post returned null for "
                             + "return uid={} — GL not configured or period closed (qty still back)",
                             payload.returnUid());
+                }
+            }
+
+            for (PosSaleReturnedPayload.LineItem line : payload.lines()) {
+                if (line.serialNumbers() != null && !line.serialNumbers().isEmpty()) {
+                    var source = new SoldSerialStockWriter.Source(event.getUid(),
+                            event.getCompanyId(), event.getBranchId(),
+                            calendar.dateOf(event.getCompanyId(), payload.returnedAt()),
+                            payload.returnUid(), payload.returnNumber());
+                    // A damaged unit follows its stock to quarantine, so it can never be sold.
+                    if (line.disposition() == PosReturnDisposition.DAMAGED) {
+                        soldSerials.quarantine(source, line.productId(), line.serialNumbers());
+                    } else {
+                        soldSerials.restock(source, line.productId(), line.serialNumbers());
+                    }
                 }
             }
         } finally {

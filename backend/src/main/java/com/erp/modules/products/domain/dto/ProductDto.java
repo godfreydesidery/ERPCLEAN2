@@ -78,7 +78,9 @@ public record ProductDto(
         // group, and on reads that do not ask (see ProductVariantService#withVariants).
         String variantGroupUid,
         String variantGroupName,
-        List<VariantAttributeDto> attributes
+        List<VariantAttributeDto> attributes,
+        // #488: warranty given with each unit sold, in months; null = none
+        Integer warrantyMonths
 ) {
 
     /**
@@ -101,7 +103,7 @@ public record ProductDto(
                 vatStatus, status, brand, manufacturer, weight, volume, dimensions, hsCode, version,
                 createdAt, createdBy, updatedAt, updatedBy, reorderLevel, reorderQty, safetyStock,
                 minStock, maxStock, leadTimeDays, purchasable, preferredSupplierId, restrictedKind,
-                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null, null, null, null);
+                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null, null, null, null, null);
     }
 
     /** Same product, with soft advisories attached (write paths only). */
@@ -116,7 +118,7 @@ public record ProductDto(
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
                 maxSaleWeight, List.copyOf(warnings), category, imageUrl, notes, variantGroupUid,
-                variantGroupName, attributes);
+                variantGroupName, attributes, warrantyMonths);
     }
 
     /** Same product, with its variant group and attribute values attached (#489). */
@@ -128,7 +130,8 @@ public record ProductDto(
                 dimensions, hsCode, version, createdAt, createdBy, updatedAt, updatedBy,
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
-                maxSaleWeight, warnings, category, imageUrl, notes, groupUid, groupName, values);
+                maxSaleWeight, warnings, category, imageUrl, notes, groupUid, groupName, values,
+                warrantyMonths);
     }
 
     public static ProductDto from(Product p) {
@@ -182,7 +185,8 @@ public record ProductDto(
                 p.getCategory(),
                 p.getImageUrl(),
                 p.getNotes(),
-                null, null, null
+                null, null, null,
+                p.getWarrantyMonths() == null ? null : p.getWarrantyMonths().intValue()
         );
     }
 }

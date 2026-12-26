@@ -116,6 +116,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
     private final CurrencyMinorUnits minorUnits;
     /** ADR-0080: returns on a later shift, and damaged goods. */
     private PosLaterShiftReturnPolicy laterShifts;
+    private final SoldSerialService soldSerials;
 
     public PosSaleReturnServiceImpl(ProductRepository products,
                                     SalesInvoiceRepository invoices,
@@ -134,7 +135,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                                     ScopeGuard scopeGuard,
                                     AuditService audit,
                                     OutboxPublisher outbox,
-                                    CurrencyMinorUnits minorUnits) {
+                                    CurrencyMinorUnits minorUnits,
+                                    SoldSerialService soldSerials) {
+        this.soldSerials  = soldSerials;
         this.products     = products;
         this.invoices     = invoices;
         this.invoiceLines = invoiceLines;
@@ -220,7 +223,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         final int scale = minorUnits.of(inv.getCurrency());
 
         record Picked(SalesInvoiceLine sold, PosReturnAmounts.Slice slice,
-                      PosReturnDisposition disposition) { }
+                      PosReturnDisposition disposition, List<String> serials) { }
         List<Picked> picked = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (PosSaleReturnRequest.LineDto req : request.lines()) {
@@ -258,7 +261,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                         "That quantity of " + line.getProductName() + " is too small to return.");
             }
             picked.add(new Picked(line, slice, req.isDamaged()
-                    ? PosReturnDisposition.DAMAGED : PosReturnDisposition.SELLABLE));
+                    ? PosReturnDisposition.DAMAGED : PosReturnDisposition.SELLABLE,
+                    req.serialNumbers()));
         }
 
         BigDecimal net = BigDecimal.ZERO;
@@ -293,7 +297,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                     .withDisposition(p.disposition()));
             eventLines.add(new PosSaleReturnedPayload.LineItem(
                     p.sold().getProductId(), productUid(companyId, p.sold().getProductId()),
-                    s.qtyBase(), p.disposition()));
+                    s.qtyBase(), p.disposition(),
+                    // ADR-0078: the units that came back; null for a line sold without numbers.
+                    soldSerials.releaseReturned(p.sold(), s.qtyBase(), p.serials(), ret.getUid())));
         }
 
         // The cash leaves the drawer: a REFUND payout lowers expected cash at cash-up.
@@ -350,6 +356,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         List<SalesInvoiceLine> sold = invoiceLines.findByInvoiceIdOrderByLineNo(inv.getId());
         Map<Long, PosReturnedLineTotalsDto> prior = priorTotals(companyId, sold);
 
+        Map<Long, List<String>> liveSerials = soldSerials.liveOnInvoiceLines(companyId,
+                sold.stream().map(SalesInvoiceLine::getId).toList());
         List<PosSaleReturnsDto.SoldLineDto> soldDtos = new ArrayList<>();
         boolean anythingLeft = false;
         for (SalesInvoiceLine l : sold) {
@@ -360,7 +368,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
             soldDtos.add(new PosSaleReturnsDto.SoldLineDto(l.getUid(), l.getLineNo(),
                     l.getProductId(), l.getProductCode(), l.getProductName(), l.getUnitName(),
                     l.getQuantity(), returned, remaining, l.getGrossAmount(),
-                    t == null ? BigDecimal.ZERO : t.grossAmount()));
+                    t == null ? BigDecimal.ZERO : t.grossAmount(),
+                    liveSerials.getOrDefault(l.getId(), List.of())));
         }
 
         PosSession session = inv.getPosSessionId() == null ? null

@@ -34,7 +34,9 @@ class StockSerialServiceImplTest {
         serials = mock(StockSerialRepository.class);
         ProductRepository products = mock(ProductRepository.class);
         ScopeGuard scopeGuard = mock(ScopeGuard.class);
-        service = new StockSerialServiceImpl(serials, products, scopeGuard);
+        service = new StockSerialServiceImpl(serials, products, scopeGuard,
+                mock(com.erp.modules.stock.repository.StockOnHandRepository.class),
+                mock(LocationResolver.class), mock(com.erp.platform.audit.AuditService.class));
     }
 
     // -------------------------------------------------------------------------

@@ -4373,4 +4373,72 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get returnPrintSlip => 'Print slip';
+
+  @override
+  String get serialTitle => 'IMEI / serial number';
+
+  @override
+  String serialTag(int done, int needed) {
+    return 'IMEI $done/$needed';
+  }
+
+  @override
+  String serialPrompt(String name, int done, int needed) {
+    return 'Scan or type the number of each $name. $done of $needed entered.';
+  }
+
+  @override
+  String get serialAdd => 'Add number';
+
+  @override
+  String serialRemove(String number) {
+    return 'Remove $number';
+  }
+
+  @override
+  String serialMissing(String name) {
+    return 'Enter the IMEI / serial number of each $name before payment.';
+  }
+
+  @override
+  String serialNotInStock(String number) {
+    return '$number is not in stock. It has already been sold or taken out.';
+  }
+
+  @override
+  String serialAlreadyInBasket(String number) {
+    return '$number is already in this sale.';
+  }
+
+  @override
+  String get serialTooLong => 'That number is too long.';
+
+  @override
+  String serialEnough(int needed) {
+    return 'All $needed numbers are entered. Remove one to change it.';
+  }
+
+  @override
+  String serialNoAmount(String name) {
+    return '$name is sold by IMEI / serial number, not by amount.';
+  }
+
+  @override
+  String serialWholeOnly(String name) {
+    return '$name is sold by IMEI / serial number, so the quantity must be a whole number.';
+  }
+
+  @override
+  String serialNotOffline(String name) {
+    return '$name needs its IMEI / serial number checked, so it cannot be sold offline.';
+  }
+
+  @override
+  String get serialReturnTick => 'Tick each unit that came back.';
+
+  @override
+  String get prtSerial => 'IMEI/SN';
+
+  @override
+  String get prtWarrantyUntil => 'Warranty until';
 }

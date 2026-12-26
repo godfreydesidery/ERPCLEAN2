@@ -85,7 +85,8 @@ class SaleIssueStockHandlerTest {
 
         handler = new SaleIssueStockHandler(guard, posting, productService, explosion,
                 valuation, glPoster, reservations, objectMapper, com.erp.platform.common.time.CompanyCalendar.fixed(
-                com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+                com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()),
+                mock(com.erp.modules.stock.service.SoldSerialStockWriter.class));
 
         when(guard.alreadyProcessed(anyString(), anyString())).thenReturn(false);
         when(productService.getByUid(PRODUCT_UID)).thenReturn(stockableProduct());

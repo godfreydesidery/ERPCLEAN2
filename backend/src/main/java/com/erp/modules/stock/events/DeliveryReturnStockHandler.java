@@ -4,6 +4,7 @@ import com.erp.modules.sales.domain.dto.DeliveryReturnedPayload;
 import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.service.InventoryGlPoster;
 import com.erp.modules.stock.service.InventoryValuationService;
+import com.erp.modules.stock.service.SoldSerialStockWriter;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEvent;
@@ -55,12 +56,17 @@ public class DeliveryReturnStockHandler implements DomainEventHandler {
     private final ObjectMapper              objectMapper;
     private final CompanyCalendar calendar;
 
+    /** ADR-0078: takes the IMEI / serial numbers named on the document out of, or into, stock. */
+    private final SoldSerialStockWriter soldSerials;
+
     public DeliveryReturnStockHandler(IdempotencyGuard guard,
                                       StockPostingService posting,
                                       InventoryValuationService valuation,
                                       InventoryGlPoster glPoster,
                                       ObjectMapper objectMapper,
-                                      CompanyCalendar calendar) {
+                                      CompanyCalendar calendar,
+                                      SoldSerialStockWriter soldSerials) {
+        this.soldSerials    = soldSerials;
         this.guard        = guard;
         this.posting      = posting;
         this.valuation    = valuation;
@@ -119,6 +125,16 @@ public class DeliveryReturnStockHandler implements DomainEventHandler {
                 log.warn("DeliveryReturnStockHandler: all lines for return uid={} lacked " +
                                  "originalIssueValue — no COGS-reversal GL posted",
                         payload.returnUid());
+            }
+
+            for (DeliveryReturnedPayload.ReturnLineItem line : payload.lines()) {
+                if (line.serialNumbers() != null && !line.serialNumbers().isEmpty()) {
+                    soldSerials.restock(new SoldSerialStockWriter.Source(event.getUid(),
+                                    event.getCompanyId(), event.getBranchId(),
+                                    calendar.dateOf(event.getCompanyId(), payload.returnedAt()),
+                                    payload.returnUid(), payload.returnNumber()),
+                            line.productId(), line.serialNumbers());
+                }
             }
 
         } finally {
