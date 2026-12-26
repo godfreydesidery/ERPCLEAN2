@@ -1064,3 +1064,13 @@ body.app-modal-open .shell-main { overflow: hidden; }
   padding: 0.75rem 0.65rem;
   color: var(--erp-text-3);
 }
+
+/* Print one part of a page: the screen adds body.print-region around window.print(). */
+@media print {
+  body.print-region * { visibility: hidden; }
+  body.print-region .print-area, body.print-region .print-area * { visibility: visible; }
+  body.print-region .print-area { position: absolute; left: 0; top: 0; width: 100%; }
+  body.print-region .no-print { display: none !important; }
+  body.print-region .print-area .erp-table-wrap { overflow: visible; box-shadow: none; }
+  body.print-region .print-area .erp-table th, body.print-region .print-area .erp-table td { white-space: normal; }
+}

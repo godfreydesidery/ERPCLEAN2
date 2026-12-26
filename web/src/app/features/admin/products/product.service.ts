@@ -59,7 +59,7 @@ export class ProductService {
 
   // ── Product CRUD ──────────────────────────────────────────────────────────
 
-  list(companyId: string, q?: string, page = 0, size = 20, soldHere = false, category?: string): Observable<ProductPage> {
+  list(companyId: string, q?: string, page = 0, size = 20, soldHere = false, category?: string, includeGeneric = false): Observable<ProductPage> {
     let params = new HttpParams()
       .set('companyId', companyId)
       .set('page', String(page))
@@ -67,6 +67,8 @@ export class ProductService {
     if (q?.trim()) params = params.set('q', q.trim());
     if (soldHere) params = params.set('soldHere', 'true');
     if (category) params = params.set('category', category);
+    // ADR-0087: also match the generic name. Only for screens that show a list and never auto-add.
+    if (includeGeneric && q?.trim()) params = params.set('includeGeneric', 'true');
 
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     return this.http

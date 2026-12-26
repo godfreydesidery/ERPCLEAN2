@@ -122,7 +122,7 @@ export interface PosTillHealthDto {
 
 // ── Offline POS (ADR-0068) ────────────────────────────────────────────────────
 
-export type OfflineReviewKind = 'PRICE_DIFFERENCE' | 'NEGATIVE_STOCK' | 'CLOSED_PERIOD' | 'BELOW_COST' | 'HELD';
+export type OfflineReviewKind = 'PRICE_DIFFERENCE' | 'NEGATIVE_STOCK' | 'CLOSED_PERIOD' | 'BELOW_COST' | 'HELD' | 'NO_PRESCRIPTION';
 export type OfflineReviewStatus = 'OPEN' | 'ACKNOWLEDGED';
 
 export interface OfflineReviewDto {

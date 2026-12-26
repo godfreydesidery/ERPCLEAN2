@@ -14,6 +14,7 @@ import {
 import { CompanyService } from '../../company/company.service';
 import { OrganisationService } from '../../organisation/organisation.service';
 import { SalesSettingsService } from './sales-settings.service';
+import { lockedModuleFor } from '../../platform/subscription.model';
 import { ExpiredStockAction } from '../../stock/batches/stock-batch.model';
 import { CurrencySelectComponent } from '../../../../shared/currency-select/currency-select.component';
 
@@ -175,6 +176,27 @@ export class SalesSettingsComponent {
   readonly fVarianceTolerance = signal('1000');
   readonly fAllowSelfReconcile = signal(false);
 
+  // ── Pharmacy (ADR-0087) ───────────────────────────────────────────────────
+  readonly fPrescriptionAction = signal<'OFF' | 'RECORD' | 'REQUIRE'>('OFF');
+  readonly fControlledSecondPerson = signal(false);
+  /** Shown when the server sends the fields and the plan includes pharmacy. */
+  readonly pharmacySettings = computed(
+    () =>
+      this.settings()?.prescriptionAction !== undefined &&
+      !lockedModuleFor('PHARMACY.PRESCRIPTION.VIEW', this.session.subscription?.()?.lockedModules),
+  );
+  readonly prescriptionHint = computed(() => {
+    switch (this.fPrescriptionAction()) {
+      case 'OFF':
+        return 'Nothing changes at the till. Medicines sell like any other item.';
+      case 'RECORD':
+        return 'The sale goes through and is listed for the pharmacist to check. Use this until every till is updated.';
+      case 'REQUIRE':
+        return 'A prescription medicine needs a prescription, or a pharmacist’s permission with a reason. ' +
+          'A controlled medicine always needs a prescription. A till that is not updated cannot sell these medicines.';
+    }
+  });
+
   // ── Save state ─────────────────────────────────────────────────────────────
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
@@ -264,6 +286,8 @@ export class SalesSettingsComponent {
     this.fCountByDenomination.set(s.posCountByDenomination ?? false);
     this.fVarianceTolerance.set(String(s.posVarianceTolerance ?? 1000));
     this.fAllowSelfReconcile.set(s.posAllowSelfReconcile ?? false);
+    this.fPrescriptionAction.set(s.prescriptionAction ?? 'OFF');
+    this.fControlledSecondPerson.set(s.controlledSecondPerson ?? false);
   }
 
   save(): void {
@@ -332,6 +356,13 @@ export class SalesSettingsComponent {
       posCountByDenomination: this.fCountByDenomination(),
       posVarianceTolerance: Number(tolerance),
       posAllowSelfReconcile: this.fAllowSelfReconcile(),
+      // Sent only when shown, so a server or plan without pharmacy is left alone.
+      ...(this.pharmacySettings()
+        ? {
+            prescriptionAction: this.fPrescriptionAction(),
+            controlledSecondPerson: this.fControlledSecondPerson(),
+          }
+        : {}),
     };
 
     this.settingsService.update(request).subscribe({

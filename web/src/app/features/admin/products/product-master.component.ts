@@ -54,6 +54,7 @@ import {
   normaliseAmount,
 } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
+import { MedicineCardComponent } from '../pharmacy/medicine-card.component';
 
 // ── Save-sequence section status ──────────────────────────────────────────────
 
@@ -145,7 +146,7 @@ export type TabId = 'general' | 'pricing' | 'supplier' | 'stock' | 'branches';
 @Component({
   selector: 'app-product-master',
   standalone: true,
-  imports: [FormsModule, RouterLink, CurrencySelectComponent, LookupNoticeComponent],
+  imports: [FormsModule, RouterLink, CurrencySelectComponent, LookupNoticeComponent, MedicineCardComponent],
   templateUrl: './product-master.component.html',
   styleUrl: './product-master.component.scss',
 })

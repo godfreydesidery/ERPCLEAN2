@@ -38,6 +38,7 @@ import { ProductService } from './product.service';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 
 import { RecipeCardComponent } from './recipe-card.component';
+import { MedicineCardComponent } from '../pharmacy/medicine-card.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
@@ -51,7 +52,7 @@ const YIELD_ERROR = 'The usable part must be above 0 and at most 100 percent.';
  */
 @Component({
   selector: 'app-product-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, RecipeCardComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, RecipeCardComponent, MedicineCardComponent],
   templateUrl: './product-detail.component.html',
   styleUrl: './product-detail.component.scss',
 })

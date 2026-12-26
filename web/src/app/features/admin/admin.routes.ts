@@ -1447,6 +1447,43 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./pos/pos-sale.component').then((m) => m.PosSaleComponent),
   },
+  // ── Pharmacy (ADR-0087) — guards equal the endpoint codes ───────────────────
+  {
+    path: 'pharmacy/prescriptions',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/prescription-list.component').then((m) => m.PrescriptionListComponent),
+  },
+  {
+    path: 'pharmacy/prescriptions/uid/:uid',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/prescription-detail.component').then((m) => m.PrescriptionDetailComponent),
+  },
+  {
+    path: 'pharmacy/patients',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/patient-list.component').then((m) => m.PatientListComponent),
+  },
+  {
+    path: 'pharmacy/patients/uid/:uid',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/patient-history.component').then((m) => m.PatientHistoryComponent),
+  },
+  {
+    path: 'pharmacy/sales-to-check',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/sales-to-check.component').then((m) => m.SalesToCheckComponent),
+  },
+  {
+    path: 'pharmacy/controlled-register',
+    canActivate: [requirePermission('PHARMACY.CONTROLLED.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/controlled-register.component').then((m) => m.ControlledRegisterComponent),
+  },
   // ── Restaurant (ADR-0065) — guards equal the endpoint codes ─────────────────
   {
     path: 'restaurant/setup',
