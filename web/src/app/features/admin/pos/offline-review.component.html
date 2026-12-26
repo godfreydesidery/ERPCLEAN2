@@ -81,6 +81,19 @@
                               Its shift{{ i.sessionNumber ? ' ' + i.sessionNumber : '' }} is closed. Post sale books it
                               into that shift and moves TZS {{ money(i.heldCashAmount) }} of cash out of over/short.
                             </div>
+                            @for (l of i.serialLines ?? []; track l.lineIndex) {
+                              <div class="mt-2">
+                                <div class="small">{{ l.productName }}: {{ +l.quantity }} sold</div>
+                                <app-serial-numbers [fieldId]="'serials-' + i.uid + '-' + l.lineIndex"
+                                                    [product]="l.productName"
+                                                    [value]="serialsText()[i.uid + ':' + l.lineIndex] ?? ''"
+                                                    (valueChange)="setSerials(i.uid, l.lineIndex, $event)"
+                                                    [disabled]="postBusyUid() !== null" />
+                              </div>
+                            }
+                            @if (serialsError()?.uid === i.uid) {
+                              <p class="text-danger small mb-0" role="alert">{{ serialsError()?.message }}</p>
+                            }
                           }
                           @if (i.status === 'ACKNOWLEDGED') {
                             <div class="text-muted small">

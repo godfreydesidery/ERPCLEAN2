@@ -11,6 +11,11 @@ import {
   SalesOrderLineDto,
 } from '../models/sales-orders.model';
 import { SalesOrdersService } from './sales-orders.service';
+import {
+  SerialNumbersComponent,
+  parseSerials,
+  serialsProblem,
+} from '../../../shared/serial-numbers/serial-numbers.component';
 import { baseToUnit, lineFactor } from './line-units';
 
 interface DeliveryLineEntry {
@@ -22,6 +27,8 @@ interface DeliveryLineEntry {
   /** User-entered qty string, in the line's unit; validated before submit. */
   qtyInput: string;
   include: boolean;
+  /** ADR-0078: IMEI / serial numbers of the units going out, one per line; tracked products only. */
+  serialsText: string;
 }
 
 type LoadState = 'loading' | 'idle' | 'error';
@@ -36,7 +43,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-delivery-create',
-  imports: [FormsModule, RouterLink, DecimalPipe],
+  imports: [FormsModule, RouterLink, DecimalPipe, SerialNumbersComponent],
   templateUrl: './delivery-create.component.html',
   styleUrl: './delivery-create.component.scss',
 })
@@ -84,7 +91,7 @@ export class DeliveryCreateComponent {
               openLines.map((l) => {
                 const factor = lineFactor(l);
                 const openQty = baseToUnit(l.openQtyBase, factor);
-                return { line: l, factor, openQty, qtyInput: String(openQty), include: true };
+                return { line: l, factor, openQty, qtyInput: String(openQty), include: true, serialsText: '' };
               }),
             );
           },
@@ -112,6 +119,15 @@ export class DeliveryCreateComponent {
     });
   }
 
+  updateSerials(index: number, serialsText: string): void {
+    this.lineEntries.update((entries) => entries.map((e, i) => (i === index ? { ...e, serialsText } : e)));
+  }
+
+  /** Base units being delivered on a line: how many IMEI / serial numbers it needs. */
+  unitsOf(entry: DeliveryLineEntry): number {
+    return Math.round((Number(entry.qtyInput) || 0) * entry.factor * 1e6) / 1e6;
+  }
+
   submit(): void {
     if (this.saving()) return;
 
@@ -133,6 +149,10 @@ export class DeliveryCreateComponent {
         );
         return;
       }
+      const problem = entry.line.serialTracked
+        ? serialsProblem(entry.line.productName, this.unitsOf(entry), parseSerials(entry.serialsText))
+        : null;
+      if (problem) { this.formError.set(problem); return; }
     }
 
     this.saving.set(true);
@@ -146,6 +166,7 @@ export class DeliveryCreateComponent {
         salesOrderLineUid: e.line.uid,
         // type="number" may have stored a JS number in qtyInput; coerce so payload is always a string.
         qtyDelivered: String(e.qtyInput ?? ''),
+        ...(e.line.serialTracked ? { serialNumbers: parseSerials(e.serialsText) } : {}),
       })),
     };
 

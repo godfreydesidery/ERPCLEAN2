@@ -258,6 +258,41 @@
                         <td>
                           <strong class="mono">{{ line.productCode }}</strong><br>
                           <span class="text-muted small">{{ line.productName }}</span>
+                          @for (s of line.serials ?? []; track $index) {
+                            <span class="d-block small">
+                              <span class="mono">{{ s.serialNumber }}</span>
+                              @if (s.returned) {
+                                <span class="text-muted"> returned</span>
+                              } @else if (s.warrantyUntil) {
+                                <span class="text-muted"> warranty until {{ s.warrantyUntil | appDate }}</span>
+                              }
+                            </span>
+                          }
+                          @if (line.serialTracked && isDraft() && canCreate()) {
+                            @if (serialsLineUid() === line.uid) {
+                              <div class="mt-2">
+                                <app-serial-numbers [fieldId]="'serials-' + line.uid" [product]="line.productName"
+                                                    [value]="serialsText()" (valueChange)="serialsText.set($event)"
+                                                    [expected]="unitsOn(line)" [disabled]="serialsSaving()" />
+                                @if (serialsError(); as msg) {
+                                  <p class="text-danger small mb-1" role="alert">{{ msg }}</p>
+                                }
+                                <button type="button" class="btn btn-sm btn-primary me-1"
+                                        [disabled]="serialsSaving()" (click)="saveSerials(line)">Save numbers</button>
+                                <button type="button" class="btn btn-sm btn-outline-secondary"
+                                        [disabled]="serialsSaving()" (click)="cancelSerials()">Cancel</button>
+                              </div>
+                            } @else {
+                              <button type="button" class="btn btn-sm mt-1 d-block"
+                                      [class.btn-warning]="liveSerials(line).length !== unitsOn(line)"
+                                      [class.btn-outline-secondary]="liveSerials(line).length === unitsOn(line)"
+                                      (click)="startSerials(line)"
+                                      [attr.aria-label]="'IMEI / serial numbers for ' + line.productName">
+                                <i class="bi bi-upc-scan me-1" aria-hidden="true"></i>
+                                IMEI / serial numbers ({{ liveSerials(line).length }} of {{ unitsOn(line) }})
+                              </button>
+                            }
+                          }
                         </td>
                         <td class="small text-muted">{{ line.unitName }}</td>
                         <td class="num">

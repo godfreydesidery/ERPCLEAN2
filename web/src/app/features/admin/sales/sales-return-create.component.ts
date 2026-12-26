@@ -30,6 +30,10 @@ interface ReturnLineEntry {
   returnable: number;
   /** User-entered return qty; string for two-way binding, validated on submit */
   qtyInput: string;
+  /** ADR-0078: units still with the customer, when the line was delivered with numbers; else []. */
+  serials: string[];
+  /** The ones coming back. Their count is the quantity returned. */
+  picked: string[];
 }
 
 type LoadState = 'idle' | 'loading' | 'error';
@@ -156,9 +160,19 @@ export class SalesReturnCreateComponent implements OnInit {
       const delivered = +(line.qtyDeliveredBase ?? 0);
       const alreadyReturned = +(line.returnedQtyBase ?? 0);
       const returnable = Math.max(0, delivered - alreadyReturned);
-      return { line, returnable, qtyInput: '' };
+      const serials = (line.serials ?? []).filter((s) => !s.returned).map((s) => s.serialNumber);
+      return { line, returnable, qtyInput: '', serials, picked: [] };
     });
     this.lineEntries.set(entries);
+  }
+
+  /** Ticks or unticks a unit coming back; the quantity follows the ticks. */
+  toggleSerial(index: number, serial: string, back: boolean): void {
+    this.lineEntries.update((entries) => entries.map((e, i) => {
+      if (i !== index) return e;
+      const picked = back ? [...e.picked, serial] : e.picked.filter((s) => s !== serial);
+      return { ...e, picked, qtyInput: String(picked.length) };
+    }));
   }
 
   /** Base units in one of the line's units; 1 for a base-unit line. */
@@ -208,6 +222,7 @@ export class SalesReturnCreateComponent implements OnInit {
       .map((e) => ({
         deliveryLineUid: e.line.uid,
         qtyReturned: String(+(String(e.qtyInput ?? '').trim())),
+        ...(e.picked.length > 0 ? { serialNumbers: e.picked } : {}),
       }));
 
     if (returnLines.length === 0) {

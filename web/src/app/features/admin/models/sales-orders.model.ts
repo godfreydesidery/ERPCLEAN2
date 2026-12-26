@@ -1,3 +1,5 @@
+import type { SoldSerialDto } from './sales.model';
+
 /**
  * Sales Orders / Order-to-Cash models — mirrors backend DTOs exactly.
  * All Long id fields are typed `string` (wire contract: Jackson stringifies Longs).
@@ -108,6 +110,8 @@ export interface QuotationDto {
 // ── SalesOrderLineDto ─────────────────────────────────────────────────────────────
 
 export interface SalesOrderLineDto {
+  /** ADR-0078: a delivery of this line must name an IMEI / serial number for each unit. */
+  serialTracked?: boolean;
   id: string;
   uid: string;
   lineNo: number;
@@ -206,6 +210,8 @@ export interface DeliveryLineDto {
    * `unitName` (SAL-01). Null only when the order line could not be resolved.
    */
   factorToBase?: string | number | null;
+  /** ADR-0078: the units delivered; empty for a product not tracked by IMEI / serial number. */
+  serials?: SoldSerialDto[];
 }
 
 // ── DeliveryDto ────────────────────────────────────────────────────────────────────
@@ -285,6 +291,8 @@ export interface CreateDeliveryRequest {
     salesOrderLineUid: string;
     /** In the sales-order line's OWN unit (e.g. 1 Crate), not base units (SAL-01). */
     qtyDelivered: string;
+    /** ADR-0078: one IMEI / serial number per base unit, for a tracked product only. */
+    serialNumbers?: string[];
   }>;
 }
 
@@ -358,5 +366,7 @@ export interface CreateSalesReturnRequest {
   lines: Array<{
     deliveryLineUid: string;
     qtyReturned: string;
+    /** ADR-0078: which units came back, when the line was delivered with numbers. */
+    serialNumbers?: string[];
   }>;
 }
