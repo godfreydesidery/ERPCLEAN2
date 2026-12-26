@@ -1775,6 +1775,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regChangeMode => 'Change mode';
 
   @override
+  String get regVariantChoose => 'Several options';
+
+  @override
+  String get regVariantNone => 'None like that. Change the choice above.';
+
+  @override
   String get regSellBy => 'Sell by';
 
   @override

@@ -404,6 +404,38 @@ The quick form has no age restriction, department, prices or branch settings —
 
 **What is copied:** description, type, category, brand, VAT status, base unit, cost, reorder levels, weighing settings, pack units, prices, and the branches that sell it with their branch prices. **What is not copied:** the code (leave it blank to get the next `PROD-####`), barcodes, stock and the recipe. The company cannot be changed on a copy.
 
+### Items in several colours or sizes (variants)
+
+**What it is.** A way to set up one item that comes in several colours, sizes or storage sizes. Each one (a **variant**) is an ordinary product with its own code, price, barcode and stock. The **variant group** keeps them together, so the till can show one line and ask which one the customer wants. Viewing requires `PRODUCT.VIEW`; every change requires `PRODUCT.MANAGE`.
+
+**Step 1: say what your items vary by.** Do this once for the whole company.
+
+1. Go to **Products > Product Attributes** and click **New attribute**.
+2. Type the name, for example *Colour*, and the values separated by commas, for example *Black, Blue, Red*.
+3. Click **Add attribute**. Use **Edit** later to add a value, rename one, or archive one you no longer use.
+
+**Step 2: create the group.**
+
+1. Go to **Products > Variants** and click **New variant group**.
+2. Type the name all variants share, for example *Phone X*.
+3. Tick what it varies by, in the order you want it in the product name. The form shows an example name. You can tick up to four, and you cannot change them later.
+4. Click **Create group**.
+
+**Step 3: add the variants.**
+
+1. On the group's page click **Add variants** and tick the values you sell. The form lists every combination that is not in the group yet.
+2. Choose a product to copy the settings from, or choose a unit to start fresh. Unit, VAT, category, tracking, packs and the branches that sell it are copied. Prices, barcodes and stock are not.
+3. Check the names. Type a price for each one, or type **One price for all** and click **Apply to all**. Scan the barcodes if you have them.
+4. Click **Create product(s)**. If one of them cannot be created, none are, and the message says why.
+
+> **Note.** Every variant counts as one product towards your plan's product limit.
+
+**If you already have the products.** Click **Add an existing product**, find it, and choose its values. Its name, price, stock and history stay as they are. **Take out** ends the grouping and leaves the product on sale.
+
+**Changing prices and barcodes together.** On the group's page choose the price list, type the new prices, and click **Save prices and barcodes**. A variant without a barcode can be given one here: scan it, or tick **Make one**. To replace a barcode, open the product itself.
+
+**Renaming.** Renaming a group or a value does not rename products that already exist.
+
 ### How to set a custom code
 
 Type the code in the **Code** field. The system converts it to upper case (so `sku-001` becomes `SKU-001`). Codes must be unique within the company — if you enter a duplicate you will see an error after you submit.

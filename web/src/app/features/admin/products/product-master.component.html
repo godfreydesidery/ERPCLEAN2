@@ -10,6 +10,12 @@
       <p class="subtitle">
         {{ isEdit() ? 'Update product details across all sections.' : 'Set up a product with pricing, stock and branch availability.' }}
       </p>
+      @if (isEdit() && product()?.variantGroupUid) {
+        <p class="mb-0 small">
+          Variant of
+          <a [routerLink]="['/admin/products/variants/uid', product()!.variantGroupUid]">{{ product()!.variantGroupName }}</a>
+        </p>
+      }
     </div>
     <div class="erp-page-head__actions">
       @if (isEdit() && canManage()) {

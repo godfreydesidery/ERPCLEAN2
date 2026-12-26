@@ -51,7 +51,9 @@ class PosLookupServiceImplTest {
         prices = mock(UnitPriceLookupService.class);
         barcodes = mock(ProductBarcodeRepository.class);
         packs = mock(ProductBulkPackRepository.class);
-        service = new PosLookupServiceImpl(products, prices, barcodes, packs);
+        ProductVariantService variants = mock(ProductVariantService.class);
+        when(variants.withVariants(any(), any())).thenAnswer(inv -> inv.getArgument(1));
+        service = new PosLookupServiceImpl(products, prices, barcodes, packs, variants);
 
         bread = mock(ProductDto.class);
         when(bread.id()).thenReturn(11L);

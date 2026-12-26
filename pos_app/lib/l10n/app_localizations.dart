@@ -3072,6 +3072,18 @@ abstract class AppLocalizations {
   /// **'Change mode'**
   String get regChangeMode;
 
+  /// where: Register search results > a product that comes in several colours or sizes
+  ///
+  /// In en, this message translates to:
+  /// **'Several options'**
+  String get regVariantChoose;
+
+  /// where: Colour/size picker > no variant matches the chosen values
+  ///
+  /// In en, this message translates to:
+  /// **'None like that. Change the choice above.'**
+  String get regVariantNone;
+
   /// where: Unit picker > title
   ///
   /// In en, this message translates to:

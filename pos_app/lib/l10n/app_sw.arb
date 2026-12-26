@@ -495,6 +495,8 @@
   "regSessionMenu": "Menyu ya zamu",
   "regFinishBeforeSwitch": "Maliza au futa mauzo ya sasa kabla ya kubadilisha aina ya kaunta.",
   "regChangeMode": "Badilisha aina ya kaunta",
+  "regVariantChoose": "Aina kadhaa",
+  "regVariantNone": "Hakuna ya namna hiyo. Badilisha chaguo hapo juu.",
   "regSellBy": "Uza kwa",
   "regUnitBase": "{code} · kipimo cha msingi",
   "regUnitPerPack": "{code} · {factor} kwa pakiti",

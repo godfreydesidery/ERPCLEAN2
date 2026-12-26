@@ -100,6 +100,16 @@ If you type and press **Enter** before the list has appeared, the till adds the 
 
 > **"No match" and "Can't reach the ERP" are different.** *No match for "…"* means the ERP answered and has no such product. If the till could not reach the ERP at all — the network dropped for a moment — you see **Can't reach the ERP — check the connection.** instead. The product may well exist: check the network cable or Wi-Fi and scan again.
 
+#### Items in several colours or sizes
+
+When an item comes in several colours or sizes, the list shows it **once**, with the words **Several options**.
+
+1. Tap the row, or press **Enter** on it. A window opens with every colour and size sold at your branch, each with its price and stock.
+2. Tap a value at the top, for example *Blue*, to shorten the list.
+3. Tap the one the customer wants. It goes into the basket.
+
+Scanning the barcode, or typing the full code, still adds that exact item without asking. This also works while the till is offline. The Pharmacy and Restaurant registers list each colour and size separately.
+
 ### 2.5 Type an exact code
 
 **What it is.** Keying in a product's exact code and pressing Enter — the fastest add when you know the code.

@@ -30,6 +30,7 @@ import '../auth/approval_dialog.dart';
 import '../customer_account/customer_account.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
+import 'variant_picker.dart';
 
 enum _NumTarget { qty, amount, disc }
 
@@ -69,6 +70,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   }
   final _resultsScroll = ScrollController();
   List<Product> _results = const [];
+  /// Rows of [_results] that stand for a whole variant group (#489).
+  Set<String> _groupRows = const {};
+  bool _picking = false;
   int _resultIndex = -1; // highlighted row in the results dropdown (-1 = none)
   bool _busyScan = false;
   Timer? _debounce;
@@ -451,8 +455,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// search these rows answered — the stock hint needs it to distinguish "none
   /// in this branch" from "not asked yet".
   void _setResults(List<Product> r, String query) {
+    final listed = collapseVariants(r, query);
     setState(() {
-      _results = r;
+      _results = listed.rows;
+      _groupRows = listed.groups;
       _resultsQuery = query.trim();
       _resultIndex = r.isEmpty ? -1 : 0;
     });
@@ -499,8 +505,55 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// Add the currently-highlighted result (Enter on the search field).
   void _addHighlighted() {
     if (_resultIndex >= 0 && _resultIndex < _results.length) {
-      _addProduct(_results[_resultIndex]);
+      _pick(_results[_resultIndex]);
+    }
+  }
+
+  /// A row of the dropdown was chosen: add it, or ask which variant (#489).
+  Future<void> _pick(Product p) async {
+    if (!_groupRows.contains(p.uid)) {
+      _addProduct(p);
       _resetSearch();
+      return;
+    }
+    if (_picking) return;
+    _picking = true;
+    try {
+      final variants = await ref
+          .read(catalogServiceProvider)
+          .variantsOfGroup(_companyId, p.variantGroupUid!);
+      if (!mounted) return;
+      final group = p.variantGroupName ?? p.name;
+      final cart = ref.read(cartProvider);
+      final chosen = await showVariantPicker(
+        context,
+        groupName: group,
+        variants: variants,
+        loading: Future.wait([
+          _stock.refreshFor(group),
+          _prices.refreshFor(variants.map((v) => v.uid),
+              customerUid: cart.customer?.uid, currency: cart.currency),
+        ]),
+        // "None here" is only certain for a name the stock read covered.
+        hint: (v) => Row(mainAxisSize: MainAxisSize.min, children: [
+          _priceTag(v),
+          _stockTag(v.id,
+              query: v.name.toLowerCase().contains(group.toLowerCase()) ? group : ''),
+        ]),
+      );
+      if (!mounted) return;
+      if (chosen == null) {
+        _refocusSearch();
+        return;
+      }
+      _addProduct(chosen);
+      _resetSearch();
+    } on ApiException catch (e) {
+      if (mounted) {
+        showToast(context, e.isUnreachable ? ApiException.unreachableMessage : e.message);
+      }
+    } finally {
+      _picking = false;
     }
   }
 
@@ -1200,11 +1253,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                 const Divider(height: 1, color: AppColors.line),
             itemBuilder: (context, i) {
               final p = _results[i];
+              final group = _groupRows.contains(p.uid);
               return InkWell(
-                onTap: () {
-                  _addProduct(p);
-                  _resetSearch();
-                },
+                onTap: () => _pick(p),
                 child: Container(
                   color: i == _resultIndex ? AppColors.brandSoft : null,
                   padding: const EdgeInsets.symmetric(
@@ -1213,16 +1264,18 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                     children: [
                       SizedBox(
                           width: 90,
-                          child: Text(p.code,
+                          child: Text(group ? '' : p.code,
                               style: const TextStyle(
                                   fontFamily: 'Consolas',
                                   fontSize: 12,
                                   color: AppColors.ink3))),
                       Expanded(
-                          child: Text(p.name,
+                          child: Text(group ? p.variantGroupName ?? p.name : p.name,
                               maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      _priceTag(p),
-                      _stockTag(p.id),
+                      if (group)
+                        Text(context.l10n.regVariantChoose,
+                            style: const TextStyle(fontSize: 11, color: AppColors.ink3))
+                      else ...[_priceTag(p), _stockTag(p.id)],
                       if (p.restrictedKind.isRestricted)
                         Padding(
                           padding: const EdgeInsets.only(left: 8),
@@ -1560,8 +1613,8 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// The figure is what checkout enforces when the server reports it, and the
   /// physical shelf count when it does not (see [StockLevel]); the label says
   /// which, rather than promising stock the sale might then refuse.
-  Widget _stockTag(String productId) {
-    final level = _stock.levelFor(productId, query: _resultsQuery);
+  Widget _stockTag(String productId, {String? query}) {
+    final level = _stock.levelFor(productId, query: query ?? _resultsQuery);
     if (level == null) return const SizedBox.shrink();
     final qty = level.sellable;
     final out = qty <= 0;
