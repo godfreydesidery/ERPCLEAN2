@@ -4,6 +4,7 @@ import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.sales.domain.dto.ProfitabilityReportDto;
 import com.erp.modules.sales.domain.dto.ProfitabilityRowDto;
 import com.erp.modules.sales.domain.dto.ProfitabilityTotalsDto;
+import com.erp.modules.stock.service.RecipeUse;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.BranchReadScope;
@@ -380,6 +381,18 @@ public class ProfitabilityReportQuery {
     }
 
     /**
+     * Was this line exploded on its own document? An item made in batches leaves stock as itself
+     * (ADR-0085 B-3), but its sales from before it was marked so were exploded: the document's own
+     * movements tell which. {@code docUid} is the document the movements point at.
+     */
+    private static String explodedOn(String productIdCol, String docUid) {
+        return "(" + explodes(productIdCol) + " AND NOT EXISTS (SELECT 1 FROM products bp"
+                + " JOIN stock_movements bm ON bm.product_id = bp.id AND bm.source_document_uid = "
+                + docUid + " AND bm.company_id = bp.company_id"
+                + " WHERE bp.id = " + productIdCol + " AND bp.made_in_batches))";
+    }
+
+    /**
      * An invoice whose movements cannot simply be grouped by their own product (G-08): it sold a
      * recipe line, or something moved on it that is not one of its line products. Alias {@code i}.
      */
@@ -455,7 +468,7 @@ public class ProfitabilityReportQuery {
         // exactly, or as unknown, never as a zero cost on the dish.
         List<RecipeCostAttributor.DocLine> lines = jdbc.query(
                 "SELECT i.id AS doc_id, l.product_id AS product_id, SUM(l.qty_in_base) AS qty, "
-                        + explodes("l.product_id") + " AS composed "
+                        + "bool_or(" + explodedOn("l.product_id", ISSUE_DOC_UID) + ") AS composed "
                         + "FROM sales_invoice_lines l JOIN sales_invoices i ON i.id = l.invoice_id "
                         + "WHERE i.company_id = ? AND i.status = 'FINALISED' "
                         + "AND i.finalised_at >= ? AND i.finalised_at < ? " + filterSql
@@ -466,6 +479,7 @@ public class ProfitabilityReportQuery {
         List<RecipeCostAttributor.DocMove> moves = jdbc.query(
                 "SELECT i.id AS doc_id, sm.product_id AS product_id, "
                         + "SUM(ABS(sm.quantity) * " + DELIVERY_SHARE + ") AS qty, "
+                        + RecipeUse.SQL_DISH_ID + " AS dish_id, "
                         + "COALESCE(SUM(ABS(sm.value_amount) * " + DELIVERY_SHARE + "), 0) AS cogs, "
                         + "COUNT(*) FILTER (WHERE sm.value_amount IS NULL) AS unvalued "
                         + "FROM stock_movements sm JOIN sales_invoices i ON sm.source_document_uid = "
@@ -479,7 +493,7 @@ public class ProfitabilityReportQuery {
                         + "ON dq.duid = i.source_delivery_uid AND dq.product_id = sm.product_id "
                         + "WHERE sm.company_id = ? AND sm.movement_type = 'SALE_ISSUE' "
                         + "AND i.status = 'FINALISED' AND i.finalised_at >= ? AND i.finalised_at < ? "
-                        + filterSql + " AND " + ATTRIBUTED_INVOICE + " GROUP BY i.id, sm.product_id",
+                        + filterSql + " AND " + ATTRIBUTED_INVOICE + " GROUP BY i.id, sm.product_id, dish_id",
                 docMoveMapper(),
                 params.toArray());
         mergeInto(result, attributed(lines, moves), BigDecimal.ONE);
@@ -496,7 +510,7 @@ public class ProfitabilityReportQuery {
         List<RecipeCostAttributor.DocLine> returnedLines = jdbc.query(
                 "SELECT rt.id AS doc_id, l.product_id AS product_id, "
                         + "SUM(rl.qty_returned_base) AS qty, "
-                        + explodes("l.product_id") + " AS composed "
+                        + "bool_or(" + explodedOn("l.product_id", "rt.uid") + ") AS composed "
                         + PosReturnSql.RETURNED_FROM
                         + " WHERE rt.company_id = ? AND rt.created_at >= ? AND rt.created_at < ? "
                         + filterSql + " GROUP BY rt.id, l.product_id",
@@ -505,12 +519,13 @@ public class ProfitabilityReportQuery {
                 params.toArray());
         List<RecipeCostAttributor.DocMove> reversals = jdbc.query(
                 "SELECT rt.id AS doc_id, sm.product_id AS product_id, SUM(ABS(sm.quantity)) AS qty, "
+                        + RecipeUse.SQL_DISH_ID + " AS dish_id, "
                         + "COALESCE(SUM(ABS(sm.value_amount)), 0) AS cogs, "
                         + "COUNT(*) FILTER (WHERE sm.value_amount IS NULL) AS unvalued "
                         + PosReturnSql.COST_REVERSAL_FROM
                         + " WHERE sm.company_id = ? AND " + PosReturnSql.COST_REVERSAL_WHERE
                         + " AND rt.created_at >= ? AND rt.created_at < ? "
-                        + filterSql + " GROUP BY rt.id, sm.product_id",
+                        + filterSql + " GROUP BY rt.id, sm.product_id, dish_id",
                 docMoveMapper(),
                 params.toArray());
         mergeInto(result, attributed(returnedLines, reversals), BigDecimal.ONE.negate());
@@ -521,7 +536,7 @@ public class ProfitabilityReportQuery {
             docMoveMapper() {
         return (rs, n) -> new RecipeCostAttributor.DocMove(rs.getLong("doc_id"),
                 rs.getLong("product_id"), rs.getBigDecimal("qty"), rs.getBigDecimal("cogs"),
-                rs.getLong("unvalued"));
+                rs.getLong("unvalued"), rs.getObject("dish_id", Long.class));
     }
 
     /** Runs the attribution, loading the recipes of the recipe lines involved. */
@@ -549,7 +564,7 @@ public class ProfitabilityReportQuery {
         List<Object> params = new ArrayList<>(dishes);
         params.addAll(dishes);
         jdbc.query("SELECT pc.composed_product_id AS dish, pc.component_product_id AS comp, "
-                        + "pc.quantity AS per_unit FROM product_components pc "
+                        + "pc.quantity * 100 / pc.yield_percent AS per_unit FROM product_components pc "
                         + "WHERE pc.composed_product_id IN (" + in + ") AND NOT EXISTS ("
                         + "SELECT 1 FROM boms b WHERE b.parent_product_id = pc.composed_product_id "
                         + "AND b.status = 'ACTIVE') "

@@ -9,6 +9,7 @@ import com.erp.modules.stock.service.InventoryGlPoster.CogsLeg;
 import com.erp.modules.stock.service.InventoryGlPoster.UncostedLeg;
 import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.RecipeExplosionResolver;
+import com.erp.modules.stock.service.RecipeUse;
 import com.erp.modules.stock.service.SoldSerialStockWriter;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.modules.stock.service.StockReservationService;
@@ -136,8 +137,9 @@ public class SaleIssueStockHandler implements DomainEventHandler {
             List<UncostedLeg> uncosted = new ArrayList<>();
             MovementSourceKeys keys = MovementSourceKeys.forEvent(event.getUid());
 
+            int lineNo = 0;
             for (SaleFinalisedPayload.LineItem line : payload.lines()) {
-                processLine(event, payload, line, cogsLegs, uncosted, keys);
+                processLine(event, payload, line, ++lineNo, cogsLegs, uncosted, keys);
             }
 
             LocalDate postingDate = calendar.dateOf(event.getCompanyId(), payload.finalisedAt());
@@ -178,9 +180,13 @@ public class SaleIssueStockHandler implements DomainEventHandler {
     }
 
     private void processLine(DomainEvent event, SaleFinalisedPayload payload,
-                              SaleFinalisedPayload.LineItem line, List<CogsLeg> cogsLegs, List<UncostedLeg> uncosted,
+                              SaleFinalisedPayload.LineItem line, int lineNo,
+                              List<CogsLeg> cogsLegs, List<UncostedLeg> uncosted,
                               MovementSourceKeys keys) {
         ProductDto product = productService.getByUid(line.productUid());
+        // ADR-0085 B-3: the movements name the dish and how many were sold, so a return can put
+        // back exactly what this sale took, whatever the recipe says by then.
+        RecipeUse use = new RecipeUse(line.productId(), lineNo, line.qtyInBase());
 
         // ADR-0058: explode into components ONLY for a point-of-sale kit recipe (product_components,
         // ADR-0010 D-8) or a NON-stockable phantom assembled via a manufacturing BOM (ADR-0026 D-7).
@@ -197,14 +203,17 @@ public class SaleIssueStockHandler implements DomainEventHandler {
                         line.productUid(), payload.invoiceUid());
             }
             for (RecipeExplosionResolver.ExplosionLine comp : components) {
-                processComponent(event, payload, comp, cogsLegs, uncosted, keys);
+                processComponent(event, payload, comp, use.note(product.name()), cogsLegs, uncosted,
+                        keys);
             }
         } else if (!product.stockable()) {
             log.info("SaleIssueStockHandler: skipping non-stockable product uid={} name='{}' " +
                             "on invoice uid={} (BR-STOCK-02, D-3)",
                     line.productUid(), product.name(), payload.invoiceUid());
         } else {
-            processSimpleLine(event, payload, line, product, cogsLegs, uncosted, keys);
+            processSimpleLine(event, payload, line, product,
+                    product.madeInBatches() ? use.itselfNote(product.name()) : null,
+                    cogsLegs, uncosted, keys);
         }
     }
 
@@ -213,7 +222,7 @@ public class SaleIssueStockHandler implements DomainEventHandler {
      * FIX G: skips if issuedMagnitude is zero (guards the unit-cost divide).
      */
     private void processComponent(DomainEvent event, SaleFinalisedPayload payload,
-                                   RecipeExplosionResolver.ExplosionLine comp,
+                                   RecipeExplosionResolver.ExplosionLine comp, String note,
                                    List<CogsLeg> cogsLegs, List<UncostedLeg> uncosted, MovementSourceKeys keys) {
         // Allocate the key unconditionally, before any early return, so a component that is skipped
         // still consumes its slot and every later posting of the same product keeps a stable key.
@@ -248,7 +257,7 @@ public class SaleIssueStockHandler implements DomainEventHandler {
                 MovementType.SALE_ISSUE,
                 sourceKey,
                 DOC_TYPE, payload.invoiceUid(),
-                null, null,
+                null, note,
                 payload.finalisedAt(),
                 null,
                 issuedValue != null ? issuedValue.divide(issuedMagnitude,
@@ -271,7 +280,7 @@ public class SaleIssueStockHandler implements DomainEventHandler {
      * FIX G: zero-qty guard delegated to {@link InventoryValuationService#costIssue}.
      */
     private void processSimpleLine(DomainEvent event, SaleFinalisedPayload payload,
-                                    SaleFinalisedPayload.LineItem line, ProductDto product,
+                                    SaleFinalisedPayload.LineItem line, ProductDto product, String note,
                                     List<CogsLeg> cogsLegs, List<UncostedLeg> uncosted, MovementSourceKeys keys) {
         // One key per LINE, not per event — two lines of the same product are two real issues.
         String sourceKey = keys.nextFor(line.productId());
@@ -302,7 +311,7 @@ public class SaleIssueStockHandler implements DomainEventHandler {
                 MovementType.SALE_ISSUE,
                 sourceKey,
                 DOC_TYPE, payload.invoiceUid(),
-                null, null,
+                null, note,
                 payload.finalisedAt(),
                 null,
                 unitCost,

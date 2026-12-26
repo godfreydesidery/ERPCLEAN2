@@ -428,6 +428,15 @@ public class ProductServiceImpl implements ProductService {
         } else if (req.clears("nearExpiryDays")) {
             p.setNearExpiryDays(null);
         }
+        // ADR-0085 B-3: null = unchanged. Checked after the edits above, so a product that stops
+        // being a stock item cannot stay marked as made in batches.
+        boolean wasMadeInBatches = p.isMadeInBatches();
+        if (req.madeInBatches() != null) {
+            p.setMadeInBatches(req.madeInBatches());
+        }
+        if (p.isMadeInBatches()) {
+            assertCanBeMadeInBatches(p, hasRecipe(p.getId()));
+        }
         p.setUpdatedAt(Instant.now());
         p.setUpdatedBy(actorId());
 
@@ -450,6 +459,9 @@ public class ProductServiceImpl implements ProductService {
             detail.putIfAbsent("action", "COST_CHANGE");
             detail.put("previousCost", previousCost != null ? previousCost.toPlainString() : "");
             detail.put("cost", newCost != null ? newCost.toPlainString() : "");
+        }
+        if (wasMadeInBatches != p.isMadeInBatches()) {
+            detail.put("madeInBatches", String.valueOf(p.isMadeInBatches()));
         }
         if (!detail.isEmpty()) {
             event = event.detail(detail);
@@ -1322,6 +1334,14 @@ public class ProductServiceImpl implements ProductService {
     // Components
     // -------------------------------------------------------------------------
 
+    /** Setter-injected so hand-built services keep compiling. */
+    private com.erp.modules.products.repository.BomRepository boms;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setBoms(com.erp.modules.products.repository.BomRepository boms) {
+        this.boms = boms;
+    }
+
     @Override
     public ProductComponentDto addComponent(String uid, AddComponentRequest req) {
         Product composed = require(uid);
@@ -1338,13 +1358,75 @@ public class ProductServiceImpl implements ProductService {
             throw new ConflictException("Component is already part of this product's recipe.");
         }
 
-        ProductComponent pc = components.save(
-                new ProductComponent(composed, component, req.quantity(), actorId()));
+        ProductComponent line = new ProductComponent(composed, component, req.quantity(), actorId());
+        if (req.yieldPercent() != null) {
+            line.setYieldPercent(yieldPercent(req.yieldPercent()));
+        }
+        ProductComponent pc = components.save(line);
         audit.record(AuditEvent.of(AuditActions.PRODUCT_COMPONENT_ADD, "product_components",
                         composed.getId(), composed.getUid())
                 .detail(Map.of("componentUid", req.componentProductUid(),
-                        "quantity", req.quantity().toPlainString())));
+                        "quantity", req.quantity().toPlainString(),
+                        "yieldPercent", line.getYieldPercent().toPlainString())));
         return ProductComponentDto.from(pc);
+    }
+
+    @Override
+    public ProductComponentDto updateComponent(String composedUid, String componentUid,
+            com.erp.modules.products.domain.dto.UpdateComponentRequest req) {
+        Product composed = require(composedUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), composed.getCompanyId());
+        Product component = Lookups.orNotFound(
+                products.findByUid(componentUid), "Product", componentUid);
+        ProductComponent pc = components.findByComposedProductIdAndComponentProductId(
+                        composed.getId(), component.getId())
+                .orElseThrow(() -> new NotFoundException("This item is not in the recipe."));
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("componentUid", componentUid);
+        detail.put("previousQuantity", pc.getQuantity().toPlainString());
+        detail.put("previousYieldPercent", pc.getYieldPercent().toPlainString());
+        pc.setQuantity(req.quantity());
+        if (req.yieldPercent() != null) {
+            pc.setYieldPercent(yieldPercent(req.yieldPercent()));
+        }
+        detail.put("quantity", pc.getQuantity().toPlainString());
+        detail.put("yieldPercent", pc.getYieldPercent().toPlainString());
+        audit.record(AuditEvent.of(AuditActions.PRODUCT_COMPONENT_UPDATE, "product_components",
+                composed.getId(), composed.getUid()).detail(detail));
+        return ProductComponentDto.from(pc);
+    }
+
+    /** Two decimals, as stored; rounding must not turn a tiny yield into none at all. */
+    private static BigDecimal yieldPercent(BigDecimal asked) {
+        BigDecimal y = asked.setScale(2, java.math.RoundingMode.HALF_UP);
+        if (y.signum() <= 0 || y.compareTo(new BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException("The yield must be above 0 and up to 100 percent.");
+        }
+        return y;
+    }
+
+    private boolean hasRecipe(Long productId) {
+        return !components.findByComposedProductId(productId).isEmpty() || hasActiveBom(productId);
+    }
+
+    private boolean hasActiveBom(Long productId) {
+        return boms.existsByParentProductIdAndStatus(productId,
+                com.erp.modules.products.domain.enums.BomStatus.ACTIVE);
+    }
+
+    private static void assertCanBeMadeInBatches(Product p, boolean hasRecipe) {
+        if (!p.isStockable()) {
+            throw new IllegalArgumentException("Only an item kept in stock can be made in batches.");
+        }
+        if (p.isSerialTracked()) {
+            throw new IllegalArgumentException(
+                    "An item tracked by serial number cannot be made in batches.");
+        }
+        if (!hasRecipe) {
+            throw new IllegalArgumentException(
+                    "Give the item a recipe before marking it as made in batches.");
+        }
     }
 
     @Override
@@ -1357,6 +1439,11 @@ public class ProductServiceImpl implements ProductService {
 
         components.findByComposedProductIdAndComponentProductId(composed.getId(), component.getId())
                 .ifPresent(pc -> {
+                    if (composed.isMadeInBatches() && !hasActiveBom(composed.getId())
+                            && components.findByComposedProductId(composed.getId()).size() == 1) {
+                        throw new ConflictException("This item is made in batches, so its recipe "
+                                + "cannot be empty. Turn off \"made in batches\" first.");
+                    }
                     components.delete(pc);
                     audit.record(AuditEvent.of(AuditActions.PRODUCT_COMPONENT_REMOVE,
                                     "product_components", composed.getId(), composed.getUid())
