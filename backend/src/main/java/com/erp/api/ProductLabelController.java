@@ -4,7 +4,6 @@ import com.erp.modules.sales.domain.dto.LabelRowDto;
 import com.erp.modules.sales.domain.dto.PrintLabelsRequest;
 import com.erp.modules.sales.service.ProductLabelService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -32,7 +31,7 @@ public class ProductLabelController {
     @GetMapping("/rows")
     @PreAuthorize("@perm.has('PRODUCT.VIEW')")
     public List<LabelRowDto> rows(@RequestParam Long companyId,
-                                  @RequestParam @Size(max = 500) List<Long> productId) {
+                                  @RequestParam List<Long> productId) {
         return labels.rows(companyId, productId);
     }
 

@@ -34,6 +34,8 @@ public class ProductLabelService {
     /** 50 A4 sheets of 24. */
     static final int MAX_LABELS = 1200;
 
+    static final int MAX_PRODUCTS = 500;
+
     private final ProductRepository products;
     private final ProductBarcodeRepository barcodes;
     private final PriceResolutionService prices;
@@ -64,6 +66,10 @@ public class ProductLabelService {
     @Transactional(readOnly = true)
     public List<LabelRowDto> rows(Long companyId, List<Long> productIds) {
         requireActiveCompany(companyId);
+        if (productIds.size() > MAX_PRODUCTS) {
+            throw new IllegalArgumentException(
+                    "Choose at most " + MAX_PRODUCTS + " products at a time.");
+        }
         return productIds.stream().distinct()
                 .map(id -> products.findByCompanyIdAndId(companyId, id).orElse(null))
                 .filter(java.util.Objects::nonNull)

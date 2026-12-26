@@ -397,7 +397,7 @@ The quick form has no age restriction, department, prices or branch settings —
 
 **What it is.** A quick way to create an item that is almost the same as one you already have — another size or colour, for example. It opens a new **Product Master** form already filled in from the first item. Requires `PRODUCT.MANAGE`.
 
-1. Open the item in the Product Master edit screen (`/admin/products/master/uid/<uid>`) and click **Copy product** at the top.
+1. Open the item from the product list and click **Copy product** at the top.
 2. The **Copy Product** form opens. The name is the old name followed by *(copy)*.
 3. Change the name, check the price and cost, and change anything else that differs.
 4. Click **Create product**. Nothing is saved before this.
