@@ -44,6 +44,10 @@
           </div>
           @if (canManage()) {
             <div class="erp-page-head__actions">
+              <a routerLink="/admin/products/master" [queryParams]="{ copyFrom: p.uid }"
+                 class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-copy me-1" aria-hidden="true"></i>Copy product
+              </a>
               @if (p.status === 'ACTIVE' || p.status === 'INACTIVE') {
                 <button type="button" class="btn btn-sm btn-outline-secondary"
                         [disabled]="archiving()"

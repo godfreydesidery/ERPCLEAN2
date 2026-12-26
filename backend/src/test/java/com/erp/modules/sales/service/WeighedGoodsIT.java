@@ -118,7 +118,7 @@ class WeighedGoodsIT extends PostgresIntegrationTest {
         kgUid = unitService.create(new CreateUnitOfMeasureRequest(
                 company.getUid(), "KG", "Kilogram", "kg", DimensionType.WEIGHT, (short) 3, true)).uid();
         pcsUid = unitService.create(new CreateUnitOfMeasureRequest(
-                company.getUid(), "PCS", "Pieces")).uid();
+                company.getUid(), "PCS", "Pieces", null, DimensionType.COUNT, (short) 0, true)).uid(); // as seeded
 
         priceListUid = priceListService.create(
                 new CreatePriceListRequest(company.getUid(), "RETAIL", "Retail")).uid();

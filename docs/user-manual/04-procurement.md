@@ -432,6 +432,10 @@ How VAT is shown on the printed note depends on the **When receiving goods, the 
 
 The receipt detail page also shows the header (purchase order link, supplier, received at, notes, void reason) and a **Receipt Lines** table — **Product**, **Unit**, **Received Qty**, **Unit Cost**, **Line Cost**, **Currency**, and **Batch / Tracking** (lot, expiry, manufacture date and serial numbers captured) — with the **Total Received Value** at the foot.
 
+### 4.7 Print labels for the goods received
+
+On a receipt that is not void, click **Print labels** (requires `PRODUCT.VIEW`). The **Print Labels** screen opens with every item on the receipt, set to **Barcode label**, with one copy per base unit received (2 cartons of 24 gives 48 labels; a part unit is rounded up). Change the copies or remove items before printing. See *Master Data*, *Print shelf and barcode labels*.
+
 ---
 
 **Example — Receiving cement:**

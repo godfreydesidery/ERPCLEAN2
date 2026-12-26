@@ -9,8 +9,8 @@ import 'package:pos_app/state/parked_sale_store.dart';
 /// #487 — "sugar for 500 shillings".
 void main() {
   final sugar = Product.fromJson({'id': '1', 'uid': 'P1', 'code': 'SUG', 'name': 'Sugar', 'vatStatus': 'STANDARD'});
-  final kg = Unit.fromJson({'id': '1', 'uid': 'KG', 'code': 'KG', 'name': 'Kilogram', 'fractional': true});
-  final pcs = Unit.fromJson({'id': '2', 'uid': 'PC', 'code': 'PCS', 'name': 'Piece', 'fractional': false});
+  final kg = Unit.fromJson({'id': '1', 'uid': 'KG', 'code': 'KG', 'name': 'Kilogram', 'fractional': true, 'dimensionType': 'WEIGHT'});
+  final pcs = Unit.fromJson({'id': '2', 'uid': 'PC', 'code': 'PCS', 'name': 'Piece', 'fractional': true, 'dimensionType': 'COUNT'});
 
   late ProviderContainer box;
   CartController ctrl() => box.read(cartProvider.notifier);

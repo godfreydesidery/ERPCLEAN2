@@ -229,6 +229,8 @@ Locations are never hard-deleted. The list always shows every location, both Act
 
 Every branch has one system location whose code starts with `TRANSIT-` (for example `TRANSIT-DSM`), marked **In transit (system)** in the list. It holds goods that have been dispatched to this branch on an in-transit transfer but not yet received (section 4). You may rename it, but you cannot change its type, make it the default, deactivate it, or pick it as the source or destination of a transfer. Stock sitting in it is not sellable.
 
+If the in-transit location is ever inactive, a warning appears at the top of the list — *The in-transit location … is inactive, so stock transfers into this branch cannot be sent. Reactivate it.* Reactivate it before sending stock to the branch.
+
 ---
 
 ## 4. Stock transfers
@@ -309,7 +311,7 @@ The list shows **Transfer #**, **Date**, **Mode**, **Status** and **Route** (sou
 - **From** / **To** — transfer date range.
 - **Transfer #** — search by number. **Clear** resets the filters.
 
-To open the detail view, click the **View** action (eye icon) in the row's Actions column — there is no row-click. The detail shows the route, mode, date, dispatched/received times and notes, and the **Line Items**: **Code**, **Product**, **Unit**, **Qty**, and the value of each line at the **Price** the system holds (its average cost) with the line **Value** and **Currency**. When unit costs were typed on the transfer, the table shows both **System price / System value** and **Entered price / Entered value** — the entered figures are for reference only; stock is valued at the system price. Lines with no cost on record show a dash and are left out of the total, and the screen says how many.
+To open the detail view, click the **View** action (eye icon) in the row's Actions column — there is no row-click. The detail shows the route, mode, date, dispatched/received times and notes, and the **Line Items**: **Code**, **Product**, **Unit**, **Qty**, and the value of each line at the **Price** the system holds (its average cost) with the line **Value** and **Currency**. When unit costs were typed on the transfer, the table shows both **System price / System value** and **Entered price / Entered value** — the entered figures are for reference only; stock is valued at the system price. Lines with no stock cost at the sending branch yet (nothing was received there with a cost) show a dash and are left out of the total, and the screen says how many.
 
 ### 4.7 Printing a transfer note
 

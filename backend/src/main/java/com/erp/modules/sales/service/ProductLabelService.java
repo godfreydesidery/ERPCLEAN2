@@ -63,7 +63,7 @@ public class ProductLabelService {
     /** The price and barcode each product's label will carry; ids of another company are left out. */
     @Transactional(readOnly = true)
     public List<LabelRowDto> rows(Long companyId, List<Long> productIds) {
-        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        requireActiveCompany(companyId);
         return productIds.stream().distinct()
                 .map(id -> products.findByCompanyIdAndId(companyId, id).orElse(null))
                 .filter(java.util.Objects::nonNull)
@@ -73,7 +73,7 @@ public class ProductLabelService {
     }
 
     List<ProductLabelPdf.Label> labels(PrintLabelsRequest req) {
-        scopeGuard.assertCanActIn(RequestContext.get(), req.companyId());
+        requireActiveCompany(req.companyId());
         long total = req.items().stream().mapToLong(PrintLabelsRequest.Item::copies).sum();
         if (total > MAX_LABELS) {
             throw new IllegalArgumentException("That is " + total + " labels. Print at most "
@@ -92,6 +92,15 @@ public class ProductLabelService {
                     shelfPrice(req.companyId(), p), barcode, item.copies()));
         }
         return out;
+    }
+
+    /** The price depends on the active branch, so the branch must belong to the company asked for. */
+    private void requireActiveCompany(Long companyId) {
+        RequestContext.Principal who = RequestContext.get();
+        scopeGuard.assertCanActIn(who, companyId);
+        if (who == null || !companyId.equals(who.companyId())) {
+            throw new IllegalArgumentException("Switch to a branch of that company to print its labels.");
+        }
     }
 
     /** The barcode that rings the base unit: a carton's barcode must not go on a single piece. */

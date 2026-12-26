@@ -330,6 +330,8 @@ Fill in the fields you want and click **Save weighing profile**. All three numer
 
 **How rounding shows on the sale.** When a scale step is set, entering a weight that is not an exact multiple rounds it to the nearest division — 0.813 kg at a 0.005 kg step bills as 0.815 kg. So the customer can see the adjustment was deliberate, the sale line records both figures and displays *"entered 0.813 → billed 0.815"* (see **Sales and Point of Sale** for the seller's view). A weight so small it would round down to zero is rejected with *"that weight is too small to sell. The smallest amount is 0.005 Kilogram."* (the unit shown in these messages is the product's unit **name** — `Kilogram` for the seeded `KG` unit — not its short code).
 
+**Selling by money amount ("sugar for 500").** On the OrbixPOS supermarket till a cashier can key the money a customer wants to spend instead of the weight; the system works out the quantity from the price. It needs no extra setup beyond a selling price and a unit that is sold in fractions (kilogram, gram, litre). The scale step is **not** applied to such a line, so the customer pays the amount asked for, but the max sale weight still is. See *Sales & Point of Sale*, section 9.
+
 **Example — set up loose rice sold by the kilogram.** A shop sells rice scooped from a sack, priced at TZS 2,000/kg, on a scale that reads to 5 g. Create the product `Loose Rice`, Type `Goods`, Base unit `KG — Kilogram`, Sellable + Stockable, and set a `RETAIL` price of 2,000. Open its detail page, and in the **Weighed Goods** card turn on **Sold by weight**, set Scale step `0.005`, Max sale weight `50`, and (if the scoop tub weighs 10 g) Tare weight `0.010`. Click **Save weighing profile**. From now on a sales line for this product must use kg, its weight rounds to the nearest 5 g, and any line above 50 kg is refused.
 
 ### How to create a product
@@ -391,6 +393,17 @@ The quick form has no age restriction, department, prices or branch settings —
 
 **Editing.** The product list's **Edit** action opens the product detail page described in the sections below (Barcodes, Bulk packs, Prices, Recipe / Components, Branch Associations), not the Product Master screen.
 
+### Copy a product
+
+**What it is.** A quick way to create an item that is almost the same as one you already have — another size or colour, for example. It opens a new **Product Master** form already filled in from the first item. Requires `PRODUCT.MANAGE`.
+
+1. Open the item in the Product Master edit screen (`/admin/products/master/uid/<uid>`) and click **Copy product** at the top.
+2. The **Copy Product** form opens. The name is the old name followed by *(copy)*.
+3. Change the name, check the price and cost, and change anything else that differs.
+4. Click **Create product**. Nothing is saved before this.
+
+**What is copied:** description, type, category, brand, VAT status, base unit, cost, reorder levels, weighing settings, pack units, prices, and the branches that sell it with their branch prices. **What is not copied:** the code (leave it blank to get the next `PROD-####`), barcodes, stock and the recipe. The company cannot be changed on a copy.
+
 ### How to set a custom code
 
 Type the code in the **Code** field. The system converts it to upper case (so `sku-001` becomes `SKU-001`). Codes must be unique within the company — if you enter a duplicate you will see an error after you submit.
@@ -445,11 +458,37 @@ In the **Barcodes** panel on the product detail page:
 
 The table shows **Barcode**, **Rings up as** and a **Primary** or **Secondary** tag. A barcode can only ring up as the base unit or a pack unit already set up on the product; add the pack under *Bulk packs* first.
 
+#### In-house barcodes (for items that have none)
+
+An item with no barcode of its own can be given one from the **Print Labels** screen (next section). The system makes a standard 13-digit EAN barcode starting with **29**, saves it as the item's primary barcode, and the till scans it like any other. An item that already has a barcode keeps it. The number is for use inside your business only; it is not a registered product number.
+
+If the company has a scale label rule for barcodes starting with the same digits, the system refuses, because the till would read the label as a weight or a price. Change that rule first.
+
 #### Scale labels (weight and price barcodes)
 
 Supermarket scales print their own labels for loose goods sold by weight — for example, a label on a tray of meat that carries the item plus the weighed amount or the calculated price inside the barcode itself. The system can read these labels: when such a label is scanned in the product barcode lookup or at the till, it identifies the product and reads the embedded weight or price out of the barcode automatically, so the cashier does not have to key in the amount.
 
 How a particular store's labels are laid out is set up once by an administrator as a set of **barcode symbology rules** for the company (this requires the `PRODUCT.SYMBOLOGY.MANAGE` permission). These rules are configured in the back office rather than on a screen in the main application; once they are in place, the product **Barcode** lookup and the till accept scale labels with no further setup. If your business does not sell weighed goods, you can ignore this — ordinary EAN-13 and UPC barcodes work without any rules.
+
+### Print shelf and barcode labels
+
+Navigate to **Products › Print Labels** (`/admin/products/labels`). Requires `PRODUCT.VIEW`; giving items a barcode also requires `PRODUCT.MANAGE`.
+
+**What it is.** It makes a PDF of labels for A4 sticker sheets: **24 labels a page**, 3 across and 8 down, each **70 × 36 mm**.
+
+1. Add items: type a name or code under **Product name or code** and click **Add matching**, or choose a **Category** and click **Add category**. Up to 200 items are added at a time; the screen says if there were more. To label a delivery, open the goods receipt and click **Print labels** instead (see *Procurement*, section 4.7).
+2. Check the list. Each row shows the code, product, unit, price and barcode. Set the **Copies**, or remove a row with its ✕.
+3. Under **Label**, choose **Shelf label (big price)** or **Barcode label (big barcode)**.
+4. If some items have no barcode, click **Give N item(s) a barcode** (see *In-house barcodes* above). A shelf label can be printed without a barcode; a barcode label cannot.
+5. Click **Print N label(s)**. A file named `labels.pdf` downloads. Open it and print at **100% size** ("Actual size"), not "Fit to page", or the labels will not line up with the stickers.
+
+**The price on the label** is the price a walk-in customer pays for one base unit at the branch you are working in, **VAT included**. If branches have their own prices, switch to the right branch first. An item with no price prints *No price set*. Labels do not change by themselves: print new ones after a price change.
+
+**The barcode on the label** is one that rings the base unit; a barcode set to ring a pack is not used.
+
+**Limits.** At most 500 different items and 1,200 labels at a time, and 1,000 copies of one item.
+
+> **Tip.** Print one page and scan a few labels before you print a large batch.
 
 ### Bulk packs
 

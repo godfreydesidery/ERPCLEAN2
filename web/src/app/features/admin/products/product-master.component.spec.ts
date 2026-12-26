@@ -1318,6 +1318,20 @@ describe('ProductMasterComponent — copy product', () => {
     expect(svc['setPrice'].mock.calls[0]).toMatchObject(['PUID1', { price: { amount: '350000' } }]);
   });
 
+  it('copies a pack price as the pack price, after the pack exists', async () => {
+    const { comp, svc } = await open({
+      ...overrides(),
+      listPrices: vi.fn(() => of([
+        { priceListUid: 'PL1', price: { amount: '1000', currency: 'TZS' }, unitUid: null, unitName: null },
+        { priceListUid: 'PL1', price: { amount: '9000', currency: 'TZS' }, unitUid: 'U2', unitName: 'Carton' },
+      ])),
+    });
+    comp.save();
+    await vi.runAllTimersAsync();
+    expect(svc['setPrice'].mock.calls.map((c: unknown[]) => (c[1] as { unitUid?: string }).unitUid)).toEqual([undefined, 'U2']);
+    expect(svc['addBulkPack'].mock.invocationCallOrder[0]).toBeLessThan(svc['setPrice'].mock.invocationCallOrder[0]);
+  });
+
   it('keeps where the product is sold and its branch price', async () => {
     const { comp, svc } = await open(overrides());
     comp.save();

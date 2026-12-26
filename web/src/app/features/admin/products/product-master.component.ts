@@ -114,6 +114,9 @@ export interface PriceRow {
   amount: string;
   currency: string;
   effectiveFrom: string;
+  /** Set when the price is for a pack, not the base unit; it must be saved back as that. */
+  unitUid?: string;
+  unitName?: string;
 }
 
 // ── Tab ids ───────────────────────────────────────────────────────────────────
@@ -626,6 +629,8 @@ export class ProductMasterComponent implements OnInit {
                 amount: pr.price.amount,
                 currency: pr.price.currency,
                 effectiveFrom: this.todayIso(),
+                unitUid: pr.unitUid ?? undefined,
+                unitName: pr.unitName ?? undefined,
               })),
             );
           }
@@ -694,6 +699,8 @@ export class ProductMasterComponent implements OnInit {
               amount: pr.price.amount,
               currency: pr.price.currency,
               effectiveFrom: this.todayIso(),
+              unitUid: pr.unitUid ?? undefined,
+              unitName: pr.unitName ?? undefined,
             })),
           );
         }
@@ -1189,9 +1196,10 @@ export class ProductMasterComponent implements OnInit {
   }
 
   private runSubSteps(productUid: string): void {
-    this.runPrices(productUid)
+    // Packs first: the server refuses a pack's price or barcode until the pack exists.
+    this.runBulkPacks(productUid)
+      .then(() => this.runPrices(productUid))
       .then(() => this.runBarcodes(productUid))
-      .then(() => this.runBulkPacks(productUid))
       .then(() => this.runBranches(productUid))
       .then(() => this.runOpeningStock(productUid))
       .then(() => this.runWeighing(productUid))
@@ -1224,6 +1232,7 @@ export class ProductMasterComponent implements OnInit {
           priceListUid: row.priceListUid,
           price: { amount: normaliseAmount(row.amount) ?? '', currency: row.currency || 'TZS' },
           effectiveFrom: row.effectiveFrom || this.todayIso(),
+          ...(row.unitUid ? { unitUid: row.unitUid } : {}),
         };
         this.productService.setPrice(productUid, req).subscribe({
           next: () => runNext(idx + 1),

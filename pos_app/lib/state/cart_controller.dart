@@ -382,7 +382,7 @@ class CartController extends Notifier<CartState> {
 
     // A line sold by amount keeps its amount in the new unit; the quantity
     // follows once that unit's price arrives. A whole-number unit cannot.
-    if (line.saleAmount != null && !unit.fractional) {
+    if (line.saleAmount != null && !unit.sellsByAmount) {
       line.saleAmount = null;
       line.quantity = 1;
     }
@@ -454,7 +454,7 @@ class CartController extends Notifier<CartState> {
     final line = state.lines.where((l) => l.localId == localId).firstOrNull;
     if (line == null) return null;
     if (amount <= 0) return L10n.ui.appCtlAmountZero;
-    if (!line.unit.fractional) return L10n.ui.appCtlWholeNumbersOnly(line.unit.name);
+    if (!line.unit.sellsByAmount) return L10n.ui.appCtlWholeNumbersOnly(line.unit.name);
     final q = quantityForAmount(
         amount, line.unitNetPrice, line.unitPricePreview, line.vatFraction);
     if (q == null) return L10n.ui.appCtlAmountNoPrice(line.product.name);

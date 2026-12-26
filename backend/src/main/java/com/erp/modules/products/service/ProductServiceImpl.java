@@ -996,7 +996,11 @@ public class ProductServiceImpl implements ProductService {
     public ProductBarcodeDto generateBarcode(String uid) {
         Product p = require(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), p.getCompanyId());
-        List<ProductBarcode> existing = barcodes.findByProductId(p.getId());
+        List<ProductBarcode> all = barcodes.findByProductId(p.getId());
+        // A carton's barcode does not count: it rings a carton, not the single item.
+        List<ProductBarcode> existing = all.stream()
+                .filter(b -> b.getUomId() == null || b.getUomId().equals(p.getBaseUnit().getId()))
+                .toList();
         if (!existing.isEmpty()) {
             return ProductBarcodeDto.from(existing.stream().filter(ProductBarcode::isPrimary)
                     .findFirst().orElse(existing.get(0)));
@@ -1010,12 +1014,14 @@ public class ProductServiceImpl implements ProductService {
             throw new IllegalStateException("Barcodes starting " + InHouseBarcode.PREFIX
                     + " are used by a scale label rule in this company. Change that rule first.");
         }
-        ProductBarcode barcode = new ProductBarcode(p, value, true, actorId());
+        boolean primary = all.stream().noneMatch(ProductBarcode::isPrimary);
+        ProductBarcode barcode = new ProductBarcode(p, value, primary, actorId());
         barcode.setBarcodeType(BarcodeType.EAN);
         barcode = barcodes.save(barcode);
         audit.record(AuditEvent.of(AuditActions.PRODUCT_BARCODE_ADD, "product_barcodes",
                         p.getId(), p.getUid())
-                .detail(Map.of("barcode", value, "isPrimary", "true", "generated", "true")));
+                .detail(Map.of("barcode", value, "isPrimary", String.valueOf(primary),
+                        "generated", "true")));
         return ProductBarcodeDto.from(barcode);
     }
 

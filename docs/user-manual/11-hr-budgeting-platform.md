@@ -471,7 +471,7 @@ APPROVED, REJECTED, and SUPERSEDED are terminal — no further edits or lifecycl
 
 **Opening the budget detail:**
 
-Click the **Open** action on the budget row to open its detail (`/admin/budgets/uid/:uid`). The detail shows the budget header and all versions, listed newest first. Each version row shows its version number ("V1", "V2", etc.), label, status badge, and line count.
+Click the **Open** action on the budget row to open its detail (`/admin/budgets/uid/:uid`). The detail shows the budget header and all versions, listed newest first. Each version row shows its version number ("V1", "V2", etc.), label, status badge, and line count, and the date and **name** of the person who submitted, approved or rejected it (*unknown user* if the name cannot be found).
 
 **Creating a new version (Re-plan):**
 

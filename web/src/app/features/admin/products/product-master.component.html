@@ -425,7 +425,7 @@
                   </select>
                 </div>
                 <div class="col-sm-3">
-                  <label [for]="'priceAmt_' + i" class="form-label small">Amount</label>
+                  <label [for]="'priceAmt_' + i" class="form-label small">Amount{{ row.unitName ? ' per ' + row.unitName : '' }}</label>
                   <input [id]="'priceAmt_' + i" [name]="'priceAmt_' + i" type="text"
                          class="form-control form-control-sm" inputmode="decimal" placeholder="e.g. 1,500.00"
                          [ngModel]="row.amount"

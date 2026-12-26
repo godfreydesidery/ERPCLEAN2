@@ -164,6 +164,21 @@ class ProductLabelIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void aCartonBarcode_doesNotCount_asTheItemsOwn() {
+        String ctn = unitService.create(new CreateUnitOfMeasureRequest(
+                company.getUid(), "CTN", "Carton")).uid();
+        productService.addBulkPack(widgetUid,
+                new com.erp.modules.products.domain.dto.CreateBulkPackRequest(ctn, new BigDecimal("24")));
+        productService.addBarcode(widgetUid, new AddBarcodeRequest("6001087340014", true, ctn));
+        ProductBarcodeDto own = productService.generateBarcode(widgetUid);
+        assertThat(own.barcode()).startsWith("29");
+        assertThat(own.primary()).isFalse();
+        Long id = productService.getByUid(widgetUid).id();
+        assertThat(labelService.rows(company.getId(), java.util.List.of(id)).get(0).barcode())
+                .isEqualTo(own.barcode());
+    }
+
+    @Test
     void labelPrice_isWhatTheTillCharges_vatIncluded() {
         Long id = productService.getByUid(widgetUid).id();
         var row = labelService.rows(company.getId(), java.util.List.of(id)).get(0);

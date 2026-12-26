@@ -63,6 +63,14 @@ void main() {
       expect(clampReturnQty(l, 2), 1.5);
     });
 
+    test('all that is left of a line sold by amount means exactly all of it', () {
+      final l = line(sold: 0.333333);
+      expect(clampReturnQty(l, 0.333), 0.333333);
+      expect(clampReturnQty(l, l.qtyRemaining), 0.333333);
+      expect(clampReturnQty(l, 0.2), 0.2);
+      expect(clampReturnQty(line(sold: 0.000333), 0.000333), 0.000333);
+    });
+
     test('a fully returned line takes nothing', () {
       final l = line(sold: 2, returned: 2);
       expect(l.fullyReturned, isTrue);

@@ -896,7 +896,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             throw new IllegalArgumentException(
                     "A line sold by amount cannot also have a discount. Remove one of them.");
         }
-        if (byAmount && !unit.isFractional()) {
+        // Pieces, boxes and the like are never split by amount. The unit's own "fractional" flag is not
+        // enough: the starter units are all created with it on, Pieces included.
+        if (byAmount && (!unit.isFractional() || unit.getDimensionType() == DimensionType.COUNT)) {
             throw new IllegalArgumentException(product.getName() + " is sold in whole "
                     + unit.getName() + " only, so it cannot be sold by amount.");
         }

@@ -222,7 +222,13 @@ double clampReturnQty(ReturnableLine line, double qty) {
   var q = line.allowsDecimals
       ? _round(qty, kReturnQtyDecimals)
       : qty.floorToDouble();
-  if (q > line.qtyRemaining) q = line.qtyRemaining;
+  // All that is left, as shown on screen, means all of it: goods sold by amount
+  // have six decimals, and rounding here would refund a few shillings too little.
+  if (q > line.qtyRemaining ||
+      (line.allowsDecimals &&
+          q == _round(line.qtyRemaining, kReturnQtyDecimals))) {
+    q = line.qtyRemaining;
+  }
   return q < 0 ? 0 : q;
 }
 
