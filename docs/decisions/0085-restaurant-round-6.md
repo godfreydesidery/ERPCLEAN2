@@ -228,3 +228,26 @@ V114 limits the review kinds, so a bill that differs uses `PRICE_DIFFERENCE` wit
 
 **D-8. Kept simple for now.** Splitting a bill needs the internet; mixed payment types on one bill do not. Waiters cannot be checked offline, so the cashier picks the waiter's name without a PIN and
 the order records it as unconfirmed (`waiterUnconfirmed`, kept in the audit entry).
+
+**D-9. As built on the server.** Where this differs from the text above, this is what happens. Samples: `0085-offline-samples.json`.
+
+*The batch*
+- `restaurantOrders` in the answer is always present (empty for a shop till). `orderNumber` is null for `REFUSED` and `DEFERRED`, and `orderUid` then repeats what was sent.
+- An order is `DEFERRED` when the tenant is read-only for its subscription, or the signed-in user may not take restaurant orders (`RESTAURANT.ORDER.MANAGE`). Its sale is `DEFERRED` with it.
+- A `REFUSED` order's sale is `HELD`. If saving an order fails unexpectedly, the order and its sale are both left out of the answer and sent again.
+- Sync needs the till to be allowed offline, not to be the main till still: the choice may have moved since the outage. Turning offline selling off, or deactivating the till, clears the choice.
+- A line uid already on another order is skipped when it is the same item in the same branch (a split, merge or payment moved it) and refused otherwise.
+- An order made because the one named was cancelled or paid has the key `{clientKey}~2` (`~3`, ...).
+- `followOnOrderUid` can come from the sale (unbilled items). It is then reported under the order's `clientKey`, also when the order was not in the batch (`orderNumber` null). It is not repeated on `ALREADY_POSTED`.
+- A `waiterUid` or `sentByUid` that does not name a user who may take orders falls back to the signed-in user; the order is not refused.
+- `billedAt`/`billedTotal` keep the order `BILLED` only when nothing was added to it after `billedAt`.
+- A `DINE_IN` order is accepted on a table that has been switched off meanwhile.
+
+*Money*
+- The service charge is booked as the till charged it. Above 30% (percent, or amount against the food plus one smallest unit) the sale is `HELD`. A percent that differs from the server's, and a gross that differs, are flagged.
+- Tips are dated when paid, or today when that day's accounting period is closed.
+- "Post sale" moves the late cash tips out of over/short by a journal of their own, so voiding the sale later does not undo the tip's move.
+- While a sale is held, the order's `offlinePaymentHeld` is true and pay, settle, cancel, split and merging it into another order are refused (`errorCode` `PAYMENT_HELD`). Acknowledging the review item also lifts this.
+
+*Kitchen*
+- Lines sent offline are left out of the station feed and kitchen display, and of the kitchen speed report. Voiding one later still prints its void slip and shows on the display.
