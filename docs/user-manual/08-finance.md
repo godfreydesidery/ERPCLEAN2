@@ -864,6 +864,31 @@ The list shows all cash and bank accounts for the company: **Code**, **Name**, *
 
 **To set the default account:** click **Set default** on any non-default row.
 
+#### Card and mobile money takings
+
+Card, mobile money and cheque payments taken at a till do not go into the drawer. The **Card and mobile money takings** box, on this screen and on **Point of Sale › POS Tills**, says which account each of them goes to. Until you set an account, these payments are booked as **Cash**, so the Cash balance shows more than the drawer holds. A yellow note reminds you while card or mobile money has no company-wide account. Sales are never stopped because of it.
+
+**To set an account (requires `CASH.ACCOUNT.MANAGE`):**
+
+1. Create the account first if you do not have it, with **New Account**: for example a **BANK** account called *M-Pesa till*, linked to its own GL asset account.
+2. Click **Set account**.
+3. Choose the **Payment type** (Card, Mobile money or Cheque) and the **Account**.
+4. Leave **Branch** on **Whole company**, or pick a branch, and then a till, that uses a different account.
+5. Click **Save**.
+
+The narrowest setting wins: a till's own account, then its branch's, then the whole company's. To change an account, set the same choice again. To take one away, click **Remove**; those payments then follow the wider setting, or go to Cash if there is none.
+
+- It applies to sales at the counter, on phone tills and in the restaurant, to offline sales when they are sent, and to debt payments taken at the till.
+- It applies from the next payment. Past sales stay where they were booked, and reversing a sale takes the money back out of the account it went into.
+- Items returned at the till are refunded from the drawer, so the refund reduces Cash even when the sale was paid by card.
+- Cash cannot be given another account, and the account cash sales already go to cannot be chosen here.
+- The account must be in the company's own currency.
+- An account used here cannot be deactivated. Choose another account, or remove the setting, first.
+- Invoices paid in the back office are not affected.
+- **Cheques:** most shops should leave these unset, so that a cheque stays with the drawer until it is banked with a cash transfer.
+
+**Moving past takings.** Money booked as Cash before you set this up stays there. Add up the past card and mobile money takings, take away anything you have already moved to the bank with a cash transfer, and record the rest as one **Cash Transfer** from the cash account to the right account. Use a cash transfer, not a manual journal, so that the cash book and the ledger stay equal. Ask your accountant to check the figure first.
+
 ---
 
 ### Cash Transfers

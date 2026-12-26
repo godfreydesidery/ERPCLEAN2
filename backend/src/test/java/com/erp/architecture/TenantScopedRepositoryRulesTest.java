@@ -357,6 +357,7 @@ class TenantScopedRepositoryRulesTest {
         a("PosSessionPayoutRepository#totalPayoutsForSession", "keyed on a POS session id already resolved in the caller company and branch");
         a("PosSessionRepository#findByPosTillIdAndStatus", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("PosSessionRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
+        a("PosTenderAccountRepository#findByUid", "uid lookup; PosTenderAccountServiceImpl.clear scope-checks the loaded entity");
         a("PosTillRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("PositionRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("PrepStationRepository#existsByBranchIdAndNameIgnoreCase", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");

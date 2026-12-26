@@ -136,6 +136,8 @@ public class PosSaleServiceImpl implements PosSaleService {
     private final MobileTillGuard mobileTillGuard;
     private final BranchMenuService   branchMenu;
     private final PosTillRepository   tills;
+    /** ADR-0077: card, mobile money and cheque takings to their own accounts. */
+    private final PosTenderAccountService tenderAccounts;
 
     public PosSaleServiceImpl(PosSessionRepository posSessionRepo,
                                SalesInvoiceRepository invoiceRepo,
@@ -157,7 +159,9 @@ public class PosSaleServiceImpl implements PosSaleService {
                                PosSessionAgePolicy sessionAgePolicy,
                                BranchMenuService branchMenu,
                                MobileTillGuard mobileTillGuard,
-                               PosTillRepository tills) {
+                               PosTillRepository tills,
+                               PosTenderAccountService tenderAccounts) {
+        this.tenderAccounts    = tenderAccounts;
         this.mobileTillGuard   = mobileTillGuard;
         this.tills             = tills;
         this.agents            = agents;
@@ -361,7 +365,10 @@ public class PosSaleServiceImpl implements PosSaleService {
                 for (var t : tenders) {
                     invoiceService.addPayment(invoiceUid, new AddPaymentRequest(
                             t.tenderType(), t.amount(), req.currency(), t.reference(),
-                            t.cashBankAccountId(), t.chequeId(), t.mobileMoneyRef(), t.cardRef()));
+                            tenderAccounts.accountFor(companyId, session.getBranchId(),
+                                    session.getPosTillId(), t.tenderType(), t.cashBankAccountId())
+                                    .orElse(null),
+                            t.chequeId(), t.mobileMoneyRef(), t.cardRef()));
                 }
                 if (tendered.compareTo(grossTotal) < 0 && !req.isOnAccount()) {
                     throw new ConflictException("Tenders (" + tendered.toPlainString()

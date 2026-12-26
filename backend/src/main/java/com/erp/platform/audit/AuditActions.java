@@ -500,6 +500,8 @@ public final class AuditActions {
     public static final String POS_TILL_UPDATE           = "POS.TILL.UPDATE";
     public static final String POS_TILL_DEACTIVATE       = "POS.TILL.DEACTIVATE";
     public static final String POS_TILL_REACTIVATE       = "POS.TILL.REACTIVATE";
+    public static final String POS_TENDER_ACCOUNT_SET    = "POS.TENDER_ACCOUNT.SET";
+    public static final String POS_TENDER_ACCOUNT_CLEAR  = "POS.TENDER_ACCOUNT.CLEAR";
     // POS session lifecycle
     public static final String POS_SESSION_OPEN          = "POS.SESSION.OPEN";
     public static final String POS_SESSION_PAYOUT        = "POS.SESSION.PAYOUT";
