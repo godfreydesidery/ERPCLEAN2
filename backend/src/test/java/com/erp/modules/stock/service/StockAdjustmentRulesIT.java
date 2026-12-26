@@ -198,10 +198,7 @@ class StockAdjustmentRulesIT extends PostgresIntegrationTest {
 
         asUserWith("AR_STORE3", "STOCK.ADJUST");
         assertThat(stockService.adjustmentReasons(false))
-                .noneMatch(AdjustmentReasonDto::allowDecrease)
-                .extracting(AdjustmentReasonDto::code)
-                .contains("OPENING_STOCK", "SHRINKAGE")
-                .doesNotContain("COUNT_CORRECTION", "RECEIPT_CORRECTION");
+                .containsExactly(new AdjustmentReasonDto("OPENING_STOCK", true, false));
     }
 
     // -----------------------------------------------------------------------

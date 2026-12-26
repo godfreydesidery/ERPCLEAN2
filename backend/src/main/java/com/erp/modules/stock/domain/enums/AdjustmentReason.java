@@ -45,7 +45,7 @@ public enum AdjustmentReason {
         return switch (this) {
             case COUNT_CORRECTION, RECEIPT_CORRECTION -> mayCorrect;
             case OPENING_STOCK -> !decrease;
-            case DAMAGE, EXPIRY, SHRINKAGE, OTHER -> !decrease || (serialTracked && mayCorrect);
+            case DAMAGE, EXPIRY, SHRINKAGE, OTHER -> mayCorrect && (!decrease || serialTracked);
         };
     }
 }

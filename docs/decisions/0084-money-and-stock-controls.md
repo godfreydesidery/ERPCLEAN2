@@ -98,7 +98,7 @@ a fixed list of conflicting permissions: `{userUid, username, displayName, confl
 
 **C-1. Adjustments.** For web, phone and import alike: a decrease with reason DAMAGE, EXPIRY, SHRINKAGE or OTHER is
 refused and points to Write-offs. Serial-tracked products are exempt (write-offs do not take serials yet) but need `STOCK.COUNT.POST`.
-COUNT_CORRECTION and RECEIPT_CORRECTION need `STOCK.COUNT.POST`. OPENING_STOCK cannot decrease and posts to opening balance
+Every other correction, up or down, needs `STOCK.COUNT.POST`. OPENING_STOCK cannot decrease and posts to opening balance
 equity. `GET /api/v1/stock/adjustments/reasons` -> `[{code, allowIncrease, allowDecrease}]` for the caller.
 
 **C-2. Write-offs** accept SHRINKAGE.
