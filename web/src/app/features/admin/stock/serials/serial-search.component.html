@@ -24,7 +24,7 @@
         @for (unit of rows; track unit.productUid) {
           <div class="mt-3">
             <p class="mb-1">
-              <strong>{{ unit.productName }}</strong> <span class="mono small text-muted">{{ unit.productCode }}</span>
+              <strong>{{ unit.productName }}</strong> <span class="mono small text-muted ms-1">{{ unit.productCode }}</span>
               <span class="status-tag ms-2" [class.status-tag--ok]="unit.status === 'IN_STOCK'"
                     [class.status-tag--neutral]="unit.status !== 'IN_STOCK'">
                 <span class="status-tag__dot" aria-hidden="true"></span>{{ unit.status === 'IN_STOCK' ? 'In stock' : 'Sold' }}

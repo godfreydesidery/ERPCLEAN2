@@ -143,7 +143,9 @@ export class VariantGroupDetailComponent {
   // ── Prices and barcodes ──────────────────────────────────────────────────
 
   currentPrice(v: Variant): string {
-    return v.prices.find((p) => p.priceListUid === this.priceListUid())?.price.amount ?? '';
+    const amount = v.prices.find((p) => p.priceListUid === this.priceListUid())?.price.amount;
+    // The server sends four decimals (265000.0000); show what a person would type.
+    return amount == null || amount === '' ? '' : String(Number(amount));
   }
 
   /** What this variant's price is in: its own currency, then the list's. Blank = the company's. */

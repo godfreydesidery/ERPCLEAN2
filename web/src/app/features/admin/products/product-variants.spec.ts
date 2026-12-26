@@ -252,6 +252,14 @@ describe('VariantGroupDetailComponent', () => {
     expect(service.link).toHaveBeenCalledWith('G', 'OLD', ['S-128GB', 'C-Blue']);
   });
 
+  it('shows a saved price without the extra decimals', () => {
+    const { c } = setup(VariantGroupDetailComponent);
+    const v = { ...c.variants()[0], prices: [{ priceListUid: c.priceListUid(), price: { amount: '265000.0000', currency: 'TZS' } }] };
+    expect(c.priceOf(v)).toBe('265000');
+    v.prices[0].price.amount = '99.5000';
+    expect(c.priceOf(v)).toBe('99.5');
+  });
+
   it('takes a product out after asking', async () => {
     const { c, service } = setup(VariantGroupDetailComponent);
     await c.unlink(c.variants()[0]);
