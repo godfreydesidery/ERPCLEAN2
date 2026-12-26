@@ -23,10 +23,14 @@ import '../../services/receipt_printer.dart';
 import '../../state/app_controller.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
+import '../../state/sold_out_store.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../offline/sync_sheet.dart';
 import '../catalog/add_product_dialog.dart';
+import '../restaurant/money_entry.dart';
+import '../restaurant/sold_out.dart';
+import '../restaurant/tips.dart';
 import '../customer_account/customer_account.dart';
 import '../dashboard/dashboard_screen.dart';
 import 'earlier_sales_dialog.dart';
@@ -261,6 +265,26 @@ class _SessionDrawer extends ConsumerWidget {
           enabled: s != null && s.status.isOpen && !offline,
           disabledNote: offline ? needsServer : t.sessionOnlyWhileOpen,
           onTap: () => _expense(context, ref)));
+    }
+    // ERP ADR-0085 A-5: only a restaurant till whose server knows tips.
+    if (s != null &&
+        app.can(Perms.sessionOpen) &&
+        app.modes.contains(BusinessMode.restaurant) &&
+        !offline &&
+        (ref.watch(tipsOfferedProvider(s.uid)).value ?? false)) {
+      out.add(_action(Icons.volunteer_activism_outlined, t.tipPayTitle, t.tipPaySubtitle,
+          enabled: s.status.isOpen,
+          disabledNote: t.sessionOnlyWhileOpen,
+          onTap: () async {
+        await payWaiterTips(context, ref, s.uid);
+        ref.read(appControllerProvider.notifier).refreshShift();
+      }));
+    }
+    if (canMarkSoldOut(app) && ref.watch(soldOutProvider.select((x) => x.supported))) {
+      out.add(_action(Icons.block, t.soldOutTitle, t.soldOutMenuSubtitle,
+          enabled: !offline,
+          disabledNote: needsServer,
+          onTap: () => showSoldOutList(context, ref)));
     }
     // G-44: a named customer's balance, and taking a payment against what they
     // owe. Needs the server: credit and debt payments are never taken offline.
@@ -717,6 +741,8 @@ class _SessionDrawer extends ConsumerWidget {
     // after every offline sale rung in it has reached the server.
     if (!await checkShiftSynced(context, ref, app.shift)) return;
     if (!context.mounted) return;
+    // A tip or deposit without an answer belongs to this shift: settle it first.
+    if (!await resolvePendingMoney(context, ref) || !context.mounted) return;
     if (!await _confirmOpenRestaurantOrders(context, ref)) return;
     await _freshShift(ref);
     if (!context.mounted) return;
@@ -882,6 +908,9 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
                     currency: app.currency),
               _ReportRow(context.l10n.sessionCashSales, x.cashTenderAmount,
                   currency: app.currency),
+              if (x.otherCashTaken != 0)
+                _ReportRow(context.l10n.sessionTipsDeposits, x.otherCashTaken,
+                    currency: app.currency),
               _ReportRow(context.l10n.sessionPayouts, -x.otherPayoutsAmount,
                   currency: app.currency),
               _PayoutBreakdown(subtotals: x.otherPayoutSubtotals),
@@ -1061,6 +1090,8 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
           if (z.topUpTotal != 0)
             _ReportRow(context.l10n.sessionFloatAdded, z.topUpTotal, currency: currency),
           _ReportRow(context.l10n.sessionCashSales, z.cashTenderAmount, currency: currency),
+          if (z.otherCashTaken != 0)
+            _ReportRow(context.l10n.sessionTipsDeposits, z.otherCashTaken, currency: currency),
           _ReportRow(context.l10n.sessionPayouts, -z.otherPayoutsAmount, currency: currency),
           _PayoutBreakdown(subtotals: z.otherPayoutSubtotals),
           if (z.safeDropTotal != 0)

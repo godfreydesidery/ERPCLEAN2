@@ -30,7 +30,8 @@ import 'money_slip_text.dart';
 
 enum MoneyOutcome { done, refused, unanswered }
 
-typedef MoneyResult = ({MoneyOutcome outcome, String? message});
+/// [reply] is the server's answer once the money is booked.
+typedef MoneyResult = ({MoneyOutcome outcome, String? message, dynamic reply});
 
 /// Sends [entry], or sends it again.
 Future<MoneyResult> sendMoneyEntry(WidgetRef ref, PendingMoney entry) async {
@@ -44,24 +45,25 @@ Future<MoneyResult> sendMoneyEntry(WidgetRef ref, PendingMoney entry) async {
     try {
       if (await _tipIsThere(svc, entry)) {
         await store.remove(entry.key);
-        return (outcome: MoneyOutcome.done, message: null);
+        return (outcome: MoneyOutcome.done, message: null, reply: null);
       }
     } catch (_) {
-      return (outcome: MoneyOutcome.unanswered, message: null);
+      return (outcome: MoneyOutcome.unanswered, message: null, reply: null);
     }
   }
   try {
-    await svc.sendMoney(entry);
+    final reply = await svc.sendMoney(entry);
     await store.remove(entry.key);
-    return (outcome: MoneyOutcome.done, message: null);
+    return (outcome: MoneyOutcome.done, message: null, reply: reply);
   } on ApiException catch (e) {
-    if (!_refused(e)) return (outcome: MoneyOutcome.unanswered, message: null);
+    if (!_refused(e)) return (outcome: MoneyOutcome.unanswered, message: null, reply: null);
     await store.remove(entry.key);
     final said = serverSentence(e);
     // Refused only on the second try: the first one may have been booked.
     return (
       outcome: MoneyOutcome.refused,
-      message: again ? L10n.ui.moneyMaybeRecorded(said) : said
+      message: again ? L10n.ui.moneyMaybeRecorded(said) : said,
+      reply: null,
     );
   }
 }
@@ -244,6 +246,9 @@ mixin MoneyFormMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   /// Made once when the form opens and used for every try.
   final String entryKey = ApiClient.newTxnId();
   bool busy = false;
+
+  /// The server's answer to the entry just booked.
+  dynamic reply;
   PendingMoney? _sent;
   String? _problem;
 
@@ -263,6 +268,7 @@ mixin MoneyFormMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
     if (!mounted) return false;
     setState(() {
       busy = false;
+      reply = r.reply;
       _sent = r.outcome == MoneyOutcome.unanswered ? entry : null;
       _problem = r.outcome == MoneyOutcome.unanswered ? context.l10n.moneyNoAnswer : r.message;
     });

@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,6 +27,7 @@ import '../../state/price_cache.dart';
 import '../../state/pending_sale_store.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
+import '../../state/sold_out_store.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../customer_account/customer_account.dart';
@@ -33,6 +37,8 @@ import '../receipt/receipt_view.dart';
 import '../register/batch_entry.dart';
 import '../register/serial_entry.dart';
 import '../register/pickers.dart';
+import '../restaurant/sold_out.dart';
+import '../restaurant/tips.dart';
 import 'pending_sale_recovery.dart';
 
 /// Set by the online sheet when the cashier chose to finish an unanswered sale
@@ -101,6 +107,8 @@ class RestaurantCheckout {
     required this.order,
     required this.total,
     this.hasRestricted = false,
+    this.charges,
+    this.tips = false,
   });
 
   /// The order being paid. It lives on the server, so a payment that dies
@@ -114,6 +122,13 @@ class RestaurantCheckout {
 
   /// Whether the order holds age-restricted items (asks the age question).
   final bool hasRestricted;
+
+  /// The service charge, delivery fee and booking deposit of the bill (ERP
+  /// ADR-0085); null from an older server.
+  final BillCharges? charges;
+
+  /// Whether the server takes tips.
+  final bool tips;
 }
 
 /// Opens the payment modal for a restaurant order. Returns the receipt once the
@@ -233,6 +248,13 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   RestaurantQuote? _quote;
   String? _discAuthoriserUid;
 
+  /// Tips keyed with this payment (ERP ADR-0085 A-5): never part of the bill.
+  List<TipEntry> _tips = const [];
+
+  /// Put the guests' booking deposit on this bill. On unless switched off: the
+  /// printed bill already shows what is left to pay.
+  bool _useDeposit = true;
+
   /// The manager who approved a complimentary settlement, once asked.
   String? _compAuthoriserUid;
 
@@ -279,8 +301,19 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
 
   RestaurantCheckout? get _resto => widget.restaurant;
 
-  double get _gross =>
+  /// The whole bill, before a booking deposit.
+  double get _billTotal =>
       _resto != null ? (_quote?.grossTotal ?? _resto!.total) : ref.read(cartProvider).previewSubtotal;
+
+  BillCharges? get _charges => _quote?.charges ?? _resto?.charges;
+
+  /// The booking deposit put on this bill, never more than the bill.
+  double get _deposit =>
+      _useDeposit ? math.min(_charges?.depositAvailable ?? 0, _billTotal) : 0;
+
+  /// What the guest pays now: every tender, split and change is against this.
+  double get _gross =>
+      _deposit > 0 ? ((_billTotal - _deposit) * 10000).round() / 10000 : _billTotal;
 
   /// A line without a preview price makes the basket total indeterminate. A
   /// restaurant total comes from the server's bill, so it is always known.
@@ -457,7 +490,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     List<PosTender>? tenders;
     double? tendered;
     var onAccount = false;
-    if (_onAccount) {
+    if (_deposit > 0 && _gross <= 0) {
+      tenders = <PosTender>[]; // the deposit covers the bill: nothing to take
+    } else if (_onAccount) {
       // On account: whatever is tendered now (possibly nothing), the rest on
       // the customer's account. Never the single-exact-cash fast path.
       if (_tenders.isNotEmpty) {
@@ -488,6 +523,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     } else if (_type == TenderType.cash) {
       tenders = null; // server settles one exact CASH payment (+ change)
       tendered = _typed > 0 ? _typed : (knownGross ? _gross : null);
+      // Beside a deposit the cash part is spelled out: it is not the whole bill.
+      if (_deposit > 0) {
+        tenders = [PosTender(tenderType: TenderType.cash, amount: tendered ?? _gross)];
+      }
     } else {
       final amt = _typed > 0 ? _typed : (knownGross ? _gross : 0.0);
       if (amt <= 0) {
@@ -645,7 +684,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       'sessionUid': sessionUid,
       'customerId': cart.customer?.id,
       'currency': cart.currency,
-      if (onAccount)
+      if (onAccount || _deposit > 0)
         'tenders': (tenders ?? const <PosTender>[]).map((t) => t.toJson()).toList()
       else if (tenders != null && tenders.isNotEmpty)
         'tenders': tenders.map((t) => t.toJson()).toList(),
@@ -659,6 +698,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       'discountAmount': ?_discAmount,
       'discountAuthorisedByUid': ?_discAuthoriserUid,
       'expiredAuthorisedByUid': ?_expiredAuthoriserUid,
+      if (_deposit > 0) 'useDeposit': true,
+      if (_tips.isNotEmpty) 'tips': [for (final t in _tips) t.toJson()],
     };
     setState(() {
       _offerExpiredBill = false;
@@ -757,6 +798,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // approval that did not check out is dropped so another can be asked for;
     // a walk-in or an account on hold has no remedy at the till, so "On
     // account" is switched off and the balance re-read.
+    if (soldOutCodeOf(e) != null) unawaited(ref.read(soldOutProvider.notifier).refresh());
     final code = e.errorCode;
     final canApproveCredit =
         !undecided && refusalOffersCreditApproval(status: status, errorCode: code);
@@ -1063,6 +1105,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       final customer = ref.read(cartProvider).customer;
       final crowded = _rejection != null ||
           _ambiguous ||
+          _hasExtras ||
           (customer != null && !customer.isWalkIn);
       body = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1177,13 +1220,16 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             Expanded(child: _tenderList()),
           _accountSection(cart.customer),
           const Divider(),
-          _summaryRow(context.l10n.payTotal, _gross, bold: true),
+          ..._chargeRows(),
+          _summaryRow(context.l10n.payTotal, _billTotal, bold: true),
+          ..._depositRows(),
           _summaryRow(context.l10n.payPaid, _paid),
           if (_onAccount && _onAccountPreview > 0)
             _summaryRow(context.l10n.payOnAccount, _onAccountPreview, bold: true)
           else if (_tenders.isNotEmpty && !_hasUnpriced && _remaining > 0)
             _summaryRow(context.l10n.payRemaining, _remaining, bold: true),
           if (change > 0) _summaryRow(context.l10n.payChange, change, accent: true),
+          ..._tipRows(change),
           if (_ambiguous) ...[
             const SizedBox(height: 10),
             _ambiguousBanner(),
@@ -1200,6 +1246,90 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ],
       ),
     );
+  }
+
+  bool get _hasExtras {
+    final c = _charges;
+    return (_resto?.tips ?? false) ||
+        (c != null && (c.serviceAmount > 0 || c.deliveryFee > 0 || c.depositAvailable > 0));
+  }
+
+  /// What the bill carries on top of the food. The total includes it.
+  List<Widget> _chargeRows() {
+    final c = _charges;
+    if (c == null) return const [];
+    return [
+      if (c.serviceAmount > 0)
+        _summaryRow(
+            context.l10n.payServiceCharge(
+                formatAmount(c.servicePercent, decimals: c.servicePercent % 1 == 0 ? 0 : 2)),
+            c.serviceAmount),
+      if (c.deliveryFee > 0) _summaryRow(context.l10n.payDeliveryFee, c.deliveryFee),
+    ];
+  }
+
+  /// The guests' booking deposit, and what is left to pay after it.
+  List<Widget> _depositRows() {
+    final held = _charges?.depositAvailable ?? 0;
+    if (held <= 0) return const [];
+    return [
+      SwitchListTile(
+        key: const Key('pay-use-deposit'),
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        value: _useDeposit,
+        onChanged: _busy || _ambiguous
+            ? null
+            : (v) => setState(() {
+                  _useDeposit = v;
+                  // The amount to pay changed: what was keyed is dropped.
+                  _tenders.clear();
+                  _amountCtrl.clear();
+                }),
+        title: Text(context.l10n.payUseDeposit(formatAmount(held)),
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+      ),
+      if (_deposit > 0) ...[
+        _summaryRow(context.l10n.payDepositUsed, -_deposit),
+        _summaryRow(context.l10n.payLeftToPay, _gross, bold: true),
+      ],
+    ];
+  }
+
+  /// The tip, beside the bill and never in it. The change is worked out first;
+  /// a cash tip then comes out of it, or is collected on top.
+  List<Widget> _tipRows(double change) {
+    if (!(_resto?.tips ?? false)) return const [];
+    final t = context.l10n;
+    final cash = _tips
+        .where((x) => x.tenderType == TenderType.cash)
+        .fold(0.0, (s, x) => s + x.amount);
+    return [
+      Row(children: [
+        Expanded(
+          child: Text(
+              _tips.isEmpty ? t.tipTitle : t.payTipAmount(formatAmount(tipTotal(_tips))),
+              style: const TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.ink2)),
+        ),
+        TextButton.icon(
+          key: const Key('pay-tip'),
+          onPressed: _busy || _ambiguous ? null : _askTip,
+          icon: const Icon(Icons.volunteer_activism_outlined, size: 16),
+          label: Text(_tips.isEmpty ? t.commonAdd : t.payDiscountChange),
+        ),
+      ]),
+      if (cash > 0)
+        change >= cash
+            ? _summaryRow(t.payChangeAfterTip, change - cash, accent: true)
+            : _summaryRow(t.payCollectTip, cash - change),
+    ];
+  }
+
+  Future<void> _askTip() async {
+    final tips = await askTips(context,
+        total: _billTotal, currency: ref.read(cartProvider).currency, initial: _tips);
+    if (tips != null && mounted) setState(() => _tips = tips);
   }
 
   /// G-44: the named customer's balance and the "On account" switch. Nothing
@@ -1256,7 +1386,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
 
   Widget _tenderTypes() {
     return Row(
-      children: TenderType.values.map((t) {
+      children: TenderType.selectable.map((t) {
         final active = _type == t;
         final icon = tenderIcon(t);
         return Expanded(
@@ -2104,6 +2234,7 @@ IconData tenderIcon(TenderType t) => switch (t) {
       TenderType.mobileMoney => Icons.smartphone,
       TenderType.cheque => Icons.receipt_long_outlined,
       TenderType.complimentary => Icons.card_giftcard,
+      TenderType.deposit => Icons.event_available_outlined,
     };
 
 /// What stops a split from completing, or null when it covers the bill. Only
@@ -2127,7 +2258,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
     {required double due, required String currency, List<PosTender> initial = const []}) {
   final minor = minorUnitsFor(currency);
   final ctrls = {
-    for (final t in TenderType.values)
+    for (final t in TenderType.selectable)
       t: TextEditingController(text: () {
         final v = initial
             .where((p) => p.tenderType == t)
@@ -2157,7 +2288,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
         }
 
         void done() => Navigator.pop(context, [
-              for (final t in TenderType.values)
+              for (final t in TenderType.selectable)
                 if (parts[t]! > 0) PosTender(tenderType: t, amount: parts[t]!),
             ]);
 
@@ -2218,7 +2349,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
                 children: [
                   sum(context.l10n.paySplitAmountDue(currency), due),
                   const SizedBox(height: 12),
-                  for (final t in TenderType.values) row(t),
+                  for (final t in TenderType.selectable) row(t),
                   const Divider(),
                   sum(context.l10n.paySplitEntered, total),
                   if (total + 0.0001 < due)

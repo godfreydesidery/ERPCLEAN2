@@ -70,6 +70,7 @@ String buildXReadText({
   _row(lines, t.prtOpeningFloat, formatAmount(x.openingFloatAmount), width);
   _floatAdded(lines, x.topUpTotal, width, t);
   _row(lines, t.prtCashSales, formatAmount(x.cashTenderAmount), width);
+  _otherCash(lines, x.otherCashTaken, width, t);
   _payouts(lines, x.otherPayoutsAmount, x.otherPayoutSubtotals, width, t);
   _safeDrops(lines, x.safeDropTotal, width, t);
   lines.add(rule(width));
@@ -122,6 +123,7 @@ String buildZReadText({
   _row(lines, t.prtOpeningFloat, formatAmount(z.openingFloatAmount), width);
   _floatAdded(lines, z.topUpTotal, width, t);
   _row(lines, t.prtCashSales, formatAmount(z.cashTenderAmount), width);
+  _otherCash(lines, z.otherCashTaken, width, t);
   _payouts(lines, z.otherPayoutsAmount, z.otherPayoutSubtotals, width, t);
   _safeDrops(lines, z.safeDropTotal, width, t);
   lines.add(rule(width));
@@ -332,6 +334,12 @@ void _payouts(List<String> lines, double totalNet,
 void _floatAdded(List<String> lines, double amount, int width, AppLocalizations t) {
   if (amount == 0) return;
   _row(lines, t.prtFloatAdded, '+${formatAmount(amount)}', width);
+}
+
+/// Tips and booking deposits taken in cash: in the drawer, but not sales.
+void _otherCash(List<String> lines, double amount, int width, AppLocalizations t) {
+  if (amount == 0) return;
+  _row(lines, t.prtTipsDeposits, '+${formatAmount(amount)}', width);
 }
 
 /// Cash moved from the drawer to the safe. Printed here only; the payouts above

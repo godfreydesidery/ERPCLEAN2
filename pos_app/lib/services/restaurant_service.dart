@@ -285,14 +285,15 @@ class RestaurantService {
   Future<RestaurantSettings?> settings() =>
       _ifOffered(() => _api.get('$_base/settings'), RestaurantSettings.parse);
 
-  Future<void> removeServiceCharge(String uid, {required String reason, String? authorisedByUid}) =>
-      _api.post('$_orders/uid/$uid/service-charge/remove',
-          body: {'reason': reason, 'authorisedByUid': ?authorisedByUid});
+  /// Both open a billed order again: its printed bill no longer stands.
+  Future<RestaurantOrder> removeServiceCharge(String uid,
+          {required String reason, String? authorisedByUid}) async =>
+      RestaurantOrder.fromJson(asMap(await _api.post('$_orders/uid/$uid/service-charge/remove',
+          body: {'reason': reason, 'authorisedByUid': ?authorisedByUid})));
 
-  Future<void> restoreServiceCharge(String uid,
-          {required String reason, String? authorisedByUid}) =>
-      _api.post('$_orders/uid/$uid/service-charge/restore',
-          body: {'reason': reason, 'authorisedByUid': ?authorisedByUid});
+  Future<RestaurantOrder> restoreServiceCharge(String uid, {String? authorisedByUid}) async =>
+      RestaurantOrder.fromJson(asMap(await _api.post('$_orders/uid/$uid/service-charge/restore',
+          body: {'authorisedByUid': ?authorisedByUid})));
 
   // ---------------------------------------------------------------- tips (A-5)
 
@@ -387,15 +388,19 @@ class RestaurantService {
     return uid == null ? _api.post(_riders, body: body) : _api.put('$_riders/uid/$uid', body: body);
   }
 
-  Future<RestaurantOrder> changeDelivery(String uid, DeliveryInfo d) async {
-    await _api.put('$_orders/uid/$uid/delivery', body: d.toJson());
-    return get(uid);
-  }
+  /// Delivery orders: every unpaid one and today's; null when not offered.
+  Future<List<RestaurantOrder>?> listDeliveries() => _ifOffered(
+      () => _api.get('$_base/deliveries'), (d) => _listOrNull(d, RestaurantOrder.fromJson));
 
-  Future<RestaurantOrder> _deliveryStep(String uid, String step, Map<String, dynamic> body) async {
-    await _api.post('$_orders/uid/$uid/delivery/$step', body: body);
-    return get(uid);
-  }
+  /// Changes where it goes, the fee or the rider (none = taken off).
+  Future<RestaurantOrder> changeDelivery(String uid, DeliveryInfo d) async =>
+      RestaurantOrder.fromJson(asMap(await _api.put('$_orders/uid/$uid/delivery',
+          body: {...d.toJson(), 'riderUid': d.riderUid ?? ''})));
+
+  Future<RestaurantOrder> _deliveryStep(
+          String uid, String step, Map<String, dynamic> body) async =>
+      RestaurantOrder.fromJson(
+          asMap(await _api.post('$_orders/uid/$uid/delivery/$step', body: body)));
 
   Future<RestaurantOrder> deliveryOut(String uid, {String? riderUid}) =>
       _deliveryStep(uid, 'out', {'riderUid': ?riderUid});

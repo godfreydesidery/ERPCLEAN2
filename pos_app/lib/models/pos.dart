@@ -369,6 +369,11 @@ List<PayoutSubtotal> _withoutSafeDrops(List<PayoutSubtotal> all) => [
         if (s.payoutType != PosPayoutType.safeDrop) s
     ];
 
+double _otherCash(double? expected, double explained) {
+  final rest = expected == null ? 0.0 : ((expected - explained) * 100).round() / 100;
+  return rest > 0 ? rest : 0;
+}
+
 /// `safeDropTotal`, or the SAFE_DROP payout subtotal if only that was sent.
 double _safeDropTotal(Map<String, dynamic> j) =>
     asNum(j['safeDropTotal']) ??
@@ -470,6 +475,12 @@ class XRead {
   double get otherPayoutsAmount => _otherPayouts(totalPayoutsNetAmount, payoutSubtotals, safeDropTotal);
   List<PayoutSubtotal> get otherPayoutSubtotals => _withoutSafeDrops(payoutSubtotals);
 
+  /// Cash taken that is not a sale: tips and booking deposits (ERP ADR-0085).
+  /// The expected cash counts them, so they are what it holds beyond the float,
+  /// the sales and the payouts. 0 when there were none, or it was withheld.
+  double get otherCashTaken => _otherCash(expectedCashAmount,
+      openingFloatAmount + topUpTotal + cashTenderAmount - totalPayoutsNetAmount);
+
   factory XRead.fromJson(Map<String, dynamic> j) => XRead(
         sessionUid: asStrOr(j['sessionUid']),
         openedAt: asDate(j['openedAt']),
@@ -548,6 +559,12 @@ class ZRead {
   /// Payouts without the safe drops, which have their own line.
   double get otherPayoutsAmount => _otherPayouts(totalPayoutsNetAmount, payoutSubtotals, safeDropTotal);
   List<PayoutSubtotal> get otherPayoutSubtotals => _withoutSafeDrops(payoutSubtotals);
+
+  /// Cash taken that is not a sale: tips and booking deposits (ERP ADR-0085).
+  /// The expected cash counts them, so they are what it holds beyond the float,
+  /// the sales and the payouts. 0 when there were none, or it was withheld.
+  double get otherCashTaken => _otherCash(expectedCashAmount,
+      openingFloatAmount + topUpTotal + cashTenderAmount - totalPayoutsNetAmount);
 
   factory ZRead.fromJson(Map<String, dynamic> j) => ZRead(
         sessionUid: asStrOr(j['sessionUid']),

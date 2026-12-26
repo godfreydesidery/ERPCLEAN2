@@ -399,6 +399,16 @@ Future<({bool ok, String? uid})> managerOrSelf(BuildContext context, WidgetRef r
 
 // ---------------------------------------------------------------- paying the waiters
 
+/// Whether this server knows tips, for the cash menu. A weak line says no this
+/// time and is asked again when the menu next opens.
+final tipsOfferedProvider = FutureProvider.autoDispose.family<bool, String>((ref, session) async {
+  try {
+    return await ref.read(restaurantServiceProvider).tipBalances(session) != null;
+  } catch (_) {
+    return false;
+  }
+});
+
 /// Hands a waiter their tips from the drawer.
 Future<void> payWaiterTips(BuildContext context, WidgetRef ref, String sessionUid) async {
   if (!await resolvePendingMoney(context, ref,
@@ -421,10 +431,17 @@ Future<void> payWaiterTips(BuildContext context, WidgetRef ref, String sessionUi
     showToast(context, owed == null ? context.l10n.tipNotOffered : context.l10n.tipPayNone);
     return;
   }
-  await showDialog<void>(
+  final done = await showDialog<({String name, double amount})>(
     context: context,
     builder: (_) => _TipPayoutDialog(sessionUid: sessionUid, owed: some),
   );
+  if (done == null || !context.mounted) return;
+  final paid = formatMoneyParts(done.amount, ref.read(appControllerProvider).currency);
+  showToast(context, context.l10n.tipPaid(paid, done.name), ok: true);
+  await printMoneySlip(context, ref,
+      title: (t) => t.prtTipPayout,
+      rows: (t) => [(t.prtTipWaiter, done.name), (t.prtMoneyAmount, paid)],
+      signature: (t) => t.prtTipSignature);
 }
 
 class _TipPayoutDialog extends ConsumerStatefulWidget {
@@ -487,15 +504,7 @@ class _TipPayoutDialogState extends ConsumerState<_TipPayoutDialog>
           currency: _currency,
           startedAt: DateTime.now(),
         ));
-    if (!done || !mounted) return;
-    final paid = formatMoneyParts(amount, _currency);
-    final navigator = Navigator.of(context);
-    showToast(context, t.tipPaid(paid, who.waiterName), ok: true);
-    await printMoneySlip(context, ref,
-        title: (p) => p.prtTipPayout,
-        rows: (p) => [(p.prtTipWaiter, who.waiterName), (p.prtMoneyAmount, paid)],
-        signature: (p) => p.prtTipSignature);
-    if (mounted) navigator.pop();
+    if (done && mounted) Navigator.pop(context, (name: who.waiterName, amount: amount));
   }
 
   @override

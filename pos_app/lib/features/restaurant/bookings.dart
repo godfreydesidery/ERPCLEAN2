@@ -37,13 +37,17 @@ String bookingStatusName(ReservationStatus s, AppLocalizations t) => switch (s) 
 String reservedLabel(NextReservation r, AppLocalizations t) =>
     r.from == null ? t.bookReserved : t.bookReservedAt(_hm.format(r.from!));
 
-/// Someone else is about to sit here. A warning only: the till never refuses
-/// to seat guests. True to go on.
-Future<bool> warnReserved(BuildContext context, RestaurantTable table) async {
-  final r = table.nextReservation;
-  if (r == null) return true;
+/// Who is sitting down at a booked table: the guests it is kept for, or others.
+enum ReservedAnswer { theirs, others }
+
+/// The table is booked. A warning only: the till never refuses to seat guests.
+/// Null = backed out. [moving]: an order is being moved here, so it is always
+/// somebody else's.
+Future<ReservedAnswer?> askReserved(BuildContext context, RestaurantTable table,
+    {bool moving = false}) {
+  final r = table.nextReservation!;
   final t = context.l10n;
-  final go = await showDialog<bool>(
+  return showDialog<ReservedAnswer>(
     context: context,
     builder: (context) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
@@ -51,14 +55,17 @@ Future<bool> warnReserved(BuildContext context, RestaurantTable table) async {
       content: Text(t.bookReservedBody(
           r.guestName, r.partySize, r.from == null ? '' : _hm.format(r.from!))),
       actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(t.commonBack)),
         TextButton(
-            onPressed: () => Navigator.pop(context, false), child: Text(t.commonBack)),
-        OrbixButton(
-            label: t.bookSeatAnyway, onPressed: () => Navigator.pop(context, true)),
+            onPressed: () => Navigator.pop(context, ReservedAnswer.others),
+            child: Text(t.bookSeatAnyway)),
+        if (!moving)
+          OrbixButton(
+              label: t.bookArrived,
+              onPressed: () => Navigator.pop(context, ReservedAnswer.theirs)),
       ],
     ),
   );
-  return go ?? false;
 }
 
 /// The day's bookings. Returns the order opened when guests were seated.
@@ -477,7 +484,6 @@ class _BookingFormState extends ConsumerState<_BookingForm> {
     final party = int.tryParse(_party.text.trim()) ?? 0;
     if (_name.text.trim().isEmpty) return setState(() => _problem = t.bookNameNeeded);
     if (party < 1) return setState(() => _problem = t.bookPartyNeeded);
-    if (_tables.isEmpty) return setState(() => _problem = t.bookTableNeeded);
     final from = DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
     setState(() {
       _busy = true;
