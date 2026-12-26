@@ -275,23 +275,146 @@ void main() {
       expect(b.wire()['restaurantOrders'][0]['lines'][0]['held'], isFalse);
     });
 
-    test('items nobody sent before the outage are not sent from here', () async {
+  });
+
+  group('items keyed in online, cut off before Send', () {
+    Future<DeskBench> cut(List<Map<String, dynamic>> unsent) async {
+      final b = await DeskBench().start();
+      await b.floor.noteOrder(orderWithUnsent(unsent), branchUid: 'BR1');
+      return b;
+    }
+
+    test('go to their stations under the server uid, also after a restart', () async {
+      final b = await cut([
+        unsentLine('L11', '101', 'Pilau', quantity: 2, more: {'note': 'Hot'}),
+        unsentLine('L12', '103', 'Extra sauce', quantity: 2, more: {'parentLineUid': 'L11'}),
+        unsentLine('L13', '102', 'Juice'),
+      ]);
+      await b.restart();
+      final res = await b.desk.send('O1', waiterUid: 'U9', waiterName: 'Baraka');
+      expect({for (final s in res.slips) s.stationName: s.lineUids}, {
+        'Kitchen': ['L11', 'L12'],
+        'Bar': ['L13'],
+      });
+      expect(res.slips.first.round, 2);
+      expect(res.slips.first.lines.first.note, 'Hot');
+      expect(res.slips.first.lines.last.addOn, isTrue);
+      expect(res.order.lines, hasLength(4), reason: 'each item is there once');
+      expect(res.order.pendingLineCount, 0);
+
+      await b.restart();
+      await expectLater(b.desk.send('O1'), refusal(L10n.ui.restRegNothingSent));
+      final lines = b.wire()['restaurantOrders'][0]['lines'] as List;
+      expect([for (final l in lines) l['uid']], ['L11', 'L12', 'L13'],
+          reason: 'only what was sent here goes, not the item sent before');
+      for (final l in lines) {
+        expect(l['sentAt'], b.now.toIso8601String());
+        expect(l['round'], 2);
+        expect(l['sentByUid'], 'U9');
+      }
+      expect(lines[0]['productId'], '101');
+      expect(lines[0]['unitId'], '11');
+      expect(lines[0]['quantity'], 2);
+      expect(lines[1]['parentUid'], 'L11');
+    });
+
+    test('with items added here: one round, one slip per station', () async {
+      final b = await cut([unsentLine('L13', '102', 'Juice')]);
+      await b.add('O1', '102');
+      expect(b.desk.get('O1').lines, hasLength(3), reason: 'the server line does not grow');
+      final res = await b.desk.send('O1');
+      expect(res.slips.single.lineUids, hasLength(2));
+      expect(res.slips.single.lineUids.first, 'L13');
+    });
+
+    test('are on the bill and count once, sent or not', () async {
+      final b = await cut([unsentLine('L13', '102', 'Juice')]);
+      // 14,160 + 7,080 of food and 10% charge.
+      expect(b.desk.price('O1').total, 23364);
+      await b.desk.send('O1');
+      expect(b.desk.price('O1').total, 23364);
+      expect((await b.desk.bill('O1')).grossTotal, 23364);
+      final sale = await b.desk.pay('O1', tendered: [cash(23364)]);
+      expect(sale.restaurant!.lines, [(uid: 'L10', quantity: 1.0), (uid: 'L13', quantity: 1.0)]);
+      expect(sale.lines.map((l) => l.quantity), [1, 1]);
+    });
+
+    test('may not be changed here, before or after Send', () async {
+      final b = await cut([unsentLine('L13', '102', 'Juice')]);
+      final later = refusal('This item can be changed when the internet is back.');
+      await expectLater(b.desk.changeItem('O1', 'L13', quantity: 2), later);
+      await expectLater(b.desk.removeItem('O1', 'L13'), later);
+      await b.desk.send('O1');
+      await expectLater(b.desk.changeItem('O1', 'L13', quantity: 2), later);
+      await expectLater(b.desk.removeItem('O1', 'L13'), later);
+    });
+
+    test('held ones wait until staff release them', () async {
+      final b = await cut([
+        unsentLine('L13', '102', 'Juice'),
+        unsentLine('L14', '101', 'Pilau', more: {'held': true, 'course': 2}),
+      ]);
+      final res = await b.desk.send('O1');
+      expect(res.slips.single.lineUids, ['L13']);
+      expect([for (final l in b.wire()['restaurantOrders'][0]['lines']) l['uid']], ['L13']);
+      await expectLater(b.desk.send('O1'), refusal(L10n.ui.restRegNothingSent));
+      final fired = await b.desk.send('O1', fire: true, course: 2);
+      expect(fired.slips.single.lineUids, ['L14']);
+      expect(fired.slips.single.round, 3);
+      final line = (b.wire()['restaurantOrders'][0]['lines'] as List)
+          .firstWhere((l) => l['uid'] == 'L14');
+      expect(line['held'], isFalse);
+    });
+
+    test('are not counted twice against the sold-out list', () async {
       final b = await DeskBench().start(withFloor: false);
       b.server.answers['/restaurant/orders'] = [
-        serverOrder(lines: [
-          {
-            'uid': 'L11',
-            'productId': '101',
-            'productUid': 'P101',
-            'productName': 'Pilau',
-            'unitId': '11',
-            'quantity': 1,
-            'status': 'PENDING',
-          }
-        ])
+        orderWithUnsent([unsentLine('L13', '102', 'Juice')])
+      ];
+      b.server.answers['/restaurant/sold-out'] = [
+        {'productUid': 'P102', 'productId': '102', 'productName': 'Juice', 'limitQty': 2, 'remaining': 1},
       ];
       await b.floor.refresh(b.server, branchUid: 'BR1', now: b.now);
-      await expectLater(b.desk.send('O1'), refusal(L10n.ui.restOffOldNotSent));
+      await b.desk.send('O1');
+      expect(b.desk.soldOut().single.remaining, 1);
+    });
+
+    test('a sync whose answer was lost, then Send: the time still reaches the server', () async {
+      final b = await DeskBench().start();
+      final o = await b.desk.open(tableUid: 'T1');
+      await b.add(o.uid, '101');
+      final uid = b.desk.get(o.uid).lines.single.uid;
+      expect(b.wire()['restaurantOrders'][0]['lines'][0].containsKey('sentAt'), isFalse);
+      final sent = b.queue.nextBatch(branchUid: 'BR1')!;
+      await b.queue.markOffered(sent);
+      await b.restart(); // no answer; the line dropped again
+      final res = await b.desk.send(o.uid);
+      expect(res.slips.single.lineUids, [uid]);
+      final again = b.wire()['restaurantOrders'][0]['lines'] as List;
+      expect(again.single['uid'], uid);
+      expect(again.single['sentAt'], isNotNull);
+    });
+
+    test('Send while the answer of a sync was on its way: still goes to the server', () async {
+      final b = await DeskBench().start();
+      final o = await b.desk.open(tableUid: 'T1');
+      await b.add(o.uid, '101');
+      final sent = b.queue.nextBatch(branchUid: 'BR1')!;
+      await b.queue.markOffered(sent);
+      await b.desk.send(o.uid);
+      await b.queue.applyAnswer(
+          sent,
+          SyncAnswer.fromJson(await FloorServer.takeAll(
+              (jsonDecode(jsonEncode(sent.toWire())) as Map).cast<String, dynamic>())));
+      final again = b.wire()['restaurantOrders'][0];
+      expect(again['orderUid'], 'SRV-O1');
+      expect(again['lines'].single['sentAt'], isNotNull);
+      final all = b.queue.nextBatch(branchUid: 'BR1')!;
+      await b.queue.applyAnswer(
+          all,
+          SyncAnswer.fromJson(await FloorServer.takeAll(
+              (jsonDecode(jsonEncode(all.toWire())) as Map).cast<String, dynamic>())));
+      expect(b.queue.snapshot.orders, isEmpty);
     });
   });
 

@@ -290,6 +290,24 @@ void main() {
       }
     }
 
+    // ERP ADR-0085 D: a round sent without internet can come back from the
+    // server's feed as a slip with only some of its items.
+    test('items that came out on another slip of the station do not print again', () async {
+      final spool = _FakeSpooler();
+      final printing = RestaurantPrinting(
+          network: _FakeNetwork(), spooler: spool, loadConfig: () async => cfg);
+      PrepSlip slip(List<String> lines) => PrepSlip(
+          isVoid: false, stationUid: 'S1', stationName: 'Kitchen', printerPort: 9100,
+          orderNumber: 'ORD-0042', takeaway: false, round: 2, reprint: false, byName: 'Asha',
+          lines: [for (final l in lines) PrepSlipLine(productName: l, quantity: 1)],
+          lineUids: lines);
+      await printing.printSlips([slip(['L1', 'L2'])]);
+      await printing.printSlips([slip(['L1'])], mode: SlipPrintMode.feed);
+      expect(spool.printed, hasLength(1));
+      await printing.printSlips([slip(['L2', 'L3'])], mode: SlipPrintMode.feed);
+      expect(spool.printed, hasLength(2), reason: 'L3 is new');
+    });
+
     test('the feed starts first, then Send answers: each slip prints once', () async {
       final spool = _SlowSpooler();
       final printing = RestaurantPrinting(

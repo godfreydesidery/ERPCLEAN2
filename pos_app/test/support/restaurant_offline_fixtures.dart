@@ -176,6 +176,33 @@ Map<String, dynamic> serverOrder({List<Map<String, dynamic>>? lines, Map<String,
       ...more,
     };
 
+/// An item keyed in online that nobody has sent yet, as the server answers it.
+Map<String, dynamic> unsentLine(String uid, String productId, String name,
+        {double quantity = 1, Map<String, dynamic> more = const {}}) =>
+    {
+      'uid': uid,
+      'productId': productId,
+      'productUid': 'P$productId',
+      'productName': name,
+      'unitId': '11',
+      'unitName': 'Plate',
+      'quantity': quantity,
+      'status': 'PENDING',
+      'course': 1,
+      'held': false,
+      ...more,
+    };
+
+/// Table 2's order with [unsent] beside the item sent before.
+Map<String, dynamic> orderWithUnsent(List<Map<String, dynamic>> unsent) {
+  final o = serverOrder();
+  return {
+    ...o,
+    'lines': [...o['lines'] as List, ...unsent],
+    'pendingLineCount': unsent.length,
+  };
+}
+
 /// A server that can be cut off. It answers the restaurant's lists, keeps every
 /// request, and answers a sync with [onSync].
 class FloorServer extends ApiClient {

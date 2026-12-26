@@ -368,8 +368,9 @@ class OfflineRestaurantDesk {
     void use(String productUid, double quantity) =>
         used[productUid] = (used[productUid] ?? 0) + quantity;
     for (final o in queue.snapshot.openOrders) {
+      final counted = o.serverLineUids; // in the server's count already
       for (final l in o.lines) {
-        use(l.productUid, l.quantity);
+        if (!counted.contains(l.uid)) use(l.productUid, l.quantity);
       }
     }
     for (final s in queue.snapshot.sales) {
@@ -613,9 +614,9 @@ class OfflineRestaurantDesk {
         (active..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()))).first;
   }
 
-  /// Sends what was added here to the kitchen and bar; with [course] (or
-  /// [fire]) the held items of that course too. Items from before the outage
-  /// stay as they are: the server would not learn that they were sent.
+  /// Sends the unsent items to the kitchen and bar, those added here and those
+  /// the server had but nobody sent before the outage; with [course] (or
+  /// [fire]) the held items of that course too.
   Future<OrderWithSlips> send(String uid,
       {bool fire = false, int? course, String? waiterUid, String waiterName = ''}) async {
     _mayWrite();
@@ -628,21 +629,19 @@ class OfflineRestaurantDesk {
     final saved = await _edit(uid, (o) {
       bool goes(OfflineOrderLine l) =>
           !l.sent && (!l.held || (fire && (course == null || l.course == course)));
-      sent = {for (final l in o.lines.where(goes)) l.uid};
-      if (sent.isEmpty) {
-        final old = _view(o).pendingLineCount > 0;
-        _refuse(old ? L10n.ui.restOffOldNotSent : L10n.ui.restRegNothingSent);
-      }
+      final lines = [...o.unsentServerLines.where(goes), ...o.lines];
+      sent = {for (final l in lines.where(goes)) l.uid};
+      if (sent.isEmpty) _refuse(L10n.ui.restRegNothingSent);
       round = 1 +
           [
             for (final l in _view(o).lines) l.fireRound ?? 0,
           ].fold(0, (a, b) => a > b ? a : b);
       final stationOf = <String, PrepStation?>{
-        for (final l in o.lines)
+        for (final l in lines)
           if (l.parentUid == null) l.uid: _stationFor(catalog.product(l.productUid)?.category),
       };
       return o.copyWith(lines: [
-        for (final l in o.lines)
+        for (final l in lines)
           if (!sent.contains(l.uid))
             l
           else

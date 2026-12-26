@@ -5552,10 +5552,6 @@ class AppLocalizationsSw extends AppLocalizations {
       'Kaunta hii bado haina meza na oda zilizohifadhiwa, kwa hiyo haiwezi kuendesha mgahawa bila mtandao.';
 
   @override
-  String get restOffOldNotSent =>
-      'Bidhaa zilizoongezwa kabla mtandao haujakatika haziwezi kutumwa kutoka hapa. Waambie jikoni au baa mwenyewe.';
-
-  @override
   String get restOffRefusedTitle => 'Oda ambazo seva haikuzipokea';
 
   @override

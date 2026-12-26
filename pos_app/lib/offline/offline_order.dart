@@ -4,7 +4,9 @@
 ///
 /// The till only ADDS to an order (D-4). An order from before the outage is
 /// kept as the server last sent it ([OfflineOrder.base]) with the till's own
-/// new lines beside it, so nothing of the server's is ever rewritten.
+/// new lines beside it, so nothing of the server's is ever rewritten. The one
+/// thing the till may do to a server line is send it, when nobody had: then the
+/// line stands in [OfflineOrder.lines] too, under the server's uid.
 library;
 
 import '../core/json.dart';
@@ -14,7 +16,7 @@ import '../models/restaurant.dart';
 String formatOfflineOrderNumber(String deviceTag, int seq) =>
     'R-$deviceTag-${seq.toString().padLeft(6, '0')}';
 
-/// One item the till added without internet.
+/// One item the till added without internet, or a server item it sent.
 class OfflineOrderLine {
   const OfflineOrderLine({
     required this.uid,
@@ -103,6 +105,25 @@ class OfflineOrderLine {
         offered: offered ?? this.offered,
       );
 
+  /// A server line nobody has sent yet, exactly as the server gave it. The
+  /// server has it, so nothing but sending it may happen here.
+  factory OfflineOrderLine.ofServer(Map<String, dynamic> j, {required DateTime openedAt}) =>
+      OfflineOrderLine(
+        uid: asStrOr(j['uid']),
+        parentUid: asStr(j['parentLineUid']),
+        productId: asStrOr(j['productId']),
+        productUid: asStrOr(j['productUid']),
+        productName: asStrOr(j['productName'], 'Item'),
+        unitId: asStrOr(j['unitId']),
+        unitName: asStrOr(j['unitName']),
+        quantity: asNumOr(j['quantity']),
+        note: asStr(j['note']),
+        course: asIntOr(j['course'], 1),
+        held: asBool(j['held']),
+        addedAt: openedAt,
+        offered: true,
+      );
+
   Map<String, dynamic> toWire() => {
         'uid': uid,
         'parentUid': ?parentUid,
@@ -151,6 +172,15 @@ class OfflineOrderLine {
         offered: asBool(j['offered']),
       );
 
+  /// What sending changes on the server's own line.
+  Map<String, dynamic> toSentView() => {
+        'held': held,
+        'status': sent ? 'SENT' : 'PENDING',
+        'fireRound': round,
+        'prepStationUid': stationUid,
+        'prepStationName': stationName,
+      };
+
   /// The line as the server's order DTO shows one.
   Map<String, dynamic> toView() => {
         'uid': uid,
@@ -163,11 +193,7 @@ class OfflineOrderLine {
         'quantity': quantity,
         'note': note,
         'course': course,
-        'held': held,
-        'status': sent ? 'SENT' : 'PENDING',
-        'fireRound': round,
-        'prepStationUid': stationUid,
-        'prepStationName': stationName,
+        ...toSentView(),
       };
 }
 
@@ -255,6 +281,24 @@ class OfflineOrder {
   String get number {
     final n = asStr(base?['orderNumber']) ?? '';
     return n.isEmpty ? offlineNumber : n;
+  }
+
+  List<Map<String, dynamic>> get _baseLines => switch (base?['lines']) {
+        final List l => [for (final j in l.whereType<Map>()) asMap(j)],
+        _ => const [],
+      };
+
+  /// The uids of the items the server already had when this till took it up.
+  Set<String> get serverLineUids => {for (final j in _baseLines) asStrOr(j['uid'])};
+
+  /// The server's items nobody had sent, and this till has not sent either.
+  List<OfflineOrderLine> get unsentServerLines {
+    final here = {for (final l in lines) l.uid};
+    return [
+      for (final j in _baseLines)
+        if (asStr(j['status']) == 'PENDING' && !here.contains(asStr(j['uid'])))
+          OfflineOrderLine.ofServer(j, openedAt: openedAt),
+    ];
   }
 
   OfflineOrder copyWith({
@@ -369,9 +413,11 @@ class OfflineOrder {
   /// an order the server has never priced.
   Map<String, dynamic> toView({double servicePercent = 0}) {
     final b = base ?? const <String, dynamic>{};
+    // A server item sent from here is one item: the server's, now sent.
+    final here = {for (final l in lines) l.uid: l};
     final all = <Map<String, dynamic>>[
-      if (b['lines'] is List) ...(b['lines'] as List).whereType<Map>().map(asMap),
-      for (final l in lines) l.toView(),
+      for (final j in _baseLines) {...j, ...?here.remove(asStr(j['uid']))?.toSentView()},
+      for (final l in here.values) l.toView(),
     ];
     final baseBilled = !reopened && asStr(b['status']) == 'BILLED';
     return {

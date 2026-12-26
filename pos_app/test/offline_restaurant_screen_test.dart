@@ -10,6 +10,7 @@ import 'package:pos_app/features/payment/payment_sheet.dart';
 import 'package:pos_app/features/register/register_screen.dart';
 import 'package:pos_app/features/register/restaurant_register.dart';
 import 'package:pos_app/features/offline/sync_sheet.dart';
+import 'package:pos_app/features/restaurant/restaurant_printing.dart';
 import 'package:pos_app/features/session/session_menu.dart';
 import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/auth.dart';
@@ -178,7 +179,10 @@ Future<void> _toastsGone(WidgetTester t) async {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    PrintedSlips.instance.clear();
+  });
   tearDown(() => L10n.setUiLanguage('en'));
 
   testWidgets('the floor is saved every 20 seconds, also with an order open', (t) async {
@@ -250,6 +254,46 @@ void main() {
     expect(b.server.calls.where((c) => c.path.contains('/restaurant/orders')), isEmpty);
     await _end(t);
   });
+
+  for (final lang in ['en', 'sw']) {
+    testWidgets('keyed in online, the line drops, Send: sent once, also after the sync ($lang)',
+        (t) async {
+      final b = _Bench();
+      b.server.onPost = (path, body) => path == '/restaurant/orders/uid/O1/lines'
+          ? orderWithUnsent([unsentLine('L13', '102', 'Juice')])
+          : null;
+      await _pump(t, b, lang: lang);
+      final s = L10n.ui;
+      await _tap(t, find.text('Table 2').first);
+      // The online menu is not part of this bench; the call is the menu's own.
+      await b.box
+          .read(restaurantServiceProvider)
+          .addItem('O1', productId: '102', unitId: '11');
+      await b.cutOff();
+      await _settle(t);
+
+      expect(find.text(s.restRegSendCount(1)), findsOneWidget);
+      await _tap(t, find.text(s.restRegSendCount(1)));
+      final line = b.queue.snapshot.orders.single.lines.single;
+      expect(line.uid, 'L13');
+      expect(line.sent, isTrue);
+      expect(find.text(s.restRegSendCount(1)), findsNothing);
+      expect(find.text(s.restOffStationNoPrinter('Bar')), findsOneWidget);
+      await _toastsGone(t);
+
+      b.lineBack();
+      await b.ctrl.probe();
+      await _tap(t, find.text(s.restRegFloor).first);
+      await _settle(t, 30);
+      expect(b.queue.snapshot.orders, isEmpty);
+      final wire = b.server.syncs.last['restaurantOrders'][0];
+      expect(wire['orderUid'], 'O1');
+      expect(wire['lines'].single['uid'], 'L13');
+      expect(wire['lines'].single['sentAt'], isNotNull);
+      expect(b.server.calls.where((c) => c.path.endsWith('/send')), isEmpty);
+      await _end(t);
+    });
+  }
 
   testWidgets('refused before any question is asked', (t) async {
     final b = _Bench();

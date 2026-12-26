@@ -706,10 +706,11 @@ class OfflineQueue {
           final r = orderResults[o.clientKey];
           if (r != null) told.add((order: o, result: r));
           if (r != null && r.saved) {
-            // Added to while this answer was on its way (the line dropped again):
-            // the server has the rest, the new items still have to go.
-            final had = {for (final l in sentOrders[o.clientKey]!.lines) l.uid};
-            if (o.lines.any((l) => !had.contains(l.uid))) {
+            // Added to, or sent to the kitchen, while this answer was on its way
+            // (the line dropped again): the server has the rest, that still has
+            // to go.
+            final had = {for (final l in sentOrders[o.clientKey]!.lines) l.uid: l.sent};
+            if (o.lines.any((l) => had[l.uid] != l.sent)) {
               orders.add(o.copyWith(orderUid: r.orderUid));
             }
             continue;

@@ -5529,10 +5529,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'This till has no saved tables and orders yet, so it cannot run the restaurant without internet.';
 
   @override
-  String get restOffOldNotSent =>
-      'Items added before the internet went cannot be sent from here. Tell the kitchen or bar yourself.';
-
-  @override
   String get restOffRefusedTitle => 'Orders the server did not take';
 
   @override

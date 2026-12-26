@@ -1508,7 +1508,6 @@
   "restOffSending": "Inatuma oda",
   "restOffSendingBody": "Meza zitafunguka tena seva ikishapata oda zote zilizochukuliwa bila mtandao.",
   "restOffNoFloor": "Kaunta hii bado haina meza na oda zilizohifadhiwa, kwa hiyo haiwezi kuendesha mgahawa bila mtandao.",
-  "restOffOldNotSent": "Bidhaa zilizoongezwa kabla mtandao haujakatika haziwezi kutumwa kutoka hapa. Waambie jikoni au baa mwenyewe.",
   "restOffRefusedTitle": "Oda ambazo seva haikuzipokea",
   "restOffRefusedExplain": "Mwambie meneja. Weka kinachohitajika bado kama oda mpya, kisha funga taarifa hapa.",
   "restOffRefusedNoReason": "Seva haikupokea oda hii.",

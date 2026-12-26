@@ -7826,10 +7826,6 @@
   "@restOffNoFloor": {
     "description": "where: Restaurant without internet > nothing was saved before the outage"
   },
-  "restOffOldNotSent": "Items added before the internet went cannot be sent from here. Tell the kitchen or bar yourself.",
-  "@restOffOldNotSent": {
-    "description": "where: Restaurant without internet > Send, with unsent items from before the outage"
-  },
   "restOffRefusedTitle": "Orders the server did not take",
   "@restOffRefusedTitle": {
     "description": "where: Offline sales screen > list of refused restaurant orders (title)"

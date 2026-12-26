@@ -41,7 +41,20 @@ class PrintedSlips {
 
   Future<void>? _restoring;
 
-  bool has(PrepSlip slip) => _printed.containsKey(slip.key);
+  /// Also when its items came out on another slip of the same station: items
+  /// sent here without internet can come back from the server's feed as part of
+  /// a slip only (ERP ADR-0085 D).
+  bool has(PrepSlip slip) {
+    if (_printed.containsKey(slip.key)) return true;
+    final left = {...slip.lineUids};
+    if (left.isEmpty) return false;
+    final station = '${slip.isVoid ? 'V' : 'F'}:${slip.stationUid}:';
+    for (final key in _printed.keys) {
+      if (key.startsWith(station)) left.removeAll(key.substring(station.length).split(','));
+      if (left.isEmpty) return true;
+    }
+    return false;
+  }
 
   /// Whether a print of [slip] is under way on this device.
   bool printing(PrepSlip slip) => _inFlight.containsKey(slip.key);

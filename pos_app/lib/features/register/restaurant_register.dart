@@ -16,7 +16,6 @@ import '../../models/auth.dart';
 import '../../models/catalog.dart';
 import '../../models/restaurant.dart';
 import '../../offline/offline_controller.dart';
-import '../../offline/offline_providers.dart';
 import '../../services/restaurant_service.dart';
 import '../../state/app_controller.dart';
 import '../../state/cart_controller.dart';
@@ -1005,10 +1004,6 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (res == null || !mounted) return;
     _showOrder(res.order);
     await _printSlips(res.slips, okMessage: quiet ? null : context.l10n.restRegSent);
-    // Items from before the outage that nobody sent: this till cannot either.
-    if (mounted && _offline && res.order.lines.any((l) => l.isPending && !l.held && !l.isAddOn)) {
-      showToast(context, context.l10n.restOffOldNotSent, duration: const Duration(seconds: 6));
-    }
   }
 
   /// Prints slips; reports the ones that failed with a reprint per station.
@@ -1083,17 +1078,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   Future<bool> _offerSendFirst(String doing) async {
     final order = _order;
     if (order == null || order.pendingLineCount == 0) return true;
-    if (_offline && !_canSendAny(order)) return true;
     final answer = await askSendFirst(context, order.pendingLineCount, doing);
     if (answer == null || !mounted) return false;
     if (answer == SendFirst.send) await _send(quiet: true);
     return mounted;
-  }
-
-  /// Whether this order has an unsent item this till can send without internet.
-  bool _canSendAny(RestaurantOrder order) {
-    final mine = ref.read(offlineQueueProvider).order(order.uid);
-    return mine?.lines.any((l) => !l.sent && !l.held) ?? false;
   }
 
   Future<void> _bill() => _doingWhile('bill', _billNow);

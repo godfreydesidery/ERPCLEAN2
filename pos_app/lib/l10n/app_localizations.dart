@@ -9159,12 +9159,6 @@ abstract class AppLocalizations {
   /// **'This till has no saved tables and orders yet, so it cannot run the restaurant without internet.'**
   String get restOffNoFloor;
 
-  /// where: Restaurant without internet > Send, with unsent items from before the outage
-  ///
-  /// In en, this message translates to:
-  /// **'Items added before the internet went cannot be sent from here. Tell the kitchen or bar yourself.'**
-  String get restOffOldNotSent;
-
   /// where: Offline sales screen > list of refused restaurant orders (title)
   ///
   /// In en, this message translates to:
