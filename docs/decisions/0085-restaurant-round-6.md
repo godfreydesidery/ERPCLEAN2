@@ -71,10 +71,12 @@ A sale's movements record which dish used them and how many, so a return puts ba
 
 **B-4. Batches.** `/api/v1/kitchen/batches`, stock module. Create and list: `STOCK.WRITEOFF.CREATE`. Reverse: `STOCK.WRITEOFF.APPROVE`.
 `POST` `{branchUid?, locationUid?, productUid, quantity, lines?:[{productUid, quantity}], lotNumber?, expiryDate?, note?, idempotencyKey?}`; no lines = what the recipe says.
-`GET ?branchUid&from&to&page&size`, `GET /uid/{uid}`, `GET /preview?productUid&quantity&branchUid?` (lines with on hand and short), `POST /uid/{uid}/reverse` `{reason}`.
+`GET ?branchUid&from&to&page&size`, `GET /uid/{uid}`, `GET /preview?productUid&quantity&branchUid?&locationUid?` (lines with on hand and short), `POST /uid/{uid}/reverse` `{reason}`.
 Movements `PRODUCTION_ISSUE` and `PRODUCTION_RECEIPT`. The batch costs what went in, so stock value moves between items and total stock value does not change: no journal.
 Refused when an ingredient is short, and on reverse when some of the batch was used. Numbers KB-0001.
 The product must be `madeInBatches`. Items tracked by serial number cannot be made or used. When the product keeps batches and no `lotNumber` is given, the batch number is the lot.
+One exception to the unchanged total: an item sold below zero before it ever had a cost is valued as on its first goods receipt, because those sales
+still wait for their cost in GL Posting Exceptions. A line with quantity 0 means the ingredient was not used.
 - Batch: `{uid, number, branchUid, branchName, locationUid, locationName, productUid, productName, unitName, quantity, unitCost, totalCost, lotNumber, expiryDate, note, status
   (POSTED or REVERSED), createdAt, createdByName, reversedAt, reversedByName, reverseReason, lines:[{productUid, productName, unitName, plannedQuantity, quantity, unitCost, value}]}`.
   `unitCost`, `totalCost` and `value` are null for callers without `INVENTORY.VALUATION.VIEW`. The list has the same shape with `lines` empty, newest first, paged as elsewhere.
@@ -84,10 +86,10 @@ The product must be `madeInBatches`. Items tracked by serial number cannot be ma
 **B-5. Reports** under `/api/v1/reports/restaurant/`, each with `/export`; the other restaurant reports' permission plus cost visibility.
 - `ingredient-use?from&to&branchUid?`: `{productUid, productName, unitName, opening, received, transfers, closing, actualUse, expectedUse, waste, staffMeals, difference,
   differenceValue, counted}`. Expected = recipes of what was sold. Opening plus movements must equal closing; `counted` = a stock count fell in the period.
-  Answered as `{fromDate, toDate, branchUid, currency, rows[], totals:{differenceValue}, generatedAt}`. Optional `category` (a product category) narrows the items.
+  Answered as `{company, fromDate, toDate, branchUid, category, currency, rows[], totals:{differenceValue}, generatedAt}`. Items that moved or were counted in the period are listed. Optional `category` (a product category) narrows the items.
   `transfers` is in less out. `actualUse` = opening + received + transfers - closing. `difference` = actualUse - expectedUse - waste - staffMeals, so above 0 means stock is missing.
 - `food-cost?from&to&branchUid?`: `{sales, foodCost, foodCostPercent, waste, wastePercent, staffMeals, byCategory[], byDish[]}`; sales without VAT, charge or fee.
-  Also `fromDate, toDate, branchUid, currency, generatedAt` and `unknownCostSales` (sales whose cost is not known; they are in `sales` but `foodCostPercent` leaves them out).
+  Till and restaurant sales only, net of returns. Also `company, fromDate, toDate, branchUid, currency, generatedAt` and `unknownCostSales` (sales whose cost is not known; they are in `sales` but `foodCostPercent` leaves them out).
   `byCategory`: `{category, sales, foodCost, foodCostPercent}`. `byDish`: `{productUid, productName, category, quantity, sales, foodCost, foodCostPercent}`; an unknown cost is null.
 
 **B-6. Bar.** An open bottle is counted as a part of its unit (0.4) on the ordinary stock count, and `ingredient-use` filtered by category is the bar report.
