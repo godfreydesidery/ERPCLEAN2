@@ -9969,6 +9969,24 @@ abstract class AppLocalizations {
   /// **'Points and vouchers need internet.'**
   String get rwdOnlineOnly;
 
+  /// No description provided for @rwdEstimatedRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated refund'**
+  String get rwdEstimatedRefund;
+
+  /// No description provided for @rwdNoCashBack.
+  ///
+  /// In en, this message translates to:
+  /// **'No cash to give back'**
+  String get rwdNoCashBack;
+
+  /// No description provided for @rwdReturnConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back {count} item(s) worth about {amount}?'**
+  String rwdReturnConfirm(String count, String amount);
+
   /// No description provided for @rwdReturnNote.
   ///
   /// In en, this message translates to:

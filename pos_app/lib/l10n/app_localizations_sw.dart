@@ -6046,6 +6046,17 @@ class AppLocalizationsSw extends AppLocalizations {
   String get rwdOnlineOnly => 'Pointi na vocha zinahitaji intaneti.';
 
   @override
+  String get rwdEstimatedRefund => 'Makadirio ya marejesho';
+
+  @override
+  String get rwdNoCashBack => 'Hakuna pesa taslimu ya kurudisha';
+
+  @override
+  String rwdReturnConfirm(String count, String amount) {
+    return 'Rejesha bidhaa $count zenye thamani ya takriban $amount?';
+  }
+
+  @override
   String get rwdReturnNote =>
       'Pesa iliyolipwa kwa vocha au pointi inarudi huko kwanza, si kwa pesa taslimu.';
 

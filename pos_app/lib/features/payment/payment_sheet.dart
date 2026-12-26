@@ -2241,7 +2241,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       SizedBox(width: 46, height: 34, child: _quickBtn(label, onTap));
 
   Widget _quickCash() {
-    final presets = _presets(_gross);
+    // What is still to pay: part may be on points, a voucher or another tender.
+    final due = _remaining > 0 ? _remaining : _gross;
+    final presets = _presets(due);
     return GridView.count(
       crossAxisCount: 4,
       shrinkWrap: true,
@@ -2251,7 +2253,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       childAspectRatio: 2,
       children: [
         for (final p in presets)
-          _quickBtn(p == _gross ? context.l10n.payExact : formatAmount(p, decimals: 0),
+          _quickBtn(p == due ? context.l10n.payExact : formatAmount(p, decimals: 0),
               () => _setAmount(p.toStringAsFixed(2))),
       ],
     );

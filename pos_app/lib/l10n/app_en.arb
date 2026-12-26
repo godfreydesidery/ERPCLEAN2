@@ -8164,6 +8164,15 @@
   "prtRefundPoints": "GIVEN BACK AS POINTS:",
   "prtPointsTakenBack": "POINTS TAKEN BACK:",
   "rwdOnlineOnly": "Points and vouchers need internet.",
+  "rwdEstimatedRefund": "Estimated refund",
+  "rwdNoCashBack": "No cash to give back",
+  "rwdReturnConfirm": "Take back {count} item(s) worth about {amount}?",
+  "@rwdReturnConfirm": {
+    "placeholders": {
+      "count": {"type": "String"},
+      "amount": {"type": "String"}
+    }
+  },
   "rwdReturnNote": "Money that was paid by voucher or points goes back there first, not in cash.",
   "vchPayTitle": "Pay with a voucher",
   "vchCode": "Voucher code",

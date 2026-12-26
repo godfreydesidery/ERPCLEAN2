@@ -496,7 +496,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
           content: Text(_asVoucher
               ? ctx.l10n.vchReturnConfirm('$count', amount)
               : (ref.read(rewardsProvider('')).value?.any ?? false)
-                  ? '${ctx.l10n.returnConfirmBody(count, amount)}\n\n${ctx.l10n.rwdReturnNote}'
+                  ? '${ctx.l10n.rwdReturnConfirm('$count', amount)}\n\n${ctx.l10n.rwdReturnNote}'
                   : ctx.l10n.returnConfirmBody(count, amount)),
           actions: [
             TextButton(
@@ -698,6 +698,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
 
   Widget _form(PosSaleReturns d) {
     final estimate = estimateSelectionGross(d.lines, _sel);
+    final rewards = ref.watch(rewardsProvider('')).value?.any ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -749,7 +750,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(context.l10n.returnEstimatedRefund,
+                    child: Text(
+                        rewards ? context.l10n.rwdEstimatedRefund : context.l10n.returnEstimatedRefund,
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                   Flexible(
@@ -760,7 +762,10 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                 ],
               ),
               const SizedBox(height: 4),
-              Text(context.l10n.returnEstimateNote,
+              Text(
+                  rewards
+                      ? '${context.l10n.returnEstimateNote} ${context.l10n.rwdReturnNote}'
+                      : context.l10n.returnEstimateNote,
                   style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
             ],
           ),
@@ -1008,16 +1013,23 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             children: [
               const Icon(Icons.payments_outlined, color: AppColors.ok, size: 34),
               const SizedBox(height: 6),
-              Text(context.l10n.returnGiveCustomer,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              NumText(formatMoneyParts(ret.cashRefund, ret.currency),
-                  key: const Key('return-cash-due'),
-                  alignment: Alignment.center,
-                  style: numStyle(
-                      size: 32, weight: FontWeight.w800, color: AppColors.ok)),
-              Text(context.l10n.returnInCashFromDrawer,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              if (ret.cashRefund <= 0)
+                Text(context.l10n.rwdNoCashBack,
+                    key: const Key('return-no-cash'),
+                    textAlign: TextAlign.center,
+                    style: numStyle(size: 22, weight: FontWeight.w800, color: AppColors.ok))
+              else ...[
+                Text(context.l10n.returnGiveCustomer,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                NumText(formatMoneyParts(ret.cashRefund, ret.currency),
+                    key: const Key('return-cash-due'),
+                    alignment: Alignment.center,
+                    style: numStyle(
+                        size: 32, weight: FontWeight.w800, color: AppColors.ok)),
+                Text(context.l10n.returnInCashFromDrawer,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ],
             ],
           ),
         ),

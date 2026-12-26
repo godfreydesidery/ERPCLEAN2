@@ -183,6 +183,25 @@ void main() {
       await t.pump(const Duration(seconds: 6));
     });
 
+    testWidgets('Exact is what is left after the points, not the whole bill', (t) async {
+      final sales = _Sales();
+      final f = fixture(sales: sales, customer: _named);
+      f.container.read(cartProvider.notifier).setLinePrice(
+          f.container.read(cartProvider).lines.single.localId, 5000);
+      await go(t, f, openPaymentSheet);
+      await tapOn(t, find.byKey(const Key('pay-points')));
+      await t.enterText(find.byKey(const Key('points-to-use')), '100');
+      await t.pump();
+      await tapOn(t, find.text('Use points'));
+      await tapOn(t, find.text('Exact'));
+      await tapOn(t, find.text('Complete sale'));
+      expect(sales.rung.single['tenders'], [
+        {'tenderType': 'POINTS', 'amount': 1000.0},
+        {'tenderType': 'CASH', 'amount': 4000.0},
+      ]);
+      await t.pump(const Duration(seconds: 6));
+    });
+
     testWidgets('points need a named customer', (t) async {
       final f = fixture(sales: _Sales());
       await go(t, f, openPaymentSheet);
@@ -442,6 +461,34 @@ void main() {
         await t.pump(const Duration(seconds: 6));
       });
     }
+
+    testWidgets('all of it was paid by voucher: no cash is asked for', (t) async {
+      final sales = _Sales()
+        ..returned = PosSaleReturn.fromJson(const {
+          'uid': 'R', 'returnNo': 'PRT-1', 'invoiceNumber': 'SI-1', 'reason': 'Wrong size',
+          'grossAmount': 1000, 'currency': 'TZS', 'cashRefundAmount': 0,
+          'voucherRefundAmount': 1000,
+        });
+      final f = fixture(sales: sales);
+      await go(
+          t,
+          f,
+          (c, ref) async =>
+              showReturnItemsDialog(c, ref, invoice: SalesInvoice.fromJson(_invoiceJson)));
+      expect(find.text('Estimated refund'), findsOneWidget);
+      expect(find.textContaining('goes back there first'), findsOneWidget);
+      await tapOn(t, find.byType(Checkbox).first);
+      await t.enterText(
+          find.descendant(
+                  of: find.byType(ReturnItemsDialog), matching: find.byType(EditableText))
+              .last,
+          'Wrong size');
+      await tapOn(t, find.text(L10n.en.returnAndRefund).last);
+      await tapOn(t, find.text(L10n.en.returnAndRefund).last);
+      expect(find.text('No cash to give back'), findsOneWidget);
+      expect(find.byKey(const Key('return-cash-due')), findsNothing);
+      await t.pump(const Duration(seconds: 6));
+    });
 
     testWidgets('not offered unless the company allows it', (t) async {
       final f = fixture(

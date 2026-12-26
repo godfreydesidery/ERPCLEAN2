@@ -6026,6 +6026,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rwdOnlineOnly => 'Points and vouchers need internet.';
 
   @override
+  String get rwdEstimatedRefund => 'Estimated refund';
+
+  @override
+  String get rwdNoCashBack => 'No cash to give back';
+
+  @override
+  String rwdReturnConfirm(String count, String amount) {
+    return 'Take back $count item(s) worth about $amount?';
+  }
+
+  @override
   String get rwdReturnNote =>
       'Money that was paid by voucher or points goes back there first, not in cash.';
 
