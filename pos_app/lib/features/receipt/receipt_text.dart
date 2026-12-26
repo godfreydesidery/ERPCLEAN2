@@ -144,6 +144,8 @@ String tenderPrintName(TenderType type, AppLocalizations t) => switch (type) {
       TenderType.card => t.prtTenderCard,
       TenderType.complimentary => t.prtTenderComplimentary,
       TenderType.deposit => t.prtTenderDeposit,
+      TenderType.voucher => t.prtTenderVoucher,
+      TenderType.points => t.prtTenderPoints,
     };
 
 /// A VAT rate as a percentage label. The API has sent both 18 and 0.18.
@@ -405,6 +407,18 @@ String buildReceiptText({
     if (receipt.changeDue > 0) {
       lines.addAll(
           labelValue(t.prtChange, formatAmount(receipt.changeDue), width));
+    }
+    // ERP ADR-0086: what is left on a voucher, and the customer's points.
+    for (final v in receipt.vouchers) {
+      lines.addAll(labelValue(t.prtVoucherLeft(v.last4), formatAmount(v.balance), width));
+    }
+    if (inv.pointsEarned > 0) {
+      lines.addAll(
+          labelValue(t.prtPointsEarned, formatAmount(inv.pointsEarned, decimals: 0), width));
+    }
+    if (inv.pointsBalance != null) {
+      lines.addAll(
+          labelValue(t.prtPointsBalance, formatAmount(inv.pointsBalance!, decimals: 0), width));
     }
     // G-44: a sale put on the customer's account — what they still owe for it,
     // and a line for them to sign that they took the goods on credit.

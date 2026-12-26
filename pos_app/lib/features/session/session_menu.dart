@@ -28,6 +28,7 @@ import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../offline/sync_sheet.dart';
 import '../catalog/add_product_dialog.dart';
+import '../rewards/rewards.dart';
 import '../restaurant/money_entry.dart';
 import '../restaurant/sold_out.dart';
 import '../restaurant/tips.dart';
@@ -288,6 +289,16 @@ class _SessionDrawer extends ConsumerWidget {
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => showSoldOutList(context, ref)));
+    }
+    // ERP ADR-0086: only where the company sells vouchers.
+    if (s != null &&
+        app.can(Perms.voucherSell) &&
+        !offline &&
+        (ref.watch(rewardsProvider('')).value?.vouchersEnabled ?? false)) {
+      out.add(_action(Icons.card_giftcard, t.vchSellTitle, t.vchSellSubtitle,
+          enabled: s.status.isOpen,
+          disabledNote: t.sessionOnlyWhileOpen,
+          onTap: () => sellVoucher(context, ref)));
     }
     // G-44: a named customer's balance, and taking a payment against what they
     // owe. Needs the server: credit and debt payments are never taken offline.

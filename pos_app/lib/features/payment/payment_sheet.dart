@@ -39,6 +39,8 @@ import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
 import '../pharmacy/dispensing.dart';
 import '../register/offer_widgets.dart';
+import '../../models/rewards.dart';
+import '../rewards/rewards.dart';
 import '../receipt/receipt_view.dart';
 import '../register/batch_entry.dart';
 import '../register/serial_entry.dart';
@@ -404,6 +406,112 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         : '');
   }
 
+  Rewards? get _rewards =>
+      ref.read(rewardsProvider(rewardsCustomerId(ref.read(cartProvider).customer))).value;
+
+  double _paidBy(TenderType type) =>
+      _tenders.where((t) => t.tenderType == type).fold(0.0, (s, t) => s + t.amount);
+
+  /// Puts a voucher on the payment: what is keyed, else all that is left to
+  /// pay, but never more than either the voucher or the bill. The rest is paid
+  /// another way, and what stays on the voucher is the customer's.
+  Future<void> _addVoucher() async {
+    final v = await askVoucher(context,
+        currency: ref.read(cartProvider).currency,
+        taken: {for (final t in _tenders) ?t.voucherCode});
+    if (v == null || !mounted) return;
+    final due = _remaining;
+    final amount = math.min(v.check.balance, _typed > 0 ? math.min(_typed, due) : due);
+    if (amount <= 0) return;
+    setState(() {
+      _tenders.add(PosTender(
+          tenderType: TenderType.voucher,
+          amount: amount,
+          voucherCode: v.code,
+          voucherLast4: v.check.last4,
+          voucherLeft: v.check.balance - amount));
+      _amountCtrl.clear();
+    });
+    showToast(
+        context,
+        context.l10n
+            .vchAdded(formatAmount(amount), formatAmount(v.check.balance - amount)),
+        ok: true);
+  }
+
+  Future<void> _addPoints(Rewards rewards) async {
+    final points = await askPoints(context,
+        rewards: rewards,
+        due: _remaining + _paidBy(TenderType.points),
+        currency: ref.read(cartProvider).currency);
+    if (points == null || !mounted) return;
+    setState(() {
+      _tenders.removeWhere((t) => t.tenderType == TenderType.points);
+      _tenders.add(PosTender(
+          tenderType: TenderType.points,
+          amount: roundMinor(points * rewards.pointValue,
+              minorUnitsFor(ref.read(cartProvider).currency))));
+      _amountCtrl.clear();
+    });
+  }
+
+  /// Voucher and points (ERP ADR-0086). Nothing where the company has neither.
+  Widget _rewardButtons() {
+    final customer = ref.watch(cartProvider).customer;
+    final r = ref.watch(rewardsProvider(rewardsCustomerId(customer))).value;
+    if (r == null || !r.any) return const SizedBox.shrink();
+    final t = context.l10n;
+    final free = !_busy && !_ambiguous && !_hasUnpriced;
+    final named = rewardsCustomerId(customer).isNotEmpty;
+    final usable = named &&
+        r.canUsePoints &&
+        r.pointsFor(_remaining + _paidBy(TenderType.points)) >= math.max(1, r.minPointsToUse);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            if (r.vouchersEnabled)
+              Expanded(
+                child: OrbixButton(
+                    key: const Key('pay-voucher'),
+                    label: TenderType.voucher.labelIn(t),
+                    icon: tenderIcon(TenderType.voucher),
+                    kind: BtnKind.ghost,
+                    block: true,
+                    onPressed: free && _remaining > 0 ? _addVoucher : null),
+              ),
+            if (r.vouchersEnabled && r.pointsEnabled) const SizedBox(width: 8),
+            if (r.pointsEnabled)
+              Expanded(
+                child: OrbixButton(
+                    key: const Key('pay-points'),
+                    label: TenderType.points.labelIn(t),
+                    icon: tenderIcon(TenderType.points),
+                    kind: BtnKind.ghost,
+                    block: true,
+                    onPressed: free && usable ? () => _addPoints(r) : null),
+              ),
+          ]),
+          if (r.pointsEnabled)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                  !named
+                      ? t.ptsNeedCustomer
+                      : r.points > 0 && r.points < r.minPointsToUse
+                          ? t.ptsHasTooFew(formatAmount(r.points, decimals: 0),
+                              formatAmount(r.minPointsToUse, decimals: 0))
+                          : t.ptsHas(formatAmount(r.points, decimals: 0),
+                              formatAmount(r.points * r.pointValue)),
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+            ),
+        ],
+      ),
+    );
+  }
+
   void _removeTender(int i) => setState(() => _tenders.removeAt(i));
 
   /// On-screen keypad — edits the same controller the hardware keyboard types
@@ -493,6 +601,14 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         _tenders.add(PosTender(tenderType: _type, amount: _typed));
         _amountCtrl.clear();
       });
+    }
+
+    // Neither ever gives change: the bill got smaller since they were added.
+    if (!_ambiguous &&
+        _paidBy(TenderType.voucher) + _paidBy(TenderType.points) > _gross + 0.0001) {
+      _dropPayment();
+      showToast(context, context.l10n.offerNewTotal(formatAmount(_gross)));
+      return;
     }
 
     // A quote does not live for ever. A retry of an unanswered sale goes as it was.
@@ -706,6 +822,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             clientTxnId: _txnId,
             tenderedAmount: tendered);
       }
+      receipt = receipt.withVouchers(tenders ?? const []);
       // Hand the receipt back BEFORE releasing the slot. If the sheet was disposed
       // while the POST was in flight there is no route to pop, so the slot is left
       // armed on purpose: the next launch replays under the SAME key, gets the same
@@ -784,7 +901,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             tenderedAmount: tendered);
       }
       if (!mounted) return;
-      Navigator.of(context).pop(receipt);
+      Navigator.of(context).pop(receipt.withVouchers(tenders ?? const []));
     } on ApiException catch (e) {
       await _handleRingFailure(e, null);
     }
@@ -910,6 +1027,15 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       if (!mounted) return;
       _dropPayment();
       moved = problem ?? context.l10n.offerNewTotal(formatAmount(_gross));
+    }
+
+    // ERP ADR-0086: a refused voucher or points come off the payment, so the
+    // cashier takes that part another way.
+    if (!undecided && (isVoucherRefusal(code) || isPointsRefusal(code))) {
+      final type = isVoucherRefusal(code) ? TenderType.voucher : TenderType.points;
+      _tenders.removeWhere((t) => t.tenderType == type);
+      ref.invalidate(
+          rewardsProvider(rewardsCustomerId(ref.read(cartProvider).customer)));
     }
 
     setState(() {
@@ -1249,6 +1375,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           _ambiguous ||
           _hasExtras ||
           (_resto == null && ref.read(basketOffersProvider).enabled) ||
+          (_rewards?.any ?? false) ||
           (customer != null && !customer.isWalkIn);
       body = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1356,6 +1483,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           ),
           const SizedBox(height: 16),
           _tenderTypes(),
+          _rewardButtons(),
           const SizedBox(height: 14),
           if (compact || shrinkList)
             _tenderList(shrink: true)
@@ -1599,7 +1727,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           ),
           child: Row(
             children: [
-              Text(t.tenderType.label,
+              Text(
+                  t.voucherLast4 == null
+                      ? t.tenderType.labelIn(context.l10n)
+                      : '${t.tenderType.labelIn(context.l10n)} ··${t.voucherLast4}',
                   style: const TextStyle(
                       color: AppColors.ink2, fontWeight: FontWeight.w600)),
               const SizedBox(width: 10),
@@ -2485,6 +2616,8 @@ IconData tenderIcon(TenderType t) => switch (t) {
       TenderType.cheque => Icons.receipt_long_outlined,
       TenderType.complimentary => Icons.card_giftcard,
       TenderType.deposit => Icons.event_available_outlined,
+      TenderType.voucher => Icons.redeem_outlined,
+      TenderType.points => Icons.stars_outlined,
     };
 
 /// What stops a split from completing, or null when it covers the bill. Only

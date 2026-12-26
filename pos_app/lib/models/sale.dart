@@ -14,6 +14,9 @@ class PosTender {
     this.mobileMoneyRef,
     this.cardRef,
     this.authorisedByUid,
+    this.voucherCode,
+    this.voucherLast4,
+    this.voucherLeft,
   });
 
   final TenderType tenderType;
@@ -27,6 +30,13 @@ class PosTender {
   /// Complimentary only: the manager who approved it (step-up authoriser uid).
   final String? authorisedByUid;
 
+  /// Voucher only: its code, as good as cash, so never stored or shown again.
+  final String? voucherCode;
+  final String? voucherLast4;
+
+  /// Voucher only: what is left on it after this payment, for the receipt.
+  final double? voucherLeft;
+
   Map<String, dynamic> toJson() => {
         'tenderType': tenderType.wire,
         'amount': amount,
@@ -36,7 +46,20 @@ class PosTender {
         if (mobileMoneyRef != null) 'mobileMoneyRef': mobileMoneyRef,
         if (cardRef != null) 'cardRef': cardRef,
         if (authorisedByUid != null) 'authorisedByUid': authorisedByUid,
+        if (voucherCode != null) 'voucherCode': voucherCode,
       };
+}
+
+/// What is left on a voucher a sale was paid with (ERP ADR-0086).
+class VoucherLeft {
+  const VoucherLeft({required this.last4, required this.balance});
+  final String last4;
+  final double balance;
+
+  factory VoucherLeft.fromJson(Map<String, dynamic> j) =>
+      VoucherLeft(last4: asStrOr(j['last4']), balance: asNumOr(j['balance']));
+
+  Map<String, dynamic> toJson() => {'last4': last4, 'balance': balance};
 }
 
 /// `GET /pos/sales/idempotency/{key}` — the definitive answer to "did the sale
@@ -379,7 +402,22 @@ class Receipt {
     required this.payments,
     required this.clientTxnId,
     required this.tenderedAmount,
+    this.vouchers = const [],
   });
+
+  /// This receipt with what is left on the vouchers among [tenders].
+  Receipt withVouchers(List<PosTender> tenders) => Receipt(
+        invoice: invoice,
+        lines: lines,
+        payments: payments,
+        clientTxnId: clientTxnId,
+        tenderedAmount: tenderedAmount,
+        vouchers: [
+          for (final t in tenders)
+            if (t.voucherLeft != null)
+              VoucherLeft(last4: t.voucherLast4 ?? '', balance: t.voucherLeft!),
+        ],
+      );
 
   final SalesInvoice invoice;
   final List<InvoiceLine> lines;
@@ -387,6 +425,9 @@ class Receipt {
 
   /// The durable client transaction id used as `X-Request-Id` across attempts.
   final String clientTxnId;
+
+  /// Known only to the till that took the payment.
+  final List<VoucherLeft> vouchers;
 
   /// Cash presented (receipt aid; not stored on the invoice).
   final double? tenderedAmount;
@@ -430,6 +471,7 @@ class Receipt {
         'payments': payments.map((p) => p.toJson()).toList(),
         'clientTxnId': clientTxnId,
         'tenderedAmount': tenderedAmount,
+        if (vouchers.isNotEmpty) 'vouchers': [for (final v in vouchers) v.toJson()],
       };
 
   factory Receipt.fromJson(Map<String, dynamic> j) => Receipt(
@@ -438,5 +480,6 @@ class Receipt {
         payments: asList(j['payments'], InvoicePayment.fromJson),
         clientTxnId: asStrOr(j['clientTxnId']),
         tenderedAmount: asNum(j['tenderedAmount']),
+        vouchers: asList(j['vouchers'], VoucherLeft.fromJson),
       );
 }

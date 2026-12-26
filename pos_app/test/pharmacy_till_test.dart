@@ -649,6 +649,24 @@ void main() {
       await t.pump(const Duration(seconds: 5));
     });
 
+    testWidgets('the second person is asked for even with the rule off', (t) async {
+      final sales = _Sales();
+      final f = fixture(
+          sales: sales,
+          stepUp: _StepUp(),
+          pharmacy: _Pharmacy(policy: const PharmacyPolicy(controlledSecondPerson: true)));
+      ring(f, amox);
+      ring(f, morphine);
+      await openPay(t, f, size: const Size(360, 700));
+      expect(find.byKey(const Key('disp-reason')), findsNothing);
+      await tapKey(t, 'disp-witness');
+      await signAs(t, 'jane');
+      await tapKey(t, 'disp-continue');
+      await complete(t);
+      expect((sales.rung.single['dispensing'] as Map)['witnessUid'], 'MGR-1');
+      await t.pump(const Duration(seconds: 5));
+    });
+
     testWidgets('refused by the server: said clearly, fixed, sent again under the same key',
         (t) async {
       final sales = _Sales(refuse: ['PRESCRIPTION_REQUIRED']);

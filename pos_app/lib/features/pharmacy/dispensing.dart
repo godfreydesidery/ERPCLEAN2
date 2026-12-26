@@ -28,7 +28,7 @@ const int _idMax = 60;
 String? dispensingProblem(CartState cart, PharmacyPolicy? policy, {required bool isPharmacist}) {
   final t = L10n.ui;
   if (cart.restrictedMedicines.isEmpty) return null;
-  if (policy == null || policy.action == PrescriptionAction.off) return null;
+  if (policy == null) return null;
   final links = cart.dispensing.links;
   final without = cart.medicinesWithoutPrescription;
   final reason = cart.dispensing.reason?.trim() ?? '';
@@ -40,9 +40,14 @@ String? dispensingProblem(CartState cart, PharmacyPolicy? policy, {required bool
       return t.pharmNeedsRx(without.first.product.name);
     }
   }
-  if (without.isNotEmpty && reason.isNotEmpty && !isPharmacist && cart.validOverride == null) {
+  if (policy.action != PrescriptionAction.off &&
+      without.isNotEmpty &&
+      reason.isNotEmpty &&
+      !isPharmacist &&
+      cart.validOverride == null) {
     return t.pharmNeedsPharmacist;
   }
+  // Its own switch: asked for even while prescriptions are not.
   if (policy.controlledSecondPerson &&
       cart.controlledMedicines.isNotEmpty &&
       cart.validWitness == null) {
@@ -191,7 +196,9 @@ class _DispensingSheetState extends ConsumerState<_DispensingSheet> {
     final cart = ref.watch(cartProvider);
     final d = cart.dispensing;
     final problem = dispensingProblem(cart, widget.policy, isPharmacist: _isPharmacist);
-    final without = cart.medicinesWithoutPrescription;
+    final without = widget.policy?.action == PrescriptionAction.off
+        ? const <CartLine>[]
+        : cart.medicinesWithoutPrescription;
     final controlled = cart.controlledMedicines;
     final override = cart.validOverride;
     final witness = cart.validWitness;

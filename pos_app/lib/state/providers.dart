@@ -15,6 +15,7 @@ import '../services/catalog_service.dart';
 import '../services/context_service.dart';
 import '../services/party_service.dart';
 import '../services/offer_service.dart';
+import '../services/rewards_service.dart';
 import '../services/pharmacy_service.dart';
 import '../services/restaurant_service.dart';
 import '../services/sale_service.dart';
@@ -153,6 +154,9 @@ final restaurantServiceProvider = Provider<RestaurantService>((ref) {
 /// person's credentials without ever replacing the session.
 final stepUpServiceProvider =
     Provider<StepUpService>((ref) => StepUpService(ref.watch(apiClientProvider)));
+
+final rewardsServiceProvider =
+    Provider<RewardsService>((ref) => RewardsService(ref.watch(apiClientProvider)));
 
 final offerServiceProvider =
     Provider<OfferService>((ref) => OfferService(ref.watch(apiClientProvider)));

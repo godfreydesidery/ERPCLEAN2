@@ -28,6 +28,7 @@ import '../pharmacy/dispensing.dart';
 import '../payment/payment_sheet.dart' show RestaurantCheckout, tenderIcon;
 import '../receipt/receipt_view.dart';
 import '../restaurant/tips.dart';
+import '../rewards/rewards.dart' show rewardsSeenProvider;
 
 /// Takes payment for the basket while the till is offline (ERP ADR-0068 D-3).
 ///
@@ -499,6 +500,9 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                   Text(context.l10n.offerSimpleOnly,
                       style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
                 ],
+                if (ref.read(rewardsSeenProvider).any)
+                  Text(context.l10n.rwdOnlineOnly,
+                      style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
                 _sum(context.l10n.payPaid, _paid + (_boxTender()?.amount ?? 0)),
                 if (change > 0) _sum(context.l10n.payChangeCash, change, color: AppColors.payD),
                 ..._tipRows(change),

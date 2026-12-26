@@ -242,6 +242,8 @@ class Perms {
   /// Approves a sale on account that goes over the customer's credit limit.
   static const creditOverride = 'SALES.CREDIT.OVERRIDE';
   // pharmacy (ERP ADR-0087)
+  /// Selling a gift voucher (ERP ADR-0086).
+  static const voucherSell = 'POS.VOUCHER.SELL';
   static const prescriptionView = 'PHARMACY.PRESCRIPTION.VIEW';
   static const prescriptionRecord = 'PHARMACY.PRESCRIPTION.RECORD';
   static const prescriptionOverride = 'PHARMACY.PRESCRIPTION.OVERRIDE';

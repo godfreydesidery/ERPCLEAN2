@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/rewards.dart';
+
 /// A sale that was sent to the ERP but whose outcome this device never saw.
 ///
 /// The Idempotency-Key alone is not enough to be safe: if it lives only in the
@@ -54,7 +56,7 @@ class PendingSale {
   Map<String, dynamic> toJson() => {
         'txnId': txnId,
         'sessionUid': sessionUid,
-        'body': withoutPrivateDispensing(body),
+        'body': withoutVoucherCodes(withoutPrivateDispensing(body)),
         'startedAt': startedAt.toIso8601String(),
         'amount': amount,
         'currency': currency,

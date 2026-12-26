@@ -5994,4 +5994,187 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get pharmQtyNeeded => 'Weka idadi zaidi ya sifuri.';
+
+  @override
+  String get enumLabelTenderVoucher => 'Vocha';
+
+  @override
+  String get enumLabelTenderPoints => 'Pointi';
+
+  @override
+  String get prtTenderVoucher => 'VOCHA';
+
+  @override
+  String get prtTenderPoints => 'POINTI';
+
+  @override
+  String prtVoucherLeft(String last4) {
+    return 'SALIO LA VOCHA $last4:';
+  }
+
+  @override
+  String get prtPointsEarned => 'POINTI ZILIZOPATIKANA:';
+
+  @override
+  String get prtPointsBalance => 'SALIO LA POINTI:';
+
+  @override
+  String get prtVoucher => 'VOCHA YA ZAWADI';
+
+  @override
+  String get prtVoucherCode => 'Namba ya vocha:';
+
+  @override
+  String get prtVoucherAmount => 'Kiasi:';
+
+  @override
+  String get prtVoucherUntil => 'Mwisho wa matumizi:';
+
+  @override
+  String get prtVoucherPaidBy => 'Malipo kwa:';
+
+  @override
+  String get prtRefundVoucher => 'KWENYE VOCHA:';
+
+  @override
+  String get prtRefundPoints => 'KWA POINTI:';
+
+  @override
+  String get prtPointsTakenBack => 'POINTI ZILIZOONDOLEWA:';
+
+  @override
+  String get rwdOnlineOnly => 'Pointi na vocha zinahitaji intaneti.';
+
+  @override
+  String get rwdReturnNote =>
+      'Pesa iliyolipwa kwa vocha au pointi inarudi huko kwanza, si kwa pesa taslimu.';
+
+  @override
+  String get vchPayTitle => 'Lipa kwa vocha';
+
+  @override
+  String get vchCode => 'Namba ya vocha';
+
+  @override
+  String get vchUse => 'Tumia vocha';
+
+  @override
+  String get vchAlreadyUsed => 'Vocha hii tayari iko kwenye malipo haya.';
+
+  @override
+  String vchExpired(String date) {
+    return 'Vocha hii iliisha muda wake $date.';
+  }
+
+  @override
+  String get vchCancelled => 'Vocha hii ilifutwa.';
+
+  @override
+  String get vchEmpty => 'Vocha hii haina salio.';
+
+  @override
+  String vchOtherCurrency(String currency) {
+    return 'Vocha hii ni ya $currency.';
+  }
+
+  @override
+  String get vchNoAnswer => 'Vocha haikuweza kukaguliwa. Jaribu tena.';
+
+  @override
+  String vchAdded(String amount, String left) {
+    return '$amount imelipwa kwa vocha. Salio ni $left.';
+  }
+
+  @override
+  String get vchSellTitle => 'Uza vocha ya zawadi';
+
+  @override
+  String get vchSellSubtitle => 'Pokea pesa sasa, itumike hapa baadaye';
+
+  @override
+  String get vchSellHint =>
+      'Mteja analipa sasa na kuitumia baadaye. Si mauzo na haina VAT.';
+
+  @override
+  String get vchSellAction => 'Uza vocha';
+
+  @override
+  String vchFor(String name) {
+    return 'Kwa $name';
+  }
+
+  @override
+  String get vchNewTitle => 'Vocha mpya';
+
+  @override
+  String vchValidUntil(String date) {
+    return 'Mwisho wa matumizi $date';
+  }
+
+  @override
+  String get vchShownOnce =>
+      'Namba hii inaonyeshwa sasa tu. Ichapishe au iandike kwa ajili ya mteja.';
+
+  @override
+  String get vchPrintAgain => 'Chapisha tena';
+
+  @override
+  String get vchGiven => 'Mteja ameipata';
+
+  @override
+  String get vchReturnAs => 'Rudisha pesa kwa vocha';
+
+  @override
+  String vchReturnConfirm(String count, String amount) {
+    return 'Pokea bidhaa $count na utoe vocha ya $amount?';
+  }
+
+  @override
+  String get vchReturned => 'Imewekwa kwenye vocha';
+
+  @override
+  String get ptsPayTitle => 'Lipa kwa pointi';
+
+  @override
+  String get ptsToUse => 'Pointi za kutumia';
+
+  @override
+  String get ptsUse => 'Tumia pointi';
+
+  @override
+  String ptsHas(String points, String amount) {
+    return 'Mteja ana pointi $points, thamani yake $amount.';
+  }
+
+  @override
+  String ptsHasTooFew(String points, String min) {
+    return 'Mteja ana pointi $points. Kiwango cha chini cha kutumia ni $min.';
+  }
+
+  @override
+  String get ptsNeedCustomer => 'Chagua mteja ili kutumia pointi.';
+
+  @override
+  String ptsWorth(String amount) {
+    return 'Thamani $amount';
+  }
+
+  @override
+  String get ptsEnter => 'Weka idadi ya pointi.';
+
+  @override
+  String ptsTooMany(String points) {
+    return 'Pointi zisizidi $points zinaweza kutumika hapa.';
+  }
+
+  @override
+  String ptsAtLeast(String points) {
+    return 'Tumia angalau pointi $points.';
+  }
+
+  @override
+  String get ptsReturned => 'Imerudishwa kwa pointi';
+
+  @override
+  String get ptsTakenBack => 'Pointi zilizoondolewa';
 }

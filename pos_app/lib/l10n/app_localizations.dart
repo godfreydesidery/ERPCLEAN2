@@ -9872,6 +9872,318 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter a quantity greater than zero.'**
   String get pharmQtyNeeded;
+
+  /// No description provided for @enumLabelTenderVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher'**
+  String get enumLabelTenderVoucher;
+
+  /// No description provided for @enumLabelTenderPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get enumLabelTenderPoints;
+
+  /// No description provided for @prtTenderVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'VOUCHER'**
+  String get prtTenderVoucher;
+
+  /// No description provided for @prtTenderPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS'**
+  String get prtTenderPoints;
+
+  /// No description provided for @prtVoucherLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'VOUCHER {last4} LEFT:'**
+  String prtVoucherLeft(String last4);
+
+  /// No description provided for @prtPointsEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS EARNED:'**
+  String get prtPointsEarned;
+
+  /// No description provided for @prtPointsBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS BALANCE:'**
+  String get prtPointsBalance;
+
+  /// No description provided for @prtVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'GIFT VOUCHER'**
+  String get prtVoucher;
+
+  /// No description provided for @prtVoucherCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher code:'**
+  String get prtVoucherCode;
+
+  /// No description provided for @prtVoucherAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount:'**
+  String get prtVoucherAmount;
+
+  /// No description provided for @prtVoucherUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until:'**
+  String get prtVoucherUntil;
+
+  /// No description provided for @prtVoucherPaidBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by:'**
+  String get prtVoucherPaidBy;
+
+  /// No description provided for @prtRefundVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'TO VOUCHER:'**
+  String get prtRefundVoucher;
+
+  /// No description provided for @prtRefundPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'GIVEN BACK AS POINTS:'**
+  String get prtRefundPoints;
+
+  /// No description provided for @prtPointsTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS TAKEN BACK:'**
+  String get prtPointsTakenBack;
+
+  /// No description provided for @rwdOnlineOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Points and vouchers need internet.'**
+  String get rwdOnlineOnly;
+
+  /// No description provided for @rwdReturnNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Money that was paid by voucher or points goes back there first, not in cash.'**
+  String get rwdReturnNote;
+
+  /// No description provided for @vchPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay with a voucher'**
+  String get vchPayTitle;
+
+  /// No description provided for @vchCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher code'**
+  String get vchCode;
+
+  /// No description provided for @vchUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use voucher'**
+  String get vchUse;
+
+  /// No description provided for @vchAlreadyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher is already on this payment.'**
+  String get vchAlreadyUsed;
+
+  /// No description provided for @vchExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher ended on {date}.'**
+  String vchExpired(String date);
+
+  /// No description provided for @vchCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher was cancelled.'**
+  String get vchCancelled;
+
+  /// No description provided for @vchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is left on this voucher.'**
+  String get vchEmpty;
+
+  /// No description provided for @vchOtherCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher is in {currency}.'**
+  String vchOtherCurrency(String currency);
+
+  /// No description provided for @vchNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The voucher could not be checked. Try again.'**
+  String get vchNoAnswer;
+
+  /// No description provided for @vchAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} paid by voucher. {left} is left on it.'**
+  String vchAdded(String amount, String left);
+
+  /// No description provided for @vchSellTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell a gift voucher'**
+  String get vchSellTitle;
+
+  /// No description provided for @vchSellSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take money now, to be spent here later'**
+  String get vchSellSubtitle;
+
+  /// No description provided for @vchSellHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer pays now and spends it later. It is not a sale and has no VAT.'**
+  String get vchSellHint;
+
+  /// No description provided for @vchSellAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell voucher'**
+  String get vchSellAction;
+
+  /// No description provided for @vchFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For {name}'**
+  String vchFor(String name);
+
+  /// No description provided for @vchNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New voucher'**
+  String get vchNewTitle;
+
+  /// No description provided for @vchValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String vchValidUntil(String date);
+
+  /// No description provided for @vchShownOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'The code is shown only now. Print it or write it down for the customer.'**
+  String get vchShownOnce;
+
+  /// No description provided for @vchPrintAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Print again'**
+  String get vchPrintAgain;
+
+  /// No description provided for @vchGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has it'**
+  String get vchGiven;
+
+  /// No description provided for @vchReturnAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the refund as a voucher'**
+  String get vchReturnAs;
+
+  /// No description provided for @vchReturnConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back {count} item(s) and give a voucher for {amount}?'**
+  String vchReturnConfirm(String count, String amount);
+
+  /// No description provided for @vchReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Put on a voucher'**
+  String get vchReturned;
+
+  /// No description provided for @ptsPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay with points'**
+  String get ptsPayTitle;
+
+  /// No description provided for @ptsToUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Points to use'**
+  String get ptsToUse;
+
+  /// No description provided for @ptsUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use points'**
+  String get ptsUse;
+
+  /// No description provided for @ptsHas.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has {points} points, worth {amount}.'**
+  String ptsHas(String points, String amount);
+
+  /// No description provided for @ptsHasTooFew.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has {points} points. The least that can be used is {min}.'**
+  String ptsHasTooFew(String points, String min);
+
+  /// No description provided for @ptsNeedCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the customer to use points.'**
+  String get ptsNeedCustomer;
+
+  /// No description provided for @ptsWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Worth {amount}'**
+  String ptsWorth(String amount);
+
+  /// No description provided for @ptsEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter how many points.'**
+  String get ptsEnter;
+
+  /// No description provided for @ptsTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'No more than {points} points can be used here.'**
+  String ptsTooMany(String points);
+
+  /// No description provided for @ptsAtLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least {points} points.'**
+  String ptsAtLeast(String points);
+
+  /// No description provided for @ptsReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Given back as points'**
+  String get ptsReturned;
+
+  /// No description provided for @ptsTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Points taken back'**
+  String get ptsTakenBack;
 }
 
 class _AppLocalizationsDelegate

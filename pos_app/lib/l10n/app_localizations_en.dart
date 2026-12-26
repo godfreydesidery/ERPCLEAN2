@@ -5974,4 +5974,187 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pharmQtyNeeded => 'Enter a quantity greater than zero.';
+
+  @override
+  String get enumLabelTenderVoucher => 'Voucher';
+
+  @override
+  String get enumLabelTenderPoints => 'Points';
+
+  @override
+  String get prtTenderVoucher => 'VOUCHER';
+
+  @override
+  String get prtTenderPoints => 'POINTS';
+
+  @override
+  String prtVoucherLeft(String last4) {
+    return 'VOUCHER $last4 LEFT:';
+  }
+
+  @override
+  String get prtPointsEarned => 'POINTS EARNED:';
+
+  @override
+  String get prtPointsBalance => 'POINTS BALANCE:';
+
+  @override
+  String get prtVoucher => 'GIFT VOUCHER';
+
+  @override
+  String get prtVoucherCode => 'Voucher code:';
+
+  @override
+  String get prtVoucherAmount => 'Amount:';
+
+  @override
+  String get prtVoucherUntil => 'Valid until:';
+
+  @override
+  String get prtVoucherPaidBy => 'Paid by:';
+
+  @override
+  String get prtRefundVoucher => 'TO VOUCHER:';
+
+  @override
+  String get prtRefundPoints => 'GIVEN BACK AS POINTS:';
+
+  @override
+  String get prtPointsTakenBack => 'POINTS TAKEN BACK:';
+
+  @override
+  String get rwdOnlineOnly => 'Points and vouchers need internet.';
+
+  @override
+  String get rwdReturnNote =>
+      'Money that was paid by voucher or points goes back there first, not in cash.';
+
+  @override
+  String get vchPayTitle => 'Pay with a voucher';
+
+  @override
+  String get vchCode => 'Voucher code';
+
+  @override
+  String get vchUse => 'Use voucher';
+
+  @override
+  String get vchAlreadyUsed => 'This voucher is already on this payment.';
+
+  @override
+  String vchExpired(String date) {
+    return 'This voucher ended on $date.';
+  }
+
+  @override
+  String get vchCancelled => 'This voucher was cancelled.';
+
+  @override
+  String get vchEmpty => 'Nothing is left on this voucher.';
+
+  @override
+  String vchOtherCurrency(String currency) {
+    return 'This voucher is in $currency.';
+  }
+
+  @override
+  String get vchNoAnswer => 'The voucher could not be checked. Try again.';
+
+  @override
+  String vchAdded(String amount, String left) {
+    return '$amount paid by voucher. $left is left on it.';
+  }
+
+  @override
+  String get vchSellTitle => 'Sell a gift voucher';
+
+  @override
+  String get vchSellSubtitle => 'Take money now, to be spent here later';
+
+  @override
+  String get vchSellHint =>
+      'The customer pays now and spends it later. It is not a sale and has no VAT.';
+
+  @override
+  String get vchSellAction => 'Sell voucher';
+
+  @override
+  String vchFor(String name) {
+    return 'For $name';
+  }
+
+  @override
+  String get vchNewTitle => 'New voucher';
+
+  @override
+  String vchValidUntil(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String get vchShownOnce =>
+      'The code is shown only now. Print it or write it down for the customer.';
+
+  @override
+  String get vchPrintAgain => 'Print again';
+
+  @override
+  String get vchGiven => 'Customer has it';
+
+  @override
+  String get vchReturnAs => 'Give the refund as a voucher';
+
+  @override
+  String vchReturnConfirm(String count, String amount) {
+    return 'Take back $count item(s) and give a voucher for $amount?';
+  }
+
+  @override
+  String get vchReturned => 'Put on a voucher';
+
+  @override
+  String get ptsPayTitle => 'Pay with points';
+
+  @override
+  String get ptsToUse => 'Points to use';
+
+  @override
+  String get ptsUse => 'Use points';
+
+  @override
+  String ptsHas(String points, String amount) {
+    return 'Customer has $points points, worth $amount.';
+  }
+
+  @override
+  String ptsHasTooFew(String points, String min) {
+    return 'Customer has $points points. The least that can be used is $min.';
+  }
+
+  @override
+  String get ptsNeedCustomer => 'Choose the customer to use points.';
+
+  @override
+  String ptsWorth(String amount) {
+    return 'Worth $amount';
+  }
+
+  @override
+  String get ptsEnter => 'Enter how many points.';
+
+  @override
+  String ptsTooMany(String points) {
+    return 'No more than $points points can be used here.';
+  }
+
+  @override
+  String ptsAtLeast(String points) {
+    return 'Use at least $points points.';
+  }
+
+  @override
+  String get ptsReturned => 'Given back as points';
+
+  @override
+  String get ptsTakenBack => 'Points taken back';
 }
