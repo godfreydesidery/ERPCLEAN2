@@ -187,6 +187,22 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         this.charges = charges;
     }
 
+    /** Items sold out today (ADR-0085 A-1); a setter so hand-built services keep compiling. */
+    private SoldOutService soldOut;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setSoldOut(SoldOutService soldOut) {
+        this.soldOut = soldOut;
+    }
+
+    /** Waiters' tips (ADR-0085 A-5); a setter so hand-built services keep compiling. */
+    private RestaurantTipService tips;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setTips(RestaurantTipService tips) {
+        this.tips = tips;
+    }
+
     // -------------------------------------------------------------------------
     // Reads
     // -------------------------------------------------------------------------
@@ -306,6 +322,10 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         short course = req.course() != null ? req.course() : 1;
         boolean held = Boolean.TRUE.equals(req.held());
         Choice choice = resolveChoice(order.getCompanyId(), product, req.modifierOptionUids());
+        // An add-on the kitchen has run out of is refused too, unlike the branch menu above.
+        List<SoldOutService.Wanted> wanted = new ArrayList<>();
+        wanted.add(new SoldOutService.Wanted(product.getId(), unit.getId(), qty));
+        choice.priced().forEach(o -> wanted.add(new SoldOutService.Wanted(o.getProductId(), null, qty)));
         String note = composeNote(choice.instructions(), blankToNull(req.note()));
         Long actor = scope.actorId();
         Instant now = Instant.now();
@@ -325,8 +345,11 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 .findFirst()
                 .orElse(null);
         if (existing != null) {
+            soldOut.assertRaise(order.getCompanyId(), order.getBranchId(), wanted,
+                    existing.getCreatedAt());
             existing.changePending(existing.getQuantity().add(qty), null, actor, now);
         } else {
+            soldOut.assertAvailable(order.getCompanyId(), order.getBranchId(), wanted);
             int lineNo = lines.findMaxLineNo(order.getId());
             var line = new RestaurantOrderLine(order, ++lineNo, product.getId(), unit.getId(), qty,
                     note, actor);
@@ -457,9 +480,18 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         boolean held = req.held() != null ? req.held() : line.isHeld();
         BigDecimal before = line.getQuantity();
         boolean wasBilled = order.getStatus() == RestaurantOrderStatus.BILLED;
+        var addOns = childrenOf(line, lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId()));
+        if (req.quantity() != null && req.quantity().compareTo(before) > 0) {
+            BigDecimal more = req.quantity().subtract(before);
+            List<SoldOutService.Wanted> raise = new ArrayList<>();
+            raise.add(new SoldOutService.Wanted(line.getProductId(), line.getUnitId(), more));
+            addOns.forEach(a -> raise.add(new SoldOutService.Wanted(a.getProductId(), null, more)));
+            soldOut.assertRaise(order.getCompanyId(), order.getBranchId(), raise,
+                    line.getCreatedAt());
+        }
         line.changePending(req.quantity(), blankToNull(req.note()), actor, now);
         line.plan(course, held, actor, now);
-        for (var child : childrenOf(line, lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId()))) {
+        for (var child : addOns) {
             child.changePending(req.quantity(), null, actor, now);
             child.plan(course, held, actor, now);
         }
@@ -1227,6 +1259,10 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         order.markPaid(invoice.id(), invoice.uid(), Instant.now());
         order.recordServiceCharge(discounted.amountOf(PriceSource.SERVICE_CHARGE));
         touch(order);
+        // Last, so the sale and its change never see them; a tip that cannot be booked undoes both.
+        if (req.tips() != null && !req.tips().isEmpty()) {
+            tips.recordWithPayment(order, session, req.tips());
+        }
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_ORDER_PAY, "restaurant_orders",
                 order.getId(), order.getUid())
                 .detail(Map.of("invoiceUid", invoice.uid(),

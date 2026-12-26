@@ -728,6 +728,12 @@ public final class AuditActions {
     public static final String RESTAURANT_SERVICE_CHARGE_RESTORE =
             "RESTAURANT.SERVICE_CHARGE.RESTORE";
 
+    /** A tip taken for a waiter, and one cancelled (ADR-0085 A-5). */
+    public static final String RESTAURANT_TIP_ADD  = "RESTAURANT.TIP.ADD";
+    public static final String RESTAURANT_TIP_VOID = "RESTAURANT.TIP.VOID";
+    /** An item marked sold out (or "only N left") for today, and put back (ADR-0085 A-1). */
+    public static final String RESTAURANT_SOLD_OUT_SET   = "RESTAURANT.SOLD_OUT.SET";
+    public static final String RESTAURANT_SOLD_OUT_CLEAR = "RESTAURANT.SOLD_OUT.CLEAR";
     public static final String RESTAURANT_KITCHEN_READY  = "RESTAURANT.KITCHEN.READY";
     public static final String RESTAURANT_KITCHEN_RECALL = "RESTAURANT.KITCHEN.RECALL";
     public static final String MODIFIER_GROUP_CREATE     = "RESTAURANT.MODIFIER.CREATE";

@@ -17,6 +17,7 @@ import com.erp.modules.sales.domain.dto.RestaurantPendingBillRowDto;
 import com.erp.modules.sales.domain.dto.RestaurantKitchenSpeedDto;
 import com.erp.modules.sales.domain.dto.RestaurantPendingBillsReportDto;
 import com.erp.modules.sales.domain.dto.RestaurantPendingSummaryDto;
+import com.erp.modules.sales.domain.dto.RestaurantTipsReportDto;
 import com.erp.modules.sales.domain.dto.WaiterItemsReportDto;
 import com.erp.modules.sales.domain.dto.WaiterSalesReportDto;
 import com.erp.modules.sales.domain.dto.WaiterSalesRowDto;
@@ -24,6 +25,7 @@ import com.erp.modules.sales.service.RestaurantInsightsQuery;
 import com.erp.modules.sales.service.RestaurantKitchenSpeedQuery;
 import com.erp.modules.sales.service.RestaurantReportQuery;
 import com.erp.modules.sales.service.RestaurantReportQuery.ItemFilter;
+import com.erp.modules.sales.service.RestaurantTipsReportQuery;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.RequestContext;
 import java.math.BigDecimal;
@@ -141,6 +143,54 @@ public class RestaurantReportController {
             rows.get(i).add(amt(values.get(i)));
         }
         totals.add(amt(total));
+    }
+
+    // ---------------------------------------------------------------- tips (ADR-0085 A-5)
+
+    /** Setter-injected so hand-built controllers keep compiling. */
+    private RestaurantTipsReportQuery tipsReport;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setTipsReport(RestaurantTipsReportQuery tipsReport) {
+        this.tipsReport = tipsReport;
+    }
+
+    @GetMapping("/tips")
+    @PreAuthorize("@perm.has('SALES.INVOICE.VIEW')")
+    public RestaurantTipsReportDto tips(
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String branchUid) {
+        return tipsReport.tips(companyId(), from, to, branchUid);
+    }
+
+    @GetMapping("/tips/export")
+    @PreAuthorize("@perm.has('SALES.INVOICE.VIEW') and @perm.has('REPORT.EXPORT')")
+    public ResponseEntity<byte[]> exportTips(
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String branchUid,
+            @RequestParam(defaultValue = "PDF") ExportFormat format) {
+        Long companyId = companyId();
+        RestaurantTipsReportDto dto = tipsReport.tips(companyId, from, to, branchUid);
+        List<String> header = header(dto.company(), dto.fromDate(), dto.toDate(),
+                branchGuard.scopeHeaderLine(companyId, branchUid), null, dto.currency(), false,
+                List.of());
+        header.add("Unpaid is what each waiter was still owed at the end of the last day.");
+        return download(exporter.export(new TabularRenderModel("Waiter Tips", header,
+                dto.generatedAt(),
+                List.of(new Column("Waiter", Align.LEFT), new Column("Cash", Align.RIGHT),
+                        new Column("Mobile money", Align.RIGHT), new Column("Card", Align.RIGHT),
+                        new Column("Total tips", Align.RIGHT), new Column("Paid out", Align.RIGHT),
+                        new Column("Unpaid", Align.RIGHT),
+                        new Column("Service charge", Align.RIGHT)),
+                dto.rows().stream().map(RestaurantReportController::tipLine).toList(),
+                tipLine(dto.totals())), format));
+    }
+
+    private static List<String> tipLine(RestaurantTipsReportDto.Row r) {
+        return List.of(text(r.waiterName()), amt(r.cash()), amt(r.mobile()), amt(r.card()),
+                amt(r.total()), amt(r.paidOut()), amt(r.unpaid()), amt(r.serviceCharge()));
     }
 
     // ---------------------------------------------------------------- bills
