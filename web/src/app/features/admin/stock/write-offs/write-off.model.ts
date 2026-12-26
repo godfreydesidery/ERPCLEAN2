@@ -60,7 +60,8 @@ export interface WriteOffDto {
 }
 
 export interface WriteOffRequest {
-  locationUid: string;
+  /** Left out = the branch's default stock location. */
+  locationUid?: string;
   reason: WriteOffReason;
   note: string | null;
   lines: { productUid: string; batchUid: string | null; quantity: string }[];

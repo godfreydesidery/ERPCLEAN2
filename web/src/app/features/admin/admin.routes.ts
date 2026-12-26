@@ -391,10 +391,10 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./stock/batches/batch-trace.component').then((m) => m.BatchTraceComponent),
   },
-  // Stock write-offs (ADR-0083)
+  // Stock write-offs (ADR-0083). Someone who may only create sees their own documents (ADR-0085 B).
   {
     path: 'stock/write-offs',
-    canActivate: [requirePermission('INVENTORY.EXPIRY.VIEW')],
+    canActivate: [requireAnyPermission('INVENTORY.EXPIRY.VIEW', 'STOCK.WRITEOFF.CREATE')],
     loadComponent: () =>
       import('./stock/write-offs/write-off-list.component').then((m) => m.WriteOffListComponent),
   },
@@ -406,7 +406,7 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'stock/write-offs/uid/:uid',
-    canActivate: [requirePermission('INVENTORY.EXPIRY.VIEW')],
+    canActivate: [requireAnyPermission('INVENTORY.EXPIRY.VIEW', 'STOCK.WRITEOFF.CREATE')],
     loadComponent: () =>
       import('./stock/write-offs/write-off-detail.component').then((m) => m.WriteOffDetailComponent),
   },

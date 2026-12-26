@@ -12,6 +12,7 @@ import { BatchContextService } from '../batches/batch-context.service';
 import { BatchChoiceDto } from '../batches/stock-batch.model';
 import { StockBatchService } from '../batches/stock-batch.service';
 import { StockLocationService } from '../locations/stock-location.service';
+import { MyWriteOffsComponent } from './my-write-offs.component';
 import { KITCHEN_REASONS, WRITE_OFF_REASONS, WriteOffDto, WriteOffReason } from './write-off.model';
 import { WriteOffService } from './write-off.service';
 
@@ -28,12 +29,12 @@ interface LineForm {
 
 /**
  * Create or edit a draft write-off. Routes: /admin/stock/write-offs/create, .../uid/:uid/edit, and
- * /admin/restaurant/waste for the kitchen (Waste or Staff meal only). Someone who may not open the
- * write-off list has their entry sent for approval at once, since they could not come back to it.
+ * /admin/restaurant/waste for the kitchen: Waste or Staff meal only, sent for approval at once, with
+ * the person's own recent entries below.
  */
 @Component({
   selector: 'app-write-off-edit',
-  imports: [FormsModule, RouterLink, AppDatePipe, UidPickerComponent],
+  imports: [FormsModule, RouterLink, AppDatePipe, UidPickerComponent, MyWriteOffsComponent],
   templateUrl: './write-off-edit.component.html',
 })
 export class WriteOffEditComponent implements OnInit {
@@ -49,9 +50,14 @@ export class WriteOffEditComponent implements OnInit {
   readonly uid = input<string>();
   /** Opened from the restaurant menu. */
   readonly kitchen = input(false, { transform: booleanAttribute });
-  readonly sendsAtOnce = computed(
-    () => this.kitchen() || !this.session.hasPermission('INVENTORY.EXPIRY.VIEW'),
+  /** Same rule as the location list endpoint. Without it the server uses the branch's default location. */
+  readonly canPickLocation = computed(
+    () =>
+      this.session.hasPermission('STOCK.LOCATION.VIEW') ||
+      this.session.hasPermission('STOCK.VAN_RECON.MANAGE'),
   );
+  /** Goes up when an entry is saved, so the person's own entries are read again. */
+  readonly entriesVersion = signal(0);
   /** The draft already saved when sending it for approval failed; the next try changes it. */
   private savedUid: string | null = null;
 
@@ -79,19 +85,14 @@ export class WriteOffEditComponent implements OnInit {
       error: () => this.error.set('Could not load the company.'),
     });
     const branchUid = this.context.activeBranchUid();
-    if (branchUid) {
+    if (branchUid && this.canPickLocation()) {
       this.locationService.activeForBranch(branchUid).subscribe({
         next: (rows) => {
           this.addLocations(rows.map((l) => ({ uid: l.uid, label: l.name, hint: l.code })));
           const main = rows.find((l) => l.isDefault);
           if (main && !this.uid() && !this.locationUid()) this.onLocation(main.uid);
         },
-        error: (err: unknown) =>
-          this.error.set(
-            err instanceof HttpErrorResponse && err.status === 403
-              ? 'You may not see the stock locations. Ask a manager to give you that permission.'
-              : 'Could not load the stock locations.',
-          ),
+        error: () => this.error.set('Could not load the stock locations.'),
       });
     }
     const uid = this.uid();
@@ -190,7 +191,7 @@ export class WriteOffEditComponent implements OnInit {
     this.error.set(problem);
     if (problem) return;
     const request = {
-      locationUid: this.locationUid(),
+      ...(this.canPickLocation() ? { locationUid: this.locationUid() } : {}),
       reason: this.reason(),
       note: this.note().trim() || null,
       lines: this.lines().map((l) => ({
@@ -202,7 +203,7 @@ export class WriteOffEditComponent implements OnInit {
     const uid = this.uid() ?? this.savedUid;
     this.saving.set(true);
     const saved$ = uid ? this.writeOffs.update(uid, request) : this.writeOffs.create(request);
-    if (this.sendsAtOnce()) {
+    if (this.kitchen()) {
       this.saveAndSend(saved$);
       return;
     }
@@ -234,16 +235,18 @@ export class WriteOffEditComponent implements OnInit {
           this.alerts.success('Sent for approval', doc.number);
           this.note.set('');
           this.lines.set([this.emptyLine()]);
+          this.entriesVersion.update((n) => n + 1);
         },
         error: (err: unknown) => {
           this.saving.set(false);
+          if (this.savedUid) this.entriesVersion.update((n) => n + 1);
           this.error.set(serverMessage(err, 'Could not send it for approval. Please try again.'));
         },
       });
   }
 
   private problem(): string | null {
-    if (!this.locationUid()) return 'Select a location.';
+    if (this.canPickLocation() && !this.locationUid()) return 'Select a location.';
     if (this.lines().length === 0) return 'Add at least one line.';
     for (const [i, line] of this.lines().entries()) {
       if (!line.productUid) return `Line ${i + 1}: select a product.`;

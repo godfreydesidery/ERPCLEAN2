@@ -21,7 +21,10 @@ import { WriteOffService } from './write-off.service';
 
 const DEFAULT_SIZE = 20;
 
-/** Stock write-offs. Route: /admin/stock/write-offs. */
+/**
+ * Stock write-offs. Route: /admin/stock/write-offs. Someone with only STOCK.WRITEOFF.CREATE gets their
+ * own documents from the server, and no summary by reason.
+ */
 @Component({
   selector: 'app-write-off-list',
   imports: [FormsModule, RouterLink, AppDatePipe, EnumLabelPipe, PaginatorComponent],
@@ -81,6 +84,7 @@ export class WriteOffListComponent {
   }
 
   private loadSummary(): void {
+    if (!this.session.hasPermission('INVENTORY.EXPIRY.VIEW')) return;
     const { from, to } = this.filter();
     this.writeOffs.summary(from, to).subscribe({
       next: (rows) => this.summary.set(rows),

@@ -5,9 +5,7 @@
         <h1>Waste and staff meals</h1>
         <p class="subtitle">Record food that was thrown away or eaten by staff. A manager approves it before stock changes.</p>
       } @else {
-        @if (!sendsAtOnce()) {
-          <a class="small text-muted" routerLink="/admin/stock/write-offs">Back to write-offs</a>
-        }
+        <a class="small text-muted" routerLink="/admin/stock/write-offs">Back to write-offs</a>
         <h1>{{ uid() ? 'Edit write-off' : 'New write-off' }}</h1>
       }
     </div>
@@ -28,12 +26,14 @@
         <div class="erp-card mb-3">
           <div class="erp-card__body">
             <div class="row g-2">
-              <div class="col-sm-4">
-                <label class="form-label" for="woLocation">Location</label>
-                <app-uid-picker id="woLocation" name="woLocation" placeholder="Select location"
-                                [options]="locations()" [ngModel]="locationUid()"
-                                (ngModelChange)="onLocation($event)" />
-              </div>
+              @if (canPickLocation()) {
+                <div class="col-sm-4">
+                  <label class="form-label" for="woLocation">Location</label>
+                  <app-uid-picker id="woLocation" name="woLocation" placeholder="Select location"
+                                  [options]="locations()" [ngModel]="locationUid()"
+                                  (ngModelChange)="onLocation($event)" />
+                </div>
+              }
               <div class="col-sm-3">
                 <label class="form-label" for="woReasonInput">Reason</label>
                 <select id="woReasonInput" name="woReasonInput" class="form-select form-select-sm"
@@ -68,20 +68,22 @@
                                   [options]="line.seed" [search]="searchProducts"
                                   [ngModel]="line.productUid" (ngModelChange)="onProduct(line.key, $event)" />
                 </div>
-                <div class="col-sm-4">
-                  <label class="form-label small" [for]="'woBatch' + line.key">Batch</label>
-                  <select class="form-select form-select-sm" [id]="'woBatch' + line.key" [name]="'woBatch' + line.key"
-                          [ngModel]="line.batchUid" (ngModelChange)="patch(line.key, { batchUid: $event })">
-                    <option value="">
-                      No batch@if (line.unbatchedQty !== null) { ({{ line.unbatchedQty }} in stock)}
-                    </option>
-                    @for (b of line.batches; track b.uid) {
-                      <option [value]="b.uid">
-                        {{ b.lotNumber }} ({{ b.qty }} in stock@if (b.expiryDate) {, expires {{ b.expiryDate | appDate }}})
+                @if (canPickLocation() || locationUid()) {
+                  <div class="col-sm-4">
+                    <label class="form-label small" [for]="'woBatch' + line.key">Batch</label>
+                    <select class="form-select form-select-sm" [id]="'woBatch' + line.key" [name]="'woBatch' + line.key"
+                            [ngModel]="line.batchUid" (ngModelChange)="patch(line.key, { batchUid: $event })">
+                      <option value="">
+                        No batch@if (line.unbatchedQty !== null) { ({{ line.unbatchedQty }} in stock)}
                       </option>
-                    }
-                  </select>
-                </div>
+                      @for (b of line.batches; track b.uid) {
+                        <option [value]="b.uid">
+                          {{ b.lotNumber }} ({{ b.qty }} in stock@if (b.expiryDate) {, expires {{ b.expiryDate | appDate }}})
+                        </option>
+                      }
+                    </select>
+                  </div>
+                }
                 <div class="col-8 col-sm-2">
                   <label class="form-label small" [for]="'woQty' + line.key">Quantity</label>
                   <input class="form-control form-control-sm" inputmode="decimal" autocomplete="off"
@@ -105,13 +107,16 @@
         }
         <div class="d-flex gap-2">
           <button type="submit" class="btn btn-primary" [disabled]="saving()">
-            {{ sendsAtOnce() ? 'Send for approval' : 'Save draft' }}
+            {{ kitchen() ? 'Send for approval' : 'Save draft' }}
           </button>
-          @if (!sendsAtOnce()) {
+          @if (!kitchen()) {
             <a class="btn btn-outline-secondary" routerLink="/admin/stock/write-offs">Cancel</a>
           }
         </div>
       </form>
+      @if (kitchen()) {
+        <app-my-write-offs [version]="entriesVersion()" />
+      }
     }
   }
 </section>
