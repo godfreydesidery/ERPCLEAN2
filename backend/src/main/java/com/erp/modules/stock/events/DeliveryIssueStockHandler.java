@@ -262,6 +262,7 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
 
     private void processSimpleLine(DomainEvent event, DeliveryConfirmedPayload payload,
                                     DeliveryConfirmedPayload.LineItem line, ProductDto product,
+                                    String note,
                                     List<CogsLeg> cogsLegs, List<UncostedLeg> uncosted, MovementSourceKeys keys) {
         // One key per LINE — a delivery may legitimately carry the same product twice.
         String sourceKey = keys.nextFor(line.productId());
