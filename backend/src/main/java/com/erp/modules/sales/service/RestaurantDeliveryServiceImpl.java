@@ -1,5 +1,6 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.domain.dto.RestaurantDeliveryRequest;
 import com.erp.modules.sales.domain.dto.RestaurantOrderDto;
 import com.erp.modules.sales.domain.entity.RestaurantDelivery;
@@ -39,12 +40,16 @@ public class RestaurantDeliveryServiceImpl implements RestaurantDeliveryService 
     private final AuditService audit;
     private final JdbcTemplate jdbc;
 
+    private final RestaurantHeldPayments heldPayments;
+
     public RestaurantDeliveryServiceImpl(RestaurantOrderRepository orderRows,
                                          RestaurantOrderLineRepository lines,
                                          RestaurantOrderService orders,
                                          RestaurantDeliveryStore store, RestaurantScope scope,
                                          CompanyCalendar calendar, AuditService audit,
-                                         JdbcTemplate jdbc) {
+                                         JdbcTemplate jdbc,
+                                         RestaurantHeldPayments heldPayments) {
+        this.heldPayments = heldPayments;
         this.orderRows = orderRows;
         this.lines     = lines;
         this.orders    = orders;
@@ -113,6 +118,9 @@ public class RestaurantDeliveryServiceImpl implements RestaurantDeliveryService 
         BigDecimal feeBefore = d.getFeeAmount();
         BigDecimal fee = req.feeAmount() == null ? feeBefore
                 : store.feeFor(order, req.feeAmount());
+        if (fee.compareTo(feeBefore) != 0 && !heldPayments.heldAmong(List.of(order)).isEmpty()) {
+            throw PosSaleFlowException.rejected(RestaurantHeldPayments.WAITING, "PAYMENT_HELD");
+        }
         Instant now = Instant.now();
         d.change(phone, address, fee, riderId, scope.actorId(), now);
         if (fee.compareTo(feeBefore) != 0) {
