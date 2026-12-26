@@ -264,6 +264,10 @@
                         <dd class="col-sm-8 font-monospace">{{ +z.openingFloatAmount | number:'1.2-2' }}</dd>
                         <dt class="col-sm-4 text-muted">Sales Total</dt>
                         <dd class="col-sm-8 font-monospace">{{ +z.totalSalesAmount | number:'1.2-2' }}</dd>
+                        @for (t of tipsTaken(z); track t.label) {
+                          <dt class="col-sm-4 text-muted">{{ t.label }}</dt>
+                          <dd class="col-sm-8 font-monospace">{{ t.amount | number:'1.2-2' }}</dd>
+                        }
                         @if (+(z.topUpTotal ?? 0) !== 0) {
                           <dt class="col-sm-4 text-muted">Float added</dt>
                           <dd class="col-sm-8 font-monospace">{{ +z.topUpTotal! | number:'1.2-2' }}</dd>
@@ -308,6 +312,10 @@
                         <dd class="col-sm-8">{{ x.branchName ?? '—' }}</dd>
                         <dt class="col-sm-4 text-muted">Sales Total</dt>
                         <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
+                        @for (t of tipsTaken(x); track t.label) {
+                          <dt class="col-sm-4 text-muted">{{ t.label }}</dt>
+                          <dd class="col-sm-8 font-monospace">{{ t.amount | number:'1.2-2' }}</dd>
+                        }
                         @if (+(x.topUpTotal ?? 0) !== 0) {
                           <dt class="col-sm-4 text-muted">Float added</dt>
                           <dd class="col-sm-8 font-monospace">{{ +x.topUpTotal! | number:'1.2-2' }}</dd>

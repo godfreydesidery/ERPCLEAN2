@@ -23,7 +23,7 @@ import { PosSessionSafeComponent } from './pos-session-safe.component';
 import { CASH_DENOMINATIONS } from '../../../shared/cash-denominations';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
-import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { EnumLabelPipe, enumLabel } from '../../../shared/enum-label.pipe';
 
 /** Payment types counted beside the cash; blank = not counted. */
 const OTHER_TENDERS: readonly { type: PosTenderType; label: string }[] = [
@@ -337,6 +337,13 @@ export class PosSessionDetailComponent {
   /** Payouts without the safe drops, which have their own line; together they are the cash paid out. */
   otherPayouts(read: XReadDto | ZReadDto): number {
     return +read.totalPayoutsNetAmount - +(read.safeDropTotal ?? 0);
+  }
+
+  /** Tips the guests left in this shift, e.g. "Tips (Mobile money)"; they are not sales. */
+  tipsTaken(read: XReadDto | ZReadDto): { label: string; amount: number }[] {
+    return (read.tips ?? [])
+      .filter((t) => +t.amount !== 0)
+      .map((t) => ({ label: `Tips (${enumLabel(t.tenderType)})`, amount: +t.amount }));
   }
 
   /** The payouts with a plain name of their own; they are part of the payouts total. */

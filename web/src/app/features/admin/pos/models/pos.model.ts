@@ -280,6 +280,8 @@ export interface XReadDto {
   topUpTotal?: number | string | null;
   counts?: PosSessionCountDto[] | null;
   payoutSubtotals?: PosPayoutSubtotalDto[] | null;
+  /** ADR-0085 A-5: tips by payment type; not part of sales. */
+  tips?: { tenderType: string; amount: number }[] | null;
 }
 
 // ── ZReadDto ──────────────────────────────────────────────────────────────────
@@ -308,6 +310,8 @@ export interface ZReadDto {
   topUpTotal?: number | string | null;
   counts?: PosSessionCountDto[] | null;
   payoutSubtotals?: PosPayoutSubtotalDto[] | null;
+  /** ADR-0085 A-5: tips by payment type; not part of sales. */
+  tips?: { tenderType: string; amount: number }[] | null;
 }
 
 // ── Request types ─────────────────────────────────────────────────────────────

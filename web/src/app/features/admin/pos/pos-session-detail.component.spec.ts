@@ -78,6 +78,7 @@ function makeBed(session: PosSessionDto = stubSession, svcOverrides: Record<stri
     xRead: vi.fn(() => of(stubXRead)),
     zRead: vi.fn(() => of(stubZRead)),
     listTopUps: vi.fn(() => of([])),
+    tipBalances: vi.fn(() => of([] as unknown[])),
     recordPayout: vi.fn(() => of(undefined)),
     closeSession: vi.fn(() => of({ ...session, status: 'CLOSED' })),
     reconcileSession: vi.fn(() => of(stubZRead)),
@@ -178,6 +179,41 @@ describe('PosSessionDetailComponent — shift report matches the session status'
     expect(text).toContain('X-Read');
     expect(text).toContain('Mid-Shift Snapshot');
     expect(text).not.toContain('Z-Read');
+  });
+
+  it('shows tips owed, and tip and deposit payouts by name (ADR-0085)', async () => {
+    const { fixture, text } = await renderFor(stubSession, {
+      tipBalances: vi.fn(() => of([
+        { waiterUid: 'W1', waiterName: 'Neema', unpaid: 4500 },
+        { waiterUid: 'W2', waiterName: 'Juma', unpaid: 0 },
+      ])),
+      xRead: vi.fn(() => of({
+        ...stubXRead, totalPayoutsNetAmount: '9000.00',
+        tips: [{ tenderType: 'CASH', amount: 0, count: 0 }, { tenderType: 'MOBILE_MONEY', amount: 2500, count: 1 }],
+        payoutSubtotals: [
+          { payoutType: 'PAID_OUT', amount: 1000, count: 1 },
+          { payoutType: 'TIP_PAYOUT', amount: 3000, count: 1 },
+          { payoutType: 'DEPOSIT_REFUND', amount: 5000, count: 1 },
+        ],
+      })),
+    });
+    expect(text).toContain('Tips not paid out yet');
+    expect(text).toContain('Neema');
+    expect(text).not.toContain('Juma');
+    expect(text).toContain('Tips paid to waiters');
+    expect(text).toContain('Tips (Mobile money)');
+    expect(text).not.toContain('Tips (Cash)');
+    expect(text).toContain('Booking deposits given back');
+    expect(text).not.toContain('TIP_PAYOUT');
+    vi.useRealTimers();
+    await assertA11y(fixture);
+  }, 20_000);
+
+  it('says nothing about tips where there is no restaurant', async () => {
+    const { text } = await renderFor(stubSession, {
+      tipBalances: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 403 }))),
+    });
+    expect(text.toLowerCase()).not.toContain('tips');
   });
 
   it('a CLOSED session hides the mid-shift X-read panel and does not load it', async () => {
