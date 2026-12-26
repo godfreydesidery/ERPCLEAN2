@@ -13,6 +13,17 @@
   <div class="erp-card" style="max-width:640px">
     <div class="erp-card__head"><h2>Units in stock</h2></div>
     <div class="erp-card__body">
+      @if (locations().length > 0) {
+        <div class="mb-3">
+          <label class="form-label" for="registerLocation">Location</label>
+          <select id="registerLocation" name="registerLocation" class="form-select"
+                  [ngModel]="locationUid()" (ngModelChange)="onLocation($event)" [disabled]="saving()">
+            @for (l of locations(); track l.uid) {
+              <option [value]="l.uid">{{ l.name }}</option>
+            }
+          </select>
+        </div>
+      }
       <div class="mb-3">
         <label class="form-label" for="registerProduct">Product</label>
         <app-uid-picker id="registerProduct" name="registerProduct"
@@ -28,6 +39,14 @@
           With a number: <strong>{{ +s.registered }}</strong>.
           Without: <strong>{{ +s.unregistered | number:'1.0-3' }}</strong>.
         </p>
+        @if (+s.surplus > 0) {
+          <div class="alert alert-warning" role="status">
+            <strong>{{ +s.surplus }} more number{{ +s.surplus === 1 ? '' : 's' }} than units in stock here.</strong>
+            Those units left without their numbers being recorded, for example sold before this item was
+            tracked. Check the shelf, then remove the numbers that are no longer here below. Until then,
+            other units may be refused.
+          </div>
+        }
         @if (+s.unregistered > 0) {
           <form (ngSubmit)="save()" aria-label="Register numbers">
             <app-serial-numbers fieldId="registerSerials" [product]="s.productName"
@@ -39,8 +58,24 @@
               Register
             </button>
           </form>
-        } @else {
+        } @else if (+s.surplus === 0) {
           <p class="text-muted mb-0">Every unit in stock has a number.</p>
+        }
+        @if (+s.registered > 0) {
+          <form class="mt-4 pt-3 border-top" (ngSubmit)="retire()" aria-label="Remove numbers no longer here">
+            <h3 class="h6">Remove numbers no longer here</h3>
+            <p class="small text-muted">
+              Takes a number off file when its unit is no longer in stock at this branch. The stock quantity
+              does not change. To take out a unit that is still counted in stock, use a stock adjustment.
+            </p>
+            <app-serial-numbers fieldId="goneSerials" [product]="s.productName + ' to remove'"
+                                [value]="goneText()" (valueChange)="goneText.set($event)" [disabled]="saving()" />
+            <label class="form-label mt-2" for="goneReason">Reason</label>
+            <input id="goneReason" name="goneReason" type="text" class="form-control" maxlength="255"
+                   autocomplete="off" [ngModel]="goneReason()" (ngModelChange)="goneReason.set($event)"
+                   [disabled]="saving()" />
+            <button type="submit" class="btn btn-outline-danger mt-2" [disabled]="saving()">Remove numbers</button>
+          </form>
         }
       }
 

@@ -14,7 +14,7 @@ const UNIT = {
   serialNumber: '356000000000001', productUid: 'P1', productId: '1', productCode: 'PH1',
   productName: 'Phone', status: 'SOLD', branchName: 'Main', locationName: 'Shop floor',
   receiptNumber: 'GRN-1', receivedOn: '2026-01-02', supplierName: null, unitCost: null,
-  costCurrency: null, sales: [SALE],
+  costCurrency: null, sales: [SALE], draft: null,
 };
 
 function setup() {
@@ -72,6 +72,22 @@ describe('SerialSearchComponent', () => {
     expect(text()).toContain('cost TZS 1,000');
     expect(text()).toContain('Returned');
     expect(text()).toContain('In stock');
+  });
+
+  it('names the draft invoice holding a unit, and a unit that is simply gone', () => {
+    const { fixture, comp, http, text } = setup();
+    comp.number.set('X');
+    comp.search();
+    http.expectOne(isSearch).flush([{ ...UNIT, status: 'IN_STOCK', sales: [],
+      draft: { invoiceUid: 'D1', customerName: 'Asha', branchName: 'Main', startedOn: '2026-01-12' } }]);
+    fixture.detectChanges();
+    expect(text()).toContain('On a draft invoice');
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href$="/admin/sales-invoices/uid/D1"]');
+    expect(link?.textContent).toContain('Asha');
+    comp.search();
+    http.expectOne(isSearch).flush([{ ...UNIT, status: 'OUT', sales: [] }]);
+    fixture.detectChanges();
+    expect(text()).toContain('Not in stock');
   });
 
   it('tells an ended warranty from an active one and from none', () => {

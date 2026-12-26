@@ -26,7 +26,8 @@ export interface SerialSearchDto {
   productId: string;
   productCode: string;
   productName: string;
-  status: 'IN_STOCK' | 'SOLD';
+  /** OUT: not in stock, and no sale on file took it. */
+  status: 'IN_STOCK' | 'SOLD' | 'OUT';
   branchName: string;
   locationName: string | null;
   receiptNumber: string | null;
@@ -36,6 +37,15 @@ export interface SerialSearchDto {
   unitCost: number | null;
   costCurrency: string | null;
   sales: SerialSaleDto[];
+  /** The draft invoice holding the unit, if any: nobody else can sell it meanwhile. */
+  draft: SerialDraftDto | null;
+}
+
+export interface SerialDraftDto {
+  invoiceUid: string;
+  customerName: string | null;
+  branchName: string;
+  startedOn: string | null;
 }
 
 export interface SerialSaleDto {
@@ -59,4 +69,6 @@ export interface SerialStockStatusDto {
   onHand: number | string;
   registered: number | string;
   unregistered: number | string;
+  /** Numbers on file beyond the stock: their units left without being recorded. */
+  surplus: number | string;
 }

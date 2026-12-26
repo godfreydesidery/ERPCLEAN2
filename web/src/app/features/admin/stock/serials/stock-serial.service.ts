@@ -32,18 +32,31 @@ export class StockSerialService {
     return this.http.get<SerialSearchDto[]>(`${this.base}/search`, { params, context });
   }
 
-  /** Units with and without a number at the active branch (STOCK.ADJUST). */
-  stockStatus(productUid: string): Observable<SerialStockStatusDto> {
-    const params = new HttpParams().set('productUid', productUid);
+  /**
+   * Units with and without a number at one location of the active branch (STOCK.ADJUST).
+   * No location = the branch's default.
+   */
+  stockStatus(productUid: string, locationUid = ''): Observable<SerialStockStatusDto> {
+    let params = new HttpParams().set('productUid', productUid);
+    if (locationUid) params = params.set('locationUid', locationUid);
     const context = new HttpContext().set(SILENT_ERROR, true);
     return this.http.get<SerialStockStatusDto>(`${this.base}/status`, { params, context });
   }
 
   /** Gives numbers to units already in stock at the active branch (STOCK.ADJUST). */
-  register(productUid: string, serialNumbers: string[]): Observable<SerialStockStatusDto> {
+  register(productUid: string, serialNumbers: string[], locationUid = ''): Observable<SerialStockStatusDto> {
     const context = new HttpContext().set(SILENT_ERROR, true);
     return this.http.post<SerialStockStatusDto>(
-      `${this.base}/register`, { productUid, serialNumbers }, { context });
+      `${this.base}/register`,
+      { productUid, serialNumbers, locationUid: locationUid || null }, { context });
+  }
+
+  /** Takes numbers off file whose units are no longer here; no quantity moves (STOCK.ADJUST). */
+  retire(productUid: string, serialNumbers: string[], reason: string, locationUid = ''): Observable<SerialStockStatusDto> {
+    const context = new HttpContext().set(SILENT_ERROR, true);
+    return this.http.post<SerialStockStatusDto>(
+      `${this.base}/retire`,
+      { productUid, serialNumbers, reason, locationUid: locationUid || null }, { context });
   }
 
   getByUid(uid: string): Observable<StockSerialDto> {
