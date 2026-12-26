@@ -3,33 +3,49 @@ package com.erp.modules.notifications.service;
 import com.erp.modules.ar.domain.entity.ArInvoice;
 import com.erp.modules.ar.repository.ArInvoiceRepository;
 import com.erp.modules.iam.repository.CompanyRepository;
-import com.erp.modules.stock.domain.entity.StockOnHand;
-import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.modules.notifications.domain.entity.NotificationScanMarker;
 import com.erp.modules.notifications.repository.NotificationScanMarkerRepository;
+import com.erp.modules.stock.domain.entity.StockOnHand;
+import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.platform.common.time.CompanyCalendar;
+import com.erp.platform.security.RequestContext;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Time-based notification scanner — invoice-overdue + low-stock (ADR-0024 D-7).
  *
  * <p>Mirrors the {@code DomainEventDispatcher}'s {@code @Scheduled} pattern.
  * Runs per company on an hourly cadence (configurable via {@code erp.notifications.scanner.cron}).
- * Single-instance-safe via the scan markers (a double-run dedupes, BR-NOTIF-08).
  * Never writes to source tables (stock_on_hand / ar_invoices) — dedup state lives here.
+ *
+ * <p><b>Transactions.</b> Each notice is raised in its own transaction together with its scan
+ * marker(s), opened explicitly with a {@link TransactionTemplate}. {@code @Transactional} on the
+ * scan methods did not work: {@link #scan()} calls them on {@code this}, which bypasses the Spring
+ * proxy, so {@link NotificationRaiser#raise} (MANDATORY) refused every notice. One transaction per
+ * notice also means one failure cannot undo the others, and a second instance running the same scan
+ * loses on the marker's unique key and rolls its duplicate back (BR-NOTIF-08).
+ *
+ * <p><b>Volume.</b> When a scan finds more than {@link #MAX_SINGLE_NOTICES} new conditions for the
+ * same audience it raises one summary notice for all of them, so a first scan over old data (or a
+ * large stock count) does not bury the inbox.
  */
 @Component
 public class NotificationScanner {
@@ -41,25 +57,34 @@ public class NotificationScanner {
     static final String PERM_AR_VIEW         = "AR.VIEW";
     static final String PERM_STOCK_VIEW      = "STOCK.VIEW";
 
+    /** Above this many new conditions in one group, a scan sends one summary instead. */
+    static final int MAX_SINGLE_NOTICES = 5;
+
     private final CompanyRepository                companies;
     private final ArInvoiceRepository              arInvoices;
     private final StockOnHandRepository            stockOnHand;
     private final NotificationScanMarkerRepository markers;
     private final NotificationRaiser               raiser;
-    private final CompanyCalendar calendar;
+    private final NotificationScanNames            names;
+    private final CompanyCalendar                  calendar;
+    private final TransactionTemplate              tx;
 
     public NotificationScanner(CompanyRepository companies,
                                 ArInvoiceRepository arInvoices,
                                 StockOnHandRepository stockOnHand,
                                 NotificationScanMarkerRepository markers,
                                 NotificationRaiser raiser,
-                                CompanyCalendar calendar) {
+                                NotificationScanNames names,
+                                CompanyCalendar calendar,
+                                PlatformTransactionManager transactionManager) {
         this.companies   = companies;
         this.arInvoices  = arInvoices;
         this.stockOnHand = stockOnHand;
         this.markers     = markers;
         this.raiser      = raiser;
+        this.names       = names;
         this.calendar    = calendar;
+        this.tx          = new TransactionTemplate(transactionManager);
     }
 
     /** Default hourly scan. Override with {@code erp.notifications.scanner.cron} (OQ-NOTIF-06). */
@@ -68,11 +93,25 @@ public class NotificationScanner {
         List<Long> companyIds = companies.findAll()
                 .stream().map(c -> c.getId()).toList();
         for (Long companyId : companyIds) {
-            try {
-                scanOverdue(companyId);
-                scanLowStock(companyId);
-            } catch (Exception ex) {
-                log.error("NotificationScanner: error scanning company={}: {}", companyId, ex.getMessage(), ex);
+            runScan(companyId, TYPE_INVOICE_OVERDUE, this::scanOverdue);
+            runScan(companyId, TYPE_LOW_STOCK, this::scanLowStock);
+        }
+    }
+
+    /** One scan of one company, as SYSTEM; a failure is logged and never stops the other scans. */
+    private void runScan(Long companyId, String typeKey, Consumer<Long> scan) {
+        RequestContext.Principal previous = RequestContext.get();
+        RequestContext.set(RequestContext.Principal.system(companyId, null));
+        try {
+            scan.accept(companyId);
+        } catch (Exception ex) {
+            log.error("NotificationScanner: {} scan failed for company={}: {}",
+                      typeKey, companyId, ex.getMessage(), ex);
+        } finally {
+            if (previous == null) {
+                RequestContext.clear();
+            } else {
+                RequestContext.set(previous);
             }
         }
     }
@@ -81,47 +120,48 @@ public class NotificationScanner {
     // Invoice-overdue scanner (D-7)
     // -----------------------------------------------------------------------
 
-    @Transactional
-    public void scanOverdue(Long companyId) {
+    void scanOverdue(Long companyId) {
         LocalDate today = calendar.today(companyId);
-        List<ArInvoice> overdue = arInvoices.findOverdueByCompany(companyId, today);
+        Map<String, NotificationScanMarker> known = markersByKey(companyId, TYPE_INVOICE_OVERDUE);
+        // Once overdue = once notified, so any marker means "already told" (BR-NOTIF-08).
+        List<ArInvoice> fresh = arInvoices.findOverdueByCompany(companyId, today).stream()
+                .filter(i -> !known.containsKey(i.getUid()))
+                .toList();
+        if (fresh.isEmpty()) {
+            return;
+        }
 
-        for (ArInvoice invoice : overdue) {
-            String conditionKey = invoice.getUid();
-            Optional<NotificationScanMarker> existing =
-                    markers.findByCompanyIdAndTypeKeyAndConditionKey(
-                            companyId, TYPE_INVOICE_OVERDUE, conditionKey);
-            if (existing.isPresent()) {
-                // Already notified — skip (BR-NOTIF-08)
-                continue;
-            }
-            // New overdue invoice — fire notification, then persist marker only on success
-            // (BR-NOTIF-08 / finding #1: save AFTER raise so a raise failure leaves no marker,
-            // allowing the next scan to retry rather than permanently skipping this invoice)
-            NotificationScanMarker marker = new NotificationScanMarker(
-                    companyId, TYPE_INVOICE_OVERDUE, conditionKey);
+        if (fresh.size() > MAX_SINGLE_NOTICES) {
+            // The query is ordered by due date, so the first one is the oldest.
+            long oldest = ChronoUnit.DAYS.between(fresh.get(0).getDueDate(), today);
+            raiseWithMarkers(new NotificationTrigger(
+                            companyId, null, TYPE_INVOICE_OVERDUE, PERM_AR_VIEW, "AR_INVOICE", null,
+                            Map.of(), summaryKey(TYPE_INVOICE_OVERDUE, null),
+                            fresh.size() + " invoices are overdue",
+                            fresh.size() + " unpaid customer invoices are past their due date. "
+                                    + "The oldest is " + days(oldest) + " overdue."),
+                    fresh.stream().map(i -> newMarker(companyId, TYPE_INVOICE_OVERDUE, i.getUid())).toList());
+            return;
+        }
 
-            long daysOverdue = ChronoUnit.DAYS.between(invoice.getDueDate(), today);
+        Map<Long, String> customers = names.customers(companyId,
+                fresh.stream().map(ArInvoice::getCustomerId).distinct().toList());
+        for (ArInvoice invoice : fresh) {
+            String number = invoice.getDocumentNo() != null ? invoice.getDocumentNo() : invoice.getUid();
             Map<String, String> vals = new HashMap<>();
-            vals.put("invoiceNumber", invoice.getDocumentNo() != null ? invoice.getDocumentNo() : invoice.getUid());
-            vals.put("customerName", "Customer#" + invoice.getCustomerId());
+            // Two catalogues exist: V21 rows use {invoiceNumber}, NotificationTypeSeeder {documentNo}.
+            vals.put("invoiceNumber", number);
+            vals.put("documentNo", number);
+            vals.put("customerName", customers.getOrDefault(invoice.getCustomerId(), "customer"));
             vals.put("outstandingAmount", formatMoney(invoice.getOutstandingAmount(), invoice.getCurrency().value()));
-            vals.put("daysOverdue", String.valueOf(daysOverdue));
+            vals.put("daysOverdue", String.valueOf(ChronoUnit.DAYS.between(invoice.getDueDate(), today)));
             vals.put("sourceUid", invoice.getUid());
 
-            String triggerKey = "scan:" + TYPE_INVOICE_OVERDUE + ":" + invoice.getUid();
-            NotificationTrigger trigger = new NotificationTrigger(
-                    companyId, invoice.getBranchId(), TYPE_INVOICE_OVERDUE, PERM_AR_VIEW,
-                    "AR_INVOICE", invoice.getUid(), vals, triggerKey);
-            try {
-                raiser.raise(trigger);
-                marker.recordNotified(Instant.now());
-                markers.save(marker);
-            } catch (Exception ex) {
-                log.warn("NotificationScanner: failed to raise INVOICE_OVERDUE for invoice uid={}: {}",
-                         invoice.getUid(), ex.getMessage());
-                // marker NOT saved — next scan will retry this invoice (idempotency preserved)
-            }
+            raiseWithMarkers(new NotificationTrigger(
+                            companyId, invoice.getBranchId(), TYPE_INVOICE_OVERDUE, PERM_AR_VIEW,
+                            "AR_INVOICE", invoice.getUid(), vals,
+                            "scan:" + TYPE_INVOICE_OVERDUE + ":" + invoice.getUid()),
+                    List.of(newMarker(companyId, TYPE_INVOICE_OVERDUE, invoice.getUid())));
         }
     }
 
@@ -129,72 +169,164 @@ public class NotificationScanner {
     // Low-stock scanner (D-7)
     // -----------------------------------------------------------------------
 
-    @Transactional
-    public void scanLowStock(Long companyId) {
-        // Re-arm markers for rows now above reorder level (BR-NOTIF-08)
-        List<StockOnHand> aboveReorder = stockOnHand.findAboveReorderByCompany(companyId);
-        for (StockOnHand row : aboveReorder) {
-            String conditionKey = row.getUid() + ":" + row.getBranchId();
-            markers.findByCompanyIdAndTypeKeyAndConditionKey(companyId, TYPE_LOW_STOCK, conditionKey)
-                    .filter(m -> !m.isArmed())
-                    .ifPresent(m -> {
-                        m.reArm(Instant.now());
-                        markers.save(m);
-                    });
-        }
+    void scanLowStock(Long companyId) {
+        LocalDate today = calendar.today(companyId);
+        reArmRecovered(companyId);
+        Map<String, NotificationScanMarker> known = markersByKey(companyId, TYPE_LOW_STOCK);
 
-        // Fire notifications for rows at/below reorder level
-        List<StockOnHand> atOrBelow = stockOnHand.findAtOrBelowReorderByCompany(companyId);
+        List<StockOnHand> due = stockOnHand.findAtOrBelowReorderByCompany(companyId).stream()
+                .filter(row -> isDue(companyId, known.get(conditionKey(row)), today))
+                .toList();
+        if (due.isEmpty()) {
+            return;
+        }
+        // A product no longer sold is not re-ordered, so it raises nothing.
+        Map<Long, String> products = names.activeProducts(companyId,
+                due.stream().map(StockOnHand::getProductId).distinct().toList());
+        Map<Long, List<StockOnHand>> byBranch = new LinkedHashMap<>();
+        for (StockOnHand row : due) {
+            if (products.containsKey(row.getProductId())) {
+                byBranch.computeIfAbsent(row.getBranchId(), b -> new ArrayList<>()).add(row);
+            }
+        }
+        if (byBranch.isEmpty()) {
+            return;
+        }
+        Map<Long, String> branches = names.branches(companyId, byBranch.keySet());
+
+        byBranch.forEach((branchId, rows) -> {
+            String branchName = branches.getOrDefault(branchId, "your branch");
+            if (rows.size() > MAX_SINGLE_NOTICES) {
+                raiseWithMarkers(new NotificationTrigger(
+                                companyId, branchId, TYPE_LOW_STOCK, PERM_STOCK_VIEW,
+                                "STOCK_ON_HAND", null, Map.of(), summaryKey(TYPE_LOW_STOCK, branchId),
+                                rows.size() + " items are low on stock",
+                                rows.size() + " items at " + branchName
+                                        + " are at or below their reorder level."),
+                        rows.stream().map(r -> lowStockMarker(companyId, r, known)).toList());
+            } else {
+                raiseEachLowItem(companyId, today, rows, products, branchName, known);
+            }
+        });
+    }
+
+    private void raiseEachLowItem(Long companyId, LocalDate today, List<StockOnHand> rows,
+                                  Map<Long, String> products, String branchName,
+                                  Map<String, NotificationScanMarker> known) {
         // STK-10: a row may be low against the product's (or branch's) level, not its own.
         Map<Long, BigDecimal> effectiveLevel = new HashMap<>();
-        if (!atOrBelow.isEmpty()) {
-            for (Object[] r : stockOnHand.findEffectiveReorderLevels(companyId,
-                    atOrBelow.stream().map(StockOnHand::getId).toList())) {
-                if (r[0] != null && r[1] != null) {
-                    effectiveLevel.put(((Number) r[0]).longValue(), (BigDecimal) r[1]);
-                }
+        for (Object[] r : stockOnHand.findEffectiveReorderLevels(companyId,
+                rows.stream().map(StockOnHand::getId).toList())) {
+            if (r[0] != null && r[1] != null) {
+                effectiveLevel.put(((Number) r[0]).longValue(), (BigDecimal) r[1]);
             }
         }
-        for (StockOnHand row : atOrBelow) {
-            String conditionKey = row.getUid() + ":" + row.getBranchId();
-            Optional<NotificationScanMarker> existing =
-                    markers.findByCompanyIdAndTypeKeyAndConditionKey(
-                            companyId, TYPE_LOW_STOCK, conditionKey);
-
-            if (existing.isPresent() && !existing.get().isArmed()) {
-                // Already notified and not re-armed — skip (BR-NOTIF-08)
-                continue;
-            }
-
-            // Either no marker or armed (recovered then dipped again) — fire
-            NotificationScanMarker marker = existing.orElseGet(() ->
-                    new NotificationScanMarker(companyId, TYPE_LOW_STOCK, conditionKey));
-
-            Map<String, String> vals = new HashMap<>();
-            vals.put("productName", "Product#" + row.getProductId());
-            vals.put("branchName", "Branch#" + row.getBranchId());
-            vals.put("onHandQty", row.getQuantity().toPlainString());
+        for (StockOnHand row : rows) {
             BigDecimal level = row.getReorderLevel() != null
                     ? row.getReorderLevel() : effectiveLevel.get(row.getId());
-            vals.put("reorderLevel", level != null ? level.toPlainString() : "");
+            Map<String, String> vals = new HashMap<>();
+            vals.put("productName", products.get(row.getProductId()));
+            vals.put("branchName", branchName);
+            vals.put("onHandQty", formatQty(row.getQuantity()));
+            vals.put("reorderLevel", formatQty(level));
             vals.put("sourceUid", row.getUid());
 
-            // Trigger key includes date to distinguish daily crossings
-            LocalDate today = calendar.today(companyId);
-            String triggerKey = "scan:" + TYPE_LOW_STOCK + ":" + row.getUid()
-                                + ":" + row.getBranchId() + ":" + today;
-            NotificationTrigger trigger = new NotificationTrigger(
-                    companyId, row.getBranchId(), TYPE_LOW_STOCK, PERM_STOCK_VIEW,
-                    "STOCK_ON_HAND", row.getUid(), vals, triggerKey);
-            try {
-                raiser.raise(trigger);
-                marker.recordNotified(Instant.now());
-                markers.save(marker);
-            } catch (Exception ex) {
-                log.warn("NotificationScanner: failed to raise LOW_STOCK for stock uid={}: {}",
-                         row.getUid(), ex.getMessage());
-            }
+            // The date tells one day's crossing from the next (isDue allows one per day).
+            raiseWithMarkers(new NotificationTrigger(
+                            companyId, row.getBranchId(), TYPE_LOW_STOCK, PERM_STOCK_VIEW,
+                            "STOCK_ON_HAND", row.getUid(), vals,
+                            "scan:" + TYPE_LOW_STOCK + ":" + conditionKey(row) + ":" + today),
+                    List.of(lowStockMarker(companyId, row, known)));
         }
+    }
+
+    /** Re-arms the markers of rows now above their reorder level (BR-NOTIF-08). */
+    private void reArmRecovered(Long companyId) {
+        List<NotificationScanMarker> silent = markers
+                .findByCompanyIdAndTypeKey(companyId, TYPE_LOW_STOCK).stream()
+                .filter(m -> !m.isArmed())
+                .toList();
+        if (silent.isEmpty()) {
+            return;
+        }
+        Set<String> recovered = new HashSet<>();
+        for (StockOnHand row : stockOnHand.findAboveReorderByCompany(companyId)) {
+            recovered.add(conditionKey(row));
+        }
+        List<NotificationScanMarker> toReArm = silent.stream()
+                .filter(m -> recovered.contains(m.getConditionKey()))
+                .toList();
+        if (!toReArm.isEmpty()) {
+            tx.executeWithoutResult(s -> {
+                Instant now = Instant.now();
+                toReArm.forEach(m -> m.reArm(now));
+                markers.saveAll(toReArm);
+            });
+        }
+    }
+
+    /**
+     * Never notified, or recovered and low again. An item that goes up and down the same day waits
+     * until the next one: the trigger key carries the date, so a second notice would be a duplicate.
+     */
+    private boolean isDue(Long companyId, NotificationScanMarker marker, LocalDate today) {
+        return marker == null
+                || (marker.isArmed() && !today.equals(calendar.dateOf(companyId, marker.getLastNotifiedAt())));
+    }
+
+    // -----------------------------------------------------------------------
+    // Shared
+    // -----------------------------------------------------------------------
+
+    /**
+     * Raises one notice and records its markers in one transaction: both are kept or neither is, so
+     * a failure is retried by the next scan. Never throws.
+     */
+    private void raiseWithMarkers(NotificationTrigger trigger, List<NotificationScanMarker> covered) {
+        try {
+            tx.executeWithoutResult(s -> {
+                raiser.raise(trigger);
+                Instant now = Instant.now();
+                covered.forEach(m -> m.recordNotified(now));
+                markers.saveAll(covered);
+            });
+        } catch (Exception ex) {
+            log.warn("NotificationScanner: could not raise {} for company={} key={}: {}",
+                     trigger.typeKey(), trigger.companyId(), trigger.triggerKey(), ex.getMessage());
+        }
+    }
+
+    private Map<String, NotificationScanMarker> markersByKey(Long companyId, String typeKey) {
+        Map<String, NotificationScanMarker> out = new HashMap<>();
+        markers.findByCompanyIdAndTypeKey(companyId, typeKey).forEach(m -> out.put(m.getConditionKey(), m));
+        return out;
+    }
+
+    private static NotificationScanMarker newMarker(Long companyId, String typeKey, String conditionKey) {
+        return new NotificationScanMarker(companyId, typeKey, conditionKey);
+    }
+
+    private static NotificationScanMarker lowStockMarker(Long companyId, StockOnHand row,
+                                                         Map<String, NotificationScanMarker> known) {
+        NotificationScanMarker existing = known.get(conditionKey(row));
+        return existing != null ? existing : newMarker(companyId, TYPE_LOW_STOCK, conditionKey(row));
+    }
+
+    private static String conditionKey(StockOnHand row) {
+        return row.getUid() + ":" + row.getBranchId();
+    }
+
+    private static String summaryKey(String typeKey, Long branchId) {
+        return "scan:" + typeKey + ":summary:" + (branchId != null ? branchId : "all")
+                + ":" + Instant.now().toEpochMilli();
+    }
+
+    private static String days(long n) {
+        return n == 1 ? "1 day" : n + " days";
+    }
+
+    private static String formatQty(BigDecimal qty) {
+        return qty == null ? "" : new DecimalFormat("#,##0.######").format(qty);
     }
 
     private static String formatMoney(BigDecimal amount, String currency) {

@@ -6,25 +6,32 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.erp.modules.ar.domain.entity.ArInvoice;
 import com.erp.modules.ar.repository.ArInvoiceRepository;
-import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.notifications.domain.entity.NotificationScanMarker;
 import com.erp.modules.notifications.repository.NotificationScanMarkerRepository;
 import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.platform.common.money.CurrencyCode;
+import com.erp.platform.common.time.BusinessZone;
+import com.erp.platform.common.time.CompanyCalendar;
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /**
  * Unit tests for {@link NotificationScanner} (ADR-0024 D-7 / finding #1 fix).
@@ -43,6 +50,8 @@ class NotificationScannerTest {
     private NotificationRaiser               raiser;
     private NotificationScanner             scanner;
 
+    private NotificationScanNames            names;
+
     @BeforeEach
     void setUp() {
         companies   = mock(CompanyRepository.class);
@@ -50,144 +59,202 @@ class NotificationScannerTest {
         stockOnHand = mock(StockOnHandRepository.class);
         markers     = mock(NotificationScanMarkerRepository.class);
         raiser      = mock(NotificationRaiser.class);
-        scanner     = new NotificationScanner(companies, arInvoices, stockOnHand, markers, raiser, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+        names       = mock(NotificationScanNames.class);
+        when(names.activeProducts(any(), any())).thenReturn(Map.of(42L, "Sugar 1kg"));
+        when(names.customers(any(), any())).thenReturn(Map.of(99L, "Asha Stores"));
+        when(names.branches(any(), any())).thenReturn(Map.of(1L, "Main"));
+        scanner     = new NotificationScanner(companies, arInvoices, stockOnHand, markers, raiser, names,
+                CompanyCalendar.fixed(BusinessZone.DEFAULT, Clock.systemUTC()),
+                mock(PlatformTransactionManager.class));
     }
 
-    // -------------------------------------------------------------------------
-    // Finding #1 (HIGH): marker must NOT be saved when raiser.raise() throws
-    // -------------------------------------------------------------------------
+    // ---- Overdue ----
 
-    /**
-     * Before the fix: markers.save(marker) was called BEFORE raiser.raise(), so a raise failure
-     * would persist a marker and permanently suppress retry on the next scan.
-     * After the fix: markers.save() is only called inside the try block after raise() succeeds.
-     */
+    /** A raise failure leaves no marker, so the next scan retries (BR-NOTIF-08). */
     @Test
     void scanOverdue_raiseFails_markerNotPersisted_allowsRetryOnNextScan() {
-        Long companyId = 1L;
-        ArInvoice invoice = mockOverdueInvoice("INV-001-UID", companyId, 1L, LocalDate.now().minusDays(5));
-
-        when(arInvoices.findOverdueByCompany(eq(companyId), any(LocalDate.class)))
-                .thenReturn(List.of(invoice));
-        // No existing marker for this invoice
-        when(markers.findByCompanyIdAndTypeKeyAndConditionKey(
-                companyId, NotificationScanner.TYPE_INVOICE_OVERDUE, "INV-001-UID"))
-                .thenReturn(Optional.empty());
-
-        // Simulate a transient failure in raise (e.g. DB error, template missing)
+        overdue(1);
         doThrow(new RuntimeException("transient failure")).when(raiser).raise(any());
 
-        // Must not throw — the scanner catches and logs
-        scanner.scanOverdue(companyId);
+        scanner.scanOverdue(1L);
 
-        // CRITICAL: marker must NOT have been saved (no call to markers.save at all)
-        verify(markers, never()).save(any(NotificationScanMarker.class));
+        verify(markers, never()).saveAll(any());
     }
 
-    /**
-     * Happy path: when raise() succeeds the marker is persisted exactly once,
-     * with recordNotified() called on it (so lastNotifiedAt and armed=false are set).
-     */
     @Test
-    void scanOverdue_raiseSucceeds_markerPersistedOnce() {
-        Long companyId = 1L;
-        ArInvoice invoice = mockOverdueInvoice("INV-002-UID", companyId, 1L, LocalDate.now().minusDays(3));
+    void scanOverdue_raisesWithRealNames_forBothTemplateCatalogues() {
+        overdue(1);
 
-        when(arInvoices.findOverdueByCompany(eq(companyId), any(LocalDate.class)))
-                .thenReturn(List.of(invoice));
-        when(markers.findByCompanyIdAndTypeKeyAndConditionKey(
-                companyId, NotificationScanner.TYPE_INVOICE_OVERDUE, "INV-002-UID"))
-                .thenReturn(Optional.empty());
-        when(markers.save(any(NotificationScanMarker.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        scanner.scanOverdue(1L);
 
-        scanner.scanOverdue(companyId);
-
-        // Marker saved exactly once (after raise)
-        ArgumentCaptor<NotificationScanMarker> captor =
-                ArgumentCaptor.forClass(NotificationScanMarker.class);
-        verify(markers).save(captor.capture());
-
-        NotificationScanMarker saved = captor.getValue();
-        assertThat(saved.getTypeKey()).isEqualTo(NotificationScanner.TYPE_INVOICE_OVERDUE);
-        assertThat(saved.getConditionKey()).isEqualTo("INV-002-UID");
-        // recordNotified() was called: lastNotifiedAt is non-null, armed=false
-        assertThat(saved.getLastNotifiedAt()).isNotNull();
-        assertThat(saved.isArmed()).isFalse();
+        NotificationTrigger trigger = raised(1).get(0);
+        assertThat(trigger.templateValues())
+                .containsEntry("documentNo", "INV-0")
+                .containsEntry("invoiceNumber", "INV-0")
+                .containsEntry("customerName", "Asha Stores")
+                .containsEntry("outstandingAmount", "TZS 500.00");
+        assertThat(savedMarkers()).singleElement().satisfies(m -> {
+            assertThat(m.getConditionKey()).isEqualTo("INV-0");
+            assertThat(m.isArmed()).isFalse();
+        });
     }
 
-    /**
-     * Existing marker means already-notified: skip this invoice, no raise, no additional save.
-     */
     @Test
     void scanOverdue_existingMarker_invoiceSkipped() {
-        Long companyId = 1L;
-        ArInvoice invoice = mockOverdueInvoice("INV-003-UID", companyId, 1L, LocalDate.now().minusDays(1));
+        overdue(1);
+        known(new NotificationScanMarker(1L, NotificationScanner.TYPE_INVOICE_OVERDUE, "INV-0"));
 
-        when(arInvoices.findOverdueByCompany(eq(companyId), any(LocalDate.class)))
-                .thenReturn(List.of(invoice));
-        when(markers.findByCompanyIdAndTypeKeyAndConditionKey(
-                companyId, NotificationScanner.TYPE_INVOICE_OVERDUE, "INV-003-UID"))
-                .thenReturn(Optional.of(mock(NotificationScanMarker.class)));
-
-        scanner.scanOverdue(companyId);
+        scanner.scanOverdue(1L);
 
         verify(raiser, never()).raise(any());
-        verify(markers, never()).save(any());
+        verify(markers, never()).saveAll(any());
     }
 
-    // -------------------------------------------------------------------------
-    // Low-stock scanner: marker is already saved only after raise (no regression)
-    // -------------------------------------------------------------------------
+    @Test
+    void scanOverdue_atTheLimit_oneNoticeEach_aboveIt_oneSummary() {
+        overdue(NotificationScanner.MAX_SINGLE_NOTICES);
+        scanner.scanOverdue(1L);
+        assertThat(raised(NotificationScanner.MAX_SINGLE_NOTICES)).allMatch(t -> t.titleOverride() == null);
+
+        org.mockito.Mockito.clearInvocations(raiser, markers);
+        overdue(NotificationScanner.MAX_SINGLE_NOTICES + 1);
+        scanner.scanOverdue(1L);
+        assertThat(raised(1).get(0).titleOverride()).isEqualTo("6 invoices are overdue");
+        assertThat(savedMarkers()).hasSize(6);
+    }
+
+    // ---- Low stock ----
 
     @Test
     void scanLowStock_raiseFails_markerNotPersisted() {
-        Long companyId = 1L;
-        StockOnHand row = mockLowStockRow("SOH-001-UID", companyId, 1L,
-                new BigDecimal("5"), new BigDecimal("10"));
-
-        when(stockOnHand.findAboveReorderByCompany(companyId)).thenReturn(List.of());
-        when(stockOnHand.findAtOrBelowReorderByCompany(companyId)).thenReturn(List.of(row));
-        when(markers.findByCompanyIdAndTypeKeyAndConditionKey(
-                companyId, NotificationScanner.TYPE_LOW_STOCK, "SOH-001-UID:1"))
-                .thenReturn(Optional.empty());
-
+        low(1);
         doThrow(new RuntimeException("transient failure")).when(raiser).raise(any());
 
-        scanner.scanLowStock(companyId);
+        scanner.scanLowStock(1L);
 
-        // Marker save is skipped when raise throws
-        verify(markers, never()).save(any(NotificationScanMarker.class));
+        verify(markers, never()).saveAll(any());
     }
 
     @Test
-    void scanLowStock_raiseSucceeds_markerSavedWithArmedFalse() {
-        Long companyId = 1L;
-        StockOnHand row = mockLowStockRow("SOH-002-UID", companyId, 1L,
-                new BigDecimal("3"), new BigDecimal("10"));
+    void scanLowStock_raisesWithRealNames() {
+        low(1);
 
-        when(stockOnHand.findAboveReorderByCompany(companyId)).thenReturn(List.of());
-        when(stockOnHand.findAtOrBelowReorderByCompany(companyId)).thenReturn(List.of(row));
-        when(markers.findByCompanyIdAndTypeKeyAndConditionKey(
-                companyId, NotificationScanner.TYPE_LOW_STOCK, "SOH-002-UID:1"))
-                .thenReturn(Optional.empty());
-        when(markers.save(any(NotificationScanMarker.class)))
-                .thenAnswer(inv -> inv.getArgument(0));
+        scanner.scanLowStock(1L);
 
-        scanner.scanLowStock(companyId);
+        assertThat(raised(1).get(0).templateValues())
+                .containsEntry("productName", "Sugar 1kg")
+                .containsEntry("branchName", "Main")
+                .containsEntry("onHandQty", "3")
+                .containsEntry("reorderLevel", "10");
+        assertThat(savedMarkers()).singleElement()
+                .satisfies(m -> assertThat(m.isArmed()).isFalse());
+    }
 
-        ArgumentCaptor<NotificationScanMarker> captor =
-                ArgumentCaptor.forClass(NotificationScanMarker.class);
-        verify(markers).save(captor.capture());
+    @Test
+    void scanLowStock_manyItems_oneSummaryForTheBranch() {
+        low(40);
 
-        NotificationScanMarker saved = captor.getValue();
-        assertThat(saved.getTypeKey()).isEqualTo(NotificationScanner.TYPE_LOW_STOCK);
-        assertThat(saved.isArmed()).isFalse();
+        scanner.scanLowStock(1L);
+
+        NotificationTrigger trigger = raised(1).get(0);
+        assertThat(trigger.titleOverride()).isEqualTo("40 items are low on stock");
+        assertThat(trigger.bodyOverride()).contains("Main");
+        assertThat(trigger.triggerKey()).hasSizeLessThanOrEqualTo(80);
+        assertThat(savedMarkers()).hasSize(40);
+    }
+
+    @Test
+    void scanLowStock_productNoLongerSold_raisesNothing() {
+        low(1);
+        when(names.activeProducts(any(), any())).thenReturn(Map.of());
+
+        scanner.scanLowStock(1L);
+
+        verify(raiser, never()).raise(any());
+    }
+
+    @Test
+    void scanLowStock_stillLow_isNotRepeated() {
+        low(1);
+        known(lowMarker(Instant.now().minus(3, ChronoUnit.DAYS), false));
+
+        scanner.scanLowStock(1L);
+
+        verify(raiser, never()).raise(any());
+    }
+
+    @Test
+    void scanLowStock_recoveredThenLowAgain_raisesOnALaterDayOnly() {
+        low(1);
+        known(lowMarker(Instant.now(), true));
+        scanner.scanLowStock(1L);
+        verify(raiser, never()).raise(any());
+
+        known(lowMarker(Instant.now().minus(2, ChronoUnit.DAYS), true));
+        scanner.scanLowStock(1L);
+        raised(1);
+    }
+
+    @Test
+    void scanLowStock_recovered_reArmsTheMarker() {
+        NotificationScanMarker marker = lowMarker(Instant.now().minus(2, ChronoUnit.DAYS), false);
+        known(marker);
+        StockOnHand row = mockLowStockRow("SOH-0", 1L, 1L, new BigDecimal("50"), new BigDecimal("10"));
+        when(stockOnHand.findAboveReorderByCompany(1L)).thenReturn(List.of(row));
+
+        scanner.scanLowStock(1L);
+
+        assertThat(marker.isArmed()).isTrue();
+        verify(raiser, never()).raise(any());
     }
 
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    private void overdue(int count) {
+        List<ArInvoice> list = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            list.add(mockOverdueInvoice("INV-" + i, 1L, 1L, LocalDate.now().minusDays(5)));
+        }
+        when(arInvoices.findOverdueByCompany(eq(1L), any(LocalDate.class))).thenReturn(list);
+    }
+
+    private void low(int count) {
+        List<StockOnHand> list = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            list.add(mockLowStockRow("SOH-" + i, 1L, 1L, new BigDecimal("3.000000"), new BigDecimal("10.000000")));
+        }
+        when(stockOnHand.findAtOrBelowReorderByCompany(1L)).thenReturn(list);
+    }
+
+    private void known(NotificationScanMarker marker) {
+        when(markers.findByCompanyIdAndTypeKey(1L, marker.getTypeKey())).thenReturn(List.of(marker));
+    }
+
+    private static NotificationScanMarker lowMarker(Instant notifiedAt, boolean armed) {
+        NotificationScanMarker m = new NotificationScanMarker(1L, NotificationScanner.TYPE_LOW_STOCK, "SOH-0:1");
+        m.recordNotified(notifiedAt);
+        if (armed) {
+            m.reArm(Instant.now());
+        }
+        return m;
+    }
+
+    private List<NotificationTrigger> raised(int times) {
+        ArgumentCaptor<NotificationTrigger> captor = ArgumentCaptor.forClass(NotificationTrigger.class);
+        verify(raiser, times(times)).raise(captor.capture());
+        return captor.getAllValues();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<NotificationScanMarker> savedMarkers() {
+        ArgumentCaptor<Iterable<NotificationScanMarker>> captor = ArgumentCaptor.forClass(Iterable.class);
+        verify(markers).saveAll(captor.capture());
+        List<NotificationScanMarker> out = new ArrayList<>();
+        captor.getValue().forEach(out::add);
+        return out;
+    }
 
     private ArInvoice mockOverdueInvoice(String uid, Long companyId, Long branchId,
                                           LocalDate dueDate) {
