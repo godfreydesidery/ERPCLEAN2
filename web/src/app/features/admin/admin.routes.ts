@@ -169,6 +169,12 @@ export const ADMIN_ROUTES: Routes = [
       import('./products/product-labels.component').then((m) => m.ProductLabelsComponent),
   },
   {
+    path: 'products/scale-labels',
+    canActivate: [requirePermission('PRODUCT.VIEW')],
+    loadComponent: () =>
+      import('./products/scale-labels.component').then((m) => m.ScaleLabelsComponent),
+  },
+  {
     path: 'products/variants',
     canActivate: [requirePermission('PRODUCT.VIEW')],
     loadComponent: () =>

@@ -14,7 +14,7 @@ import jakarta.validation.constraints.Size;
  * Code and companyId are immutable once set; all other fields may be changed.
  */
 public record UpdateBarcodeSymbologyRuleRequest(
-        @NotBlank String name,
+        @NotBlank @Size(max = 120) String name,
         @NotBlank @Size(min = 1, max = 8) String prefix,
         @NotNull SymbologyValueKind valueKind,
         @PositiveOrZero short itemCodeStart,

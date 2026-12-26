@@ -231,6 +231,7 @@ export class ShellComponent {
         { label: 'Print Labels', route: '/admin/products/labels', icon: 'bi-upc', available: true, permission: 'PRODUCT.VIEW' },
         { label: 'Price Lists', route: '/admin/price-lists', icon: 'bi-tags', available: true, permission: 'PRICELIST.VIEW' },
         { label: 'Units of Measure', route: '/admin/units', icon: 'bi-rulers', available: true, permission: 'UOM.VIEW' },
+        { label: 'Scale Labels', route: '/admin/products/scale-labels', icon: 'bi-upc-scan', available: true, permission: 'PRODUCT.VIEW', keywords: ['weight', 'barcode', 'mizani'] },
       ],
     },
     // ── Bulk / mass data tools (Excel import wizard + rule-based price change) ─

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -11,6 +12,7 @@ import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.products.domain.dto.BarcodeSymbologyRuleDto;
 import com.erp.modules.products.domain.dto.CreateBarcodeSymbologyRuleRequest;
 import com.erp.modules.products.domain.dto.EmbeddedBarcodeDecode;
+import com.erp.modules.products.domain.dto.UpdateBarcodeSymbologyRuleRequest;
 import com.erp.modules.products.domain.entity.BarcodeSymbologyRule;
 import com.erp.modules.products.domain.enums.SymbologyItemMatch;
 import com.erp.modules.products.domain.enums.SymbologyValueKind;
@@ -239,6 +241,63 @@ class BarcodeSymbologyRuleServiceImplTest {
         verify(ruleRepo).save(any(BarcodeSymbologyRule.class));
         assertThat(dto.prefix()).isEqualTo("21");
         assertThat(dto.valueKind()).isEqualTo(SymbologyValueKind.WEIGHT);
+    }
+
+    // -------------------------------------------------------------------------
+    // CRUD — a layout that cannot be read is refused
+    // -------------------------------------------------------------------------
+
+    @Test
+    void create_layoutThatCannotBeRead_isRefused() {
+        var company = mockCompany();
+        when(companies.findByUid("C1")).thenReturn(Optional.of(company));
+
+        assertRefused("21", 2, 5, 6, 5, 3, "same digits");      // digit 7 is both
+        assertRefused("21", 7, 5, 3, 5, 3, "same digits");      // the value comes first
+        assertRefused("21", 7, 5, 1, 5, 3, "first digits");     // the value starts inside "21"
+        assertRefused("21", 2, 5, 60, 5, 3, "at most 64");
+        assertRefused("21", 2, 5, 7, 19, 3, "at most 18");
+        assertRefused("21", 2, 5, 7, 5, 6, "decimal places");
+        verify(ruleRepo, never()).save(any());
+    }
+
+    @Test
+    void update_layoutThatCannotBeRead_isRefused_andNothingChanges() {
+        BarcodeSymbologyRule rule = rule("21", (short) 2, (short) 5, (short) 7, (short) 5,
+                (short) 3, SymbologyValueKind.WEIGHT);
+        when(ruleRepo.findByUid("R1")).thenReturn(Optional.of(rule));
+
+        assertThatThrownBy(() -> service.updateByUid("R1", new UpdateBarcodeSymbologyRuleRequest(
+                "New name", "21", SymbologyValueKind.WEIGHT, (short) 2, (short) 6, (short) 7,
+                (short) 5, (short) 3, SymbologyItemMatch.BARCODE, null, 100)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("same digits");
+        assertThat(rule.getName()).isEqualTo("Test Rule");
+        assertThat(rule.getItemCodeLength()).isEqualTo((short) 5);
+    }
+
+    @Test
+    void create_itemCodeIncludingTheFirstDigits_isAllowed() {
+        var company = mockCompany();
+        when(companies.findByUid("C1")).thenReturn(Optional.of(company));
+        when(ruleRepo.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        assertThat(service.create(request("21", 0, 7, 7, 5, 3)).itemCodeLength()).isEqualTo((short) 7);
+    }
+
+    private void assertRefused(String prefix, int itemStart, int itemLength, int valueStart,
+                               int valueLength, int decimals, String message) {
+        assertThatThrownBy(() -> service.create(
+                request(prefix, itemStart, itemLength, valueStart, valueLength, decimals)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(message);
+    }
+
+    private static CreateBarcodeSymbologyRuleRequest request(String prefix, int itemStart,
+            int itemLength, int valueStart, int valueLength, int decimals) {
+        return new CreateBarcodeSymbologyRuleRequest("C1", "W", "Weight", prefix,
+                SymbologyValueKind.WEIGHT, (short) itemStart, (short) itemLength,
+                (short) valueStart, (short) valueLength, (short) decimals);
     }
 
     // -------------------------------------------------------------------------
