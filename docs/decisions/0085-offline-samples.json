@@ -1,0 +1,316 @@
+{
+  "about": [
+    "Samples for ADR-0085 part D, POST /api/v1/pos/offline-sync. Server and till both test against this file.",
+    "Currency TZS (no decimals). VAT 18% STANDARD. Prices exclude VAT: item 101 = 12000, item 102 = 6000, both sold in unit 11. 201 = walk-in customer. Service charge 10% on dine-in, VAT included in the charge.",
+    "Ids and uids are placeholders. The charge = food gross (after VAT) * percent / 100, rounded half up to the currency's decimals.",
+    "Each response is the data member of the usual ApiResponse envelope. Invoice and order numbers are whatever the server gives."
+  ],
+  "samples": [
+    {
+      "name": "newOrderSentBilledPaidOffline",
+      "about": "An order opened, sent, billed and paid without internet: 10% service charge, cash, cash tip.",
+      "request": {
+        "tillUid": "01J0TILL000000000000000001",
+        "sessions": [],
+        "periods": [],
+        "restaurantOrders": [
+          {
+            "clientKey": "R-T1-000012|0f4f8a52-6f2e-4d0e-9a53-6f4a2f1c9a01",
+            "orderUid": null,
+            "offlineNumber": "R-T1-000012",
+            "orderType": "DINE_IN",
+            "tableUid": "01J0TABLE00000000000000001",
+            "guestCount": 2,
+            "customerName": null,
+            "notes": null,
+            "openedAt": "2026-12-26T09:00:00Z",
+            "waiterUid": "01J0USER000000000000000001",
+            "waiterUnconfirmed": true,
+            "billedAt": "2026-12-26T09:30:00Z",
+            "billedTotal": 23364,
+            "lines": [
+              {
+                "uid": "01J0LINE000000000000000001",
+                "parentUid": null,
+                "productId": "101",
+                "unitId": "11",
+                "quantity": 1,
+                "note": null,
+                "course": 1,
+                "held": false,
+                "addedAt": "2026-12-26T09:01:00Z",
+                "sentAt": "2026-12-26T09:02:00Z",
+                "round": 1,
+                "sentByUid": "01J0USER000000000000000001"
+              },
+              {
+                "uid": "01J0LINE000000000000000002",
+                "parentUid": null,
+                "productId": "102",
+                "unitId": "11",
+                "quantity": 1,
+                "note": null,
+                "course": 1,
+                "held": false,
+                "addedAt": "2026-12-26T09:01:00Z",
+                "sentAt": "2026-12-26T09:02:00Z",
+                "round": 1,
+                "sentByUid": "01J0USER000000000000000001"
+              }
+            ]
+          }
+        ],
+        "sales": [
+          {
+            "idempotencyKey": "off-sale-000045",
+            "offlineNumber": "OFF-T1-000045",
+            "soldAt": "2026-12-26T09:40:00Z",
+            "sessionUid": "01J0SESS000000000000000001",
+            "sessionClientKey": null,
+            "customerId": "201",
+            "currency": "TZS",
+            "lines": [
+              {
+                "productId": "101",
+                "unitId": "11",
+                "quantity": 1,
+                "unitPrice": 12000,
+                "priceInclusive": false
+              },
+              {
+                "productId": "102",
+                "unitId": "11",
+                "quantity": 1,
+                "unitPrice": 6000,
+                "priceInclusive": false
+              }
+            ],
+            "tenders": [
+              {
+                "tenderType": "CASH",
+                "amount": 25000,
+                "reference": null
+              }
+            ],
+            "grossTotal": 23364,
+            "ageVerified": null,
+            "notes": null,
+            "rungByUid": "01J0USER000000000000000001",
+            "restaurant": {
+              "clientKey": "R-T1-000012|0f4f8a52-6f2e-4d0e-9a53-6f4a2f1c9a01",
+              "orderUid": null,
+              "lines": [
+                {
+                  "uid": "01J0LINE000000000000000001",
+                  "quantity": 1
+                },
+                {
+                  "uid": "01J0LINE000000000000000002",
+                  "quantity": 1
+                }
+              ],
+              "serviceChargePercent": 10,
+              "serviceChargeAmount": 2124,
+              "tips": [
+                {
+                  "tenderType": "CASH",
+                  "amount": 2000,
+                  "reference": null
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "response": {
+        "sessions": [],
+        "sales": [
+          {
+            "offlineNumber": "OFF-T1-000045",
+            "idempotencyKey": "off-sale-000045",
+            "status": "POSTED",
+            "invoiceUid": "01J0INV0000000000000000001",
+            "invoiceNumber": "SI-000001",
+            "flags": [],
+            "message": null
+          }
+        ],
+        "periodsRecorded": 0,
+        "restaurantOrders": [
+          {
+            "clientKey": "R-T1-000012|0f4f8a52-6f2e-4d0e-9a53-6f4a2f1c9a01",
+            "orderUid": "01J0ORDER00000000000000001",
+            "orderNumber": "ORD-0001",
+            "status": "SAVED",
+            "followOnOrderUid": null,
+            "message": null
+          }
+        ]
+      },
+      "totals": {
+        "foodGross": 21240,
+        "serviceChargeAmount": 2124,
+        "serviceChargeNet": 1800,
+        "serviceChargeVat": 324,
+        "net": 19800,
+        "vat": 3564,
+        "gross": 23364,
+        "tendered": 25000,
+        "change": 1636,
+        "tips": 2000,
+        "cashIntoDrawer": 25364
+      }
+    },
+    {
+      "name": "linesAddedToServerOrderPaidOffline",
+      "about": "The order already exists on the server with one item (101) sent online. Two of item 102 are added offline, then all is paid with cash and mobile money.",
+      "serverOrderBefore": {
+        "orderUid": "01J0ORDER00000000000000002",
+        "lines": [
+          {
+            "uid": "01J0LINE000000000000000010",
+            "productId": "101",
+            "quantity": 1,
+            "status": "SENT"
+          }
+        ]
+      },
+      "request": {
+        "tillUid": "01J0TILL000000000000000001",
+        "sessions": [],
+        "periods": [],
+        "restaurantOrders": [
+          {
+            "clientKey": "R-T1-000013|0f4f8a52-6f2e-4d0e-9a53-6f4a2f1c9a02",
+            "orderUid": "01J0ORDER00000000000000002",
+            "offlineNumber": "R-T1-000013",
+            "orderType": "DINE_IN",
+            "tableUid": "01J0TABLE00000000000000001",
+            "guestCount": null,
+            "customerName": null,
+            "notes": null,
+            "openedAt": "2026-12-26T10:00:00Z",
+            "waiterUid": "01J0USER000000000000000001",
+            "waiterUnconfirmed": true,
+            "billedAt": "2026-12-26T10:20:00Z",
+            "billedTotal": 31152,
+            "lines": [
+              {
+                "uid": "01J0LINE000000000000000011",
+                "parentUid": null,
+                "productId": "102",
+                "unitId": "11",
+                "quantity": 2,
+                "note": null,
+                "course": 1,
+                "held": false,
+                "addedAt": "2026-12-26T10:05:00Z",
+                "sentAt": "2026-12-26T10:06:00Z",
+                "round": 1,
+                "sentByUid": "01J0USER000000000000000001"
+              }
+            ]
+          }
+        ],
+        "sales": [
+          {
+            "idempotencyKey": "off-sale-000046",
+            "offlineNumber": "OFF-T1-000046",
+            "soldAt": "2026-12-26T10:30:00Z",
+            "sessionUid": "01J0SESS000000000000000001",
+            "sessionClientKey": null,
+            "customerId": "201",
+            "currency": "TZS",
+            "lines": [
+              {
+                "productId": "101",
+                "unitId": "11",
+                "quantity": 1,
+                "unitPrice": 12000,
+                "priceInclusive": false
+              },
+              {
+                "productId": "102",
+                "unitId": "11",
+                "quantity": 2,
+                "unitPrice": 6000,
+                "priceInclusive": false
+              }
+            ],
+            "tenders": [
+              {
+                "tenderType": "CASH",
+                "amount": 20000,
+                "reference": null
+              },
+              {
+                "tenderType": "MOBILE_MONEY",
+                "amount": 11152,
+                "reference": "MM-000123"
+              }
+            ],
+            "grossTotal": 31152,
+            "ageVerified": null,
+            "notes": null,
+            "rungByUid": "01J0USER000000000000000001",
+            "restaurant": {
+              "clientKey": "R-T1-000013|0f4f8a52-6f2e-4d0e-9a53-6f4a2f1c9a02",
+              "orderUid": "01J0ORDER00000000000000002",
+              "lines": [
+                {
+                  "uid": "01J0LINE000000000000000010",
+                  "quantity": 1
+                },
+                {
+                  "uid": "01J0LINE000000000000000011",
+                  "quantity": 2
+                }
+              ],
+              "serviceChargePercent": 10,
+              "serviceChargeAmount": 2832,
+              "tips": []
+            }
+          }
+        ]
+      },
+      "response": {
+        "sessions": [],
+        "sales": [
+          {
+            "offlineNumber": "OFF-T1-000046",
+            "idempotencyKey": "off-sale-000046",
+            "status": "POSTED",
+            "invoiceUid": "01J0INV0000000000000000002",
+            "invoiceNumber": "SI-000002",
+            "flags": [],
+            "message": null
+          }
+        ],
+        "periodsRecorded": 0,
+        "restaurantOrders": [
+          {
+            "clientKey": "R-T1-000013|0f4f8a52-6f2e-4d0e-9a53-6f4a2f1c9a02",
+            "orderUid": "01J0ORDER00000000000000002",
+            "orderNumber": "ORD-0002",
+            "status": "SAVED",
+            "followOnOrderUid": null,
+            "message": null
+          }
+        ]
+      },
+      "totals": {
+        "foodGross": 28320,
+        "serviceChargeAmount": 2832,
+        "serviceChargeNet": 2400,
+        "serviceChargeVat": 432,
+        "net": 26400,
+        "vat": 4752,
+        "gross": 31152,
+        "tendered": 31152,
+        "change": 0,
+        "tips": 0,
+        "cashIntoDrawer": 20000
+      }
+    }
+  ]
+}
