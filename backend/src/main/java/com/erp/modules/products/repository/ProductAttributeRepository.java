@@ -18,6 +18,11 @@ public interface ProductAttributeRepository extends JpaRepository<ProductAttribu
 
     List<ProductAttribute> findByCompanyIdAndIdIn(Long companyId, Collection<Long> ids);
 
+    @Query("SELECT a FROM ProductAttribute a WHERE a.companyId = :companyId "
+            + "AND LOWER(TRIM(a.name)) = LOWER(TRIM(:name))")
+    Optional<ProductAttribute> findByName(@Param("companyId") Long companyId,
+                                          @Param("name") String name);
+
     @Query("SELECT COUNT(a) > 0 FROM ProductAttribute a WHERE a.companyId = :companyId "
             + "AND LOWER(TRIM(a.name)) = LOWER(TRIM(:name)) AND a.id <> :exceptId")
     boolean nameTaken(@Param("companyId") Long companyId, @Param("name") String name,
