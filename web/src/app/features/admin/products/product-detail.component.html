@@ -355,6 +355,8 @@
       </div>
     </div>
 
+    <app-medicine-card [productUid]="uid()" [companyId]="product()!.companyId" [hasDetails]="!!product()!.medicine" />
+
     <!-- ── Barcodes ──────────────────────────────────────────────────────── -->
     <div class="erp-card mb-3">
       <div class="erp-card__head">

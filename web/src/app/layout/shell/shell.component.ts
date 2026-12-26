@@ -647,6 +647,16 @@ export class ShellComponent {
         { label: 'Dashboard', route: '/admin/dashboard', icon: 'bi-speedometer2', available: true, permission: 'BI.VIEW' },
       ],
     },
+    // ── Pharmacy (ADR-0087) ───────────────────────────────────────────────────
+    {
+      label: 'Pharmacy',
+      items: [
+        { label: 'Prescriptions', route: '/admin/pharmacy/prescriptions', icon: 'bi-prescription2', available: true, permission: 'PHARMACY.PRESCRIPTION.VIEW', keywords: ['prescription', 'rx', 'repeat', 'dawa'] },
+        { label: 'Patients', route: '/admin/pharmacy/patients', icon: 'bi-person-vcard', available: true, permission: 'PHARMACY.PRESCRIPTION.VIEW', keywords: ['patient', 'history'] },
+        { label: 'Sales to Check', route: '/admin/pharmacy/sales-to-check', icon: 'bi-clipboard-check', available: true, permission: 'PHARMACY.PRESCRIPTION.VIEW', keywords: ['pharmacist', 'without prescription', 'dispensed'] },
+        { label: 'Controlled Register', route: '/admin/pharmacy/controlled-register', icon: 'bi-journal-medical', available: true, permission: 'PHARMACY.CONTROLLED.VIEW', keywords: ['controlled drugs', 'register', 'narcotics', 'balance check'] },
+      ],
+    },
     // ── Point of Sale ─────────────────────────────────────────────────────────
     {
       label: 'Point of Sale',
@@ -727,6 +737,7 @@ export class ShellComponent {
     'FX / Currency': 'bi-currency-exchange',
     Analytics: 'bi-graph-up',
     'Point of Sale': 'bi-shop',
+    Pharmacy: 'bi-capsule',
   };
 
   /** The current URL (path only), kept in step with the router. */

@@ -327,6 +327,9 @@ export interface SalesSettingsDto {
   posVarianceTolerance?: number | null;
   /** ADR-0084: a cashier may reconcile their own shift. */
   posAllowSelfReconcile?: boolean;
+  /** ADR-0087: what a sale of a prescription medicine asks for. Absent on an older server. */
+  prescriptionAction?: 'OFF' | 'RECORD' | 'REQUIRE';
+  controlledSecondPerson?: boolean;
 }
 
 /**
@@ -368,6 +371,9 @@ export interface UpdateSalesSettingsRequest {
   posCountByDenomination?: boolean;
   posVarianceTolerance?: number;
   posAllowSelfReconcile?: boolean;
+  /** ADR-0087. Absent = unchanged. */
+  prescriptionAction?: 'OFF' | 'RECORD' | 'REQUIRE';
+  controlledSecondPerson?: boolean;
 }
 
 // ── FiscalReceiptDto (D-6: EFD / fiscal receipts, ADR-0049) ───────────────────

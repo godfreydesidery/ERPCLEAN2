@@ -572,3 +572,36 @@ describe('SalesSettingsComponent', () => {
     }
   });
 });
+
+describe('SalesSettingsComponent pharmacy settings (ADR-0087)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function load(settings: object) {
+    makeBed();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SalesSettingsComponent);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/by-company/CO1`).flush(settings);
+    fixture.detectChanges();
+    return { http, fixture, comp: fixture.componentInstance };
+  }
+
+  it('shows the two pharmacy settings and saves them', () => {
+    const { http, fixture, comp } = load({ ...STUB_SETTINGS, prescriptionAction: 'OFF', controlledSecondPerson: false });
+    expect(fixture.nativeElement.querySelector('#prescriptionAction')).not.toBeNull();
+    comp.fPrescriptionAction.set('REQUIRE');
+    comp.fControlledSecondPerson.set(true);
+    expect(comp.prescriptionHint()).toContain('cannot sell');
+    comp.save();
+    const put = http.expectOne(BASE);
+    expect(put.request.body.prescriptionAction).toBe('REQUIRE');
+    expect(put.request.body.controlledSecondPerson).toBe(true);
+  });
+
+  it('shows and sends nothing when the server has no such fields', () => {
+    const { http, fixture, comp } = load(STUB_SETTINGS);
+    expect(fixture.nativeElement.querySelector('#prescriptionAction')).toBeNull();
+    comp.save();
+    expect('prescriptionAction' in http.expectOne(BASE).request.body).toBe(false);
+  });
+});

@@ -1138,5 +1138,10 @@
       </div>
     }
 
+    <!-- Medicine details (ADR-0087): saved on their own, once the product exists. -->
+    @if (savedUid(); as medicineUid) {
+      <app-medicine-card [productUid]="medicineUid" [companyId]="selectedCompanyId()" [hasDetails]="!!product()?.medicine" />
+    }
+
   }<!-- /canManage && selectedCompany -->
 </section>

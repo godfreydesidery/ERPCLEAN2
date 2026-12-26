@@ -345,6 +345,37 @@
                     </span>
                   </div>
 
+                  <!-- Pharmacy (ADR-0087) -->
+                  @if (pharmacySettings()) {
+                    <fieldset class="mb-3">
+                      <legend class="fs-6 fw-semibold">Pharmacy</legend>
+                      <div class="mb-3">
+                        <label class="form-label small text-muted mb-1" for="prescriptionAction">Prescription medicines</label>
+                        <select id="prescriptionAction" name="prescriptionAction" class="form-select"
+                                style="max-width:320px" aria-describedby="prescriptionActionHint"
+                                [ngModel]="fPrescriptionAction()" (ngModelChange)="fPrescriptionAction.set($event)"
+                                [disabled]="saving() || !canEdit()">
+                          <option value="OFF">No check</option>
+                          <option value="RECORD">Allow, and list for the pharmacist</option>
+                          <option value="REQUIRE">Require a prescription</option>
+                        </select>
+                        <span class="hint" id="prescriptionActionHint">{{ prescriptionHint() }}</span>
+                      </div>
+                      <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="controlledSecondPerson"
+                               name="controlledSecondPerson" aria-describedby="controlledSecondPersonHint"
+                               [ngModel]="fControlledSecondPerson()" (ngModelChange)="fControlledSecondPerson.set($event)"
+                               [disabled]="saving() || !canEdit()" />
+                        <label class="form-check-label" for="controlledSecondPerson">
+                          Two people for every controlled medicine sale
+                        </label>
+                      </div>
+                      <span class="hint" id="controlledSecondPersonHint">
+                        A second person signs at the till. Leave off if one person dispenses.
+                      </span>
+                    </fieldset>
+                  }
+
                   @if (saveError(); as msg) {
                     <p class="text-danger small mb-2" role="alert">{{ msg }}</p>
                   }

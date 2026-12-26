@@ -244,7 +244,7 @@ describe('ProductListComponent — live search', () => {
     TestBed.createComponent(ProductListComponent);
     await vi.runAllTimersAsync();
     expect(listSpy).toHaveBeenCalledTimes(1);
-    expect(listSpy).toHaveBeenCalledWith('10', undefined, 0, 20);
+    expect(listSpy).toHaveBeenCalledWith('10', undefined, 0, 20, false, undefined, true);
   });
 
   // ── 2. Debounce: does not fire before 300 ms ─────────────────────────────────
@@ -261,7 +261,7 @@ describe('ProductListComponent — live search', () => {
 
     await vi.advanceTimersByTimeAsync(100);
     expect(listSpy).toHaveBeenCalledTimes(1);
-    expect(listSpy).toHaveBeenCalledWith('10', 'wi', 0, 20);
+    expect(listSpy).toHaveBeenCalledWith('10', 'wi', 0, 20, false, undefined, true);
   });
 
   // ── 3. Typed query resets to page 0 ─────────────────────────────────────────
@@ -274,7 +274,7 @@ describe('ProductListComponent — live search', () => {
 
     comp.searchQ.set('xyz');
     await vi.advanceTimersByTimeAsync(300);
-    expect(listSpy).toHaveBeenCalledWith('10', 'xyz', 0, 20);
+    expect(listSpy).toHaveBeenCalledWith('10', 'xyz', 0, 20, false, undefined, true);
   });
 
   // ── 4. distinctUntilChanged ───────────────────────────────────────────────────
@@ -308,7 +308,7 @@ describe('ProductListComponent — live search', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     expect(listSpy).toHaveBeenCalledTimes(1);
-    expect(listSpy).toHaveBeenCalledWith('10', 'fast', 0, 20);
+    expect(listSpy).toHaveBeenCalledWith('10', 'fast', 0, 20, false, undefined, true);
   });
 
   // ── 6. clearSearch ───────────────────────────────────────────────────────────
@@ -327,7 +327,7 @@ describe('ProductListComponent — live search', () => {
 
     expect(comp.searchQ()).toBe('');
     expect(listSpy).toHaveBeenCalledTimes(1);
-    expect(listSpy).toHaveBeenCalledWith('10', undefined, 0, 20);
+    expect(listSpy).toHaveBeenCalledWith('10', undefined, 0, 20, false, undefined, true);
   });
 
   // ── 7. Race-safety via switchMap ─────────────────────────────────────────────
