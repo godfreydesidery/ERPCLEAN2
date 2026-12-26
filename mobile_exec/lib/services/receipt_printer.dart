@@ -54,6 +54,11 @@ String receiptText(QsReceipt r, {int width = 32}) {
       out.writeln(part);
     }
     pair('  ${qty(l.quantity)} ${l.unitCode}', _money(l.amount));
+    for (final s in l.serialText) {
+      for (final part in _wrap(s, width - 2)) {
+        out.writeln('  $part');
+      }
+    }
     if (l.discount > 0) pair('  less discount', _money(l.discount));
   }
   out.writeln(rule);
@@ -115,7 +120,7 @@ ExportDoc receiptDoc(QsReceipt r) => ExportDoc(
       rows: [
         for (final l in r.lines)
           [
-            Cell.text(l.name),
+            Cell.text([l.name, ...l.serialText].join('\n')),
             Cell.text('${qty(l.quantity)} ${l.unitCode}'),
             Cell.money(l.amount, currency: r.currency),
           ],

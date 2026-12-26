@@ -17,7 +17,15 @@ class ReceiptLine {
     required this.factorToBase,
     required this.qty,
     required this.unitCost,
+    this.serialTracked = false,
   });
+
+  /// This item is received by IMEI / serial number: one per base unit.
+  final bool serialTracked;
+  List<String> serialNumbers = const [];
+
+  bool get serialsMissing =>
+      serialTracked && serialNumbers.length != qtyInBase;
 
   final String productUid;
   final String productName;
@@ -306,6 +314,7 @@ class OperationsService {
               'receivedQty': l.qty,
               'unitCostAmount': l.unitCost,
               if (l.unitCost == 0) 'note': 'Received at zero cost',
+              if (l.serialNumbers.isNotEmpty) 'serialNumbers': l.serialNumbers,
             },
         ],
       },

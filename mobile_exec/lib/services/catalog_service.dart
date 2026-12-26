@@ -11,6 +11,7 @@ class ProductItem {
     required this.baseUnitUid,
     this.description,
     this.categoryName,
+    this.serialTracked = false,
   });
 
   factory ProductItem.fromJson(Map<String, dynamic> j) => ProductItem(
@@ -21,7 +22,12 @@ class ProductItem {
         baseUnitUid: asStrOr(j['baseUnitUid']),
         description: asStr(j['description']),
         categoryName: asStr(j['categoryName']),
+        serialTracked:
+            asBool(j['serialTracked']) && asBool(j['stockable'], true),
       );
+
+  /// Received and sold by IMEI / serial number (ERP ADR-0078).
+  final bool serialTracked;
 
   final String uid;
   final String code;

@@ -65,7 +65,8 @@ class PosOfflinePostHeldSaleTest {
         service = new PosOfflineSyncServiceImpl(tills, sessions, reviews,
                 mock(PosOfflinePeriodRepository.class), invoices, users, ingestor,
                 mock(ScopeGuard.class), mock(AuditService.class), json,
-                mock(SubscriptionGate.class), cashReclass);
+                mock(SubscriptionGate.class), cashReclass,
+                mock(com.erp.modules.products.repository.ProductRepository.class));
         RequestContext.set(new RequestContext.Principal(42L, "manager", false, COMPANY, BRANCH,
                 null, 1L));
         session = mock(PosSession.class);

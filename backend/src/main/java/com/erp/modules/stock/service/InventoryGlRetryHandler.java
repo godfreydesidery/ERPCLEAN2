@@ -176,7 +176,10 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
         }
         Long locationId = longValue(a, "locationId");
         Long productId = longValue(a, "productId");
-        Runnable write = "SERIAL".equals(text(a, "type"))
+        Runnable write = text(a, "op") != null
+                ? () -> SoldSerialStockWriter.apply(serials, text(a, "op"), r.companyId(),
+                        r.branchId(), productId, text(a, "serialNumber"), r.sourceRef())
+                : "SERIAL".equals(text(a, "type"))
                 ? () -> serials.record(r.companyId(), r.branchId(), locationId, productId,
                         text(a, "serialNumber"), r.sourceRef(), null)
                 : () -> batches.receiveQty(r.companyId(), r.branchId(), locationId, productId,

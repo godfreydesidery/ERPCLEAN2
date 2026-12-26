@@ -25,6 +25,7 @@ import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-pi
 import { SalesInvoiceDto } from '../models/sales.model';
 import { PosSessionDto, PosSaleLineRequest, PosSaleRequest } from './models/pos.model';
 import { PosService } from './pos.service';
+import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 import {
   ManagerApproval,
@@ -66,6 +67,10 @@ interface SaleLine {
   discountAuthorisedByUid?: string;
   /** Display name of that supervisor, for the "Approved by …" stamp. Never sent to the server. */
   discountAuthorisedByName?: string;
+  /** ADR-0078: the product is tracked, so each unit's IMEI / serial number must be entered. */
+  serialTracked?: boolean;
+  /** Raw entry, one number per line. */
+  serialsText?: string;
 }
 
 let _lineCounter = 0;
@@ -97,6 +102,7 @@ function nextLineId(): string { return `line-${++_lineCounter}`; }
     DecimalPipe,
     UidPickerComponent,
     CurrencySelectComponent,
+    SerialNumbersComponent,
     ManagerApprovalDialogComponent,
   ],
   templateUrl: './pos-sale.component.html',
@@ -410,6 +416,10 @@ export class PosSaleComponent {
     ]);
   }
 
+  onLineSerialsChange(lineId: string, serialsText: string): void {
+    this.lines.update((ls) => ls.map((l) => (l.id === lineId ? { ...l, serialsText } : l)));
+  }
+
   removeLine(lineId: string): void {
     this.lines.update((ls) => ls.filter((l) => l.id !== lineId));
     // A prompt open for a line that no longer exists would approve nothing.
@@ -427,6 +437,7 @@ export class PosSaleComponent {
               unitUid: '', unitId: '', unitName: '',
               vatRate: String(vatRate), unitPrice: '0.00', priceState: product ? 'loading' : 'ok',
               lineUnitOptions: [], lineUnitsLoading: !!product,
+              serialTracked: product?.serialTracked === true, serialsText: '',
               // A different product is a different discount — an approval never carries over.
               discountAuthorisedByUid: undefined, discountAuthorisedByName: undefined }
           : l,
@@ -656,6 +667,10 @@ export class PosSaleComponent {
     if (l.priceState === 'missing') return `"${l.productName}" has no price set. Set a price for it before selling.`;
     if (!l.quantity || +l.quantity <= 0) return 'Quantity must be positive for every line.';
     if (+l.lineDiscountAmount < 0) return 'Discount cannot be negative.';
+    // Pack sizes are counted by the server, which knows the pack factor; here only "none entered".
+    if (l.serialTracked && parseSerials(l.serialsText).length === 0) {
+      return `Enter the IMEI / serial number for each unit of "${l.productName}".`;
+    }
     if (this.lineNeedsApproval(l)) {
       return `The discount on "${l.productName}" needs a supervisor's approval. Use "Ask a supervisor" on that line.`;
     }
@@ -712,6 +727,7 @@ export class PosSaleComponent {
       // K7: only ever sent when a supervisor actually approved THIS line. The server re-resolves
       // the uid and requires that user to genuinely hold the override in the invoice's company.
       discountAuthorisedByUid: l.discountAuthorisedByUid || undefined,
+      ...(l.serialTracked ? { serialNumbers: parseSerials(l.serialsText) } : {}),
     }));
 
     const request: PosSaleRequest = {

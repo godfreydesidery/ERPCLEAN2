@@ -118,6 +118,9 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   /// positive quantities are sent.
   final Map<String, double> _sel = {};
   final Map<String, TextEditingController> _qtyCtrls = {};
+
+  /// ERP ADR-0078: the ticked units of a line sold by IMEI / serial number.
+  final Map<String, Set<String>> _serials = {};
   final _reason = TextEditingController();
 
   String? _formError;
@@ -168,6 +171,12 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         _sel.removeWhere((k, _) => byUid[k] == null || byUid[k]!.fullyReturned);
         for (final e in _sel.entries.toList()) {
           final l = byUid[e.key]!;
+          if (l.serialNumbers.isNotEmpty) {
+            final picked = _serials[e.key] ?? {};
+            picked.removeWhere((n) => !l.serialNumbers.contains(n));
+            _sel[e.key] = l.qtyForSerials(picked.length);
+            continue;
+          }
           final q = clampReturnQty(l, e.value);
           _sel[e.key] = q;
           _ctrl(l).text = formatReturnQty(q);
@@ -185,7 +194,13 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   void _toggle(ReturnableLine l, bool on) {
     setState(() {
       _formError = null;
-      if (on) {
+      _serials.remove(l.invoiceLineUid);
+      if (on && l.serialNumbers.length > 1) {
+        _sel[l.invoiceLineUid] = 0; // the units are ticked one by one
+      } else if (on) {
+        if (l.serialNumbers.isNotEmpty) {
+          _serials[l.invoiceLineUid] = {l.serialNumbers.single};
+        }
         final q = clampReturnQty(l, l.qtyRemaining);
         _sel[l.invoiceLineUid] = q;
         _ctrl(l).text = formatReturnQty(q);
@@ -194,6 +209,37 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       }
     });
   }
+
+  void _tickSerial(ReturnableLine l, String number, bool on) {
+    setState(() {
+      _formError = null;
+      final picked = _serials.putIfAbsent(l.invoiceLineUid, () => {});
+      on ? picked.add(number) : picked.remove(number);
+      _sel[l.invoiceLineUid] = l.qtyForSerials(picked.length);
+    });
+  }
+
+  /// One tick box per unit, in place of the quantity.
+  Widget _serialPicks(ReturnableLine l) => Padding(
+        padding: const EdgeInsets.only(left: 40),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.l10n.serialReturnTick,
+                style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+            for (final n in l.serialNumbers)
+              CheckboxListTile(
+                key: Key('return-serial-$n'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _serials[l.invoiceLineUid]?.contains(n) ?? false,
+                onChanged: _busy ? null : (v) => _tickSerial(l, n, v ?? false),
+                title: Text(n),
+              ),
+          ],
+        ),
+      );
 
   void _step(ReturnableLine l, double delta) {
     final cur = _sel[l.invoiceLineUid] ?? 0;
@@ -267,7 +313,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
     }
     if (!mounted) return;
     final body = buildReturnRequest(
-        reason: reason, authorisedByUid: approvedByUid, lines: d.lines, selected: _sel);
+        reason: reason, authorisedByUid: approvedByUid, lines: d.lines, selected: _sel,
+        serials: _serials);
     await _send(body, ApiClient.newTxnId());
   }
 
@@ -543,7 +590,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
               ],
             ],
           ),
-          if (on)
+          if (on && l.serialNumbers.isNotEmpty) _serialPicks(l),
+          if (on && l.serialNumbers.isEmpty)
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [

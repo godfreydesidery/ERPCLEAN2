@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/kit.dart';
 import 'close_till_screen.dart';
 import 'scan_screen.dart';
+import 'serial_numbers.dart';
 
 /// Quick sale: a simple till on the phone (ERP ADR-0074).
 ///
@@ -275,6 +276,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         unit: hit.unit,
         quantity: hit.quantity,
         labelAmount: hit.amount,
+        serial: hit.serial,
       );
       _search.clear();
     } on ApiException catch (e) {
@@ -307,8 +309,19 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     QsUnit? unit,
     double? quantity,
     double? labelAmount,
+    String? serial,
   }) async {
     if (_pendingKey != null) return false;
+    if (p.serialTracked) {
+      if (unit != null && unit.uid != p.baseUnitUid) {
+        _toast('${p.name} is sold one by one, each with its IMEI.', bad: true);
+        return false;
+      }
+      if (serial != null && _serialsInBasket().contains(serial)) {
+        _toast('$serial is already in this sale.', bad: true);
+        return false;
+      }
+    }
     final unitUid = unit?.uid ?? p.baseUnitUid;
     final unitId = unit?.id ?? _units[p.baseUnitUid]?.id;
     if (unitId == null) {
@@ -319,11 +332,14 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         ? _lines.where((l) => l.product.uid == p.uid && l.unitUid == unitUid)
         : const Iterable<QsLine>.empty();
     if (same.isNotEmpty) {
+      final line = same.first;
       setState(() {
-        same.first.quantity += 1;
+        line.quantity += 1;
+        if (serial != null) line.serials = [...line.serials, serial];
         _basketChanged();
       });
       HapticFeedback.selectionClick();
+      if (line.serialsMissing) await _editSerials(line);
       return true;
     }
     final wasBusy = _busy;
@@ -355,23 +371,23 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         qty = fromLabel;
       }
       if (!mounted) return false;
+      final line = QsLine(
+        product: p,
+        unitId: unitId,
+        unitUid: unitUid,
+        unitCode: unit?.code ?? p.baseUnitCode,
+        price: price,
+        vatFraction: _vat[p.vatStatus] ?? 0,
+        minorUnits: _minor,
+        quantity: qty,
+      );
+      if (serial != null) line.serials = [serial];
       setState(() {
-        _lines.insert(
-          0,
-          QsLine(
-            product: p,
-            unitId: unitId,
-            unitUid: unitUid,
-            unitCode: unit?.code ?? p.baseUnitCode,
-            price: price,
-            vatFraction: _vat[p.vatStatus] ?? 0,
-            minorUnits: _minor,
-            quantity: qty,
-          ),
-        );
+        _lines.insert(0, line);
         _basketChanged();
       });
       HapticFeedback.selectionClick();
+      if (line.serialsMissing) await _editSerials(line);
       return true;
     } on ApiException catch (e) {
       _toast(e.message, bad: true);
@@ -379,6 +395,28 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     } finally {
       if (mounted) setState(() => _busy = wasBusy);
     }
+  }
+
+  Set<String> _serialsInBasket({QsLine? except}) => {
+    for (final l in _lines)
+      if (l != except) ...l.serials,
+  };
+
+  /// ERP ADR-0078: the IMEI / serial number of each unit on [l].
+  Future<void> _editSerials(QsLine l) async {
+    if (_pendingKey != null || !mounted) return;
+    final numbers = await askSerialNumbers(
+      context,
+      name: l.product.name,
+      needed: l.serialsNeeded,
+      initial: l.serials,
+      elsewhere: _serialsInBasket(except: l),
+    );
+    if (numbers == null || !mounted) return;
+    setState(() {
+      l.serials = numbers;
+      _basketChanged();
+    });
   }
 
   String? get _customerUidForPricing {
@@ -482,6 +520,17 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     if (customer == null) {
       _toast('Choose the customer first.', bad: true);
       return;
+    }
+    for (final l in List<QsLine>.of(_lines)) {
+      if (l.serialsMissing) await _editSerials(l);
+      if (!mounted) return;
+      if (l.serialsMissing) {
+        _toast(
+          'Enter the IMEI / serial number of each ${l.product.name}.',
+          bad: true,
+        );
+        return;
+      }
     }
     final pay = await showModalBottomSheet<_Payment>(
       context: context,
@@ -1081,6 +1130,14 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                             '${qty(l.quantity)} ${l.unitCode} · ${_money(l.gross)}',
                             style: HqText.label,
                           ),
+                          if (l.product.serialTracked)
+                            SerialCount(
+                              entered: l.serials.length,
+                              needed: l.serialsNeeded,
+                              onTap: _pendingKey == null
+                                  ? () => _editSerials(l)
+                                  : null,
+                            ),
                           if (l.discount > 0)
                             Text(
                               l.discountAuthorisedByName == null
@@ -2150,6 +2207,12 @@ class _QuickSaleReceiptScreenState extends State<QuickSaleReceiptScreen> {
                       ],
                     ),
                   ),
+                  for (final s in l.serialText)
+                    Container(
+                      alignment: Alignment.centerLeft,
+                      padding: const EdgeInsets.only(left: 14, bottom: 2),
+                      child: Text(s, style: HqText.label),
+                    ),
                   if (l.discount > 0)
                     Container(
                       alignment: Alignment.centerLeft,

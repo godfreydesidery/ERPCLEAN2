@@ -369,6 +369,14 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.StockSerialListComponent,
       ),
   },
+  {
+    path: 'stock/serials/register',
+    canActivate: [requirePermission('STOCK.ADJUST')],
+    loadComponent: () =>
+      import('./stock/serials/register-serials.component').then(
+        (m) => m.RegisterSerialsComponent,
+      ),
+  },
   // Counter lookup (K-2026-08-30 #3). Guard = PRODUCT.VIEW AND STOCK.VIEW, matching the
   // @PreAuthorize on ItemInquiryController exactly — guarding on only one of a conjunction opens
   // the page and then 403s its only request, which reads to the user as a broken screen.

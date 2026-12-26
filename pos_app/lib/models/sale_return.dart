@@ -131,6 +131,7 @@ class ReturnableLine {
     required this.qtyRemaining,
     required this.grossAmount,
     required this.grossReturned,
+    this.serialNumbers = const [],
   });
 
   final String invoiceLineUid;
@@ -147,6 +148,14 @@ class ReturnableLine {
 
   /// What earlier returns of this line already refunded.
   final double grossReturned;
+
+  /// ERP ADR-0078: the units that can still come back, by number. Empty for a
+  /// line sold without numbers, which is returned by quantity as before.
+  final List<String> serialNumbers;
+
+  /// The quantity [units] ticked numbers make (a line may be sold in packs).
+  double qtyForSerials(int units) =>
+      serialNumbers.isEmpty ? 0 : qtyRemaining * units / serialNumbers.length;
 
   bool get fullyReturned => qtyRemaining <= 0;
 
@@ -168,6 +177,10 @@ class ReturnableLine {
         qtyRemaining: asNumOr(j['qtyRemaining']),
         grossAmount: asNumOr(j['grossAmount']),
         grossReturned: asNumOr(j['grossReturned']),
+        serialNumbers: [
+          if (j['serialNumbers'] is List)
+            for (final s in j['serialNumbers'] as List) s.toString(),
+        ],
       );
 }
 
@@ -265,6 +278,7 @@ Map<String, dynamic> buildReturnRequest({
   required String? authorisedByUid,
   required List<ReturnableLine> lines,
   required Map<String, double> selected,
+  Map<String, Set<String>> serials = const {},
 }) {
   final uid = authorisedByUid?.trim();
   return {
@@ -273,7 +287,12 @@ Map<String, dynamic> buildReturnRequest({
     'lines': [
       for (final l in lines)
         if ((selected[l.invoiceLineUid] ?? 0) > 0)
-          {'invoiceLineUid': l.invoiceLineUid, 'qty': selected[l.invoiceLineUid]},
+          {
+            'invoiceLineUid': l.invoiceLineUid,
+            'qty': selected[l.invoiceLineUid],
+            if (serials[l.invoiceLineUid]?.isNotEmpty ?? false)
+              'serialNumbers': serials[l.invoiceLineUid]!.toList(),
+          },
     ],
   };
 }

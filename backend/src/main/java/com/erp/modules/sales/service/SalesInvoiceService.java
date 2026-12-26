@@ -99,6 +99,9 @@ public interface SalesInvoiceService {
 
     SalesInvoiceLineDto updateLine(String invoiceUid, String lineUid, UpdateInvoiceLineRequest req);
 
+    /** ADR-0078: replaces the IMEI / serial numbers on a draft line; an empty list clears them. */
+    SalesInvoiceLineDto setLineSerials(String invoiceUid, String lineUid, List<String> serialNumbers);
+
     void removeLine(String invoiceUid, String lineUid);
 
     List<SalesInvoiceLineDto> listLines(String invoiceUid);

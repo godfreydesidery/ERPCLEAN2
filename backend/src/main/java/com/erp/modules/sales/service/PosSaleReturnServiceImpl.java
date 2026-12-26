@@ -106,6 +106,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
     private final AuditService audit;
     private final OutboxPublisher outbox;
     private final CurrencyMinorUnits minorUnits;
+    private final SoldSerialService soldSerials;
 
     public PosSaleReturnServiceImpl(ProductRepository products,
                                     SalesInvoiceRepository invoices,
@@ -124,7 +125,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                                     ScopeGuard scopeGuard,
                                     AuditService audit,
                                     OutboxPublisher outbox,
-                                    CurrencyMinorUnits minorUnits) {
+                                    CurrencyMinorUnits minorUnits,
+                                    SoldSerialService soldSerials) {
+        this.soldSerials  = soldSerials;
         this.products     = products;
         this.invoices     = invoices;
         this.invoiceLines = invoiceLines;
@@ -196,7 +199,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         Map<Long, PosReturnedLineTotalsDto> prior = priorTotals(companyId, sold);
         final int scale = minorUnits.of(inv.getCurrency());
 
-        record Picked(SalesInvoiceLine sold, PosReturnAmounts.Slice slice) { }
+        record Picked(SalesInvoiceLine sold, PosReturnAmounts.Slice slice, List<String> serials) { }
         List<Picked> picked = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (PosSaleReturnRequest.LineDto req : request.lines()) {
@@ -233,7 +236,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                 throw new ConflictException(
                         "That quantity of " + line.getProductName() + " is too small to return.");
             }
-            picked.add(new Picked(line, slice));
+            picked.add(new Picked(line, slice, req.serialNumbers()));
         }
 
         BigDecimal net = BigDecimal.ZERO;
@@ -267,7 +270,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                     s.net(), s.discount(), s.vat(), s.gross(), actor));
             eventLines.add(new PosSaleReturnedPayload.LineItem(
                     p.sold().getProductId(), productUid(companyId, p.sold().getProductId()),
-                    s.qtyBase()));
+                    s.qtyBase(),
+                    // ADR-0078: the units that came back; null for a line sold without numbers.
+                    soldSerials.releaseReturned(p.sold(), s.qtyBase(), p.serials(), ret.getUid())));
         }
 
         // The cash leaves the drawer: a REFUND payout lowers expected cash at cash-up.
@@ -317,6 +322,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         List<SalesInvoiceLine> sold = invoiceLines.findByInvoiceIdOrderByLineNo(inv.getId());
         Map<Long, PosReturnedLineTotalsDto> prior = priorTotals(companyId, sold);
 
+        Map<Long, List<String>> liveSerials = soldSerials.liveOnInvoiceLines(companyId,
+                sold.stream().map(SalesInvoiceLine::getId).toList());
         List<PosSaleReturnsDto.SoldLineDto> soldDtos = new ArrayList<>();
         boolean anythingLeft = false;
         for (SalesInvoiceLine l : sold) {
@@ -327,7 +334,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
             soldDtos.add(new PosSaleReturnsDto.SoldLineDto(l.getUid(), l.getLineNo(),
                     l.getProductId(), l.getProductCode(), l.getProductName(), l.getUnitName(),
                     l.getQuantity(), returned, remaining, l.getGrossAmount(),
-                    t == null ? BigDecimal.ZERO : t.grossAmount()));
+                    t == null ? BigDecimal.ZERO : t.grossAmount(),
+                    liveSerials.getOrDefault(l.getId(), List.of())));
         }
 
         PosSession session = inv.getPosSessionId() == null ? null

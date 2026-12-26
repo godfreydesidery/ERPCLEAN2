@@ -4287,4 +4287,72 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get returnPrintSlip => 'Chapisha stakabadhi';
+
+  @override
+  String get serialTitle => 'IMEI / namba ya utambulisho';
+
+  @override
+  String serialTag(int done, int needed) {
+    return 'IMEI $done/$needed';
+  }
+
+  @override
+  String serialPrompt(String name, int done, int needed) {
+    return 'Skani au andika namba ya kila $name. $done kati ya $needed zimeingizwa.';
+  }
+
+  @override
+  String get serialAdd => 'Ongeza namba';
+
+  @override
+  String serialRemove(String number) {
+    return 'Ondoa $number';
+  }
+
+  @override
+  String serialMissing(String name) {
+    return 'Ingiza IMEI / namba ya utambulisho ya kila $name kabla ya malipo.';
+  }
+
+  @override
+  String serialNotInStock(String number) {
+    return '$number haipo stoo. Tayari imeuzwa au imetolewa.';
+  }
+
+  @override
+  String serialAlreadyInBasket(String number) {
+    return '$number tayari ipo kwenye mauzo haya.';
+  }
+
+  @override
+  String get serialTooLong => 'Namba hiyo ni ndefu mno.';
+
+  @override
+  String serialEnough(int needed) {
+    return 'Namba zote $needed zimeingizwa. Ondoa moja ili kubadilisha.';
+  }
+
+  @override
+  String serialNoAmount(String name) {
+    return '$name huuzwa kwa IMEI / namba ya utambulisho, si kwa kiasi cha pesa.';
+  }
+
+  @override
+  String serialWholeOnly(String name) {
+    return '$name huuzwa kwa IMEI / namba ya utambulisho, hivyo idadi lazima iwe namba kamili.';
+  }
+
+  @override
+  String serialNotOffline(String name) {
+    return 'IMEI / namba ya utambulisho ya $name lazima ihakikiwe, hivyo haiwezi kuuzwa nje ya mtandao.';
+  }
+
+  @override
+  String get serialReturnTick => 'Weka tiki kwa kila kifaa kilichorudishwa.';
+
+  @override
+  String get prtSerial => 'IMEI/SN';
+
+  @override
+  String get prtWarrantyUntil => 'Dhamana hadi';
 }

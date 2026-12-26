@@ -121,6 +121,11 @@ class CatalogService {
     return e.isForbidden;
   }
 
+  /// Units carrying the IMEI / serial number [number] (ERP ADR-0078).
+  Future<List<SerialHit>> findSerial(String number) async => asList(
+      await _api.get('/stock-serials/search', query: {'serialNumber': number}),
+      SerialHit.fromJson);
+
   Future<Product> getProduct(String uid) async =>
       Product.fromJson(asMap(await _api.get('/products/uid/$uid')));
 

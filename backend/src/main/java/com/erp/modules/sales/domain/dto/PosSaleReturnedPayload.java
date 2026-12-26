@@ -1,5 +1,6 @@
 package com.erp.modules.sales.domain.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -36,7 +37,13 @@ public record PosSaleReturnedPayload(
     public record LineItem(
             Long productId,
             String productUid,
-            BigDecimal qtyReturnedBase
+            BigDecimal qtyReturnedBase,
+            /** ADR-0078: the IMEI / serial numbers returned; null on older events and untracked items. */
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<String> serialNumbers
     ) {
+        /** A line without serial numbers. */
+        public LineItem(Long productId, String productUid, BigDecimal qtyReturnedBase) {
+            this(productId, productUid, qtyReturnedBase, null);
+        }
     }
 }

@@ -93,6 +93,16 @@ export interface OfflineReviewDto {
   heldCashAmount?: number | string | null;
   /** The shift the sale was rung in. */
   sessionNumber?: string | null;
+  /** ADR-0078: lines that need IMEI / serial numbers before this sale can be posted. */
+  serialLines?: HeldSerialLine[];
+}
+
+export interface HeldSerialLine {
+  /** Position of the line in the held sale. */
+  lineIndex: number;
+  productId: string;
+  productName: string;
+  quantity: number | string;
 }
 
 /** ADR-0076: answer to "Post sale" on a held offline sale. */
@@ -249,6 +259,8 @@ export interface PosSaleLineRequest {
    * uid alone is never enough.
    */
   discountAuthorisedByUid?: string;
+  /** ADR-0078: one IMEI / serial number per base unit, for a tracked product only. */
+  serialNumbers?: string[];
 }
 
 export interface PosSaleRequest {

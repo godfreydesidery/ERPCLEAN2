@@ -6,7 +6,12 @@ import { AlertService } from '../../../../core/feedback/alert.service';
 import { ConfirmService } from '../../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../../core/auth/session.store';
 import { StockTransferDto } from './stock-transfer.model';
-import { StockTransferService } from './stock-transfer.service';
+import { StockTransferService, TransferLineSerials } from './stock-transfer.service';
+import {
+  SerialNumbersComponent,
+  parseSerials,
+  serialsProblem,
+} from '../../../../shared/serial-numbers/serial-numbers.component';
 import { StockLocationService } from '../locations/stock-location.service';
 import { downloadBlob } from '../../reporting/reporting.utils';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
@@ -14,7 +19,7 @@ import { AppDatePipe } from '../../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 @Component({
   selector: 'app-stock-transfer-detail',
-  imports: [EnumLabelPipe, AppDatePipe, DecimalPipe, RouterLink],
+  imports: [EnumLabelPipe, AppDatePipe, DecimalPipe, RouterLink, SerialNumbersComponent],
   templateUrl: './stock-transfer-detail.component.html',
   styleUrl: './stock-transfer-detail.component.scss',
 })
@@ -212,11 +217,37 @@ export class StockTransferDetailComponent {
     return this.locationNameMap().get(locationId) ?? locationId.slice(0, 8) + '…';
   }
 
+  // ── IMEI / serial numbers leaving (ADR-0078) ───────────────────────────────
+
+  /** Raw entry per line uid, one number per line. */
+  readonly serialsText = signal<Record<string, string | undefined>>({});
+
+  setSerials(lineUid: string, text: string): void {
+    this.serialsText.update((m) => ({ ...m, [lineUid]: text }));
+  }
+
+  /** The numbers to send, or null after telling the user what is missing. */
+  private leavingSerials(): TransferLineSerials[] | null {
+    const result: TransferLineSerials[] = [];
+    for (const line of this.entity()?.lines ?? []) {
+      if (!line.serialTracked) continue;
+      const serials = parseSerials(this.serialsText()[line.uid]);
+      const problem = serialsProblem(line.productName, +line.qtyTransferredBase, serials);
+      if (problem) { this.actionError.set(problem); return null; }
+      result.push({ lineUid: line.uid, serialNumbers: serials });
+    }
+    return result;
+  }
+
   dispatch(): void {
-    this.runAction(() => this.transferService.dispatch(this.uid()), 'dispatched');
+    const serials = this.leavingSerials();
+    if (!serials) return;
+    this.runAction(() => this.transferService.dispatch(this.uid(), serials), 'dispatched');
   }
 
   async completeInstant(): Promise<void> {
+    const serials = this.leavingSerials();
+    if (!serials) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Complete this transfer now?',
       message: 'Stock moves immediately from the source to the destination.',
@@ -224,7 +255,7 @@ export class StockTransferDetailComponent {
       tone: 'danger',
     });
     if (!ok) return;
-    this.runAction(() => this.transferService.completeInstant(this.uid()), 'completed');
+    this.runAction(() => this.transferService.completeInstant(this.uid(), serials), 'completed');
   }
 
   receive(): void {

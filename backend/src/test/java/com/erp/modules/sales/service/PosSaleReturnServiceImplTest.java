@@ -117,7 +117,8 @@ class PosSaleReturnServiceImplTest {
 
         service = new PosSaleReturnServiceImpl(products, invoices, invoiceLines, tenders, sessions,
                 payouts, returns, returnLines, idempotency, numbers, arBalance, stepUpAuth, users,
-                permissions, mock(ScopeGuard.class), audit, outbox, CurrencyMinorUnits.FALLBACK);
+                permissions, mock(ScopeGuard.class), audit, outbox, CurrencyMinorUnits.FALLBACK,
+                mock(SoldSerialService.class));
 
         RequestContext.set(new RequestContext.Principal(USER_ID, "cashier", false, COMPANY_ID,
                 BRANCH_ID, "127.0.0.1"));

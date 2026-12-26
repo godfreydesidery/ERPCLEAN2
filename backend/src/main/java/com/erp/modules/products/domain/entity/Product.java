@@ -103,6 +103,14 @@ public class Product extends UidEntity {
     private boolean serialTracked = false;
 
     /**
+     * Warranty given with each unit sold, in months (#488, V122). Null = no warranty. Copied onto
+     * the sold unit at the sale, so changing it later never changes a warranty already given.
+     */
+    @Column(name = "warranty_months")
+    @Setter
+    private Short warrantyMonths;
+
+    /**
      * Expiry-date tracking enabled. When true, batch/lot records must carry an expiry date
      * and FEFO picking is applied. Only meaningful when lotTracked = true.
      */

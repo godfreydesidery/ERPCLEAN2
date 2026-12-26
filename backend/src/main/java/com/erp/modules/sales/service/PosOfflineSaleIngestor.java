@@ -259,7 +259,8 @@ public class PosOfflineSaleIngestor {
                     .orElseThrow(() -> new NotFoundException("Unit not found."));
             SalesInvoiceLineDto added = invoiceService.addOfflineLine(draft.uid(),
                     new AddInvoiceLineRequest(product.getUid(), unit.getUid(), line.quantity(),
-                            null, null, null, line.unitPrice(), line.saleAmount()),
+                            null, null, null, line.unitPrice(), line.saleAmount(),
+                            line.serialNumbers()),
                     Boolean.TRUE.equals(line.priceInclusive()));
             if (added.priceOverridden()) {
                 priceNotes.add(product.getName() + ": sold at " + line.unitPrice().toPlainString()
@@ -437,6 +438,17 @@ public class PosOfflineSaleIngestor {
             if (product.get().getRestrictedKind().isRestricted()
                     && !Boolean.TRUE.equals(sale.ageVerified())) {
                 return "An age-restricted item was sold without the age check being confirmed.";
+            }
+            // ADR-0078: which unit was handed over cannot be proved offline, so a manager names it.
+            if (SoldSerialService.isTracked(product.get())
+                    && (!intoClosedShift || line.serialNumbers() == null
+                        || line.serialNumbers().isEmpty())) {
+                return intoClosedShift
+                        ? "Enter the IMEI / serial number for each unit of "
+                                + product.get().getName() + " to post this sale."
+                        : product.get().getName() + " is tracked by IMEI / serial number and cannot"
+                                + " be sold offline. Close the shift, then enter the numbers on the"
+                                + " offline review list to post this sale.";
             }
         }
         return null;

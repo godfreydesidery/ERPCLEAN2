@@ -1,5 +1,6 @@
 package com.erp.modules.stock.service;
 
+import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.service.ProductService;
 import com.erp.modules.stock.domain.dto.AddStockCountLineRequest;
 import com.erp.modules.stock.domain.dto.CreateStockCountRequest;
@@ -22,6 +23,7 @@ import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
+import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
@@ -300,6 +302,16 @@ public class StockCountServiceImpl implements StockCountService {
                 // I6: stamp last_counted_at even when there is nothing to post (no variance).
                 sohOpt.ifPresent(soh -> soh.markCounted(Instant.now(), principal.userId()));
                 continue;
+            }
+
+            // ADR-0078: a count says how many, not which. A tracked item's difference has to name
+            // its units, so it is corrected with an adjustment instead.
+            ProductDto counted = productService.getById(line.getProductId());
+            if (counted != null && counted.serialTracked()) {
+                throw new ConflictException(counted.name() + " is tracked by IMEI / serial number and "
+                        + "the count differs from the system by "
+                        + varianceQty.stripTrailingZeros().toPlainString() + ". Correct it with a stock "
+                        + "adjustment that names the units, then count it again.");
             }
 
             anyVariance = true;

@@ -39,5 +39,9 @@ public record StockTransferLineDto(
          * {@code enteredUnitCost x qtyTransferred}, derived here for the same reason as
          * {@link #unitCost}: one place does the arithmetic. Null when no cost was entered.
          */
-        BigDecimal enteredValue
+        BigDecimal enteredValue,
+        /** ADR-0078: this line needs one IMEI / serial number per unit to be sent. */
+        boolean serialTracked,
+        /** The IMEI / serial numbers sent on this line; empty for an untracked item. */
+        java.util.List<String> serialNumbers
 ) {}
