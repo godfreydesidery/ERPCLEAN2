@@ -109,7 +109,11 @@ class _BookingsDialogState extends ConsumerState<_BookingsDialog> {
       final rows = await _svc.listReservations(day);
       if (!mounted || day != _date) return;
       setState(() {
-        _rows = rows ?? const [];
+        // Guests still to come first: by evening most of the day's list is done.
+        _rows = [
+          ...?rows?.where((r) => r.isBooked),
+          ...?rows?.where((r) => !r.isBooked),
+        ];
         _error = rows == null ? context.l10n.bookNotOffered : null;
       });
     } on ApiException catch (e) {

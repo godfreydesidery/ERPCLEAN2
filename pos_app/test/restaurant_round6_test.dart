@@ -885,6 +885,18 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('guests still to come are listed first', (t) async {
+      final api = _Api()
+        ..answers['GET /restaurant/reservations'] = [
+          {...row(status: 'SEATED'), 'uid': 'R0', 'guestName': 'Early Guest'},
+          {...row(), 'guestName': 'Late Guest'},
+        ];
+      await list(t, api);
+      expect(t.getTopLeft(find.textContaining('Late Guest')).dy,
+          lessThan(t.getTopLeft(find.textContaining('Early Guest')).dy));
+      await _end(t);
+    });
+
     testWidgets('a deposit is taken under a key', (t) async {
       final api = _Api()..answers['GET /restaurant/reservations'] = [row()];
       await list(t, api);

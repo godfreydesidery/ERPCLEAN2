@@ -64,7 +64,12 @@ export class RestaurantBookingsComponent {
   readonly waiters = signal<RestaurantWaiterDto[]>([]);
 
   readonly byTime = computed(() =>
-    [...this.bookings()].sort((a, b) => a.reservedFrom.localeCompare(b.reservedFrom)),
+    // Guests still to come first: by evening most of the day's list is done.
+    [...this.bookings()].sort(
+      (a, b) =>
+        Number(b.status === 'BOOKED') - Number(a.status === 'BOOKED') ||
+        a.reservedFrom.localeCompare(b.reservedFrom),
+    ),
   );
   /** Every table in use with its bookings of the day; bookings without a table come last. */
   readonly byTable = computed<TableDay[]>(() => {

@@ -46,6 +46,14 @@ describe('RestaurantBookingsComponent (ADR-0085 C-1)', () => {
     await assertA11y(fixture);
   }, 20_000);
 
+  it('lists guests still to come first', () => {
+    const { c } = open([
+      { ...BOOKING, uid: 'B0', status: 'SEATED', reservedFrom: '2026-12-26T09:00:00Z' },
+      BOOKING,
+    ]);
+    expect(c.byTime().map((b) => b.uid)).toEqual(['B1', 'B0']);
+  });
+
   it('adds a booking that runs past midnight', async () => {
     const { http, fixture, c } = open([]);
     c.add();
