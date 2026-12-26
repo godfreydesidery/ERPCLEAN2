@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppDatePipe } from './app-date.pipe';
 import {
+  addDays,
+  businessInstant,
+  businessTime,
   businessTimeZone,
   DEFAULT_BUSINESS_TIME_ZONE,
   firstOfMonthLocal,
@@ -42,6 +45,13 @@ describe('date.util (owner ruling 2026-10-10: UTC at rest, business zone on scre
     expect(formatDate(null)).toBe('');
     expect(formatDateTime(undefined)).toBe('');
     expect(formatDate('not a date')).toBe('not a date');
+  });
+
+  it('reads and writes a business-zone time of day, and moves whole days', () => {
+    expect(businessTime('2026-12-26T16:00:00Z')).toBe('19:00');
+    expect(businessInstant('2026-12-26', '19:00')).toBe('2026-12-26T16:00:00.000Z');
+    expect(businessInstant('2026-12-27', '01:00')).toBe('2026-12-26T22:00:00.000Z');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
   });
 
   it('localIsoDate keeps a locally-built date on its own day', () => {

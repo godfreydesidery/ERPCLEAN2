@@ -29,7 +29,7 @@ const DOC: WriteOffDto = {
 
 const confirm = vi.fn(() => Promise.resolve(true));
 
-function setup() {
+function setup(mayList = true) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -43,7 +43,7 @@ function setup() {
       { provide: SupplierService, useValue: {} },
       { provide: ConfirmService, useValue: { confirm } },
       { provide: AlertService, useValue: { success: vi.fn() } },
-      { provide: SessionStore, useValue: { hasPermission: () => true, user: signal({ displayName: 'Asha', username: 'x' }) } },
+      { provide: SessionStore, useValue: { hasPermission: (code: string) => mayList || code !== 'INVENTORY.EXPIRY.VIEW', user: signal({ displayName: 'Asha', username: 'x' }) } },
     ],
   });
   return TestBed.inject(HttpTestingController);
@@ -106,6 +106,40 @@ describe('stock write-offs', () => {
       locationUid: 'L1', reason: 'EXPIRY', note: null,
       lines: [{ productUid: 'P1', batchUid: null, quantity: '2' }],
     });
+  }, 15_000);
+
+  it('sends a kitchen entry for approval at once, and changes the same draft on a retry', async () => {
+    const http = setup(false);
+    const fixture = TestBed.createComponent(WriteOffEditComponent);
+    fixture.componentRef.setInput('kitchen', true);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    expect(comp.reasons().map((r) => r.value)).toEqual(['WASTE', 'STAFF_MEAL']);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('You can choose a dish');
+    comp.onLocation('L1');
+    const key = comp.lines()[0].key;
+    comp.onProduct(key, 'DISH1');
+    http.expectOne('/api/v1/stock-batches/choices?productUid=DISH1&locationUid=L1')
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    expect(comp.error()).toBeNull();
+    comp.patch(key, { quantity: '2' });
+    fixture.detectChanges();
+    await assertA11y(fixture);
+
+    comp.save();
+    const created = http.expectOne('/api/v1/stock-write-offs');
+    expect(created.request.body).toMatchObject({ reason: 'WASTE', lines: [{ productUid: 'DISH1', batchUid: null, quantity: '2' }] });
+    created.flush({ ...DOC, status: 'DRAFT', reason: 'WASTE' });
+    http.expectOne('/api/v1/stock-write-offs/uid/W1/submit').flush({}, { status: 500, statusText: 'x' });
+    expect(comp.error()).toContain('Could not send it');
+
+    comp.save();
+    const again = http.expectOne('/api/v1/stock-write-offs/uid/W1');
+    expect(again.request.method).toBe('PUT');
+    again.flush({ ...DOC, status: 'DRAFT' });
+    http.expectOne('/api/v1/stock-write-offs/uid/W1/submit').flush({});
+    expect(comp.lines()).toHaveLength(1);
+    expect(comp.lines()[0].productUid).toBe('');
   }, 15_000);
 
   it('lists write-offs and the summary by reason', async () => {
