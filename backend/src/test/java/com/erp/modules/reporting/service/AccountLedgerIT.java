@@ -48,6 +48,7 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -68,6 +69,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * then query the ledger and verify the arithmetic.
  */
 class AccountLedgerIT extends PostgresIntegrationTest {
+
+    /** Sales are dated by the shop's day; the machine's own day differs from it for three hours a night in UTC. */
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Africa/Dar_es_Salaam");
 
     @Autowired private ReportingService      reportingService;
     @Autowired private SalesInvoiceService   salesInvoiceService;
@@ -167,8 +171,8 @@ class AccountLedgerIT extends PostgresIntegrationTest {
         finaliseAndDispatch();
         finaliseAndDispatch();
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         AccountLedgerDto ledger = reportingService.accountLedger(
                 company.getId(), cashGlUid, from, to, 0, 50);
@@ -207,8 +211,8 @@ class AccountLedgerIT extends PostgresIntegrationTest {
         finaliseAndDispatch();
         finaliseAndDispatch();
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         // Full result first to understand totalElements
         AccountLedgerDto full = reportingService.accountLedger(
@@ -250,8 +254,8 @@ class AccountLedgerIT extends PostgresIntegrationTest {
             finaliseAndDispatch();
         }
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         AccountLedgerDto full = reportingService.accountLedger(
                 company.getId(), cashGlUid, from, to, 0, 500);
