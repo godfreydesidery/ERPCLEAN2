@@ -77,6 +77,17 @@ describe('Waiting to post', () => {
     await assertA11y(fixture);
   }, 15_000);
 
+  it('lets an approver read an entry without the buttons to post or cancel it', () => {
+    const { http, fixture, cmp, el } = setup(PendingOperationDetailComponent, ['APPROVALS.DECIDE']);
+    fixture.componentRef.setInput('uid', 'OP2');
+    fixture.detectChanges();
+    http.expectOne((r) => r.url.endsWith('/pending-operations/uid/OP2')).flush(JOURNAL);
+    fixture.detectChanges();
+    expect(cmp.canPost()).toBe(false);
+    expect(el.textContent).not.toContain('Cancel entry');
+    expect(el.querySelector('a[href="/admin/approvals/waiting"]')).toBeNull();
+  });
+
   it('posts an approved journal and links to it; a refusal is shown in place', async () => {
     const { http, fixture, cmp, el } = setup(PendingOperationDetailComponent, ['GL.POST']);
     fixture.componentRef.setInput('uid', 'OP2');

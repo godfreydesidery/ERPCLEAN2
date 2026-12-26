@@ -1033,7 +1033,7 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'approvals/waiting/uid/:uid',
-    canActivate: [requireAnyPermission('AP.PAYMENT.RUN', 'GL.POST')],
+    canActivate: [requireAnyPermission('AP.PAYMENT.RUN', 'GL.POST', 'APPROVALS.DECIDE')],
     loadComponent: () =>
       import('./approvals/pending-operation-detail.component').then((m) => m.PendingOperationDetailComponent),
   },

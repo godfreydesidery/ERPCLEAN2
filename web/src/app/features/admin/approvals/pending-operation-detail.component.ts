@@ -16,7 +16,7 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { fmtMoneyOrDash } from '../reporting/report-filter-options.service';
 import { documentTypeLabel } from './document-type.util';
-import { PendingOperationDto, pendingOperationStatus } from './models/pending-operation.model';
+import { PENDING_OPERATION_PERMISSION, PendingOperationDto, pendingOperationStatus } from './models/pending-operation.model';
 import { PendingOperationsService } from './pending-operations.service';
 
 /** Bills looked up by name; a longer run still shows how many there are. */
@@ -52,7 +52,12 @@ export class PendingOperationDetailComponent {
     return op ? pendingOperationStatus(op) : null;
   });
   readonly open = computed(() => this.operation()?.status === 'PENDING');
-  readonly canPost = computed(() => this.open() && this.operation()?.approvalStatus === 'APPROVED');
+  /** An approver may read the entry; only those who may enter it can post or cancel. */
+  readonly mayAct = computed(() => {
+    const op = this.operation();
+    return !!op && this.session.hasPermission(PENDING_OPERATION_PERMISSION[op.documentType]);
+  });
+  readonly canPost = computed(() => this.mayAct() && this.open() && this.operation()?.approvalStatus === 'APPROVED');
   readonly canSeeRequest = computed(() => this.session.hasPermission('APPROVALS.REQUEST.VIEW'));
 
   readonly journal = computed(() => {

@@ -1,9 +1,11 @@
 <section class="admin-page">
-  <div class="mb-3">
-    <a routerLink="/admin/approvals/waiting" class="btn btn-sm btn-outline-secondary">
-      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Waiting to Post
-    </a>
-  </div>
+  @if (mayAct()) {
+    <div class="mb-3">
+      <a routerLink="/admin/approvals/waiting" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Waiting to Post
+      </a>
+    </div>
+  }
 
   @switch (state()) {
     @case ('loading') {
@@ -39,7 +41,7 @@
                 <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Post
               </button>
             }
-            @if (open()) {
+            @if (open() && mayAct()) {
               <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="busy()" (click)="cancel()">
                 Cancel entry
               </button>
