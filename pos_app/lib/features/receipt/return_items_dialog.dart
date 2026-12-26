@@ -9,6 +9,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/app_config.dart';
 import '../../core/config/step_up_policy.dart';
+import '../../core/json.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
@@ -25,6 +26,7 @@ import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../payment/pending_sale_recovery.dart';
+import '../register/batch_entry.dart';
 import 'exchange_payment_dialog.dart';
 import 'receipt_view.dart' show companyReceiptLines, showReceiptSheet;
 import 'refund_slip_text.dart';
@@ -146,6 +148,10 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   final Set<String> _damaged = {};
 
   String? _formError;
+
+  /// An exchange refused for an expired batch, and the basket lines a manager
+  /// may approve (ERP ADR-0083). Nothing was written.
+  ({Map<String, dynamic> body, List<CartLine> lines})? _expired;
   bool _busy = false;
 
   /// An attempt whose outcome is unknown (no answer, or a 5xx). It is resent
@@ -341,6 +347,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       setState(() => _formError = context.l10n.returnReasonTooLong);
       return;
     }
+    _expired = null;
     final estimate = estimateSelectionGross(d.lines, _sel);
     final amount = formatMoneyParts(estimate, inv.currency);
 
@@ -407,6 +414,24 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             capturedAt: DateTime.now(),
           ),
     }, ApiClient.newTxnId(), exchange: true);
+  }
+
+  /// Same exchange again, with a manager's approval on the expired lines.
+  Future<void> _approveExpired() async {
+    final held = _expired;
+    if (held == null || _busy) return;
+    setState(() => _expired = null);
+    final key = ApiClient.newTxnId();
+    if (!await approveExpiredLines(context, ref, held.lines, correlationId: key) || !mounted) {
+      return;
+    }
+    final sale = asMap(held.body['sale']);
+    final lines =
+        ref.read(cartProvider).buildRequest(asStrOr(sale['sessionUid']))['lines'];
+    await _send({
+      ...held.body,
+      'sale': {...sale, 'lines': lines},
+    }, key, exchange: true);
   }
 
   /// Sends the exchange. Once it is saved the basket is sold, so it is emptied
@@ -515,9 +540,15 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       }
       if (exchange) await unfinished.clear();
       if (!mounted) return;
+      final message = returnErrorText(e);
+      final expired = exchange && isExpiredRefusal(message)
+          ? await linesNeedingExpiredApproval(ref, message)
+          : const <CartLine>[];
+      if (!mounted) return;
       setState(() {
         _busy = false;
-        _formError = returnErrorText(e);
+        _formError = message;
+        _expired = expired.isEmpty ? null : (body: body, lines: expired);
       });
       // Someone else may have returned items meanwhile: show the fresh counts.
       if (e.isConflict) unawaited(_load());
@@ -698,6 +729,15 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             child: Text(_formError!,
                 style: const TextStyle(
                     color: AppColors.danger, fontWeight: FontWeight.w600)),
+          ),
+        if (_formError != null && _expired != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: OrbixButton(
+                label: context.l10n.payApproveExpired,
+                icon: Icons.verified_user_outlined,
+                kind: BtnKind.ghost,
+                onPressed: _busy ? null : _approveExpired),
           ),
       ],
     );

@@ -4454,6 +4454,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prtWarrantyUntil => 'Warranty until';
 
   @override
+  String get batchTitle => 'Batch';
+
+  @override
+  String batchNumber(String number) {
+    return 'Batch $number';
+  }
+
+  @override
+  String batchExpires(String date) {
+    return 'Expires $date';
+  }
+
+  @override
+  String get batchNone => 'No batch';
+
+  @override
+  String get batchExpired => 'Expired';
+
+  @override
+  String get batchExpiresSoon => 'Expires soon';
+
+  @override
+  String get batchNotEnough => 'Not enough';
+
+  @override
+  String get batchAutomatic => 'Automatic';
+
+  @override
+  String get batchAutomaticHint => 'Earliest expiry first';
+
+  @override
+  String get payApproveExpired => 'Get manager approval to sell expired stock';
+
+  @override
+  String get stepUpExpiredTitle => 'Manager approval — expired stock';
+
+  @override
+  String get stepUpExpiredPurpose =>
+      'Sell these items although their batch has expired.';
+
+  @override
+  String get prtBatch => 'Batch';
+
+  @override
+  String get prtExpiry => 'Exp';
+
+  @override
   String get displaySection => 'Customer display';
 
   @override

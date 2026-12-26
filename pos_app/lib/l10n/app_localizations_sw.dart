@@ -4475,6 +4475,54 @@ class AppLocalizationsSw extends AppLocalizations {
   String get prtWarrantyUntil => 'Dhamana hadi';
 
   @override
+  String get batchTitle => 'Bechi';
+
+  @override
+  String batchNumber(String number) {
+    return 'Bechi $number';
+  }
+
+  @override
+  String batchExpires(String date) {
+    return 'Muda unaisha $date';
+  }
+
+  @override
+  String get batchNone => 'Haina bechi';
+
+  @override
+  String get batchExpired => 'Muda umeisha';
+
+  @override
+  String get batchExpiresSoon => 'Muda unakaribia kuisha';
+
+  @override
+  String get batchNotEnough => 'Haitoshi';
+
+  @override
+  String get batchAutomatic => 'Otomatiki';
+
+  @override
+  String get batchAutomaticHint => 'Inayoisha muda mapema kwanza';
+
+  @override
+  String get payApproveExpired =>
+      'Pata idhini ya meneja kuuza bidhaa iliyoisha muda';
+
+  @override
+  String get stepUpExpiredTitle => 'Idhini ya meneja — bidhaa iliyoisha muda';
+
+  @override
+  String get stepUpExpiredPurpose =>
+      'Uza bidhaa hizi ingawa muda wa bechi umeisha.';
+
+  @override
+  String get prtBatch => 'Bechi';
+
+  @override
+  String get prtExpiry => 'Mwisho';
+
+  @override
   String get displaySection => 'Skrini ya mteja';
 
   @override

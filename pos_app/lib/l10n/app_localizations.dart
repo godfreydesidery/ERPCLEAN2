@@ -7337,6 +7337,90 @@ abstract class AppLocalizations {
   /// **'Warranty until'**
   String get prtWarrantyUntil;
 
+  /// No description provided for @batchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch'**
+  String get batchTitle;
+
+  /// No description provided for @batchNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch {number}'**
+  String batchNumber(String number);
+
+  /// No description provided for @batchExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String batchExpires(String date);
+
+  /// No description provided for @batchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No batch'**
+  String get batchNone;
+
+  /// No description provided for @batchExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get batchExpired;
+
+  /// No description provided for @batchExpiresSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires soon'**
+  String get batchExpiresSoon;
+
+  /// No description provided for @batchNotEnough.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough'**
+  String get batchNotEnough;
+
+  /// No description provided for @batchAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get batchAutomatic;
+
+  /// No description provided for @batchAutomaticHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Earliest expiry first'**
+  String get batchAutomaticHint;
+
+  /// No description provided for @payApproveExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Get manager approval to sell expired stock'**
+  String get payApproveExpired;
+
+  /// No description provided for @stepUpExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — expired stock'**
+  String get stepUpExpiredTitle;
+
+  /// No description provided for @stepUpExpiredPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell these items although their batch has expired.'**
+  String get stepUpExpiredPurpose;
+
+  /// No description provided for @prtBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch'**
+  String get prtBatch;
+
+  /// No description provided for @prtExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Exp'**
+  String get prtExpiry;
+
   /// where: Setup & diagnostics, customer display. Section heading
   ///
   /// In en, this message translates to:

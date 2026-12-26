@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
+import '../models/stock_batch.dart';
 import 'cart_controller.dart';
 
 /// One line of a parked basket — enough to ring it again without a server
@@ -21,6 +22,7 @@ class ParkedLine {
     required this.lineDiscountAmount,
     this.saleAmount,
     this.serialNumbers = const [],
+    this.batch,
   });
 
   final Product product;
@@ -35,6 +37,9 @@ class ParkedLine {
   /// ERP ADR-0078 — the units of a tracked line.
   final List<String> serialNumbers;
 
+  /// The batch the cashier picked, null when automatic.
+  final StockBatch? batch;
+
   Map<String, dynamic> toJson() => {
         'product': product.toJson(),
         'unitUid': unitUid,
@@ -43,6 +48,7 @@ class ParkedLine {
         'lineDiscountAmount': lineDiscountAmount,
         'saleAmount': ?saleAmount,
         if (serialNumbers.isNotEmpty) 'serialNumbers': serialNumbers,
+        if (batch != null) 'batch': batch!.toJson(),
       };
 
   factory ParkedLine.fromJson(Map<String, dynamic> j) => ParkedLine(
@@ -55,6 +61,9 @@ class ParkedLine {
         serialNumbers: [
           for (final s in (j['serialNumbers'] as List?) ?? const []) s.toString(),
         ],
+        batch: j['batch'] is Map
+            ? StockBatch.fromJson((j['batch'] as Map).cast<String, dynamic>())
+            : null,
       );
 }
 
@@ -142,6 +151,7 @@ class ParkedSale {
               lineDiscountAmount: l.lineDiscountAmount,
               saleAmount: l.saleAmount,
               serialNumbers: l.serialNumbers,
+              batch: l.batch,
             ),
         ],
         customer: cart.customer,

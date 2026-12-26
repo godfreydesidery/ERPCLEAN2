@@ -30,6 +30,7 @@ import '../customer_account/customer_account.dart';
 import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
 import '../receipt/receipt_view.dart';
+import '../register/batch_entry.dart';
 import '../register/serial_entry.dart';
 import '../register/pickers.dart';
 import 'pending_sale_recovery.dart';
@@ -251,6 +252,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// The server refused the sale as over the credit limit, so the manager
   /// approval path is worth offering.
   bool _offerCreditApproval = false;
+
+  /// The lines a manager may approve after the server refused an expired batch
+  /// (ERP ADR-0083); empty when that is not why, or not allowed.
+  List<CartLine> _expiredLines = const [];
 
   /// The on-account amount the cashier last confirmed, so a retry after a
   /// manager's approval does not ask again for the same figure.
@@ -566,6 +571,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _serverDetail = null;
       _offerDiscountApproval = false;
       _offerCreditApproval = false;
+      _expiredLines = const [];
     });
     final pendingStore = ref.read(pendingSaleStoreProvider);
     try {
@@ -719,13 +725,19 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     if (!undecided) await pendingStore?.clear();
     if (!mounted) return;
 
+    final expired = status == PosSaleFlowStatus.rejected && isExpiredRefusal(e.message);
+    final expiredLines = expired && _resto == null
+        ? await linesNeedingExpiredApproval(ref, e.message)
+        : const <CartLine>[];
+    if (!mounted) return;
+
     // Offer the manager-approval path only for an explicit business REJECTED,
     // and only when there is in fact an unapproved discount it could be about.
     // Offering it after a 403 or a validation error would be a guess dressed up
     // as a remedy — the till does not know the ceiling and must not pretend to.
     // Never for a refusal the server pinned on another rule (an item not on this
     // branch's menu, ADR-0073): the server's own words are the whole answer.
-    final canApprove = refusalOffersDiscountApproval(
+    final canApprove = !expired && refusalOffersDiscountApproval(
       status: status,
       errorCode: e.errorCode,
       hasUnapprovedDiscount: _resto == null
@@ -760,6 +772,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _serverDetail = undecided ? e.message : null;
       _offerDiscountApproval = canApprove;
       _offerCreditApproval = canApproveCredit;
+      _expiredLines = expiredLines;
     });
     if (status == PosSaleFlowStatus.staleReplay) {
       showToast(context, context.l10n.payBasketTooOld);
@@ -895,6 +908,21 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _serverDetail = null;
     });
     showToast(context, context.l10n.payApprovedBy(approval.approverLabel), ok: true);
+    await _complete();
+  }
+
+  /// Asks a manager to approve selling the expired lines, then retries under
+  /// the SAME key. The server re-checks the manager.
+  Future<void> _approveExpiredAndRetry() async {
+    if (_busy || _expiredLines.isEmpty) return;
+    final lines = _expiredLines;
+    setState(() => _expiredLines = const []);
+    final approved = await approveExpiredLines(context, ref, lines, correlationId: _txnId);
+    if (!approved || !mounted) return;
+    setState(() {
+      _rejection = null;
+      _serverDetail = null;
+    });
     await _complete();
   }
 
@@ -1415,6 +1443,16 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               kind: BtnKind.ghost,
               block: true,
               onPressed: _busy ? null : _approveCreditAndRetry,
+            ),
+          ],
+          if (_expiredLines.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            OrbixButton(
+              label: context.l10n.payApproveExpired,
+              icon: Icons.verified_user_outlined,
+              kind: BtnKind.ghost,
+              block: true,
+              onPressed: _busy ? null : _approveExpiredAndRetry,
             ),
           ],
           if (_offerDiscountApproval) ...[

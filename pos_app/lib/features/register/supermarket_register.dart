@@ -30,6 +30,7 @@ import '../auth/approval_dialog.dart';
 import '../customer_account/customer_account.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
+import 'batch_entry.dart';
 import 'serial_entry.dart';
 import 'variant_picker.dart';
 
@@ -750,6 +751,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       if (id != null && l.serialNumbers.isNotEmpty) {
         cart.setSerials(id, l.serialNumbers);
       }
+      if (id != null && l.batch != null) cart.setBatch(id, l.batch);
     }
     await store.remove(pick.id);
     await ref.read(basketPricerProvider).price();
@@ -1088,6 +1090,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                     Text(line.product.code,
                         style: const TextStyle(
                             fontFamily: 'Consolas', fontSize: 11.5, color: Color(0xFF5F6368))),
+                    BatchBar(line),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
@@ -1354,8 +1357,17 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                   ? _emptyGrid()
                   : ListView.builder(
                       itemCount: cart.lines.length,
-                      itemBuilder: (context, i) =>
-                          _gridRow(cart.lines[i], i + 1, cart.selectedId, cols),
+                      itemBuilder: (context, i) {
+                        final line = cart.lines[i];
+                        final row = _gridRow(line, i + 1, cart.selectedId, cols);
+                        return BatchLine(
+                            line: line,
+                            padding: EdgeInsets.only(left: cols.idx + cols.code + 9, right: 9),
+                            color: line.localId == cart.selectedId
+                                ? AppColors.xlSel
+                                : AppColors.panel,
+                            child: row);
+                      },
                     ),
             ),
           ],
