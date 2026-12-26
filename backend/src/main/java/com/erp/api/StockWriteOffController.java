@@ -50,8 +50,9 @@ public class StockWriteOffController {
             @RequestParam(required = false) WriteOffReason reason,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "false") boolean mine,
             Pageable pageable) {
-        Page<StockWriteOffDto> page = read.list(status, reason, from, to, pageable);
+        Page<StockWriteOffDto> page = read.list(status, reason, from, to, mine, pageable);
         return ApiResponse.ok(page.getContent(), PageMeta.from(page));
     }
 

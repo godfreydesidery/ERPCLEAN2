@@ -25,6 +25,7 @@ import com.erp.modules.stock.domain.enums.WriteOffReason;
 import com.erp.modules.stock.domain.enums.WriteOffStatus;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.ForbiddenException;
+import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.RequestContext;
 import com.erp.support.ReportQueryTestBase;
 import com.erp.support.ReportSeed;
@@ -145,15 +146,17 @@ class StockWriteOffIT extends ReportQueryTestBase {
                 uid("suppliers", supplier), ClaimStatus.OPEN, "CL-1"));
         assertThat(claimed.claimSupplierName()).isEqualTo("Dairy Ltd");
 
-        assertThat(read.list(null, null, today(), today(), PageRequest.of(0, 10))
+        assertThat(read.list(null, null, today(), today(), false, PageRequest.of(0, 10))
                 .getTotalElements()).isEqualTo(2);
-        assertThat(read.list(WriteOffStatus.POSTED, WriteOffReason.EXPIRY, null, null,
+        assertThat(read.list(WriteOffStatus.POSTED, WriteOffReason.EXPIRY, null, null, false,
                 PageRequest.of(0, 10)).getContent()).extracting(StockWriteOffDto::uid)
                 .containsExactly(other.uid());
         assertThat(read.getByUid(draft.uid()).decisionNote()).isEqualTo("count again");
 
+        // Without the right to see them all, only one's own (KitchenBatchIT has the rest).
         asClerk();
-        assertThat(read.getByUid(other.uid()).totalValue()).isNull();
+        assertThatThrownBy(() -> read.getByUid(other.uid())).isInstanceOf(NotFoundException.class);
+        assertThat(read.list(null, null, null, null, false, PageRequest.of(0, 10))).isEmpty();
     }
 
     @Test

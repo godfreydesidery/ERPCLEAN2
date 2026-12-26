@@ -84,7 +84,8 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
     @Override
     public StockWriteOffDto create(StockWriteOffRequest request) {
         RequestContext.Principal principal = principal();
-        StockLocation location = location(principal, request.locationUid(), principal.branchId());
+        StockLocation location = location(principal, request.locationUid(), principal.branchId(),
+                null);
         StockWriteOff doc = new StockWriteOff(principal.companyId(), location.getBranchId(),
                 location.getId(), numbers.nextWriteOff(principal.companyId()), request.reason(),
                 clean(request.note()), principal.userId());
@@ -97,7 +98,8 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
     public StockWriteOffDto update(String uid, StockWriteOffRequest request) {
         RequestContext.Principal principal = principal();
         StockWriteOff doc = lock(principal, uid, PERM_CREATE);
-        StockLocation location = location(principal, request.locationUid(), doc.getBranchId());
+        StockLocation location = location(principal, request.locationUid(), doc.getBranchId(),
+                doc.getLocationId());
         doc.redraft(location.getBranchId(), location.getId(), request.reason(),
                 clean(request.note()), principal.userId());
         writeOffs.flush();   // the old lines go first: line numbers are unique per document
@@ -207,16 +209,18 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
         }
     }
 
-    /** @param branchId whose default stock location to use when none is named */
-    private StockLocation location(RequestContext.Principal principal, String uid, Long branchId) {
+    /** When none is named: the draft's own location, or the branch's default for a new document. */
+    private StockLocation location(RequestContext.Principal principal, String uid, Long branchId,
+                                   Long currentId) {
         StockLocation location;
         if (uid == null || uid.isBlank()) {
             if (branchId == null) {
                 throw new IllegalArgumentException("Choose a branch.");
             }
             assertAllowedAt(principal, branchId, PERM_CREATE);
-            location = locations.findByCompanyIdAndId(principal.companyId(),
-                            locationResolver.defaultLocationId(principal.companyId(), branchId))
+            Long id = currentId != null ? currentId
+                    : locationResolver.defaultLocationId(principal.companyId(), branchId);
+            location = locations.findByCompanyIdAndId(principal.companyId(), id)
                     .orElseThrow(() -> new NotFoundException("That location was not found."));
         } else {
             location = locations.findByUid(uid)

@@ -13,7 +13,7 @@ import java.util.List;
 
 /**
  * Creates a write-off, or replaces a draft. Quantities are in base units. No location = the branch's
- * default stock location.
+ * default stock location, or the one the draft already has.
  */
 public record StockWriteOffRequest(
         String locationUid,
