@@ -6,6 +6,7 @@ import com.erp.modules.products.domain.dto.CreatePromotionRequest;
 import com.erp.modules.products.domain.dto.CustomerPriceDto;
 import com.erp.modules.products.domain.dto.PriceTierDto;
 import com.erp.modules.products.domain.dto.PromotionDto;
+import com.erp.modules.products.domain.dto.UpdatePromotionRequest;
 import com.erp.modules.products.service.PricingRuleService;
 import com.erp.platform.common.api.ApiResponse;
 import com.erp.platform.common.api.PageMeta;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -103,6 +105,13 @@ public class PricingRuleController {
     @PreAuthorize("@perm.has('SALES.PRICING.RULE.MANAGE')")
     public PromotionDto createPromotion(@Valid @RequestBody CreatePromotionRequest request) {
         return pricingRules.createPromotion(request);
+    }
+
+    @PutMapping("/promotions/uid/{uid}")
+    @PreAuthorize("@perm.scoped(#uid,'promotion','SALES.PRICING.RULE.MANAGE')")
+    public PromotionDto updatePromotion(@PathVariable String uid,
+                                        @Valid @RequestBody UpdatePromotionRequest request) {
+        return pricingRules.updatePromotion(uid, request);
     }
 
     @GetMapping("/promotions/uid/{uid}")

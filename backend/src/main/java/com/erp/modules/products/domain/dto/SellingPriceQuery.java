@@ -39,7 +39,22 @@ public record SellingPriceQuery(
         BigDecimal quantity,
         LocalDate businessDate,
         Long branchId,
-        boolean vatFree) {
+        boolean vatFree,
+        /** Let a quantity price apply to this line on its own (orders and quotations). */
+        boolean quantityPrices) {
+
+    /** A line priced without quantity prices — tills and invoices price those over the basket. */
+    public SellingPriceQuery(Long companyId, Long productId, Long unitId, Long customerId,
+                             Long customerPriceListId, String currency, BigDecimal quantity,
+                             LocalDate businessDate, Long branchId, boolean vatFree) {
+        this(companyId, productId, unitId, customerId, customerPriceListId, currency, quantity,
+                businessDate, branchId, vatFree, false);
+    }
+
+    public SellingPriceQuery withQuantityPrices() {
+        return new SellingPriceQuery(companyId, productId, unitId, customerId, customerPriceListId,
+                currency, quantity, businessDate, branchId, vatFree, true);
+    }
 
     /** An ordinary sale — every caller that predates ADR-0082. */
     public SellingPriceQuery(Long companyId, Long productId, Long unitId, Long customerId,

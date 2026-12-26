@@ -52,6 +52,15 @@ public class ProductBranchGuard {
                 .orElseThrow(() -> new NotFoundException("Branch not found."));
     }
 
+    /** The uid of a branch of {@code companyId}; null when it is not one of that company's. */
+    public String uidOf(Long companyId, Long branchId) {
+        return branches.findByCompanyIdOrderByName(companyId).stream()
+                .filter(b -> b.getId().equals(branchId))
+                .map(com.erp.modules.iam.domain.entity.Branch::getUid)
+                .findFirst()
+                .orElse(null);
+    }
+
     /** A branch as the products module needs to name it (no IAM entity leaves this guard). */
     public record BranchRef(Long id, String uid, String code, String name) {
     }
