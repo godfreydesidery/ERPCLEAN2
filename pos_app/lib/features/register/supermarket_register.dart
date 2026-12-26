@@ -1997,10 +1997,15 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               borderRadius: AppRadii.brSm,
               boxShadow: active ? AppShadows.card : null,
             ),
-            child: Text(label,
-                style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: active ? AppColors.brand : AppColors.ink2)),
+            // One line always: a second would take its height from the keys.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: active ? AppColors.brand : AppColors.ink2)),
+            ),
           ),
         ),
       );
