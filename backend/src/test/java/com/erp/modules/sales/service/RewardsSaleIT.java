@@ -436,7 +436,13 @@ class RewardsSaleIT extends PostgresIntegrationTest {
         SoldVoucherDto unused = voucherService.sell("gift-1", sellCash("5000"));
         SoldVoucherDto used = voucherService.sell("gift-2", sellCash("5000"));
         saleService.processSale(null, sale(walkInId, soap, "1", voucher(used.code(), "1180")));
+        SoldVoucherDto spent = voucherService.sell("gift-3", sellCash("1180"));
+        saleService.processSale(null, sale(walkInId, soap, "1", voucher(spent.code(), "1180")));
         asRoot();
+        assertThat(voucherService.list(company.getId(), "USED", null, PageRequest.of(0, 10)))
+                .singleElement().satisfies(v -> assertThat(v.uid()).isEqualTo(spent.uid()));
+        assertThat(voucherService.list(company.getId(), "ACTIVE", null, PageRequest.of(0, 10))
+                .getTotalElements()).isEqualTo(2);
 
         VoucherRowDto first = voucherService.cancel(unused.uid(), "sold by mistake");
         VoucherRowDto second = voucherService.cancel(used.uid(), "reported lost");

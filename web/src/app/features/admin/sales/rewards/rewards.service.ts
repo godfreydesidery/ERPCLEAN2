@@ -39,7 +39,7 @@ export interface CustomerPoints {
   entries: PointsEntry[];
 }
 
-export type VoucherStatus = 'ACTIVE' | 'EXPIRED' | 'CANCELLED';
+export type VoucherStatus = 'ACTIVE' | 'USED' | 'EXPIRED' | 'CANCELLED';
 
 export interface VoucherRow {
   uid: string;

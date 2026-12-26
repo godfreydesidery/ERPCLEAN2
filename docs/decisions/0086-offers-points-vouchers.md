@@ -219,7 +219,7 @@ company currency, sales and margin without VAT, saving with VAT. Cost and margin
 - `GET /api/v1/sales-vouchers?companyId=&status=&q=` paged and
   `POST /api/v1/sales-vouchers/uid/{uid}/cancel` `{reason}` (`SALES.VOUCHER.MANAGE`). Rows: `uid`,
   `last4`, `kind` (`GIFT`, `REFUND`), `customerName`, `initialAmount`, `balance`, `currency`,
-  `expiresOn`, `status`, `createdAt`. Cancel returns the row plus `cashRefundAmount` (money to hand
+  `expiresOn`, `status` (`ACTIVE`, `USED` = nothing left, `EXPIRED`, `CANCELLED`), `createdAt`. Cancel returns the row plus `cashRefundAmount` (money to hand
   back; only for an unused voucher sold in a shift still open).
 - Paying: sale tenders `VOUCHER` (with `voucherCode`) and `POINTS`; `amount` is money. Points must be
   whole (`amount` a multiple of `pointValue`) and the sale must name the customer.

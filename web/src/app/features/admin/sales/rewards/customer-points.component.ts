@@ -64,7 +64,6 @@ const ENTRY_LABELS: Record<PointsEntryType, string> = {
                 <label class="form-label small mb-1" for="pointsChange">Add or remove points</label>
                 <input id="pointsChange" name="pointsChange" type="number" step="1" class="form-control"
                        aria-describedby="pointsChangeHint" [ngModel]="change()" (ngModelChange)="change.set($event)" />
-                <span class="hint" id="pointsChangeHint">A minus number removes.</span>
               </div>
               <div class="col-12 col-md-6">
                 <label class="form-label small mb-1" for="pointsReason">Why</label>
@@ -74,6 +73,7 @@ const ENTRY_LABELS: Record<PointsEntryType, string> = {
               <div class="col-12 col-md-3">
                 <button type="submit" class="btn btn-outline-secondary" [disabled]="saving()">Correct points</button>
               </div>
+              <span class="col-12 hint" id="pointsChangeHint">A minus number removes points.</span>
               @if (error(); as msg) { <p class="col-12 text-danger small mb-0" role="alert">{{ msg }}</p> }
             </form>
           }

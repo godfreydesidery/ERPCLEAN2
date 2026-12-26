@@ -89,10 +89,13 @@ describe('VoucherListComponent', () => {
     const http = screenBed(['SALES.VOUCHER.MANAGE']);
     const fixture = TestBed.createComponent(VoucherListComponent);
     fixture.detectChanges();
-    answer(http, '/sales-vouchers', paged([VOUCHER]));
+    answer(http, '/sales-vouchers', paged([VOUCHER, { ...VOUCHER, uid: 'V2', last4: '9XAB', balance: 0, status: 'USED' }]));
     fixture.detectChanges();
     const screen = fixture.componentInstance;
     expect(textOf(fixture)).toContain('****7Q2K');
+    const usedUp = [...fixture.nativeElement.querySelectorAll('tbody tr')][1] as HTMLElement;
+    expect(usedUp.textContent).toContain('Used up');
+    expect(usedUp.querySelector('button')).toBeNull();
     expectPhoneSafe(fixture);
     await assertA11y(fixture);
 

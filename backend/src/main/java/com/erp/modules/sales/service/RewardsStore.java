@@ -432,11 +432,13 @@ public class RewardsStore {
                 """, RewardsStore::mapVoucher, companyId, today);
     }
 
+    /** What the office sees: a voucher with nothing left is used up, not one that can be used. */
     private static final String ROWS = """
             FROM gift_vouchers v
             LEFT JOIN customers c ON c.id = v.customer_id AND c.company_id = v.company_id
             WHERE v.company_id = ?
-              AND (CAST(? AS VARCHAR) IS NULL OR v.status = ?)
+              AND (CAST(? AS VARCHAR) IS NULL OR ? = CASE WHEN v.status = 'ACTIVE' AND v.balance_amount = 0
+                                                    THEN 'USED' ELSE v.status END)
               AND (CAST(? AS VARCHAR) IS NULL OR v.code_last4 = UPPER(?)
                    OR LOWER(c.display_name) LIKE '%' || LOWER(?) || '%')
             """;
@@ -450,7 +452,9 @@ public class RewardsStore {
                                            long offset) {
         return jdbc.query("""
                 SELECT v.uid, v.code_last4, v.kind, c.display_name, v.initial_amount, v.balance_amount,
-                       v.currency, v.expires_on, v.status, v.created_at
+                       v.currency, v.expires_on,
+                       CASE WHEN v.status = 'ACTIVE' AND v.balance_amount = 0 THEN 'USED' ELSE v.status END,
+                       v.created_at
                 """ + ROWS + " ORDER BY v.created_at DESC, v.id DESC LIMIT ? OFFSET ?",
                 (rs, n) -> new VoucherRowDto(rs.getString(1), rs.getString(2), rs.getString(3),
                         rs.getString(4), rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getString(7),

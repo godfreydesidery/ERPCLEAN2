@@ -36,6 +36,7 @@ import { RewardsService, VoucherRow, VoucherStatus } from './rewards.service';
                   [ngModel]="status()" (ngModelChange)="status.set($event)">
             <option value="">Any</option>
             <option value="ACTIVE">Can be used</option>
+            <option value="USED">Used up</option>
             <option value="EXPIRED">Expired</option>
             <option value="CANCELLED">Cancelled</option>
           </select>
@@ -170,7 +171,7 @@ export class VoucherListComponent {
   }
 
   statusLabel(status: VoucherStatus): string {
-    return status === 'ACTIVE' ? 'Can be used' : status === 'EXPIRED' ? 'Expired' : 'Cancelled';
+    return { ACTIVE: 'Can be used', USED: 'Used up', EXPIRED: 'Expired', CANCELLED: 'Cancelled' }[status];
   }
 
   askCancel(v: VoucherRow): void {
