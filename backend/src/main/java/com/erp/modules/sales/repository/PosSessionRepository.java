@@ -28,6 +28,10 @@ public interface PosSessionRepository extends JpaRepository<PosSession, Long> {
 
     Optional<PosSession> findByPosTillIdAndStatus(Long posTillId, PosSessionStatus status);
 
+    /** ADR-0084 A-7: the shift this cashier has open, on any till of the company. */
+    Optional<PosSession> findFirstByCompanyIdAndCashierIdAndStatus(Long companyId, Long cashierId,
+                                                                   PosSessionStatus status);
+
     /**
      * Paged sessions for a company, <b>newest first</b>. The explicit order is load-bearing: the
      * till app reads page 0 to find the cashier's still-OPEN shift after a restart, and an

@@ -51,7 +51,7 @@ public class CodeSequenceSeeder {
      */
     public static final List<String> KINDS = List.of(
             "APPROVAL", "AP_BILL", "AP_DEBIT_NOTE", "AP_PAYMENT", "AP_PAYMENT_RUN",
-            "AR_CREDIT_NOTE", "AR_RECEIPT", "BANK_RECONCILIATION", "BUDGET",
+            "AR_CREDIT_NOTE", "AR_RECEIPT", "BANK_DEPOSIT", "BANK_RECONCILIATION", "BUDGET",
             "CASH_BANK_ACCOUNT", "CASH_COUNT", "CASH_TRANSFER", "CASH_TXN",
             "DEPRECIATION_RUN", "DOCUMENT", "FIXED_ASSET", "HR_LOAN", "HR_PAYROLL_RUN",
             "HR_PAYSLIP", "JOURNAL_BATCH", "PETTY_CASH_FUND", "PETTY_CASH_TXN", "PRODUCT",

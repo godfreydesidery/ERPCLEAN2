@@ -44,6 +44,11 @@ public class PosTill extends UidEntity {
     @Setter
     private Long cashBankAccountId;
 
+    /** FK → cash_bank_accounts(id); the safe this till drops cash into (V136). Null = no safe. */
+    @Column(name = "safe_account_id")
+    @Setter
+    private Long safeAccountId;
+
     /**
      * P3: default selling price list for this till — soft-FK to price_lists(id). Nullable.
      * Scalar Long per cross-module soft-FK convention.

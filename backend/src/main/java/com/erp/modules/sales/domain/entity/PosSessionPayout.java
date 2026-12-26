@@ -78,6 +78,10 @@ public class PosSessionPayout extends UidEntity {
     @Column(name = "journal_entry_uid", length = 26)
     private String journalEntryUid;
 
+    /** The safe the cash went into (V136, FK → cash_bank_accounts.id); set exactly on a SAFE_DROP. */
+    @Column(name = "safe_account_id", updatable = false)
+    private Long safeAccountId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -124,6 +128,16 @@ public class PosSessionPayout extends UidEntity {
         PosSessionPayout payout = new PosSessionPayout(companyId, branchId, posSessionId,
                 PosPayoutType.REFUND, amount, reason, createdBy);
         payout.sourceInvoiceUid = sourceInvoiceUid;
+        return payout;
+    }
+
+    /** Drawer cash moved into the till's safe (ADR-0084 A-2). */
+    public static PosSessionPayout safeDrop(Long companyId, Long branchId, Long posSessionId,
+                                            BigDecimal amount, String note, Long safeAccountId,
+                                            Long createdBy) {
+        PosSessionPayout payout = new PosSessionPayout(companyId, branchId, posSessionId,
+                PosPayoutType.SAFE_DROP, amount, note, createdBy);
+        payout.safeAccountId = safeAccountId;
         return payout;
     }
 

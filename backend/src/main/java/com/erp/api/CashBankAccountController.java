@@ -94,7 +94,9 @@ public class CashBankAccountController {
     @PreAuthorize("@perm.has('CASH.VIEW') or @perm.has('AR.RECEIPT.RECORD') "
             + "or @perm.has('CASH.ENTRY.RECORD') or @perm.has('PETTY_CASH.MANAGE') "
             + "or @perm.has('VAT.RETURN.FILE') or @perm.has('WHT.REMIT') "
-            + "or @perm.has('HR.PAYROLL.DISBURSE') or @perm.has('CASH.ACCOUNT.MANAGE')")
+            + "or @perm.has('HR.PAYROLL.DISBURSE') or @perm.has('CASH.ACCOUNT.MANAGE') "
+            // ADR-0084: the safe of a till, and the two accounts of a bank deposit.
+            + "or @perm.has('POS.TILL.MANAGE') or @perm.has('CASH.DEPOSIT.RECORD')")
     public List<CashAccountOptionDto> listAccountOptions(@RequestParam Long companyId) {
         return service.listAccountOptions(companyId);
     }

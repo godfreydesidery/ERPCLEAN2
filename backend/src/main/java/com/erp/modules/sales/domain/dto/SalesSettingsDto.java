@@ -52,7 +52,11 @@ public record SalesSettingsDto(
         int posReturnDays,
         ExpiredStockAction expiredStockAction,
         boolean allowBatchChoice,
-        int nearExpiryDays
+        int nearExpiryDays,
+        /** ADR-0084 A-11: till cash controls. */
+        boolean posCountByDenomination,
+        BigDecimal posVarianceTolerance,
+        boolean posAllowSelfReconcile
 ) {
     /**
      * @param effectiveSessionHours the enforced session limit, from
@@ -74,7 +78,9 @@ public record SalesSettingsDto(
                 effectiveSessionHours,
                 serverDefaultHours,
                 s.getPosReturnDays() == null ? 0 : s.getPosReturnDays(),
-                s.getExpiredStockAction(), s.isAllowBatchChoice(), s.getNearExpiryDays());
+                s.getExpiredStockAction(), s.isAllowBatchChoice(), s.getNearExpiryDays(),
+                s.isPosCountByDenomination(), s.getPosVarianceTolerance(),
+                s.isPosAllowSelfReconcile());
     }
 
     /** V113 storage: NULL = server setting, 0 = no limit, anything else = own hours. */

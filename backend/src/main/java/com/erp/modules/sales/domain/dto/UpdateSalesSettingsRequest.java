@@ -76,8 +76,33 @@ public record UpdateSalesSettingsRequest(
         Boolean allowBatchChoice,
         @Min(value = 1, message = NEAR_EXPIRY_MESSAGE)
         @Max(value = NEAR_EXPIRY_MAX, message = NEAR_EXPIRY_MESSAGE)
-        Integer nearExpiryDays
+        Integer nearExpiryDays,
+        /** ADR-0084 A-11: absent = leave alone, as for the two below. */
+        Boolean posCountByDenomination,
+        @PositiveOrZero(message = VARIANCE_TOLERANCE_MESSAGE)
+        @Digits(integer = 15, fraction = 4, message = VARIANCE_TOLERANCE_MESSAGE)
+        BigDecimal posVarianceTolerance,
+        Boolean posAllowSelfReconcile
 ) {
+
+    public static final String VARIANCE_TOLERANCE_MESSAGE =
+            "Enter the allowed cash difference as an amount of zero or more.";
+
+    /** Back-compatible form predating the till cash controls, which are left unchanged. */
+    public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,
+                                      BigDecimal soApprovalThresholdAmount, String currency,
+                                      boolean allowNegativeStock, BelowCostAction belowCostAction,
+                                      DiscountApprovalAction discountApprovalAction,
+                                      BigDecimal maxDiscountPercent,
+                                      PosSessionLimitMode posSessionLimitMode,
+                                      Integer posSessionMaxOpenHours, Integer posReturnDays,
+                                      ExpiredStockAction expiredStockAction,
+                                      Boolean allowBatchChoice, Integer nearExpiryDays) {
+        this(companyUid, soApprovalEnabled, soApprovalThresholdAmount, currency,
+                allowNegativeStock, belowCostAction, discountApprovalAction, maxDiscountPercent,
+                posSessionLimitMode, posSessionMaxOpenHours, posReturnDays, expiredStockAction,
+                allowBatchChoice, nearExpiryDays, null, null, null);
+    }
 
     public static final int NEAR_EXPIRY_MAX = 730;
 

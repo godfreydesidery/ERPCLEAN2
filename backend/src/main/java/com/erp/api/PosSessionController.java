@@ -7,7 +7,9 @@ import com.erp.modules.sales.domain.dto.PosExpenseRequest;
 import com.erp.modules.sales.domain.dto.PosPayoutDto;
 import com.erp.modules.sales.domain.dto.PosPayoutRequest;
 import com.erp.modules.sales.domain.dto.PosSessionDto;
+import com.erp.modules.sales.domain.dto.PosTopUpDto;
 import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
+import com.erp.modules.sales.domain.dto.SafeCashRequest;
 import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
@@ -73,7 +75,8 @@ public class PosSessionController {
     }
 
     /**
-     * Record a REFUND or PAID_OUT leaving the drawer (K8).
+     * Record a PAID_OUT leaving the drawer (K8). A REFUND is refused since ADR-0084: it goes through
+     * a return.
      *
      * <p>A {@code PAID_OUT} now posts DR expense / CR cash in the same transaction, so the drawer and
      * the ledger can never disagree, and {@code reason} is required — cash with no stated purpose is
@@ -116,6 +119,35 @@ public class PosSessionController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody PosExpenseRequest request) {
         return sessionService.recordExpense(uid, idempotencyKey, request);
+    }
+
+    /**
+     * Move cash from the drawer to the till's safe (ADR-0084 A-2). Gated as a paid-out. The
+     * {@code Idempotency-Key} header is required: a retry under the same key answers the first result.
+     */
+    @PostMapping("/uid/{uid}/safe-drops")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.OPEN')")
+    public PosPayoutDto recordSafeDrop(
+            @PathVariable String uid,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SafeCashRequest request) {
+        return sessionService.recordSafeDrop(uid, idempotencyKey, request);
+    }
+
+    /** Add cash to the drawer from the safe (ADR-0084 A-3); a manager must do or approve it. */
+    @PostMapping("/uid/{uid}/top-ups")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.OPEN')")
+    public PosTopUpDto recordTopUp(
+            @PathVariable String uid,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SafeCashRequest request) {
+        return sessionService.recordTopUp(uid, idempotencyKey, request);
+    }
+
+    @GetMapping("/uid/{uid}/top-ups")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.VIEW')")
+    public List<PosTopUpDto> listTopUps(@PathVariable String uid) {
+        return sessionService.listTopUps(uid);
     }
 
     /**
@@ -203,7 +235,7 @@ public class PosSessionController {
     @PostMapping("/uid/{uid}/reconcile")
     @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.RECONCILE')")
     public ZReadDto reconcile(@PathVariable String uid,
-                               @RequestBody ReconcileSessionRequest request) {
+                               @Valid @RequestBody ReconcileSessionRequest request) {
         return sessionService.reconcileSession(uid, request);
     }
 

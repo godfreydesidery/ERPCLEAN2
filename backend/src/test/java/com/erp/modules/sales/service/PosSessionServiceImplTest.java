@@ -546,7 +546,7 @@ class PosSessionServiceImplTest {
         assertThat(xRead.totalSalesAmount()).isEqualByComparingTo(new BigDecimal("800.00"));
         // opening(500) + cash tender(500) − payouts(0)
         assertThat(xRead.expectedCashAmount()).isEqualByComparingTo(new BigDecimal("1000.00"));
-        assertThat(xRead.payoutSubtotals()).hasSameSizeAs(PosPayoutType.values());
+        assertThat(xRead.payoutSubtotals()).as("no safe drop line without one").hasSize(3);
     }
 
     /** Z is the authoritative end-of-shift report; X must not offer a second, competing summary. */
@@ -617,7 +617,7 @@ class PosSessionServiceImplTest {
 
         assertThat(zRead.payoutSubtotals())
                 .extracting(PayoutSubtotalDto::payoutType)
-                .containsExactly(PosPayoutType.values());
+                .containsExactly(PosPayoutType.REFUND, PosPayoutType.PAID_OUT, PosPayoutType.EXPENSE);
         assertThat(zRead.payoutSubtotals())
                 .filteredOn(row -> row.payoutType() == PosPayoutType.PAID_OUT)
                 .singleElement()
@@ -648,7 +648,7 @@ class PosSessionServiceImplTest {
 
         var zRead = service.zRead("SP3");
 
-        assertThat(zRead.payoutSubtotals()).hasSameSizeAs(PosPayoutType.values());
+        assertThat(zRead.payoutSubtotals()).as("no safe drop line without one").hasSize(3);
         assertThat(zRead.payoutSubtotals())
                 .allSatisfy(row -> assertThat(row.amount()).isEqualByComparingTo(BigDecimal.ZERO));
         assertThat(zRead.totalPayoutsNetAmount()).isEqualByComparingTo(BigDecimal.ZERO);
@@ -712,28 +712,6 @@ class PosSessionServiceImplTest {
                 .as("a till expense must be separable from the reconcile variance entry")
                 .isEqualTo(JournalSourceType.CASH_DIRECT)
                 .isNotEqualTo(JournalSourceType.POS_VARIANCE);
-    }
-
-    /**
-     * A refund's cash leg is already reversed by the invoice void ({@code reverseSale}); posting it
-     * here as well would credit cash twice for one refund. Refund accounting stays with the
-     * sale-void / credit-note path.
-     */
-    @Test
-    void recordPayout_refund_raisesNoJournal_soCashIsNotCreditedTwice() {
-        // A supervisor may still pay a refund out on their own authority (POS-02).
-        when(permissionResolver.hasPermission(any(), eq("SALES.INVOICE.VOID"), anyLong()))
-                .thenReturn(true);
-        PosSession session = openSession(1L, new BigDecimal("1000.00"));
-        when(sessions.findByUid("K8-3")).thenReturn(Optional.of(session));
-        when(payouts.save(any())).thenAnswer(inv -> inv.getArgument(0));
-
-        var dto = service.recordPayout("K8-3",
-                new PosPayoutRequest(PosPayoutType.REFUND, new BigDecimal("3000.00"),
-                        "Customer returned a faulty kettle"));
-
-        verify(glPosting, never()).post(any());
-        assertThat(dto.journalEntryUid()).isNull();
     }
 
     /**
@@ -1325,7 +1303,7 @@ class PosSessionServiceImplTest {
 
         assertThat(zRead.payoutSubtotals())
                 .extracting(PayoutSubtotalDto::payoutType)
-                .containsExactly(PosPayoutType.values());
+                .containsExactly(PosPayoutType.REFUND, PosPayoutType.PAID_OUT, PosPayoutType.EXPENSE);
         assertThat(zRead.payoutSubtotals())
                 .filteredOn(row -> row.payoutType() == PosPayoutType.EXPENSE)
                 .singleElement()
@@ -1898,43 +1876,27 @@ class PosSessionServiceImplTest {
                 .reduce((a, b) -> b).orElseThrow().detail();
     }
 
+    /** ADR-0084 A-8: whoever asks or approves, a refund goes through a return. */
     @Test
-    void w2_refundPayout_withoutApproval_isRefusedWithAPlainSentence() {
+    void refundPayout_isRefused_evenWithAuthorityAndApproval() {
+        callerMaySettleTill();
         when(sessions.findByUid("W2-1")).thenReturn(Optional.of(openSession(1L, BigDecimal.TEN)));
-        var req = new PosPayoutRequest(PosPayoutType.REFUND, new BigDecimal("3000.00"),
-                "Customer returned a faulty kettle");
 
-        assertThatThrownBy(() -> service.recordPayout("W2-1", req))
+        assertThatThrownBy(() -> service.recordPayout("W2-1", new PosPayoutRequest(
+                PosPayoutType.REFUND, new BigDecimal("3000.00"), "Faulty kettle", MANAGER_UID)))
                 .as("409 with text: an OrbixPOS 1.5.x till shows server text only for non-403s")
                 .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("reverse the sale");
+                .hasMessageContaining("return the items");
         verify(payouts, never()).save(any());
-        verify(audit).recordIndependent(any());
     }
 
     @Test
-    void w2_refundPayout_withManagerApproval_isRecordedAndNamesTheManager() {
+    void safeDrop_onThePayoutsPath_isRefused() {
         when(sessions.findByUid("W2-2")).thenReturn(Optional.of(openSession(1L, BigDecimal.TEN)));
-        when(payouts.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        managerApprovesFor("SALES.INVOICE.VOID");
 
-        service.recordPayout("W2-2", new PosPayoutRequest(PosPayoutType.REFUND,
-                new BigDecimal("3000.00"), "Faulty kettle", MANAGER_UID));
-
-        assertThat(payoutAuditDetail())
-                .containsEntry("authorisation", "APPROVED")
-                .containsEntry("authorisedBy", "juma.manager")
-                .containsEntry("authorisedByUid", MANAGER_UID);
-    }
-
-    @Test
-    void w2_refundPayout_withAnApprovalThatDoesNotCheckOut_isForbidden() {
-        when(sessions.findByUid("W2-3")).thenReturn(Optional.of(openSession(1L, BigDecimal.TEN)));
-        approvalRefused();
-
-        assertThatThrownBy(() -> service.recordPayout("W2-3", new PosPayoutRequest(
-                PosPayoutType.REFUND, new BigDecimal("3000.00"), "Faulty kettle", MANAGER_UID)))
-                .isInstanceOf(com.erp.platform.common.api.ForbiddenException.class);
+        assertThatThrownBy(() -> service.recordPayout("W2-2", new PosPayoutRequest(
+                PosPayoutType.SAFE_DROP, new BigDecimal("3000.00"), "To the safe")))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("Safe drop");
         verify(payouts, never()).save(any());
     }
 

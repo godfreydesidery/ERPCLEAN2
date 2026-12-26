@@ -118,6 +118,21 @@ public class SalesSettings extends UidEntity {
     @Setter
     private int nearExpiryDays = 90;
 
+    /** Count the drawer by note and coin at close (V136, ADR-0084); the till asks, the server does not insist. */
+    @Column(name = "pos_count_by_denomination", nullable = false)
+    @Setter
+    private boolean posCountByDenomination = false;
+
+    /** A cash difference above this needs a reason at reconcile (V136). */
+    @Column(name = "pos_variance_tolerance", nullable = false, precision = 19, scale = 4)
+    @Setter
+    private BigDecimal posVarianceTolerance = new BigDecimal("1000");
+
+    /** May the cashier of a shift reconcile it — for a one-person shop (V136). */
+    @Column(name = "pos_allow_self_reconcile", nullable = false)
+    @Setter
+    private boolean posAllowSelfReconcile = false;
+
     @Column(name = "currency", nullable = false, length = 3)
     @Setter
     private CurrencyCode currency = CurrencyCode.of("TZS");
