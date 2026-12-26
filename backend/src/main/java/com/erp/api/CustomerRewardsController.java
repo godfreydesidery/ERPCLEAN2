@@ -27,26 +27,26 @@ public class CustomerRewardsController {
     }
 
     @GetMapping("/settings")
-    @PreAuthorize("hasPermission('CUSTOMER.POINTS.MANAGE')")
+    @PreAuthorize("@perm.has('CUSTOMER.POINTS.MANAGE')")
     public RewardsSettingsDto settings(@RequestParam String companyUid) {
         return rewards.settings(companyUid);
     }
 
     @PutMapping("/settings")
-    @PreAuthorize("hasPermission('CUSTOMER.POINTS.MANAGE')")
+    @PreAuthorize("@perm.has('CUSTOMER.POINTS.MANAGE')")
     public RewardsSettingsDto save(@RequestParam String companyUid,
                                    @RequestBody RewardsSettingsDto body) {
         return rewards.saveSettings(companyUid, body);
     }
 
     @GetMapping("/customers/uid/{customerUid}/points")
-    @PreAuthorize("hasPermission('CUSTOMER.VIEW')")
+    @PreAuthorize("@perm.has('CUSTOMER.VIEW')")
     public CustomerPointsDto points(@PathVariable String customerUid) {
         return rewards.points(customerUid);
     }
 
     @PostMapping("/customers/uid/{customerUid}/points")
-    @PreAuthorize("hasPermission('CUSTOMER.POINTS.MANAGE')")
+    @PreAuthorize("@perm.has('CUSTOMER.POINTS.MANAGE')")
     public CustomerPointsDto adjust(@PathVariable String customerUid,
                                     @Valid @RequestBody AdjustPointsRequest req) {
         return rewards.adjust(customerUid, req);

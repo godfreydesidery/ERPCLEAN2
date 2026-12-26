@@ -36,14 +36,14 @@ public class PosVoucherController {
     }
 
     @GetMapping("/rewards")
-    @PreAuthorize("hasPermission('POS.SALE.CREATE')")
+    @PreAuthorize("@perm.has('POS.SALE.CREATE')")
     public PosRewardsDto rewards(@RequestParam Long companyId,
                                  @RequestParam(required = false) Long customerId) {
         return rewards.forTill(companyId, customerId);
     }
 
     @PostMapping("/vouchers")
-    @PreAuthorize("hasPermission('POS.VOUCHER.SELL')")
+    @PreAuthorize("@perm.has('POS.VOUCHER.SELL')")
     public SoldVoucherDto sell(
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody SellVoucherRequest req) {
@@ -51,7 +51,7 @@ public class PosVoucherController {
     }
 
     @PostMapping("/vouchers/check")
-    @PreAuthorize("hasPermission('POS.SALE.CREATE')")
+    @PreAuthorize("@perm.has('POS.SALE.CREATE')")
     public VoucherCheckDto check(@Valid @RequestBody CheckVoucherRequest req) {
         return vouchers.check(req.code());
     }

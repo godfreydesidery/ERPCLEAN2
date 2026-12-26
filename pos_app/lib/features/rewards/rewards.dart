@@ -52,8 +52,11 @@ class RewardsSeen {
 
 final rewardsSeenProvider = Provider<RewardsSeen>((_) => RewardsSeen());
 
-/// Who points may belong to: the walk-in customer has none.
-String rewardsCustomerId(Customer? c) => c == null || c.isWalkIn ? '' : c.id;
+/// Who points may belong to: anyone but [counter], the shop's own walk-in
+/// customer that every sale starts with. A named customer who pays cash is of
+/// the walk-in KIND too, so the kind does not decide it.
+String rewardsCustomerId(Customer? c, Customer? counter) =>
+    c == null || c.id == counter?.id ? '' : c.id;
 
 /// A voucher the customer pays with, checked with the server.
 typedef PaidVoucher = ({String code, VoucherCheck check});
@@ -287,7 +290,9 @@ class _SellVoucherDialogState extends ConsumerState<_SellVoucherDialog>
 
   Customer? get _customer {
     final c = ref.read(cartProvider).customer;
-    return rewardsCustomerId(c).isEmpty ? null : c;
+    return rewardsCustomerId(c, ref.read(appControllerProvider).defaultCustomer).isEmpty
+        ? null
+        : c;
   }
 
   @override

@@ -118,8 +118,19 @@ public class RewardsStore {
 
     // ---- points ----------------------------------------------------------------
 
-    private static final String MEMBER =
-            "SELECT id, uid, company_id, customer_kind = 'CASH_WALK_IN', loyalty_points FROM customers ";
+    /**
+     * The walk-in is the ONE counter customer: the company's first active cash customer, the same one
+     * the tills start every sale with. The kind alone will not do, because a named customer who pays
+     * cash has it too, and those are the people points are for.
+     */
+    private static final String MEMBER = """
+            SELECT id, uid, company_id,
+                   id = COALESCE((SELECT MIN(w.id) FROM customers w
+                                  WHERE w.company_id = customers.company_id
+                                    AND w.customer_kind = 'CASH_WALK_IN' AND w.status = 'ACTIVE'), -1),
+                   loyalty_points
+            FROM customers
+            """;
 
     public Optional<Member> member(Long companyId, Long customerId) {
         return jdbc.query(MEMBER + "WHERE company_id = ? AND id = ?", RewardsStore::mapMember,

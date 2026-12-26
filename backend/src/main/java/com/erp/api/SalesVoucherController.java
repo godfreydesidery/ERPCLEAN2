@@ -32,7 +32,7 @@ public class SalesVoucherController {
     }
 
     @GetMapping
-    @PreAuthorize("hasPermission('SALES.VOUCHER.MANAGE')")
+    @PreAuthorize("@perm.has('SALES.VOUCHER.MANAGE')")
     public ApiResponse<List<VoucherRowDto>> list(@RequestParam Long companyId,
                                                  @RequestParam(required = false) String status,
                                                  @RequestParam(required = false) String q,
@@ -44,7 +44,7 @@ public class SalesVoucherController {
     }
 
     @PostMapping("/uid/{uid}/cancel")
-    @PreAuthorize("hasPermission('SALES.VOUCHER.MANAGE')")
+    @PreAuthorize("@perm.has('SALES.VOUCHER.MANAGE')")
     public VoucherRowDto cancel(@PathVariable String uid,
                                 @Valid @RequestBody CancelVoucherRequest req) {
         return vouchers.cancel(uid, req.reason());

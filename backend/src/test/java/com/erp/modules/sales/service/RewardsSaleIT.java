@@ -179,7 +179,7 @@ class RewardsSaleIT extends PostgresIntegrationTest {
         walkInId = customer.id();
         var named = customerService.create(new CreateCustomerRequest(company.getId(),
                 PartyType.INDIVIDUAL, "Named Customer", null, null, null, null, null, null, null,
-                null, null, null, null, null, CustomerKind.CREDIT_ACCOUNT, null, null, null));
+                null, null, null, null, null, CustomerKind.CASH_WALK_IN, null, null, null));
         customerId = named.id();
         customerUid = named.uid();
         PosTillDto till = tillService.createTill(new CreatePosTillRequest(

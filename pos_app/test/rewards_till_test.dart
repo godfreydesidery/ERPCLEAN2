@@ -38,7 +38,7 @@ import 'support/offline_fixtures.dart';
 /// and balances on the receipt (ERP ADR-0086, second part).
 
 final _named = Customer(
-    id: '70', uid: 'C70', code: 'C70', displayName: 'Asha Mfano', customerKind: 'CASH_NAMED',
+    id: '70', uid: 'C70', code: 'C70', displayName: 'Asha Mfano', customerKind: 'CASH_WALK_IN',
     defaultCurrency: 'TZS', status: 'ACTIVE');
 
 const _on = Rewards(

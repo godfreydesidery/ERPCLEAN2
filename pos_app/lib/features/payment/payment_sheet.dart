@@ -407,7 +407,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   }
 
   Rewards? get _rewards =>
-      ref.read(rewardsProvider(rewardsCustomerId(ref.read(cartProvider).customer))).value;
+      ref.read(rewardsProvider(rewardsCustomerId(ref.read(cartProvider).customer,
+              ref.read(appControllerProvider).defaultCustomer))).value;
 
   double _paidBy(TenderType type) =>
       _tenders.where((t) => t.tenderType == type).fold(0.0, (s, t) => s + t.amount);
@@ -458,11 +459,12 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// Voucher and points (ERP ADR-0086). Nothing where the company has neither.
   Widget _rewardButtons() {
     final customer = ref.watch(cartProvider).customer;
-    final r = ref.watch(rewardsProvider(rewardsCustomerId(customer))).value;
+    final counter = ref.watch(appControllerProvider.select((a) => a.defaultCustomer));
+    final r = ref.watch(rewardsProvider(rewardsCustomerId(customer, counter))).value;
     if (r == null || !r.any) return const SizedBox.shrink();
     final t = context.l10n;
     final free = !_busy && !_ambiguous && !_hasUnpriced;
-    final named = rewardsCustomerId(customer).isNotEmpty;
+    final named = rewardsCustomerId(customer, counter).isNotEmpty;
     final usable = named &&
         r.canUsePoints &&
         r.pointsFor(_remaining + _paidBy(TenderType.points)) >= math.max(1, r.minPointsToUse);
@@ -1035,7 +1037,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       final type = isVoucherRefusal(code) ? TenderType.voucher : TenderType.points;
       _tenders.removeWhere((t) => t.tenderType == type);
       ref.invalidate(
-          rewardsProvider(rewardsCustomerId(ref.read(cartProvider).customer)));
+          rewardsProvider(rewardsCustomerId(ref.read(cartProvider).customer,
+              ref.read(appControllerProvider).defaultCustomer)));
     }
 
     setState(() {
