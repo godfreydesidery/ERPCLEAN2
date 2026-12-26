@@ -281,6 +281,7 @@ class OfferSaleIT extends PostgresIntegrationTest {
         asCashier();
         assertThatThrownBy(() -> saleService.processSale(null,
                 sale(List.of(line(soap, "2")), 1, null, half)))
+                .hasMessageContaining("The discount on the bill")
                 .isInstanceOfSatisfying(PosSaleFlowException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo("DISCOUNT_APPROVAL_REQUIRED"));
 

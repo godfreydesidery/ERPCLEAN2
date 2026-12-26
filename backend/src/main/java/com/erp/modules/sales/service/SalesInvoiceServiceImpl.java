@@ -2280,7 +2280,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
         Long approver = discountGuard.authoriseLineDiscount(
                 new DiscountAuthorisationGuard.DiscountRequest(
-                        inv.getCompanyId(), inv.getId(), inv.getUid(), worst.getProductName(),
+                        inv.getCompanyId(), inv.getId(), inv.getUid(), "the bill",
                         worstBase, worstGiven, null, authoriserUid));
         if (approver != null) {
             shares.keySet().forEach(line -> line.setDiscountAuthorisedBy(approver));
