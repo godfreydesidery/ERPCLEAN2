@@ -49,6 +49,7 @@ final _big = _phone('3', '128GB', 20, 'Black', 10);
 class _FakeCatalog implements CatalogService {
   List<Product> all = [_small, _smallBlue, _big, _plain('9')];
   bool down = false;
+  bool noneSold = false;
   final groupReads = <String>[];
 
   @override
@@ -64,6 +65,7 @@ class _FakeCatalog implements CatalogService {
   @override
   Future<List<Product>> variantsOfGroup(String companyId, String groupUid) async {
     groupReads.add(groupUid);
+    if (noneSold) return const [];
     if (down) throw ApiException(statusCode: null, isNetwork: true, message: 'down');
     return [for (final p in all) if (p.variantGroupUid == groupUid) p];
   }
@@ -307,6 +309,19 @@ void main() {
       expect(on('Phone X 64GB Black', '5'), findsWidgets);
       expect(on('Phone X 64GB Blue', 'Out of stock'), findsOneWidget);
       expect(on('Old phone', 'Out of stock'), findsNothing);
+    });
+
+    testWidgets('a group with nothing on sale here lists what was found', (tester) async {
+      await pump(tester);
+      await type(tester, 'phone');
+      catalog.noneSold = true;
+      await enter(tester);
+      expect(find.byType(Dialog), findsNothing);
+      expect(find.text('Several options'), findsNothing);
+      expect(find.text('Phone X 64GB Blue'), findsOneWidget);
+      await tester.tap(find.text('Phone X 64GB Blue'));
+      await settle(tester);
+      expect(cart(tester), ['Phone X 64GB Blue']);
     });
 
     testWidgets('a lost connection says so and keeps the results', (tester) async {

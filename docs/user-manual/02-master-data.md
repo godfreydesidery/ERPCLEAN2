@@ -424,7 +424,7 @@ The quick form has no age restriction, department, prices or branch settings —
 **Step 3: add the variants.**
 
 1. On the group's page click **Add variants** and tick the values you sell. The form lists every combination that is not in the group yet.
-2. Choose a product to copy the settings from, or choose a unit to start fresh. Unit, VAT, category, tracking, packs and the branches that sell it are copied. Prices, barcodes and stock are not.
+2. Choose a product to copy the settings from, or choose a unit to start fresh. Unit, cost, VAT, category, tracking, packs and the branches that sell it are copied. Prices, barcodes and stock are not.
 3. Check the names. Type a price for each one, or type **One price for all** and click **Apply to all**. Scan the barcodes if you have them.
 4. Click **Create product(s)**. If one of them cannot be created, none are, and the message says why.
 

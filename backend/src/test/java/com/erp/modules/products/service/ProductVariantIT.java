@@ -20,6 +20,7 @@ import com.erp.modules.iam.repository.PermissionRepository;
 import com.erp.modules.iam.repository.RoleRepository;
 import com.erp.modules.iam.repository.UserBranchRepository;
 import com.erp.modules.iam.service.UserRoleService;
+import com.erp.platform.common.money.MoneyDto;
 import com.erp.modules.products.domain.dto.AddBarcodeRequest;
 import com.erp.modules.products.domain.dto.CreateBulkPackRequest;
 import com.erp.modules.products.domain.dto.CreatePriceListRequest;
@@ -33,7 +34,9 @@ import com.erp.modules.products.domain.dto.PosCatalogueItemDto;
 import com.erp.modules.products.domain.dto.ProductAttributeDto;
 import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.domain.dto.SaveAttributeValueRequest;
+import com.erp.modules.products.domain.dto.SetProductPriceRequest;
 import com.erp.modules.products.domain.dto.UnitOfMeasureDto;
+import com.erp.modules.products.domain.dto.UpdateProductRequest;
 import com.erp.modules.products.domain.dto.UpdateVariantGridRequest;
 import com.erp.modules.products.domain.dto.UpdateVariantGroupRequest;
 import com.erp.modules.products.domain.dto.VariantAttributeDto;
@@ -340,6 +343,44 @@ class ProductVariantIT extends PostgresIntegrationTest {
     }
 
     // ---- the lists that already existed -------------------------------------------------------
+
+    @Test
+    void aPriceKeepsItsCurrency_andANewOneTakesTheLists() {
+        String export = priceLists.create(new CreatePriceListRequest(company.getUid(), "EXPORT",
+                "Export", "USD", null, null, null, null, null)).uid();
+        List<VariantGroupDto.Variant> v = generateFour().variants();
+        productService.setPrice(v.get(0).productUid(),
+                new SetProductPriceRequest(retail, new MoneyDto("250", "USD")));
+
+        VariantGroupDto onRetail = variants.updateGrid(phone.uid(), new UpdateVariantGridRequest(
+                retail, null, List.of(gridRow(v.get(0), "260", null, null),
+                        gridRow(v.get(1), "270", null, null))));
+        assertThat(onRetail.variants()).extracting(x -> x.prices().get(0).price().currency())
+                .startsWith("USD", company.getBaseCurrency());
+
+        VariantGroupDto onExport = variants.updateGrid(phone.uid(), new UpdateVariantGridRequest(
+                export, null, List.of(gridRow(v.get(2), "99", null, null))));
+        assertThat(onExport.variants().get(2).prices())
+                .filteredOn(x -> x.priceListUid().equals(export))
+                .extracting(x -> x.price().currency()).containsExactly("USD");
+    }
+
+    @Test
+    void aPackLeftOverFromAnOldBaseUnitDoesNotStopCopying() {
+        UnitOfMeasureDto box = units.create(
+                new CreateUnitOfMeasureRequest(company.getUid(), "BOX", "Box"));
+        ProductDto source = plain("Old phone");
+        productService.addBulkPack(source.uid(),
+                new CreateBulkPackRequest(box.uid(), new BigDecimal("10")));
+        productService.updateByUid(source.uid(), new UpdateProductRequest("Old phone", null,
+                ProductType.GOODS, true, true, box.uid(), null, null, null, null, null, null, null,
+                null, null, null, null));
+
+        VariantGroupDto made = variants.generate(phone.uid(), new GenerateVariantsRequest(
+                source.uid(), null, null, null, List.of(row("64GB", "Black", null))));
+
+        assertThat(productService.listBulkPacks(made.variants().get(0).productUid())).isEmpty();
+    }
 
     @Test
     void theListShowsTheGroup_andAProductWithoutOneHasOnlyNullFields() throws Exception {

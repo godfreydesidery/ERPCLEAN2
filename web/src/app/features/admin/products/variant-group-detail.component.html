@@ -76,7 +76,8 @@
                       <input type="number" min="0" step="any" class="form-control form-control-sm" style="max-width:140px"
                              [name]="'price-' + v.productUid" [attr.aria-label]="'Price of ' + v.name"
                              [ngModel]="priceOf(v)" (ngModelChange)="edit(v, { price: $event })" />
-                    } @else { {{ currentPrice(v) || '—' }} }
+                      @if (currencyOf(v)) { <span class="small text-muted">{{ currencyOf(v) }}</span> }
+                    } @else { {{ currentPrice(v) || '—' }} @if (currentPrice(v)) { {{ currencyOf(v) }} } }
                   </td>
                 }
                 <td>
@@ -130,7 +131,7 @@
           </fieldset>
         }
         <h3 class="h6 mt-3">Copy the settings from</h3>
-        <p class="small text-muted mb-1">Unit, VAT, category, tracking and packs. Never prices, barcodes or stock.</p>
+        <p class="small text-muted mb-1">Unit, cost, VAT, category, tracking and packs. Never prices, barcodes or stock.</p>
         @if (picked(); as p) {
           <p class="mb-2">{{ p.name }}
             <button type="button" class="btn btn-sm btn-link" (click)="picked.set(null)">Change</button></p>
@@ -158,7 +159,7 @@
           @if (priceLists().length) {
             <div class="d-flex gap-2 align-items-end my-2">
               <div>
-                <label class="form-label small text-muted mb-1" for="newPrice">One price for all</label>
+                <label class="form-label small text-muted mb-1" for="newPrice">One price for all{{ currencyOf() ? ' (' + currencyOf() + ')' : '' }}</label>
                 <input id="newPrice" name="newPrice" type="number" min="0" step="any" class="form-control form-control-sm"
                        [ngModel]="newPrice()" (ngModelChange)="newPrice.set($event)" />
               </div>

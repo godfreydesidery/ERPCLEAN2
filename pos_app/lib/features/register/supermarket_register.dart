@@ -72,6 +72,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   List<Product> _results = const [];
   /// Rows of [_results] that stand for a whole variant group (#489).
   Set<String> _groupRows = const {};
+
+  /// The rows of [_results] before variant groups were folded into one.
+  List<Product> _hits = const [];
   bool _picking = false;
   int _resultIndex = -1; // highlighted row in the results dropdown (-1 = none)
   bool _busyScan = false;
@@ -457,6 +460,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   void _setResults(List<Product> r, String query) {
     final listed = collapseVariants(r, query);
     setState(() {
+      _hits = r;
       _results = listed.rows;
       _groupRows = listed.groups;
       _resultsQuery = query.trim();
@@ -523,6 +527,17 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           .read(catalogServiceProvider)
           .variantsOfGroup(_companyId, p.variantGroupUid!);
       if (!mounted) return;
+      if (variants.isEmpty) {
+        // None is on sale here, or the saved catalogue is older than the group:
+        // list what the search found one by one, so nothing is out of reach.
+        setState(() {
+          _results = _hits;
+          _groupRows = const {};
+          _resultIndex = 0;
+        });
+        _refocusSearch();
+        return;
+      }
       final group = p.variantGroupName ?? p.name;
       final cart = ref.read(cartProvider);
       final chosen = await showVariantPicker(
