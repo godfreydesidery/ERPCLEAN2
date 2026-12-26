@@ -37,7 +37,7 @@ Bill, quote and order DTOs gain `serviceChargePercent`, `serviceChargeAmount`, `
 Charge and fee are not repeated in the bill's `lines`. `service_charge_amount` is stored at payment.
 Quote: `undiscounted` and `discount` are about the food, so `undiscounted - discount + serviceChargeAmount + deliveryFeeAmount = gross`.
 Order: `serviceChargePercent` is the percent now in effect, `serviceChargeAmount` is null until paid, `amountDue` is null while OPEN, the printed total
-while BILLED and 0 once closed. Changing the charge puts a BILLED order back to OPEN, like any other change.
+less `depositAvailable` while BILLED and 0 once closed. Changing the charge puts a BILLED order back to OPEN, like any other change.
 `POST /api/v1/restaurant/orders/uid/{uid}/service-charge/remove` `{reason, authorisedByUid?}` and `.../restore`: void authority.
 Each order of a split or merge works out its own charge; a removal is not carried over.
 
@@ -58,6 +58,7 @@ A tip goes to the account a sale paid the same way at that till goes to. X-read 
 - `GET /api/v1/pos/sessions/uid/{uid}/tips/balances` -> `[{waiterUid, waiterName, unpaid}]` for the branch.
 - `POST /api/v1/pos/sessions/uid/{uid}/tips/payout` `{waiterUid, amount, authorisedByUid?}` with `Idempotency-Key` (required): payout type `TIP_PAYOUT`, DR `TIPS_PAYABLE` / CR CASH, permission
   as for a till payout, never above the balance or the drawer's cash, serialised per waiter. The ordinary payout endpoint refuses `TIP_PAYOUT` and `DEPOSIT_REFUND`.
+  "Still being recorded" (sales, tip payouts, safe drops, top-ups) is a 409 with `data.errorCode` = `IN_FLIGHT`.
 - `GET /api/v1/reports/restaurant/tips?from&to&branchUid?` and `/export`:
   `{rows:[{waiterUid, waiterName, cash, mobile, card, total, paidOut, unpaid, serviceCharge}], totals}`. `unpaid` is what was owed at the
   end of the `to` day. What a waiter is owed is kept per branch.
@@ -132,17 +133,36 @@ Details:
 `.../deposits/keep` `{reason, authorisedByUid?}`: void authority, NO_SHOW only; DR `CUSTOMER_DEPOSITS` / CR `SALES_REVENUE`, without VAT until the accountant rules.
 Pay takes `useDeposit` (default false). True puts the held deposit, up to the bill total, on the sale as a `DEPOSIT` tender built by the server; `tenders` cover the rest and what is left over stays
 held for refund. A `DEPOSIT` tender sent by any client is refused. Balance = TAKEN - USED - REFUNDED - KEPT, under a lock on the booking. Voiding a sale that used a deposit puts it back.
+Details:
+- Who: take needs `RESTAURANT.ORDER.MANAGE` and `POS.SALE.CREATE`; refund `RESTAURANT.ORDER.MANAGE` and `POS.SESSION.OPEN`; keep `RESTAURANT.ORDER.MANAGE`. Refund and keep also need void
+  authority. All three answer 200 with the booking row as it now stands, so `depositHeld` and `deposits[]` are current.
+- The key is the `Idempotency-Key` header or `idempotencyKey` in the body (keep has it too); the header wins. At most 64 characters; take and refund need one. The same key twice does nothing
+  the second time and answers the row, also after the shift has closed. The same key on another booking, or for another kind of entry, is a 409.
+- Take: CASH, MOBILE_MONEY or CARD, in the company's currency, on an open shift of the booking's branch, while the booking is BOOKED or SEATED with its order unpaid.
+- Refund: no `amount` = all that is held; never more than is held or than the drawer should have, whatever way the deposit was paid. Allowed in any status, so also what a bill left over.
+- Keep: all that is held. It moves no cash and needs no shift.
+- `depositAvailable` on order, bill and quote is all that is held for the bookings on the order, which may be more than the bill; `amountDue` = the total less it, never below 0.
+- With `useDeposit`, `expectedTotal` is still the whole bill. `tenders: []` says nothing more was paid and is right only when the deposit covers the bill; no `tenders` = the rest in exact cash.
+  Refused as `REJECTED` with `errorCode`: `NO_DEPOSIT` (none held), `DEPOSIT_TOO_SMALL` (tenders do not cover the rest), `DEPOSIT_COVERS_BILL` (more than the rest was taken, other than cash
+  change). The rest may go on account. Two bookings on one order pay in the order they were made. The deposit is the invoice's payment of type `DEPOSIT`.
+- Returns: returned items are paid back in cash from the drawer, as for a card sale, and the deposit stays used. A sale with returned items cannot be voided (ADR-0072), so no money goes back twice.
+- X-read and Z-read gain `deposits: {taken: [{tenderType, amount}], used}` beside `tips`. `taken` is in no sales figure; its cash is in the expected cash and the other types raise their system amount
+  in the close counts, as tips do. `used` is what this shift's sales used, voided ones left out, and is also their `DEPOSIT` row in `tenderSubtotals`. Money given back is the `DEPOSIT_REFUND`
+  payout. `DEPOSIT` is not counted at close.
 
 **C-3. Riders.** `GET/POST /api/v1/restaurant/riders`, `PUT /uid/{uid}` `{name, phone?, status}`; write `RESTAURANT.SETUP.MANAGE`.
 Row `{uid, name, phone, status}`. `GET` takes `branchUid?` and `POST` a `branchUid` in the body; read also with `RESTAURANT.ORDER.MANAGE`. No `status` on `POST` = ACTIVE.
 
 **C-4. Delivery.** An order of type `DELIVERY` is opened with a customer name and `delivery {phone, address, feeAmount?, riderUid?}`. The fee is one line on the sale, like the charge. No `feeAmount` when opening = the branch's usual fee; 0 = free. A fee above 0 needs the fee product in the settings and is charged in the company's currency only.
 `PUT .../orders/uid/{uid}/delivery` changes it while live; `POST .../delivery/out` `{riderUid?}`, `.../delivery/delivered`, `.../delivery/returned` `{reason}`.
+A delivery order's kitchen slips (`send`, reprint, voids and `/kitchen/slips`) carry `customerName` and `delivery {phone, address}`; both are null on every other order.
 The order DTO gains `delivery {phone, address, feeAmount, riderUid, riderName, status, sentOutAt, deliveredAt, returnedAt, returnReason}`.
-The order stays unpaid under the rider until it is paid. A returned order is then cancelled in the ordinary way.
+The order stays unpaid under the rider until it is paid. A returned order is then cancelled in the ordinary way. It is not sent out again; staff make a new order. Changing the fee needs no manager (both owner rulings, 2026-12-26, to be revisited if restaurants ask).
 All four answer with the order. On `PUT` a field left out stays as it is and an empty `riderUid` takes the rider off. PREPARING -> OUT (needs a rider and an item) -> DELIVERED;
 RETURNED from OUT or DELIVERED. An order paid in advance can still go out. A delivery is never split, merged or moved to a table.
-`GET /api/v1/restaurant/deliveries?branchUid&status&riderUid&from&to` -> orders, by the day they were opened; no dates = every unpaid delivery and today's; `status` is the delivery's. `GET /api/v1/restaurant/riders/owing?branchUid` -> `[{riderUid, riderName, orders, amount}]`.
+`GET /api/v1/restaurant/deliveries?branchUid&status&riderUid&from&to` -> orders, by the day they were opened; no dates = every unpaid delivery and today's; `status` is the delivery's. `GET /api/v1/restaurant/riders/owing?branchUid` -> `[{riderUid, riderName, orders, amount, unpriced}]`.
+An order that cannot be priced (an item without a price, say) never fails either list: `orders` counts it, `unpriced` says how many there are and `amount` is the total of
+the others, null when none could be priced. In the deliveries list `amountDue` is null for every order without a printed bill. `settle` still refuses such an order.
 `POST /api/v1/restaurant/riders/uid/{uid}/settle` `{sessionUid, orderUids[], tenderType, cashBankAccountId?, customerId, currency, idempotencyKey}` pays each order in full, all or none.
 Also `reference?` and `ageVerified?`; the key is at most 50 characters. An order that names its own customer is sold to that customer. CASH, MOBILE_MONEY or CARD. Owing counts the unpaid orders
 that are OUT or DELIVERED: the printed bill's total, else today's price. Answer `{riderUid, riderName, total, currency, payments:[{order, invoice}]}`; a refusal reads like `pay`'s.

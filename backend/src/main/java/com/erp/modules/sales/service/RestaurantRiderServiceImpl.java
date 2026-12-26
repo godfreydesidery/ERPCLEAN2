@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -112,8 +113,12 @@ public class RestaurantRiderServiceImpl implements RestaurantRiderService {
 
     private record Unpaid(String riderUid, String riderName, String orderUid, BigDecimal billed) {}
 
+    /**
+     * Runs outside a transaction so that each order is priced in its own: a refusal inside a shared
+     * one would fail the whole list even after being caught.
+     */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public List<RiderOwingDto> owing(String branchUid) {
         Long companyId = scope.companyId();
         Long branchId = scope.branchId(branchUid);
@@ -136,10 +141,15 @@ public class RestaurantRiderServiceImpl implements RestaurantRiderService {
                 companyId, branchId);
         Map<String, RiderOwingDto> byRider = new LinkedHashMap<>();
         for (Unpaid u : unpaid) {
-            BigDecimal amount = u.billed() != null ? u.billed() : total(u.orderUid(), null, currency);
-            byRider.merge(u.riderUid(), new RiderOwingDto(u.riderUid(), u.riderName(), 1, amount),
+            BigDecimal amount = u.billed() != null ? u.billed()
+                    : totalOrNull(u.orderUid(), currency);
+            byRider.merge(u.riderUid(), new RiderOwingDto(u.riderUid(), u.riderName(), 1, amount,
+                            amount == null ? 1 : 0),
                     (a, b) -> new RiderOwingDto(a.riderUid(), a.riderName(),
-                            a.orders() + b.orders(), a.amount().add(b.amount())));
+                            a.orders() + b.orders(),
+                            a.amount() == null ? b.amount()
+                                    : b.amount() == null ? a.amount() : a.amount().add(b.amount()),
+                            a.unpriced() + b.unpriced()));
         }
         return List.copyOf(byRider.values());
     }
@@ -196,6 +206,15 @@ public class RestaurantRiderServiceImpl implements RestaurantRiderService {
                         "total", total.toPlainString(), "tenderType", req.tenderType().name(),
                         "sessionUid", req.sessionUid())));
         return new RiderSettlementDto(rider.getUid(), rider.getName(), total, req.currency(), payments);
+    }
+
+    /** {@link #total} for a list: null when the order cannot be priced, e.g. an item has no price. */
+    private BigDecimal totalOrNull(String orderUid, String currency) {
+        try {
+            return total(orderUid, null, currency);
+        } catch (IllegalArgumentException | IllegalStateException | NotFoundException ex) {
+            return null;
+        }
     }
 
     /** What the customer has to pay for the order now. */

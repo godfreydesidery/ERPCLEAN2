@@ -804,7 +804,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                     throw new com.erp.platform.common.api.ConflictException(
                             "This sale's till session is still open. Reverse it at the till instead.");
                 }
-                refunded = settled;
+                // A deposit used on the sale is held for its booking again, not handed back here.
+                refunded = settled.subtract(payments.findByInvoiceId(inv.getId()).stream()
+                        .filter(p -> p.getTenderType() == TenderType.DEPOSIT)
+                        .map(SalesInvoicePayment::getAmount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add));
             }
         }
         inv.setStatus(InvoiceStatus.VOID);
@@ -1456,6 +1460,21 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         "tenderType", req.tenderType().name(),
                         "amount", req.amount().toPlainString())));
 
+        return SalesInvoicePaymentDto.from(saved);
+    }
+
+    @Override
+    public SalesInvoicePaymentDto addDepositPayment(String invoiceUid, BigDecimal amount) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "add a payment to");
+        SalesInvoicePayment saved = payments.save(new SalesInvoicePayment(
+                inv, TenderType.DEPOSIT, amount, null, actorId(), actorId()));
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_PAYMENT_ADD, "sales_invoice_payments",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of(
+                        "tenderType", TenderType.DEPOSIT.name(),
+                        "amount", amount.toPlainString())));
         return SalesInvoicePaymentDto.from(saved);
     }
 

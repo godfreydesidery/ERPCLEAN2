@@ -16,6 +16,7 @@ import java.util.List;
  * @param byName  who sent (or voided) the items
  * @param lineUids the order lines on the slip — lets a printing device recognise a slip it has
  *                 already printed
+ * @param customerName who ordered; on a delivery order only, like {@code delivery}
  */
 public record PrepSlipDto(
         PrepSlipKind kind,
@@ -32,8 +33,13 @@ public record PrepSlipDto(
         String byName,
         Instant at,
         List<Line> lines,
-        List<String> lineUids
+        List<String> lineUids,
+        String customerName,
+        Delivery delivery
 ) {
+    /** Where a delivery order goes. No fee: these slips carry no prices. */
+    public record Delivery(String phone, String address) {}
+
     /**
      * {@code voidReason} is set on VOID slips only. {@code addOn} marks a priced add-on, printed
      * indented under the item before it; {@code course} groups the slip (ADR-0066 D-4, D-5).

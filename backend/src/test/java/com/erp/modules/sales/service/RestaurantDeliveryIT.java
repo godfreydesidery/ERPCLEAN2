@@ -175,6 +175,37 @@ class RestaurantDeliveryIT extends RestaurantServiceITBase {
     }
 
     @Test
+    void anOrderThatCannotBePriced_isCountedAndLeavesTheRestOfTheListsAlone() {
+        RestaurantOrderDto priced = delivery(juma, tacos);
+        RestaurantOrderDto unpriced = delivery(juma, latte);
+        RestaurantOrderDto alone = delivery(asha, latte);
+        for (RestaurantOrderDto o : List.of(priced, unpriced, alone)) {
+            deliveries.sendOut(o.uid(), null);
+        }
+        jdbc.update("DELETE FROM product_prices WHERE product_id = ?", latte.id());
+
+        assertThat(riders.owing(null)).satisfiesExactly(
+                a -> {
+                    assertThat(a.riderName()).isEqualTo("Asha");
+                    assertThat(a.orders()).isEqualTo(1);
+                    assertThat(a.unpriced()).isEqualTo(1);
+                    assertThat(a.amount()).as("unknown, not zero").isNull();
+                },
+                j -> {
+                    assertThat(j.orders()).isEqualTo(2);
+                    assertThat(j.unpriced()).isEqualTo(1);
+                    assertThat(j.amount()).isEqualByComparingTo("14160");
+                });
+        assertThat(deliveries.list(null, null, null, null, null)).extracting(RestaurantOrderDto::uid)
+                .containsExactlyInAnyOrder(priced.uid(), unpriced.uid(), alone.uid());
+        stock(tacos, latte);
+        setCashierCtx();
+        assertThatThrownBy(() -> riders.settle(juma.uid(), settle("u1", priced.uid(), unpriced.uid())))
+                .hasMessageContaining("price");
+        assertThat(invoiceRepo.findAll()).isEmpty();
+    }
+
+    @Test
     void returnedOrder_owesNothing_andCannotBeSettled() {
         RestaurantOrderDto a = delivery(juma, tacos);
         deliveries.sendOut(a.uid(), null);
@@ -230,6 +261,29 @@ class RestaurantDeliveryIT extends RestaurantServiceITBase {
         as(manager);
         assertThatThrownBy(() -> riders.update(there.uid(), new RestaurantRiderRequest(null, "Far", null, null)))
                 .isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void kitchenSlips_sayWhereADeliveryGoes_andNothingNewOnOtherOrders() {
+        orders.stationSlips(kitchen.uid(), null);
+        java.time.Instant before = java.time.Instant.now().minusSeconds(1);
+        RestaurantOrderDto out = delivery(juma, tacos);
+        var sent = orders.send(out.uid());
+        assertThat(sent.slips()).singleElement().satisfies(s -> {
+            assertThat(s.customerName()).isEqualTo("Mama Salma");
+            assertThat(s.delivery().phone()).isEqualTo("0755 111");
+            assertThat(s.delivery().address()).isEqualTo("House 5, Mbezi");
+        });
+        RestaurantOrderDto eatIn = orders.open(new CreateRestaurantOrderRequest(null, table1.uid(), null, null));
+        orders.addLine(eatIn.uid(), item(tacos));
+        orders.send(eatIn.uid());
+        assertThat(orders.slips(out.uid(), null, null)).singleElement()
+                .satisfies(s -> assertThat(s.delivery().address()).isEqualTo("House 5, Mbezi"));
+        assertThat(orders.stationSlips(kitchen.uid(), before).slips()).hasSize(2).allSatisfy(s -> {
+            boolean goesOut = s.orderType() == RestaurantOrderType.DELIVERY;
+            assertThat(s.customerName()).isEqualTo(goesOut ? "Mama Salma" : null);
+            assertThat(s.delivery() != null).isEqualTo(goesOut);
+        });
     }
 
     @Test

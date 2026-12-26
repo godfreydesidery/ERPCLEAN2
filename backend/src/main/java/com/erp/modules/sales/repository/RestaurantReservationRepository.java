@@ -28,6 +28,10 @@ public interface RestaurantReservationRepository extends JpaRepository<Restauran
     List<RestaurantReservation> findByCompanyIdAndOrderIdForUpdate(@Param("companyId") Long companyId,
                                                                    @Param("orderId") Long orderId);
 
+    /** The bookings seated on these orders; read only. */
+    List<RestaurantReservation> findByCompanyIdAndRestaurantOrderIdInOrderByIdAsc(
+            Long companyId, Collection<Long> orderIds);
+
     /** The branch's bookings that start in [from, to). */
     @Query("SELECT r FROM RestaurantReservation r WHERE r.companyId = :companyId "
             + "AND r.branchId = :branchId AND r.reservedFrom >= :from AND r.reservedFrom < :to "
