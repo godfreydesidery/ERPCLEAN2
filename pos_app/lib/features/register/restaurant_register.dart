@@ -2098,6 +2098,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (price == null) return const SizedBox(height: 15);
     if (!price.isResolved) {
       return Text(context.l10n.restRegNoPrice,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
               fontSize: 11.5,
               fontStyle: FontStyle.italic,
