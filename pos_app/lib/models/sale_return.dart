@@ -289,9 +289,13 @@ Map<String, dynamic> buildReturnRequest({
         if ((selected[l.invoiceLineUid] ?? 0) > 0)
           {
             'invoiceLineUid': l.invoiceLineUid,
-            'qty': selected[l.invoiceLineUid],
-            if (serials[l.invoiceLineUid]?.isNotEmpty ?? false)
+            // One phone of a pack of three is 0.3333... pack: the server takes six
+            // decimals, and counts the numbers.
+            if (serials[l.invoiceLineUid]?.isNotEmpty ?? false) ...{
+              'qty': _round(selected[l.invoiceLineUid]!, 6),
               'serialNumbers': serials[l.invoiceLineUid]!.toList(),
+            } else
+              'qty': selected[l.invoiceLineUid],
           },
     ],
   };
