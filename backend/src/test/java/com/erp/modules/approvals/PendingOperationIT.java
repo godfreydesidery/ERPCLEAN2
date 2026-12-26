@@ -438,7 +438,7 @@ class PendingOperationIT extends PostgresIntegrationTest {
 
     @Test
     void aRunPaysOnlyTheBillsTheApproverSaw() {
-        policy(PendingOperationType.PAYMENT_RUN, BigDecimal.ZERO, null);
+        policy(PendingOperationType.SUPPLIER_PAYMENT, BigDecimal.ZERO, null);
         signIn(maker);
         PendingOperationDto op = operations.submit(new SubmitPendingOperationRequest(
                 PendingOperationType.PAYMENT_RUN, json.valueToTree(new PaymentRunRequest(company.getUid(),

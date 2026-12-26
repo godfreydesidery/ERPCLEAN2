@@ -23,7 +23,7 @@ public class ApprovalRequirement {
 
     public boolean isRequired(PendingOperationType type, Long companyId, BigDecimal amount,
                               Collection<Long> branchIds) {
-        return matcher.match(companyId, type.name(), amount, null).isPresent()
+        return matcher.match(companyId, type.policyType(), amount, null).isPresent()
                 || policyBranch(type, companyId, amount, branchIds).isPresent();
     }
 
@@ -31,7 +31,7 @@ public class ApprovalRequirement {
     Optional<Long> policyBranch(PendingOperationType type, Long companyId, BigDecimal amount,
                                 Collection<Long> branchIds) {
         return branchIds.stream().filter(Objects::nonNull).distinct()
-                .filter(b -> matcher.match(companyId, type.name(), amount, b).isPresent())
+                .filter(b -> matcher.match(companyId, type.policyType(), amount, b).isPresent())
                 .findFirst();
     }
 

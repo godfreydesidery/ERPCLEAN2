@@ -31,16 +31,16 @@ const DOCUMENT_TYPES: Record<string, DocumentTypeInfo> = {
   STANDING_ORDER:        { label: 'Standing Order',         route: ['/admin/standing-orders/uid'] },
   AP_BILL:               { label: 'Supplier Bill',          route: ['/admin/ap/supplier-bills/uid'] },
   // ADR-0084: these wait as a pending operation, so the document uid is that row, not a payment.
-  SUPPLIER_PAYMENT:      { label: 'Single Supplier Payment', route: ['/admin/approvals/waiting/uid'] },
+  SUPPLIER_PAYMENT:      { label: 'Supplier Payment', route: ['/admin/approvals/waiting/uid'] },
   PAYMENT_RUN:           { label: 'Supplier Payment Run',   route: ['/admin/approvals/waiting/uid'] },
   MANUAL_JOURNAL:        { label: 'Manual Journal',         route: ['/admin/approvals/waiting/uid'] },
   // No AR invoice detail screen exists yet (list-only route) — label only, no link.
   AR_INVOICE:            { label: 'AR Invoice',             route: null },
 };
 
-/** The types the server really sends for approval — the only ones a policy can act on. */
+/** The types a policy can act on. SUPPLIER_PAYMENT covers single payments and payment runs. */
 export const APPROVABLE_DOCUMENT_TYPES = [
-  'PURCHASE_ORDER', 'SALES_ORDER', 'PAYMENT_RUN', 'SUPPLIER_PAYMENT', 'MANUAL_JOURNAL',
+  'PURCHASE_ORDER', 'SALES_ORDER', 'SUPPLIER_PAYMENT', 'MANUAL_JOURNAL',
 ] as const;
 
 /** Choices for a policy's document type. A stored type outside the list stays selectable. */

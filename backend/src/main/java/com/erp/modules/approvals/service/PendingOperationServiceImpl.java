@@ -140,7 +140,7 @@ public class PendingOperationServiceImpl implements PendingOperationService {
                 p.userId()));
 
         ApprovalRequestDto approval = engine.submitForApproval(new SubmitForApprovalRequest(
-                handler.type().name(), op.getUid(), draft.amount(), draft.currency(),
+                handler.type().policyType(), op.getUid(), draft.amount(), draft.currency(),
                 draft.companyId(), branchUid(policyBranch, draft.companyId()), p.userId(), summary));
         if (approval.autoApproved()) {
             // The policy was switched off in between: nobody has to look at it, so nothing may wait.
@@ -259,7 +259,7 @@ public class PendingOperationServiceImpl implements PendingOperationService {
     }
 
     private ApprovalRequestDto approvalOf(PendingOperation op) {
-        return engine.getApprovalState(op.getDocumentType().name(), op.getUid(), op.getCompanyId())
+        return engine.getApprovalState(op.getDocumentType().policyType(), op.getUid(), op.getCompanyId())
                 .orElseThrow(() -> new ConflictException("This was never sent for approval."));
     }
 

@@ -24,7 +24,7 @@ describe('document-type.util', () => {
 
   it('offers the types that are really sent for approval, and keeps a stored one that is not', () => {
     expect(documentTypeOptions().map((o) => o.value)).toEqual([
-      'PURCHASE_ORDER', 'SALES_ORDER', 'PAYMENT_RUN', 'SUPPLIER_PAYMENT', 'MANUAL_JOURNAL',
+      'PURCHASE_ORDER', 'SALES_ORDER', 'SUPPLIER_PAYMENT', 'MANUAL_JOURNAL',
     ]);
     expect(documentTypeOptions('RFQ').at(-1)).toEqual({ value: 'RFQ', label: 'Request for Quotation' });
   });

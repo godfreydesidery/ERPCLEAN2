@@ -71,6 +71,7 @@ number twice on one bank account is refused.
 **B-1. Pending operations.** Module `approvals` owns `pending_operations`. A document module supplies a
 `PendingOperationHandler` bean (type, permission, validate -> summary/amount/currency, post -> uid), so approvals never imports a
 document module. Types: `SUPPLIER_PAYMENT`, `PAYMENT_RUN`, `MANUAL_JOURNAL`.
+One policy, `SUPPLIER_PAYMENT`, covers both ways of paying a supplier.
 
 - `GET /api/v1/pending-operations/required?documentType&amount&branchUid?` -> `{required}`
 - `POST /api/v1/pending-operations` `{documentType, payload}`: payload is the body of the normal endpoint
