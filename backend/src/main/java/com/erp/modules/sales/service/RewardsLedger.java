@@ -131,13 +131,11 @@ public class RewardsLedger {
                     + sale.currency() + ". Enter a whole number of points.", "NOT_ENOUGH_POINTS");
         }
         int points = count[0].intValueExact();
-        lapseIfDue(member, sale.branchId(), settings);
-        int held = store.member(sale.companyId(), member.id()).map(RewardsStore.Member::points)
-                .orElse(0);
-        if (held < settings.minPointsToUse()) {
-            throw refused("Points can be used once the customer has " + settings.minPointsToUse()
-                    + ". This customer has " + held + ".", "NOT_ENOUGH_POINTS");
+        if (points < settings.minPointsToUse()) {
+            throw refused("At least " + settings.minPointsToUse() + " points must be used at a time.",
+                    "NOT_ENOUGH_POINTS");
         }
+        lapseIfDue(member, sale.branchId(), settings);
         requireAccount(sale.companyId(), GlConfigKey.POINTS_PAYABLE);
         if (!store.movePoints(sale.companyId(), member.id(), -points, false)) {
             throw refused("The customer does not have enough points. Check the balance again.",

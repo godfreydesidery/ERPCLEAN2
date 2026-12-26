@@ -231,6 +231,12 @@ class RewardsSaleIT extends PostgresIntegrationTest {
                 pointsTender("5000"), cash("6800"))), "NOT_ENOUGH_POINTS");
         refused(() -> saleService.processSale(null, sale(customerId, soap, "1",
                 pointsTender("1005"), cash("10795"))), "NOT_ENOUGH_POINTS");
+        asRoot();
+        rewardsService.saveSettings(company.getUid(), new RewardsSettingsDto(company.getUid(), null,
+                null, null, 100, null, null, null, null));
+        asCashier();
+        refused(() -> saleService.processSale(null, sale(customerId, soap, "1",
+                pointsTender("990"), cash("10810"))), "NOT_ENOUGH_POINTS"); // 99 points, 100 needed
         refused(() -> saleService.processSale(null, sale(walkInId, soap, "1",
                 pointsTender("1000"), cash("10800"))), "POINTS_CUSTOMER_REQUIRED");
         assertThat(points()).isEqualTo(410);
