@@ -126,7 +126,7 @@ public class ProductLabelService {
         int scale = minorUnits.of(CurrencyCode.of(quote.currency()));
         BigDecimal gross = quote.amount().setScale(scale, RoundingMode.HALF_UP);
         if (!quote.vatInclusive()) {
-            BigDecimal rate = lineVat.of(companyId, p.getVatStatus(), null).rate();
+            BigDecimal rate = lineVat.labelRate(companyId, p.getVatStatus());
             // Net and VAT rounded apart, exactly as the invoice does for a quantity of one.
             gross = gross.add(gross.multiply(rate).setScale(scale, RoundingMode.HALF_UP));
         }

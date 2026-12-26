@@ -53,6 +53,18 @@ public class LineVatPolicy {
         return new LineVat(productStatus, rate);
     }
 
+    /**
+     * The rate a shelf label adds to a price kept without VAT. Unlike a sale, a rate that is not set
+     * up counts as 0 here: one such product must not stop a whole batch of labels.
+     */
+    BigDecimal labelRate(Long companyId, VatStatus productStatus) {
+        if (!vatFacts.registered(companyId)) {
+            return BigDecimal.ZERO;
+        }
+        return taxRates.findByCompanyIdAndVatStatus(companyId, productStatus)
+                .map(TaxRate::getRate).orElse(BigDecimal.ZERO);
+    }
+
     static VatStatus reliefStatus(VatReliefKind relief) {
         return relief == VatReliefKind.EXPORT ? VatStatus.ZERO_RATED : VatStatus.EXEMPT;
     }
