@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../models/restaurant.dart';
+import '../../services/customer_display/display_settings.dart';
 import 'till_language.dart';
 
 /// Who is serving? on a till (ADR-0067 D-4).
@@ -39,6 +40,7 @@ class AppConfig {
     this.restaurantOnly = false,
     List<RestaurantWaiter>? waiters,
     this.language = const TillLanguage(),
+    this.customerDisplay = const DisplaySettings(),
   })  : waiters = waiters ?? [],
         stationPrinters = stationPrinters ?? {},
         stationWidths = stationWidths ?? {},
@@ -97,6 +99,9 @@ class AppConfig {
   /// [TillLanguage.save] (the language setting), never by [save].
   final TillLanguage language;
 
+  /// The customer display connected to this till (POS-G37). Off by default.
+  DisplaySettings customerDisplay;
+
   /// Initial host used until the operator sets one on the Setup screen. Overridable
   /// at build time with `--dart-define=POS_HOST=http://your-erp-host` so a shipped
   /// build can pre-fill the right server (e.g. QA/prod); dev builds fall back to the
@@ -147,6 +152,7 @@ class AppConfig {
       restaurantOnly: prefs.getBool(_kRestaurantOnly) ?? false,
       waiters: _decodeWaiters(prefs.getString(_kWaiters)),
       language: TillLanguage.fromPrefs(prefs),
+      customerDisplay: DisplaySettings.fromPrefs(prefs),
     );
   }
 
@@ -187,6 +193,7 @@ class AppConfig {
     await prefs.setBool(_kAskWaiter, waiterPrompt != WaiterPrompt.off);
     await prefs.setBool(_kRestaurantOnly, restaurantOnly);
     await prefs.setString(_kWaiters, jsonEncode([for (final w in waiters) w.toJson()]));
+    await customerDisplay.save(prefs);
   }
 
   /// A corrupt or missing list means "no tiles" — never a crash at start.

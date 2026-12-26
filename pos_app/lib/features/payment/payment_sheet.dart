@@ -17,6 +17,7 @@ import '../../models/parties.dart';
 import '../../models/restaurant.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
+import '../../services/customer_display/customer_display.dart';
 import '../../state/app_controller.dart';
 import '../../state/cart_controller.dart';
 import '../../state/price_cache.dart';
@@ -82,7 +83,9 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
     ref.read(priceCacheProvider).clear();
     // Persist locally so it can be reprinted without re-posting (G-8), offline.
     await ref.read(receiptJournalProvider).add(receipt);
+    final display = ref.read(customerDisplayProvider)..paid(receipt);
     if (context.mounted) await showReceiptSheet(context, ref, receipt);
+    display.saleEnded();
   }
 }
 
@@ -133,6 +136,7 @@ Future<Receipt?> openRestaurantPaymentSheet(
   if (receipt != null) {
     ref.read(priceCacheProvider).clear();
     await ref.read(receiptJournalProvider).add(receipt);
+    final display = ref.read(customerDisplayProvider)..paid(receipt);
     if (context.mounted) {
       await showReceiptSheet(context, ref, receipt,
           served: (
@@ -143,6 +147,7 @@ Future<Receipt?> openRestaurantPaymentSheet(
             order: checkout.order.orderNumber,
           ));
     }
+    display.saleEnded();
   }
   return receipt;
 }
@@ -1006,7 +1011,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ],
       );
     }
-    return PopScope(
+    final sheet = PopScope(
       canPop: !_busy,
       child: Dialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
@@ -1026,6 +1031,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ),
       ),
     );
+    return CustomerDisplayTotal(
+        amount: _hasUnpriced ? null : _gross,
+        currency: ref.read(cartProvider).currency,
+        child: sheet);
   }
 
   double _changePreview() {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,10 +11,13 @@ import '../../core/config/app_config.dart';
 import '../../core/config/till_language.dart';
 import '../../l10n/l10n.dart';
 import '../../offline/offline_providers.dart';
+import '../../services/customer_display/customer_display.dart';
+import '../../services/customer_display/display_settings.dart';
 import '../../services/receipt_printer.dart';
 import '../receipt/receipt_text.dart';
 import '../../state/providers.dart';
 import '../../widgets/ui.dart';
+import 'customer_display_fields.dart';
 
 /// Setup / diagnostics: configure the ERP host and the receipt printer, and test
 /// both before go-live (integrator persona). Persists everything to AppConfig.
@@ -46,6 +51,9 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
   bool _kick = false;
   bool _printing = false;
 
+  // POS-G37: the customer display (Windows only).
+  DisplaySettings _display = const DisplaySettings();
+
   // G-64: this till's screen and receipt languages.
   TillLanguage _language = const TillLanguage();
 
@@ -66,6 +74,7 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
       _width = cfg.receiptWidthCols;
       _mode = cfg.printMode;
       _kick = cfg.kickDrawer;
+      _display = cfg.customerDisplay;
     });
   }
 
@@ -134,6 +143,10 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
   }
 
   Future<void> _save() async {
+    if (_display.enabled && _display.port.isEmpty) {
+      showToast(context, context.l10n.displayChoosePort);
+      return;
+    }
     final host = _trim(_host.text);
     // ERP ADR-0068: offline sales on this device belong to the server they were
     // rung for. Pointing the till at another server now would strand them, so
@@ -161,10 +174,12 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
       ..receiptPrinterName = _printerName
       ..receiptWidthCols = _width
       ..printMode = _mode
-      ..kickDrawer = _kick;
+      ..kickDrawer = _kick
+      ..customerDisplay = _display;
     await cfg.save();
     // G-64: the language takes effect at once, no restart.
     await ref.read(tillLanguageProvider.notifier).set(_language);
+    unawaited(ref.read(customerDisplayProvider).reload());
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -327,6 +342,14 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                     const SizedBox(height: 22),
                     const Divider(height: 1),
                     const SizedBox(height: 16),
+                    if (ref.read(displayPlatformProvider).supported) ...[
+                      CustomerDisplayFields(
+                          value: _display,
+                          onChanged: (v) => setState(() => _display = v)),
+                      const SizedBox(height: 22),
+                      const Divider(height: 1),
+                      const SizedBox(height: 16),
+                    ],
                     ..._languageSection(context),
                   ],
                 ),
