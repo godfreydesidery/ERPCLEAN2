@@ -33,6 +33,40 @@ class SlipLine {
   final bool big;
 }
 
+/// The items as the cook reads them: equal plain items are one line with their
+/// total, where the first of them stood ("2 x Juice" for two taps, each of them
+/// an order line of its own since ADR-0085 D). An item with add-ons, and
+/// everything on a VOID slip, stays as it is. Only the print changes: the slip
+/// keeps the uid of every line, so each is known to be printed.
+List<PrepSlipLine> _printed(PrepSlip slip) {
+  if (slip.isVoid) return slip.lines;
+  final all = slip.lines;
+  final out = <PrepSlipLine>[];
+  final at = <Object, int>{};
+  for (var i = 0; i < all.length; i++) {
+    final l = all[i];
+    if (l.addOn || (i + 1 < all.length && all[i + 1].addOn)) {
+      out.add(l);
+      continue;
+    }
+    final key = (l.productName, l.unitName, l.note?.trim() ?? '', l.course);
+    final first = at[key];
+    if (first == null) {
+      at[key] = out.length;
+      out.add(l);
+    } else {
+      out[first] = PrepSlipLine(
+        productName: l.productName,
+        unitName: l.unitName,
+        quantity: out[first].quantity + l.quantity,
+        note: l.note,
+        course: l.course,
+      );
+    }
+  }
+  return out;
+}
+
 /// A slip for one prep station. Says WHAT to make (or stop making) and for
 /// WHOM — never a price. A VOID slip leads with the cancellation so a cook
 /// glancing at the rail cannot mistake it for a new order.
@@ -70,9 +104,10 @@ List<SlipLine> buildSlipLines(PrepSlip slip,
     SlipLine(rule(width)),
   ];
   // Course headings only when the slip spans more than one course.
-  final courses = slip.lines.where((l) => !l.addOn).map((l) => l.course).toSet();
+  final items = _printed(slip);
+  final courses = items.where((l) => !l.addOn).map((l) => l.course).toSet();
   int? course;
-  for (final l in slip.lines) {
+  for (final l in items) {
     if (l.addOn) {
       // An add-on belongs to the item above it: indented, never a line of its own.
       lines.addAll(large(_indented('+ ${_qty(l.quantity)} ${l.productName}', 2, big)));

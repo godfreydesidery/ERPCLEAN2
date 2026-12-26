@@ -576,6 +576,68 @@ void main() {
       expect(text.where((l) => l.contains('COURSE')), hasLength(2));
     });
 
+    PrepSlip slipOf(List<PrepSlipLine> lines, {bool isVoid = false, List<String> uids = const []}) =>
+        PrepSlip(
+            isVoid: isVoid, stationUid: 'S1', stationName: 'Bar', printerPort: 9100,
+            orderNumber: 'ORD-0042', takeaway: false, tableName: 'T4', round: 1, reprint: false,
+            byName: 'Asha', lines: lines, lineUids: uids);
+    PrepSlipLine item(String name, double quantity,
+            {String? note, String? unit = 'Glass', int course = 1, bool addOn = false}) =>
+        PrepSlipLine(
+            productName: name, unitName: unit, quantity: quantity, note: note, course: course,
+            addOn: addOn);
+    List<String> itemsOf(PrepSlip s) => [
+          for (final l in buildSlipLines(s, width: 48))
+            if (l.big && RegExp(r'\d x |^  [+>]').hasMatch(l.text)) l.text
+        ];
+
+    test('equal plain items read as one line, where the first one stood', () {
+      expect(
+          itemsOf(slipOf([
+            item('Juice', 1),
+            item('Beer', 1),
+            item('Juice', 2),
+            item('Juice', 1, note: 'cold'),
+            item('Juice', 1, unit: 'Jug'),
+            item('Juice', 1, note: 'cold'),
+          ])),
+          ['3 x Juice', '1 x Beer', '2 x Juice', '  >> cold', '1 x Juice']);
+    });
+
+    test('another course, add-ons and a VOID slip are not put together', () {
+      expect(
+          itemsOf(slipOf([
+            item('Juice', 1),
+            item('Juice', 1),
+            item('Lemon', 1, addOn: true),
+            item('Juice', 1),
+            item('Juice', 1, course: 2),
+          ])),
+          ['2 x Juice', '1 x Juice', '  + 1 Lemon', '1 x Juice']);
+      expect(itemsOf(slipOf([item('Juice', 1), item('Juice', 1)], isVoid: true)),
+          ['1 x Juice', '1 x Juice']);
+    });
+
+    test('every line behind a grouped one counts as printed', () async {
+      SharedPreferences.setMockInitialValues({});
+      PrintedSlips.instance.clear();
+      final spool = _FakeSpooler();
+      final printing = RestaurantPrinting(
+          network: _FakeNetwork(),
+          spooler: spool,
+          loadConfig: () async =>
+              AppConfig(baseHost: 'http://x', stationPrinters: {'S1': 'USB Bar'}));
+      await printing.printSlips([slipOf([item('Juice', 1), item('Juice', 1)], uids: ['L1', 'L2'])]);
+      for (final uid in ['L1', 'L2']) {
+        await printing.printSlips([slipOf([item('Juice', 1)], uids: [uid])],
+            mode: SlipPrintMode.feed);
+      }
+      expect(spool.printed, hasLength(1));
+      // A third tap in the next round is new.
+      await printing.printSlips([slipOf([item('Juice', 1)], uids: ['L3'])]);
+      expect(spool.printed, hasLength(2));
+    });
+
     test('a VOID slip leads with the cancellation and says why', () {
       final text = buildSlipText(_slip(isVoid: true), width: 48);
       expect(text.split('\n')[1], contains('VOID - DO NOT MAKE'));
