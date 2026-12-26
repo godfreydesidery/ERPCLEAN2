@@ -80,13 +80,17 @@ public class LateOfflineSaleCashReclass {
     private final CompanyCalendar calendar;
     private final OutboxPublisher outbox;
     private final AuditService audit;
+    /** ADR-0085 D-7: cash tips that came with a late restaurant sale. */
+    private final RestaurantTipStore tips;
 
     public LateOfflineSaleCashReclass(SalesInvoicePaymentRepository payments,
                                       GLConfigResolver glConfig, GLPostingService glPosting,
                                       GLPostingSafeInvoker glInvoker,
                                       FiscalCalendarService fiscalCalendar,
                                       CompanyRepository companies, CompanyCalendar calendar,
-                                      OutboxPublisher outbox, AuditService audit) {
+                                      OutboxPublisher outbox, AuditService audit,
+                                      RestaurantTipStore tips) {
+        this.tips = tips;
         this.payments = payments;
         this.glConfig = glConfig;
         this.glPosting = glPosting;
@@ -127,21 +131,46 @@ public class LateOfflineSaleCashReclass {
     /**
      * Posts the reclass for {@code invoice}, just booked into the closed {@code session}. Refuses
      * (409, the whole post rolls back) when the over/short accounts are not set up.
+     *
+     * <p>Cash tips that came with the sale (ADR-0085) are moved by a journal of their own: voiding
+     * the sale reverses the sale's journal only, because the tip stays.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Result reclass(PosSession session, SalesInvoice invoice) {
         BigDecimal cash = cashOf(invoice);
-        if (cash.signum() <= 0) {
+        var tip = tips.lateCashTipsOf(session, invoice.getId());
+        if (cash.signum() <= 0 && tip.cash().signum() <= 0) {
             return Result.none();
         }
         Long companyId = session.getCompanyId();
         BigDecimal already = payments.sumReclassedLateCashByPosSession(companyId, session.getId(),
-                session.getClosedAt(), invoice.getId());
+                session.getClosedAt(), invoice.getId())
+                .add(tips.reclassedLateCashTips(session, invoice.getId()));
+
+        Result sale = cash.signum() <= 0 ? Result.none()
+                : move(session, invoice, cash, already, invoice.getUid());
+        if (tip.cash().signum() <= 0) {
+            return sale;
+        }
+        Result tipped = move(session, invoice, tip.cash(), already.add(sale.cashAmount()),
+                tip.firstUid());
+        return new Result(sale.cashAmount().add(tipped.cashAmount()),
+                sale.fromOverAmount().add(tipped.fromOverAmount()),
+                sale.toShortAmount().add(tipped.toShortAmount()),
+                sale.journalUid() == null ? tipped.journalUid() : sale.journalUid(),
+                sale.glPending() || tipped.glPending());
+    }
+
+    /** One journal out of over/short; {@code sourceRef} is the invoice's uid, or a tip's. */
+    private Result move(PosSession session, SalesInvoice invoice, BigDecimal cash,
+                        BigDecimal already, String sourceRef) {
+        Long companyId = session.getCompanyId();
+        boolean tip = !sourceRef.equals(invoice.getUid());
         BigDecimal[] parts = split(session.getVarianceAmount(), already, cash);
         BigDecimal fromOver = parts[0];
         BigDecimal toShort = parts[1];
 
-        JournalEntryDraft draft = draft(session, invoice, cash, fromOver, toShort);
+        JournalEntryDraft draft = draft(session, invoice, cash, fromOver, toShort, sourceRef);
         LocalDate postingDate = draft.postingDate();
         JournalEntryDto journal;
         boolean pending = false;
@@ -163,10 +192,12 @@ public class LateOfflineSaleCashReclass {
         }
 
         if (journal != null) {
+            // The cash book keeps one row per source, so a tip's move goes under its own journal.
             outbox.publish(DomainEventType.POS_CASH_MOVED, DomainEventType.AGG_POS_SESSION,
                     session.getId(), session.getUid(), companyId, session.getBranchId(),
-                    new PosCashMovedPayload(PosCashMovedPayload.KIND_VARIANCE, invoice.getUid(),
-                            journal.uid(), "Late sale " + invoice.getInvoiceNumber()
+                    new PosCashMovedPayload(PosCashMovedPayload.KIND_VARIANCE,
+                            tip ? journal.uid() : invoice.getUid(), journal.uid(),
+                            (tip ? "Late tip " : "Late sale ") + invoice.getInvoiceNumber()
                                     + " out of over/short " + session.getSessionNumber()));
         }
 
@@ -174,6 +205,7 @@ public class LateOfflineSaleCashReclass {
         detail.put("sessionUid", session.getUid());
         detail.put("sessionNumber", session.getSessionNumber());
         detail.put("invoiceNumber", invoice.getInvoiceNumber());
+        detail.put("of", tip ? "TIPS" : "SALE");
         detail.put("cash", cash.toPlainString());
         detail.put("fromCashOver", fromOver.toPlainString());
         detail.put("toCashShort", toShort.toPlainString());
@@ -186,7 +218,8 @@ public class LateOfflineSaleCashReclass {
     }
 
     private JournalEntryDraft draft(PosSession session, SalesInvoice invoice, BigDecimal cash,
-                                    BigDecimal fromOver, BigDecimal toShort) {
+                                    BigDecimal fromOver, BigDecimal toShort,
+                                    String sourceRef) {
         Long companyId = session.getCompanyId();
         String currency;
         Long cashAcct;
@@ -226,7 +259,7 @@ public class LateOfflineSaleCashReclass {
         return new JournalEntryDraft(companyId, session.getBranchId(), postingDate,
                 "Late offline sale " + invoice.getInvoiceNumber() + " into shift "
                         + session.getSessionNumber(),
-                JournalSourceType.POS_VARIANCE, invoice.getUid(), null, actor, List.copyOf(lines));
+                JournalSourceType.POS_VARIANCE, sourceRef, null, actor, List.copyOf(lines));
     }
 
     private boolean isClosedPeriod(Long companyId, LocalDate day) {

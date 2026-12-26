@@ -6,6 +6,7 @@ import 'offline_catalog.dart';
 import 'offline_queue.dart';
 import 'offline_sign_in.dart';
 import 'reachability.dart';
+import 'restaurant_floor.dart';
 import 'secret_cipher_stub.dart';
 
 /// The offline catalogue cache (ADR-0068 D-2). `main.dart` overrides this with
@@ -20,6 +21,11 @@ final offlineCatalogProvider =
 /// refuses offline sales instead of keeping them in memory or in the clear.
 final offlineQueueProvider = Provider<OfflineQueue>(
     (ref) => OfflineQueue(MemoryBlobStore(), const UnavailableCipher()));
+
+/// The restaurant floor the main till saves (ERP ADR-0085 D-1), sealed like the
+/// queue. The default keeps it in memory only.
+final restaurantFloorProvider = Provider<RestaurantFloorCache>(
+    (ref) => RestaurantFloorCache(MemoryBlobStore(), const UnavailableCipher()));
 
 /// Offline sign-in verifiers (ADR-0068 D-7), sealed with the device key store.
 /// Like the queue, the default can store nothing: a build without a key store

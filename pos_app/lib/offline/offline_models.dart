@@ -9,6 +9,7 @@ library;
 import '../core/json.dart';
 import '../models/enums.dart';
 import '../state/cart_controller.dart' show roundMinor;
+import 'offline_order.dart';
 
 /// Why the till went offline (`OfflinePeriodReason`).
 enum OfflineReason {
@@ -177,6 +178,7 @@ class OfflineSale {
     this.periodKey,
     this.cashTendered,
     this.rungByUid,
+    this.restaurant,
   });
 
   final String idempotencyKey;
@@ -220,7 +222,13 @@ class OfflineSale {
   /// server records it in the audit trail; it still posts as the syncing user.
   final String? rungByUid;
 
-  OfflineSale copyWith({String? sessionUid, bool clearClientKey = false}) => OfflineSale(
+  /// Set when the sale pays a restaurant order (ERP ADR-0085 D): [lines] then
+  /// hold the food only, and [grossTotal] includes the service charge.
+  final OfflineRestaurantBill? restaurant;
+
+  OfflineSale copyWith(
+          {String? sessionUid, bool clearClientKey = false, OfflineRestaurantBill? restaurant}) =>
+      OfflineSale(
         idempotencyKey: idempotencyKey,
         offlineNumber: offlineNumber,
         soldAt: soldAt,
@@ -240,6 +248,7 @@ class OfflineSale {
         periodKey: periodKey,
         cashTendered: cashTendered,
         rungByUid: rungByUid,
+        restaurant: restaurant ?? this.restaurant,
       );
 
   Map<String, dynamic> toWire() => {
@@ -256,6 +265,7 @@ class OfflineSale {
         'ageVerified': ageVerified,
         'notes': notes,
         'rungByUid': rungByUid,
+        'restaurant': ?restaurant?.toWire(),
       };
 
   Map<String, dynamic> toJson() => {
@@ -278,6 +288,7 @@ class OfflineSale {
         'periodKey': periodKey,
         'cashTendered': cashTendered,
         'rungByUid': rungByUid,
+        'restaurant': ?restaurant?.toJson(),
       };
 
   factory OfflineSale.fromJson(Map<String, dynamic> j) => OfflineSale(
@@ -300,6 +311,9 @@ class OfflineSale {
         periodKey: asStr(j['periodKey']),
         cashTendered: asNum(j['cashTendered']),
         rungByUid: asStr(j['rungByUid']),
+        restaurant: j['restaurant'] is Map
+            ? OfflineRestaurantBill.fromJson(asMap(j['restaurant']))
+            : null,
       );
 }
 
@@ -540,11 +554,15 @@ class SyncAnswer {
   const SyncAnswer({
     this.sessions = const [],
     this.sales = const [],
+    this.orders = const [],
     this.periodsRecorded = 0,
   });
 
   final List<({String clientKey, String sessionUid, String? sessionNumber})> sessions;
   final List<SyncSaleResult> sales;
+
+  /// The restaurant orders (ERP ADR-0085 D-6); empty from an older server.
+  final List<SyncOrderResult> orders;
   final int periodsRecorded;
 
   factory SyncAnswer.fromJson(Map<String, dynamic> j) => SyncAnswer(
@@ -557,6 +575,7 @@ class SyncAnswer {
             ),
         ],
         sales: asList(j['sales'], SyncSaleResult.fromJson),
+        orders: asList(j['restaurantOrders'], SyncOrderResult.fromJson),
         periodsRecorded: asIntOr(j['periodsRecorded']),
       );
 }

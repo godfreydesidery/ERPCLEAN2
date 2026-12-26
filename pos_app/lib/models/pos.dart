@@ -19,6 +19,7 @@ class PosTill {
     this.openSessionCashierName,
     this.openSessionOpenedAt,
     this.offlineAllowed = false,
+    this.restaurantOfflineMain,
     this.mobileUserId,
   });
 
@@ -54,6 +55,11 @@ class PosTill {
   /// the server is unreachable. False against a server that predates it, so an
   /// older ERP never sees a till go offline.
   final bool offlineAllowed;
+
+  /// ERP ADR-0085 D-1: this till runs the branch's restaurant while the server
+  /// is unreachable; every other device waits. Null against a server that does
+  /// not know it: the restaurant then stops without internet, as before.
+  final bool? restaurantOfflineMain;
 
   /// ERP ADR-0074: set when this is a phone till (Mobile POS in the OrbixHQ
   /// app). Only that user may open or sell on it, so the till picker leaves it
@@ -93,6 +99,9 @@ class PosTill {
         openSessionCashierName: asStr(j['openSessionCashierName']),
         openSessionOpenedAt: asDate(j['openSessionOpenedAt']),
         offlineAllowed: asBool(j['offlineAllowed']),
+        restaurantOfflineMain: j['restaurantOfflineMain'] == null
+            ? null
+            : asBool(j['restaurantOfflineMain']),
         mobileUserId: asStr(j['mobileUserId']),
       );
 
@@ -113,6 +122,7 @@ class PosTill {
         'openSessionCashierName': openSessionCashierName,
         'openSessionOpenedAt': openSessionOpenedAt?.toUtc().toIso8601String(),
         'offlineAllowed': offlineAllowed,
+        'restaurantOfflineMain': ?restaurantOfflineMain,
         'mobileUserId': mobileUserId,
       };
 
@@ -133,6 +143,7 @@ class PosTill {
         openSessionCashierName: null,
         openSessionOpenedAt: sessionUid == null ? null : openedAt,
         offlineAllowed: offlineAllowed,
+        restaurantOfflineMain: restaurantOfflineMain,
         mobileUserId: mobileUserId,
       );
 }

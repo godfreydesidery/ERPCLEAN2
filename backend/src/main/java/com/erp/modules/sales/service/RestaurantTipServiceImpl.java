@@ -1,5 +1,8 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.gl.domain.enums.PeriodStatus;
+import com.erp.modules.gl.service.FiscalCalendarService;
+
 import com.erp.modules.gl.domain.dto.JournalEntryDraft;
 import com.erp.modules.gl.domain.dto.JournalEntryDraft.LineDraft;
 import com.erp.modules.gl.domain.enums.GlConfigKey;
@@ -35,6 +38,8 @@ import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -74,6 +79,7 @@ public class RestaurantTipServiceImpl implements RestaurantTipService {
     private final PermissionResolver permissions;
     private final StepUpAuthService stepUp;
     private final OutboxPublisher outbox;
+    private final FiscalCalendarService fiscalCalendar;
     private final AuditService audit;
 
     RestaurantTipServiceImpl(RestaurantOrderRepository orders, PosSessionRepository sessions,
@@ -83,7 +89,9 @@ public class RestaurantTipServiceImpl implements RestaurantTipService {
                              GLPostingService glPosting, CompanyRepository companies,
                              CompanyCalendar calendar, RestaurantScope scope,
                              PermissionResolver permissions, StepUpAuthService stepUp,
-                             OutboxPublisher outbox, AuditService audit) {
+                             OutboxPublisher outbox, AuditService audit,
+                             FiscalCalendarService fiscalCalendar) {
+        this.fiscalCalendar = fiscalCalendar;
         this.orders = orders;
         this.sessions = sessions;
         this.keys = keys;
@@ -112,7 +120,23 @@ public class RestaurantTipServiceImpl implements RestaurantTipService {
             return;
         }
         requireOpen(session);
-        given.forEach(t -> record(order, session, t));
+        given.forEach(t -> record(order, session, t, null));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordWithOfflineSale(RestaurantOrder order, PosSession session,
+                                      List<RestaurantTipRequest> given, Instant takenAt,
+                                      boolean intoClosedShift) {
+        if (given == null || given.isEmpty()) {
+            return;
+        }
+        // Locked either way, so a shift cannot close between the check and the tip.
+        PosSessionStatus status = tillCash.lock(session);
+        if (!intoClosedShift) {
+            requireOpen(status);
+        }
+        given.forEach(t -> record(order, session, t, takenAt));
     }
 
     @Override
@@ -138,15 +162,16 @@ public class RestaurantTipServiceImpl implements RestaurantTipService {
                             "This tip was already recorded. Check the order's tips."));
         }
         requireOpen(status);
-        String uid = record(order, session, req.tip());
+        String uid = record(order, session, req.tip(), null);
         if (key != null) {
             keys.stampPayoutUid(order.getCompanyId(), key, uid);
         }
         return get(order.getCompanyId(), uid);
     }
 
-    /** One tip and its journal; the shift is locked and open. */
-    private String record(RestaurantOrder order, PosSession session, RestaurantTipRequest tip) {
+    /** One tip and its journal; the shift is locked. {@code takenAt} null = taken now. */
+    private String record(RestaurantOrder order, PosSession session, RestaurantTipRequest tip,
+                          Instant takenAt) {
         if (!TENDERS.contains(tip.tenderType())) {
             throw new IllegalArgumentException(
                     "A tip can be given in cash, by mobile money or by card.");
@@ -164,7 +189,7 @@ public class RestaurantTipServiceImpl implements RestaurantTipService {
             }
             Long owed = glConfig.resolve(companyId, GlConfigKey.TIPS_PAYABLE).getId();
             journalUid = glPosting.post(new JournalEntryDraft(companyId, session.getBranchId(),
-                    calendar.today(companyId), memo, JournalSourceType.CASH_DIRECT, uid, null,
+                    journalDate(companyId, takenAt), memo, JournalSourceType.CASH_DIRECT, uid, null,
                     scope.actorId(), List.of(
                             new LineDraft(account.glAccountId(), tip.amount(), BigDecimal.ZERO,
                                     currency, memo),
@@ -177,7 +202,7 @@ public class RestaurantTipServiceImpl implements RestaurantTipService {
         }
         Long waiterId = order.currentWaiter();
         tips.save(uid, session, order.getId(), waiterId, tip.tenderType(), account, tip.amount(),
-                currency, blankToNull(tip.reference()), journalUid, scope.actorId());
+                currency, blankToNull(tip.reference()), journalUid, scope.actorId(), takenAt);
         publish(session, uid, journalUid, memo);
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_TIP_ADD, "restaurant_orders",
                 order.getId(), order.getUid()).detail(Map.of(
@@ -187,6 +212,19 @@ public class RestaurantTipServiceImpl implements RestaurantTipService {
                         "amount", tip.amount().toPlainString(),
                         "glEntryUid", journalUid)));
         return uid;
+    }
+
+    /** The day the tip was paid; today when that day's accounting period is already closed. */
+    private LocalDate journalDate(Long companyId, Instant takenAt) {
+        LocalDate today = calendar.today(companyId);
+        if (takenAt == null) {
+            return today;
+        }
+        LocalDate paid = calendar.dateOf(companyId, takenAt);
+        boolean closed = fiscalCalendar.listPeriods(companyId).stream()
+                .anyMatch(p -> !paid.isBefore(p.startDate()) && !paid.isAfter(p.endDate())
+                        && p.status() == PeriodStatus.CLOSED);
+        return closed ? today : paid;
     }
 
     /** The account a sale paid the same way at this till would go to; the drawer's when none is set. */

@@ -12,6 +12,7 @@ import 'offline/blob_store.dart';
 import 'offline/offline_catalog.dart';
 import 'offline/offline_providers.dart';
 import 'offline/offline_queue.dart';
+import 'offline/restaurant_floor.dart';
 import 'offline/offline_sign_in.dart';
 import 'offline/secret_cipher.dart';
 
@@ -48,10 +49,13 @@ Future<List<Override>> _offlineStorage() async {
         OfflineCatalog(await HiveBlobStore.open('offline_catalog', compactEachWrite: true));
     final cipher = platformCipher();
     final queue = OfflineQueue(await HiveBlobStore.open('offline_queue'), cipher);
+    final floor = RestaurantFloorCache(
+        await HiveBlobStore.open('restaurant_floor', compactEachWrite: true), cipher);
     final users = OfflineSignInStore(await HiveBlobStore.open('offline_users'), cipher);
     return [
       offlineCatalogProvider.overrideWithValue(catalog),
       offlineQueueProvider.overrideWithValue(queue),
+      restaurantFloorProvider.overrideWithValue(floor),
       offlineSignInStoreProvider.overrideWithValue(users),
     ];
   } catch (e) {

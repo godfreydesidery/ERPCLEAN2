@@ -55,9 +55,26 @@ class RestaurantSettings {
     this.serviceChargePercent = 0,
     this.deliveryFeeAmount = 0,
     this.deliveryFeeProductUid,
+    this.serviceChargeDineIn = false,
+    this.serviceChargeTakeaway = false,
+    this.serviceChargeProductUid,
+    this.serviceChargeProductName,
   });
 
   final double serviceChargePercent;
+
+  /// Which orders carry the charge, and the item it is sold as.
+  final bool serviceChargeDineIn;
+  final bool serviceChargeTakeaway;
+  final String? serviceChargeProductUid;
+  final String? serviceChargeProductName;
+
+  /// The percentage of an order of this kind; 0 when it carries none.
+  double percentFor({required bool takeaway}) =>
+      (serviceChargeProductUid ?? '').isNotEmpty &&
+              (takeaway ? serviceChargeTakeaway : serviceChargeDineIn)
+          ? serviceChargePercent
+          : 0;
 
   /// The usual delivery fee; it can be changed on each order.
   final double deliveryFeeAmount;
@@ -71,6 +88,10 @@ class RestaurantSettings {
       serviceChargePercent: asNumOr(j['serviceChargePercent']),
       deliveryFeeAmount: asNumOr(j['deliveryFeeAmount']),
       deliveryFeeProductUid: asStr(j['deliveryFeeProductUid']),
+      serviceChargeDineIn: asBool(j['serviceChargeDineIn']),
+      serviceChargeTakeaway: asBool(j['serviceChargeTakeaway']),
+      serviceChargeProductUid: asStr(j['serviceChargeProductUid']),
+      serviceChargeProductName: asStr(j['serviceChargeProductName']),
     );
   }
 }
@@ -139,6 +160,12 @@ class TipEntry {
         'amount': amount,
         if ((reference ?? '').isNotEmpty) 'reference': reference,
       };
+
+  factory TipEntry.fromJson(Map<String, dynamic> j) => TipEntry(
+        tenderType: TenderType.fromWire(asStr(j['tenderType'])),
+        amount: asNumOr(j['amount']),
+        reference: asStr(j['reference']),
+      );
 }
 
 /// A tip the server holds for an order.

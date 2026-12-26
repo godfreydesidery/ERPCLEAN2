@@ -72,6 +72,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget build(BuildContext context) {
     final mode = ref.watch(appControllerProvider.select((s) => s.mode));
     final offline = ref.watch(offlineControllerProvider.select((s) => s.offline));
+    final main = ref.watch(offlineControllerProvider.select((s) => s.restaurantMain));
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -86,10 +87,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               child: switch (mode) {
                 BusinessMode.supermarket => const SupermarketRegister(),
                 BusinessMode.pharmacy => const PharmacyRegister(),
-                // Restaurant orders live on the server; offline phase 2 (one till
-                // running the restaurant) is not built yet.
-                BusinessMode.restaurant =>
-                  offline ? const _RestaurantOffline() : const RestaurantRegister(),
+                // Without internet the main till runs the restaurant (ERP ADR-0085
+                // D). An older server knows no main till, and it stops as before.
+                BusinessMode.restaurant => !offline || main == true
+                    ? const RestaurantRegister()
+                    : main == false
+                        ? const UseMainTill()
+                        : const _RestaurantOffline(),
               },
             ),
           ],
@@ -99,7 +103,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 }
 
-/// The restaurant register while the till is offline (ERP ADR-0068 phase 1).
+/// The restaurant register while the till is offline, on a server that knows no
+/// main till (ERP ADR-0068 phase 1).
 ///
 /// Restaurant orders — tables, kitchen and bar slips, bills — live on the
 /// server, so they cannot be worked offline yet. Nothing is lost: every open

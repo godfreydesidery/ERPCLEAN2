@@ -25,6 +25,7 @@ public interface RestaurantOrderLineRepository extends JpaRepository<RestaurantO
     @Query("SELECT l FROM RestaurantOrderLine l WHERE l.companyId = :companyId "
             + "AND l.prepStationId = :stationId AND l.readyAt IS NULL "
             + "AND l.status IN :statuses AND l.sentAt >= :since "
+            + "AND (l.createdAt <> l.sentAt OR l.status = 'VOIDED') "
             + "ORDER BY l.sentAt ASC, l.lineNo ASC")
     List<RestaurantOrderLine> findOpenForStation(@Param("companyId") Long companyId,
                                                  @Param("stationId") Long stationId,
@@ -36,7 +37,7 @@ public interface RestaurantOrderLineRepository extends JpaRepository<RestaurantO
     /** A station's lines sent or voided in (since, until] — the slip feed (ADR-0066 D-6). */
     @Query("SELECT l FROM RestaurantOrderLine l WHERE l.companyId = :companyId "
             + "AND l.prepStationId = :stationId AND ("
-            + "(l.sentAt > :since AND l.sentAt <= :until) OR "
+            + "(l.sentAt > :since AND l.sentAt <= :until AND l.createdAt <> l.sentAt) OR "
             + "(l.voidedAt > :since AND l.voidedAt <= :until)) "
             + "ORDER BY l.restaurantOrderId ASC, l.lineNo ASC")
     List<RestaurantOrderLine> findForStationWindow(@Param("companyId") Long companyId,

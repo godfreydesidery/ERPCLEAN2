@@ -77,6 +77,8 @@ export interface PosTillDto {
   openSessionOpenedAt?: string | null;
   /** ADR-0068: till may keep selling while it cannot reach the server. */
   offlineAllowed?: boolean;
+  /** The branch's main till for restaurant orders without internet (ADR-0085). */
+  restaurantOfflineMain?: boolean;
   /**
    * ADR-0074: the user this phone till belongs to (Mobile POS in the OrbixHQ app); null for a
    * counter till. Only that user may open or sell on it, so session pickers leave it out.

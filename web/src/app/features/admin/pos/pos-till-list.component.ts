@@ -312,13 +312,48 @@ export class PosTillListComponent {
       next: (updated) => {
         this.rowBusyUid.set(null);
         this.rows.update((rows) =>
-          rows.map((r) => (r.uid === till.uid ? { ...r, offlineAllowed: updated.offlineAllowed ?? next } : r)),
+          rows.map((r) =>
+            r.uid === till.uid
+              ? {
+                  ...r,
+                  offlineAllowed: updated.offlineAllowed ?? next,
+                  // A till that may no longer work offline stops being the main till.
+                  restaurantOfflineMain: next && !!r.restaurantOfflineMain,
+                }
+              : r,
+          ),
         );
         this.alerts.success(next ? 'Offline selling allowed' : 'Offline selling turned off', till.name);
       },
       error: (err: unknown) => {
         this.rowBusyUid.set(null);
         this.alerts.error('Could not change offline selling', this.messageFrom(err, 'Unknown error.'));
+      },
+    });
+  }
+
+  // ── Main till without internet (ADR-0085) ──────────────────────────────────
+
+  toggleMainTill(till: PosTillDto, input: HTMLInputElement): void {
+    if (this.rowBusyUid() !== null || !this.canManage()) return;
+    const next = !till.restaurantOfflineMain;
+    this.rowBusyUid.set(till.uid);
+    this.posService.setTillRestaurantOffline(till.uid, next).subscribe({
+      next: () => {
+        this.rowBusyUid.set(null);
+        // A branch has one main till: choosing this one clears the others of its branch.
+        this.rows.update((rows) =>
+          rows.map((r) => {
+            if (r.uid === till.uid) return { ...r, restaurantOfflineMain: next };
+            return next && r.branchId === till.branchId ? { ...r, restaurantOfflineMain: false } : r;
+          }),
+        );
+        this.alerts.success(next ? 'Main till without internet set' : 'Main till without internet removed', till.name);
+      },
+      error: (err: unknown) => {
+        this.rowBusyUid.set(null);
+        input.checked = !!till.restaurantOfflineMain;
+        this.alerts.error('Could not change the main till', this.messageFrom(err, 'Unknown error.'));
       },
     });
   }

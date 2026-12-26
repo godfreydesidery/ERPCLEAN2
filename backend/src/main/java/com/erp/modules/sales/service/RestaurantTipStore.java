@@ -5,6 +5,7 @@ import com.erp.modules.sales.domain.dto.TipBalanceDto;
 import com.erp.modules.sales.domain.entity.PosSession;
 import com.erp.modules.sales.domain.enums.TenderType;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -92,15 +93,54 @@ public class RestaurantTipStore {
     @Transactional(propagation = Propagation.MANDATORY)
     public void save(String uid, PosSession session, Long orderId, Long waiterId, TenderType tender,
                      MoneyAccount account, BigDecimal amount, String currency, String reference,
-                     String journalUid, Long actorId) {
+                     String journalUid, Long actorId, Instant takenAt) {
         jdbc.update("""
                 INSERT INTO restaurant_tips (uid, company_id, branch_id, pos_session_id,
                     restaurant_order_id, waiter_id, tender_type, cash_bank_account_id, amount,
-                    currency, reference, journal_entry_uid, created_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    currency, reference, journal_entry_uid, created_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, now()))
                 """, uid, session.getCompanyId(), session.getBranchId(), session.getId(), orderId,
                 waiterId, tender.name(), account.id(), amount, currency, reference, journalUid,
-                actorId);
+                actorId, takenAt == null ? null : java.sql.Timestamp.from(takenAt));
+    }
+
+    // ---- tips of a sale posted after its shift closed (ADR-0076, ADR-0085 D-7) -----------
+
+    /**
+     * Cash tips of offline sales posted into a shift after it closed. A tip and its sale carry the
+     * same time, which is how they are told from tips taken while the shift was open.
+     */
+    private static final String LATE_CASH_TIPS = """
+             FROM restaurant_tips t
+             JOIN restaurant_orders o ON o.id = t.restaurant_order_id
+             JOIN sales_invoices i    ON i.id = o.sales_invoice_id
+             WHERE i.company_id = ? AND i.pos_session_id = ? AND t.pos_session_id = i.pos_session_id
+               AND i.synced_at > ? AND t.tender_type = 'CASH' AND t.voided_at IS NULL
+               AND t.created_at BETWEEN i.finalised_at - INTERVAL '1 millisecond'
+                                    AND i.finalised_at + INTERVAL '1 millisecond'
+            """;
+
+    /** The cash tips that came with one late sale, and the uid of the first; 0 when none. */
+    public record LateTips(BigDecimal cash, String firstUid) {}
+
+    @Transactional(readOnly = true)
+    public LateTips lateCashTipsOf(PosSession session, Long invoiceId) {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(t.amount), 0), MIN(t.uid)" + LATE_CASH_TIPS
+                        + " AND i.id = ?",
+                (rs, n) -> new LateTips(rs.getBigDecimal(1), rs.getString(2)),
+                session.getCompanyId(), session.getId(),
+                java.sql.Timestamp.from(session.getClosedAt()), invoiceId);
+    }
+
+    /**
+     * Cash tips already moved out of the shift's over by earlier late sales. Voiding such a sale
+     * leaves its tip, and the tip's reclass, where they are, so the sale's status does not matter.
+     */
+    @Transactional(readOnly = true)
+    public BigDecimal reclassedLateCashTips(PosSession session, Long excludeInvoiceId) {
+        return jdbc.queryForObject("SELECT COALESCE(SUM(t.amount), 0)" + LATE_CASH_TIPS
+                        + " AND i.id <> ?", BigDecimal.class, session.getCompanyId(), session.getId(),
+                java.sql.Timestamp.from(session.getClosedAt()), excludeInvoiceId);
     }
 
     @Transactional(readOnly = true)

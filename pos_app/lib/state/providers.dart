@@ -4,9 +4,12 @@ import '../core/api/api_client.dart';
 import '../core/api/token_manager.dart';
 import '../core/config/app_config.dart';
 import '../core/storage/secure_store.dart';
+import '../l10n/l10n.dart';
 import '../offline/offline_catalog_service.dart';
 import '../offline/offline_controller.dart';
 import '../offline/offline_providers.dart';
+import '../offline/offline_restaurant.dart';
+import '../offline/offline_restaurant_service.dart';
 import '../services/auth_service.dart';
 import '../services/catalog_service.dart';
 import '../services/context_service.dart';
@@ -16,6 +19,7 @@ import '../services/sale_service.dart';
 import '../services/session_service.dart';
 import '../services/step_up_service.dart';
 import '../services/till_service.dart';
+import 'app_controller.dart';
 
 /// The ERP host (scheme+host+port). Seeded at startup from persisted config;
 /// the Setup screen updates it (and persists), which rebuilds the API client.
@@ -88,8 +92,60 @@ final saleServiceProvider =
     Provider<SaleService>((ref) => SaleService(ref.watch(apiClientProvider)));
 
 /// Restaurant orders (ERP ADR-0065): tables, kitchen/bar slips, bill, pay.
-final restaurantServiceProvider = Provider<RestaurantService>(
-    (ref) => RestaurantService(ref.watch(apiClientProvider)));
+/// The restaurant on the main till while the server is unreachable (ERP
+/// ADR-0085 D).
+final offlineRestaurantProvider = Provider<OfflineRestaurantDesk>((ref) {
+  OfflineController ctrl() => ref.read(offlineControllerProvider.notifier);
+  return OfflineRestaurantDesk(
+    queue: ref.watch(offlineQueueProvider),
+    floor: ref.watch(restaurantFloorProvider),
+    catalog: ref.watch(offlineCatalogProvider),
+    problem: ({required money}) => ctrl().restaurantProblem(money: money),
+    changed: () => ctrl().restaurantChanged(),
+    clock: () => ctrl().now,
+    context: () {
+      final app = ref.read(appControllerProvider);
+      final till = ctrl().currentTill;
+      final ctx = app.context;
+      if (till == null || ctx == null) {
+        throw RestaurantOfflineRefusal(L10n.ui.offCtlTillNotAllowed);
+      }
+      return DeskContext(
+        till: till,
+        branchUid: ctx.branchUid,
+        currency: app.currency,
+        meUid: app.me?.uid ?? '',
+        meName: app.me?.displayName ?? '',
+        unitsByUid: app.unitsByUid,
+        vatFraction: app.vatFractionFor,
+        walkIn: app.defaultCustomer,
+        shift: app.shift,
+        periodKey: ref.read(offlineControllerProvider).periodKey,
+      );
+    },
+  );
+});
+
+final restaurantServiceProvider = Provider<RestaurantService>((ref) {
+  final api = ref.watch(apiClientProvider);
+  return OfflineAwareRestaurantService(
+    api,
+    desk: ref.watch(offlineRestaurantProvider),
+    isOffline: () => ref.read(offlineControllerProvider).restaurantOffline,
+    keepsFloorFor: () {
+      final s = ref.read(offlineControllerProvider);
+      return s.offline || s.restaurantMain != true
+          ? null
+          : ref.read(appControllerProvider).context?.branchUid;
+    },
+    waiterName: (uid) async {
+      for (final w in (await AppConfig.load()).waiters) {
+        if (w.uid == uid) return w.name;
+      }
+      return '';
+    },
+  );
+});
 
 /// Manager step-up. Rides on the cashier's own token — it verifies a second
 /// person's credentials without ever replacing the session.
