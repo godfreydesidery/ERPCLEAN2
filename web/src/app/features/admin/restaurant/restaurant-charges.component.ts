@@ -15,7 +15,7 @@ const MAX_PERCENT = 30;
   selector: 'app-restaurant-charges',
   imports: [FormsModule, UidPickerComponent, RestaurantStateComponent],
   template: `
-    <div class="erp-card mb-4">
+    <div class="erp-card erp-card--overflow-visible mb-4">
       <div class="erp-card__head"><h2>Service charge &amp; delivery fee</h2></div>
       <div class="erp-card__body">
         <app-restaurant-state [state]="state()" what="the charges" />

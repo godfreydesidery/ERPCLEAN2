@@ -14,7 +14,7 @@
     }
   </div>
 
-  <div class="erp-card mb-3">
+  <div class="erp-card erp-card--overflow-visible mb-3">
     <div class="erp-card__head"><h2>Filters</h2></div>
     <div class="erp-card__body">
       <div class="row g-3 align-items-end">
@@ -76,8 +76,8 @@
       <div class="d-flex flex-wrap gap-3 mb-3">
         @for (f of v.figures; track f.label) {
           <div class="erp-kpi">
-            <span class="erp-kpi__label">{{ f.label }}</span>
-            <span class="erp-kpi__value">{{ f.value }}</span>
+            <div class="erp-kpi__label">{{ f.label }}</div>
+            <div class="erp-kpi__value">{{ f.value }}</div>
           </div>
         }
       </div>

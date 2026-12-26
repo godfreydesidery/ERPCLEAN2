@@ -41,7 +41,8 @@ describe('RestaurantBookingsComponent (ADR-0085 C-1)', () => {
     expect(text).toContain('Neema');
     expect(text).toContain('19:00');
     expect(text).toContain('20,000');
-    expect(c.byTable().map((t) => [t.name, t.bookings.length])).toEqual([['T1', 1], ['T2', 0], ['No table yet', 1]]);
+    expect(c.byTable().map((t) => [t.name, t.bookings.length])).toEqual([['T1', 1], ['No table yet', 1]]);
+    expect(c.freeTables()).toBe(1);
     await assertA11y(fixture);
   }, 20_000);
 

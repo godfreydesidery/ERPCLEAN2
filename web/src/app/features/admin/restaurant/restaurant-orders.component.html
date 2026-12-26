@@ -134,7 +134,7 @@
                                   <button type="button" class="btn btn-link btn-sm p-0 ms-1" (click)="restoreCharge(o)"
                                           [disabled]="busy()">Put it back</button>
                                 } @else {
-                                  {{ formatMoney(o.serviceChargeAmount) }}
+                                  {{ o.serviceChargeAmount ? formatMoney(o.serviceChargeAmount) : 'Worked out on the bill' }}
                                   <button type="button" class="btn btn-link btn-sm text-danger p-0 ms-1"
                                           (click)="start(o, { kind: 'charge' })">Remove</button>
                                 }

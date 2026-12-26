@@ -24,8 +24,8 @@ import { ProductService } from './product.service';
       <div class="d-flex flex-wrap gap-3 mb-3">
         @for (k of figures(); track k.label) {
           <div class="erp-kpi">
-            <span class="erp-kpi__label">{{ k.label }}</span>
-            <span class="erp-kpi__value">{{ k.value }}</span>
+            <div class="erp-kpi__label">{{ k.label }}</div>
+            <div class="erp-kpi__value">{{ k.value }}</div>
           </div>
         }
       </div>

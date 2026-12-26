@@ -72,10 +72,14 @@ export class RestaurantBookingsComponent {
     const rows = this.tables().map((t) => ({
       name: t.name,
       bookings: live.filter((b) => b.tables.some((x) => x.uid === t.uid)),
-    }));
+    })).filter((t) => t.bookings.length > 0);
     const loose = live.filter((b) => b.tables.length === 0);
     return loose.length > 0 ? [...rows, { name: 'No table yet', bookings: loose }] : rows;
   });
+  /** Tables with nobody booked on the day. A big restaurant has too many to list. */
+  readonly freeTables = computed(
+    () => this.tables().length - this.byTable().filter((t) => t.name !== 'No table yet').length,
+  );
   readonly guests = computed(() =>
     this.bookings()
       .filter((b) => b.status === 'BOOKED')

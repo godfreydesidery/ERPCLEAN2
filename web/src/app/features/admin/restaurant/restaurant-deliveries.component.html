@@ -97,16 +97,16 @@
                 <td>{{ d.riderName ?? '—' }}</td>
                 <td class="num">{{ money(d.feeAmount) }}</td>
                 <td>
-                  <span class="status-tag" [class.status-tag--neutral]="d.status === 'PREPARING'"
+                  <span class="status-tag" [class.status-tag--neutral]="d.status === 'PREPARING' || o.status === 'CANCELLED'"
                         [class.status-tag--info]="d.status === 'OUT'"
                         [class.status-tag--ok]="d.status === 'DELIVERED'"
                         [class.status-tag--danger]="d.status === 'RETURNED'">
-                    <span class="status-tag__dot"></span>{{ labels[d.status] }}
+                    <span class="status-tag__dot"></span>{{ o.status === 'CANCELLED' && d.status === 'PREPARING' ? 'Cancelled' : labels[d.status] }}
                   </span>
                   @if (d.returnedAt ?? d.deliveredAt ?? d.sentOutAt; as at) {
                     <div class="small text-muted">{{ at | appDate: 'datetime' }}</div>
                   }
-                  @if (o.status === 'CANCELLED') { <div class="small">Order cancelled</div> }
+                  @if (o.status === 'CANCELLED' && d.status !== 'PREPARING') { <div class="small">Order cancelled</div> }
                   @if (o.status === 'PAID') { <div class="small">Paid</div> }
                   @if (d.returnReason) { <div class="small">{{ d.returnReason }}</div> }
                 </td>
