@@ -234,7 +234,9 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
                             ? context.l10n.receiptViewSaleReversed
                             : r.invoice.awaitingSync
                                 ? context.l10n.receiptViewRecordedOffline
-                                : context.l10n.receiptViewSaleComplete,
+                                : widget.reprint
+                                    ? context.l10n.receiptViewReceipt
+                                    : context.l10n.receiptViewSaleComplete,
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.w700)),
                   ),

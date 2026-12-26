@@ -1780,6 +1780,10 @@
       }
     }
   },
+  "prtGoodsReturned": "GOODS RETURNED",
+  "@prtGoodsReturned": {
+    "description": "Printed receipt of an exchange: the value of the items brought back, used towards the new sale"
+  },
   "prtChange": "CHANGE",
   "@prtChange": {
     "description": "Printed receipt: change due"
@@ -5795,6 +5799,10 @@
   "receiptViewRecordedOffline": "Sale recorded offline",
   "@receiptViewRecordedOffline": {
     "description": "where: Receipt screen > title"
+  },
+  "receiptViewReceipt": "Receipt",
+  "@receiptViewReceipt": {
+    "description": "Title of a receipt opened again after the sale"
   },
   "receiptViewSaleComplete": "Sale complete",
   "@receiptViewSaleComplete": {

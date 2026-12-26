@@ -2244,6 +2244,12 @@ abstract class AppLocalizations {
   /// **'Given to: {name}'**
   String prtGivenTo(String name);
 
+  /// Printed receipt of an exchange: the value of the items brought back, used towards the new sale
+  ///
+  /// In en, this message translates to:
+  /// **'GOODS RETURNED'**
+  String get prtGoodsReturned;
+
   /// Printed receipt: change due
   ///
   /// In en, this message translates to:
@@ -6803,6 +6809,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sale recorded offline'**
   String get receiptViewRecordedOffline;
+
+  /// Title of a receipt opened again after the sale
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt'**
+  String get receiptViewReceipt;
 
   /// where: Receipt screen > title
   ///

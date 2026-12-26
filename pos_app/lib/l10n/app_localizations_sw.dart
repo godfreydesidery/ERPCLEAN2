@@ -1315,6 +1315,9 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String get prtGoodsReturned => 'BIDHAA ZILIZORUDISHWA';
+
+  @override
   String get prtChange => 'CHENJI';
 
   @override
@@ -4127,6 +4130,9 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get receiptViewRecordedOffline => 'Mauzo yamerekodiwa nje ya mtandao';
+
+  @override
+  String get receiptViewReceipt => 'Risiti';
 
   @override
   String get receiptViewSaleComplete => 'Mauzo yamekamilika';

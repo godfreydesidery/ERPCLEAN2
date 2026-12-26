@@ -351,9 +351,15 @@ String buildReceiptText({
         '${inv.currency} ${formatAmount(inv.grossTotalAmount)}', width));
     lines.add(doubleRule(width));
     for (final p in receipt.payments) {
+      if (p.goodsReturned > 0) {
+        lines.addAll(labelValue(
+            t.prtGoodsReturned, formatAmount(p.goodsReturned), width));
+        // Nothing but the goods: no money came in on this payment.
+        if (receipt.printedAmount(p) < 0.005) continue;
+      }
       // The wire token spelled out (MOBILE MONEY), not the till's short label.
       lines.addAll(labelValue(tenderPrintName(p.tenderType, t),
-          formatAmount(p.amount), width));
+          formatAmount(receipt.printedAmount(p)), width));
       final givenTo = p.reference?.trim() ?? '';
       if (p.tenderType == TenderType.complimentary && givenTo.isNotEmpty) {
         lines.addAll(wrapText(t.prtGivenTo(givenTo), width));

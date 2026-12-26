@@ -631,6 +631,11 @@ class PosLaterShiftReturnIT extends PostgresIntegrationTest {
         assertThat(dearer.difference()).isEqualByComparingTo("590");
         assertThat(dearer.cashToHand()).isEqualByComparingTo("410");
         assertThat(expected(today)).isEqualByComparingTo("5000");
+        // the receipt can tell the goods brought back (1180) from the cash handed over (1000)
+        assertThat(invoiceService.listPayments(dearer.sale().uid())).singleElement().satisfies(p -> {
+            assertThat(p.amount()).isEqualByComparingTo("2180");
+            assertThat(p.reference()).isEqualTo("EXCHANGE 1180");
+        });
 
         // turnover: 590 + 1180 + 1770 sold, 3540 taken back
         assertThat(xRead(today).totalSalesAmount()).isEqualByComparingTo("0");

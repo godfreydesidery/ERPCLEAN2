@@ -1310,6 +1310,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get prtGoodsReturned => 'GOODS RETURNED';
+
+  @override
   String get prtChange => 'CHANGE';
 
   @override
@@ -4110,6 +4113,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get receiptViewRecordedOffline => 'Sale recorded offline';
+
+  @override
+  String get receiptViewReceipt => 'Receipt';
 
   @override
   String get receiptViewSaleComplete => 'Sale complete';

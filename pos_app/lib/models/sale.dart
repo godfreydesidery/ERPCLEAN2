@@ -307,6 +307,17 @@ class InvoicePayment {
   final double changeAmount;
   final String? reference;
 
+  static final _exchange = RegExp(r'^EXCHANGE (\d+(?:\.\d+)?)$');
+
+  /// The part of a cash payment that is goods brought back in an exchange, not
+  /// money. The server puts both in one cash payment and marks it
+  /// `EXCHANGE 5000` (ERP ADR-0080). 0 for every other payment.
+  double get goodsReturned {
+    if (tenderType != TenderType.cash) return 0;
+    final m = _exchange.firstMatch(reference?.trim() ?? '');
+    return (double.tryParse(m?.group(1) ?? '') ?? 0).clamp(0, amount).toDouble();
+  }
+
   factory InvoicePayment.fromJson(Map<String, dynamic> j) => InvoicePayment(
         tenderType: TenderType.fromWire(asStr(j['tenderType'])),
         amount: asNumOr(j['amount']),
@@ -351,6 +362,18 @@ class Receipt {
       return (tenderedAmount! - invoice.grossTotalAmount).clamp(0, double.infinity);
     }
     return (paid - invoice.grossTotalAmount).clamp(0, double.infinity);
+  }
+
+  /// What the receipt says was paid with [p]: for cash, the money handed over.
+  /// The server records a plain cash sale as the exact amount kept and no change,
+  /// so the change this till worked out belongs on top. A payment that carries its
+  /// own change already includes it. Goods brought back in an exchange are left out.
+  double printedAmount(InvoicePayment p) {
+    final carried = payments.any((x) => x.changeAmount > 0);
+    final firstCash =
+        payments.where((x) => x.tenderType == TenderType.cash).firstOrNull;
+    final change = !carried && identical(p, firstCash) ? changeDue : 0.0;
+    return p.amount - p.goodsReturned + change;
   }
 
   /// G-44: what this sale left on the customer's account — the total less the

@@ -68,6 +68,8 @@ selling shift, with the setting off.
 - There is **one** cash payment on the new sale: the refund plus any cash added. Change is worked out as usual.
 - Card or mobile money may pay the difference but never more than it, so it cannot be turned into cash.
 - Not allowed: putting the new sale on the customer's account, complimentary, another currency, or another shift.
+- That payment's reference is `EXCHANGE <refund>`. The till reads it to print the goods returned apart from the
+  cash handed over, on reprints too.
 - `exchange_invoice_uid` on the return links it to the new sale.
 - The `Idempotency-Key` is stored as `EXC:<key>`. A retry gets the first exchange back. A refused exchange leaves
   nothing behind, so the same key can be used again.
