@@ -38,7 +38,8 @@ class CashTillLookupTest {
     void setUp() {
         service = new CashBankAccountServiceImpl(accounts, mock(ChartOfAccountRepository.class),
                 mock(CompanyRepository.class), mock(BranchRepository.class),
-                mock(CashBankNumberGenerator.class), scopeGuard, mock(AuditService.class));
+                mock(CashBankNumberGenerator.class), scopeGuard, mock(AuditService.class),
+                mock(com.erp.modules.sales.service.SaleTenderAccountQuery.class));
         RequestContext.set(new RequestContext.Principal(99L, "cashier", false, 1L, 5L, null));
     }
 

@@ -12,6 +12,7 @@ import com.erp.modules.gl.domain.entity.ChartOfAccount;
 import com.erp.modules.gl.repository.ChartOfAccountRepository;
 import com.erp.modules.iam.repository.BranchRepository;
 import com.erp.modules.iam.repository.CompanyRepository;
+import com.erp.modules.sales.service.SaleTenderAccountQuery;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
@@ -42,6 +43,7 @@ public class CashBankAccountServiceImpl implements CashBankAccountService {
     private final CashBankNumberGenerator   numbers;
     private final ScopeGuard                scopeGuard;
     private final AuditService              audit;
+    private final SaleTenderAccountQuery    saleTenderAccounts;
 
     public CashBankAccountServiceImpl(CashBankAccountRepository accounts,
                                        ChartOfAccountRepository glAccounts,
@@ -49,7 +51,9 @@ public class CashBankAccountServiceImpl implements CashBankAccountService {
                                        BranchRepository branches,
                                        CashBankNumberGenerator numbers,
                                        ScopeGuard scopeGuard,
-                                       AuditService audit) {
+                                       AuditService audit,
+                                       SaleTenderAccountQuery saleTenderAccounts) {
+        this.saleTenderAccounts = saleTenderAccounts;
         this.accounts   = accounts;
         this.glAccounts = glAccounts;
         this.companies  = companies;
@@ -140,6 +144,12 @@ public class CashBankAccountServiceImpl implements CashBankAccountService {
             if (req.bankName() != null) account.setBankName(req.bankName());
             if (req.bankAccountNo() != null) account.setBankAccountNo(req.bankAccountNo());
             if (req.bankBranch() != null) account.setBankBranch(req.bankBranch());
+        }
+        // ADR-0077: takings would keep arriving on a closed account.
+        if (Boolean.FALSE.equals(req.active()) && account.isActive()
+                && saleTenderAccounts.isTillTakingsAccount(account.getCompanyId(), account.getId())) {
+            throw new ConflictException("The tills send card or mobile money takings to this account."
+                    + " Choose another account for them first, under Card and mobile money takings.");
         }
         if (req.active() != null) {
             // Cannot delete if has transactions — deactivate only (BR-CASH-13)

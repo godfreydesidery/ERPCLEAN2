@@ -90,6 +90,8 @@ public class PosOfflineSaleIngestor {
     private final CompanyCalendar calendar;
     private final SalesDepthNumberGenerator numberGen;
     private final AuditService audit;
+    /** ADR-0077. */
+    private final PosTenderAccountService tenderAccounts;
 
     public PosOfflineSaleIngestor(PosSessionRepository sessions, SalesInvoiceRepository invoices,
                                   SalesInvoiceService invoiceService, ProductRepository products,
@@ -101,7 +103,9 @@ public class PosOfflineSaleIngestor {
                                   NegativeStockGuard stockGuard, BelowCostGuard belowCostGuard,
                                   SalesInvoiceLineRepository invoiceLines,
                                   FiscalCalendarService fiscalCalendar, CompanyCalendar calendar,
-                                  SalesDepthNumberGenerator numberGen, AuditService audit) {
+                                  SalesDepthNumberGenerator numberGen, AuditService audit,
+                                  PosTenderAccountService tenderAccounts) {
+        this.tenderAccounts = tenderAccounts;
         this.sessions = sessions;
         this.invoices = invoices;
         this.invoiceService = invoiceService;
@@ -273,7 +277,10 @@ public class PosOfflineSaleIngestor {
         for (var t : sale.tenders()) {
             String ref = t.reference();
             invoiceService.addPayment(draft.uid(), new AddPaymentRequest(
-                    t.tenderType(), t.amount(), sale.currency(), ref, null, null,
+                    t.tenderType(), t.amount(), sale.currency(), ref,
+                    tenderAccounts.accountFor(companyId, till.getBranchId(), till.getId(),
+                            t.tenderType(), null).orElse(null),
+                    null,
                     t.tenderType() == TenderType.MOBILE_MONEY ? ref : null,
                     t.tenderType() == TenderType.CARD ? ref : null));
         }
