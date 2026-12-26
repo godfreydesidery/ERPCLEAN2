@@ -2111,9 +2111,13 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                             value: 'charge-on', child: Text(context.l10n.chargeRestore)),
                       if (order.dineIn)
                         PopupMenuItem(value: 'move', child: Text(context.l10n.restRegMenuMove)),
-                      PopupMenuItem(value: 'split', child: Text(context.l10n.restRegMenuSplit)),
-                      PopupMenuItem(
-                          value: 'merge', child: Text(context.l10n.restRegMenuMerge)),
+                      // A delivery stays one order: the server splits and merges none.
+                      if (!order.isDelivery) ...[
+                        PopupMenuItem(
+                            value: 'split', child: Text(context.l10n.restRegMenuSplit)),
+                        PopupMenuItem(
+                            value: 'merge', child: Text(context.l10n.restRegMenuMerge)),
+                      ],
                     ],
                     PopupMenuItem(
                         value: 'reprint', child: Text(context.l10n.restRegMenuReprint)),
@@ -2740,6 +2744,8 @@ class _TableTile extends StatelessWidget {
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
               ] else
                 Text(table.readyItemCount > 0 ? context.l10n.restRegFoodReady : label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         color: table.readyItemCount > 0 ? AppColors.ok : border,
                         fontWeight: FontWeight.w800)),

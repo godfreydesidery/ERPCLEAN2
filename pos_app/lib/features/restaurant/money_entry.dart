@@ -18,7 +18,6 @@ import '../../state/pending_money_store.dart';
 import '../../state/providers.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
-import '../receipt/receipt_text.dart';
 import '../receipt/receipt_view.dart' show companyReceiptLines;
 import '../receipt/report_text.dart';
 import 'money_slip_text.dart';

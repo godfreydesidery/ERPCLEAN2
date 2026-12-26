@@ -340,6 +340,8 @@ class _VoidDialogState extends State<_VoidDialog> {
 /// already sent. Returns the reason ('' when none was needed), or null.
 Future<String?> askCancelOrder(
     BuildContext context, RestaurantOrder order, {required bool anySent}) {
+  // Not disposed here: the dialog still draws the field while it closes, and the
+  // next question opens over it.
   final reason = TextEditingController();
   return showDialog<String>(
     context: context,
@@ -382,7 +384,7 @@ Future<String?> askCancelOrder(
         ],
       ),
     ),
-  ).whenComplete(reason.dispose);
+  );
 }
 
 /// Whether the voided food was already made (ADR-0085 B-2): it is then counted

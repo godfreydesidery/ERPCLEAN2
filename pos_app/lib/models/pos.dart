@@ -369,8 +369,17 @@ List<PayoutSubtotal> _withoutSafeDrops(List<PayoutSubtotal> all) => [
         if (s.payoutType != PosPayoutType.safeDrop) s
     ];
 
-double _otherCash(double? expected, double explained) {
-  final rest = expected == null ? 0.0 : ((expected - explained) * 100).round() / 100;
+/// Cash the report expects in the drawer beyond the float, the top-ups, the
+/// sales and the payouts. Only from a server that names its top-ups: an older
+/// report could hold one that is not itemised, and has no tips anyway.
+double _otherCash(Map<String, dynamic> j) {
+  final expected = asNum(j['expectedCashAmount']);
+  if (expected == null || !j.containsKey('topUpTotal')) return 0;
+  final explained = asNumOr(j['openingFloatAmount']) +
+      asNumOr(j['topUpTotal']) +
+      asNumOr(j['cashTenderAmount']) -
+      asNumOr(j['totalPayoutsNetAmount']);
+  final rest = ((expected - explained) * 100).round() / 100;
   return rest > 0 ? rest : 0;
 }
 
@@ -442,6 +451,7 @@ class XRead {
     this.payoutSubtotals = const [],
     this.safeDropTotal = 0,
     this.topUpTotal = 0,
+    this.otherCashTaken = 0,
     this.counts = const [],
   });
 
@@ -476,10 +486,8 @@ class XRead {
   List<PayoutSubtotal> get otherPayoutSubtotals => _withoutSafeDrops(payoutSubtotals);
 
   /// Cash taken that is not a sale: tips and booking deposits (ERP ADR-0085).
-  /// The expected cash counts them, so they are what it holds beyond the float,
-  /// the sales and the payouts. 0 when there were none, or it was withheld.
-  double get otherCashTaken => _otherCash(expectedCashAmount,
-      openingFloatAmount + topUpTotal + cashTenderAmount - totalPayoutsNetAmount);
+  /// The expected cash counts them. 0 when there were none, or it was withheld.
+  final double otherCashTaken;
 
   factory XRead.fromJson(Map<String, dynamic> j) => XRead(
         sessionUid: asStrOr(j['sessionUid']),
@@ -494,6 +502,7 @@ class XRead {
         payoutSubtotals: asList(j['payoutSubtotals'], PayoutSubtotal.fromJson),
         safeDropTotal: _safeDropTotal(j),
         topUpTotal: asNumOr(j['topUpTotal']),
+        otherCashTaken: _otherCash(j),
         counts: SessionCount.listFrom(j['counts']),
       );
 }
@@ -522,6 +531,7 @@ class ZRead {
     this.payoutSubtotals = const [],
     this.safeDropTotal = 0,
     this.topUpTotal = 0,
+    this.otherCashTaken = 0,
     this.counts = const [],
     this.breakdown,
   });
@@ -561,10 +571,8 @@ class ZRead {
   List<PayoutSubtotal> get otherPayoutSubtotals => _withoutSafeDrops(payoutSubtotals);
 
   /// Cash taken that is not a sale: tips and booking deposits (ERP ADR-0085).
-  /// The expected cash counts them, so they are what it holds beyond the float,
-  /// the sales and the payouts. 0 when there were none, or it was withheld.
-  double get otherCashTaken => _otherCash(expectedCashAmount,
-      openingFloatAmount + topUpTotal + cashTenderAmount - totalPayoutsNetAmount);
+  /// The expected cash counts them. 0 when there were none, or it was withheld.
+  final double otherCashTaken;
 
   factory ZRead.fromJson(Map<String, dynamic> j) => ZRead(
         sessionUid: asStrOr(j['sessionUid']),
@@ -583,6 +591,7 @@ class ZRead {
         payoutSubtotals: asList(j['payoutSubtotals'], PayoutSubtotal.fromJson),
         safeDropTotal: _safeDropTotal(j),
         topUpTotal: asNumOr(j['topUpTotal']),
+        otherCashTaken: _otherCash(j),
         counts: SessionCount.listFrom(j['counts']),
         breakdown: j['breakdown'] is Map
             ? ZReadBreakdown.fromJson(asMap(j['breakdown']))

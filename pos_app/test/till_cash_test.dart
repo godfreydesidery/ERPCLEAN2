@@ -19,6 +19,7 @@ import 'package:pos_app/offline/offline_controller.dart';
 import 'package:pos_app/services/step_up_service.dart';
 import 'package:pos_app/state/app_controller.dart';
 import 'package:pos_app/state/providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 typedef _Call = ({String path, Map<String, dynamic> body, String? key});
 
@@ -194,6 +195,8 @@ final _timeout =
     ApiException(statusCode: null, isTimeout: true, message: 'No answer');
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   group('safe drop and add float', () {
     testWidgets('hidden on a till with no safe, and on an older server', (t) async {
       for (final session in [_new(safe: null), _old()]) {
@@ -542,6 +545,17 @@ void main() {
       expect(text, contains('Mobile\nCounted 12,500.00\n'));
       expect(text, isNot(contains('System')));
       expect(text, isNot(contains('77,000.00')));
+    });
+
+    test('tips and deposits in the drawer have their own line (ADR-0085)', () {
+      final more = Map<String, dynamic>.from(json)
+        ..['expectedCashAmount'] = (json['expectedCashAmount'] as num) + 4000;
+      expect(ZRead.fromJson(json).otherCashTaken, 0);
+      expect(ZRead.fromJson(more).otherCashTaken, 4000);
+      final text = squash(buildZReadText(z: ZRead.fromJson(more), ctx: ctx, width: kCols80mm));
+      expect(text, contains('Tips, deposits (cash) +4,000.00'));
+      expect(XRead.fromJson({...more, 'expectedCashAmount': null}).otherCashTaken, 0,
+          reason: 'withheld');
     });
 
     test('an older server prints as before', () {

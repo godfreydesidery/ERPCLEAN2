@@ -324,11 +324,16 @@ class _BookingsDialogState extends ConsumerState<_BookingsDialog> {
                         tooltip: t.bookDayBefore,
                         onPressed: () => _goTo(DateUtils.addDaysToDate(_date, -1)),
                         icon: const Icon(Icons.chevron_left)),
-                    TextButton(
-                        onPressed: _pickDay,
-                        child: Text(DateUtils.isSameDay(_date, DateTime.now())
-                            ? t.bookToday(_day.format(_date))
-                            : _day.format(_date))),
+                    Flexible(
+                      child: TextButton(
+                          onPressed: _pickDay,
+                          child: Text(
+                              DateUtils.isSameDay(_date, DateTime.now())
+                                  ? t.bookToday(_day.format(_date))
+                                  : _day.format(_date),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis)),
+                    ),
                     IconButton(
                         tooltip: t.bookDayAfter,
                         onPressed: () => _goTo(DateUtils.addDaysToDate(_date, 1)),
