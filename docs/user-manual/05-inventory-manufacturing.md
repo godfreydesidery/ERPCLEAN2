@@ -28,7 +28,7 @@ Before starting, confirm that the required permission codes have been granted to
 | Create / enter / reconcile / cancel a van reconciliation | `STOCK.VAN_RECON.MANAGE` |
 | View stock batches (by-location / detail) | `STOCK.VIEW` |
 | View stock serials (by-location / by-product / lookup / find a unit) | `STOCK.VIEW` |
-| Register IMEI / serial numbers for existing stock | `STOCK.ADJUST` |
+| Register IMEI / serial numbers for existing stock, or remove numbers no longer here | `STOCK.ADJUST` |
 | View expiring batches | `INVENTORY.EXPIRY.VIEW` |
 | View the Stock Valuation report, both Stock Reports, Product List, Stock Value and Stock Ageing | `INVENTORY.VALUATION.VIEW` |
 | Reorder Report | `STOCK.VIEW` |
@@ -615,6 +615,8 @@ Switch to the **Product History** tab. Pick a product to see all of its serials 
 
 In **Find a unit**, type or scan the **IMEI / serial number** and click **Search**. You do not need to know the product. The result shows the item, whether it is in stock or sold, where it is, the goods receipt it came on, and each sale of it with the customer, the date and the warranty (**Until** or **Ended** with the date, or **None**). The supplier and cost are shown only to users who may view goods receipts.
 
+If a draft invoice holds the unit, the result shows **On a draft invoice** with a link to the draft. Finish the draft, or take the number off it, before selling the unit elsewhere. **Not in stock** means the unit left without a sale on file, for example through an adjustment.
+
 You can also look inside one product. In the **By Location** tab, once a product is selected, a **Lookup by serial #** panel appears above the table. Type the serial number and click **Lookup**. The system returns the current status and related documents, or shows a "Serial number not found for this product" message if the serial does not exist for that product.
 
 ### 8.4 Registering numbers for stock you already have
@@ -622,10 +624,24 @@ You can also look inside one product. In the **By Location** tab, once a product
 Use this after switching serial tracking on for an item that has stock. Needs `STOCK.ADJUST`.
 
 1. On **Serial Numbers**, click **Register existing stock**.
-2. Choose the **Product**. Only items tracked by serial number are listed. The screen shows how many units are in stock at your active branch, with and without a number.
-3. Type or scan one number per line and click **Register**.
+2. If your branch has more than one stock location, choose the **Location** where the units are.
+3. Choose the **Product**. Only items tracked by serial number are listed. The screen shows how many units are in stock there, with and without a number.
+4. Type or scan one number per line and click **Register**.
 
 You cannot register more numbers than there are units without one. Stock quantities and values do not change.
+
+A number that is still on file at another branch is refused, unless that branch has more numbers than units in stock. In that case the number moves to your branch, because its unit has left the other one.
+
+### 8.5 Removing numbers of units no longer here
+
+An item can have **more numbers than units in stock**. This happens when units were sold or moved before their numbers were asked for, or while serial tracking was switched off. The **Register IMEI / Serial Numbers** page then shows a warning, for example **2 more numbers than units in stock here**. Until it is put right, you may not be able to register or sell other units of that item.
+
+1. Switch to the branch, open **Register existing stock** and choose the product.
+2. Check the units on the shelf against the numbers listed in **By Location** (section 8.1).
+3. Under **Remove numbers no longer here**, type or scan the numbers that are not on the shelf.
+4. Enter the **Reason** and click **Remove numbers**.
+
+The stock quantity and value do not change, and the reason is kept in the audit log. A number on a sale or a draft invoice, or on a transfer that has not been received, cannot be removed. If the unit is damaged or lost but still counted in stock, use a stock adjustment instead (section 2.2). If a customer sells the phone back to you later, receive it as usual with the same number.
 
 ---
 
