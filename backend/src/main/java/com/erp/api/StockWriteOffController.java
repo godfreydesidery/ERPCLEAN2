@@ -42,8 +42,9 @@ public class StockWriteOffController {
         this.read = read;
     }
 
+    // Without INVENTORY.EXPIRY.VIEW the query answers only with the caller's own documents.
     @GetMapping
-    @PreAuthorize("@perm.has('INVENTORY.EXPIRY.VIEW')")
+    @PreAuthorize("@perm.has('INVENTORY.EXPIRY.VIEW') or @perm.has('STOCK.WRITEOFF.CREATE')")
     public ApiResponse<List<StockWriteOffDto>> list(
             @RequestParam(required = false) WriteOffStatus status,
             @RequestParam(required = false) WriteOffReason reason,
@@ -63,7 +64,7 @@ public class StockWriteOffController {
     }
 
     @GetMapping("/uid/{uid}")
-    @PreAuthorize("@perm.has('INVENTORY.EXPIRY.VIEW')")
+    @PreAuthorize("@perm.has('INVENTORY.EXPIRY.VIEW') or @perm.has('STOCK.WRITEOFF.CREATE')")
     public StockWriteOffDto get(@PathVariable String uid) {
         return read.getByUid(uid);
     }

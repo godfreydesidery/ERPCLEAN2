@@ -39,6 +39,9 @@ import java.util.Set;
  * already takes. A value moved at no cost ({@code unvalued > 0}) carries its unknown-ness into
  * whichever product receives it.
  *
+ * <p>Since ADR-0085 a sale's movements name the dish that used them ({@code RecipeUse}). Such a
+ * movement's cost goes to that dish and the rules above are not needed; they stay for older sales.
+ *
  * <p>Pure and static so the rule is tested without a database.
  */
 final class RecipeCostAttributor {
@@ -52,8 +55,17 @@ final class RecipeCostAttributor {
     /** One product's quantity on a document, and whether that line was exploded into a recipe. */
     record DocLine(long docId, long productId, BigDecimal qty, boolean composed) {}
 
-    /** The movements of one product on one document, magnitudes. */
-    record DocMove(long docId, long productId, BigDecimal qty, BigDecimal value, long unvalued) {}
+    /**
+     * The movements of one product on one document, magnitudes.
+     *
+     * @param dishId the dish the movements name, or null when they name none
+     */
+    record DocMove(long docId, long productId, BigDecimal qty, BigDecimal value, long unvalued,
+                   Long dishId) {
+        DocMove(long docId, long productId, BigDecimal qty, BigDecimal value, long unvalued) {
+            this(docId, productId, qty, value, unvalued, null);
+        }
+    }
 
     /** Attributed cost: value plus a count of reasons it cannot be known. */
     record Cost(BigDecimal value, long unvalued) {
@@ -101,6 +113,11 @@ final class RecipeCostAttributor {
         for (DocMove m : moves) {
             BigDecimal moved = nz(m.qty());
             BigDecimal value = nz(m.value());
+            if (m.dishId() != null && (composed.containsKey(m.dishId())
+                    || soldAsItself.containsKey(m.dishId()))) {
+                add(out, m.dishId(), value, m.unvalued());
+                continue;
+            }
             BigDecimal direct = soldAsItself.get(m.productId());
 
             if (direct != null && (composed.isEmpty()

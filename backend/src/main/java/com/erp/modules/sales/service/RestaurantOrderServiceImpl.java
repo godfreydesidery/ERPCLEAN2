@@ -786,6 +786,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 voided.add(lines.save(childPart));
             }
         }
+        foodWaste.record(order, voided, req.outcome(), reason, actor, now);
         order.reopenAfterChange();
         touch(order);
 
@@ -793,7 +794,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 voided.get(0).getFireRound(), false, nameOf(actor), now, new HashMap<>());
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_ORDER_VOID, "restaurant_orders",
                 order.getId(), order.getUid())
-                .detail(voidDetail("VOIDED", voided.get(0).getUid(), qty, reason, authorisedBy)));
+                .detail(withOutcome(voidDetail("VOIDED", voided.get(0).getUid(), qty, reason,
+                        authorisedBy), req.outcome())));
         return new RestaurantVoidResultDto(toDto(order), slips);
     }
 
@@ -816,6 +818,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             for (var line : sent) {
                 line.voidWhole(reason, actor, authorisedBy, now);
             }
+            foodWaste.record(order, sent, req.outcome(), reason, actor, now);
         }
         order.cancel(reason, actor, now);
         touch(order);
@@ -834,8 +837,26 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         detail.put("voidedItems", String.valueOf(sent.size()));
         detail.put("authorisedBy", authorisedBy == null ? "" : String.valueOf(authorisedBy));
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_ORDER_CANCEL, "restaurant_orders",
-                order.getId(), order.getUid()).detail(detail));
+                order.getId(), order.getUid())
+                .detail(withOutcome(detail, req == null ? null : req.outcome())));
         return new RestaurantVoidResultDto(toDto(order), slips);
+    }
+
+    /** ADR-0085 B-2. Setter-injected so hand-built services keep compiling. */
+    private RestaurantFoodWaste foodWaste;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setFoodWaste(RestaurantFoodWaste foodWaste) {
+        this.foodWaste = foodWaste;
+    }
+
+    private static Map<String, Object> withOutcome(Map<String, ?> detail,
+            com.erp.modules.sales.domain.enums.RestaurantVoidOutcome outcome) {
+        Map<String, Object> all = new LinkedHashMap<>(detail);
+        if (outcome != null) {
+            all.put("outcome", outcome.name());
+        }
+        return all;
     }
 
     // -------------------------------------------------------------------------

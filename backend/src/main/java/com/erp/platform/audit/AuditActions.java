@@ -175,6 +175,7 @@ public final class AuditActions {
     /** Rule-based mass price change over a whole price list (bulk data operations). */
     public static final String PRICE_MASS_CHANGE        = "PRICE.MASS_CHANGE";
     public static final String PRODUCT_COMPONENT_ADD    = "PRODUCT.COMPONENT.ADD";
+    public static final String PRODUCT_COMPONENT_UPDATE = "PRODUCT.COMPONENT.UPDATE";
     public static final String PRODUCT_COMPONENT_REMOVE = "PRODUCT.COMPONENT.REMOVE";
 
     // -- PriceList lifecycle --------------------------------------------------
@@ -212,6 +213,8 @@ public final class AuditActions {
     public static final String STOCK_BATCH_ASSIGN = "STOCK.BATCH.ASSIGN";
     public static final String STOCK_OPENING     = "STOCK.OPENING";
     public static final String STOCK_REORDER_SET = "STOCK.REORDER.SET";
+    public static final String KITCHEN_BATCH_CREATE   = "KITCHEN.BATCH.CREATE";
+    public static final String KITCHEN_BATCH_REVERSE  = "KITCHEN.BATCH.REVERSE";
     public static final String STOCK_WRITEOFF_CREATE  = "STOCK.WRITEOFF.CREATE";
     public static final String STOCK_WRITEOFF_UPDATE  = "STOCK.WRITEOFF.UPDATE";
     public static final String STOCK_WRITEOFF_SUBMIT  = "STOCK.WRITEOFF.SUBMIT";

@@ -84,7 +84,7 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
     @Override
     public StockWriteOffDto create(StockWriteOffRequest request) {
         RequestContext.Principal principal = principal();
-        StockLocation location = location(principal, request.locationUid(), PERM_CREATE);
+        StockLocation location = location(principal, request.locationUid(), principal.branchId());
         StockWriteOff doc = new StockWriteOff(principal.companyId(), location.getBranchId(),
                 location.getId(), numbers.nextWriteOff(principal.companyId()), request.reason(),
                 clean(request.note()), principal.userId());
@@ -97,7 +97,7 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
     public StockWriteOffDto update(String uid, StockWriteOffRequest request) {
         RequestContext.Principal principal = principal();
         StockWriteOff doc = lock(principal, uid, PERM_CREATE);
-        StockLocation location = location(principal, request.locationUid(), PERM_CREATE);
+        StockLocation location = location(principal, request.locationUid(), doc.getBranchId());
         doc.redraft(location.getBranchId(), location.getId(), request.reason(),
                 clean(request.note()), principal.userId());
         writeOffs.flush();   // the old lines go first: line numbers are unique per document
@@ -142,16 +142,21 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
                 return product;
             });
         }
+        assertAccountReady(doc);
         Map<Long, String> lots = assertStillInStock(doc);
 
-        for (StockWriteOffLine line : doc.getLines()) {
+        // Kitchen lines name no batch: the oldest is used first, after the lines that name theirs.
+        boolean kitchen = doc.getReason().isKitchen();
+        List<StockWriteOffLine> inOrder = !kitchen ? doc.getLines() : doc.getLines().stream()
+                .sorted(java.util.Comparator.comparing(l -> l.getStockBatchId() == null)).toList();
+        for (StockWriteOffLine line : inOrder) {
             StockOnHand before = onHand(doc, line.getProductId());
             AdjustmentPoster.Posted posted = adjustments.post(new AdjustmentPoster.Adjustment(
                     doc.getCompanyId(), doc.getBranchId(), doc.getLocationId(), line.getProductId(),
                     byId.get(line.getProductId()).code(), line.getQuantity().negate(),
                     doc.getReason().adjustmentReason(), "Write-off " + doc.getNumber(),
                     principal.userId(), DOCUMENT_TYPE, doc.getUid(), null, null,
-                    line.getStockBatchId() == null ? BatchChoice.NO_BATCH
+                    line.getStockBatchId() == null ? (kitchen ? null : BatchChoice.NO_BATCH)
                             : BatchChoice.of(lots.get(line.getStockBatchId()))), before);
             line.posted(posted.movementUid(), posted.unitCost(), posted.value());
         }
@@ -202,24 +207,89 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
         }
     }
 
-    private StockLocation location(RequestContext.Principal principal, String uid,
-                                   String permission) {
-        StockLocation location = locations.findByUid(uid)
-                .filter(l -> l.getCompanyId().equals(principal.companyId()))
-                .orElseThrow(() -> new NotFoundException("That location was not found."));
+    /** @param branchId whose default stock location to use when none is named */
+    private StockLocation location(RequestContext.Principal principal, String uid, Long branchId) {
+        StockLocation location;
+        if (uid == null || uid.isBlank()) {
+            if (branchId == null) {
+                throw new IllegalArgumentException("Choose a branch.");
+            }
+            assertAllowedAt(principal, branchId, PERM_CREATE);
+            location = locations.findByCompanyIdAndId(principal.companyId(),
+                            locationResolver.defaultLocationId(principal.companyId(), branchId))
+                    .orElseThrow(() -> new NotFoundException("That location was not found."));
+        } else {
+            location = locations.findByUid(uid)
+                    .filter(l -> l.getCompanyId().equals(principal.companyId()))
+                    .orElseThrow(() -> new NotFoundException("That location was not found."));
+        }
         if (location.getStatus() != MasterStatus.ACTIVE) {
             throw new IllegalArgumentException("That location is no longer in use.");
         }
-        assertAllowedAt(principal, location.getBranchId(), permission);
+        assertAllowedAt(principal, location.getBranchId(), PERM_CREATE);
         return location;
+    }
+
+    /** Setter-injected so hand-built services keep compiling. */
+    private RecipeExplosionResolver recipes;
+    private LocationResolver locationResolver;
+    private com.erp.modules.gl.service.RestaurantGlAccounts restaurantAccounts;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setKitchen(RecipeExplosionResolver recipes, LocationResolver locationResolver,
+                    com.erp.modules.gl.service.RestaurantGlAccounts restaurantAccounts) {
+        this.recipes = recipes;
+        this.locationResolver = locationResolver;
+        this.restaurantAccounts = restaurantAccounts;
+    }
+
+    /** The account the journal needs; made the first time a company wastes food (ADR-0085). */
+    private void assertAccountReady(StockWriteOff doc) {
+        if (!doc.getReason().isKitchen()) {
+            return;
+        }
+        boolean waste = doc.getReason() == com.erp.modules.stock.domain.enums.WriteOffReason.WASTE;
+        if (!restaurantAccounts.ensure(doc.getCompanyId(), waste
+                ? com.erp.modules.gl.domain.enums.GlConfigKey.FOOD_WASTE
+                : com.erp.modules.gl.domain.enums.GlConfigKey.STAFF_MEALS)) {
+            throw new ConflictException("The " + (waste ? "food waste" : "staff meals")
+                    + " account is not set up. Ask finance to choose it in the ledger settings, "
+                    + "then approve again.");
+        }
+    }
+
+    /** Is this line a dish to be written off as its ingredients (ADR-0085 B-1)? */
+    private boolean isDish(StockWriteOff doc, ProductDto product) {
+        return doc.getReason().isKitchen()
+                && recipes.shouldExplodeAtIssue(product.uid(), product.stockable());
     }
 
     private void addLines(StockWriteOff doc, List<StockWriteOffRequest.Line> lines) {
         short lineNo = 1;
+        // Ingredients of all the dishes, added up: one line each.
+        Map<Long, BigDecimal> ingredients = new LinkedHashMap<>();
+        List<String> dishes = new java.util.ArrayList<>();
         for (StockWriteOffRequest.Line line : lines) {
             ProductDto product = products.getByUid(line.productUid());
             if (!doc.getCompanyId().equals(product.companyId())) {
                 throw new NotFoundException("That product was not found.");
+            }
+            if (isDish(doc, product)) {
+                List<RecipeExplosionResolver.ExplosionLine> parts =
+                        recipes.explode(product.uid(), line.quantity());
+                if (parts.isEmpty()) {
+                    throw new IllegalArgumentException("The recipe of " + product.name()
+                            + " has no ingredient that is kept in stock.");
+                }
+                if (line.batchUid() != null && !line.batchUid().isBlank()) {
+                    throw new IllegalArgumentException(product.name()
+                            + " is written off as its ingredients, so it has no batch.");
+                }
+                parts.forEach(p -> ingredients.merge(p.productId(), p.quantity().abs(),
+                        BigDecimal::add));
+                dishes.add(line.quantity().stripTrailingZeros().toPlainString() + " x "
+                        + product.name());
+                continue;
             }
             assertCanBeWrittenOff(product);
             Long batchId = null;
@@ -234,6 +304,19 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
             }
             doc.addLine(new StockWriteOffLine(lineNo++, product.id(), product.code(),
                     product.name(), batchId, line.quantity()));
+        }
+        for (Map.Entry<Long, BigDecimal> used : ingredients.entrySet()) {
+            BigDecimal quantity = used.getValue().setScale(6, java.math.RoundingMode.HALF_UP);
+            if (quantity.signum() == 0) {
+                continue;
+            }
+            ProductDto product = products.getById(used.getKey());
+            assertCanBeWrittenOff(product);
+            doc.addLine(new StockWriteOffLine(lineNo++, product.id(), product.code(),
+                    product.name(), null, quantity));
+        }
+        if (!dishes.isEmpty()) {
+            doc.nameDishes(String.join(", ", dishes));
         }
     }
 
@@ -287,7 +370,7 @@ public class StockWriteOffServiceImpl implements StockWriteOffService {
                         "of batch " + batch.getLotNumber() + " of " + name);
                 lots.put(batchId, batch.getLotNumber());
             });
-            if (loose.signum() > 0) {
+            if (loose.signum() > 0 && !doc.getReason().isKitchen()) {
                 BigDecimal batched = here.values().stream().map(StockBatch::getQtyOnHand)
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
                 assertEnough(held.subtract(batched), loose,

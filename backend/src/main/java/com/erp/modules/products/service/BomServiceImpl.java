@@ -282,7 +282,10 @@ public class BomServiceImpl implements BomService {
             bomComponents.save(new com.erp.modules.products.domain.entity.BomComponent(
                     bom.getId(), companyId, lineNo,
                     comp.getId(), comp.getCode(), comp.getName(),
-                    pc.getQuantity(), sourcing, BigDecimal.ZERO, null, actorId()
+                    // What the recipe loses in trimming is the BOM's scrap: both divide by the
+                    // part that is left, so the promoted recipe uses the same quantities.
+                    pc.getQuantity(), sourcing,
+                    BigDecimal.valueOf(100).subtract(pc.getYieldPercent()), null, actorId()
             ));
             lineNo += 10;
         }

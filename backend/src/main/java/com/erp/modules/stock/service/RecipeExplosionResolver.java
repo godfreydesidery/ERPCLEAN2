@@ -5,6 +5,7 @@ import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.service.BomExplosionService;
 import com.erp.modules.products.service.ProductService;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import org.slf4j.Logger;
@@ -44,6 +45,8 @@ public class RecipeExplosionResolver {
      */
     private static final boolean SALE_MULTI_LEVEL = false;
 
+    private static final BigDecimal FULL_YIELD = BigDecimal.valueOf(100);
+
     private final ProductService productService;
     private final BomExplosionService bomExplosionService;
 
@@ -78,7 +81,29 @@ public class RecipeExplosionResolver {
             return explodeViaBom(composedProductUid, lineQtyInBase);
         }
         // D-5: legacy single-level product_components path (byte-for-byte unchanged)
-        return explodeLegacy(composedProductUid, lineQtyInBase);
+        return explodeLegacy(composedProductUid, lineQtyInBase, true);
+    }
+
+    /**
+     * What a sale from before ADR-0085 used: the recipe with nothing lost in trimming. Only for
+     * returns of sales whose movements do not name the dish ({@link RecipeUse}).
+     */
+    public List<ExplosionLine> explodeWithoutYield(String composedProductUid, BigDecimal lineQtyInBase) {
+        if (bomExplosionService.hasActiveBom(composedProductUid)) {
+            return explodeViaBom(composedProductUid, lineQtyInBase);
+        }
+        return explodeLegacy(composedProductUid, lineQtyInBase, false);
+    }
+
+    /**
+     * How much of an ingredient has to be taken for {@code quantity} of it to be left after trimming
+     * (ADR-0085 B-3). A yield of 100 returns the quantity untouched, to the digit.
+     */
+    public static BigDecimal usedQuantity(BigDecimal quantity, BigDecimal yieldPercent) {
+        if (yieldPercent == null || yieldPercent.compareTo(FULL_YIELD) == 0) {
+            return quantity;
+        }
+        return quantity.multiply(FULL_YIELD).divide(yieldPercent, 6, RoundingMode.HALF_UP);
     }
 
     /** True if the product has a point-of-sale kit recipe ({@code product_components}, ADR-0010 D-8). */
@@ -99,6 +124,20 @@ public class RecipeExplosionResolver {
      * double-consumes the components and never relieves the finished good (the reported defect).
      */
     public boolean shouldExplodeAtIssue(String productUid, boolean productStockable) {
+        if (hasProductComponents(productUid)) {
+            // ADR-0085 B-3: made first, so its recipe was used when the batch was made.
+            return !productStockable || !madeInBatches(productUid);
+        }
+        return !productStockable && bomExplosionService.hasActiveBom(productUid);
+    }
+
+    private boolean madeInBatches(String productUid) {
+        ProductDto product = productService.getByUid(productUid);
+        return product != null && product.madeInBatches();
+    }
+
+    /** {@link #shouldExplodeAtIssue} as it was before items could be made in batches. */
+    public boolean hasIssueRecipe(String productUid, boolean productStockable) {
         if (hasProductComponents(productUid)) {
             return true;
         }
@@ -144,7 +183,8 @@ public class RecipeExplosionResolver {
     // Legacy single-level path (original, unchanged — D-5 coexistence)
     // -------------------------------------------------------------------------
 
-    private List<ExplosionLine> explodeLegacy(String composedProductUid, BigDecimal lineQtyInBase) {
+    private List<ExplosionLine> explodeLegacy(String composedProductUid, BigDecimal lineQtyInBase,
+                                              boolean withYield) {
         List<ProductComponentDto> components = productService.listComponents(composedProductUid);
         List<ExplosionLine> result = new ArrayList<>();
 
@@ -156,7 +196,9 @@ public class RecipeExplosionResolver {
                         comp.componentProductUid(), comp.componentProductName(), composedProductUid);
                 continue;
             }
-            BigDecimal deduction = lineQtyInBase.multiply(comp.quantity()).negate();
+            BigDecimal quantity = lineQtyInBase.multiply(comp.quantity());
+            BigDecimal deduction = (withYield ? usedQuantity(quantity, comp.yieldPercent()) : quantity)
+                    .negate();
             result.add(new ExplosionLine(compProduct.id(), deduction));
         }
         return result;
