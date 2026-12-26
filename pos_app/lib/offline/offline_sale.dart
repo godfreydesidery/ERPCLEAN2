@@ -166,6 +166,29 @@ Receipt offlineReceipt(
       vatStatus: VatStatus.fromWire(l.vatStatus),
     ));
   }
+  // The service charge is its own line, as the server books it (ADR-0085).
+  final r = sale.restaurant;
+  if (r != null && r.serviceChargeAmount > 0) {
+    final charge = r.serviceChargeAmount;
+    final chargeNet = roundMinor(charge / (1 + r.chargeVatFraction), minorUnits);
+    net += chargeNet;
+    vat += charge - chargeNet;
+    gross += charge;
+    lines.add(InvoiceLine(
+      lineNo: lines.length + 1,
+      productCode: '',
+      productName: r.chargeName,
+      unitName: '',
+      quantity: 1,
+      unitPriceAmount: charge,
+      lineDiscountAmount: 0,
+      netAmount: chargeNet,
+      vatAmount: roundMinor(charge - chargeNet, minorUnits),
+      grossAmount: charge,
+      vatRate: r.chargeVatFraction,
+      vatStatus: VatStatus.fromWire(r.chargeVatStatus),
+    ));
+  }
   final change = offlineChange(sale.grossTotal, tendered);
   var changePlaced = false;
   final payments = <InvoicePayment>[];

@@ -99,7 +99,11 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
                           : context.l10n.syncOfflineSinceNoConnection(_when(s.startedAt)))
                       : context.l10n.syncOnline,
                   color: s.offline ? AppColors.danger : AppColors.ok),
-              row(context.l10n.syncWaitingToSync, '${s.waiting}'),
+              row(
+                  context.l10n.syncWaitingToSync,
+                  s.ordersWaiting == 0
+                      ? '${s.waiting}'
+                      : '${s.waiting} · ${context.l10n.restOffOrdersWaiting(s.ordersWaiting)}'),
               if (cap != null)
                 row(context.l10n.syncSellingStops, _when(cap),
                     color: cap.difference(DateTime.now().toUtc()) < const Duration(hours: 3)
@@ -116,6 +120,59 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
                 row(context.l10n.syncStoredSales,
                     context.l10n.syncCannotOpen,
                     color: AppColors.danger),
+              if (s.refusedOrders.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SectionLabel(context.l10n.restOffRefusedTitle),
+                Text(
+                  context.l10n.restOffRefusedExplain,
+                  style: const TextStyle(color: AppColors.ink2, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                for (final o in s.refusedOrders)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.dangerSoft,
+                      borderRadius: AppRadii.brSm,
+                      border: Border.all(color: const Color(0xFFFECACA)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                  [
+                                    o.number,
+                                    if ((o.tableName ?? '').isNotEmpty) o.tableName!,
+                                    if (o.waiterName.isNotEmpty) o.waiterName,
+                                    _when(o.openedAt),
+                                  ].join(' · '),
+                                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                              for (final l in o.lines)
+                                Text(
+                                    '${formatAmount(l.quantity, decimals: l.quantity % 1 == 0 ? 0 : 2)}'
+                                    ' × ${l.productName}',
+                                    style: const TextStyle(color: AppColors.ink2, fontSize: 12)),
+                              Text(o.refusal ?? '',
+                                  style: const TextStyle(color: AppColors.danger, fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        // One with its payment still waiting goes again with it.
+                        if (!o.paid)
+                          IconButton(
+                            key: ValueKey('refused-order-${o.offlineNumber}'),
+                            tooltip: context.l10n.syncDismiss,
+                            onPressed: () => ctrl.dismissRefusedOrder(o.clientKey),
+                            icon: const Icon(Icons.close, size: 16),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
               if (s.held.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 SectionLabel(context.l10n.syncHeldForManager),

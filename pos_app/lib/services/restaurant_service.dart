@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show protected;
+
 import '../core/api/api_client.dart';
 import '../core/api/api_exception.dart';
 import '../core/json.dart';
@@ -12,6 +14,23 @@ class RestaurantService {
 
   static const _base = '/restaurant';
   static const _orders = '$_base/orders';
+
+  /// One order as the server answered it. The offline-aware service also keeps
+  /// it for the main till (ERP ADR-0085 D-1).
+  @protected
+  RestaurantOrder readOrder(dynamic data) => RestaurantOrder.fromJson(asMap(data));
+
+  OrderWithSlips _readSent(dynamic data) {
+    final j = asMap(data);
+    readOrder(j['order']);
+    return OrderWithSlips.fromJson(j);
+  }
+
+  RestaurantPayment _readPaid(dynamic data) {
+    final j = asMap(data);
+    readOrder(j['order']);
+    return RestaurantPayment.fromJson(j);
+  }
 
   // ---------------------------------------------------------------- floor
 
@@ -61,20 +80,23 @@ class RestaurantService {
       })));
 
   Future<RestaurantOrder> get(String uid) async =>
-      RestaurantOrder.fromJson(asMap(await _api.get('$_orders/uid/$uid')));
+      readOrder(await _api.get('$_orders/uid/$uid'));
 
   /// Opens an order at [tableUid], or a takeaway when it is null.
   /// [waiterUid]: the waiter signed in on this shared till (ADR-0066 D-8); the
   /// server re-verifies it and records them as the order's server.
   /// [customerName]: whose table it is, printed on the bill; blank = none.
   /// [delivery] makes it a delivery order (ADR-0085 C-4).
+  /// [waiterUnconfirmed]: the cashier picked the waiter's name without a PIN,
+  /// which only happens without internet; the server is not told online.
   Future<RestaurantOrder> open(
           {String? tableUid,
           int? guestCount,
           String? waiterUid,
           String? customerName,
-          DeliveryInfo? delivery}) async =>
-      RestaurantOrder.fromJson(asMap(await _api.post(_orders, body: {
+          DeliveryInfo? delivery,
+          bool waiterUnconfirmed = false}) async =>
+      readOrder(await _api.post(_orders, body: {
         'orderType': delivery != null
             ? 'DELIVERY'
             : tableUid == null
@@ -86,17 +108,20 @@ class RestaurantService {
         if (customerName != null && customerName.trim().isNotEmpty)
           'customerName': customerName.trim(),
         'delivery': ?delivery?.toJson(),
-      })));
+      }));
 
   /// Sets whose table it is; '' removes the name.
   Future<RestaurantOrder> setCustomerName(String uid, String customerName) async =>
-      RestaurantOrder.fromJson(asMap(
-          await _api.patch('$_orders/uid/$uid', body: {'customerName': customerName.trim()})));
+      readOrder(
+          await _api.patch('$_orders/uid/$uid', body: {'customerName': customerName.trim()}));
 
   Future<RestaurantOrder> moveTo(String uid, String tableUid) async =>
-      RestaurantOrder.fromJson(asMap(
-          await _api.patch('$_orders/uid/$uid', body: {'tableUid': tableUid})));
+      readOrder(
+          await _api.patch('$_orders/uid/$uid', body: {'tableUid': tableUid}));
 
+  /// Adds an item. [lineUid] and [addOnUids] (choice → uid, for the choices with
+  /// a price) are made by the till, so the same add sent twice is one line; an
+  /// older server ignores them.
   Future<RestaurantOrder> addItem(String uid,
           {required String productId,
           required String unitId,
@@ -104,8 +129,12 @@ class RestaurantService {
           String? note,
           List<String> optionUids = const [],
           int? course,
-          bool held = false}) async =>
-      RestaurantOrder.fromJson(asMap(await _api.post('$_orders/uid/$uid/lines', body: {
+          bool held = false,
+          String? lineUid,
+          Map<String, String> addOnUids = const {}}) async =>
+      readOrder(await _api.post('$_orders/uid/$uid/lines', body: {
+        'uid': ?lineUid,
+        if (addOnUids.isNotEmpty) 'addOnUids': addOnUids,
         'productId': productId,
         'unitId': unitId,
         'quantity': ?quantity,
@@ -113,19 +142,19 @@ class RestaurantService {
         if (optionUids.isNotEmpty) 'modifierOptionUids': optionUids,
         'course': ?course,
         if (held) 'held': true,
-      })));
+      }));
 
   /// Changes an item that has not been sent yet.
   Future<RestaurantOrder> changeItem(String uid, String lineUid,
           {required double quantity, String? note, int? course, bool? held}) async =>
-      RestaurantOrder.fromJson(asMap(await _api.patch(
+      readOrder(await _api.patch(
           '$_orders/uid/$uid/lines/uid/$lineUid',
-          body: {'quantity': quantity, 'note': note, 'course': ?course, 'held': ?held})));
+          body: {'quantity': quantity, 'note': note, 'course': ?course, 'held': ?held}));
 
   /// Releases held items — of [course], or all — and sends them ("mains now").
   Future<OrderWithSlips> fire(String uid, {int? course, String? waiterUid}) async =>
-      OrderWithSlips.fromJson(asMap(await _api.post('$_orders/uid/$uid/fire',
-          body: {'course': ?course, 'waiterUid': ?waiterUid})));
+      _readSent(await _api.post('$_orders/uid/$uid/fire',
+          body: {'course': ?course, 'waiterUid': ?waiterUid}));
 
   // ---------------------------------------------------------------- choices (ADR-0066 D-4)
 
@@ -149,13 +178,12 @@ class RestaurantService {
 
   /// Removes an item that has not been sent yet.
   Future<RestaurantOrder> removeItem(String uid, String lineUid) async =>
-      RestaurantOrder.fromJson(
-          asMap(await _api.delete('$_orders/uid/$uid/lines/uid/$lineUid')));
+      readOrder(await _api.delete('$_orders/uid/$uid/lines/uid/$lineUid'));
 
   /// Fires every unsent item; returns one slip per station to print.
   Future<OrderWithSlips> send(String uid, {String? waiterUid}) async =>
-      OrderWithSlips.fromJson(asMap(await _api.post('$_orders/uid/$uid/send',
-          body: waiterUid == null ? null : {'waiterUid': waiterUid})));
+      _readSent(await _api.post('$_orders/uid/$uid/send',
+          body: waiterUid == null ? null : {'waiterUid': waiterUid}));
 
   /// A station's slips sent or voided after [since] — for a device that prints
   /// the station itself. [since] null starts the cursor now (no history).
@@ -185,22 +213,22 @@ class RestaurantService {
           double? quantity,
           String? authorisedByUid,
           VoidOutcome? outcome}) async =>
-      OrderWithSlips.fromJson(asMap(await _api.post(
+      _readSent(await _api.post(
           '$_orders/uid/$uid/lines/uid/$lineUid/void',
           body: {
             'reason': reason,
             'quantity': ?quantity,
             'authorisedByUid': ?authorisedByUid,
             'outcome': ?outcome?.wire,
-          })));
+          }));
 
   Future<OrderWithSlips> cancel(String uid,
           {String? reason, String? authorisedByUid, VoidOutcome? outcome}) async =>
-      OrderWithSlips.fromJson(asMap(await _api.post('$_orders/uid/$uid/cancel', body: {
+      _readSent(await _api.post('$_orders/uid/$uid/cancel', body: {
         'reason': ?reason,
         'authorisedByUid': ?authorisedByUid,
         'outcome': ?outcome?.wire,
-      })));
+      }));
 
   /// Moves the chosen items (line uid → quantity) onto a new check at the same
   /// table (ADR-0066 D-2). Returns (what is left, the new check).
@@ -212,8 +240,8 @@ class RestaurantService {
       ],
     }));
     return (
-      original: RestaurantOrder.fromJson(asMap(data['original'])),
-      created: RestaurantOrder.fromJson(asMap(data['created'])),
+      original: readOrder(data['original']),
+      created: readOrder(data['created']),
     );
   }
 
@@ -223,15 +251,15 @@ class RestaurantService {
   /// who approved it at the till.
   Future<RestaurantOrder> transfer(String uid,
           {required String toWaiterUid, String? actingWaiterUid, String? authorisedByUid}) async =>
-      RestaurantOrder.fromJson(asMap(await _api.post('$_orders/uid/$uid/transfer', body: {
+      readOrder(await _api.post('$_orders/uid/$uid/transfer', body: {
         'toWaiterUid': toWaiterUid,
         'actingWaiterUid': ?actingWaiterUid,
         'authorisedByUid': ?authorisedByUid,
-      })));
+      }));
 
   Future<RestaurantOrder> merge(String uid, String fromOrderUid) async =>
-      RestaurantOrder.fromJson(asMap(await _api.post('$_orders/uid/$uid/merge',
-          body: {'fromOrderUid': fromOrderUid})));
+      readOrder(await _api.post('$_orders/uid/$uid/merge',
+          body: {'fromOrderUid': fromOrderUid}));
 
   /// Prices the order for [customerId] and records the bill.
   Future<RestaurantBill> bill(String uid,
@@ -245,8 +273,8 @@ class RestaurantService {
   /// retry — the same sale comes back, never a second one.
   Future<RestaurantPayment> pay(String uid, Map<String, dynamic> body,
           {required String idempotencyKey}) async =>
-      RestaurantPayment.fromJson(asMap(await _api.post('$_orders/uid/$uid/pay',
-          body: body, idempotencyKey: idempotencyKey, xRequestId: idempotencyKey)));
+      _readPaid(await _api.post('$_orders/uid/$uid/pay',
+          body: body, idempotencyKey: idempotencyKey, xRequestId: idempotencyKey));
 
   // ================================================================ round 6 (ADR-0085)
   //
@@ -288,12 +316,12 @@ class RestaurantService {
   /// Both open a billed order again: its printed bill no longer stands.
   Future<RestaurantOrder> removeServiceCharge(String uid,
           {required String reason, String? authorisedByUid}) async =>
-      RestaurantOrder.fromJson(asMap(await _api.post('$_orders/uid/$uid/service-charge/remove',
-          body: {'reason': reason, 'authorisedByUid': ?authorisedByUid})));
+      readOrder(await _api.post('$_orders/uid/$uid/service-charge/remove',
+          body: {'reason': reason, 'authorisedByUid': ?authorisedByUid}));
 
   Future<RestaurantOrder> restoreServiceCharge(String uid, {String? authorisedByUid}) async =>
-      RestaurantOrder.fromJson(asMap(await _api.post('$_orders/uid/$uid/service-charge/restore',
-          body: {'authorisedByUid': ?authorisedByUid})));
+      readOrder(await _api.post('$_orders/uid/$uid/service-charge/restore',
+          body: {'authorisedByUid': ?authorisedByUid}));
 
   // ---------------------------------------------------------------- tips (A-5)
 
@@ -362,8 +390,8 @@ class RestaurantService {
 
   /// The guests are here: opens the order at [tableUid] (null = the booked one).
   Future<RestaurantOrder> seatReservation(String uid, {String? tableUid, String? waiterUid}) async =>
-      RestaurantOrder.fromJson(asMap(await _api.post('$_reservations/uid/$uid/seat',
-          body: {'tableUid': ?tableUid, 'waiterUid': ?waiterUid})));
+      readOrder(await _api.post('$_reservations/uid/$uid/seat',
+          body: {'tableUid': ?tableUid, 'waiterUid': ?waiterUid}));
 
   Future<void> cancelReservation(String uid, String reason) =>
       _api.post('$_reservations/uid/$uid/cancel', body: {'reason': reason});
@@ -394,13 +422,12 @@ class RestaurantService {
 
   /// Changes where it goes, the fee or the rider (none = taken off).
   Future<RestaurantOrder> changeDelivery(String uid, DeliveryInfo d) async =>
-      RestaurantOrder.fromJson(asMap(await _api.put('$_orders/uid/$uid/delivery',
-          body: {...d.toJson(), 'riderUid': d.riderUid ?? ''})));
+      readOrder(await _api.put('$_orders/uid/$uid/delivery',
+          body: {...d.toJson(), 'riderUid': d.riderUid ?? ''}));
 
   Future<RestaurantOrder> _deliveryStep(
           String uid, String step, Map<String, dynamic> body) async =>
-      RestaurantOrder.fromJson(
-          asMap(await _api.post('$_orders/uid/$uid/delivery/$step', body: body)));
+      readOrder(await _api.post('$_orders/uid/$uid/delivery/$step', body: body));
 
   Future<RestaurantOrder> deliveryOut(String uid, {String? riderUid}) =>
       _deliveryStep(uid, 'out', {'riderUid': ?riderUid});

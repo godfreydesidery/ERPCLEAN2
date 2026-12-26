@@ -9092,6 +9092,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Booking deposits (cash)'**
   String get prtDepositsCash;
+
+  /// where: Restaurant without internet > refused: void, cancel, discount, removing the charge
+  ///
+  /// In en, this message translates to:
+  /// **'This needs a manager and the internet.'**
+  String get restOffNeedsManager;
+
+  /// where: Restaurant without internet > changing an item from before the outage
+  ///
+  /// In en, this message translates to:
+  /// **'This item can be changed when the internet is back.'**
+  String get restOffItemLater;
+
+  /// where: Restaurant without internet > refused: split, merge, transfer, move table
+  ///
+  /// In en, this message translates to:
+  /// **'Not possible without internet.'**
+  String get restOffNotPossible;
+
+  /// where: Restaurant without internet > refused: deliveries, bookings, tips on paid bills, sold-out changes
+  ///
+  /// In en, this message translates to:
+  /// **'This needs the internet.'**
+  String get restOffNeedsInternet;
+
+  /// where: Restaurant payment without internet > the guests paid a booking deposit
+  ///
+  /// In en, this message translates to:
+  /// **'The deposit cannot be used without internet. Take the full bill and give the deposit back later, or wait.'**
+  String get restOffDeposit;
+
+  /// where: Restaurant without internet > a device that is not the main till (title)
+  ///
+  /// In en, this message translates to:
+  /// **'No internet. Use the main till.'**
+  String get restOffUseMainTill;
+
+  /// where: Restaurant without internet > a device that is not the main till (text)
+  ///
+  /// In en, this message translates to:
+  /// **'Orders and payments go on at the main till. This device works again when the internet is back.'**
+  String get restOffUseMainTillBody;
+
+  /// where: Restaurant without internet > after sending; station = name(s) of the kitchen or bar
+  ///
+  /// In en, this message translates to:
+  /// **'{station} has no printer on this till. Tell them yourself.'**
+  String restOffStationNoPrinter(String station);
+
+  /// where: Restaurant > the floor is locked after the internet came back (title)
+  ///
+  /// In en, this message translates to:
+  /// **'Sending orders'**
+  String get restOffSending;
+
+  /// where: Restaurant > the floor is locked after the internet came back (text)
+  ///
+  /// In en, this message translates to:
+  /// **'The tables open again when the server has every order taken without internet.'**
+  String get restOffSendingBody;
+
+  /// where: Restaurant without internet > nothing was saved before the outage
+  ///
+  /// In en, this message translates to:
+  /// **'This till has no saved tables and orders yet, so it cannot run the restaurant without internet.'**
+  String get restOffNoFloor;
+
+  /// where: Offline sales screen > list of refused restaurant orders (title)
+  ///
+  /// In en, this message translates to:
+  /// **'Orders the server did not take'**
+  String get restOffRefusedTitle;
+
+  /// where: Offline sales screen > list of refused restaurant orders (text)
+  ///
+  /// In en, this message translates to:
+  /// **'Tell a manager. Enter what is still needed as a new order, then close the note here.'**
+  String get restOffRefusedExplain;
+
+  /// where: Offline sales screen > refused restaurant order without a reason
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not take this order.'**
+  String get restOffRefusedNoReason;
+
+  /// where: Restaurant without internet > opening an order that was paid here
+  ///
+  /// In en, this message translates to:
+  /// **'This order is already paid on this till.'**
+  String get restOffAlreadyPaid;
+
+  /// where: Restaurant without internet > an order or table this till does not know
+  ///
+  /// In en, this message translates to:
+  /// **'This is not saved on this till. Open it when the internet is back.'**
+  String get restOffOrderNotHere;
+
+  /// where: Restaurant without internet > adding the service charge or delivery fee as an item
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is added to the bill by itself.'**
+  String restOffAddedByItself(String name);
+
+  /// where: Restaurant without internet > an unknown choice on an item
+  ///
+  /// In en, this message translates to:
+  /// **'This choice is not saved on this till. Pick another one.'**
+  String get restOffChoiceNotHere;
+
+  /// where: Restaurant without internet > item note
+  ///
+  /// In en, this message translates to:
+  /// **'The note is too long. Use 200 letters or less.'**
+  String get restOffNoteTooLong;
+
+  /// where: Restaurant without internet > name of the charge when the till knows no other
+  ///
+  /// In en, this message translates to:
+  /// **'Service charge'**
+  String get restOffChargeName;
+
+  /// where: Offline strip and offline sales screen > restaurant orders not on the server yet
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 order waiting to be sent} other{{count} orders waiting to be sent}}'**
+  String restOffOrdersWaiting(int count);
+
+  /// where: Offline strip > refused restaurant orders
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The server did not take 1 order. Open Details.} other{The server did not take {count} orders. Open Details.}}'**
+  String restOffRefusedCount(int count);
+
+  /// where: Restaurant order > paid without internet and held by the server
+  ///
+  /// In en, this message translates to:
+  /// **'Payment for this order is waiting for a manager.'**
+  String get restOffPaymentHeld;
 }
 
 class _AppLocalizationsDelegate

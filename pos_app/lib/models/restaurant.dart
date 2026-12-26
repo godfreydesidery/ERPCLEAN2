@@ -244,6 +244,9 @@ class RestaurantOrder {
     required this.lines,
     this.delivery,
     this.charges,
+    this.openedOffline = false,
+    this.offlineNumber,
+    this.offlinePaymentHeld = false,
   }) : _waiterName = waiterName;
 
   final String _waiterName;
@@ -275,6 +278,15 @@ class RestaurantOrder {
 
   /// Service charge, delivery fee and deposit; null from an older server.
   final BillCharges? charges;
+
+  /// Opened on the main till without internet (ADR-0085 D), under
+  /// [offlineNumber].
+  final bool openedOffline;
+  final String? offlineNumber;
+
+  /// It was paid without internet and a manager still has to post that payment:
+  /// until then the server takes no other.
+  final bool offlinePaymentHeld;
 
   bool get isDelivery => delivery != null;
 
@@ -320,6 +332,9 @@ class RestaurantOrder {
         lines: asList(j['lines'], RestaurantOrderLine.fromJson),
         delivery: _deliveryOf(j),
         charges: BillCharges.parse(j),
+        openedOffline: asBool(j['openedOffline']),
+        offlineNumber: asStr(j['offlineNumber']),
+        offlinePaymentHeld: asBool(j['offlinePaymentHeld']),
       );
 }
 

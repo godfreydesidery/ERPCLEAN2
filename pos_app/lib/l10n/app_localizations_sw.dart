@@ -5510,4 +5510,102 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get prtDepositsCash => 'Amana za nafasi';
+
+  @override
+  String get restOffNeedsManager => 'Hii inahitaji meneja na mtandao.';
+
+  @override
+  String get restOffItemLater =>
+      'Bidhaa hii inaweza kubadilishwa mtandao ukirudi.';
+
+  @override
+  String get restOffNotPossible => 'Haiwezekani bila mtandao.';
+
+  @override
+  String get restOffNeedsInternet => 'Hii inahitaji mtandao.';
+
+  @override
+  String get restOffDeposit =>
+      'Amana haiwezi kutumika bila mtandao. Pokea bili nzima na urudishe amana baadaye, au subiri.';
+
+  @override
+  String get restOffUseMainTill => 'Hakuna mtandao. Tumia kaunta kuu.';
+
+  @override
+  String get restOffUseMainTillBody =>
+      'Oda na malipo yanaendelea kwenye kaunta kuu. Kifaa hiki kitafanya kazi tena mtandao ukirudi.';
+
+  @override
+  String restOffStationNoPrinter(String station) {
+    return '$station haina printa kwenye kaunta hii. Waambie mwenyewe.';
+  }
+
+  @override
+  String get restOffSending => 'Inatuma oda';
+
+  @override
+  String get restOffSendingBody =>
+      'Meza zitafunguka tena seva ikishapata oda zote zilizochukuliwa bila mtandao.';
+
+  @override
+  String get restOffNoFloor =>
+      'Kaunta hii bado haina meza na oda zilizohifadhiwa, kwa hiyo haiwezi kuendesha mgahawa bila mtandao.';
+
+  @override
+  String get restOffRefusedTitle => 'Oda ambazo seva haikuzipokea';
+
+  @override
+  String get restOffRefusedExplain =>
+      'Mwambie meneja. Weka kinachohitajika bado kama oda mpya, kisha funga taarifa hapa.';
+
+  @override
+  String get restOffRefusedNoReason => 'Seva haikupokea oda hii.';
+
+  @override
+  String get restOffAlreadyPaid => 'Oda hii imeshalipwa kwenye kaunta hii.';
+
+  @override
+  String get restOffOrderNotHere =>
+      'Hii haijahifadhiwa kwenye kaunta hii. Ifungue mtandao ukirudi.';
+
+  @override
+  String restOffAddedByItself(String name) {
+    return '$name huongezwa kwenye bili yenyewe.';
+  }
+
+  @override
+  String get restOffChoiceNotHere =>
+      'Chaguo hili halijahifadhiwa kwenye kaunta hii. Chagua lingine.';
+
+  @override
+  String get restOffNoteTooLong =>
+      'Maelezo ni marefu mno. Yasizidi herufi 200.';
+
+  @override
+  String get restOffChargeName => 'Ada ya huduma';
+
+  @override
+  String restOffOrdersWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Oda $count zinasubiri kutumwa',
+      one: 'Oda 1 inasubiri kutumwa',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restOffRefusedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Seva haikupokea oda $count. Fungua Maelezo.',
+      one: 'Seva haikupokea oda 1. Fungua Maelezo.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restOffPaymentHeld => 'Malipo ya oda hii yanasubiri meneja.';
 }

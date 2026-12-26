@@ -44,7 +44,9 @@ class SoldOutController extends Notifier<SoldOutState> {
     final branch = _branch;
     if (branch != _filledFor && state.byProductUid.isNotEmpty) state = const SoldOutState();
     if (_asking || _offFor == branch) return;
-    if (ref.read(offlineControllerProvider).offline) return;
+    // Without internet only the main till counts what is left, on its own.
+    final line = ref.read(offlineControllerProvider);
+    if (line.offline && !line.restaurantOffline) return;
     _asking = true;
     try {
       final marks = await ref.read(restaurantServiceProvider).listSoldOut();

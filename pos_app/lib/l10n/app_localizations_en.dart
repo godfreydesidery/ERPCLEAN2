@@ -5487,4 +5487,103 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prtDepositsCash => 'Booking deposits (cash)';
+
+  @override
+  String get restOffNeedsManager => 'This needs a manager and the internet.';
+
+  @override
+  String get restOffItemLater =>
+      'This item can be changed when the internet is back.';
+
+  @override
+  String get restOffNotPossible => 'Not possible without internet.';
+
+  @override
+  String get restOffNeedsInternet => 'This needs the internet.';
+
+  @override
+  String get restOffDeposit =>
+      'The deposit cannot be used without internet. Take the full bill and give the deposit back later, or wait.';
+
+  @override
+  String get restOffUseMainTill => 'No internet. Use the main till.';
+
+  @override
+  String get restOffUseMainTillBody =>
+      'Orders and payments go on at the main till. This device works again when the internet is back.';
+
+  @override
+  String restOffStationNoPrinter(String station) {
+    return '$station has no printer on this till. Tell them yourself.';
+  }
+
+  @override
+  String get restOffSending => 'Sending orders';
+
+  @override
+  String get restOffSendingBody =>
+      'The tables open again when the server has every order taken without internet.';
+
+  @override
+  String get restOffNoFloor =>
+      'This till has no saved tables and orders yet, so it cannot run the restaurant without internet.';
+
+  @override
+  String get restOffRefusedTitle => 'Orders the server did not take';
+
+  @override
+  String get restOffRefusedExplain =>
+      'Tell a manager. Enter what is still needed as a new order, then close the note here.';
+
+  @override
+  String get restOffRefusedNoReason => 'The server did not take this order.';
+
+  @override
+  String get restOffAlreadyPaid => 'This order is already paid on this till.';
+
+  @override
+  String get restOffOrderNotHere =>
+      'This is not saved on this till. Open it when the internet is back.';
+
+  @override
+  String restOffAddedByItself(String name) {
+    return '$name is added to the bill by itself.';
+  }
+
+  @override
+  String get restOffChoiceNotHere =>
+      'This choice is not saved on this till. Pick another one.';
+
+  @override
+  String get restOffNoteTooLong =>
+      'The note is too long. Use 200 letters or less.';
+
+  @override
+  String get restOffChargeName => 'Service charge';
+
+  @override
+  String restOffOrdersWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count orders waiting to be sent',
+      one: '1 order waiting to be sent',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restOffRefusedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The server did not take $count orders. Open Details.',
+      one: 'The server did not take 1 order. Open Details.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restOffPaymentHeld =>
+      'Payment for this order is waiting for a manager.';
 }
