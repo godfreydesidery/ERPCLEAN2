@@ -41,6 +41,61 @@ public interface StockSerialRepository extends JpaRepository<StockSerial, Long> 
                               @Param("serialNumbers") Collection<String> serialNumbers);
 
     /**
+     * {@link #lockAll} for numbers recorded before they had one spelling (ADR-0078): the stored value
+     * is compared in upper case. Reads every number of the product, so it is asked only for numbers
+     * that {@link #lockAll} did not find.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT ss FROM StockSerial ss
+            WHERE ss.companyId = :companyId
+              AND ss.productId = :productId
+              AND UPPER(ss.serialNumber) IN :serialNumbers
+            ORDER BY ss.id
+            """)
+    List<StockSerial> lockAllAnyCase(@Param("companyId") Long companyId,
+                                     @Param("productId") Long productId,
+                                     @Param("serialNumbers") Collection<String> serialNumbers);
+
+    /** One such unit without a lock, oldest first; {@code serialNumber} in upper case. */
+    @Query("""
+            SELECT ss FROM StockSerial ss
+            WHERE ss.companyId = :companyId
+              AND ss.productId = :productId
+              AND UPPER(ss.serialNumber) = :serialNumber
+            ORDER BY ss.id
+            """)
+    List<StockSerial> findAnyCase(@Param("companyId") Long companyId,
+                                  @Param("productId") Long productId,
+                                  @Param("serialNumber") String serialNumber);
+
+    /** Where these numbers are in stock, as {@code [location_id, branch_id]}; upper case, no lock. */
+    @Query("""
+            SELECT DISTINCT ss.locationId, ss.branchId FROM StockSerial ss
+            WHERE ss.companyId = :companyId
+              AND ss.productId = :productId
+              AND UPPER(ss.serialNumber) IN :serialNumbers
+              AND ss.serialStatus = 'IN_STOCK'
+              AND ss.locationId IS NOT NULL
+            """)
+    List<Object[]> findPlacesInStock(@Param("companyId") Long companyId,
+                                     @Param("productId") Long productId,
+                                     @Param("serialNumbers") Collection<String> serialNumbers);
+
+    /** Whether a transfer ever named this unit, so its place is known and not left over (ADR-0078). */
+    @Query(value = """
+            SELECT EXISTS (
+                SELECT 1 FROM stock_transfer_line_serials t
+                JOIN stock_transfer_lines l ON l.id = t.stock_transfer_line_id
+                WHERE t.company_id = :companyId
+                  AND l.product_id = :productId
+                  AND t.serial_number = :serialNumber)
+            """, nativeQuery = true)
+    boolean wasTransferred(@Param("companyId") Long companyId,
+                           @Param("productId") Long productId,
+                           @Param("serialNumber") String serialNumber);
+
+    /**
      * The uid of the sale or delivery a unit is on right now ({@code sold_serials} belongs to the
      * sales module, so it is read as a scalar, like the other cross-module reads), or empty.
      */

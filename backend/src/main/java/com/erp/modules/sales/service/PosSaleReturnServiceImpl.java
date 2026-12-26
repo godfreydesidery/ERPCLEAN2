@@ -37,6 +37,7 @@ import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.common.domain.SerialNumbers;
 import com.erp.platform.common.money.CurrencyMinorUnits;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
@@ -44,6 +45,7 @@ import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -221,6 +223,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         }
         Map<Long, PosReturnedLineTotalsDto> prior = priorTotals(companyId, sold);
         final int scale = minorUnits.of(inv.getCurrency());
+        Map<Long, List<String>> liveSerials = soldSerials.liveOnInvoiceLines(companyId,
+                sold.stream().map(SalesInvoiceLine::getId).toList());
 
         record Picked(SalesInvoiceLine sold, PosReturnAmounts.Slice slice,
                       PosReturnDisposition disposition, List<String> serials) { }
@@ -240,22 +244,34 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
             if (qty == null || qty.signum() <= 0) {
                 throw new IllegalArgumentException("The quantity to return must be more than zero.");
             }
-            if (qty.stripTrailingZeros().scale() > PosReturnAmounts.QTY_SCALE) {
+            // ADR-0078: a line sold by number comes back by number; the quantity only has to agree.
+            List<String> units = liveSerials.containsKey(line.getId())
+                    ? SerialNumbers.clean(req.serialNumbers()) : List.of();
+            if (units.isEmpty() && qty.stripTrailingZeros().scale() > PosReturnAmounts.QTY_SCALE) {
                 throw new IllegalArgumentException(
                         "The quantity to return has too many decimal places.");
             }
             PosReturnedLineTotalsDto before = prior.get(line.getId());
             BigDecimal remaining = line.getQuantity().subtract(
                     before == null ? BigDecimal.ZERO : before.qtyReturned());
-            if (qty.compareTo(remaining) > 0) {
+            if (units.isEmpty() && qty.compareTo(remaining) > 0) {
                 throw new ConflictException(remaining.signum() <= 0
                         ? line.getProductName() + " has already been fully returned."
                         : "Only " + plain(remaining) + " of " + line.getProductName()
                                 + " can still be returned.");
             }
-            var slice = PosReturnAmounts.slice(line.getQuantity(), line.getQtyInBase(),
-                    line.getNetAmount(), line.getLineDiscountAmount(), line.getVatAmount(),
-                    qty, before, scale);
+            PosReturnAmounts.Slice slice;
+            if (units.isEmpty()) {
+                slice = PosReturnAmounts.slice(line.getQuantity(), line.getQtyInBase(),
+                        line.getNetAmount(), line.getLineDiscountAmount(), line.getVatAmount(),
+                        qty, before, scale);
+            } else {
+                SerialNumbers.requireOnePerUnit(line.getProductName(), qty.multiply(line.getQtyInBase())
+                        .divide(line.getQuantity(), 0, RoundingMode.HALF_UP), units);
+                slice = PosReturnAmounts.sliceUnits(line.getQuantity(), line.getQtyInBase(),
+                        line.getNetAmount(), line.getLineDiscountAmount(), line.getVatAmount(),
+                        units.size(), before, scale);
+            }
             if (slice.qtyBase().signum() <= 0) {
                 throw new ConflictException(
                         "That quantity of " + line.getProductName() + " is too small to return.");

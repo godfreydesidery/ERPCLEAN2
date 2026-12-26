@@ -1,6 +1,7 @@
 package com.erp.api;
 
 import com.erp.modules.stock.domain.dto.RegisterSerialsRequest;
+import com.erp.modules.stock.domain.dto.RetireSerialsRequest;
 import com.erp.modules.stock.domain.dto.SerialSearchDto;
 import com.erp.modules.stock.domain.dto.SerialStockStatusDto;
 import com.erp.modules.stock.domain.dto.StockSerialDto;
@@ -25,10 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * Stock serial number read surface (ADR-0028 D-7, FR-INVD-23..27).
  *
- * <p>Units enter and leave stock through receipts, sales, transfers and adjustments. The one write
- * here, {@link #register}, only gives numbers to units already on the shelf (ADR-0078).
+ * <p>Units enter and leave stock through receipts, sales, transfers and adjustments. The writes
+ * here only correct the numbers, never a quantity: {@link #register} gives them to units already on
+ * the shelf, {@link #retire} takes off file those whose unit is gone (ADR-0078).
  *
- * <p>Permission gate: {@code STOCK.VIEW}; registering needs {@code STOCK.ADJUST}.
+ * <p>Permission gate: {@code STOCK.VIEW}; the writes need {@code STOCK.ADJUST}.
  */
 @RestController
 @RequestMapping("/api/v1/stock-serials")
@@ -50,11 +52,12 @@ public class StockSerialController {
         return search.search(serialNumber);
     }
 
-    /** Units with and without a number at the active branch's selling location. */
+    /** Units with and without a number at one location of the active branch (default: where it sells). */
     @GetMapping("/status")
     @PreAuthorize("@perm.has('STOCK.ADJUST')")
-    public SerialStockStatusDto status(@RequestParam String productUid) {
-        return serialService.stockStatus(productUid);
+    public SerialStockStatusDto status(@RequestParam String productUid,
+                                       @RequestParam(required = false) String locationUid) {
+        return serialService.stockStatus(productUid, locationUid);
     }
 
     /** Gives numbers to units already in stock at the active branch; never beyond stock on hand. */
@@ -62,6 +65,13 @@ public class StockSerialController {
     @PreAuthorize("@perm.has('STOCK.ADJUST')")
     public SerialStockStatusDto register(@Valid @RequestBody RegisterSerialsRequest request) {
         return serialService.register(request);
+    }
+
+    /** Takes numbers off file whose units are no longer here; no quantity moves (ADR-0078). */
+    @PostMapping("/retire")
+    @PreAuthorize("@perm.has('STOCK.ADJUST')")
+    public SerialStockStatusDto retire(@Valid @RequestBody RetireSerialsRequest request) {
+        return serialService.retire(request);
     }
 
     @GetMapping("/uid/{uid}")

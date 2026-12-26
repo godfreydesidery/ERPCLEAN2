@@ -98,6 +98,14 @@ public class StockSerial extends UidEntity {
         this.updatedBy         = actorId;
     }
 
+    /**
+     * Takes the number off the shelf because the unit is no longer here (ADR-0078). The document it
+     * last left on, if any, is kept, so a later buy-back still knows that sale is history.
+     */
+    public void retire(Long actorId) {
+        issue(issuedDocumentUid, actorId);
+    }
+
     /** Return the serial; status becomes RETURNED and location is restored. */
     public void returnSerial(Long locationId, Long actorId) {
         this.serialStatus = SerialStatus.RETURNED;

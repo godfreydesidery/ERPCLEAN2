@@ -3,8 +3,10 @@ package com.erp.modules.stock.service;
 import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.stock.domain.dto.RegisterSerialsRequest;
+import com.erp.modules.stock.domain.dto.RetireSerialsRequest;
 import com.erp.modules.stock.domain.dto.SerialStockStatusDto;
 import com.erp.modules.stock.domain.dto.StockSerialDto;
+import com.erp.modules.stock.domain.entity.StockLocation;
 import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.domain.entity.StockSerial;
 import com.erp.modules.stock.domain.enums.SerialStatus;
@@ -20,7 +22,11 @@ import com.erp.platform.common.domain.SerialNumbers;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -231,8 +237,8 @@ public class StockSerialServiceImpl implements StockSerialService {
                 && documentUid.equals(serial.getIssuedDocumentUid())) {
             return;
         }
-        String onSale = serials.findLiveSaleUid(companyId, productId, serial.getSerialNumber())
-                .orElse(null);
+        String onSale = serials.findLiveSaleUid(companyId, productId,
+                SerialNumbers.normalise(serial.getSerialNumber())).orElse(null);
         if (!documentUid.equals(onSale)) {
             // Voided or returned before this ran (or re-posted long after): it is not on that sale.
             log.info("StockSerial issueSold: serial id={} is no longer on document {} - left as is",
@@ -315,7 +321,7 @@ public class StockSerialServiceImpl implements StockSerialService {
         if (serialNumbers.isEmpty()) {
             return;
         }
-        for (StockSerial s : serials.lockAll(companyId, productId, serialNumbers)) {
+        for (StockSerial s : lockUnits(companyId, productId, serialNumbers).values()) {
             if (s.getSerialStatus() == SerialStatus.IN_STOCK) {
                 throw alreadyInStock(s.getSerialNumber());
             }
@@ -328,7 +334,7 @@ public class StockSerialServiceImpl implements StockSerialService {
         if (serialNumbers.isEmpty()) {
             return;
         }
-        for (StockSerial s : serials.lockAll(companyId, productId, serialNumbers)) {
+        for (StockSerial s : lockUnits(companyId, productId, serialNumbers).values()) {
             boolean here = s.getSerialStatus() == SerialStatus.IN_STOCK
                     && branchId.equals(s.getBranchId());
             if (!here || isOnOpenSale(s)) {
@@ -339,10 +345,13 @@ public class StockSerialServiceImpl implements StockSerialService {
     }
 
     @Override
-    public SerialStockStatusDto stockStatus(String productUid) {
+    public SerialStockStatusDto stockStatus(String productUid, String locationUid) {
         RequestContext.Principal p = requireBranch();
         Product product = trackedProduct(p, productUid);
-        Long shelf = locations.defaultLocationId(p.companyId(), p.branchId());
+        return statusAt(p, product, placeOf(p, locationUid));
+    }
+
+    private SerialStockStatusDto statusAt(RequestContext.Principal p, Product product, Long shelf) {
         BigDecimal onHand = onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(
                         p.companyId(), p.branchId(), shelf, product.getId())
                 .map(StockOnHand::getQuantity).orElse(BigDecimal.ZERO);
@@ -358,12 +367,21 @@ public class StockSerialServiceImpl implements StockSerialService {
         if (numbers.isEmpty()) {
             throw new IllegalArgumentException("Enter at least one IMEI / serial number.");
         }
-        Long shelf = locations.defaultLocationId(p.companyId(), p.branchId());
+        Long shelf = placeOf(p, request.locationUid());
         // The on-hand row is the serialisation point: two people registering at once cannot both
-        // use the last unit without a number.
-        BigDecimal onHand = onHands.lockByCompanyBranchLocationProduct(
-                        p.companyId(), p.branchId(), shelf, product.getId())
-                .map(StockOnHand::getQuantity).orElse(BigDecimal.ZERO);
+        // use the last unit without a number. Rows of the places a number may be moved from are
+        // locked too, all in one order.
+        Map<Long, Long> places = new HashMap<>();   // location id -> branch id
+        for (Object[] row : serials.findPlacesInStock(p.companyId(), product.getId(), numbers)) {
+            places.put((Long) row[0], (Long) row[1]);
+        }
+        places.put(shelf, p.branchId());
+        Map<Long, BigDecimal> stock = new HashMap<>();
+        places.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e ->
+                stock.put(e.getKey(), onHands.lockByCompanyBranchLocationProduct(
+                                p.companyId(), e.getValue(), e.getKey(), product.getId())
+                        .map(StockOnHand::getQuantity).orElse(BigDecimal.ZERO)));
+        BigDecimal onHand = stock.get(shelf);
         long registered = serials.countInStockAtLocation(p.companyId(), shelf, product.getId());
         BigDecimal free = onHand.subtract(BigDecimal.valueOf(registered)).max(BigDecimal.ZERO);
         if (free.compareTo(BigDecimal.valueOf(numbers.size())) < 0) {
@@ -371,25 +389,151 @@ public class StockSerialServiceImpl implements StockSerialService {
                     + " in stock here have no IMEI / serial number, so " + numbers.size()
                     + " cannot be registered. Receive or adjust the stock first.");
         }
-        for (StockSerial s : serials.lockAll(p.companyId(), product.getId(), numbers)) {
+        Map<Long, List<String>> left = new HashMap<>();   // place -> numbers its units left behind
+        Map<String, StockSerial> known = lockUnits(p.companyId(), product.getId(), numbers);
+        known.forEach((number, s) -> {
             if (s.getSerialStatus() == SerialStatus.IN_STOCK) {
-                throw alreadyInStock(s.getSerialNumber());
-            }
-            if (serials.findLiveSaleUid(p.companyId(), product.getId(), s.getSerialNumber())
-                    .isPresent()) {
-                throw new ConflictException("IMEI / serial number " + s.getSerialNumber()
+                if (!mayHaveLeft(s, shelf, stock)) {
+                    throw alreadyInStock(number);
+                }
+                left.computeIfAbsent(s.getLocationId(), k -> new ArrayList<>()).add(number);
+            } else if (serials.findLiveSaleUid(p.companyId(), product.getId(), number).isPresent()) {
+                throw new ConflictException("IMEI / serial number " + number
                         + " was sold. Return the sale, or receive the item again if you bought it back.");
             }
-        }
+        });
+        left.forEach((place, itsNumbers) -> {
+            long surplus = surplus(stock.get(place),
+                    serials.countInStockAtLocation(p.companyId(), place, product.getId()));
+            if (surplus < itsNumbers.size()) {
+                throw alreadyInStock(itsNumbers.getFirst());
+            }
+        });
         for (String number : numbers) {
+            StockSerial s = known.get(number);
+            if (s != null && s.getSerialStatus() == SerialStatus.IN_STOCK) {
+                s.moveTo(p.branchId(), shelf, p.userId());
+                serials.save(s);
+                continue;
+            }
             record(p.companyId(), p.branchId(), shelf, product.getId(), number, null, p.userId());
         }
         audit.record(AuditEvent.of(AuditActions.STOCK_ADJUST, "products", product.getId(),
                         product.getUid())
                 .detail(Map.of("action", "REGISTER_SERIALS",
                         "serialNumbers", String.join(", ", numbers),
+                        "movedFromLocations", left.toString(),
+                        "locationId", String.valueOf(shelf),
                         "branchId", String.valueOf(p.branchId()))));
         return status(product, onHand, registered + numbers.size());
+    }
+
+    /**
+     * Whether a number in stock elsewhere may belong to a unit that left there unrecorded. Never one
+     * on a sale, and never one a transfer named: that transfer says where the unit is.
+     */
+    private boolean mayHaveLeft(StockSerial s, Long shelf, Map<Long, BigDecimal> stock) {
+        Long place = s.getLocationId();
+        return place != null && !place.equals(shelf)
+                && stock.containsKey(place)   // else it moved between the first look and the lock
+                && !isInTransit(s.getCompanyId(), s.getBranchId(), place)
+                && !isOnOpenSale(s)
+                && !serials.wasTransferred(s.getCompanyId(), s.getProductId(),
+                        SerialNumbers.normalise(s.getSerialNumber()));
+    }
+
+    @Override
+    public SerialStockStatusDto retire(RetireSerialsRequest request) {
+        RequestContext.Principal p = requireBranch();
+        Product product = trackedProduct(p, request.productUid());
+        List<String> numbers = SerialNumbers.clean(request.serialNumbers());
+        if (numbers.isEmpty()) {
+            throw new IllegalArgumentException("Enter at least one IMEI / serial number.");
+        }
+        if (request.reason() == null || request.reason().isBlank()) {
+            throw new IllegalArgumentException("Enter the reason.");
+        }
+        Long shelf = placeOf(p, request.locationUid());
+        Map<String, StockSerial> known = lockUnits(p.companyId(), product.getId(), numbers);
+        for (String number : numbers) {
+            StockSerial s = known.get(number);
+            String unit = "IMEI / serial number " + number + " (" + product.getName() + ")";
+            if (s == null) {
+                throw new ConflictException(unit + " is not on file. Check the number.");
+            }
+            if (s.getSerialStatus() != SerialStatus.IN_STOCK) {
+                throw new ConflictException(unit + " is not in stock, so there is nothing to remove.");
+            }
+            if (!p.branchId().equals(s.getBranchId())) {
+                throw new ConflictException(unit
+                        + " is on file at another branch. Switch to that branch to remove it.");
+            }
+            if (isOnOpenSale(s)) {
+                throw onASale(number, product.getName());
+            }
+            if (isInTransit(p.companyId(), s.getBranchId(), s.getLocationId())) {
+                throw new ConflictException(unit
+                        + " is on a transfer that has not been received. Receive the transfer first.");
+            }
+            s.retire(p.userId());
+            serials.save(s);
+        }
+        serials.flush();
+        audit.record(AuditEvent.of(AuditActions.STOCK_ADJUST, "products", product.getId(),
+                        product.getUid())
+                .detail(Map.of("action", "RETIRE_SERIALS",
+                        "serialNumbers", String.join(", ", numbers),
+                        "reason", request.reason().strip(),
+                        "branchId", String.valueOf(p.branchId()))));
+        return statusAt(p, product, shelf);
+    }
+
+    /** The active branch's location to work on: the one asked for, or its default. */
+    private Long placeOf(RequestContext.Principal p, String locationUid) {
+        if (locationUid == null || locationUid.isBlank()) {
+            return locations.defaultLocationId(p.companyId(), p.branchId());
+        }
+        StockLocation place = locations.resolveLocation(locationUid.strip(), p.companyId());
+        if (!p.branchId().equals(place.getBranchId())) {
+            throw new ForbiddenException("The selected location does not belong to this branch.");
+        }
+        if (isInTransit(p.companyId(), p.branchId(), place.getId())) {
+            throw new IllegalArgumentException(
+                    "Stock on its way cannot be worked on. Receive the transfer first.");
+        }
+        return place.getId();
+    }
+
+    private boolean isInTransit(Long companyId, Long branchId, Long locationId) {
+        return locationId != null && locationId.equals(
+                locations.findInTransitLocationId(companyId, branchId).orElse(null));
+    }
+
+    /**
+     * The units on file, locked, by their number in the one spelling. A number with letters that is
+     * not found is looked for once more in any letter case: it may have been recorded before the one
+     * spelling existed. Digits only (an IMEI) never needs that second look.
+     */
+    private Map<String, StockSerial> lockUnits(Long companyId, Long productId, List<String> numbers) {
+        List<String> asked = numbers.stream().map(SerialNumbers::normalise).toList();
+        Map<String, StockSerial> found = new HashMap<>();
+        serials.lockAll(companyId, productId, asked)
+                .forEach(s -> found.put(SerialNumbers.normalise(s.getSerialNumber()), s));
+        List<String> missing = asked.stream()
+                .filter(n -> !found.containsKey(n) && hasLetters(n)).toList();
+        if (!missing.isEmpty()) {
+            serials.lockAllAnyCase(companyId, productId, missing).stream()
+                    .sorted(IN_STOCK_FIRST)
+                    .forEach(s -> found.putIfAbsent(SerialNumbers.normalise(s.getSerialNumber()), s));
+        }
+        return found;
+    }
+
+    private static final Comparator<StockSerial> IN_STOCK_FIRST =
+            Comparator.comparing(s -> s.getSerialStatus() != SerialStatus.IN_STOCK);
+
+    private static boolean hasLetters(String number) {
+        return number != null && !number.equals(number.toLowerCase(Locale.ROOT));
     }
 
     /** The units, locked and proven to be in stock at {@code locationId}; else a user-safe refusal. */
@@ -398,10 +542,10 @@ public class StockSerialServiceImpl implements StockSerialService {
         if (numbers.isEmpty()) {
             return List.of();
         }
-        List<StockSerial> found = serials.lockAll(companyId, productId, numbers);
+        Map<String, StockSerial> known = lockUnits(companyId, productId, numbers);
+        List<StockSerial> found = new ArrayList<>();
         for (String number : numbers) {
-            StockSerial s = found.stream().filter(x -> number.equals(x.getSerialNumber()))
-                    .findFirst().orElse(null);
+            StockSerial s = known.get(SerialNumbers.normalise(number));
             if (s == null) {
                 throw new ConflictException("IMEI / serial number " + number + " is not on file for "
                         + productName + ". Check the number, or ask someone who can adjust stock to"
@@ -415,6 +559,7 @@ public class StockSerialServiceImpl implements StockSerialService {
                 throw new ConflictException("IMEI / serial number " + number + " (" + productName
                         + ") is in stock at another place, not here. Transfer it first.");
             }
+            found.add(s);
         }
         return found;
     }
@@ -425,8 +570,7 @@ public class StockSerialServiceImpl implements StockSerialService {
         List<StockSerial> found = lockAt(companyId, productId, productName, numbers, locationId);
         for (StockSerial s : found) {
             if (isOnOpenSale(s)) {
-                throw new ConflictException("IMEI / serial number " + s.getSerialNumber() + " ("
-                        + productName + ") is on a sale.");
+                throw onASale(s.getSerialNumber(), productName);
             }
         }
         return found;
@@ -437,7 +581,8 @@ public class StockSerialServiceImpl implements StockSerialService {
      * the unit came back since (bought back), and that sale is history.
      */
     private boolean isOnOpenSale(StockSerial s) {
-        return serials.findLiveSaleUid(s.getCompanyId(), s.getProductId(), s.getSerialNumber())
+        return serials.findLiveSaleUid(s.getCompanyId(), s.getProductId(),
+                        SerialNumbers.normalise(s.getSerialNumber()))
                 .filter(uid -> !uid.equals(s.getIssuedDocumentUid()))
                 .isPresent();
     }
@@ -455,9 +600,13 @@ public class StockSerialServiceImpl implements StockSerialService {
         StockSerial s = serials.findByCompanyIdAndProductIdAndSerialNumber(
                 companyId, productId, normalised).orElse(null);
         String raw = asGiven == null ? null : asGiven.strip();
-        return s != null || raw == null || raw.equals(normalised) ? s
-                : serials.findByCompanyIdAndProductIdAndSerialNumber(companyId, productId, raw)
-                        .orElse(null);
+        if (s == null && raw != null && !raw.equals(normalised)) {
+            s = serials.findByCompanyIdAndProductIdAndSerialNumber(companyId, productId, raw)
+                    .orElse(null);
+        }
+        return s != null || !hasLetters(normalised) ? s
+                : serials.findAnyCase(companyId, productId, normalised).stream()
+                        .min(IN_STOCK_FIRST).orElse(null);
     }
 
     private boolean isTracked(Long companyId, Long productId) {
@@ -466,7 +615,14 @@ public class StockSerialServiceImpl implements StockSerialService {
     }
 
     private static ConflictException alreadyInStock(String number) {
-        return new ConflictException("IMEI / serial number " + number + " is already in stock.");
+        return new ConflictException("IMEI / serial number " + number + " is already in stock."
+                + " If its unit is no longer there, remove the number at that branch on the Register"
+                + " IMEI / Serial Numbers page.");
+    }
+
+    private static ConflictException onASale(String number, String productName) {
+        return new ConflictException("IMEI / serial number " + number + " (" + productName
+                + ") is on a sale or draft invoice. Search for the number to see which.");
     }
 
     private RequestContext.Principal requireBranch() {
@@ -490,7 +646,14 @@ public class StockSerialServiceImpl implements StockSerialService {
 
     private static SerialStockStatusDto status(Product product, BigDecimal onHand, long registered) {
         return new SerialStockStatusDto(product.getUid(), product.getName(), onHand, registered,
-                onHand.subtract(BigDecimal.valueOf(registered)).max(BigDecimal.ZERO));
+                onHand.subtract(BigDecimal.valueOf(registered)).max(BigDecimal.ZERO),
+                BigDecimal.valueOf(surplus(onHand, registered)));
+    }
+
+    /** Numbers on file beyond the stock on hand (a negative on-hand counts as none). */
+    private static long surplus(BigDecimal onHand, long registered) {
+        return BigDecimal.valueOf(registered).subtract(onHand.max(BigDecimal.ZERO))
+                .setScale(0, java.math.RoundingMode.DOWN).max(BigDecimal.ZERO).longValue();
     }
 
     private static String plain(BigDecimal v) {

@@ -50,6 +50,12 @@ export class SerialSearchComponent {
       sale.documentUid];
   }
 
+  statusLabel(unit: SerialSearchDto): string {
+    if (unit.status === 'SOLD') return 'Sold';
+    if (unit.status === 'OUT') return 'Not in stock';
+    return unit.draft ? 'On a draft invoice' : 'In stock';
+  }
+
   /** The warranty of one sale, in words. */
   warranty(sale: SerialSaleDto): 'none' | 'ended' | 'active' {
     if (!sale.warrantyUntil) return 'none';

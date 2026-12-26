@@ -61,6 +61,18 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
     final p = await pickProduct(context);
     if (p == null || !mounted) return;
 
+    // Its units are adjusted by number, which only the web asks for. Without
+    // this the server refuses at the very end, with nothing here to fix it.
+    if (p.serialTracked) {
+      setState(() {
+        _product = p;
+        _units = const [];
+        _unit = null;
+        _delta = 0;
+      });
+      return;
+    }
+
     // Units are loaded before the product is accepted, so the screen can never
     // show a stepper whose unit is a guess.
     try {
@@ -152,6 +164,28 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
               children: [
                 ProductPickerTile(product: _product, onTap: _pick),
+                if (_product?.serialTracked ?? false) ...[
+                  const SizedBox(height: 20),
+                  HqCard(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline_rounded,
+                            size: 20, color: HqColors.warn),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${_product!.name} is tracked by IMEI / serial '
+                            'number, so an adjustment must name each unit. '
+                            'Do this one on the web: Inventory, then '
+                            'Adjust Stock.',
+                            style: HqText.body,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (_product != null && _unit != null) ...[
                   const SizedBox(height: 20),
                   Row(

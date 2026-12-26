@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,9 +47,14 @@ public class SerialSearchQuery {
                 FROM goods_receipt_lines gl
                 WHERE gl.goods_receipt_id = gr.id AND gl.product_id = ss.product_id
             ) c ON true
-            WHERE ss.company_id = ? AND ss.serial_number = ?
+            WHERE ss.company_id = ? AND %s
             ORDER BY p.name
             """;
+
+    /** By index: as numbers are written now, and as an old one was most likely typed. */
+    private static final String EXACT = UNITS.formatted("ss.serial_number IN (?, ?)");
+    /** Any other mix of letters; reads all the company's numbers, so only when EXACT found none. */
+    private static final String ANY_CASE = UNITS.formatted("UPPER(ss.serial_number) = ?");
 
     private static final String SALES = """
             SELECT CASE WHEN i.id IS NOT NULL THEN 'INVOICE' ELSE 'DELIVERY' END AS document_type,
@@ -67,6 +73,17 @@ public class SerialSearchQuery {
             WHERE x.company_id = ? AND x.product_id = ? AND x.serial_number = ?
               AND (i.id IS NULL OR i.status <> 'DRAFT')
             ORDER BY x.id DESC
+            """;
+
+    private static final String DRAFT = """
+            SELECT i.uid, cu.display_name AS customer_name, b.name AS branch_name, i.created_at
+            FROM sold_serials x
+            JOIN sales_invoice_lines il ON il.id = x.sales_invoice_line_id
+            JOIN sales_invoices i       ON i.id = il.invoice_id AND i.status = 'DRAFT'
+            JOIN branches b             ON b.id = i.branch_id
+            LEFT JOIN customers cu      ON cu.id = i.customer_id
+            WHERE x.company_id = ? AND x.product_id = ? AND x.serial_number = ?
+              AND x.released_at IS NULL
             """;
 
     private final JdbcTemplate jdbc;
@@ -97,27 +114,37 @@ public class SerialSearchQuery {
         }
         boolean showCost = permissions.hasPermission(caller, COST_PERMISSION,
                 System.currentTimeMillis());
-        return jdbc.query(UNITS, (rs, n) -> unit(rs, companyId, showCost), companyId, number);
+        List<SerialSearchDto> found = jdbc.query(EXACT, (rs, n) -> unit(rs, companyId, showCost),
+                companyId, number, number.toLowerCase(Locale.ROOT));
+        return !found.isEmpty() ? found
+                : jdbc.query(ANY_CASE, (rs, n) -> unit(rs, companyId, showCost), companyId, number);
     }
 
     private SerialSearchDto unit(ResultSet rs, Long companyId, boolean showCost) throws SQLException {
         long productId = rs.getLong("product_id");
-        String number = rs.getString("serial_number");
+        // Sales always carry the one spelling, whatever an old stock row was keyed in as.
+        String number = SerialNumbers.normalise(rs.getString("serial_number"));
         List<SerialSearchDto.Sale> sales = jdbc.query(SALES, (s, n) -> sale(s, companyId),
                 companyId, productId, number);
         // The stock row follows the sale through the outbox, so a sale made a second ago still reads
         // IN_STOCK there. A live sale it has not left on yet means it is sold.
         String leftOn = rs.getString("issued_document_uid");
-        boolean sold = !"IN_STOCK".equals(rs.getString("serial_status")) || sales.stream()
-                .anyMatch(s -> s.releasedReason() == null && !s.documentUid().equals(leftOn));
+        boolean onFile = "IN_STOCK".equals(rs.getString("serial_status"));
+        boolean sold = sales.stream().anyMatch(s -> s.releasedReason() == null
+                && !(onFile && s.documentUid().equals(leftOn)));
+        boolean here = onFile && !sold;
         BigDecimal cost = showCost ? rs.getBigDecimal("unit_cost") : null;
         return new SerialSearchDto(number, rs.getString("product_uid"), productId,
                 rs.getString("product_code"), rs.getString("product_name"),
-                sold ? "SOLD" : "IN_STOCK", rs.getString("branch_name"),
-                sold ? null : rs.getString("location_name"),
+                sold ? "SOLD" : here ? "IN_STOCK" : "OUT", rs.getString("branch_name"),
+                here ? rs.getString("location_name") : null,
                 rs.getString("receipt_number"), day(companyId, rs.getTimestamp("received_at")),
                 showCost ? rs.getString("supplier_name") : null, cost,
-                cost == null ? null : rs.getString("currency"), sales);
+                cost == null ? null : rs.getString("currency"), sales,
+                jdbc.query(DRAFT, (d, n) -> new SerialSearchDto.Draft(d.getString("uid"),
+                                d.getString("customer_name"), d.getString("branch_name"),
+                                day(companyId, d.getTimestamp("created_at"))),
+                        companyId, productId, number).stream().findFirst().orElse(null));
     }
 
     private SerialSearchDto.Sale sale(ResultSet rs, Long companyId) throws SQLException {

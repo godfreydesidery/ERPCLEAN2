@@ -7,12 +7,13 @@ import java.util.List;
 /**
  * One unit found by its IMEI / serial number, with where it came from and every sale of it (ADR-0078).
  *
- * @param status       {@code IN_STOCK} or {@code SOLD}
+ * @param status       {@code IN_STOCK}, {@code SOLD}, or {@code OUT} when it left without a sale on file
  * @param branchName   where the unit is, or was last
- * @param locationName null once sold
+ * @param locationName null once it left
  * @param supplierName only for a user who may view goods receipts, like {@code unitCost}; else null
  * @param unitCost     cost of one base unit on that receipt, in {@code costCurrency}
  * @param sales        newest first; draft invoices are left out
+ * @param draft        the draft invoice holding the unit, so nobody else can sell it; else null
  */
 public record SerialSearchDto(
         String serialNumber,
@@ -28,8 +29,18 @@ public record SerialSearchDto(
         String supplierName,
         BigDecimal unitCost,
         String costCurrency,
-        List<Sale> sales
+        List<Sale> sales,
+        Draft draft
 ) {
+    /** A draft invoice with this number on it. It has no document number yet. */
+    public record Draft(
+            String invoiceUid,
+            String customerName,
+            String branchName,
+            LocalDate startedOn
+    ) {
+    }
+
     /**
      * One sale of the unit.
      *

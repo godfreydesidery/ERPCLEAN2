@@ -25,9 +25,9 @@
           <div class="mt-3">
             <p class="mb-1">
               <strong>{{ unit.productName }}</strong> <span class="mono small text-muted ms-1">{{ unit.productCode }}</span>
-              <span class="status-tag ms-2" [class.status-tag--ok]="unit.status === 'IN_STOCK'"
-                    [class.status-tag--neutral]="unit.status !== 'IN_STOCK'">
-                <span class="status-tag__dot" aria-hidden="true"></span>{{ unit.status === 'IN_STOCK' ? 'In stock' : 'Sold' }}
+              <span class="status-tag ms-2" [class.status-tag--ok]="unit.status === 'IN_STOCK' && !unit.draft"
+                    [class.status-tag--neutral]="unit.status !== 'IN_STOCK' || !!unit.draft">
+                <span class="status-tag__dot" aria-hidden="true"></span>{{ statusLabel(unit) }}
               </span>
             </p>
             <p class="small mb-2">
@@ -38,6 +38,13 @@
                 Registered from existing stock.
               }
             </p>
+            @if (unit.draft; as draft) {
+              <p class="small mb-2">
+                Held by a <a [routerLink]="['/admin/sales-invoices/uid', draft.invoiceUid]">draft invoice for
+                {{ draft.customerName ?? 'a customer' }}</a> at {{ draft.branchName }}@if (draft.startedOn) {, started {{ draft.startedOn | appDate }}}.
+                Finish the draft, or take the number off it, to sell this unit elsewhere.
+              </p>
+            }
             @if (unit.sales.length > 0) {
               <div class="erp-table-wrap">
                 <table class="erp-table">
