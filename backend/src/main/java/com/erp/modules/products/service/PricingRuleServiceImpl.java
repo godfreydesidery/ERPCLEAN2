@@ -497,12 +497,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
 
     /** One offer in full, with the items it would sell at or below cost. */
     private PromotionDto detailDto(Promotion p) {
-        Long branchId = p.getTargetBranchId();
-        if (branchId == null && RequestContext.get() != null
-                && p.getCompanyId().equals(RequestContext.get().companyId())) {
-            branchId = RequestContext.get().branchId();
-        }
-        return toDto(p, belowCostCheck.itemsBelowCost(p, branchId));
+        return toDto(p, belowCostCheck.itemsBelowCost(p));
     }
 
     private PromotionDto toDto(Promotion p) {

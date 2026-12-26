@@ -369,6 +369,21 @@ class OfferSaleIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void theBelowCostWarning_isGiven_whenTheOwnerWorksInAnotherBranch() {
+        ProductDto soap = stocked("Soap", "1180", "900");
+        ProductDto rice = stocked("Rice", "1180", "100");
+        Branch office = branches.save(new Branch(company, "OF2", "Head Office"));
+        RequestContext.set(new RequestContext.Principal(
+                rootId, "offer_root", true, company.getId(), office.getId(), null));
+
+        assertThat(offer("LOSS", soap, PromotionEffect.PERCENT_DISCOUNT, "30", null, null, null, false)
+                .belowCostItems()).singleElement()
+                .satisfies(i -> assertThat(i.productUid()).isEqualTo(soap.uid()));
+        assertThat(offer("FINE", rice, PromotionEffect.PERCENT_DISCOUNT, "30", null, null, null, false)
+                .belowCostItems()).isEmpty();
+    }
+
+    @Test
     void anAllowedBelowCostOffer_passesBlock_butNotWithADiscountOnTop() {
         ProductDto soap = stocked("Soap", "1180", "900");
         offer("LOSS", soap, PromotionEffect.PERCENT_DISCOUNT, "30", null, null, null, true);

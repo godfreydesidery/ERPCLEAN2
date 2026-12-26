@@ -13,7 +13,8 @@ export class OfferService {
   private readonly base = `${environment.apiBaseUrl}/pricing-rules/promotions`;
 
   list(companyId: string, page = 0, size = 20): Observable<{ rows: PromotionDto[]; meta: PageMeta }> {
-    const params = new HttpParams().set('companyId', companyId).set('page', page).set('size', size);
+    const params = new HttpParams().set('companyId', companyId).set('page', page).set('size', size)
+      .append('sort', 'status,asc').append('sort', 'effectiveTo,desc'); // running offers first
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     return this.http.get<ApiResponse<PromotionDto[]>>(this.base, { params, context }).pipe(
       map((env) => ({

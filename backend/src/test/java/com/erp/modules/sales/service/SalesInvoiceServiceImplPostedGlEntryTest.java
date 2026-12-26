@@ -75,6 +75,8 @@ class SalesInvoiceServiceImplPostedGlEntryTest {
     @Mock com.erp.platform.common.tax.VatFacts vatFacts;
     @Mock LineVatPolicy lineVat;
     @Mock InvoiceBuyerSnapshot buyerSnapshot;
+    // Offer savings are rounded to the currency's decimals (ADR-0086); a mock answers 0, as TZS does.
+    @Mock com.erp.platform.common.money.CurrencyMinorUnits minorUnits;
     @InjectMocks SalesInvoiceServiceImpl service;
 
     @org.junit.jupiter.api.BeforeEach

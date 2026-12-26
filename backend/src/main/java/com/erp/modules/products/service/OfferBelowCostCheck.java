@@ -17,19 +17,23 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 
 /**
  * The items an offer would sell at or below cost, shown to whoever saves it (ADR-0086). Compares
- * the offer price without VAT, per base unit, with the branch's average cost. An item with no cost
- * yet is not listed.
+ * the offer price without VAT, per base unit, with the branch's average cost. An offer for all
+ * branches is compared in every branch that has a cost, the dearest first. An item with no cost yet
+ * is not listed.
  */
 @Component
 public class OfferBelowCostCheck {
 
     private static final int MAX_LISTED = 50;
     private static final int MAX_SCANNED = 500;
+    /** Price look-ups shared between the items, so an offer on everything stays quick to save. */
+    private static final int MAX_PRICED = 1000;
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
     private final ProductRepository products;
@@ -48,24 +52,27 @@ public class OfferBelowCostCheck {
         this.vatFacts = vatFacts;
     }
 
-    public List<BelowCostItemDto> itemsBelowCost(Promotion offer, Long branchId) {
-        if (branchId == null) {
-            return List.of();
-        }
+    public List<BelowCostItemDto> itemsBelowCost(Promotion offer) {
         Long companyId = offer.getCompanyId();
         List<Product> covered = covered(offer);
         if (covered.isEmpty()) {
             return List.of();
         }
-        Map<Long, BigDecimal> avgCosts = costs.avgCosts(
-                companyId, branchId, covered.stream().map(Product::getId).toList());
+        Map<Long, Map<Long, BigDecimal>> byProduct = costs.avgCostsByBranch(
+                companyId, covered.stream().map(Product::getId).toList());
+        int branchesEach = Math.max(1, MAX_PRICED / covered.size());
         List<BelowCostItemDto> items = new ArrayList<>();
         for (Product product : covered) {
-            BigDecimal cost = avgCosts.get(product.getId());
-            if (cost == null || cost.signum() <= 0) {
-                continue;
-            }
-            check(offer, product, branchId, cost, items);
+            byProduct.getOrDefault(product.getId(), Map.of()).entrySet().stream()
+                    .filter(c -> c.getValue().signum() > 0)
+                    .filter(c -> offer.getTargetBranchId() == null
+                            || offer.getTargetBranchId().equals(c.getKey()))
+                    .sorted(Map.Entry.<Long, BigDecimal>comparingByValue().reversed())
+                    .limit(branchesEach)
+                    .map(c -> check(offer, product, c.getKey(), c.getValue()))
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .ifPresent(items::add);
             if (items.size() == MAX_LISTED) {
                 break;
             }
@@ -73,18 +80,19 @@ public class OfferBelowCostCheck {
         return items;
     }
 
-    private void check(Promotion offer, Product product, Long branchId, BigDecimal cost,
-                       List<BelowCostItemDto> items) {
+    /** The item when the offer takes it to or below this branch's cost, else null. */
+    private BelowCostItemDto check(Promotion offer, Product product, Long branchId,
+                                   BigDecimal cost) {
         Long unitId = offer.getUnitId() != null ? offer.getUnitId() : product.getBaseUnit().getId();
         BigDecimal factor = factorOf(product, unitId);
         if (factor == null) {
-            return;
+            return null;
         }
         UnitPriceQuoteResult quoted = prices.findSellingPriceQuote(new SellingPriceQuery(
                 offer.getCompanyId(), product.getId(), unitId, null, null, null, null, null,
                 branchId));
         if (!quoted.isResolved()) {
-            return;
+            return null;
         }
         UnitPriceQuoteDto price = quoted.price();
         BigDecimal offerPrice = offerUnitPrice(offer, price.amount());
@@ -104,9 +112,10 @@ public class OfferBelowCostCheck {
                             .findFirst()
                             .map(com.erp.modules.products.domain.entity.UnitOfMeasure::getName)
                             .orElse(null);
-            items.add(new BelowCostItemDto(product.getId(), product.getUid(), product.getName(),
-                    unitName, offerPrice.setScale(2, RoundingMode.HALF_UP)));
+            return new BelowCostItemDto(product.getId(), product.getUid(), product.getName(),
+                    unitName, offerPrice.setScale(2, RoundingMode.HALF_UP));
         }
+        return null;
     }
 
     /** What one unit sells for under the offer, in the price's VAT basis. */
