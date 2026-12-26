@@ -9135,11 +9135,35 @@ abstract class AppLocalizations {
   /// **'Orders and payments go on at the main till. This device works again when the internet is back.'**
   String get restOffUseMainTillBody;
 
-  /// where: Restaurant without internet > after sending; station = name(s) of the kitchen or bar
+  /// where: Restaurant without internet > dialog after sending, when a station has no printer (title); them = the kitchen or bar staff
   ///
   /// In en, this message translates to:
-  /// **'{station} has no printer on this till. Tell them yourself.'**
-  String restOffStationNoPrinter(String station);
+  /// **'Tell them now'**
+  String get restOffTellTitle;
+
+  /// where: Restaurant without internet > dialog after sending, above the items; stations = name(s) of the kitchen or bar
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{stations} has no printer on this till. Tell them this order yourself.} other{{stations} have no printer on this till. Tell them this order yourself.}}'**
+  String restOffStationNoPrinter(int count, String stations);
+
+  /// where: Offline sales screen > orders the server saved with a remark, for example another quantity (title)
+  ///
+  /// In en, this message translates to:
+  /// **'Notes from the server'**
+  String get restOffNotesTitle;
+
+  /// where: Offline sales screen > orders the server saved with a remark (text)
+  ///
+  /// In en, this message translates to:
+  /// **'These orders were saved. Check the difference with the waiter, then close the note here.'**
+  String get restOffNotesExplain;
+
+  /// where: Offline strip > orders the server saved with a remark
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The server has a note about 1 order. Open Details.} other{The server has notes about {count} orders. Open Details.}}'**
+  String restOffNotesCount(int count);
 
   /// where: Restaurant > the floor is locked after the internet came back (title)
   ///

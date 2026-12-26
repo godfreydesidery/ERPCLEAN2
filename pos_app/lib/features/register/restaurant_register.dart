@@ -1027,14 +1027,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final order = _order;
     if (order != null) slips = [for (final s in slips) s.forOrder(order)];
     final failures = await _printing.printSlips(slips, mode: mode);
-    final handedOff = await _printing.handedOff(slips);
+    final unprinted = await _printing.handedOffSlips(slips);
+    final handedOff = {for (final s in unprinted) s.stationName}.toList();
     if (!mounted) return;
     final t = context.l10n;
     // Without internet no other device can print it: somebody has to walk over.
     if (_offline && handedOff.isNotEmpty) {
-      showToast(context, t.restOffStationNoPrinter(handedOff.join(t.restRegListAnd)),
-          duration: const Duration(seconds: 6));
-      if (failures.isEmpty) return;
+      await showTellStations(context, unprinted);
+      if (failures.isEmpty || !mounted) return;
     }
     if (failures.isEmpty) {
       // A shared till is where the station printers are normally chosen, so a
@@ -1042,7 +1042,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       // relies on a kitchen till printing for every device; saying so each time
       // would only nag.
       if (handedOff.isNotEmpty && _sharedTill) {
-        final missing = handedOff.join(t.restRegListAnd);
+        final missing = stationList(handedOff, t);
         final action = okMessage ?? t.restRegSent;
         showToast(
             context,
@@ -1054,7 +1054,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       }
       if (okMessage != null) {
         showToast(context,
-            t.restRegSentTo(okMessage, slips.map((s) => s.stationName).join(t.restRegListAnd)),
+            t.restRegSentTo(okMessage,
+                stationList({for (final s in slips) s.stationName}.toList(), t)),
             ok: true);
       }
       return;
@@ -1064,7 +1065,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     await showSlipFailures(context, failures, (slip) async {
       final again = await _printing.printSlips([slip]);
       return again.isEmpty ? null : again.first.message;
-    });
+    }, offline: _offline);
   }
 
   Future<void> _reprintLast() async {

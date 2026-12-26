@@ -5513,8 +5513,37 @@ class AppLocalizationsEn extends AppLocalizations {
       'Orders and payments go on at the main till. This device works again when the internet is back.';
 
   @override
-  String restOffStationNoPrinter(String station) {
-    return '$station has no printer on this till. Tell them yourself.';
+  String get restOffTellTitle => 'Tell them now';
+
+  @override
+  String restOffStationNoPrinter(int count, String stations) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$stations have no printer on this till. Tell them this order yourself.',
+      one:
+          '$stations has no printer on this till. Tell them this order yourself.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restOffNotesTitle => 'Notes from the server';
+
+  @override
+  String get restOffNotesExplain =>
+      'These orders were saved. Check the difference with the waiter, then close the note here.';
+
+  @override
+  String restOffNotesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The server has notes about $count orders. Open Details.',
+      one: 'The server has a note about 1 order. Open Details.',
+    );
+    return '$_temp0';
   }
 
   @override

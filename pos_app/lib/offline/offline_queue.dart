@@ -62,6 +62,7 @@ class QueueSnapshot {
     this.paymentKeys = const {},
     this.adds = const [],
     this.keepsLineUids = false,
+    this.orderNotes = const [],
     this.lastSyncAt,
     this.lastSyncError,
   });
@@ -91,6 +92,9 @@ class QueueSnapshot {
   /// showed it. Never assumed: with an older server an unanswered item would
   /// otherwise be on the order twice.
   final bool keepsLineUids;
+
+  /// Remarks of the server on orders it saved, until staff close them.
+  final List<OrderNote> orderNotes;
   final DateTime? lastSyncAt;
   final String? lastSyncError;
 
@@ -129,6 +133,7 @@ class QueueSnapshot {
     Map<String, String>? paymentKeys,
     List<UnansweredAdd>? adds,
     bool? keepsLineUids,
+    List<OrderNote>? orderNotes,
     DateTime? lastSyncAt,
     String? lastSyncError,
     bool clearSyncError = false,
@@ -144,6 +149,7 @@ class QueueSnapshot {
         paymentKeys: paymentKeys ?? this.paymentKeys,
         adds: adds ?? this.adds,
         keepsLineUids: keepsLineUids ?? this.keepsLineUids,
+        orderNotes: orderNotes ?? this.orderNotes,
         lastSyncAt: lastSyncAt ?? this.lastSyncAt,
         lastSyncError: clearSyncError ? null : (lastSyncError ?? this.lastSyncError),
       );
@@ -160,6 +166,7 @@ class QueueSnapshot {
         if (paymentKeys.isNotEmpty) 'paymentKeys': paymentKeys,
         if (adds.isNotEmpty) 'adds': [for (final a in adds) a.toJson()],
         if (keepsLineUids) 'keepsLineUids': true,
+        if (orderNotes.isNotEmpty) 'orderNotes': [for (final n in orderNotes) n.toJson()],
         'lastSyncAt': lastSyncAt?.toUtc().toIso8601String(),
         'lastSyncError': lastSyncError,
       };
@@ -179,6 +186,7 @@ class QueueSnapshot {
         },
         adds: asList(j['adds'], UnansweredAdd.fromJson),
         keepsLineUids: asBool(j['keepsLineUids']),
+        orderNotes: asList(j['orderNotes'], OrderNote.fromJson),
         lastSyncAt: asDate(j['lastSyncAt'])?.toUtc(),
         lastSyncError: asStr(j['lastSyncError']),
       );
@@ -516,6 +524,15 @@ class OfflineQueue {
         ]));
       });
 
+  /// Staff have read a remark on a saved order.
+  Future<void> dismissOrderNote(OrderNote note) => _serial(() async {
+        await _ensureLoaded();
+        await _persist(_snap.copyWith(orderNotes: [
+          for (final n in _snap.orderNotes)
+            if (!(n.clientKey == note.clientKey && n.message == note.message)) n
+        ]));
+      });
+
   /// Staff have read why an order was refused.
   Future<void> dismissRefusedOrder(String clientKey) => _serial(() async {
         await _ensureLoaded();
@@ -819,12 +836,28 @@ class OfflineQueue {
               s
         ];
 
+        final notes = [..._snap.orderNotes];
+        for (final (:order, :result) in told) {
+          final message = result.message?.trim() ?? '';
+          if (!result.saved || message.isEmpty) continue;
+          if (notes.any((n) => n.clientKey == order.clientKey && n.message == message)) continue;
+          notes.add(OrderNote(
+            clientKey: order.clientKey,
+            number: result.orderNumber ?? order.number,
+            tableName: order.tableName,
+            waiterName: order.waiterName,
+            message: message,
+            at: at,
+          ));
+        }
+
         await _persist(_snap.copyWith(
           sales: remaining,
           shifts: shifts,
           periods: periods,
           held: held,
           orders: orders,
+          orderNotes: notes,
           lastSyncAt: at,
           clearSyncError: true,
         ));

@@ -38,7 +38,7 @@ class SlipLine {
 /// an order line of its own since ADR-0085 D). An item with add-ons, and
 /// everything on a VOID slip, stays as it is. Only the print changes: the slip
 /// keeps the uid of every line, so each is known to be printed.
-List<PrepSlipLine> _printed(PrepSlip slip) {
+List<PrepSlipLine> printedItems(PrepSlip slip) {
   if (slip.isVoid) return slip.lines;
   final all = slip.lines;
   final out = <PrepSlipLine>[];
@@ -65,6 +65,19 @@ List<PrepSlipLine> _printed(PrepSlip slip) {
     }
   }
   return out;
+}
+
+/// What a slip says, to be read out to a station that gets no paper:
+/// "KITCHEN: 2 x Burger", then one line per further item, with its add-ons and
+/// note.
+String spokenSlip(PrepSlip slip) {
+  final lines = <String>[];
+  for (final l in printedItems(slip)) {
+    final note = l.note?.trim() ?? '';
+    lines.add('${l.addOn ? '+ ' : ''}${_qty(l.quantity)} x ${l.productName}'
+        '${note.isEmpty ? '' : ' ($note)'}');
+  }
+  return '${slip.stationName}: ${lines.join('\n')}';
 }
 
 /// A slip for one prep station. Says WHAT to make (or stop making) and for
@@ -104,7 +117,7 @@ List<SlipLine> buildSlipLines(PrepSlip slip,
     SlipLine(rule(width)),
   ];
   // Course headings only when the slip spans more than one course.
-  final items = _printed(slip);
+  final items = printedItems(slip);
   final courses = items.where((l) => !l.addOn).map((l) => l.course).toSet();
   int? course;
   for (final l in items) {
