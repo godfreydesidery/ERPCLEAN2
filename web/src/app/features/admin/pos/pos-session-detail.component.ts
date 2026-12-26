@@ -6,19 +6,30 @@ import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
+  CloseCountRequest,
   CloseSessionRequest,
+  PosDenominationDto,
   PosPayoutRequest,
-  PosPayoutType,
   PosSessionDto,
-  PosSessionStatus,
+  PosTenderType,
   ReconcileSessionRequest,
   XReadDto,
   ZReadDto,
 } from './models/pos.model';
 import { PosService } from './pos.service';
+import { PosSessionSafeComponent } from './pos-session-safe.component';
+import { CASH_DENOMINATIONS } from '../../../shared/cash-denominations';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+
+/** Payment types counted beside the cash; blank = not counted. */
+const OTHER_TENDERS: readonly { type: PosTenderType; label: string }[] = [
+  { type: 'MOBILE_MONEY', label: 'Mobile money' },
+  { type: 'CARD', label: 'Card' },
+  { type: 'CHEQUE', label: 'Cheque' },
+];
+
 /**
  * POS Session detail: header, shift-report panel, payout form, close form, reconcile.
  * Route: /admin/pos/sessions/uid/:uid
@@ -26,7 +37,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-pos-session-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, RouterLink],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, PosSessionSafeComponent, RouterLink],
   templateUrl: './pos-session-detail.component.html',
   styleUrl: './pos-session-detail.component.scss',
 })
@@ -60,7 +71,6 @@ export class PosSessionDetailComponent {
 
   // ── Payout form ────────────────────────────────────────────────────────────
   readonly showPayoutForm = signal(false);
-  readonly payoutType = signal<PosPayoutType>('PAID_OUT');
   readonly payoutAmount = signal('');
   readonly payoutReason = signal('');
   readonly paying = signal(false);
@@ -70,6 +80,17 @@ export class PosSessionDetailComponent {
   readonly showCloseForm = signal(false);
   readonly countedCash = signal('');
   readonly closeNotes = signal('');
+  readonly otherTenders = OTHER_TENDERS;
+  readonly otherCounts = signal<Partial<Record<PosTenderType, string>>>({});
+  readonly denominations = CASH_DENOMINATIONS;
+  readonly denominationQty = signal<Readonly<Record<number, string | undefined>>>({});
+  /** The company asks for a note and coin count (ADR-0084 A-5), so the cash total is worked out from it. */
+  readonly mustCountNotes = computed(() => !!this.entity()?.countByDenomination);
+  readonly chosenCountNotes = signal(false);
+  readonly countingNotes = computed(() => this.mustCountNotes() || this.chosenCountNotes());
+  readonly notesTotal = computed(() =>
+    CASH_DENOMINATIONS.reduce((sum, value) => sum + value * (+(this.denominationQty()[value] ?? '') || 0), 0),
+  );
   readonly closing = signal(false);
   readonly closeError = signal<string | null>(null);
 
@@ -77,6 +98,12 @@ export class PosSessionDetailComponent {
   readonly reconciling = signal(false);
   readonly reconcileError = signal<string | null>(null);
   readonly reconcileNotes = signal('');
+  readonly varianceReason = signal('');
+  /** Above the company's limit a reason is required; below it, a difference may still be explained. */
+  readonly reasonRequired = computed(() => !!this.entity()?.needsVarianceReason);
+  readonly showVarianceReason = computed(
+    () => this.reasonRequired() || +(this.entity()?.varianceAmount ?? 0) !== 0,
+  );
   readonly showReconcileForm = signal(false);
 
   // ── Permissions ────────────────────────────────────────────────────────────
@@ -84,7 +111,21 @@ export class PosSessionDetailComponent {
   readonly canReconcile = computed(() => this.session.hasPermission('POS.SESSION.RECONCILE'));
   readonly canView = computed(() => this.session.hasPermission('POS.SESSION.VIEW'));
 
-  readonly payoutTypes: PosPayoutType[] = ['PAID_OUT', 'REFUND'];
+  /** Counted against the system, per payment type. The system side is hidden from a blind counter. */
+  readonly countRows = computed(() =>
+    (this.entity()?.counts ?? []).map((c) => {
+      const system = c.systemAmount ?? null;
+      return {
+        tenderType: c.tenderType,
+        counted: +c.amount,
+        system: system === null ? null : +system,
+        difference: system === null ? null : +c.amount - +system,
+        denominations: c.denominations ?? [],
+      };
+    }),
+  );
+  readonly showSystemCounts = computed(() => this.countRows().some((r) => r.system !== null));
+  readonly notesCounted = computed(() => this.countRows().flatMap((r) => r.denominations));
 
   constructor() {
     queueMicrotask(() => this.init());
@@ -138,7 +179,7 @@ export class PosSessionDetailComponent {
     if (!amount || isNaN(+amount) || +amount <= 0) { this.payoutError.set('Enter a valid positive amount.'); return; }
     if (!reason) { this.payoutError.set('Reason is required.'); return; }
 
-    const request: PosPayoutRequest = { payoutType: this.payoutType(), amount, reason };
+    const request: PosPayoutRequest = { payoutType: 'PAID_OUT', amount, reason };
     this.paying.set(true);
     this.payoutError.set(null);
 
@@ -148,7 +189,7 @@ export class PosSessionDetailComponent {
         this.payoutAmount.set('');
         this.payoutReason.set('');
         this.showPayoutForm.set(false);
-        this.alerts.success('Payout recorded', `${request.payoutType} — ${amount}`);
+        this.alerts.success('Payout recorded', amount);
         this.loadReport(this.uid());
       },
       error: (err: unknown) => {
@@ -165,12 +206,54 @@ export class PosSessionDetailComponent {
     this.closeError.set(null);
   }
 
-  closeSession(): void {
-    // type="number" stores a JS number in the signal; coerce before .trim() to avoid crash.
-    const counted = String(this.countedCash() ?? '').trim();
-    if (!counted || isNaN(+counted) || +counted < 0) { this.closeError.set('Enter a valid counted cash amount.'); return; }
+  setDenominationQty(value: number, quantity: string | number | null): void {
+    this.denominationQty.update((q) => ({ ...q, [value]: String(quantity ?? '') }));
+  }
 
-    const request: CloseSessionRequest = { countedCashAmount: counted, notes: this.closeNotes().trim() || undefined };
+  setOtherCount(type: PosTenderType, amount: string | number | null): void {
+    this.otherCounts.update((c) => ({ ...c, [type]: String(amount ?? '') }));
+  }
+
+  /** The typed note and coin rows, or null when none is typed or one is not a whole number. */
+  private countedNotes(): PosDenominationDto[] | null {
+    const typed = CASH_DENOMINATIONS
+      .map((value) => ({ value, text: (this.denominationQty()[value] ?? '').trim() }))
+      .filter((r) => r.text !== '')
+      .map((r) => ({ value: r.value, quantity: +r.text }));
+    if (typed.length === 0 || typed.some((r) => !Number.isInteger(r.quantity) || r.quantity < 0)) return null;
+    // An empty drawer is still a count: keep the zero rows only when there is nothing else.
+    const present = typed.filter((r) => r.quantity > 0);
+    return present.length > 0 ? present : typed;
+  }
+
+  closeSession(): void {
+    let counted: string;
+    let notes: PosDenominationDto[] | null = null;
+    if (this.countingNotes()) {
+      notes = this.countedNotes();
+      if (!notes) { this.closeError.set('Count the notes and coins: enter whole numbers.'); return; }
+      counted = String(this.notesTotal());
+    } else {
+      // type="number" stores a JS number in the signal; coerce before .trim() to avoid crash.
+      counted = String(this.countedCash() ?? '').trim();
+      if (!counted || isNaN(+counted) || +counted < 0) { this.closeError.set('Enter a valid counted cash amount.'); return; }
+    }
+
+    const counts: CloseCountRequest[] = [
+      { tenderType: 'CASH', amount: counted, ...(notes ? { denominations: notes } : {}) },
+    ];
+    for (const { type, label } of OTHER_TENDERS) {
+      const amount = (this.otherCounts()[type] ?? '').trim();
+      if (!amount) continue;
+      if (!(+amount >= 0)) { this.closeError.set(`Enter a valid ${label.toLowerCase()} amount, or leave it blank.`); return; }
+      counts.push({ tenderType: type, amount });
+    }
+
+    const request: CloseSessionRequest = {
+      countedCashAmount: counted,
+      notes: this.closeNotes().trim() || undefined,
+      counts,
+    };
     this.closing.set(true);
     this.closeError.set(null);
 
@@ -196,7 +279,17 @@ export class PosSessionDetailComponent {
   }
 
   reconcile(): void {
-    const request: ReconcileSessionRequest = { notes: this.reconcileNotes().trim() || undefined };
+    const notes = this.reconcileNotes().trim();
+    const reason = this.varianceReason().trim();
+    // The server takes the notes as the reason too, so either one will do.
+    if (this.reasonRequired() && !reason && !notes) {
+      this.reconcileError.set('Give a reason for the cash difference.');
+      return;
+    }
+    const request: ReconcileSessionRequest = {
+      notes: notes || undefined,
+      ...(reason ? { varianceReason: reason } : {}),
+    };
     this.reconciling.set(true);
     this.reconcileError.set(null);
 
@@ -218,6 +311,11 @@ export class PosSessionDetailComponent {
   }
 
   // ── Display helpers ────────────────────────────────────────────────────────
+
+  /** Payouts without the safe drops, which have their own line; together they are the cash paid out. */
+  otherPayouts(read: XReadDto | ZReadDto): number {
+    return +read.totalPayoutsNetAmount - +(read.safeDropTotal ?? 0);
+  }
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

@@ -1,0 +1,108 @@
+@if (visible()) {
+  <div class="erp-card mb-3">
+    <div class="erp-card__head">
+      <h2><i class="bi bi-safe me-1" aria-hidden="true"></i>Safe</h2>
+      <span class="spacer"></span>
+      @if (canMove()) {
+        <button type="button" class="btn btn-sm btn-outline-primary" aria-haspopup="dialog"
+                (click)="open('drop')">
+          <i class="bi bi-box-arrow-in-down me-1" aria-hidden="true"></i>Safe drop
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-primary" aria-haspopup="dialog"
+                (click)="open('topUp')">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add float
+        </button>
+      }
+    </div>
+    <div class="erp-card__body">
+      <p class="text-muted small mb-2">
+        @if (hasSafe()) {
+          This till's cash goes to <strong>{{ posSession().safeAccountName }}</strong>.
+        } @else {
+          This till no longer has a safe.
+        }
+      </p>
+      @if (topUpsFailed()) {
+        <p class="text-danger small mb-0" role="alert">
+          We could not load the float added to this shift. Refresh the page to try again.
+        </p>
+      } @else if (topUps().length === 0) {
+        <p class="text-muted small mb-0">No float has been added since this shift opened.</p>
+      } @else {
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Float added to this shift</caption>
+            <thead>
+              <tr>
+                <th scope="col">Added at</th>
+                <th scope="col">Added by</th>
+                <th scope="col">Approved by</th>
+                <th scope="col">Note</th>
+                <th scope="col" class="text-end">Float added</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (t of topUps(); track t.uid) {
+                <tr>
+                  <td>{{ (t.recordedAt | appDate:'datetime') || '—' }}</td>
+                  <td>{{ t.recordedByName || '—' }}</td>
+                  <td>{{ t.approvedByName || '—' }}</td>
+                  <td>{{ t.note || '—' }}</td>
+                  <td class="num">{{ +t.amount | number:'1.2-2' }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <th scope="row" colspan="4">Total float added</th>
+                <td class="num fw-semibold">{{ topUpTotal() | number:'1.2-2' }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      }
+    </div>
+  </div>
+}
+
+@if (approving()) {
+  <app-manager-approval-dialog permissionCode="POS.SESSION.RECONCILE"
+                               reason="Adding float to this till needs a supervisor."
+                               (approved)="onApproved($event)"
+                               (cancelled)="approving.set(false)" />
+} @else if (move(); as m) {
+  <app-modal [title]="m === 'drop' ? 'Safe drop' : 'Add float'" size="sm" [busy]="saving()" (closed)="close()">
+    <form (ngSubmit)="submit()" [attr.aria-label]="m === 'drop' ? 'Safe drop' : 'Add float'">
+      <p class="text-muted small">
+        @if (m === 'drop') {
+          Move cash from the drawer to {{ posSession().safeAccountName }}.
+        } @else {
+          Move cash from {{ posSession().safeAccountName }} to the drawer.
+        }
+      </p>
+      <div class="erp-field mb-2">
+        <label class="form-label" for="safeAmount">Amount <span class="text-danger" aria-hidden="true">*</span></label>
+        <input id="safeAmount" name="safeAmount" type="number" class="form-control" min="0.01" step="0.01"
+               [ngModel]="amount()" (ngModelChange)="amount.set($event)" [disabled]="saving()" />
+      </div>
+      <div class="erp-field">
+        <label class="form-label" for="safeNote">Note</label>
+        <input id="safeNote" name="safeNote" type="text" class="form-control" maxlength="255" autocomplete="off"
+               [ngModel]="note()" (ngModelChange)="note.set($event)" [disabled]="saving()" />
+      </div>
+      @if (formError(); as msg) {
+        <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+      }
+      <div class="app-modal__actions">
+        <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="close()">Cancel</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">
+          @if (saving()) {
+            <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Saving…
+          } @else {
+            {{ m === 'drop' ? 'Move to safe' : 'Add float' }}
+          }
+        </button>
+      </div>
+    </form>
+  </app-modal>
+}

@@ -41,8 +41,8 @@
             </a>
             <span class="status-tag"
                   [class.status-tag--ok]="s.status === 'OPEN' || s.status === 'RECONCILED'"
-                  [class.status-tag--neutral]="s.status === 'CLOSED'">
-              <span class="status-tag__dot"></span>{{ s.status | enumLabel }}
+                  [class.status-tag--warn]="s.status === 'CLOSED'">
+              <span class="status-tag__dot"></span>{{ s.status === 'CLOSED' ? 'Closed, not yet confirmed' : (s.status | enumLabel) }}
             </span>
           </div>
           <div class="erp-card__body">
@@ -76,6 +76,12 @@
                 <span class="erp-kpi__label">Reconciled At</span>
                 <span class="erp-kpi__value">{{ (s.reconciledAt | appDate:'datetime') || '—' }}</span>
               </div>
+              @if (s.reconciledByName) {
+                <div class="erp-kpi">
+                  <span class="erp-kpi__label">Reconciled by</span>
+                  <span class="erp-kpi__value">{{ s.reconciledByName }}</span>
+                </div>
+              }
               <div class="erp-kpi">
                 <span class="erp-kpi__label">Opening Float</span>
                 <span class="erp-kpi__value">{{ +s.openingFloatAmount | number:'1.2-2' }}</span>
@@ -135,11 +141,72 @@
                 Their cash was already in the counted drawer, so it explains part of the variance.
               </p>
             }
+            @if (s.varianceReason) {
+              <p class="small mt-2 mb-0"><strong>Reason for the difference:</strong> {{ s.varianceReason }}</p>
+            }
             @if (s.notes) {
               <p class="text-muted small mt-2 mb-0">{{ s.notes }}</p>
             }
           </div>
         </div>
+
+        <app-pos-session-safe [posSession]="s" (moved)="loadReport(s.uid)" />
+
+        @if (countRows().length > 0) {
+          <div class="erp-card mb-3">
+            <div class="erp-card__head"><h2>Counted at close</h2></div>
+            <div class="erp-card__body">
+              <div class="erp-table-wrap">
+                <table class="erp-table">
+                  <caption class="visually-hidden">Counted at close, by payment type</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Payment type</th>
+                      <th scope="col" class="text-end">Counted</th>
+                      @if (showSystemCounts()) {
+                        <th scope="col" class="text-end">System</th>
+                        <th scope="col" class="text-end">Difference</th>
+                      }
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (c of countRows(); track c.tenderType) {
+                      <tr>
+                        <td>{{ c.tenderType | enumLabel }}</td>
+                        <td class="num">{{ c.counted | number:'1.2-2' }}</td>
+                        @if (showSystemCounts()) {
+                          <td class="num">{{ c.system === null ? '—' : (c.system | number:'1.2-2') }}</td>
+                          <td class="num">
+                            @if (c.difference === null) {
+                              —
+                            } @else {
+                              <span class="status-tag"
+                                    [class.status-tag--ok]="c.difference === 0"
+                                    [class.status-tag--info]="c.difference > 0"
+                                    [class.status-tag--danger]="c.difference < 0">{{ c.difference | number:'1.2-2' }}</span>
+                            }
+                          </td>
+                        }
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+              @if (notesCounted().length > 0) {
+                <p class="small mt-2 mb-0"><strong>Notes and coins:</strong>
+                  @for (d of notesCounted(); track d.value; let last = $last) {
+                    {{ d.value | number }} × {{ d.quantity }}{{ last ? '' : ', ' }}
+                  }
+                </p>
+              }
+              @if (showSystemCounts() && countRows().length > 1) {
+                <p class="text-muted small mt-2 mb-0">
+                  Only the cash difference is booked. Other differences are shown so they can be followed up.
+                </p>
+              }
+            </div>
+          </div>
+        }
 
         <!-- Shift report — X-read while the shift is running, Z-read once it is reconciled -->
         @if (showShiftReport()) {
@@ -197,8 +264,16 @@
                         <dd class="col-sm-8 font-monospace">{{ +z.openingFloatAmount | number:'1.2-2' }}</dd>
                         <dt class="col-sm-4 text-muted">Sales Total</dt>
                         <dd class="col-sm-8 font-monospace">{{ +z.totalSalesAmount | number:'1.2-2' }}</dd>
+                        @if (+(z.topUpTotal ?? 0) !== 0) {
+                          <dt class="col-sm-4 text-muted">Float added</dt>
+                          <dd class="col-sm-8 font-monospace">{{ +z.topUpTotal! | number:'1.2-2' }}</dd>
+                        }
+                        @if (+(z.safeDropTotal ?? 0) !== 0) {
+                          <dt class="col-sm-4 text-muted">Moved to the safe</dt>
+                          <dd class="col-sm-8 font-monospace">{{ +z.safeDropTotal! | number:'1.2-2' }}</dd>
+                        }
                         <dt class="col-sm-4 text-muted">Payouts</dt>
-                        <dd class="col-sm-8 font-monospace">{{ +z.totalPayoutsNetAmount | number:'1.2-2' }}</dd>
+                        <dd class="col-sm-8 font-monospace">{{ otherPayouts(z) | number:'1.2-2' }}</dd>
                         <dt class="col-sm-4 text-muted">Expected Cash</dt>
                         <dd class="col-sm-8 font-monospace">{{ +z.expectedCashAmount | number:'1.2-2' }}</dd>
                         <dt class="col-sm-4 text-muted">Counted Cash</dt>
@@ -229,8 +304,16 @@
                         <dd class="col-sm-8">{{ x.branchName ?? '—' }}</dd>
                         <dt class="col-sm-4 text-muted">Sales Total</dt>
                         <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
+                        @if (+(x.topUpTotal ?? 0) !== 0) {
+                          <dt class="col-sm-4 text-muted">Float added</dt>
+                          <dd class="col-sm-8 font-monospace">{{ +x.topUpTotal! | number:'1.2-2' }}</dd>
+                        }
+                        @if (+(x.safeDropTotal ?? 0) !== 0) {
+                          <dt class="col-sm-4 text-muted">Moved to the safe</dt>
+                          <dd class="col-sm-8 font-monospace">{{ +x.safeDropTotal! | number:'1.2-2' }}</dd>
+                        }
                         <dt class="col-sm-4 text-muted">Payouts</dt>
-                        <dd class="col-sm-8 font-monospace">{{ +x.totalPayoutsNetAmount | number:'1.2-2' }}</dd>
+                        <dd class="col-sm-8 font-monospace">{{ otherPayouts(x) | number:'1.2-2' }}</dd>
                         <!-- POS-04 blind cash-up: the server withholds expected cash (null) from a reader
                              who may not settle the till. -->
                         @if (x.expectedCashAmount != null) {
@@ -296,19 +379,10 @@
             </div>
             <div class="erp-card__body">
               <form id="payoutForm" (ngSubmit)="recordPayout()" aria-label="Record payout">
+                <p class="text-muted small">
+                  Cash taken out of the drawer. To give a customer their money back, use a sales return.
+                </p>
                 <div class="erp-form-grid">
-                  <div class="erp-field">
-                    <label class="form-label" for="payoutTypeField">
-                      Type <span class="text-danger" aria-hidden="true">*</span>
-                    </label>
-                    <select id="payoutTypeField" name="payoutTypeField" class="form-select"
-                            [ngModel]="payoutType()" (ngModelChange)="payoutType.set($event)"
-                            [disabled]="paying()">
-                      @for (pt of payoutTypes; track pt) {
-                        <option [value]="pt">{{ pt }}</option>
-                      }
-                    </select>
-                  </div>
                   <div class="erp-field">
                     <label class="form-label" for="payoutAmountField">
                       Amount <span class="text-danger" aria-hidden="true">*</span>
@@ -351,16 +425,73 @@
             </div>
             <div class="erp-card__body">
               <form id="closeForm" (ngSubmit)="closeSession()" aria-label="Close session">
-                <div class="erp-form-grid">
-                  <div class="erp-field">
-                    <label class="form-label" for="countedCashField">
-                      Counted Cash <span class="text-danger" aria-hidden="true">*</span>
-                    </label>
-                    <input id="countedCashField" name="countedCashField" type="number"
-                           class="form-control" min="0" step="0.01"
-                           [ngModel]="countedCash()" (ngModelChange)="countedCash.set($event)"
+                @if (!mustCountNotes()) {
+                  <div class="form-check form-switch mb-2">
+                    <input type="checkbox" role="switch" class="form-check-input" id="countNotesSwitch"
+                           name="countNotesSwitch"
+                           [ngModel]="chosenCountNotes()" (ngModelChange)="chosenCountNotes.set($event)"
                            [disabled]="closing()" />
+                    <label class="form-check-label" for="countNotesSwitch">Count by note and coin</label>
                   </div>
+                }
+                @if (countingNotes()) {
+                  <div class="erp-table-wrap mb-3" style="max-width:420px">
+                    <table class="erp-table">
+                      <caption class="visually-hidden">Notes and coins in the drawer</caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">Note or coin</th>
+                          <th scope="col">How many</th>
+                          <th scope="col" class="text-end">Value</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (value of denominations; track value) {
+                          <tr>
+                            <th scope="row">{{ value | number }}</th>
+                            <td>
+                              <label class="visually-hidden" [for]="'closeQty-' + value">How many {{ value }}</label>
+                              <input type="number" class="form-control form-control-sm" min="0" step="1"
+                                     [id]="'closeQty-' + value" [name]="'closeQty-' + value"
+                                     [ngModel]="denominationQty()[value] ?? ''"
+                                     (ngModelChange)="setDenominationQty(value, $event)"
+                                     [disabled]="closing()" />
+                            </td>
+                            <td class="num">{{ value * (+(denominationQty()[value] ?? '') || 0) | number:'1.2-2' }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                      <tfoot>
+                        <tr>
+                          <th scope="row" colspan="2">Counted cash</th>
+                          <td class="num fw-semibold">{{ notesTotal() | number:'1.2-2' }}</td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                }
+                <div class="erp-form-grid">
+                  @if (!countingNotes()) {
+                    <div class="erp-field">
+                      <label class="form-label" for="countedCashField">
+                        Counted Cash <span class="text-danger" aria-hidden="true">*</span>
+                      </label>
+                      <input id="countedCashField" name="countedCashField" type="number"
+                             class="form-control" min="0" step="0.01"
+                             [ngModel]="countedCash()" (ngModelChange)="countedCash.set($event)"
+                             [disabled]="closing()" />
+                    </div>
+                  }
+                  @for (t of otherTenders; track t.type) {
+                    <div class="erp-field">
+                      <label class="form-label" [for]="'count-' + t.type">{{ t.label }} total</label>
+                      <input type="number" class="form-control" min="0" step="0.01"
+                             [id]="'count-' + t.type" [name]="'count-' + t.type"
+                             aria-describedby="otherCountsHint"
+                             [ngModel]="otherCounts()[t.type] ?? ''" (ngModelChange)="setOtherCount(t.type, $event)"
+                             [disabled]="closing()" />
+                    </div>
+                  }
                   <div class="erp-field">
                     <label class="form-label" for="closeNotesField">Notes</label>
                     <input id="closeNotesField" name="closeNotesField" type="text"
@@ -369,6 +500,10 @@
                            [disabled]="closing()" autocomplete="off" />
                   </div>
                 </div>
+                <p id="otherCountsHint" class="text-muted small mt-2 mb-0">
+                  For mobile money, card and cheque, enter the total from the phone, card machine slip or
+                  cheques. Leave blank what you did not count.
+                </p>
                 @if (closeError(); as msg) {
                   <p class="text-danger small mt-2 mb-2" role="alert">{{ msg }}</p>
                 }
@@ -394,6 +529,19 @@
             <div class="erp-card__body">
               <form id="reconcileForm" (ngSubmit)="reconcile()" aria-label="Reconcile session">
                 <div class="erp-form-grid">
+                  @if (showVarianceReason()) {
+                    <div class="erp-field full">
+                      <label class="form-label" for="varianceReasonField">
+                        Reason for the cash difference
+                        @if (reasonRequired()) { <span class="text-danger" aria-hidden="true">*</span> }
+                      </label>
+                      <input id="varianceReasonField" name="varianceReasonField" type="text"
+                             class="form-control" maxlength="255"
+                             [attr.aria-required]="reasonRequired() ? 'true' : null"
+                             [ngModel]="varianceReason()" (ngModelChange)="varianceReason.set($event)"
+                             [disabled]="reconciling()" autocomplete="off" />
+                    </div>
+                  }
                   <div class="erp-field full">
                     <label class="form-label" for="reconcileNotesField">Notes</label>
                     <input id="reconcileNotesField" name="reconcileNotesField" type="text"

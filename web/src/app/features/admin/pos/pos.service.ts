@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
-import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
+import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import { SalesInvoiceDto } from '../models/sales.model';
 import {
@@ -14,14 +14,17 @@ import {
   PostedHeldSaleDto,
   OpenSessionRequest,
   PosPayoutRequest,
+  PosSafeMoveRequest,
   PosSaleRequest,
   PosSessionDto,
   PosSessionStatus,
   PosTenderAccountDto,
   PosTillDto,
   PosTillHealthDto,
+  PosTopUpDto,
   ReconcileSessionRequest,
   SetPosTenderAccountRequest,
+  UpdatePosTillRequest,
   XReadDto,
   ZReadDto,
 } from './models/pos.model';
@@ -66,6 +69,11 @@ export class PosService {
 
   createTill(request: CreatePosTillRequest): Observable<PosTillDto> {
     return this.http.post<PosTillDto>(this.tillBase, request);
+  }
+
+  /** ADR-0084 A-1: rename a till and set or clear its safe. POS.TILL.MANAGE. */
+  updateTill(uid: string, request: UpdatePosTillRequest): Observable<PosTillDto> {
+    return this.http.put<PosTillDto>(`${this.tillBase}/uid/${uid}`, request);
   }
 
   /** Deactivate till. */
@@ -174,6 +182,37 @@ export class PosService {
 
   recordPayout(sessionUid: string, request: PosPayoutRequest): Observable<void> {
     return this.http.post<void>(`${this.sessionBase}/uid/${sessionUid}/payouts`, request);
+  }
+
+  /**
+   * ADR-0084 A-2: cash from the drawer to the till's safe. The key is minted once per entry and
+   * reused on every retry: a repeat replays the first result instead of moving the cash twice.
+   */
+  safeDrop(sessionUid: string, request: PosSafeMoveRequest, key: string): Observable<PosTopUpDto | null> {
+    return this.safeMove(sessionUid, 'safe-drops', request, key);
+  }
+
+  /** ADR-0084 A-3: cash from the safe to the drawer. */
+  topUp(sessionUid: string, request: PosSafeMoveRequest, key: string): Observable<PosTopUpDto | null> {
+    return this.safeMove(sessionUid, 'top-ups', request, key);
+  }
+
+  private safeMove(
+    sessionUid: string,
+    path: 'safe-drops' | 'top-ups',
+    request: PosSafeMoveRequest,
+    key: string,
+  ): Observable<PosTopUpDto | null> {
+    return this.http.post<PosTopUpDto | null>(`${this.sessionBase}/uid/${sessionUid}/${path}`, request, {
+      headers: { 'Idempotency-Key': key },
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
+  listTopUps(sessionUid: string): Observable<PosTopUpDto[]> {
+    return this.http.get<PosTopUpDto[]>(`${this.sessionBase}/uid/${sessionUid}/top-ups`, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
   }
 
   closeSession(sessionUid: string, request: CloseSessionRequest): Observable<PosSessionDto> {
