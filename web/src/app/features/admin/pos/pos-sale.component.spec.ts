@@ -866,3 +866,72 @@ describe('PosSaleComponent — items tracked by serial number', () => {
     expect('serialNumbers' in svc.processSale.mock.calls[0][0].lines[0]).toBe(false);
   });
 });
+
+// ── Offers and bill discount (ADR-0086) ─────────────────────────────────────
+
+describe('PosSaleComponent — offers', () => {
+  const QUOTE = {
+    offersEnabled: true, offersVersion: 1, pricedAt: '2026-12-26T10:00:00Z', currency: 'TZS',
+    lines: [{ lineNo: 1, productId: '10', unitId: '1', unitPrice: 500, priceInclusive: true, offerId: '3',
+      offerName: 'Friday offer', offerDiscount: 100, lineDiscount: 100, net: 900, vat: 0, gross: 900 }],
+    offerSaving: 100, billDiscountAmount: 0, net: 900, vat: 0, gross: 900,
+  };
+
+  beforeEach(() => { vi.useFakeTimers(); makeBed(); });
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function basket() {
+    const svc = TestBed.inject(PosService) as any;
+    svc.offersSwitch = vi.fn(() => of({ offersEnabled: true }));
+    svc.quote = vi.fn(() => of(QUOTE));
+    const fixture = TestBed.createComponent(PosSaleComponent);
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    comp.customers.set([stubCustomer]);
+    comp.agents.set([stubAgent]);
+    comp.selectedAgentUid.set('AGENT1');
+    comp.selectedSessionUid.set('SESS1');
+    comp.selectedCustomerUid.set('CUST1');
+    comp.lines.set([{
+      id: 'line-1', productUid: 'P1', productId: '10', productName: 'Widget', unitUid: 'U1', unitId: '1',
+      unitName: 'pcs', quantity: '2', unitPrice: '500.00', lineDiscountAmount: '0.00', priceState: 'ok',
+      lineUnitOptions: [], lineUnitsLoading: false,
+    }]);
+    comp.tenderedAmount.set('1000');
+    return { svc, fixture, comp };
+  }
+
+  it('does not sell before the offer prices are in, then sends what the screen showed', async () => {
+    const { svc, fixture, comp } = await basket();
+    comp.submit();
+    expect(comp.formError()).toContain('still being checked');
+    expect(svc.processSale).not.toHaveBeenCalled();
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(500);
+    fixture.detectChanges();
+    expect(comp.grossTotal()).toBe(900);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Friday offer');
+
+    comp.submit();
+    expect(svc.processSale.mock.calls[0][0]).toMatchObject({
+      offersVersion: 1, expectedTotal: 900, pricedAt: QUOTE.pricedAt,
+    });
+  });
+
+  it('asks for a reason before a bill discount and prices it', async () => {
+    const { svc, fixture, comp } = await basket();
+    comp.setBillValue('5');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(500);
+    comp.submit();
+    expect(comp.formError()).toContain('why');
+
+    comp.billReason.set('ROUNDING');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(svc.quote.mock.calls.at(-1)[0].billDiscount).toEqual({ percent: 5, reason: 'ROUNDING' });
+    comp.submit();
+    expect(svc.processSale.mock.calls[0][0].billDiscount).toEqual({ percent: 5, reason: 'ROUNDING' });
+  });
+});

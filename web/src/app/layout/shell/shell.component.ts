@@ -298,6 +298,8 @@ export class ShellComponent {
         { label: 'Blanket Orders', route: '/admin/blanket-orders', icon: 'bi-file-earmark-ruled', available: true, permission: 'SALES.BLANKET.VIEW' },
         { label: 'Standing Orders', route: '/admin/standing-orders', icon: 'bi-arrow-repeat', available: true, permission: 'SALES.STANDING.VIEW' },
         { label: 'Offers', route: '/admin/offers', icon: 'bi-tag', available: true, permission: 'SALES.PRICING.RULE.VIEW', keywords: ['discount', 'promotion', 'buy 2 get 1', 'special price', 'ofa', 'punguzo'] },
+        { label: 'Gift Vouchers', route: '/admin/vouchers', icon: 'bi-gift', available: true, permission: 'SALES.VOUCHER.MANAGE', keywords: ['voucher', 'gift card', 'vocha', 'zawadi'] },
+        { label: 'Points and Vouchers', route: '/admin/customer-rewards', icon: 'bi-star', available: true, permission: 'CUSTOMER.POINTS.MANAGE', keywords: ['loyalty', 'reward points', 'pointi'] },
         { label: 'Pricing Rules', route: '/admin/pricing-rules', icon: 'bi-tags-fill', available: true, permission: 'SALES.PRICING.RULE.VIEW' },
         { label: 'Sales Settings', route: '/admin/sales-settings', icon: 'bi-gear', available: true, permission: 'SALES.SETTINGS.MANAGE' },
       ],
