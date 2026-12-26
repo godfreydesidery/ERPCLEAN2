@@ -63,5 +63,7 @@ kept in the offline catalogue, so the picker works offline.
 
 ## Not included yet
 
-Variant columns in the product import, reports grouped by variant group, and the picker on the
-pharmacy and restaurant registers.
+Variant columns in the product import, and the picker on the pharmacy and restaurant registers.
+
+The report by variant group followed later: **Stock and Sales by Variant**
+(`GET /api/v1/reports/variants`).

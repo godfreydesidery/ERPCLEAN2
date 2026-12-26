@@ -876,6 +876,14 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.ReorderReportComponent,
       ),
   },
+  // Stock and Sales by Variant (#489) — either code opens it and the other side's figures are left
+  // out by the server. Same pair as GET /reports/variants and the nav entry.
+  {
+    path: 'reports/variants',
+    canActivate: [requireAnyPermission('STOCK.VIEW', 'SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./reporting/variant-report.component').then((m) => m.VariantReportComponent),
+  },
   // Stock Ageing — discloses stock value, so INVENTORY.VALUATION.VIEW like the other value reports.
   {
     path: 'reports/stock-ageing',
