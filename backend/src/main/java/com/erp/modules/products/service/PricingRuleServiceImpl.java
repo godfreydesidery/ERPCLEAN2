@@ -429,7 +429,8 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         scopeGuard.assertCanActIn(RequestContext.get(), promo.getCompanyId());
 
         Integer limit = promo.getUsageLimit();
-        if (limit != null && promotionUsages.countByPromotionIdAndReversedAtIsNull(promo.getId()) >= limit) {
+        if (limit != null && promotionUsages.countByCompanyIdAndPromotionIdAndReversedAtIsNull(
+                promo.getCompanyId(), promo.getId()) >= limit) {
             throw new ConflictException(
                     "Promotion " + promo.getCode() + " has reached its usage limit of " + limit + ".");
         }
@@ -538,6 +539,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 p.getUnitId(), unitUid, p.getBuyQty(), p.getGetQty(),
                 targets, customerUid, branchUid,
                 p.getBelowCostAllowedBy() != null, belowCostItems,
-                promotionUsages.countByPromotionIdAndReversedAtIsNull(p.getId()));
+                promotionUsages
+                        .countByCompanyIdAndPromotionIdAndReversedAtIsNull(company, p.getId()));
     }
 }

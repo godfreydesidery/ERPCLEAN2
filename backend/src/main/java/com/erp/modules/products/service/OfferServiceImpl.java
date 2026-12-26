@@ -5,6 +5,8 @@ import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.products.domain.dto.OfferContextDto;
 import com.erp.modules.products.domain.dto.OfferRuleDto;
 import com.erp.modules.products.domain.dto.PosOfferDto;
+import com.erp.modules.products.domain.dto.SoldOfferDto;
+import com.erp.platform.common.domain.MasterStatus;
 import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.domain.entity.Promotion;
 import com.erp.modules.products.domain.enums.PromotionEffect;
@@ -12,11 +14,13 @@ import com.erp.modules.products.domain.enums.PromotionTarget;
 import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.products.repository.PromotionRepository;
 import com.erp.modules.products.repository.PromotionUsageRepository;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -89,6 +93,19 @@ public class OfferServiceImpl implements OfferService {
         return result;
     }
 
+    @Override
+    public Optional<SoldOfferDto> offerAsSold(Long companyId, Long branchId, String offerUid,
+                                              Long productId, Instant soldAt) {
+        return promotions.findByCompanyIdAndUid(companyId, offerUid).map(offer -> {
+            OfferContextDto context = new OfferContextDto(companyId, branchId, null, null, null,
+                    null, null, Set.of(productId));
+            Set<Long> ids = coveredAmong(offer, context);
+            boolean running = offer.getStatus() == MasterStatus.ACTIVE
+                    || (offer.getUpdatedAt() != null && offer.getUpdatedAt().isAfter(soldAt));
+            return new SoldOfferDto(toRule(offer, ids), running && needsNoServer(offer, branchId));
+        });
+    }
+
     private static boolean needsNoServer(Promotion offer, Long branchId) {
         boolean singleItem = offer.getEffect() != PromotionEffect.BUY_X_GET_Y
                 && offer.getEffect() != PromotionEffect.N_FOR_PRICE;
@@ -132,7 +149,8 @@ public class OfferServiceImpl implements OfferService {
 
     private boolean usedUp(Promotion offer) {
         return offer.getUsageLimit() != null
-                && usages.countByPromotionIdAndReversedAtIsNull(offer.getId()) >= offer.getUsageLimit();
+                && usages.countByCompanyIdAndPromotionIdAndReversedAtIsNull(
+                        offer.getCompanyId(), offer.getId()) >= offer.getUsageLimit();
     }
 
     private Set<Long> coveredAmong(Promotion offer, OfferContextDto context) {

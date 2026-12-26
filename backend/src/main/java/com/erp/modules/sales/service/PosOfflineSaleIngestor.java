@@ -95,6 +95,14 @@ public class PosOfflineSaleIngestor {
     /** ADR-0085 D: the restaurant part of a sale. */
     private final RestaurantOfflineSales restaurant;
 
+    /** ADR-0086; a setter so hand-built services keep compiling. */
+    private OfferUsageRecorder offerUsage;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOfferUsage(OfferUsageRecorder offerUsage) {
+        this.offerUsage = offerUsage;
+    }
+
     public PosOfflineSaleIngestor(PosSessionRepository sessions, SalesInvoiceRepository invoices,
                                   SalesInvoiceService invoiceService, ProductRepository products,
                                   UnitOfMeasureRepository units, CustomerRepository customers,
@@ -278,6 +286,13 @@ public class PosOfflineSaleIngestor {
                             null, null, null, line.unitPrice(), line.saleAmount(),
                             line.serialNumbers()),
                     Boolean.TRUE.equals(line.priceInclusive()));
+            if (line.offerUid() != null && line.offerDiscount() != null) {
+                String mismatch = invoiceService.applyOfflineOffer(draft.uid(), added.uid(),
+                        line.offerUid(), line.offerDiscount(), line.quantity(), sale.soldAt());
+                if (mismatch != null) {
+                    priceNotes.add(mismatch);
+                }
+            }
             if (added.priceOverridden()) {
                 priceNotes.add(product.getName() + ": sold at " + line.unitPrice().toPlainString()
                         + ", price now " + added.listPriceAmount().toPlainString());
@@ -349,7 +364,8 @@ public class PosOfflineSaleIngestor {
                     OfflineReviewKind.NEGATIVE_STOCK, String.join("; ", shortNotes), actor));
         }
         List<String> belowCost = belowCostGuard.offlineBelowCostDetails(companyId, till.getBranchId(),
-                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId()).stream()
+                offerUsage.judgedForCost(companyId,
+                                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId())).stream()
                         // A charge has no cost to be below.
                         .filter(l -> l.getPriceSource() == null || !l.getPriceSource().isBillExtra())
                         .map(l -> new BelowCostGuard.PricedLine(l.getProductId(), l.getProductName(),

@@ -6,6 +6,9 @@ import com.erp.modules.sales.domain.dto.PosSaleRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.VoidInvoiceRequest;
 import com.erp.modules.sales.domain.exception.PosSaleFlowException;
+import com.erp.modules.sales.domain.dto.PosQuoteDto;
+import com.erp.modules.sales.domain.dto.PosQuoteRequest;
+import com.erp.modules.sales.service.PosQuoteService;
 import com.erp.modules.sales.service.PosSaleService;
 import com.erp.platform.common.api.ApiResponse;
 import jakarta.validation.Valid;
@@ -39,8 +42,18 @@ public class PosSaleController {
 
     private final PosSaleService posSaleService;
 
-    public PosSaleController(PosSaleService posSaleService) {
+    private final PosQuoteService quotes;
+
+    public PosSaleController(PosSaleService posSaleService, PosQuoteService quotes) {
         this.posSaleService = posSaleService;
+        this.quotes = quotes;
+    }
+
+    /** ADR-0086: lines, savings and total of the basket as the server would sell it now. */
+    @PostMapping("/quote")
+    @PreAuthorize("@perm.has('POS.SALE.CREATE')")
+    public PosQuoteDto quote(@Valid @RequestBody PosQuoteRequest request) {
+        return quotes.quote(request);
     }
 
     /**
