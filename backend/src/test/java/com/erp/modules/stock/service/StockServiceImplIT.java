@@ -431,7 +431,7 @@ class StockServiceImplIT extends PostgresIntegrationTest {
                 product.uid(), new BigDecimal("10"), AdjustmentReason.COUNT_CORRECTION, null,
                 null, null, null));
         stockService.adjust(new AdjustStockRequest(
-                product.uid(), new BigDecimal("-5"), AdjustmentReason.DAMAGE, "broken",
+                product.uid(), new BigDecimal("-5"), AdjustmentReason.COUNT_CORRECTION, "broken",
                 null, null, null));
 
         assertThat(onHand(product.id()).quantity()).isEqualByComparingTo(new BigDecimal("55")); // 50+10−5
@@ -459,7 +459,7 @@ class StockServiceImplIT extends PostgresIntegrationTest {
                 companyA.getId(), branchA.getId(), transitLocationIdForBranchA(), product.id()));
 
         stockService.adjust(new AdjustStockRequest(
-                product.uid(), new BigDecimal("-5"), AdjustmentReason.SHRINKAGE, null,
+                product.uid(), new BigDecimal("-5"), AdjustmentReason.COUNT_CORRECTION, null,
                 null, null, null));
 
         BigDecimal total = stockOnHandRepo
@@ -475,7 +475,7 @@ class StockServiceImplIT extends PostgresIntegrationTest {
         stockService.openingBalance(new OpeningBalanceRequest(product.uid(), new BigDecimal("12"), null));
 
         assertThatThrownBy(() -> stockService.adjust(new AdjustStockRequest(
-                product.uid(), new BigDecimal("-120"), AdjustmentReason.DAMAGE, null,
+                product.uid(), new BigDecimal("-120"), AdjustmentReason.COUNT_CORRECTION, null,
                 null, null, null)))
                 .isInstanceOf(com.erp.platform.common.api.ConflictException.class)
                 .hasMessageContaining("only 12 on hand");

@@ -4,6 +4,8 @@ import com.erp.modules.gl.domain.dto.JournalEntryDto;
 import com.erp.modules.stock.domain.dto.OpeningValuationResultDto;
 import com.erp.modules.stock.domain.dto.SetOpeningValuationRequest;
 import com.erp.modules.stock.domain.entity.StockOnHand;
+import com.erp.modules.stock.domain.enums.AdjustmentReason;
+import com.erp.modules.stock.repository.StockMovementRepository;
 import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -74,17 +76,20 @@ public class InventoryValuationServiceImpl implements InventoryValuationService 
     private final LocationResolver      locationResolver;
     private final ScopeGuard            scopeGuard;
     private final AuditService          audit;
+    private final StockMovementRepository movements;
 
     public InventoryValuationServiceImpl(StockOnHandRepository onHands,
                                           InventoryGlPoster glPoster,
                                           LocationResolver locationResolver,
                                           ScopeGuard scopeGuard,
-                                          AuditService audit) {
+                                          AuditService audit,
+                                          StockMovementRepository movements) {
         this.onHands          = onHands;
         this.glPoster         = glPoster;
         this.locationResolver = locationResolver;
         this.scopeGuard       = scopeGuard;
         this.audit            = audit;
+        this.movements        = movements;
     }
 
     // -------------------------------------------------------------------------
@@ -539,6 +544,10 @@ public class InventoryValuationServiceImpl implements InventoryValuationService 
             return r.glEntryUid();
         }
 
+        // Opening stock entered as an adjustment is still opening stock when it is valued later.
+        boolean openingStock = movements.findByUid(movementUid)
+                .map(m -> AdjustmentReason.OPENING_STOCK.name().equals(m.getReasonCode()))
+                .orElse(false);
         BigDecimal value = round4(valued.multiply(avg));
         soh.applyCostRecompute(soh.getAvgCost() != null ? soh.getAvgCost() : avg,
                 soh.getOnHandValue().add(value), actorId(principal));
@@ -546,7 +555,8 @@ public class InventoryValuationServiceImpl implements InventoryValuationService 
         JournalEntryDto posted = glPoster.postAdjustmentDirect(soh.getCompanyId(),
                 soh.getBranchId(), postingDate,
                 new InventoryGlPoster.AdjustmentPostCmd(movementUid, BASE_CURRENCY, value, false,
-                        actorId(principal), null, null, productCode, "UNVALUED_INCREASE"));
+                        actorId(principal), null, null, productCode,
+                        openingStock ? AdjustmentReason.OPENING_STOCK.name() : "UNVALUED_INCREASE"));
         audit.record(AuditEvent.of(AuditActions.STOCK_ADJUST, "stock_on_hand",
                         soh.getId(), soh.getUid())
                 .detail(Map.of(

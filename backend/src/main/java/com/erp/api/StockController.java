@@ -1,6 +1,7 @@
 package com.erp.api;
 
 import com.erp.modules.stock.domain.dto.AdjustStockRequest;
+import com.erp.modules.stock.domain.dto.AdjustmentReasonDto;
 import com.erp.modules.stock.domain.dto.LocationOnHandRowDto;
 import com.erp.modules.stock.domain.dto.OpeningBalanceRequest;
 import com.erp.modules.stock.domain.dto.SetReorderLevelRequest;
@@ -70,6 +71,17 @@ public class StockController {
     @PreAuthorize("@perm.scoped(#request.productUid(), 'product', 'STOCK.ADJUST')")
     public StockMovementDto adjust(@Valid @RequestBody AdjustStockRequest request) {
         return stockService.adjust(request);
+    }
+
+    /**
+     * GET /api/v1/stock/adjustments/reasons — the reasons the caller may use, and in which direction
+     * (ADR-0084 C-1). {@code serialTracked=true} answers for an item tracked by serial number.
+     */
+    @GetMapping("/adjustments/reasons")
+    @PreAuthorize("@perm.has('STOCK.ADJUST')")
+    public List<AdjustmentReasonDto> adjustmentReasons(
+            @RequestParam(defaultValue = "false") boolean serialTracked) {
+        return stockService.adjustmentReasons(serialTracked);
     }
 
     /**
