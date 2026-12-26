@@ -1,3 +1,4 @@
+import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../core/session.dart';
 
@@ -325,10 +326,47 @@ const Map<String, String> kAdjustReasons = <String, String>{
   'OTHER': 'Other',
 };
 
+/// A reason the signed-in user may give, and which way it may move the stock.
+class AdjustReason {
+  const AdjustReason(
+    this.code, {
+    this.allowIncrease = true,
+    this.allowDecrease = true,
+  });
+
+  factory AdjustReason.fromJson(Map<String, dynamic> j) => AdjustReason(
+        asStrOr(j['code']),
+        allowIncrease: asBool(j['allowIncrease']),
+        allowDecrease: asBool(j['allowDecrease']),
+      );
+
+  final String code;
+  final bool allowIncrease;
+  final bool allowDecrease;
+
+  String get label => kAdjustReasons[code] ?? code;
+
+  /// Whether it may be used for a change of [delta]; 0 means not entered yet.
+  bool allows(int delta) =>
+      delta == 0 || (delta > 0 ? allowIncrease : allowDecrease);
+}
+
 class StockService {
   StockService(this.session);
 
   final Session session;
+
+  /// The reasons this user may adjust stock with. A server from before this
+  /// list existed answers 404 and takes every reason, both ways.
+  Future<List<AdjustReason>> adjustReasons() async {
+    try {
+      final res = await session.api.get('/stock/adjustments/reasons');
+      return asList(res, AdjustReason.fromJson);
+    } on ApiException catch (e) {
+      if (!e.isNotFound) rethrow;
+      return [for (final code in kAdjustReasons.keys) AdjustReason(code)];
+    }
+  }
 
   /// Stock on hand at the active branch (the server scopes it by the
   /// `X-Branch-Uid` header), every page of it.
