@@ -36,7 +36,16 @@ public interface PosSaleReturnService {
                                  PosSaleReturnRequest request);
 
     /** The returns made against a sale plus, per sold line, sold / returned / remaining quantity. */
-    PosSaleReturnsDto listForSale(String invoiceUid);
+    default PosSaleReturnsDto listForSale(String invoiceUid) {
+        return listForSale(invoiceUid, null);
+    }
+
+    /**
+     * As {@link #listForSale(String)}, answering for a refund paid from {@code sessionUid} — the
+     * caller's own open session (ADR-0080). Without it a sale whose shift has closed is not
+     * returnable, whatever the company allows.
+     */
+    PosSaleReturnsDto listForSale(String invoiceUid, String sessionUid);
 
     /** One return, for a reprint of its refund slip. */
     PosSaleReturnDto getByUid(String returnUid);

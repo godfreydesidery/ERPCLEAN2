@@ -16,6 +16,7 @@ import {
   SalesInvoiceDto,
   SalesInvoiceLineDto,
   SalesInvoicePaymentDto,
+  SoldSerialDto,
   TenderType,
   UpdateInvoiceLineRequest,
   VoidInvoiceRequest,
@@ -30,6 +31,11 @@ import {
   ManagerApprovalDialogComponent,
 } from '../../../shared/manager-approval/manager-approval-dialog.component';
 import { DISCOUNT_OVERRIDE_PERMISSION, DiscountPolicyService } from './discount-policy.service';
+import {
+  SerialNumbersComponent,
+  parseSerials,
+  serialsProblem,
+} from '../../../shared/serial-numbers/serial-numbers.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -54,7 +60,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-invoice-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent, BranchStockComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent, BranchStockComponent, SerialNumbersComponent],
   templateUrl: './sales-invoice-detail.component.html',
   styleUrl: './sales-invoice-detail.component.scss',
 })
@@ -618,6 +624,55 @@ export class SalesInvoiceDetailComponent {
       error: (err) => {
         this.editLineSaving.set(false);
         this.editLineError.set(this.messageFrom(err, 'Could not update the line.'));
+      },
+    });
+  }
+
+  // ── IMEI / serial numbers of a draft line (ADR-0078) ───────────────────────
+
+  readonly serialsLineUid = signal<string | null>(null);
+  readonly serialsText = signal('');
+  readonly serialsSaving = signal(false);
+  readonly serialsError = signal<string | null>(null);
+
+  /** Units on the line as sold, without those that came back. */
+  liveSerials(line: SalesInvoiceLineDto): SoldSerialDto[] {
+    return (line.serials ?? []).filter((s) => !s.returned);
+  }
+
+  unitsOn(line: SalesInvoiceLineDto): number {
+    return Number(line.qtyInBase);
+  }
+
+  startSerials(line: SalesInvoiceLineDto): void {
+    this.serialsLineUid.set(line.uid);
+    this.serialsText.set((line.serials ?? []).map((s) => s.serialNumber).join('\n'));
+    this.serialsError.set(null);
+  }
+
+  cancelSerials(): void {
+    this.serialsLineUid.set(null);
+    this.serialsError.set(null);
+  }
+
+  saveSerials(line: SalesInvoiceLineDto): void {
+    if (this.serialsSaving()) return;
+    const serials = parseSerials(this.serialsText());
+    const problem = serials.length === 0 ? null
+      : serialsProblem(line.productName, this.unitsOn(line), serials);
+    if (problem) { this.serialsError.set(problem); return; }
+    this.serialsSaving.set(true);
+    this.serialsError.set(null);
+    this.salesService.setLineSerials(this.uid(), line.uid, serials).subscribe({
+      next: () => {
+        this.serialsSaving.set(false);
+        this.serialsLineUid.set(null);
+        this.alerts.success('IMEI / serial numbers saved');
+        this.loadLines();
+      },
+      error: (err) => {
+        this.serialsSaving.set(false);
+        this.serialsError.set(this.messageFrom(err, 'Could not save the numbers.'));
       },
     });
   }

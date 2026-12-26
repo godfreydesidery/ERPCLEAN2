@@ -91,6 +91,13 @@
                           <td>
                             <span class="mono small">{{ entry.line.productCode }}</span>
                             <br><span class="small text-muted">{{ entry.line.productName }}</span>
+                            @if (entry.line.serialTracked && entry.include) {
+                              <div class="mt-2">
+                                <app-serial-numbers [fieldId]="'serials_' + i" [product]="entry.line.productName"
+                                                    [value]="entry.serialsText" (valueChange)="updateSerials(i, $event)"
+                                                    [expected]="unitsOf(entry)" [disabled]="saving()" />
+                              </div>
+                            }
                           </td>
                           <td class="small">
                             {{ entry.line.unitName }}

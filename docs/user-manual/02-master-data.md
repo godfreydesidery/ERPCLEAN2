@@ -362,7 +362,8 @@ The quick form has no age restriction, department, prices or branch settings —
 3. On the **General** tab, enter the identity fields: optionally a **Code** (blank assigns `PROD-####`; not editable once created), the required **Name**, **Type** (Goods or Service — Service forces **Stockable** off), **VAT Status**, **Age restriction** (None / 18+ (ask for ID) / 21+ (ask for ID)), **Description**, **Department / Category**, **Brand / Trade name**, **Manufacturer**, **HS Code**, **Image URL**, the **Sellable** / **Stockable** / **Purchasable** flags, the **Tracking (stockable only)** flags **Lot tracked** / **Serial tracked** / **Expiry tracked** (disabled when **Type** is Service), and **Internal Notes**.
    - **Department / Category** groups items for reports and, in a restaurant, decides where orders print. Choose an existing department from the suggestions or type a new one (*Pick an existing department or type a new one.*; up to 60 characters). It is not linked to HR departments.
    - **Prints at (this branch)** appears only when your active branch has kitchen or bar stations (see *Restaurant Setup* in the Sales chapter). It shows where orders for the item's department print at this branch. For a department that is new to this branch you must choose a station (*A new department: choose where its orders print.*); the setting applies to the whole department, so choosing a different station moves every item in it. Moving a department that already has a station needs `RESTAURANT.SETUP.MANAGE`; otherwise the hint reads *Set for the whole department. A manager can change it in Restaurant Setup.*
-   - An item can be lot/batch tracked or serial tracked, not both. Expiry tracking needs lot tracking. Tracking cannot be switched on for an item that already has untracked stock.
+   - An item can be lot/batch tracked or serial tracked, not both. Expiry tracking needs lot tracking. Lot tracking cannot be switched on for an item that already has untracked stock. Serial tracking can: afterwards, give the units on the shelf their numbers on **Register IMEI / Serial Numbers** (chapter 05, section 8.4), because a unit without a number cannot be sold.
+   - **Warranty (months)** appears when **Serial tracked** is ticked (1 to 120; blank means no warranty). It is saved on each sale and printed on the receipt. A change applies to later sales only.
 4. On the **Pricing** tab, enter the **Cost (buying) price** — an **Amount** and a **Currency** (the **Currency Picker**) — then click **Add price list** for each **Selling price** row and set its **Price list**, **Amount**, **Currency**, and **Effective from** date (today by default). A first selling-price row is pre-added automatically, pre-selected to the company's default price list. Selling prices entered here are prices per base unit. Only active price lists are offered; a row left without an amount or list is ignored.
 5. On the **Supplier & UoM** tab (headed *Supplier & Unit of Measure*):
    - select the required **Base unit of measure**;
@@ -403,6 +404,38 @@ The quick form has no age restriction, department, prices or branch settings —
 4. Click **Create product**. Nothing is saved before this.
 
 **What is copied:** description, type, category, brand, VAT status, base unit, cost, reorder levels, weighing settings, pack units, prices, and the branches that sell it with their branch prices. **What is not copied:** the code (leave it blank to get the next `PROD-####`), barcodes, stock and the recipe. The company cannot be changed on a copy.
+
+### Items in several colours or sizes (variants)
+
+**What it is.** A way to set up one item that comes in several colours, sizes or storage sizes. Each one (a **variant**) is an ordinary product with its own code, price, barcode and stock. The **variant group** keeps them together, so the till can show one line and ask which one the customer wants. Viewing requires `PRODUCT.VIEW`; every change requires `PRODUCT.MANAGE`.
+
+**Step 1: say what your items vary by.** Do this once for the whole company.
+
+1. Go to **Products > Product Attributes** and click **New attribute**.
+2. Type the name, for example *Colour*, and the values separated by commas, for example *Black, Blue, Red*.
+3. Click **Add attribute**. Use **Edit** later to add a value, rename one, or archive one you no longer use.
+
+**Step 2: create the group.**
+
+1. Go to **Products > Variants** and click **New variant group**.
+2. Type the name all variants share, for example *Phone X*.
+3. Tick what it varies by, in the order you want it in the product name. The form shows an example name. You can tick up to four, and you cannot change them later.
+4. Click **Create group**.
+
+**Step 3: add the variants.**
+
+1. On the group's page click **Add variants** and tick the values you sell. The form lists every combination that is not in the group yet.
+2. Choose a product to copy the settings from, or choose a unit to start fresh. Unit, cost, VAT, category, tracking, packs and the branches that sell it are copied. Prices, barcodes and stock are not.
+3. Check the names. Type a price for each one, or type **One price for all** and click **Apply to all**. Scan the barcodes if you have them.
+4. Click **Create product(s)**. If one of them cannot be created, none are, and the message says why.
+
+> **Note.** Every variant counts as one product towards your plan's product limit.
+
+**If you already have the products.** Click **Add an existing product**, find it, and choose its values. Its name, price, stock and history stay as they are. **Take out** ends the grouping and leaves the product on sale.
+
+**Changing prices and barcodes together.** On the group's page choose the price list, type the new prices, and click **Save prices and barcodes**. A variant without a barcode can be given one here: scan it, or tick **Make one**. To replace a barcode, open the product itself.
+
+**Renaming.** Renaming a group or a value does not rename products that already exist.
 
 ### How to set a custom code
 

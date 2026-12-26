@@ -10,6 +10,12 @@
       <p class="subtitle">
         {{ isEdit() ? 'Update product details across all sections.' : 'Set up a product with pricing, stock and branch availability.' }}
       </p>
+      @if (isEdit() && product()?.variantGroupUid) {
+        <p class="mb-0 small">
+          Variant of
+          <a [routerLink]="['/admin/products/variants/uid', product()!.variantGroupUid]">{{ product()!.variantGroupName }}</a>
+        </p>
+      }
     </div>
     <div class="erp-page-head__actions">
       @if (isEdit() && canManage()) {
@@ -338,6 +344,21 @@
                          [disabled]="saving() || stockableDisabled()" />
                   <label class="form-check-label" for="masterSerialTracked">Serial tracked</label>
                 </div>
+                @if (fSerialTracked() && !stockableDisabled()) {
+                  <div class="mb-2 ms-4">
+                    <label class="form-label small text-muted mb-1" for="masterWarrantyMonths">Warranty (months)</label>
+                    <input id="masterWarrantyMonths" name="masterWarrantyMonths" type="number"
+                           class="form-control form-control-sm" style="max-width:110px"
+                           min="1" max="120" step="1" placeholder="None"
+                           aria-describedby="masterWarrantyHint"
+                           [ngModel]="fWarrantyMonths()" (ngModelChange)="fWarrantyMonths.set($event)"
+                           [disabled]="saving()" />
+                    <div id="masterWarrantyHint" class="form-text small">
+                      Each unit is sold by its IMEI / serial number. The warranty is printed on the
+                      receipt; a change applies to later sales only.
+                    </div>
+                  </div>
+                }
                 <div class="form-check">
                   <input id="masterExpiryTracked" name="masterExpiryTracked" type="checkbox" class="form-check-input"
                          [ngModel]="fExpiryTracked()" (ngModelChange)="fExpiryTracked.set($event)"

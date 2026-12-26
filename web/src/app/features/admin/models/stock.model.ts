@@ -94,6 +94,8 @@ export interface AdjustStockRequest {
   locationUid?: string;
   /** STK-08: unit `quantity` is stated in (base unit or a pack size). Omitted = base unit. */
   unitUid?: string;
+  /** ADR-0078: the units coming in or going out, for a product tracked by IMEI / serial number. */
+  serialNumbers?: string[];
 }
 
 export interface OpeningBalanceRequest {

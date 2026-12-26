@@ -154,6 +154,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     private final com.erp.modules.iam.service.StepUpAuthService stepUpAuth;
 
     private final LateOfflineSaleVoidReversal lateSaleVoidReversal;
+    /** ADR-0078: the IMEI / serial numbers on a sale. Does nothing for untracked products. */
+    private final SoldSerialService soldSerials;
 
     public SalesInvoiceServiceImpl(SalesInvoiceRepository invoices,
                                    SalesInvoiceLineRepository lines,
@@ -191,7 +193,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                    CompanyCalendar calendar,
                                    com.erp.modules.sales.repository.PosSaleReturnRepository posReturns,
                                    LateOfflineSaleVoidReversal lateSaleVoidReversal,
-                                   com.erp.modules.iam.service.StepUpAuthService stepUpAuth) {
+                                   com.erp.modules.iam.service.StepUpAuthService stepUpAuth,
+                                   SoldSerialService soldSerials) {
+        this.soldSerials = soldSerials;
         this.lateSaleVoidReversal = lateSaleVoidReversal;
         this.posReturns = posReturns;
         this.stepUpAuth = stepUpAuth;
@@ -430,6 +434,13 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             }
         }
 
+        // ADR-0078: a tracked item must name an in-stock unit for each one sold. Only where this
+        // invoice issues the stock itself; an order-billed one named its units on the delivery.
+        Map<Long, List<String>> serialsByLine = issuesStock
+                ? soldSerials.finaliseLines(inv, lineList, calendar.dateOf(inv.getCompanyId(),
+                        offline ? inv.getFinalisedAt() : Instant.now()))
+                : Map.of();
+
         // Recompute totals one final time and freeze
         totalsCalc.recompute(inv, lineList);
 
@@ -512,6 +523,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                     + "). All payments must be in the same currency as the invoice.");
                 }
             }
+
+            recordTillChange(inv, paymentList);
 
             // Credit-limit check (ADR-0014 D-9): existing AR balance + this gross must not exceed
             // limit — all in BASE currency (owner ruling 2026-10-02). Unconverted (V62-filled)
@@ -623,7 +636,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         l.getProductId(),
                         productUids.getOrDefault(l.getProductId(), ""),
                         l.getUnitId(),
-                        l.getQtyInBase()))
+                        l.getQtyInBase(),
+                        serialsByLine.get(l.getId())))
                 .toList();
 
         // issuesStock was resolved earlier (before the negative-stock guard, above) — reused here.
@@ -748,6 +762,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         // Emit SALE.VOIDED in the same TX (ADR-0009 D-3) — Stock reverses the issued movements
         // for this invoice from its own ledger (OQ-STOCK-10). No-op if the invoice never issued
         // stock (i.e. nothing was emitted at finalise time — Stock dedupes/anomaly-logs).
+        List<SaleVoidedPayload.SerialUnits> serials = soldSerials.releaseVoided(
+                inv, lines.findByInvoiceIdOrderByLineNo(inv.getId()));
         outbox.publish(
                 DomainEventType.SALE_VOIDED,
                 DomainEventType.AGG_SALES_INVOICE,
@@ -756,7 +772,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 inv.getCompanyId(),
                 inv.getBranchId(),
                 new SaleVoidedPayload(inv.getUid(), inv.getCompanyId(), inv.getBranchId(),
-                        inv.getInvoiceNumber()));
+                        inv.getInvoiceNumber(), serials));
 
         // SAL-07: an order-billed invoice gives its quantities back to the delivery it billed, so
         // the delivered goods can be invoiced again (previously the void stranded them).
@@ -809,6 +825,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         // Its tenders were never posted either (removePayment deletes them the same way).
         BigDecimal gross = inv.getGrossTotalAmount();
         payments.deleteAll(payments.findByInvoiceId(inv.getId()));
+        soldSerials.clearDraftLines(inv.getCompanyId(), draftLines);
         lines.deleteAll(draftLines);
         invoices.delete(inv);
 
@@ -892,6 +909,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         // Sold by amount (#487): the scale division is skipped, so the total stays what was asked for;
         // the quantity itself is worked out below, once the price is known.
         boolean byAmount = req.saleAmount() != null;
+        boolean serialTracked = SoldSerialService.isTracked(product);
+        if (byAmount && serialTracked) {
+            throw new IllegalArgumentException(product.getName() + " is tracked by IMEI / serial "
+                    + "number, so it cannot be sold by amount. Enter a quantity.");
+        }
         if (byAmount && (req.lineDiscountAmount() != null || req.lineDiscountPercent() != null)) {
             throw new IllegalArgumentException(
                     "A line sold by amount cannot also have a discount. Remove one of them.");
@@ -997,6 +1019,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         line.setDiscountAuthorisedBy(discountAuthoriserId);
 
         SalesInvoiceLine saved = lines.save(line);
+        boolean serialsGiven = req.serialNumbers() != null && !req.serialNumbers().isEmpty();
+        if (serialsGiven) {
+            soldSerials.setOnDraftLine(inv, saved, product, req.serialNumbers());
+        }
 
         // Recompute header totals
         recomputeTotals(inv);
@@ -1042,7 +1068,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                     .detail(overrideDetail));
         }
 
-        return SalesInvoiceLineDto.from(saved);
+        return serialTracked ? withSerials(saved) : SalesInvoiceLineDto.from(saved);
     }
 
     /** BigDecimal → plain string for an audit detail, or "" when absent (JSONB, but keep it flat). */
@@ -1105,6 +1131,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         line.setDiscountAuthorisedBy(discountAuthoriserId);
         line.setUpdatedAt(Instant.now());
         line.setUpdatedBy(actorId());
+        boolean serialTracked = SoldSerialService.isTracked(product);
+        if (serialTracked) {
+            soldSerials.onDraftQuantityChanged(line);
+        }
 
         recomputeTotals(inv);
 
@@ -1119,7 +1149,29 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         inv.getId(), inv.getUid())
                 .detail(updateDetail));
 
-        return SalesInvoiceLineDto.from(line);
+        return serialTracked ? withSerials(line) : SalesInvoiceLineDto.from(line);
+    }
+
+    @Override
+    public SalesInvoiceLineDto setLineSerials(String invoiceUid, String lineUid,
+                                              List<String> serialNumbers) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "change the IMEI / serial numbers on");
+        SalesInvoiceLine line = requireLine(lineUid, inv.getId());
+        Product product = products.findByCompanyIdAndId(inv.getCompanyId(), line.getProductId())
+                .orElseThrow(() -> new NotFoundException("Product not found."));
+        soldSerials.setOnDraftLine(inv, line, product, serialNumbers);
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_LINE_UPDATE, "sales_invoice_lines",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of("lineUid", lineUid,
+                        "serialNumbers", serialNumbers == null ? "" : String.join(", ", serialNumbers))));
+        return withSerials(line);
+    }
+
+    private SalesInvoiceLineDto withSerials(SalesInvoiceLine line) {
+        return soldSerials.describe(line.getCompanyId(), List.of(SalesInvoiceLineDto.from(line)))
+                .get(0);
     }
 
     @Override
@@ -1129,6 +1181,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         assertDraft(inv, "remove a line from");
 
         SalesInvoiceLine line = requireLine(lineUid, inv.getId());
+        soldSerials.clearDraftLines(inv.getCompanyId(), List.of(line));
         lines.delete(line);
 
         recomputeTotals(inv);
@@ -1143,9 +1196,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     public List<SalesInvoiceLineDto> listLines(String invoiceUid) {
         SalesInvoice inv = requireInvoice(invoiceUid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
-        return lines.findByInvoiceIdOrderByLineNo(inv.getId()).stream()
-                .map(SalesInvoiceLineDto::from)
-                .toList();
+        return soldSerials.describe(inv.getCompanyId(),
+                lines.findByInvoiceIdOrderByLineNo(inv.getId()).stream()
+                        .map(SalesInvoiceLineDto::from)
+                        .toList());
     }
 
     @Override
@@ -1818,6 +1872,23 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
         BigDecimal unpaid = grossAmount.subtract(paid);
         return unpaid.signum() > 0 ? unpaid : BigDecimal.ZERO;
+    }
+
+    /**
+     * A credit customer who pays more than the total in cash at the till is handed the difference,
+     * like any other customer (an exchange for something cheaper always does this, ADR-0080).
+     * Without it the drawer is expected to hold money that has already left it.
+     */
+    private static void recordTillChange(SalesInvoice inv, List<SalesInvoicePayment> paymentList) {
+        if (inv.getPosSessionId() == null) {
+            return;
+        }
+        BigDecimal over = paymentList.stream().map(SalesInvoicePayment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).subtract(inv.getGrossTotalAmount());
+        if (over.signum() > 0) {
+            paymentList.stream().filter(p -> p.getTenderType() == TenderType.CASH).findFirst()
+                    .ifPresent(cash -> cash.setChangeAmount(over.min(cash.getAmount())));
+        }
     }
 
     private void assertPaidInFull(SalesInvoice inv, List<SalesInvoicePayment> paymentList) {

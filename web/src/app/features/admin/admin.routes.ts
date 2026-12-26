@@ -169,6 +169,24 @@ export const ADMIN_ROUTES: Routes = [
       import('./products/product-labels.component').then((m) => m.ProductLabelsComponent),
   },
   {
+    path: 'products/variants',
+    canActivate: [requirePermission('PRODUCT.VIEW')],
+    loadComponent: () =>
+      import('./products/variant-groups.component').then((m) => m.VariantGroupsComponent),
+  },
+  {
+    path: 'products/variants/uid/:uid',
+    canActivate: [requirePermission('PRODUCT.VIEW')],
+    loadComponent: () =>
+      import('./products/variant-group-detail.component').then((m) => m.VariantGroupDetailComponent),
+  },
+  {
+    path: 'products/attributes',
+    canActivate: [requirePermission('PRODUCT.VIEW')],
+    loadComponent: () =>
+      import('./products/product-attributes.component').then((m) => m.ProductAttributesComponent),
+  },
+  {
     path: 'products/uid/:uid',
     canActivate: [requirePermission('PRODUCT.VIEW')],
     loadComponent: () =>
@@ -367,6 +385,14 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./stock/serials/stock-serial-list.component').then(
         (m) => m.StockSerialListComponent,
+      ),
+  },
+  {
+    path: 'stock/serials/register',
+    canActivate: [requirePermission('STOCK.ADJUST')],
+    loadComponent: () =>
+      import('./stock/serials/register-serials.component').then(
+        (m) => m.RegisterSerialsComponent,
       ),
   },
   // Counter lookup (K-2026-08-30 #3). Guard = PRODUCT.VIEW AND STOCK.VIEW, matching the

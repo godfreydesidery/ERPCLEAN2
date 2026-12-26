@@ -64,6 +64,12 @@ class OfflineAwareCatalogService extends CatalogService {
   }
 
   @override
+  Future<List<Product>> variantsOfGroup(String companyId, String groupUid) async {
+    if (_offline()) return _cacheFits ? _cache.variantsOf(groupUid) : const [];
+    return super.variantsOfGroup(companyId, groupUid);
+  }
+
+  @override
   Future<List<String>> listCategories(String companyId) async {
     if (_offline()) return _cacheFits ? _cache.snapshot.categories : const [];
     return super.listCategories(companyId);

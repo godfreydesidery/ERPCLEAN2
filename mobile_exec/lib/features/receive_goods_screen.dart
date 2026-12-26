@@ -11,6 +11,7 @@ import '../widgets/async_view.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
 import 'product_picker.dart';
+import 'serial_numbers.dart';
 import 'unit_picker.dart';
 
 /// Receive goods with no purchase order — `/goods-receipts/direct`.
@@ -160,8 +161,26 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
         factorToBase: chosen.factor,
         qty: 1,
         unitCost: 0,
+        serialTracked: p.serialTracked,
       ));
     });
+  }
+
+  /// ERP ADR-0078: the IMEI / serial number of each unit delivered.
+  Future<void> _editSerials(ReceiptLine line) async {
+    final numbers = await askSerialNumbers(
+      context,
+      name: line.productName,
+      needed: line.qtyInBase.ceil(),
+      initial: line.serialNumbers,
+      elsewhere: {
+        for (final l in _lines)
+          if (l != line && l.productUid == line.productUid) ...l.serialNumbers,
+      },
+    );
+    if (numbers != null && mounted) {
+      setState(() => line.serialNumbers = numbers);
+    }
   }
 
   Future<void> _changeUnit(int i) async {
@@ -219,6 +238,14 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
   }
 
   Future<void> _submit() async {
+    for (final l in _lines) {
+      if (l.serialsMissing) await _editSerials(l);
+      if (!mounted) return;
+      if (l.serialsMissing) {
+        _showError('Enter the IMEI / serial number of each ${l.productName}.');
+        return;
+      }
+    }
     setState(() => _busy = true);
     try {
       await AppScope.of(context).operations.receiveDirect(
@@ -316,6 +343,7 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
                       onQty: (q) => setState(() => _lines[i].qty = q.toDouble()),
                       onCost: () => _editCost(i),
                       onUnit: () => _changeUnit(i),
+                      onSerials: () => _editSerials(_lines[i]),
                       onRemove: () => setState(() => _lines.removeAt(i)),
                     ),
                     const SizedBox(height: 10),
@@ -485,6 +513,7 @@ class _LineCard extends StatelessWidget {
     required this.onQty,
     required this.onCost,
     required this.onUnit,
+    required this.onSerials,
     required this.onRemove,
   });
 
@@ -495,6 +524,7 @@ class _LineCard extends StatelessWidget {
   final ValueChanged<int> onQty;
   final VoidCallback onCost;
   final VoidCallback onUnit;
+  final VoidCallback onSerials;
   final VoidCallback onRemove;
 
   @override
@@ -588,6 +618,12 @@ class _LineCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (line.serialTracked)
+            SerialCount(
+              entered: line.serialNumbers.length,
+              needed: line.qtyInBase.ceil(),
+              onTap: onSerials,
+            ),
           // What the line actually adds to stock. Without this the owner
           // receiving cartons has no way to check the piece count that lands.
           if (!line.isBaseUnit) ...[

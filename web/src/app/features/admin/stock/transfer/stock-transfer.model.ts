@@ -30,6 +30,10 @@ export interface StockTransferLineDto {
   unitName: string | null;
   qtyTransferred: string;
   qtyTransferredBase: string;
+  /** ADR-0078: this line must name an IMEI / serial number for each unit when it leaves. */
+  serialTracked?: boolean;
+  /** The units that left on this line. */
+  serialNumbers?: string[];
   /**
    * Cost of ONE `unitName` — so for a line counted in cartons this is the price of a carton, not
    * of a piece. Derived by the backend; never re-derive it here, or the screen and the printed

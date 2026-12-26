@@ -11,14 +11,22 @@ import '../../core/config/app_config.dart';
 import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
+import '../../models/auth.dart';
 import '../../models/sale.dart';
+import '../../models/sale_exchange.dart';
 import '../../models/sale_return.dart';
 import '../../services/receipt_printer.dart';
 import '../../state/app_controller.dart';
+import '../../state/cart_controller.dart';
+import '../../state/pending_sale_store.dart';
+import '../../state/price_cache.dart';
 import '../../state/providers.dart';
+import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
-import 'receipt_view.dart' show companyReceiptLines;
+import '../payment/pending_sale_recovery.dart';
+import 'exchange_payment_dialog.dart';
+import 'receipt_view.dart' show companyReceiptLines, showReceiptSheet;
 import 'refund_slip_text.dart';
 
 /// The cashier-facing text for a failed return call.
@@ -49,6 +57,16 @@ String formatReturnQty(double q) {
       .replaceFirst(RegExp(r'\.$'), '');
 }
 
+/// The till's own open shift when [inv] was rung on ANOTHER one, else null (own
+/// shift, or a sale from before the session was recorded). Only then is the
+/// shift named to the server, so a same-shift return is sent as it always was.
+String? otherShiftUid(SalesInvoice inv, AppData app) {
+  final shift = app.shift;
+  return inv.posSessionId == null || shift == null || inv.posSessionId == shift.id
+      ? null
+      : shift.uid;
+}
+
 /// Opens **Return items** for [invoice]. Resolves to the completed return, or
 /// null when nothing was returned (cancelled, refused, or left unresolved).
 Future<PosSaleReturn?> showReturnItemsDialog(
@@ -65,7 +83,7 @@ Future<PosSaleReturn?> showReturnItemsDialog(
 /// and on Android Bluetooth alike. Never opens the drawer. Returns true when the
 /// slip reached the printer.
 Future<bool> printRefundSlip(BuildContext context, WidgetRef ref, PosSaleReturn ret,
-    {bool copy = false}) async {
+    {bool copy = false, PosExchange? exchange}) async {
   final cfg = await AppConfig.load();
   final printer = cfg.receiptPrinterName;
   if (printer == null || printer.isEmpty) {
@@ -78,6 +96,7 @@ Future<bool> printRefundSlip(BuildContext context, WidgetRef ref, PosSaleReturn 
   final company = app.context?.company;
   final bytes = buildRefundSlipBytes(
     ret: ret,
+    exchange: exchange,
     companyName: company?.name ?? 'OrbixPOS',
     branchName: app.context?.branch.name ?? '',
     width: cfg.receiptWidthCols,
@@ -118,7 +137,13 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   /// positive quantities are sent.
   final Map<String, double> _sel = {};
   final Map<String, TextEditingController> _qtyCtrls = {};
+
+  /// ERP ADR-0078: the ticked units of a line sold by IMEI / serial number.
+  final Map<String, Set<String>> _serials = {};
   final _reason = TextEditingController();
+
+  /// Invoice-line uids whose goods came back damaged (ERP ADR-0080).
+  final Set<String> _damaged = {};
 
   String? _formError;
   bool _busy = false;
@@ -129,7 +154,14 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   String? _pendingKey;
   Map<String, dynamic>? _pendingBody;
 
+  /// Whether the held attempt is an exchange rather than a plain return.
+  bool _pendingExchange = false;
+
   PosSaleReturn? _done;
+
+  /// The finished exchange and its new receipt, when that is what [_done] was.
+  PosExchange? _exchange;
+  Receipt? _newReceipt;
   bool _printing = false;
 
   SalesInvoice get inv => widget.invoice;
@@ -158,7 +190,11 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       _loadError = null;
     });
     try {
-      final d = await ref.read(saleServiceProvider).getReturns(inv.uid);
+      final sales = ref.read(saleServiceProvider);
+      final shiftUid = otherShiftUid(inv, ref.read(appControllerProvider));
+      final d = shiftUid == null
+          ? await sales.getReturns(inv.uid)
+          : await sales.getReturnsForShift(inv.uid, sessionUid: shiftUid);
       if (!mounted) return;
       setState(() {
         _data = d;
@@ -168,6 +204,12 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         _sel.removeWhere((k, _) => byUid[k] == null || byUid[k]!.fullyReturned);
         for (final e in _sel.entries.toList()) {
           final l = byUid[e.key]!;
+          if (l.serialNumbers.isNotEmpty) {
+            final picked = _serials[e.key] ?? {};
+            picked.removeWhere((n) => !l.serialNumbers.contains(n));
+            _sel[e.key] = l.qtyForSerials(picked.length);
+            continue;
+          }
           final q = clampReturnQty(l, e.value);
           _sel[e.key] = q;
           _ctrl(l).text = formatReturnQty(q);
@@ -185,15 +227,53 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   void _toggle(ReturnableLine l, bool on) {
     setState(() {
       _formError = null;
-      if (on) {
+      _serials.remove(l.invoiceLineUid);
+      if (on && l.serialNumbers.length > 1) {
+        _sel[l.invoiceLineUid] = 0; // the units are ticked one by one
+      } else if (on) {
+        if (l.serialNumbers.isNotEmpty) {
+          _serials[l.invoiceLineUid] = {l.serialNumbers.single};
+        }
         final q = clampReturnQty(l, l.qtyRemaining);
         _sel[l.invoiceLineUid] = q;
         _ctrl(l).text = formatReturnQty(q);
       } else {
         _sel.remove(l.invoiceLineUid);
+        _damaged.remove(l.invoiceLineUid);
       }
     });
   }
+
+  void _tickSerial(ReturnableLine l, String number, bool on) {
+    setState(() {
+      _formError = null;
+      final picked = _serials.putIfAbsent(l.invoiceLineUid, () => {});
+      on ? picked.add(number) : picked.remove(number);
+      _sel[l.invoiceLineUid] = l.qtyForSerials(picked.length);
+    });
+  }
+
+  /// One tick box per unit, in place of the quantity.
+  Widget _serialPicks(ReturnableLine l) => Padding(
+        padding: const EdgeInsets.only(left: 40),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.l10n.serialReturnTick,
+                style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+            for (final n in l.serialNumbers)
+              CheckboxListTile(
+                key: Key('return-serial-$n'),
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _serials[l.invoiceLineUid]?.contains(n) ?? false,
+                onChanged: _busy ? null : (v) => _tickSerial(l, n, v ?? false),
+                title: Text(n),
+              ),
+          ],
+        ),
+      );
 
   void _step(ReturnableLine l, double delta) {
     final cur = _sel[l.invoiceLineUid] ?? 0;
@@ -222,7 +302,28 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
     });
   }
 
-  Future<void> _submit() async {
+  void _toggleDamaged(ReturnableLine l, bool on) {
+    if (on && _data?.damagedAllowed != true) {
+      setState(() => _formError = context.l10n.returnDamagedNoPlace);
+      return;
+    }
+    setState(() {
+      _formError = null;
+      on ? _damaged.add(l.invoiceLineUid) : _damaged.remove(l.invoiceLineUid);
+    });
+  }
+
+  /// The basket can replace the returned items only when the refund and the new
+  /// sale fall on this till's own shift; an older server names no shift at all.
+  bool _canExchange(PosSaleReturns d) {
+    final app = ref.read(appControllerProvider);
+    return d.refundSessionUid != null &&
+        d.refundSessionUid == app.shift?.uid &&
+        app.can(Perms.saleCreate);
+  }
+
+  /// [exchange] swaps the ticked items for the basket instead of refunding them.
+  Future<void> _submit({bool exchange = false}) async {
     final d = _data;
     if (d == null || _busy) return;
     final reason = _reason.text.trim();
@@ -243,6 +344,17 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
     final estimate = estimateSelectionGross(d.lines, _sel);
     final amount = formatMoneyParts(estimate, inv.currency);
 
+    ExchangePayment? payment;
+    if (exchange) {
+      // The till remembers one unfinished sale at a time: settle that one first.
+      if (!await resolvePendingSale(context, ref) || !mounted) return;
+      if (!await basketReadyForExchange(context, ref, inv.currency) || !mounted) {
+        return;
+      }
+      payment = await showExchangePayment(context, ref, refund: estimate);
+      if (payment == null || !mounted) return;
+    }
+
     // A supervisor at the till IS the approval the step-up looks for (as on
     // Refund / reverse); the server reaches the same conclusion on its own.
     final selfAuthorised = ref
@@ -250,13 +362,20 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         .can(stepUpRuleFor(GatedAction.saleReturn).permissionCode);
     String? approvedByUid;
     if (selfAuthorised) {
-      if (await _confirm(chosen.length, amount) != true) return;
+      // An exchange was confirmed on its own payment step.
+      if (!exchange && await _confirm(chosen.length, amount) != true) return;
     } else {
       final outcome = await approveIfRequired(
         context,
         ref,
         action: GatedAction.saleReturn,
-        detail: context.l10n.returnApprovalDetail(chosen.length, inv.invoiceNumber, amount),
+        detail: exchange
+            ? context.l10n.returnExchangeApproval(
+                inv.invoiceNumber,
+                amount,
+                formatMoneyParts(
+                    ref.read(cartProvider).previewSubtotal, inv.currency))
+            : context.l10n.returnApprovalDetail(chosen.length, inv.invoiceNumber, amount),
         correlationId: inv.uid,
       );
       if (!outcome.allowed) {
@@ -266,9 +385,61 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       approvedByUid = outcome.approval?.authoriserUid;
     }
     if (!mounted) return;
+    final app = ref.read(appControllerProvider);
     final body = buildReturnRequest(
-        reason: reason, authorisedByUid: approvedByUid, lines: d.lines, selected: _sel);
-    await _send(body, ApiClient.newTxnId());
+        reason: reason,
+        authorisedByUid: approvedByUid,
+        lines: d.lines,
+        selected: _sel,
+        sessionUid: otherShiftUid(inv, app),
+        damaged: _damaged,
+        serials: _serials);
+    if (payment == null) {
+      await _send(body, ApiClient.newTxnId());
+      return;
+    }
+    await _send({
+      'items': body,
+      'sale': ref.read(cartProvider).buildRequest(
+            app.shift!.uid,
+            tenders: payment.tenders,
+            ageVerified: payment.ageVerified,
+            capturedAt: DateTime.now(),
+          ),
+    }, ApiClient.newTxnId(), exchange: true);
+  }
+
+  /// Sends the exchange. Once it is saved the basket is sold, so it is emptied
+  /// before anything else can happen to it.
+  Future<PosSaleReturn> _postExchange(Map<String, dynamic> body, String key) async {
+    final sales = ref.read(saleServiceProvider);
+    final cart = ref.read(cartProvider.notifier);
+    final prices = ref.read(priceCacheProvider);
+    final journal = ref.read(receiptJournalProvider);
+    final done = await sales.exchangeItems(inv.uid, body, idempotencyKey: key);
+    cart.clearLines();
+    prices.clear();
+    Receipt receipt;
+    try {
+      receipt = await sales.loadReceipt(done.sale.uid, clientTxnId: key);
+    } catch (_) {
+      receipt = Receipt(
+          invoice: done.sale,
+          lines: const [],
+          payments: const [],
+          clientTxnId: key,
+          tenderedAmount: null);
+    }
+    await journal.add(receipt);
+    _exchange = done;
+    _newReceipt = receipt;
+    return done.itemReturn;
+  }
+
+  /// Opens the new sale's receipt, then finishes: the exchange is over.
+  Future<void> _openNewReceipt() async {
+    await showReceiptSheet(context, ref, _newReceipt!);
+    if (mounted) _close();
   }
 
   Future<bool?> _confirm(int count, String amount) => showDialog<bool>(
@@ -288,16 +459,36 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         ),
       );
 
-  Future<void> _send(Map<String, dynamic> body, String key) async {
+  Future<void> _send(Map<String, dynamic> body, String key,
+      {bool exchange = false}) async {
     final retry = _pendingKey == key;
+    final unfinished = ref.read(pendingSaleStoreProvider);
     setState(() {
       _busy = true;
       _formError = null;
     });
+    if (exchange && !retry) {
+      // Kept on the till BEFORE it is sent, like any sale: if the answer is lost
+      // and this window or the app is closed, Pay asks about it first, so the
+      // same basket cannot be sold a second time.
+      final cart = ref.read(cartProvider);
+      await unfinished.save(PendingSale(
+          txnId: key,
+          sessionUid: ((body['sale'] as Map)['sessionUid'] ?? '').toString(),
+          body: body,
+          startedAt: DateTime.now(),
+          amount: cart.previewSubtotal,
+          currency: cart.currency,
+          exchangeOf: inv.uid));
+      if (!mounted) return;
+    }
     try {
-      final ret = await ref
-          .read(saleServiceProvider)
-          .returnItems(inv.uid, body, idempotencyKey: key);
+      final ret = exchange
+          ? await _postExchange(body, key)
+          : await ref
+              .read(saleServiceProvider)
+              .returnItems(inv.uid, body, idempotencyKey: key);
+      if (exchange) await unfinished.clear();
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -317,10 +508,13 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
           _busy = false;
           _pendingKey = key;
           _pendingBody = body;
+          _pendingExchange = exchange;
           _formError = e.isAmbiguousWrite ? null : returnErrorText(e);
         });
         return;
       }
+      if (exchange) await unfinished.clear();
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _formError = returnErrorText(e);
@@ -334,7 +528,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
     if (_printing) return;
     setState(() => _printing = true);
     try {
-      await printRefundSlip(context, ref, ret, copy: copy);
+      await printRefundSlip(context, ref, ret, copy: copy, exchange: _exchange);
     } finally {
       if (mounted) setState(() => _printing = false);
     }
@@ -344,8 +538,12 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
 
   // ------------------------------------------------------------------ build
 
+  /// Back is ignored while a request is out: leaving would lose its answer.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      PopScope(canPop: !_busy, child: _dialog());
+
+  Widget _dialog() {
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
       child: ConstrainedBox(
@@ -364,7 +562,12 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(_done == null ? context.l10n.returnItemsTitle : context.l10n.returnItemsReturned,
+                        Text(
+                            _done == null
+                                ? context.l10n.returnItemsTitle
+                                : _exchange != null
+                                    ? context.l10n.returnExchangeDone
+                                    : context.l10n.returnItemsReturned,
                             style: const TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.w700)),
                         Text(context.l10n.returnReceiptNo(inv.invoiceNumber),
@@ -543,7 +746,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
               ],
             ],
           ),
-          if (on)
+          if (on && l.serialNumbers.isNotEmpty) _serialPicks(l),
+          if (on && l.serialNumbers.isEmpty)
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
@@ -587,6 +791,16 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                 ),
               ],
             ),
+          if (on && _data?.damagedAllowed != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilterChip(
+                key: Key('return-damaged-${l.invoiceLineUid}'),
+                label: Text(context.l10n.returnDamaged),
+                selected: _damaged.contains(l.invoiceLineUid),
+                onSelected: _busy ? null : (v) => _toggleDamaged(l, v),
+              ),
+            ),
         ],
       ),
     );
@@ -603,7 +817,10 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                 const Icon(Icons.sync_problem, color: AppColors.warn),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(context.l10n.returnPendingBody,
+                  child: Text(
+                      _pendingExchange
+                          ? context.l10n.returnExchangePending
+                          : context.l10n.returnPendingBody,
                       style: const TextStyle(fontSize: 15)),
                 ),
               ],
@@ -619,8 +836,37 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         ),
       );
 
+  /// What the drawer owes the customer after an exchange, in words when it owes
+  /// nothing.
+  Widget _exchangeCash(PosExchange ex) {
+    final l10n = context.l10n;
+    const strong = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
+    return Column(
+      children: [
+        if (ex.cashToHand > 0) ...[
+          Text(l10n.returnGiveCustomer, style: strong),
+          const SizedBox(height: 4),
+          NumText(formatMoneyParts(ex.cashToHand, ex.sale.currency),
+              key: const Key('exchange-cash-due'),
+              alignment: Alignment.center,
+              style: numStyle(
+                  size: 32, weight: FontWeight.w800, color: AppColors.ok)),
+          Text(l10n.returnInCashFromDrawer, style: strong),
+        ] else
+          Text(ex.difference > 0 ? l10n.returnExchangePaid : l10n.returnExchangeEven,
+              textAlign: TextAlign.center, style: strong),
+        const SizedBox(height: 8),
+        Text(
+            '${l10n.returnExchangeBack}: ${formatMoneyParts(ex.refundAmount, ex.sale.currency)}\n'
+            '${l10n.returnExchangeNew}: ${formatMoneyParts(ex.newSaleTotal, ex.sale.currency)}',
+            textAlign: TextAlign.center),
+      ],
+    );
+  }
+
   Widget _donePanel(PosSaleReturn ret) {
     final approver = ret.authorisedBy?.trim() ?? '';
+    final exchange = _exchange;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -631,7 +877,9 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             borderRadius: AppRadii.brLg,
             border: Border.all(color: const Color(0xFFBBF7D0)),
           ),
-          child: Column(
+          child: exchange != null
+              ? _exchangeCash(exchange)
+              : Column(
             children: [
               const Icon(Icons.payments_outlined, color: AppColors.ok, size: 34),
               const SizedBox(height: 6),
@@ -684,7 +932,13 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                 onPressed: () => _printSlip(_done!, copy: true)),
           ),
           const SizedBox(width: 8),
-          Expanded(child: OrbixButton(label: context.l10n.commonDone, onPressed: _close)),
+          Expanded(
+              child: _newReceipt != null
+                  ? OrbixButton(
+                      label: context.l10n.returnExchangeReceipt,
+                      icon: Icons.receipt_long_outlined,
+                      onPressed: _openNewReceipt)
+                  : OrbixButton(label: context.l10n.commonDone, onPressed: _close)),
         ],
       );
     }
@@ -703,7 +957,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                 label: context.l10n.commonRetry,
                 icon: Icons.refresh,
                 busy: _busy,
-                onPressed: () => _send(_pendingBody!, _pendingKey!)),
+                onPressed: () => _send(_pendingBody!, _pendingKey!,
+                    exchange: _pendingExchange)),
           ),
         ],
       );
@@ -713,7 +968,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         d.returnable &&
         _loadError == null &&
         _sel.values.any((q) => q > 0);
-    return Row(
+    final buttons = Row(
       children: [
         Expanded(
           child: OrbixButton(
@@ -732,6 +987,21 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                 onPressed: canSubmit ? _submit : null),
           ),
         ],
+      ],
+    );
+    if (d == null || !d.returnable || !_canExchange(d)) return buttons;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OrbixButton(
+            label: context.l10n.returnExchange,
+            icon: Icons.swap_horiz,
+            kind: BtnKind.ghost,
+            onPressed:
+                canSubmit && !_busy ? () => _submit(exchange: true) : null),
+        const SizedBox(height: 8),
+        buttons,
       ],
     );
   }

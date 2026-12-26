@@ -59,10 +59,31 @@ public record UpdateProductRequest(
         /**
          * Planning fields to clear explicitly (PRD-05): any of {@code reorderLevel},
          * {@code reorderQty}, {@code safetyStock}, {@code minStock}, {@code maxStock},
-         * {@code leadTimeDays}, {@code preferredSupplierId}. Unknown names are ignored.
+         * {@code leadTimeDays}, {@code preferredSupplierId}, {@code warrantyMonths}. Unknown names
+         * are ignored.
          */
-        List<String> clearFields
+        List<String> clearFields,
+        /** #488: warranty per unit sold, 1 to 120 months (null = unchanged; clear by name above). */
+        Integer warrantyMonths
 ) {
+
+    /** Back-compatible form predating {@code warrantyMonths} — left unchanged. */
+    public UpdateProductRequest(String name, String description, ProductType type,
+                                boolean sellable, boolean stockable, String baseUnitUid,
+                                MoneyDto cost, VatStatus vatStatus, BigDecimal reorderLevel,
+                                BigDecimal reorderQty, BigDecimal safetyStock, BigDecimal minStock,
+                                BigDecimal maxStock, Integer leadTimeDays, Boolean purchasable,
+                                Long preferredSupplierId, RestrictedKind restrictedKind,
+                                String category, String brand, String manufacturer, String hsCode,
+                                String imageUrl, String notes, Boolean lotTracked,
+                                Boolean serialTracked, Boolean expiryTracked,
+                                List<String> clearFields) {
+        this(name, description, type, sellable, stockable, baseUnitUid, cost, vatStatus,
+                reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
+                purchasable, preferredSupplierId, restrictedKind, category, brand, manufacturer,
+                hsCode, imageUrl, notes, lotTracked, serialTracked, expiryTracked, clearFields,
+                null);
+    }
 
     /** Back-compatible form predating PRD-03/04/05 — the new attributes are left unchanged. */
     public UpdateProductRequest(String name, String description, ProductType type,

@@ -4,6 +4,7 @@ import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Observable, Subject, map, switchMap, tap } from 'rxjs';
 import { PageMeta } from '../../../../core/api/api-response.model';
 import { AlertService } from '../../../../core/feedback/alert.service';
@@ -15,6 +16,7 @@ import { PRODUCT_PICKER_SEARCH_SIZE, ProductService } from '../../products/produ
 import { ProductModel } from '../../models/product.model';
 import { StockLocationService } from '../locations/stock-location.service';
 import { StockLocationDto } from '../locations/stock-location.model';
+import { SerialSearchComponent } from './serial-search.component';
 import { StockSerialService } from './stock-serial.service';
 import { SerialStatus, StockSerialDto } from './stock-serial.model';
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
@@ -28,7 +30,7 @@ type ViewMode = 'location' | 'product';
 interface LoadTrigger { page: number; mode: ViewMode }
 
 /**
- * Stock Serial list screen (read-only).
+ * Stock Serial list screen (read-only), with the search across products (ADR-0078) on top.
  * Modes:
  *  1. "By Location" — filter by location + product; optional status filter.
  *  2. "By Product" — per-product history via /product/uid/{productUid}.
@@ -37,7 +39,7 @@ interface LoadTrigger { page: number; mode: ViewMode }
  */
 @Component({
   selector: 'app-stock-serial-list',
-  imports: [EnumLabelPipe, FormsModule, SlicePipe, PaginatorComponent, UidPickerComponent, LookupNoticeComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, SerialSearchComponent, SlicePipe, PaginatorComponent, UidPickerComponent, LookupNoticeComponent],
   templateUrl: './stock-serial-list.component.html',
   styleUrl: './stock-serial-list.component.scss',
 })
@@ -101,6 +103,7 @@ export class StockSerialListComponent {
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
   readonly canView = computed(() => this.session.hasPermission('STOCK.VIEW'));
+  readonly canRegister = computed(() => this.session.hasPermission('STOCK.ADJUST'));
 
   private readonly immediateTrigger$ = new Subject<LoadTrigger>();
 

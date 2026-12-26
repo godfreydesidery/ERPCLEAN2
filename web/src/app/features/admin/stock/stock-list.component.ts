@@ -28,6 +28,7 @@ import { StockService, StockMovementPage, LocationOnHandPage } from './stock.ser
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { StockUnitOption, StockUnitOptionsService, packBreakdown, toBaseQty, unitFactor } from './stock-units';
 
+import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /** Display label for an on-hand row — always built from the denormalised fields. */
 function rowProductLabel(row: StockOnHandDto): string {
@@ -47,7 +48,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-stock-list',
-  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent],
+  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent, SerialNumbersComponent],
   templateUrl: './stock-list.component.html',
   styleUrl: './stock-list.component.scss',
 })
@@ -101,6 +102,9 @@ export class StockListComponent {
   readonly adjustNewQty = signal('');
   readonly adjustReason = signal<AdjustmentReason>('COUNT_CORRECTION');
   readonly adjustNote = signal('');
+  /** ADR-0078: the picked product is tracked by IMEI / serial number, so the units are named. */
+  readonly adjustSerialTracked = signal(false);
+  readonly adjustSerials = signal('');
   readonly adjusting = signal(false);
   readonly adjustError = signal<string | null>(null);
   /** STK-08: the units the adjust quantity may be typed in (base first, then pack sizes). */
@@ -357,6 +361,7 @@ export class StockListComponent {
     this.adjustError.set(null);
     this.adjustProductQ.set('');
     this.adjustSelectedProduct.set(null);
+    this.setAdjustTracking(false);
     this.adjustProductResults.set([]);
     this.adjustUnits.set([]);
     this.adjustUnitUid.set('');
@@ -373,7 +378,13 @@ export class StockListComponent {
     this.adjustError.set(null);
   }
 
+  private setAdjustTracking(tracked: boolean): void {
+    this.adjustSerialTracked.set(tracked);
+    this.adjustSerials.set('');
+  }
+
   private resolveProductUidForRow(productCode: string, label: string): void {
+    this.setAdjustTracking(false);
     const companyId = this.selectedCompanyId();
     if (!companyId) return;
     this.productService.list(companyId, productCode, 0, 10).subscribe({
@@ -381,6 +392,7 @@ export class StockListComponent {
         const found = rows.find((p) => p.code === productCode);
         if (found) {
           this.adjustSelectedProduct.set({ uid: found.uid, label });
+          this.setAdjustTracking(found.serialTracked === true);
           this.loadAdjustUnits(found.uid);
         }
       },
@@ -396,6 +408,7 @@ export class StockListComponent {
   onAdjustProductSearchChange(q: string): void {
     this.adjustProductQ.set(q);
     this.adjustSelectedProduct.set(null);
+    this.setAdjustTracking(false);
     this.adjustUnits.set([]);
     this.adjustUnitUid.set('');
     this.adjustLocations.set([]);
@@ -422,6 +435,7 @@ export class StockListComponent {
 
   selectAdjustProduct(p: ProductModel): void {
     this.adjustSelectedProduct.set({ uid: p.uid, label: `${p.code} — ${p.name}` });
+    this.setAdjustTracking(p.serialTracked === true);
     this.adjustProductResults.set([]);
     this.adjustProductQ.set(`${p.code} — ${p.name}`);
     // Absolute mode needs the CURRENT on-hand qty to compute the delta — refresh it for whichever
@@ -505,6 +519,8 @@ export class StockListComponent {
     // Delta mode states the quantity in the chosen unit and the server converts it; absolute mode
     // has already worked out the base-unit difference above, so it is sent as base.
     if (this.adjustMode() === 'delta' && this.adjustUnitUid()) request.unitUid = this.adjustUnitUid();
+    const serials = this.adjustSerialTracked() ? parseSerials(this.adjustSerials()) : [];
+    if (serials.length > 0) request.serialNumbers = serials;
     this.stockService.adjust(request).subscribe({
       next: () => {
         this.adjusting.set(false);

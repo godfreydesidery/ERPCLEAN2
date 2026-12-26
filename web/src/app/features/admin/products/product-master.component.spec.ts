@@ -1354,3 +1354,39 @@ describe('ProductMasterComponent — copy product', () => {
     expect(svc['create']).not.toHaveBeenCalled();
   });
 });
+
+// ── Warranty months (ADR-0078) ───────────────────────────────────────────────
+
+describe('ProductMasterComponent — warranty months', () => {
+  beforeEach(() => { vi.useFakeTimers(); makeBed(); });
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function update(tracked: boolean, months: string) {
+    const fixture = TestBed.createComponent(ProductMasterComponent);
+    fixture.componentRef.setInput('uid', 'PUID1');
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    comp.fName.set('Phone');
+    comp.fBaseUnitUid.set('U1');
+    comp.fSerialTracked.set(tracked);
+    comp.fWarrantyMonths.set(months);
+    comp.save();
+    await vi.runAllTimersAsync();
+    return asMock(TestBed.inject(ProductService))['update'].mock.calls[0][1];
+  }
+
+  it('sends the months of a tracked item, and clears them when emptied', async () => {
+    expect((await update(true, '12')).warrantyMonths).toBe(12);
+    TestBed.resetTestingModule();
+    makeBed();
+    const cleared = await update(true, '');
+    expect(cleared.warrantyMonths).toBeUndefined();
+    expect(cleared.clearFields).toContain('warrantyMonths');
+  });
+
+  it('sends no warranty for an item that is not tracked', async () => {
+    const req = await update(false, '12');
+    expect(req.warrantyMonths).toBeUndefined();
+    expect(req.clearFields ?? []).not.toContain('warrantyMonths');
+  });
+});

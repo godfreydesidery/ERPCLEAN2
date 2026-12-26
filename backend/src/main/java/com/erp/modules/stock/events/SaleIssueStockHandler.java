@@ -9,6 +9,7 @@ import com.erp.modules.stock.service.InventoryGlPoster.CogsLeg;
 import com.erp.modules.stock.service.InventoryGlPoster.UncostedLeg;
 import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.RecipeExplosionResolver;
+import com.erp.modules.stock.service.SoldSerialStockWriter;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.modules.stock.service.StockReservationService;
 import com.erp.platform.common.time.CompanyCalendar;
@@ -78,6 +79,9 @@ public class SaleIssueStockHandler implements DomainEventHandler {
     private final ObjectMapper               objectMapper;
     private final CompanyCalendar calendar;
 
+    /** ADR-0078: takes the IMEI / serial numbers named on the document out of, or into, stock. */
+    private final SoldSerialStockWriter soldSerials;
+
     public SaleIssueStockHandler(IdempotencyGuard guard,
                                   StockPostingService posting,
                                   ProductService productService,
@@ -86,7 +90,9 @@ public class SaleIssueStockHandler implements DomainEventHandler {
                                   InventoryGlPoster glPoster,
                                   StockReservationService reservations,
                                   ObjectMapper objectMapper,
-                                  CompanyCalendar calendar) {
+                                  CompanyCalendar calendar,
+                                 SoldSerialStockWriter soldSerials) {
+        this.soldSerials    = soldSerials;
         this.guard          = guard;
         this.posting        = posting;
         this.productService = productService;
@@ -151,6 +157,15 @@ public class SaleIssueStockHandler implements DomainEventHandler {
             // exception's journal count is accurate for a mixed invoice).
             glPoster.flagUncostedIssue(event.getCompanyId(), event.getBranchId(), postingDate,
                     payload.invoiceUid(), payload.invoiceNumber(), "TZS", uncosted);
+
+            for (SaleFinalisedPayload.LineItem line : payload.lines()) {
+                if (line.serialNumbers() != null && !line.serialNumbers().isEmpty()) {
+                    soldSerials.issue(new SoldSerialStockWriter.Source(event.getUid(),
+                                    event.getCompanyId(), event.getBranchId(), postingDate,
+                                    payload.invoiceUid(), payload.invoiceNumber()),
+                            line.productId(), line.serialNumbers());
+                }
+            }
         } finally {
             if (previous == null) {
                 RequestContext.clear();

@@ -100,6 +100,16 @@ If you type and press **Enter** before the list has appeared, the till adds the 
 
 > **"No match" and "Can't reach the ERP" are different.** *No match for "…"* means the ERP answered and has no such product. If the till could not reach the ERP at all — the network dropped for a moment — you see **Can't reach the ERP — check the connection.** instead. The product may well exist: check the network cable or Wi-Fi and scan again.
 
+#### Items in several colours or sizes
+
+When an item comes in several colours or sizes, the list shows it **once**, with the words **Several options**.
+
+1. Tap the row, or press **Enter** on it. A window opens with every colour and size sold at your branch, each with its price and stock.
+2. Tap a value at the top, for example *Blue*, to shorten the list.
+3. Tap the one the customer wants. It goes into the basket.
+
+Scanning the barcode, or typing the full code, still adds that exact item without asking. This also works while the till is offline. The Pharmacy and Restaurant registers list each colour and size separately.
+
 ### 2.5 Type an exact code
 
 **What it is.** Keying in a product's exact code and pressing Enter — the fastest add when you know the code.
@@ -109,6 +119,16 @@ If you type and press **Enter** before the list has appeared, the till adds the 
 3. Press **Enter** (or tap the blue **+** button at the right end of the bar). The item is added.
 
 > **What the + button does.** Tapping **+** sends whatever is in the search bar through the same barcode → search steps described at the start of this section. If the search list is already showing for what you typed, **Enter** adds the highlighted row instead.
+
+### 2.6 Phones and other items with an IMEI
+
+Some items are sold by their **IMEI / serial number**. The ERP must know exactly which one the customer takes.
+
+1. Scan the IMEI itself: the phone goes into the sale with its number. Or add the item as usual, and the **IMEI / serial number** box opens.
+2. Scan or type the number of each unit and press **Add number** until all are entered. For a phone with two IMEIs, use IMEI 1.
+3. The line shows how many are entered, for example **IMEI 1/2**. Tap it to add or change a number.
+
+You cannot take payment until every unit has its number. If the till says a number *is not in stock*, check that you scanned the right one; if it is right, ask your manager to register it in the ERP. These items cannot be sold by amount or while the till is offline.
 
 ---
 

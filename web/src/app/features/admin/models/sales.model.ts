@@ -103,6 +103,20 @@ export interface SalesInvoiceLineDto {
   currency: string;
   createdAt: string | null;
   createdBy: string | null;
+  /** ADR-0078: each unit needs an IMEI / serial number before the invoice can be finalised. */
+  serialTracked?: boolean;
+  /** The units on this line; empty for any other product. */
+  serials?: SoldSerialDto[];
+}
+
+/** ADR-0078: a unit on a sale or delivery line and the warranty given on it. */
+export interface SoldSerialDto {
+  serialNumber: string;
+  warrantyMonths: number | null;
+  /** Last day covered; null on a draft or without warranty. */
+  warrantyUntil: string | null;
+  /** The unit came back (return or void). */
+  returned: boolean;
 }
 
 // ── SalesInvoicePaymentDto ────────────────────────────────────────────────────
@@ -283,6 +297,8 @@ export interface SalesSettingsDto {
   posSessionMaxOpenHoursEffective: number;
   /** The server setting in hours (0 = no limit), whatever this company chose. Read-only. */
   posSessionServerDefaultHours: number;
+  /** Days after a sale that another shift may take its items back (V128). 0 = off. */
+  posReturnDays: number;
 }
 
 /**
@@ -316,6 +332,8 @@ export interface UpdateSalesSettingsRequest {
   posSessionLimitMode: PosSessionLimitMode;
   /** Required (12–168) with HOURS; send null with the other modes. */
   posSessionMaxOpenHours: number | null;
+  /** Days after a sale that another shift may take its items back (V128): 0 = off, up to 365. */
+  posReturnDays: number;
 }
 
 // ── FiscalReceiptDto (D-6: EFD / fiscal receipts, ADR-0049) ───────────────────

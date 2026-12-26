@@ -1310,6 +1310,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get prtGoodsReturned => 'GOODS RETURNED';
+
+  @override
   String get prtChange => 'CHANGE';
 
   @override
@@ -1649,6 +1652,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prtRefundedIn => 'REFUNDED IN:';
 
   @override
+  String get prtDamaged => '(Damaged)';
+
+  @override
+  String get prtExchange => 'Exchange';
+
+  @override
+  String get prtNewReceipt => 'NEW RECEIPT:';
+
+  @override
+  String get prtNewTotal => 'NEW TOTAL:';
+
+  @override
+  String get prtCashGiven => 'CASH GIVEN:';
+
+  @override
   String get prtReasonLabel => 'REASON:';
 
   @override
@@ -1773,6 +1791,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get regChangeMode => 'Change mode';
+
+  @override
+  String get regVariantChoose => 'Several options';
+
+  @override
+  String get regVariantNone => 'None like that. Change the choice above.';
 
   @override
   String get regSellBy => 'Sell by';
@@ -3360,6 +3384,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sessionEarlierSales => 'Earlier sales';
+
+  @override
+  String get sessionEarlierHint =>
+      'Type a receipt number or customer name, then press Enter.';
+
+  @override
+  String sessionEarlierNone(String query) {
+    return 'No sale at this branch matches \"$query\".';
+  }
+
+  @override
   String get sessionSalesSearchHint => 'Receipt number or customer';
 
   @override
@@ -4079,6 +4115,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receiptViewRecordedOffline => 'Sale recorded offline';
 
   @override
+  String get receiptViewReceipt => 'Receipt';
+
+  @override
   String get receiptViewSaleComplete => 'Sale complete';
 
   @override
@@ -4247,6 +4286,78 @@ class AppLocalizationsEn extends AppLocalizations {
   String get returnOneMore => 'One more';
 
   @override
+  String get returnDamaged => 'Damaged';
+
+  @override
+  String get returnDamagedNoPlace =>
+      'This branch has no quarantine location for damaged goods. Ask an administrator to add one, or return the item as normal.';
+
+  @override
+  String get returnExchange => 'Exchange for the basket';
+
+  @override
+  String get returnExchangeEmptyBasket =>
+      'Put the new items in the basket first. Then open this receipt again and tap Exchange.';
+
+  @override
+  String get returnExchangeNoPrice =>
+      'An item in the basket has no price yet. Fix its price first, then try the exchange again.';
+
+  @override
+  String get returnExchangeCurrency =>
+      'The basket must be in the same currency as the receipt.';
+
+  @override
+  String get returnExchangeTitle => 'Exchange';
+
+  @override
+  String get returnExchangeBack => 'Items coming back';
+
+  @override
+  String get returnExchangeNew => 'New items';
+
+  @override
+  String get returnExchangePays => 'Customer pays';
+
+  @override
+  String get returnExchangeReceives => 'Customer receives';
+
+  @override
+  String get returnExchangeEven => 'Even exchange. No money changes hands.';
+
+  @override
+  String get returnExchangeCashReceived => 'Cash received';
+
+  @override
+  String get returnExchangeShort =>
+      'The cash received is less than what the customer must pay.';
+
+  @override
+  String get returnExchangeEstimate =>
+      'These amounts are estimates. ERP works out the exact amounts when you confirm.';
+
+  @override
+  String get returnExchangeConfirm => 'Confirm exchange';
+
+  @override
+  String get returnExchangeDone => 'Exchange complete';
+
+  @override
+  String get returnExchangePaid => 'Customer paid the difference';
+
+  @override
+  String get returnExchangeReceipt => 'New receipt';
+
+  @override
+  String get returnExchangePending =>
+      'ERP did not answer, so we do not know if the exchange was saved. Do not hand over any cash, and do not sell the basket again.\n\nPress Retry: the same request is sent again, and ERP will not save it twice.';
+
+  @override
+  String returnExchangeApproval(String number, String amount, String total) {
+    return 'Receipt $number: exchange items worth about $amount for new items of $total';
+  }
+
+  @override
   String get returnPendingBody =>
       'The ERP did not answer, so we can\'t tell whether the refund went through. Do not hand over any cash yet.\n\nPress Retry: the same request is sent again, and the ERP will not refund it twice.';
 
@@ -4268,6 +4379,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get returnPrintSlip => 'Print slip';
+
+  @override
+  String get serialTitle => 'IMEI / serial number';
+
+  @override
+  String serialTag(int done, int needed) {
+    return 'IMEI $done/$needed';
+  }
+
+  @override
+  String serialPrompt(String name, int done, int needed) {
+    return 'Scan or type the number of each $name. $done of $needed entered.';
+  }
+
+  @override
+  String get serialAdd => 'Add number';
+
+  @override
+  String serialRemove(String number) {
+    return 'Remove $number';
+  }
+
+  @override
+  String serialMissing(String name) {
+    return 'Enter the IMEI / serial number of each $name before payment.';
+  }
+
+  @override
+  String serialNotInStock(String number) {
+    return '$number is not in stock. It has already been sold or taken out.';
+  }
+
+  @override
+  String serialAlreadyInBasket(String number) {
+    return '$number is already in this sale.';
+  }
+
+  @override
+  String get serialTooLong => 'That number is too long.';
+
+  @override
+  String serialEnough(int needed) {
+    return 'All $needed numbers are entered. Remove one to change it.';
+  }
+
+  @override
+  String serialNoAmount(String name) {
+    return '$name is sold by IMEI / serial number, not by amount.';
+  }
+
+  @override
+  String serialWholeOnly(String name) {
+    return '$name is sold by IMEI / serial number, so the quantity must be a whole number.';
+  }
+
+  @override
+  String serialNotOffline(String name) {
+    return '$name needs its IMEI / serial number checked, so it cannot be sold offline.';
+  }
+
+  @override
+  String get serialReturnTick => 'Tick each unit that came back.';
+
+  @override
+  String get prtSerial => 'IMEI/SN';
+
+  @override
+  String get prtWarrantyUntil => 'Warranty until';
 
   @override
   String get displaySection => 'Customer display';

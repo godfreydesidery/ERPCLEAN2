@@ -246,6 +246,8 @@ export class ProductMasterComponent implements OnInit {
   readonly fNotes = signal('');
   readonly fLotTracked = signal(false);
   readonly fSerialTracked = signal(false);
+  /** ADR-0078: months of warranty given at sale; '' = none. Only for items tracked by number. */
+  readonly fWarrantyMonths = signal<string | number | null>('');
   readonly fExpiryTracked = signal(false);
 
   // BR-PROD-01: SERVICE cannot be stockable.
@@ -755,6 +757,7 @@ export class ProductMasterComponent implements OnInit {
     this.fNotes.set(p.notes ?? '');
     this.fLotTracked.set(p.lotTracked ?? false);
     this.fSerialTracked.set(p.serialTracked ?? false);
+    this.fWarrantyMonths.set(p.warrantyMonths != null ? String(p.warrantyMonths) : '');
     this.fExpiryTracked.set(p.expiryTracked ?? false);
     this.fCostAmount.set(p.cost?.amount ?? '');
     this.fCostCurrency.set(p.cost?.currency ?? 'TZS');
@@ -1086,7 +1089,7 @@ export class ProductMasterComponent implements OnInit {
     anchor$.subscribe({
       next: (saved) => {
         this.savedUid.set(saved.uid);
-        this.product.set(saved);
+        this.product.set(this.keepGroup(saved));
         this.setSection(0, 'done');
         this.runSubSteps(saved.uid);
       },
@@ -1130,6 +1133,7 @@ export class ProductMasterComponent implements OnInit {
       notes: this.fNotes().trim() || undefined,
       lotTracked: this.fLotTracked() || undefined,
       serialTracked: this.fSerialTracked() || undefined,
+      warrantyMonths: this.warrantyMonths(),
       expiryTracked: this.fExpiryTracked() || undefined,
       reorderLevel: this.fReorderLevel().trim() || undefined,
       reorderQty: this.fReorderQty().trim() || undefined,
@@ -1167,6 +1171,7 @@ export class ProductMasterComponent implements OnInit {
       // PRD-04: explicit booleans so switching tracking OFF is also saved.
       lotTracked: this.fLotTracked(),
       serialTracked: this.fSerialTracked(),
+      warrantyMonths: this.warrantyMonths(),
       expiryTracked: this.fExpiryTracked(),
       reorderLevel: this.fReorderLevel().trim() || undefined,
       reorderQty: this.fReorderQty().trim() || undefined,
@@ -1192,7 +1197,15 @@ export class ProductMasterComponent implements OnInit {
       ['maxStock', this.fMaxStock()],
       ['preferredSupplierId', this.fPreferredSupplierId()],
     ];
+    // Only for an item whose form shows the field, so every other product sends what it always did.
+    if (this.fSerialTracked()) fields.push(['warrantyMonths', String(this.fWarrantyMonths() ?? '')]);
     return fields.filter(([, v]) => !String(v ?? '').trim()).map(([k]) => k);
+  }
+
+  /** The number typed, only for an item tracked by serial number; undefined = none. */
+  private warrantyMonths(): number | undefined {
+    const raw = String(this.fWarrantyMonths() ?? '').trim();
+    return this.fSerialTracked() && raw ? Number(raw) : undefined;
   }
 
   private runSubSteps(productUid: string): void {
@@ -1457,7 +1470,7 @@ export class ProductMasterComponent implements OnInit {
     return new Promise((resolve) => {
       this.productService.setWeighing(productUid, req).subscribe({
         next: (updated) => {
-          this.product.set(updated);
+          this.product.set(this.keepGroup(updated));
           this.setSection(6, 'done');
           resolve();
         },
@@ -1532,6 +1545,14 @@ export class ProductMasterComponent implements OnInit {
 
   private todayIso(): string {
     return todayLocal();
+  }
+
+  /** Saving answers without the variant group; it has not changed. */
+  private keepGroup(saved: ProductModel): ProductModel {
+    const before = this.product();
+    return before && before.uid === saved.uid
+      ? { ...saved, variantGroupUid: before.variantGroupUid, variantGroupName: before.variantGroupName }
+      : saved;
   }
 
   private messageFrom(err: unknown, fallback: string): string {

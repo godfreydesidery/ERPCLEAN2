@@ -158,6 +158,12 @@ public final class AuditActions {
     public static final String PRODUCT_UPDATE           = "PRODUCT.UPDATE";
     public static final String PRODUCT_ARCHIVE          = "PRODUCT.ARCHIVE";
     public static final String PRODUCT_RESTORE          = "PRODUCT.RESTORE";
+    public static final String PRODUCT_ATTRIBUTE_CREATE = "PRODUCT.ATTRIBUTE.CREATE";
+    public static final String PRODUCT_ATTRIBUTE_UPDATE = "PRODUCT.ATTRIBUTE.UPDATE";
+    public static final String VARIANT_GROUP_CREATE     = "VARIANT_GROUP.CREATE";
+    public static final String VARIANT_GROUP_UPDATE     = "VARIANT_GROUP.UPDATE";
+    public static final String VARIANT_GROUP_LINK       = "VARIANT_GROUP.LINK";
+    public static final String VARIANT_GROUP_UNLINK     = "VARIANT_GROUP.UNLINK";
     public static final String PRODUCT_BRANCH_ADD       = "PRODUCT.BRANCH.ADD";
     public static final String PRODUCT_BRANCH_REMOVE    = "PRODUCT.BRANCH.REMOVE";
     public static final String PRODUCT_BARCODE_ADD      = "PRODUCT.BARCODE.ADD";
@@ -500,6 +506,8 @@ public final class AuditActions {
     public static final String POS_TILL_UPDATE           = "POS.TILL.UPDATE";
     public static final String POS_TILL_DEACTIVATE       = "POS.TILL.DEACTIVATE";
     public static final String POS_TILL_REACTIVATE       = "POS.TILL.REACTIVATE";
+    public static final String POS_TENDER_ACCOUNT_SET    = "POS.TENDER_ACCOUNT.SET";
+    public static final String POS_TENDER_ACCOUNT_CLEAR  = "POS.TENDER_ACCOUNT.CLEAR";
     // POS session lifecycle
     public static final String POS_SESSION_OPEN          = "POS.SESSION.OPEN";
     public static final String POS_SESSION_PAYOUT        = "POS.SESSION.PAYOUT";

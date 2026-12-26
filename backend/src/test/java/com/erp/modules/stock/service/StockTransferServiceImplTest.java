@@ -67,6 +67,8 @@ class StockTransferServiceImplTest {
     @Mock com.erp.platform.audit.AuditService audit;
     @Mock BranchRepository branches;
     @Mock StockLocationRepository locations;
+    @Mock com.erp.modules.stock.repository.StockTransferLineSerialRepository lineSerials;
+    @Mock StockSerialService serialService;
 
     @InjectMocks StockTransferServiceImpl service;
 

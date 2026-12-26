@@ -679,9 +679,21 @@
   },
   "appCtlAmountZero": "Enter an amount greater than zero.",
   "appCtlAmountNoPrice": "{name} has no price yet, so it cannot be sold by amount.",
-  "@appCtlAmountNoPrice": {"placeholders": {"name": {"type": "String"}}},
+  "@appCtlAmountNoPrice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "appCtlAmountTooSmall": "{name}: that amount is too small to sell.",
-  "@appCtlAmountTooSmall": {"placeholders": {"name": {"type": "String"}}},
+  "@appCtlAmountTooSmall": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "regAmountToggle": "= Amount",
   "regSetAmount": "Set amount",
   "appCtlWholeNumbersOnly": "{unit} is sold in whole numbers only.",
@@ -1768,6 +1780,10 @@
       }
     }
   },
+  "prtGoodsReturned": "GOODS RETURNED",
+  "@prtGoodsReturned": {
+    "description": "Printed receipt of an exchange: the value of the items brought back, used towards the new sale"
+  },
   "prtChange": "CHANGE",
   "@prtChange": {
     "description": "Printed receipt: change due"
@@ -2256,6 +2272,26 @@
   "@prtRefundedIn": {
     "description": "Printed refund slip: tender"
   },
+  "prtDamaged": "(Damaged)",
+  "@prtDamaged": {
+    "description": "Printed refund slip: under a line that came back damaged"
+  },
+  "prtExchange": "Exchange",
+  "@prtExchange": {
+    "description": "Printed refund slip: instead of a tender when the items were exchanged"
+  },
+  "prtNewReceipt": "NEW RECEIPT:",
+  "@prtNewReceipt": {
+    "description": "Printed refund slip: exchange, number of the new receipt"
+  },
+  "prtNewTotal": "NEW TOTAL:",
+  "@prtNewTotal": {
+    "description": "Printed refund slip: exchange, total of the new sale"
+  },
+  "prtCashGiven": "CASH GIVEN:",
+  "@prtCashGiven": {
+    "description": "Printed refund slip: exchange, cash handed to the customer"
+  },
   "prtReasonLabel": "REASON:",
   "@prtReasonLabel": {
     "description": "Printed refund slip"
@@ -2449,6 +2485,14 @@
   "regChangeMode": "Change mode",
   "@regChangeMode": {
     "description": "where: Register top bar (narrow) > mode menu tooltip"
+  },
+  "regVariantChoose": "Several options",
+  "@regVariantChoose": {
+    "description": "where: Register search results > a product that comes in several colours or sizes"
+  },
+  "regVariantNone": "None like that. Change the choice above.",
+  "@regVariantNone": {
+    "description": "where: Colour/size picker > no variant matches the chosen values"
   },
   "regSellBy": "Sell by",
   "@regSellBy": {
@@ -4789,6 +4833,23 @@
       }
     }
   },
+  "sessionEarlierSales": "Earlier sales",
+  "@sessionEarlierSales": {
+    "description": "where: Session menu > Earlier sales > title; also the button in Today's sales"
+  },
+  "sessionEarlierHint": "Type a receipt number or customer name, then press Enter.",
+  "@sessionEarlierHint": {
+    "description": "where: Session menu > Earlier sales > shown before a search"
+  },
+  "sessionEarlierNone": "No sale at this branch matches \"{query}\".",
+  "@sessionEarlierNone": {
+    "description": "where: Session menu > Earlier sales > nothing found",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "sessionSalesSearchHint": "Receipt number or customer",
   "@sessionSalesSearchHint": {
     "description": "where: Today's sales > search box hint"
@@ -5739,6 +5800,10 @@
   "@receiptViewRecordedOffline": {
     "description": "where: Receipt screen > title"
   },
+  "receiptViewReceipt": "Receipt",
+  "@receiptViewReceipt": {
+    "description": "Title of a receipt opened again after the sale"
+  },
   "receiptViewSaleComplete": "Sale complete",
   "@receiptViewSaleComplete": {
     "description": "where: Receipt screen > title"
@@ -5979,6 +6044,101 @@
   "@returnOneMore": {
     "description": "where: Return items dialog > stepper tooltip"
   },
+  "returnDamaged": "Damaged",
+  "@returnDamaged": {
+    "description": "where: Return items dialog > switch on a ticked line whose goods came back damaged"
+  },
+  "returnDamagedNoPlace": "This branch has no quarantine location for damaged goods. Ask an administrator to add one, or return the item as normal.",
+  "@returnDamagedNoPlace": {
+    "description": "where: Return items dialog > message when the branch cannot take damaged goods"
+  },
+  "returnExchange": "Exchange for the basket",
+  "@returnExchange": {
+    "description": "where: Return items dialog > button: swap the ticked items for the items in the basket"
+  },
+  "returnExchangeEmptyBasket": "Put the new items in the basket first. Then open this receipt again and tap Exchange.",
+  "@returnExchangeEmptyBasket": {
+    "description": "where: Return items dialog > Exchange > message when the basket is empty"
+  },
+  "returnExchangeNoPrice": "An item in the basket has no price yet. Fix its price first, then try the exchange again.",
+  "@returnExchangeNoPrice": {
+    "description": "where: Return items dialog > Exchange > message"
+  },
+  "returnExchangeCurrency": "The basket must be in the same currency as the receipt.",
+  "@returnExchangeCurrency": {
+    "description": "where: Return items dialog > Exchange > message"
+  },
+  "returnExchangeTitle": "Exchange",
+  "@returnExchangeTitle": {
+    "description": "where: Return items dialog > Exchange > pay dialog title"
+  },
+  "returnExchangeBack": "Items coming back",
+  "@returnExchangeBack": {
+    "description": "where: Return items dialog > Exchange > pay dialog row"
+  },
+  "returnExchangeNew": "New items",
+  "@returnExchangeNew": {
+    "description": "where: Return items dialog > Exchange > pay dialog and done panel row"
+  },
+  "returnExchangePays": "Customer pays",
+  "@returnExchangePays": {
+    "description": "where: Return items dialog > Exchange > pay dialog: the new items cost more"
+  },
+  "returnExchangeReceives": "Customer receives",
+  "@returnExchangeReceives": {
+    "description": "where: Return items dialog > Exchange > pay dialog: the new items cost less"
+  },
+  "returnExchangeEven": "Even exchange. No money changes hands.",
+  "@returnExchangeEven": {
+    "description": "where: Return items dialog > Exchange > pay dialog and done panel"
+  },
+  "returnExchangeCashReceived": "Cash received",
+  "@returnExchangeCashReceived": {
+    "description": "where: Return items dialog > Exchange > pay dialog field"
+  },
+  "returnExchangeShort": "The cash received is less than what the customer must pay.",
+  "@returnExchangeShort": {
+    "description": "where: Return items dialog > Exchange > pay dialog error"
+  },
+  "returnExchangeEstimate": "These amounts are estimates. ERP works out the exact amounts when you confirm.",
+  "@returnExchangeEstimate": {
+    "description": "where: Return items dialog > Exchange > pay dialog note"
+  },
+  "returnExchangeConfirm": "Confirm exchange",
+  "@returnExchangeConfirm": {
+    "description": "where: Return items dialog > Exchange > pay dialog button"
+  },
+  "returnExchangeDone": "Exchange complete",
+  "@returnExchangeDone": {
+    "description": "where: Return items dialog > Exchange > dialog title when done"
+  },
+  "returnExchangePaid": "Customer paid the difference",
+  "@returnExchangePaid": {
+    "description": "where: Return items dialog > Exchange > done panel"
+  },
+  "returnExchangeReceipt": "New receipt",
+  "@returnExchangeReceipt": {
+    "description": "where: Return items dialog > Exchange > done panel button: opens the new receipt"
+  },
+  "returnExchangePending": "ERP did not answer, so we do not know if the exchange was saved. Do not hand over any cash, and do not sell the basket again.\n\nPress Retry: the same request is sent again, and ERP will not save it twice.",
+  "@returnExchangePending": {
+    "description": "where: Return items dialog > Exchange > panel when the outcome is unknown"
+  },
+  "returnExchangeApproval": "Receipt {number}: exchange items worth about {amount} for new items of {total}",
+  "@returnExchangeApproval": {
+    "description": "where: Return items dialog > Exchange > manager approval detail",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
   "returnPendingBody": "The ERP did not answer, so we can't tell whether the refund went through. Do not hand over any cash yet.\n\nPress Retry: the same request is sent again, and the ERP will not refund it twice.",
   "@returnPendingBody": {
     "description": "where: Return items dialog > unknown-outcome message (names the Retry button)"
@@ -6016,6 +6176,101 @@
   "@returnPrintSlip": {
     "description": "where: Return items dialog > done panel button"
   },
+  "serialTitle": "IMEI / serial number",
+  "serialTag": "IMEI {done}/{needed}",
+  "@serialTag": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "needed": {
+        "type": "int"
+      }
+    }
+  },
+  "serialPrompt": "Scan or type the number of each {name}. {done} of {needed} entered.",
+  "@serialPrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "done": {
+        "type": "int"
+      },
+      "needed": {
+        "type": "int"
+      }
+    }
+  },
+  "serialAdd": "Add number",
+  "serialRemove": "Remove {number}",
+  "@serialRemove": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialMissing": "Enter the IMEI / serial number of each {name} before payment.",
+  "@serialMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serialNotInStock": "{number} is not in stock. It has already been sold or taken out.",
+  "@serialNotInStock": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialAlreadyInBasket": "{number} is already in this sale.",
+  "@serialAlreadyInBasket": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "serialTooLong": "That number is too long.",
+  "serialEnough": "All {needed} numbers are entered. Remove one to change it.",
+  "@serialEnough": {
+    "placeholders": {
+      "needed": {
+        "type": "int"
+      }
+    }
+  },
+  "serialNoAmount": "{name} is sold by IMEI / serial number, not by amount.",
+  "@serialNoAmount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serialWholeOnly": "{name} is sold by IMEI / serial number, so the quantity must be a whole number.",
+  "@serialWholeOnly": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serialNotOffline": "{name} needs its IMEI / serial number checked, so it cannot be sold offline.",
+  "@serialNotOffline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serialReturnTick": "Tick each unit that came back.",
+  "prtSerial": "IMEI/SN",
+  "prtWarrantyUntil": "Warranty until",
   "displaySection": "Customer display",
   "@displaySection": {
     "description": "where: Setup & diagnostics, customer display. Section heading"

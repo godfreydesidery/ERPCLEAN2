@@ -14,6 +14,7 @@ import {
   CreateCashBankAccountRequest,
 } from './models/cashbank.model';
 import { CashbankService } from './cashbank.service';
+import { TakingsAccountsComponent } from '../pos/takings-accounts.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
@@ -26,7 +27,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-cash-accounts-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule],
+  imports: [ModalComponent, EnumLabelPipe, FormsModule, TakingsAccountsComponent],
   templateUrl: './cash-accounts-list.component.html',
   styleUrl: './cash-accounts-list.component.scss',
 })
@@ -41,6 +42,9 @@ export class CashAccountsListComponent {
   // ── Company context ────────────────────────────────────────────────────────
   readonly companies = signal<Company[]>([]);
   readonly selectedCompanyId = signal('');
+  readonly selectedCompanyUid = computed(
+    () => this.companies().find((c) => c.id === this.selectedCompanyId())?.uid ?? '',
+  );
   readonly companyState = signal<'loading' | 'idle' | 'error'>('loading');
 
   // ── Account list ──────────────────────────────────────────────────────────

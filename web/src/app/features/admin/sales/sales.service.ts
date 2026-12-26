@@ -111,6 +111,12 @@ export class SalesService {
     return this.http.put<SalesInvoiceLineDto>(`${this.base}/uid/${uid}/lines/${lineUid}`, request);
   }
 
+  /** ADR-0078: replaces the IMEI / serial numbers on a DRAFT line; an empty list clears them. */
+  setLineSerials(uid: string, lineUid: string, serialNumbers: string[]): Observable<SalesInvoiceLineDto> {
+    return this.http.put<SalesInvoiceLineDto>(
+      `${this.base}/uid/${uid}/lines/${lineUid}/serials`, { serialNumbers });
+  }
+
   removeLine(uid: string, lineUid: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/uid/${uid}/lines/${lineUid}`);
   }

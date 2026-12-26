@@ -1,0 +1,125 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-palette me-2" aria-hidden="true"></i>Product Attributes</h1>
+      <p class="subtitle">
+        What products vary by, such as Colour or Storage. Used to build
+        <a routerLink="/admin/products/variants">variants</a>.
+      </p>
+    </div>
+    @if (canManage() && companyId()) {
+      <div class="erp-page-head__actions">
+        <button type="button" class="btn btn-primary" aria-haspopup="dialog" (click)="startCreate()">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New attribute
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (companies().length > 1) {
+        <div class="mb-3" style="max-width:320px">
+          <label class="form-label small text-muted mb-1" for="companyPicker">Company</label>
+          <select id="companyPicker" name="companyPicker" class="form-select"
+                  [ngModel]="companyId()" (ngModelChange)="pickCompany($event)">
+            @for (c of companies(); track c.uid) { <option [value]="c.id">{{ c.name }}</option> }
+          </select>
+        </div>
+      }
+
+  @if (state() === 'loading') {
+    <p class="text-muted py-3" aria-live="polite">Loading…</p>
+  } @else if (state() === 'error') {
+    <p class="text-danger py-3" role="alert">Could not load this page. Please try again.</p>
+  } @else if (rows().length === 0) {
+    <div class="erp-empty"><i class="bi bi-palette" aria-hidden="true"></i>No attributes yet. Start with one such as Colour.</div>
+  } @else {
+    <div class="erp-table-wrap">
+      <table class="erp-table">
+        <caption class="sr-only">Product attributes and their values</caption>
+        <thead>
+          <tr>
+            <th scope="col">Attribute</th>
+            <th scope="col">Values</th>
+            <th scope="col">Status</th>
+            @if (canManage()) { <th scope="col"><span class="sr-only">Actions</span></th> }
+          </tr>
+        </thead>
+        <tbody>
+          @for (a of rows(); track a.uid) {
+            <tr>
+              <td>{{ a.name }}</td>
+              <td>{{ activeValues(a) }}</td>
+              <td>{{ a.status === 'ACTIVE' ? 'In use' : 'Archived' }}</td>
+              @if (canManage()) {
+                <td>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" aria-haspopup="dialog"
+                          [attr.aria-label]="'Edit ' + a.name" (click)="startEdit(a)">Edit</button>
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+
+  @if (creating()) {
+    <app-modal title="New attribute" size="md" [busy]="busy()" (closed)="creating.set(false)">
+      <form (ngSubmit)="create()" aria-label="New attribute">
+        <label class="form-label" for="attrName">Name</label>
+        <input id="attrName" name="attrName" class="form-control mb-3" maxlength="40" placeholder="e.g. Colour"
+               autocomplete="off" [ngModel]="newName()" (ngModelChange)="newName.set($event)" />
+        <label class="form-label" for="attrValues">Values, separated by commas</label>
+        <input id="attrValues" name="attrValues" class="form-control" placeholder="e.g. Black, Blue, Red"
+               autocomplete="off" [ngModel]="newValues()" (ngModelChange)="newValues.set($event)" />
+        @if (problem()) { <p class="text-danger small mt-2 mb-0" role="alert">{{ problem() }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="creating.set(false)">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">Add attribute</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+
+  @if (editing(); as a) {
+    <app-modal [title]="'Edit ' + a.name" size="md" [busy]="busy()" (closed)="editing.set(null)">
+      <p class="text-muted small">Renaming here does not rename products that already exist.</p>
+      <form class="d-flex gap-2 align-items-end mb-3" (ngSubmit)="saveName(a)" aria-label="Attribute name">
+        <div class="flex-grow-1">
+          <label class="form-label" for="editName">Name</label>
+          <input id="editName" name="editName" class="form-control" maxlength="40" autocomplete="off"
+                 [ngModel]="editName()" (ngModelChange)="editName.set($event)" />
+        </div>
+        <button type="submit" class="btn btn-outline-primary" [disabled]="busy()">Rename</button>
+        <button type="button" class="btn btn-outline-secondary" [disabled]="busy()"
+                (click)="saveName(a, a.status === 'ACTIVE' ? 'ARCHIVED' : 'ACTIVE')">
+          {{ a.status === 'ACTIVE' ? 'Archive' : 'Restore' }}
+        </button>
+      </form>
+      <h2 class="h6">Values</h2>
+      @for (v of a.values; track v.uid) {
+        <div class="d-flex gap-2 mb-2">
+          <input #box class="form-control form-control-sm" maxlength="40" [value]="v.value"
+                 [attr.aria-label]="'Value ' + v.value" [disabled]="busy() || v.status !== 'ACTIVE'"
+                 (change)="saveValue(v, box.value)" />
+          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()"
+                  [attr.aria-label]="(v.status === 'ACTIVE' ? 'Archive ' : 'Restore ') + v.value"
+                  (click)="saveValue(v, v.value, v.status === 'ACTIVE' ? 'ARCHIVED' : 'ACTIVE')">
+            {{ v.status === 'ACTIVE' ? 'Archive' : 'Restore' }}
+          </button>
+        </div>
+      }
+      <form class="d-flex gap-2" (ngSubmit)="addValue(a)" aria-label="Add a value">
+        <label class="sr-only" for="addedValue">New value</label>
+        <input id="addedValue" name="addedValue" class="form-control form-control-sm" maxlength="40"
+               placeholder="New value" autocomplete="off"
+               [ngModel]="addedValue()" (ngModelChange)="addedValue.set($event)" />
+        <button type="submit" class="btn btn-sm btn-primary" [disabled]="busy()">Add</button>
+      </form>
+      @if (problem()) { <p class="text-danger small mt-2 mb-0" role="alert">{{ problem() }}</p> }
+      <div class="app-modal__actions">
+        <button type="button" class="btn btn-primary" (click)="editing.set(null)">Done</button>
+      </div>
+    </app-modal>
+  }
+</section>

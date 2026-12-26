@@ -17,9 +17,11 @@ import {
   PosSaleRequest,
   PosSessionDto,
   PosSessionStatus,
+  PosTenderAccountDto,
   PosTillDto,
   PosTillHealthDto,
   ReconcileSessionRequest,
+  SetPosTenderAccountRequest,
   XReadDto,
   ZReadDto,
 } from './models/pos.model';
@@ -43,6 +45,7 @@ export interface PosSessionPage {
 export class PosService {
   private readonly http = inject(HttpClient);
   private readonly tillBase = `${environment.apiBaseUrl}/pos/tills`;
+  private readonly tenderAccountBase = `${environment.apiBaseUrl}/pos/tender-accounts`;
   private readonly sessionBase = `${environment.apiBaseUrl}/pos/sessions`;
   private readonly saleBase = `${environment.apiBaseUrl}/pos/sales`;
   private readonly offlineReviewBase = `${environment.apiBaseUrl}/pos/offline-reviews`;
@@ -75,6 +78,21 @@ export class PosService {
     return this.http.post<PosTillDto>(`${this.tillBase}/uid/${uid}/reactivate`, {});
   }
 
+  // ── Takings accounts (ADR-0077) ───────────────────────────────────────────
+
+  listTenderAccounts(companyId: string): Observable<PosTenderAccountDto[]> {
+    return this.http.get<PosTenderAccountDto[]>(this.tenderAccountBase, { params: { companyId } });
+  }
+
+  /** Setting the same scope again replaces its account. CASH.ACCOUNT.MANAGE. */
+  setTenderAccount(request: SetPosTenderAccountRequest): Observable<PosTenderAccountDto> {
+    return this.http.put<PosTenderAccountDto>(this.tenderAccountBase, request);
+  }
+
+  clearTenderAccount(uid: string): Observable<void> {
+    return this.http.delete<void>(`${this.tenderAccountBase}/uid/${uid}`);
+  }
+
   /** Sync health of one branch's tills (G-54) — POS.TILL.VIEW. */
   listTillHealth(companyId: string, branchId: string): Observable<PosTillHealthDto[]> {
     const params = new HttpParams().set('companyId', companyId).set('branchId', branchId);
@@ -102,8 +120,14 @@ export class PosService {
   }
 
   /** ADR-0076: books a held sale whose shift was already closed into that shift. */
-  postHeldSale(uid: string): Observable<PostedHeldSaleDto> {
-    return this.http.post<PostedHeldSaleDto>(`${this.offlineReviewBase}/uid/${uid}/post`, {});
+  postHeldSale(
+    uid: string,
+    lines: { lineIndex: number; serialNumbers: string[] }[] = [],
+  ): Observable<PostedHeldSaleDto> {
+    return this.http.post<PostedHeldSaleDto>(
+      `${this.offlineReviewBase}/uid/${uid}/post`,
+      lines.length > 0 ? { lines } : {},
+    );
   }
 
   listOfflinePeriods(page = 0, size = 20): Observable<PagedRows<OfflinePeriodDto>> {

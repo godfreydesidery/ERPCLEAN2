@@ -119,6 +119,23 @@ void main() {
       });
     });
 
+    test('one phone out of a pack is sent with six decimals, never more', () {
+      for (final size in [3, 6, 7, 12]) {
+        final body = buildReturnRequest(
+            reason: 'faulty',
+            authorisedByUid: null,
+            lines: [line()],
+            selected: {'L1': 1 / size},
+            serials: {
+              'L1': {'A1'}
+            });
+        final sent = (body['lines'] as List).single as Map;
+        final decimals = sent['qty'].toString().split('.').last;
+        expect(decimals.length, lessThanOrEqualTo(6), reason: 'pack of $size');
+        expect(sent['serialNumbers'], ['A1']);
+      }
+    });
+
     test('a supervisor acting alone sends no authorisedByUid', () {
       final body = buildReturnRequest(
           reason: 'wrong size',

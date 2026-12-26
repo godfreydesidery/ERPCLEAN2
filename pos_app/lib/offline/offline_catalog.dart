@@ -242,6 +242,17 @@ class OfflineCatalog {
 
   /// Products matching [q] (code or name, any case) and/or [category], exact
   /// code matches first — what the online search returns, from the cache.
+  /// The cached products of one variant group (#489), in the office's order.
+  List<Product> variantsOf(String groupUid) =>
+      [for (final p in _snap.products.values) if (p.variantGroupUid == groupUid) p]
+        ..sort((a, b) {
+          for (var i = 0; i < a.attributes.length && i < b.attributes.length; i++) {
+            final c = a.attributes[i].sortOrder.compareTo(b.attributes[i].sortOrder);
+            if (c != 0) return c;
+          }
+          return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+
   List<Product> search({String? q, String? category, int page = 0, int size = 50}) {
     final needle = q?.trim().toLowerCase() ?? '';
     final exact = <Product>[];

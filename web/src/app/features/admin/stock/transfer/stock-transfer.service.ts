@@ -32,6 +32,12 @@ export interface StockTransferListFilters {
   /** Transfer-number fragment. */
   q?: string;
 }
+/** ADR-0078: the units leaving on one transfer line. */
+export interface TransferLineSerials {
+  lineUid: string;
+  serialNumbers: string[];
+}
+
 @Injectable({ providedIn: 'root' })
 export class StockTransferService {
   private readonly http = inject(HttpClient);
@@ -96,12 +102,14 @@ export class StockTransferService {
 
   // ── Lifecycle actions ────────────────────────────────────────────────────────
 
-  completeInstant(uid: string): Observable<StockTransferDto> {
-    return this.http.patch<StockTransferDto>(`${this.base}/uid/${uid}/complete-instant`, {});
+  completeInstant(uid: string, lines: TransferLineSerials[] = []): Observable<StockTransferDto> {
+    return this.http.patch<StockTransferDto>(
+      `${this.base}/uid/${uid}/complete-instant`, lines.length > 0 ? { lines } : {});
   }
 
-  dispatch(uid: string): Observable<StockTransferDto> {
-    return this.http.patch<StockTransferDto>(`${this.base}/uid/${uid}/dispatch`, {});
+  dispatch(uid: string, lines: TransferLineSerials[] = []): Observable<StockTransferDto> {
+    return this.http.patch<StockTransferDto>(
+      `${this.base}/uid/${uid}/dispatch`, lines.length > 0 ? { lines } : {});
   }
 
   receive(uid: string): Observable<StockTransferDto> {

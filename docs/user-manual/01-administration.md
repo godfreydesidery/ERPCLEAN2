@@ -514,11 +514,12 @@ Amina Juma joins Example Trading Co. as an accountant at the Main Branch. The ad
 - whether sales that would take **stock negative** are blocked;
 - what happens when an item is sold **at or below cost**;
 - the largest **discount** a salesperson may give, and what happens above it;
-- how long a **till shift** may stay open.
+- how long a **till shift** may stay open;
+- for how many days a till may take **items back** after the sale.
 
 **Why it exists.** These are business decisions, not technical ones, and they differ between companies. Setting them once here means every invoice, sales order and till sale follows the same rules automatically — nobody has to remember them at the counter.
 
-**When to configure it.** During initial set-up for each company, and whenever a policy changes. Every new company already has a settings record with safe defaults (approval off, overselling blocked, no below-cost check, no discount limit, the server's shift limit).
+**When to configure it.** During initial set-up for each company, and whenever a policy changes. Every new company already has a settings record with safe defaults (approval off, overselling blocked, no below-cost check, no discount limit, the server's shift limit, no returns after the shift).
 
 **Required permission:** `SALES.SETTINGS.MANAGE` (the same permission opens the screen and saves it). Without it the menu item is hidden and the screen shows *"You don't have permission to view sales settings."*
 
@@ -592,6 +593,21 @@ With **Needs supervisor approval**, the salesperson sees **Ask a supervisor** be
 - **No limit** — a shift can stay open for days. Its cash count and Z-report then cover every day it was open, so differences are harder to trace. Choose this only if the business deliberately does not close shifts daily.
 
 Click **Save Settings**. The new limit applies to the next sale on every till of that company — no till update or restart is needed.
+
+### Days a till may take items back after the sale
+
+**What this control does.** Normally items can be returned at the till only on the shift that sold them. With a number here, a **later** shift can take them back too, for that many days after the sale.
+
+- **0** (the default) — off. Only the shift that made the sale can return its items.
+- **1 to 365** — with `7`, a sale made on Monday can be returned until the end of the next Monday.
+
+**What stays the same.** Only the branch that made the sale can take the items back, the refund is always cash, and a supervisor must always approve. The refund comes out of the drawer of the till that takes the goods and counts on **today's** shift, reports and VAT. The shift that made the sale does not change.
+
+**Before you switch it on:**
+
+- Ask your accountant how a return of an earlier day's sale must be reported to the tax authority. The refund slip is not a fiscal receipt.
+- Give tills enough opening float. Refunds can be more than the morning's cash sales.
+- Create a stock location of type **Quarantine** at each branch (*Inventory › Stock Locations*), so goods that come back damaged have somewhere to go. Without one, the till refuses damaged goods.
 
 ---
 

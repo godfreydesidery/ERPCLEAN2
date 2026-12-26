@@ -27,6 +27,10 @@ String? offlineBasketProblem(CartState cart) {
     return t.offCtlWalkInOnly;
   }
   for (final l in cart.activeLines) {
+    // ERP ADR-0078: only the server knows whether that very unit is in stock.
+    if (l.product.needsSerials) {
+      return t.serialNotOffline(l.product.name);
+    }
     if (l.lineDiscountAmount > 0) {
       return t.offCtlNoDiscount(l.product.name);
     }

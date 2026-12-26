@@ -242,6 +242,14 @@
                                 [required]="true"
                                 [name]="'prod-' + l.id"
                                 [disabled]="submitting()" />
+                              @if (l.serialTracked) {
+                                <div class="mt-2">
+                                  <app-serial-numbers [fieldId]="'serials-' + l.id" [product]="l.productName"
+                                                      [value]="l.serialsText ?? ''"
+                                                      (valueChange)="onLineSerialsChange(l.id, $event)"
+                                                      [disabled]="submitting()" />
+                                </div>
+                              }
                             </td>
                             <td>
                               <app-uid-picker

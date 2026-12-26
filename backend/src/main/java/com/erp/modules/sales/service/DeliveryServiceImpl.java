@@ -5,6 +5,7 @@ import com.erp.modules.sales.domain.dto.DeliveryConfirmedPayload;
 import com.erp.modules.sales.domain.dto.DeliveryDto;
 import com.erp.modules.sales.domain.dto.DeliveryLineDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
+import com.erp.modules.sales.domain.dto.SoldSerialDto;
 import com.erp.modules.sales.domain.entity.Delivery;
 import com.erp.modules.sales.domain.entity.DeliveryLine;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
@@ -85,6 +86,8 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final NegativeStockGuard         negativeStockGuard;
     /** Order-currency minor units — fixed line discounts are pro-rated to them (SAL-17). */
     private final CurrencyMinorUnits         minorUnits;
+    /** ADR-0078: the IMEI / serial numbers delivered. Does nothing for untracked products. */
+    private final SoldSerialService          soldSerials;
 
     public DeliveryServiceImpl(DeliveryRepository deliveries,
                                DeliveryLineRepository deliveryLines,
@@ -101,7 +104,9 @@ public class DeliveryServiceImpl implements DeliveryService {
                                OutboxPublisher outbox,
                                ProductRepository productRepository,
                                NegativeStockGuard negativeStockGuard,
-                               CurrencyMinorUnits minorUnits) {
+                               CurrencyMinorUnits minorUnits,
+                               SoldSerialService soldSerials) {
+        this.soldSerials       = soldSerials;
         this.deliveries        = deliveries;
         this.deliveryLines     = deliveryLines;
         this.salesOrders       = salesOrders;
@@ -248,7 +253,9 @@ public class DeliveryServiceImpl implements DeliveryService {
             payloadLines.add(new DeliveryConfirmedPayload.LineItem(
                     sol.getProductId(), product.getUid(),
                     sol.getUnitId(), qtyDeliveredBase,
-                    dl.getId()));
+                    dl.getId(),
+                    soldSerials.sellOnDelivery(dl, product, lineReq.serialNumbers(),
+                            saved.getDeliveryDate())));
         }
 
         // Publish DELIVERY.CONFIRMED in the SAME transaction (ADR-0021 D-6)
@@ -557,14 +564,15 @@ public class DeliveryServiceImpl implements DeliveryService {
         for (SalesOrderLine sol : salesOrderLines.findBySalesOrderIdOrderByLineNo(d.getSalesOrderId())) {
             solById.put(sol.getId(), sol);
         }
+        Map<Long, List<SoldSerialDto>> serials = soldSerials.onDeliveryLines(d.getCompanyId(),
+                lines.stream().map(DeliveryLine::getId).toList());
         return DeliveryDto.from(d, lines.stream().map(l -> {
             SalesOrderLine sol = solById.get(l.getSalesOrderLineId());
-            if (sol == null) {
-                return DeliveryLineDto.from(l);
-            }
-            return DeliveryLineDto.from(l,
-                    SalesLineUnits.toLineUnit(sol, l.getQtyDeliveredBase()),
-                    SalesLineUnits.factorToBase(sol));
+            DeliveryLineDto dto = sol == null ? DeliveryLineDto.from(l)
+                    : DeliveryLineDto.from(l,
+                            SalesLineUnits.toLineUnit(sol, l.getQtyDeliveredBase()),
+                            SalesLineUnits.factorToBase(sol));
+            return serials.containsKey(l.getId()) ? dto.withSerials(serials.get(l.getId())) : dto;
         }).toList());
     }
 

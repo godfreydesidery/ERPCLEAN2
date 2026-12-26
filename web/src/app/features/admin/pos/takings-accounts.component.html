@@ -1,0 +1,133 @@
+<section class="erp-card p-3 mb-3" aria-labelledby="takingsHeading">
+  <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+    <div>
+      <h2 id="takingsHeading" class="h6 mb-1">Card and mobile money takings</h2>
+      <p class="text-muted small mb-0">
+        Choose the account each payment type taken at the tills goes to. Cash always stays with the drawer.
+      </p>
+    </div>
+    @if (canManage() && state() === 'idle') {
+      <button type="button" class="btn btn-sm btn-outline-primary" aria-haspopup="dialog" (click)="openForm()">
+        Set account
+      </button>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <output class="text-muted small">Loading…</output>
+    }
+    @case ('error') {
+      <p class="text-danger small mb-0" role="alert">
+        Could not load these settings.
+        <button type="button" class="btn btn-sm btn-outline-danger ms-2" (click)="load()">Retry</button>
+      </p>
+    }
+    @default {
+      @if (unset().length > 0) {
+        <div class="alert alert-warning py-2 small mb-2" role="status">
+          No company-wide account is set for {{ unsetText() }}. Unless a branch or till has its own,
+          these payments are booked as Cash, so Cash will show more than the drawer holds.
+        </div>
+      }
+      @if (rows().length > 0) {
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Accounts for card, mobile money and cheque takings</caption>
+            <thead>
+              <tr>
+                <th scope="col">Payment type</th>
+                <th scope="col">Applies to</th>
+                <th scope="col">Account</th>
+                @if (canManage()) {
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.uid) {
+                <tr>
+                  <td>{{ tenderLabel(r.tenderType) }}</td>
+                  <td>{{ scopeLabel(r) }}</td>
+                  <td>
+                    {{ r.accountCode }} {{ r.accountName }}
+                    @if (r.bookedAsCash) {
+                      <div class="small text-danger">Its ledger account is switched off, so these payments are booked as Cash.</div>
+                    }
+                  </td>
+                  @if (canManage()) {
+                    <td>
+                      <button type="button" class="btn btn-sm btn-outline-danger"
+                              [disabled]="removingUid() === r.uid" (click)="remove(r)"
+                              [attr.aria-label]="'Remove ' + tenderLabel(r.tenderType) + ' account, ' + scopeLabel(r)">
+                        Remove
+                      </button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>
+
+@if (showForm()) {
+  <app-modal title="Set the account for a payment type" size="md" [busy]="saving()" (closed)="closeForm()">
+    <form (ngSubmit)="save()" aria-label="Set the account for a payment type">
+      <div class="erp-form-grid">
+        <div class="erp-field">
+          <label class="form-label" for="takingsTender">Payment type</label>
+          <select id="takingsTender" name="takingsTender" class="form-select" [disabled]="saving()"
+                  [ngModel]="tender()" (ngModelChange)="tender.set($event)">
+            @for (t of tenders; track t) {
+              <option [value]="t">{{ tenderLabel(t) }}</option>
+            }
+          </select>
+        </div>
+        <div class="erp-field">
+          <label class="form-label" for="takingsAccount">Account</label>
+          <select id="takingsAccount" name="takingsAccount" class="form-select" [disabled]="saving()"
+                  [ngModel]="accountUid()" (ngModelChange)="accountUid.set($event)">
+            <option value="">Choose an account</option>
+            @for (a of accounts(); track a.uid) {
+              <option [value]="a.uid">{{ a.code }} {{ a.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="erp-field">
+          <label class="form-label" for="takingsBranch">Branch</label>
+          <select id="takingsBranch" name="takingsBranch" class="form-select" [disabled]="saving()"
+                  [ngModel]="branchUid()" (ngModelChange)="onBranchChange($event)">
+            <option value="">Whole company</option>
+            @for (b of branches(); track b.uid) {
+              <option [value]="b.uid">{{ b.name }}</option>
+            }
+          </select>
+        </div>
+        @if (tills().length > 0) {
+          <div class="erp-field">
+            <label class="form-label" for="takingsTill">Till</label>
+            <select id="takingsTill" name="takingsTill" class="form-select" [disabled]="saving()"
+                    [ngModel]="tillUid()" (ngModelChange)="tillUid.set($event)">
+              <option value="">All tills of the branch</option>
+              @for (t of tills(); track t.uid) {
+                <option [value]="t.uid">{{ t.name }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+      <p class="text-muted small mt-2 mb-0">New payments use this at once. Past sales do not change.</p>
+      @if (formError(); as msg) {
+        <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+      }
+      <div class="app-modal__actions">
+        <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="closeForm()">Cancel</button>
+        <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+      </div>
+    </form>
+  </app-modal>
+}

@@ -220,6 +220,69 @@ void main() {
       expect(t, contains('460.00'));
       expect(t, contains('Thank you!'));
     });
+    // One line per label, so a wrong amount cannot hide behind another line.
+    String amountOf(String text, String label) => text
+        .split('\n')
+        .firstWhere((l) => RegExp('^$label +[0-9]').hasMatch(l), orElse: () => '')
+        .replaceFirst(label, '')
+        .trim();
+    String paid(double gross, List<InvoicePayment> payments, {double? tendered}) {
+      final r = _receipt();
+      final j = r.invoice.toJson()..['grossTotalAmount'] = gross;
+      return buildReceiptText(
+        receipt: Receipt(
+            invoice: SalesInvoice.fromJson(j),
+            lines: r.lines,
+            payments: payments,
+            clientTxnId: 't',
+            tenderedAmount: tendered),
+        companyName: 'Shop',
+        branchName: 'Main',
+        cashierName: 'A',
+        width: 32,
+        gift: false,
+      );
+    }
+    InvoicePayment pay(TenderType type, double amount, {double change = 0, String? ref}) =>
+        InvoicePayment(tenderType: type, amount: amount, changeAmount: change, reference: ref);
+
+    test('cash shows what the customer handed over, not what was kept', () {
+      // The server records one exact cash payment; only the till knows 10,000 came in.
+      final t = paid(5000, [pay(TenderType.cash, 5000)], tendered: 10000);
+      expect(amountOf(t, 'CASH'), '10,000.00');
+      expect(amountOf(t, 'CHANGE'), '5,000.00');
+    });
+    test('cash that already includes its change is not counted twice', () {
+      final t = paid(5000, [pay(TenderType.cash, 10000, change: 5000)], tendered: 10000);
+      expect(amountOf(t, 'CASH'), '10,000.00');
+      expect(amountOf(t, 'CHANGE'), '5,000.00');
+    });
+    test('exact cash shows no change', () {
+      final t = paid(5000, [pay(TenderType.cash, 5000)], tendered: 5000);
+      expect(amountOf(t, 'CASH'), '5,000.00');
+      expect(t, isNot(contains('CHANGE')));
+    });
+    test('an exchange shows the goods returned apart from the cash handed over', () {
+      final t = paid(8000, [pay(TenderType.cash, 10000, change: 2000, ref: 'EXCHANGE 5000')]);
+      expect(amountOf(t, 'GOODS RETURNED'), '5,000.00');
+      expect(amountOf(t, 'CASH'), '5,000.00');
+      expect(amountOf(t, 'CHANGE'), '2,000.00');
+    });
+    test('an exchange for something cheaper shows no cash taken in', () {
+      final t = paid(3000, [pay(TenderType.cash, 20000, change: 17000, ref: 'EXCHANGE 20000')]);
+      expect(amountOf(t, 'GOODS RETURNED'), '20,000.00');
+      expect(amountOf(t, 'CASH'), '');
+      expect(amountOf(t, 'CHANGE'), '17,000.00');
+    });
+    test('an exchange topped up by card shows the card and no cash', () {
+      final t = paid(8000, [
+        pay(TenderType.card, 3000),
+        pay(TenderType.cash, 5000, ref: 'EXCHANGE 5000'),
+      ]);
+      expect(amountOf(t, 'GOODS RETURNED'), '5,000.00');
+      expect(amountOf(t, 'CARD'), '3,000.00');
+      expect(amountOf(t, 'CASH'), '');
+    });
     test('shows a line discount when present', () {
       expect(_text(width: 32, withDiscount: true), contains('less disc'));
     });

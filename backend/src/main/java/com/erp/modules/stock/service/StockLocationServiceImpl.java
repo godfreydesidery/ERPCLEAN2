@@ -305,6 +305,14 @@ public class StockLocationServiceImpl implements StockLocationService {
                 .map(l -> toDto(l)).toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasQuarantineLocation(Long companyId, Long branchId) {
+        return LocationResolver.pickQuarantine(
+                locations.findByCompanyIdAndBranchIdAndStatusOrderByCodeAsc(
+                        companyId, branchId, MasterStatus.ACTIVE)).isPresent();
+    }
+
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------

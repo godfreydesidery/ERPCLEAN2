@@ -78,6 +78,7 @@ public class SalesReturnServiceImpl implements SalesReturnService {
     private final AuditService               audit;
     private final OutboxPublisher            outbox;
     private final CurrencyMinorUnits         minorUnits;
+    private final SoldSerialService          soldSerials;
 
     public SalesReturnServiceImpl(SalesReturnRepository returns,
                                    SalesReturnLineRepository returnLines,
@@ -92,7 +93,9 @@ public class SalesReturnServiceImpl implements SalesReturnService {
                                    ScopeGuard scopeGuard,
                                    AuditService audit,
                                    OutboxPublisher outbox,
-                                   CurrencyMinorUnits minorUnits) {
+                                   CurrencyMinorUnits minorUnits,
+                                   SoldSerialService soldSerials) {
+        this.soldSerials      = soldSerials;
         this.returns          = returns;
         this.returnLines      = returnLines;
         this.deliveries       = deliveries;
@@ -230,7 +233,9 @@ public class SalesReturnServiceImpl implements SalesReturnService {
                     dl.getProductId().toString(),   // handler uses productId directly; uid is diagnostic
                     dl.getUnitId(),
                     qtyReturnedBase,
-                    originalIssueValue));
+                    originalIssueValue,
+                    soldSerials.releaseDelivered(dl, qtyReturnedBase, lineReq.serialNumbers(),
+                            savedReturn.getUid())));
         }
 
         // Update return header totals

@@ -34,6 +34,7 @@ const STUB_SETTINGS = {
   posSessionMaxOpenHours: null,
   posSessionMaxOpenHoursEffective: 36,
   posSessionServerDefaultHours: 36,
+  posReturnDays: 0,
 };
 
 function makeBed() {
@@ -130,6 +131,7 @@ describe('SalesSettingsComponent', () => {
       // The session-limit pair also always travels together (V113).
       posSessionLimitMode: 'SERVER_SETTING',
       posSessionMaxOpenHours: null,
+      posReturnDays: 0,
     });
 
     putReq.flush({ ...STUB_SETTINGS, soApprovalEnabled: true, soApprovalThresholdAmount: 7500 });
@@ -402,6 +404,7 @@ describe('SalesSettingsComponent', () => {
       maxDiscountPercent: _ceilingOmitted,
       posSessionLimitMode: _modeOmitted,
       posSessionMaxOpenHours: _hoursOmitted,
+      posReturnDays: _returnDaysOmitted,
       ...legacySettings
     } = STUB_SETTINGS;
     http.expectOne(`${BASE}/by-company/CO1`).flush(legacySettings);
@@ -413,6 +416,8 @@ describe('SalesSettingsComponent', () => {
     expect(fixture.componentInstance.fMaxDiscountPercent()).toBe('');
     // And a response without the session limit is a company on the server setting.
     expect(fixture.componentInstance.fSessionLimitMode()).toBe('SERVER_SETTING');
+    // And one without the return days has later-shift returns off.
+    expect(fixture.componentInstance.fReturnDays()).toBe('0');
 
     // ngModel writes the control value on a microtask — settle before reading the rendered <select>.
     await fixture.whenStable();
@@ -505,6 +510,58 @@ describe('SalesSettingsComponent', () => {
       comp.fSessionHours.set(bad);
       comp.save();
       expect(comp.saveError()).toContain('between 12 and 168 hours');
+      http.expectNone(BASE);
+    }
+  });
+
+  // ── Till returns on a later shift (V128) ──────────────────────────────────
+
+  it('return days: loads the stored number in a labelled box, saves a new one, and can turn it off', () => {
+    makeBed();
+    http = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(SalesSettingsComponent);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/by-company/CO1`).flush({ ...STUB_SETTINGS, posReturnDays: 7 });
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    expect(comp.fReturnDays()).toBe('7');
+    const box = fixture.nativeElement.querySelector('#posReturnDays') as HTMLInputElement;
+    expect(fixture.nativeElement.querySelector('label[for="posReturnDays"]')).not.toBeNull();
+    expect(box.getAttribute('aria-describedby')).toBe('posReturnDaysHint');
+    expect(fixture.nativeElement.querySelector('#posReturnDaysHint').textContent).toContain('0 = off');
+
+    comp.fReturnDays.set('14');
+    comp.save();
+    let putReq = http.expectOne(BASE);
+    expect(putReq.request.body.posReturnDays).toBe(14);
+    putReq.flush({ ...STUB_SETTINGS, posReturnDays: 14 });
+    expect(comp.fReturnDays()).toBe('14');
+
+    // An emptied box is "off", sent as 0 — leaving it out would keep the old number of days.
+    comp.fReturnDays.set('');
+    comp.save();
+    putReq = http.expectOne(BASE);
+    expect(putReq.request.body.posReturnDays).toBe(0);
+    putReq.flush(STUB_SETTINGS);
+    expect(comp.fReturnDays()).toBe('0');
+  });
+
+  it('refuses return days that are not a whole number from 0 to 365, before sending anything', () => {
+    makeBed();
+    http = TestBed.inject(HttpTestingController);
+
+    const fixture = TestBed.createComponent(SalesSettingsComponent);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/by-company/CO1`).flush(STUB_SETTINGS);
+    fixture.detectChanges();
+
+    const comp = fixture.componentInstance;
+    for (const bad of ['-1', '366', '1.5', 'abc']) {
+      comp.fReturnDays.set(bad);
+      comp.save();
+      expect(comp.saveError()).toContain('from 0 to 365');
       http.expectNone(BASE);
     }
   });

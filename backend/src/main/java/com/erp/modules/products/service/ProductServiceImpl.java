@@ -187,6 +187,7 @@ public class ProductServiceImpl implements ProductService {
         p.setNotes(blankToNull(req.notes()));
         // PRD-04: a brand-new product has no stock, so no on-hand guard is needed here.
         applyTracking(p, req.lotTracked(), req.serialTracked(), req.expiryTracked(), false);
+        p.setWarrantyMonths(warrantyMonths(req.warrantyMonths()));
 
         // ADR-0073: optionally sold at ONE branch only (the till / OrbixHQ "only here" tick). Resolved
         // against the product's company before anything is written; absent = no rows = sold
@@ -416,6 +417,12 @@ public class ProductServiceImpl implements ProductService {
         }
         // PRD-04: tracking flags (null = unchanged), refused while untracked stock exists.
         applyTracking(p, req.lotTracked(), req.serialTracked(), req.expiryTracked(), true);
+        // #488: warranty (null = unchanged; cleared by name). Units already sold keep theirs.
+        if (req.warrantyMonths() != null) {
+            p.setWarrantyMonths(warrantyMonths(req.warrantyMonths()));
+        } else if (req.clears("warrantyMonths")) {
+            p.setWarrantyMonths(null);
+        }
         p.setUpdatedAt(Instant.now());
         p.setUpdatedBy(actorId());
 
@@ -1522,8 +1529,12 @@ public class ProductServiceImpl implements ProductService {
      *
      * <p>Lot and serial tracking are mutually exclusive (DB CHECK chk_product_tracking_exclusive),
      * and expiry dates live on batches, so expiry needs lot tracking. When {@code guardStock} is
-     * set, switching lot or serial tracking ON is refused while the item has stock on hand: that
-     * stock was received without batch/serial numbers, so it could never be issued again.
+     * set, switching LOT tracking ON is refused while the item has stock on hand: that stock was
+     * received without batch numbers, so it could never be issued again.
+     *
+     * <p>SERIAL tracking may be switched on with stock on hand (#488): the units already on the
+     * shelf are given their numbers afterwards on the register screen
+     * ({@code POST /stock-serials/register}), and none can be sold until it has one.
      */
     private void applyTracking(Product p, Boolean lot, Boolean serial, Boolean expiry,
                                boolean guardStock) {
@@ -1538,16 +1549,28 @@ public class ProductServiceImpl implements ProductService {
             throw new IllegalArgumentException(
                     "Expiry dates are recorded on batches. Turn on batch/lot tracking to track expiry.");
         }
-        boolean turningOn = (newLot && !p.isLotTracked()) || (newSerial && !p.isSerialTracked());
+        boolean turningOn = newLot && !p.isLotTracked();
         if (guardStock && turningOn && p.getId() != null
                 && stock.hasStockOnHand(p.getCompanyId(), p.getId())) {
             throw new ConflictException(p.getName() + " has stock on hand that was received without "
-                    + "batch or serial numbers, so tracking cannot be switched on now. Count the stock "
+                    + "batch numbers, so tracking cannot be switched on now. Count the stock "
                     + "to zero first, or create a new item for the tracked stock.");
         }
         p.setLotTracked(newLot);
         p.setSerialTracked(newSerial);
         p.setExpiryTracked(newExpiry);
+    }
+
+    /** #488: a warranty of 1 to 120 months, or null for none (V122 CHECK). */
+    private static Short warrantyMonths(Integer months) {
+        if (months == null) {
+            return null;
+        }
+        if (months < 1 || months > 120) {
+            throw new IllegalArgumentException(
+                    "Enter a warranty of 1 to 120 months, or leave it empty for no warranty.");
+        }
+        return months.shortValue();
     }
 
     /** The amount of {@code m}, or null when no money is set. */

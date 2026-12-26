@@ -19,6 +19,18 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     /** Tenant-scoped id lookup — returns empty when the product exists but belongs to a different company. */
     Optional<Product> findByCompanyIdAndId(Long companyId, Long id);
 
+    /** Whether the company tracks any item by IMEI / serial number (ADR-0078). */
+    boolean existsByCompanyIdAndSerialTrackedTrue(Long companyId);
+
+    /** Which of these stock items are tracked by IMEI / serial number (ADR-0078). */
+    @Query("""
+            SELECT p.id FROM Product p
+            WHERE p.companyId = :companyId AND p.id IN :ids
+              AND p.serialTracked = true AND p.stockable = true
+            """)
+    List<Long> findSerialTrackedIds(@Param("companyId") Long companyId,
+                                    @Param("ids") java.util.Collection<Long> ids);
+
     /**
      * Tenant-scoped BATCH uid lookup — the whole point of the batch price read (a POS search page
      * asks for up to ~60 products in one request, not 60 requests). The company predicate is applied

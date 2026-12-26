@@ -112,6 +112,10 @@
     </app-modal>
   }
 
+  @if (selectedCompanyId()) {
+    <app-takings-accounts [companyId]="selectedCompanyId()" [companyUid]="selectedCompanyUid()" />
+  }
+
   <!-- States -->
   @if (state() === 'loading') {
     <div class="text-center py-5" aria-busy="true" aria-live="polite">

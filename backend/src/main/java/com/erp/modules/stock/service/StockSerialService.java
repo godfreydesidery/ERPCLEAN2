@@ -1,7 +1,11 @@
 package com.erp.modules.stock.service;
 
+import com.erp.modules.stock.domain.dto.RegisterSerialsRequest;
+import com.erp.modules.stock.domain.dto.RetireSerialsRequest;
+import com.erp.modules.stock.domain.dto.SerialStockStatusDto;
 import com.erp.modules.stock.domain.dto.StockSerialDto;
 import com.erp.modules.stock.domain.enums.SerialStatus;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -74,6 +78,88 @@ public interface StockSerialService {
      * @param newLocationId destination location id
      */
     StockSerialDto moveLocation(String uid, Long newLocationId);
+
+    // ---------------------------------------------------------------------
+    // ADR-0078: tracked units on sales, transfers and adjustments
+    // ---------------------------------------------------------------------
+
+    /**
+     * Checks that every number is in stock where the branch sells from (its default location) and
+     * locks the units until the caller's transaction ends. Throws a user-safe conflict naming the
+     * first number that is not. {@code serialNumbers} must already be cleaned.
+     */
+    List<StockSerialDto> lockForSale(Long companyId, Long branchId, Long productId,
+                                     String productName, List<String> serialNumbers);
+
+    /**
+     * A unit leaves on a sale or delivery. Runs from the outbox, so scope and actor are explicit.
+     * Does nothing when the unit already left on that document, or when the sale has since been
+     * voided or returned.
+     */
+    void issueSold(Long companyId, Long productId, String serialNumber, String documentUid,
+                   Long actorId);
+
+    /**
+     * A sold unit came back damaged (ADR-0080): in stock at the branch's quarantine location, where
+     * it cannot be sold. Does nothing when it is already in stock.
+     */
+    void quarantineSold(Long companyId, Long branchId, Long productId, String serialNumber,
+                        Long actorId);
+
+    /**
+     * A sold unit is back at the branch's default location (void or return). Does nothing when it is
+     * already in stock.
+     */
+    void restockSold(Long companyId, Long branchId, Long productId, String serialNumber,
+                     Long actorId);
+
+    /**
+     * Moves units from one location to another, now, in the caller's transaction (transfers).
+     * Refused when one is not in stock at the source or is on a sale.
+     */
+    void moveUnits(Long companyId, Long productId, String productName, List<String> serialNumbers,
+                   Long fromLocationId, Long toBranchId, Long toLocationId, Long actorId);
+
+    /** Units leave stock for another reason (an adjustment); same refusals as {@link #moveUnits}. */
+    void removeUnits(Long companyId, Long productId, String productName, List<String> serialNumbers,
+                     Long locationId, String documentUid, Long actorId);
+
+    /** Units come into stock for another reason (an adjustment). Refused when already in stock. */
+    void addUnits(Long companyId, Long branchId, Long locationId, Long productId,
+                  List<String> serialNumbers, String documentUid, Long actorId);
+
+    /** How many units with a number are in stock at a location. */
+    long countInStock(Long companyId, Long locationId, Long productId);
+
+    /** Refuses numbers that are already in stock (a goods receipt being keyed). */
+    void assertReceivable(Long companyId, Long productId, List<String> serialNumbers);
+
+    /**
+     * Refuses to undo a goods receipt when one of its units has already been sold or moved to
+     * another branch.
+     */
+    void assertStillAtBranch(Long companyId, Long branchId, Long productId, String productName,
+                             List<String> serialNumbers);
+
+    /**
+     * Units with and without a number at one location of the active branch.
+     *
+     * @param locationUid null = the branch's default location
+     */
+    SerialStockStatusDto stockStatus(String productUid, String locationUid);
+
+    /**
+     * Gives numbers to units already on the shelf of the active branch; never beyond stock on hand.
+     * A number still on file at another place is moved here only when that place has more numbers
+     * than stock, which proves its unit left without being recorded.
+     */
+    SerialStockStatusDto register(RegisterSerialsRequest request);
+
+    /**
+     * Takes numbers off file at the active branch because their units are no longer here. No quantity
+     * moves and nothing is posted. Refused for a unit on a sale, a delivery or a draft.
+     */
+    SerialStockStatusDto retire(RetireSerialsRequest request);
 
     /**
      * Look up a serial by uid.

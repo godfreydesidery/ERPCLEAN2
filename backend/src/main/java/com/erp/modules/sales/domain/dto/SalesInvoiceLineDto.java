@@ -3,6 +3,7 @@ package com.erp.modules.sales.domain.dto;
 import com.erp.modules.products.domain.enums.VatStatus;
 import com.erp.modules.sales.domain.entity.SalesInvoiceLine;
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * Response DTO for a SalesInvoiceLine (ADR-0008 D-12).
@@ -41,8 +42,21 @@ public record SalesInvoiceLineDto(
         Long createdBy,
         // ADR-0072: quantity of this sold line already returned (in this line's unit); 0 when none.
         // Remaining returnable = quantity - qtyReturned. Additive.
-        BigDecimal qtyReturned
+        BigDecimal qtyReturned,
+        // ADR-0078: the product is tracked by IMEI / serial number, so the line needs one per unit.
+        boolean serialTracked,
+        /** The units on this line and their warranty; empty for any other product. */
+        List<SoldSerialDto> serials
 ) {
+
+    /** ADR-0078: this line with its units filled in. */
+    public SalesInvoiceLineDto withSerials(boolean tracked, List<SoldSerialDto> units) {
+        return new SalesInvoiceLineDto(id, uid, invoiceId, companyId, branchId, lineNo, productId,
+                productCode, productName, unitId, unitName, quantity, qtyInBase, requestedQuantity,
+                listPriceAmount, unitPriceAmount, priceOverridden, overriddenBy, lineDiscountAmount,
+                lineDiscountPercent, vatStatus, vatRate, netAmount, vatAmount, grossAmount,
+                priceInclusive, currency, createdAt, createdBy, qtyReturned, tracked, units);
+    }
 
     /** ADR-0072: this line with how much of it has been returned filled in. */
     public SalesInvoiceLineDto withQtyReturned(BigDecimal returned) {
@@ -51,7 +65,7 @@ public record SalesInvoiceLineDto(
                 listPriceAmount, unitPriceAmount, priceOverridden, overriddenBy, lineDiscountAmount,
                 lineDiscountPercent, vatStatus, vatRate, netAmount, vatAmount, grossAmount,
                 priceInclusive, currency, createdAt, createdBy,
-                returned == null ? BigDecimal.ZERO : returned);
+                returned == null ? BigDecimal.ZERO : returned, serialTracked, serials);
     }
 
     public static SalesInvoiceLineDto from(SalesInvoiceLine l) {
@@ -85,7 +99,9 @@ public record SalesInvoiceLineDto(
                 l.getCurrency().value(),
                 l.getCreatedAt() != null ? l.getCreatedAt().toString() : null,
                 l.getCreatedBy(),
-                BigDecimal.ZERO
+                BigDecimal.ZERO,
+                false,
+                List.of()
         );
     }
 }
