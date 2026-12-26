@@ -103,6 +103,23 @@ public class RestaurantOrder extends UidEntity {
     @Column(name = "cancel_reason", length = 255)
     private String cancelReason;
 
+    /** What the paid bill carried (ADR-0085 A-3); null when it carried none or is not paid. */
+    @Column(name = "service_charge_amount", precision = 19, scale = 4)
+    private BigDecimal serviceChargeAmount;
+
+    @Column(name = "service_charge_removed_at")
+    private Instant serviceChargeRemovedAt;
+
+    @Column(name = "service_charge_removed_by")
+    private Long serviceChargeRemovedBy;
+
+    /** The manager who approved it at the till; null when the remover had the authority. */
+    @Column(name = "service_charge_authorised_by")
+    private Long serviceChargeAuthorisedBy;
+
+    @Column(name = "service_charge_remove_reason", length = 255)
+    private String serviceChargeRemoveReason;
+
     @Column(name = "notes", length = 500)
     @Setter
     private String notes;
@@ -178,6 +195,29 @@ public class RestaurantOrder extends UidEntity {
         this.billedTotalAmount = grossTotal;
         this.billedAt          = at;
         this.billPrintCount    = (billPrintCount == null ? 0 : billPrintCount) + 1;
+    }
+
+    public boolean isServiceChargeRemoved() {
+        return serviceChargeRemovedAt != null;
+    }
+
+    public void removeServiceCharge(String reason, Long by, Long authorisedBy, Instant at) {
+        this.serviceChargeRemovedAt    = at;
+        this.serviceChargeRemovedBy    = by;
+        this.serviceChargeAuthorisedBy = authorisedBy;
+        this.serviceChargeRemoveReason = reason;
+    }
+
+    public void restoreServiceCharge() {
+        this.serviceChargeRemovedAt    = null;
+        this.serviceChargeRemovedBy    = null;
+        this.serviceChargeAuthorisedBy = null;
+        this.serviceChargeRemoveReason = null;
+    }
+
+    /** Records the charge the paid bill carried; zero is kept as none. */
+    public void recordServiceCharge(BigDecimal charged) {
+        this.serviceChargeAmount = charged == null || charged.signum() == 0 ? null : charged;
     }
 
     public void markPaid(Long invoiceId, String invoiceUid, Instant at) {

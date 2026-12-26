@@ -41,8 +41,26 @@ public record PayRestaurantOrderRequest(
         /** G-44 — manager step-up for {@code SALES.CREDIT.OVERRIDE}; see {@link PosSaleRequest}. */
         @Size(max = 26) String creditAuthorisedByUid,
         /** ADR-0083 — manager who allows the expired items on this bill ({@code SALES.EXPIRED.OVERRIDE}). */
-        @Size(max = 26) String expiredAuthorisedByUid
+        @Size(max = 26) String expiredAuthorisedByUid,
+        /**
+         * ADR-0085 A-5 — tips for the waiter, on top of the bill. Never include them in
+         * {@code tenders} or {@code tenderedAmount}: change is worked out on the bill alone.
+         */
+        @Valid List<RestaurantTipRequest> tips
 ) {
+
+    /** Back-compat: a payment with no tips. */
+    public PayRestaurantOrderRequest(String sessionUid, Long customerId, String currency,
+                                     List<PosSaleRequest.PosTender> tenders, BigDecimal tenderedAmount,
+                                     BigDecimal expectedTotal, Boolean ageVerified,
+                                     Boolean belowCostApproved, BigDecimal discountPercent,
+                                     BigDecimal discountAmount, String discountAuthorisedByUid,
+                                     Boolean onAccount, String creditAuthorisedByUid,
+                                     String expiredAuthorisedByUid) {
+        this(sessionUid, customerId, currency, tenders, tenderedAmount, expectedTotal, ageVerified,
+                belowCostApproved, discountPercent, discountAmount, discountAuthorisedByUid,
+                onAccount, creditAuthorisedByUid, expiredAuthorisedByUid, null);
+    }
 
     /** Back-compat: a payment predating batches. */
     public PayRestaurantOrderRequest(String sessionUid, Long customerId, String currency,

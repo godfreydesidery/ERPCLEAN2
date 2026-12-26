@@ -5,11 +5,14 @@ import com.erp.modules.sales.domain.dto.CreateRestaurantTableRequest;
 import com.erp.modules.sales.domain.dto.PrepStationCategoryDto;
 import com.erp.modules.sales.domain.dto.PrepStationDto;
 import com.erp.modules.sales.domain.dto.ReplaceCategoryRoutesRequest;
+import com.erp.modules.sales.domain.dto.RestaurantSettingsDto;
 import com.erp.modules.sales.domain.dto.RestaurantTableDto;
 import com.erp.modules.sales.domain.dto.RestaurantWaiterDto;
 import com.erp.modules.sales.domain.dto.SetCategoryRouteRequest;
 import com.erp.modules.sales.domain.dto.UpdatePrepStationRequest;
+import com.erp.modules.sales.domain.dto.UpdateRestaurantSettingsRequest;
 import com.erp.modules.sales.domain.dto.UpdateRestaurantTableRequest;
+import com.erp.modules.sales.service.RestaurantSettingsService;
 import com.erp.modules.sales.service.RestaurantSetupService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -40,9 +43,29 @@ import org.springframework.web.bind.annotation.RestController;
 public class RestaurantSetupController {
 
     private final RestaurantSetupService setup;
+    private final RestaurantSettingsService settings;
 
-    public RestaurantSetupController(RestaurantSetupService setup) {
-        this.setup = setup;
+    public RestaurantSetupController(RestaurantSetupService setup,
+                                     RestaurantSettingsService settings) {
+        this.setup    = setup;
+        this.settings = settings;
+    }
+
+    // ---- settings ----
+
+    /** The branch's service charge and delivery fee (ADR-0085 A-2); all off when never saved. */
+    @GetMapping("/settings")
+    @PreAuthorize("@perm.has('RESTAURANT.ORDER.MANAGE') or @perm.has('RESTAURANT.SETUP.MANAGE')")
+    public RestaurantSettingsDto getSettings(@RequestParam(required = false) String branchUid) {
+        return settings.get(branchUid);
+    }
+
+    @PutMapping("/settings")
+    @PreAuthorize("@perm.has('RESTAURANT.SETUP.MANAGE')")
+    public RestaurantSettingsDto updateSettings(
+            @RequestParam(required = false) String branchUid,
+            @Valid @RequestBody UpdateRestaurantSettingsRequest request) {
+        return settings.update(branchUid, request);
     }
 
     // ---- tables ----

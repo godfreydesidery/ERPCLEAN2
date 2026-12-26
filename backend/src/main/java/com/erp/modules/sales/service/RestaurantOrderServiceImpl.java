@@ -7,11 +7,13 @@ import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.parties.repository.CustomerRepository;
 import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.domain.entity.UnitOfMeasure;
+import com.erp.modules.products.domain.enums.PriceSource;
 import com.erp.modules.products.repository.ProductBulkPackRepository;
 import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.products.repository.UnitOfMeasureRepository;
 import com.erp.modules.products.service.BranchMenuService;
 import com.erp.modules.sales.domain.dto.AddRestaurantOrderLineRequest;
+import com.erp.modules.sales.domain.dto.BillExtra;
 import com.erp.modules.sales.domain.dto.BillRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.CancelRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.CreateRestaurantOrderRequest;
@@ -34,6 +36,7 @@ import com.erp.modules.sales.domain.dto.RestaurantPaymentDto;
 import com.erp.modules.sales.domain.dto.RestaurantSendResultDto;
 import com.erp.modules.sales.domain.dto.RestaurantVoidResultDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
+import com.erp.modules.sales.domain.dto.ServiceChargeChangeRequest;
 import com.erp.modules.sales.domain.dto.UpdateRestaurantOrderLineRequest;
 import com.erp.modules.sales.domain.dto.UpdateRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.VoidRestaurantOrderLineRequest;
@@ -44,6 +47,7 @@ import com.erp.modules.sales.domain.entity.PrepStationCategory;
 import com.erp.modules.sales.domain.entity.ProductModifierGroup;
 import com.erp.modules.sales.domain.entity.RestaurantOrder;
 import com.erp.modules.sales.domain.entity.RestaurantOrderLine;
+import com.erp.modules.sales.domain.entity.RestaurantSettings;
 import com.erp.modules.sales.domain.entity.RestaurantTable;
 import com.erp.modules.sales.domain.enums.PosSaleLookupVerdict;
 import com.erp.modules.sales.domain.enums.PrepSlipKind;
@@ -82,6 +86,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -126,6 +131,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     private final ProductModifierGroupRepository productModifierGroups;
     private final CompanyCalendar calendar;
     private final BranchMenuService branchMenu;
+    private final RestaurantCharges charges;
 
     public RestaurantOrderServiceImpl(RestaurantOrderRepository orders,
                                       RestaurantOrderLineRepository lines,
@@ -151,7 +157,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                                       ModifierOptionRepository modifierOptions,
                                       ProductModifierGroupRepository productModifierGroups,
                                       CompanyCalendar calendar,
-                                      BranchMenuService branchMenu) {
+                                      BranchMenuService branchMenu,
+                                      RestaurantCharges charges) {
         this.orders             = orders;
         this.lines              = lines;
         this.tables             = tables;
@@ -177,6 +184,23 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         this.productModifierGroups = productModifierGroups;
         this.calendar = calendar;
         this.branchMenu = branchMenu;
+        this.charges = charges;
+    }
+
+    /** Items sold out today (ADR-0085 A-1); a setter so hand-built services keep compiling. */
+    private SoldOutService soldOut;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setSoldOut(SoldOutService soldOut) {
+        this.soldOut = soldOut;
+    }
+
+    /** Waiters' tips (ADR-0085 A-5); a setter so hand-built services keep compiling. */
+    private RestaurantTipService tips;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setTips(RestaurantTipService tips) {
+        this.tips = tips;
     }
 
     // -------------------------------------------------------------------------
@@ -285,6 +309,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         // ADR-0073 D-3: only what this branch sells. Add-ons below are not checked — they come with
         // the item's choices.
         branchMenu.assertSoldAt(product.getId(), order.getBranchId(), product.getName());
+        charges.refuseOrderingByHand(order, product);
         UnitOfMeasure unit = units.findByCompanyIdAndId(order.getCompanyId(), req.unitId())
                 .orElseThrow(() -> new NotFoundException("This unit was not found."));
         boolean baseUnit = product.getBaseUnit() != null
@@ -297,6 +322,10 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         short course = req.course() != null ? req.course() : 1;
         boolean held = Boolean.TRUE.equals(req.held());
         Choice choice = resolveChoice(order.getCompanyId(), product, req.modifierOptionUids());
+        // An add-on the kitchen has run out of is refused too, unlike the branch menu above.
+        List<SoldOutService.Wanted> wanted = new ArrayList<>();
+        wanted.add(new SoldOutService.Wanted(product.getId(), unit.getId(), qty));
+        choice.priced().forEach(o -> wanted.add(new SoldOutService.Wanted(o.getProductId(), null, qty)));
         String note = composeNote(choice.instructions(), blankToNull(req.note()));
         Long actor = scope.actorId();
         Instant now = Instant.now();
@@ -316,8 +345,11 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 .findFirst()
                 .orElse(null);
         if (existing != null) {
+            soldOut.assertRaise(order.getCompanyId(), order.getBranchId(), wanted,
+                    existing.getCreatedAt());
             existing.changePending(existing.getQuantity().add(qty), null, actor, now);
         } else {
+            soldOut.assertAvailable(order.getCompanyId(), order.getBranchId(), wanted);
             int lineNo = lines.findMaxLineNo(order.getId());
             var line = new RestaurantOrderLine(order, ++lineNo, product.getId(), unit.getId(), qty,
                     note, actor);
@@ -448,9 +480,18 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         boolean held = req.held() != null ? req.held() : line.isHeld();
         BigDecimal before = line.getQuantity();
         boolean wasBilled = order.getStatus() == RestaurantOrderStatus.BILLED;
+        var addOns = childrenOf(line, lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId()));
+        if (req.quantity() != null && req.quantity().compareTo(before) > 0) {
+            BigDecimal more = req.quantity().subtract(before);
+            List<SoldOutService.Wanted> raise = new ArrayList<>();
+            raise.add(new SoldOutService.Wanted(line.getProductId(), line.getUnitId(), more));
+            addOns.forEach(a -> raise.add(new SoldOutService.Wanted(a.getProductId(), null, more)));
+            soldOut.assertRaise(order.getCompanyId(), order.getBranchId(), raise,
+                    line.getCreatedAt());
+        }
         line.changePending(req.quantity(), blankToNull(req.note()), actor, now);
         line.plan(course, held, actor, now);
-        for (var child : childrenOf(line, lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId()))) {
+        for (var child : addOns) {
             child.changePending(req.quantity(), null, actor, now);
             child.plan(course, held, actor, now);
         }
@@ -1003,6 +1044,15 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
      * manager's id, or null when the caller acted on their own authority.
      */
     private Long requireVoidAuthority(RestaurantOrder order, String authorisedByUid, String lineUid) {
+        return requireVoidAuthority(order, authorisedByUid, AuditActions.RESTAURANT_ORDER_VOID,
+                Map.of("lineUid", lineUid == null ? "" : lineUid),
+                "Cancelling an item already sent to the kitchen or bar needs a manager's "
+                        + "approval. Ask a manager to approve it at the till, then try again.");
+    }
+
+    /** @param action the action a refusal is audited under; {@code message} is what the till shows */
+    private Long requireVoidAuthority(RestaurantOrder order, String authorisedByUid, String action,
+                                      Map<String, Object> about, String message) {
         RequestContext.Principal caller = RequestContext.get();
         if (permissionResolver.hasPermission(caller, VOID_PERMISSION, System.currentTimeMillis())) {
             return null;
@@ -1012,16 +1062,70 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         if (!verdict.authorised()) {
             // Independent: the refusal below rolls this transaction back, and "someone tried to
             // void a sent item without approval" is exactly what a shrinkage review looks for.
-            audit.recordIndependent(AuditEvent.of(AuditActions.RESTAURANT_ORDER_VOID,
-                    "restaurant_orders", order.getId(), order.getUid())
-                    .detail(Map.of("outcome", "NOT_AUTHORISED",
-                            "lineUid", lineUid == null ? "" : lineUid,
-                            "authorisedByUid", authorisedByUid == null ? "" : authorisedByUid)));
-            throw new ForbiddenException(
-                    "Cancelling an item already sent to the kitchen or bar needs a manager's "
-                            + "approval. Ask a manager to approve it at the till, then try again.");
+            Map<String, Object> detail = new LinkedHashMap<>(about);
+            detail.put("outcome", "NOT_AUTHORISED");
+            detail.put("authorisedByUid", authorisedByUid == null ? "" : authorisedByUid);
+            audit.recordIndependent(AuditEvent.of(action, "restaurant_orders",
+                    order.getId(), order.getUid()).detail(detail));
+            throw new ForbiddenException(message);
         }
         return users.findByUid(verdict.authoriserUid()).map(AppUser::getId).orElse(null);
+    }
+
+    // -------------------------------------------------------------------------
+    // Service charge on this order (ADR-0085 A-3)
+    // -------------------------------------------------------------------------
+
+    @Override
+    public RestaurantOrderDto removeServiceCharge(String uid, ServiceChargeChangeRequest req) {
+        var order = lockLive(uid);
+        String reason = blankToNull(req.reason());
+        if (reason == null) {
+            throw new IllegalArgumentException("Say why the service charge is being taken off.");
+        }
+        if (order.isServiceChargeRemoved()) {
+            return toDto(order);
+        }
+        if (RestaurantCharges.percentFor(order,
+                charges.settingsOf(order.getCompanyId(), order.getBranchId())).signum() == 0) {
+            throw new IllegalStateException("This order has no service charge.");
+        }
+        Long authorisedBy = requireServiceChargeAuthority(order, req,
+                AuditActions.RESTAURANT_SERVICE_CHARGE_REMOVE);
+        order.removeServiceCharge(reason, scope.actorId(), authorisedBy, Instant.now());
+        return serviceChargeChanged(order, AuditActions.RESTAURANT_SERVICE_CHARGE_REMOVE, reason,
+                authorisedBy);
+    }
+
+    @Override
+    public RestaurantOrderDto restoreServiceCharge(String uid, ServiceChargeChangeRequest req) {
+        var order = lockLive(uid);
+        if (!order.isServiceChargeRemoved()) {
+            return toDto(order);
+        }
+        Long authorisedBy = requireServiceChargeAuthority(order, req,
+                AuditActions.RESTAURANT_SERVICE_CHARGE_RESTORE);
+        order.restoreServiceCharge();
+        return serviceChargeChanged(order, AuditActions.RESTAURANT_SERVICE_CHARGE_RESTORE,
+                blankToNull(req.reason()), authorisedBy);
+    }
+
+    private Long requireServiceChargeAuthority(RestaurantOrder order, ServiceChargeChangeRequest req,
+                                               String action) {
+        return requireVoidAuthority(order, req.authorisedByUid(), action, Map.of(),
+                "Changing the service charge needs a manager's approval. Ask a manager to approve "
+                        + "it at the till, then try again.");
+    }
+
+    /** The bill's total moved, so a printed one must be printed again. */
+    private RestaurantOrderDto serviceChargeChanged(RestaurantOrder order, String action,
+                                                    String reason, Long authorisedBy) {
+        order.reopenAfterChange();
+        touch(order);
+        audit.record(AuditEvent.of(action, "restaurant_orders", order.getId(), order.getUid())
+                .detail(Map.of("reason", reason == null ? "" : reason,
+                        "authorisedBy", authorisedBy == null ? "" : String.valueOf(authorisedBy))));
+        return toDto(order);
     }
 
     // -------------------------------------------------------------------------
@@ -1040,8 +1144,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             requireCustomer(order.getCompanyId(), req.customerId());
             order.setCustomerId(req.customerId());
         }
-        var priced = calculator.price(order.getCompanyId(), order.getBranchId(), customerId,
-                req.currency(), combine(active));
+        var billed = priceWithDiscount(order, active, customerId, req.currency(), null, null);
+        var priced = billed.priced();
         Instant now = Instant.now();
         order.markBilled(priced.gross(), now);
         touch(order);
@@ -1059,7 +1163,10 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         return new RestaurantBillDto(order.getUid(), order.getOrderNumber(), order.getOrderType(),
                 tableName(order), order.getGuestCount(), nameOf(order.currentWaiter()), now,
                 order.getBillPrintCount(), req.currency(), billLines,
-                priced.net(), priced.vat(), priced.gross(), unsent, order.getCustomerName());
+                priced.net(), priced.vat(), priced.gross(), unsent, order.getCustomerName(),
+                servicePercent(order), billed.amountOf(PriceSource.SERVICE_CHARGE),
+                order.isServiceChargeRemoved(), billed.amountOf(PriceSource.DELIVERY_FEE),
+                BigDecimal.ZERO, priced.gross());
     }
 
     // -------------------------------------------------------------------------
@@ -1132,7 +1239,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                         })
                         .toList(),
                 req.tenders(), req.tenderedAmount(), saleNote(order), req.ageVerified(),
-                req.belowCostApproved(), null, req.onAccount(), req.creditAuthorisedByUid());
+                req.belowCostApproved(), null, req.onAccount(), req.creditAuthorisedByUid(),
+                discounted.extras().isEmpty() ? null : discounted.extras());
         SalesInvoiceDto invoice = posSales.processSale(idempotencyKey, sale);
 
         // Belt and braces: the posted sale must be the figure the customer was shown. Throwing here
@@ -1149,7 +1257,12 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
 
         order.setCustomerId(customerId);
         order.markPaid(invoice.id(), invoice.uid(), Instant.now());
+        order.recordServiceCharge(discounted.amountOf(PriceSource.SERVICE_CHARGE));
         touch(order);
+        // Last, so the sale and its change never see them; a tip that cannot be booked undoes both.
+        if (req.tips() != null && !req.tips().isEmpty()) {
+            tips.recordWithPayment(order, session, req.tips());
+        }
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_ORDER_PAY, "restaurant_orders",
                 order.getId(), order.getUid())
                 .detail(Map.of("invoiceUid", invoice.uid(),
@@ -1158,10 +1271,37 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         return new RestaurantPaymentDto(toDto(order), invoice);
     }
 
-    /** The order priced as it would be paid, and the per-line discounts that achieve it. */
+    /**
+     * The order priced as it would be paid, and the per-line discounts that achieve it.
+     * {@code undiscounted} and {@code discount} are about the food; {@code priced} also has the
+     * {@code extras} the server adds (ADR-0085 A-3).
+     */
     private record Discounted(RestaurantBillCalculator.Priced priced,
                               List<RestaurantBillCalculator.Item> items,
-                              BigDecimal undiscounted, BigDecimal discount) {}
+                              BigDecimal undiscounted, BigDecimal discount,
+                              List<BillExtra> extras) {
+        BigDecimal amountOf(PriceSource kind) {
+            return RestaurantCharges.amountOf(extras, kind);
+        }
+    }
+
+    /** Adds the service charge and delivery fee to the priced food; none leaves it untouched. */
+    private Discounted withExtras(RestaurantOrder order, Long customerId, String currency,
+                                  RestaurantBillCalculator.Priced food,
+                                  List<RestaurantBillCalculator.Item> items,
+                                  BigDecimal undiscounted) {
+        var extras = charges.forOrder(order, currency, food.gross());
+        var priced = extras.isEmpty() ? food
+                : calculator.price(order.getCompanyId(), order.getBranchId(), customerId, currency,
+                        items, extras);
+        return new Discounted(priced, items, undiscounted, undiscounted.subtract(food.gross()),
+                extras);
+    }
+
+    private BigDecimal servicePercent(RestaurantOrder order) {
+        return RestaurantCharges.percentFor(order,
+                charges.settingsOf(order.getCompanyId(), order.getBranchId()));
+    }
 
     private Discounted priceWithDiscount(RestaurantOrder order, List<RestaurantOrderLine> active,
                                          Long customerId, String currency,
@@ -1171,7 +1311,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 currency, items);
         BigDecimal target = RestaurantDiscount.target(base.gross(), percent, amount);
         if (target.signum() == 0) {
-            return new Discounted(base, items, base.gross(), BigDecimal.ZERO);
+            return withExtras(order, customerId, currency, base, items, base.gross());
         }
         List<BigDecimal> perLine = new ArrayList<>(
                 RestaurantDiscount.spread(base.lines(), base.gross(), target));
@@ -1199,8 +1339,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                     .divide(line.gross(), 2, RoundingMode.HALF_UP);
             perLine.set(last, perLine.get(last).add(nudge).max(BigDecimal.ZERO).min(line.raw()));
         }
-        return new Discounted(priced, withDiscount, base.gross(),
-                base.gross().subtract(priced.gross()));
+        return withExtras(order, customerId, currency, priced, withDiscount, base.gross());
     }
 
     @Override
@@ -1225,7 +1364,10 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 req.discountPercent(), req.discountAmount());
         return new RestaurantQuoteDto(order.getUid(),
                 req.currency(), d.undiscounted(), d.discount(), d.priced().net(),
-                d.priced().vat(), d.priced().gross());
+                d.priced().vat(), d.priced().gross(),
+                servicePercent(order), d.amountOf(PriceSource.SERVICE_CHARGE),
+                order.isServiceChargeRemoved(), d.amountOf(PriceSource.DELIVERY_FEE),
+                BigDecimal.ZERO, d.priced().gross());
     }
 
     @Override
@@ -1434,6 +1576,15 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         return new ArrayList<>(byKey.values());
     }
 
+    /** The standing printed bill; null while none stands, 0 once the order is closed. */
+    private static BigDecimal amountDue(RestaurantOrder order) {
+        return switch (order.getStatus()) {
+            case OPEN -> null;
+            case BILLED -> order.getBilledTotalAmount();
+            case PAID, CANCELLED -> BigDecimal.ZERO;
+        };
+    }
+
     private void touch(RestaurantOrder order) {
         order.setUpdatedAt(Instant.now());
         order.setUpdatedBy(scope.actorId());
@@ -1541,6 +1692,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         Map<Long, String> names = userLookup.displayNamesByIds(userIds);
         Map<Long, String> userUids = userLookup.uidsByIds(userIds);
 
+        // One read per branch on the page; an empty Optional means that branch has no settings.
+        Map<Long, Optional<RestaurantSettings>> settingsByBranch = new HashMap<>();
+
         Map<Long, Product> productCache = new HashMap<>();
         Map<Long, UnitOfMeasure> unitCache = new HashMap<>();
         List<RestaurantOrderDto> out = new ArrayList<>(list.size());
@@ -1575,7 +1729,15 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                     o.getNotes(), pending, lineDtos,
                     userUids.get(o.currentWaiter()),
                     names.getOrDefault(o.currentWaiter(), UNNAMED), o.getServedSince(),
-                    o.getCustomerName()));
+                    o.getCustomerName(),
+                    o.getStatus().isLive()
+                            ? RestaurantCharges.percentFor(o, settingsByBranch.computeIfAbsent(
+                                    o.getBranchId(), b -> Optional.ofNullable(
+                                            charges.settingsOf(companyId, b))).orElse(null))
+                            : BigDecimal.ZERO,
+                    o.getStatus() == RestaurantOrderStatus.PAID && o.getServiceChargeAmount() == null
+                            ? BigDecimal.ZERO : o.getServiceChargeAmount(),
+                    o.isServiceChargeRemoved(), BigDecimal.ZERO, BigDecimal.ZERO, amountDue(o)));
         }
         return out;
     }

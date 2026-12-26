@@ -185,6 +185,14 @@ public class PosSaleServiceImpl implements PosSaleService {
         this.branchMenu        = branchMenu;
     }
 
+    /** Items sold out today (ADR-0085 A-1); a setter so hand-built services keep compiling. */
+    private SoldOutService soldOut;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setSoldOut(SoldOutService soldOut) {
+        this.soldOut = soldOut;
+    }
+
     /** G-44: an on-account sale to a customer without a credit account (e.g. the walk-in). */
     public static final String CREDIT_WALK_IN = "CREDIT_WALK_IN";
 
@@ -212,6 +220,7 @@ public class PosSaleServiceImpl implements PosSaleService {
             Long saleBranchId = RequestContext.get() != null && RequestContext.get().branchId() != null
                     ? RequestContext.get().branchId() : session.getBranchId();
             if (!answered && req.lines() != null) {
+                java.util.List<SoldOutService.Wanted> wanted = new java.util.ArrayList<>();
                 for (var line : req.lines()) {
                     var product = products.findByCompanyIdAndId(session.getCompanyId(),
                             line.productId()).orElse(null);
@@ -222,10 +231,20 @@ public class PosSaleServiceImpl implements PosSaleService {
                                 + " manager to turn it on for this branch in Product Master.",
                                 NOT_ON_BRANCH_MENU);
                     }
+                    if (product != null) {
+                        wanted.add(new SoldOutService.Wanted(product.getId(), line.unitId(),
+                                line.quantity()));
+                    }
+                }
+                if (soldOut != null) {
+                    // Beside the menu check, so a restaurant bill (served) and an offline sale
+                    // synced later (sold) are never refused.
+                    soldOut.assertAvailable(session.getCompanyId(), saleBranchId, wanted);
                 }
             }
         }
-        return processSale(idempotencyKey, req);
+        // Only the restaurant payment may add a charge line; a till never does (ADR-0085 A-3).
+        return processSale(idempotencyKey, req.billExtras() == null ? req : req.withBillExtras(null));
     }
 
     @Override
@@ -336,6 +355,12 @@ public class PosSaleServiceImpl implements PosSaleService {
                         line.discountAuthorisedByUid(), null, line.saleAmount(),
                         line.serialNumbers(), line.batches(), line.expiredAuthorisedByUid());
                 invoiceService.addLine(invoiceUid, lineReq);
+            }
+            // ADR-0085 A-3: the service charge / delivery fee of a restaurant bill.
+            if (req.billExtras() != null) {
+                for (var extra : req.billExtras()) {
+                    invoiceService.addBillExtraLine(invoiceUid, extra);
+                }
             }
 
             // 10 — Settle the sale (re-read totals after lines). Multi-tender when provided

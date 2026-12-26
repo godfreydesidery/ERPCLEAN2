@@ -78,7 +78,9 @@ class RestaurantUnsentLineAuditTest {
                 mock(StepUpAuthService.class), mock(AppUserRepository.class),
                 mock(UserLookupService.class), audit, mock(ModifierGroupRepository.class),
                 mock(ModifierOptionRepository.class), mock(ProductModifierGroupRepository.class),
-                mock(CompanyCalendar.class), mock(BranchMenuService.class));
+                mock(CompanyCalendar.class), mock(BranchMenuService.class),
+                mock(RestaurantCharges.class));
+        service.setSoldOut(mock(SoldOutService.class));
 
         order = new RestaurantOrder(COMPANY, BRANCH, "RO-0007", RestaurantOrderType.TAKEAWAY, null, 5L);
         ReflectionTestUtils.setField(order, "id", 100L);

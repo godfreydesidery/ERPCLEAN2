@@ -40,11 +40,14 @@ public record RestaurantDashboardDto(
      * @param refunds        cash paid back at the till (POS refund payouts)
      * @param voidedReceipts receipts sold in the range and voided since
      * @param voidedItems    quantity of order items voided in the range
+     * @param serviceCharge  service charge on the receipts, not part of {@code sales} (ADR-0085)
+     * @param deliveryFee    delivery fees on the receipts, not part of {@code sales}
      */
     public record Kpis(BigDecimal sales, long receipts, BigDecimal averageReceipt, long orders,
                        long guests, BigDecimal spendPerGuest, BigDecimal discounts,
                        BigDecimal complimentary, BigDecimal refunds, long voidedReceipts,
-                       long cancelledOrders, BigDecimal voidedItems) {}
+                       long cancelledOrders, BigDecimal voidedItems,
+                       BigDecimal serviceCharge, BigDecimal deliveryFee) {}
 
     /** Right now, whatever the date range: orders open, and bills printed but not paid. */
     public record Live(long openOrders, long billedOrders, BigDecimal billedAmount) {}

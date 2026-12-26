@@ -19,6 +19,7 @@ import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.domain.entity.ProductBulkPack;
 import com.erp.modules.products.domain.entity.UnitOfMeasure;
 import com.erp.modules.products.domain.enums.DimensionType;
+import com.erp.modules.products.domain.enums.PriceSource;
 import com.erp.modules.products.repository.ProductBulkPackRepository;
 import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.products.repository.UnitOfMeasureRepository;
@@ -26,6 +27,7 @@ import com.erp.modules.products.service.PriceResolutionService;
 import com.erp.modules.sales.domain.dto.CreateTaxRateRequest;
 import com.erp.modules.sales.domain.dto.AddInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.AddPaymentRequest;
+import com.erp.modules.sales.domain.dto.BillExtra;
 import com.erp.modules.sales.domain.dto.CreateSalesInvoiceRequest;
 import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
 import com.erp.modules.sales.domain.dto.InvoicePostingTotalsDto;
@@ -492,6 +494,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             belowCostGuard.assertNotBelowCost(
                     inv.getCompanyId(), inv.getBranchId(), inv.getId(), inv.getUid(),
                     lineList.stream()
+                            // A service charge or delivery fee is not goods sold below cost.
+                            .filter(l -> l.getPriceSource() == null
+                                    || !l.getPriceSource().isBillExtra())
                             .map(l -> new BelowCostGuard.PricedLine(
                                     l.getProductId(), l.getProductName(),
                                     l.getNetAmount(), l.getQtyInBase()))
@@ -1133,6 +1138,44 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         return serialTracked ? withSerials(saved) : SalesInvoiceLineDto.from(saved);
     }
 
+    @Override
+    public SalesInvoiceLineDto addBillExtraLine(String invoiceUid, BillExtra extra) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "add a line to");
+        if (inv.getOrigin() != com.erp.modules.sales.domain.enums.DocumentOrigin.POS) {
+            throw new IllegalStateException("Only a till sale can carry this charge.");
+        }
+        // Whether the item is still on sale is not asked: the settings chose it, and switching it
+        // off must not make an open table unpayable.
+        Product product = products.findByCompanyIdAndId(inv.getCompanyId(), extra.productId())
+                .orElseThrow(() -> new NotFoundException(
+                        "The item this charge is sold as was not found."));
+        UnitOfMeasure unit = product.getBaseUnit();
+        LineVatPolicy.LineVat vat = lineVat.of(
+                inv.getCompanyId(), product.getVatStatus(), inv.getVatReliefKind());
+        SalesInvoiceLine line = new SalesInvoiceLine(
+                inv, (short) (lines.findMaxLineNo(inv.getId()) + 1),
+                product.getId(), product.getCode(), product.getName(),
+                unit.getId(), unit.getName(),
+                BigDecimal.ONE, BigDecimal.ONE,
+                extra.grossAmount(), extra.grossAmount(),
+                vat.status(), vat.rate(),
+                actorId());
+        line.setPriceInclusive(true);
+        line.setPriceSource(extra.kind());
+        SalesInvoiceLine saved = lines.save(line);
+        recomputeTotals(inv);
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_LINE_ADD, "sales_invoice_lines",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of(
+                        "productUid", product.getUid(),
+                        "quantity", "1",
+                        "unitPrice", extra.grossAmount().toPlainString(),
+                        "priceSource", extra.kind().name())));
+        return SalesInvoiceLineDto.from(saved);
+    }
+
     /** BigDecimal → plain string for an audit detail, or "" when absent (JSONB, but keep it flat). */
     private static String plainOrEmpty(BigDecimal value) {
         return value != null ? value.toPlainString() : "";
@@ -1590,7 +1633,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                             inv.getBaseGrossTotalAmount(),
                             inv.getRateAt(),
                             // ADR-0041 D1 — the term stamped at finalise (override or customer default)
-                            inv.getPaymentTermsId()
+                            inv.getPaymentTermsId(),
+                            // ADR-0085 A-4: the service charge has its own income account
+                            lines.sumNetByPriceSource(inv.getCompanyId(), inv.getId(),
+                                    PriceSource.SERVICE_CHARGE)
                     );
                 });
     }

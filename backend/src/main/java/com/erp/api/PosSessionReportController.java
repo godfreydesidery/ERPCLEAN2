@@ -13,6 +13,7 @@ import com.erp.modules.sales.domain.dto.TenderSubtotalDto;
 import com.erp.modules.sales.domain.dto.ZReadBreakdownDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
 import com.erp.modules.sales.domain.enums.PosSessionStatus;
+import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.service.PosSessionService;
 import com.erp.modules.sales.service.SessionReportQuery;
 import com.erp.platform.common.api.ApiResponse;
@@ -144,6 +145,10 @@ public class PosSessionReportController {
             rows.add(row("Added from the safe", z.topUpTotal(), null, ""));
         }
         rows.add(row("Cash taken", z.cashTenderAmount(), null, ""));
+        BigDecimal cashTips = tip(z, TenderType.CASH);
+        if (cashTips.signum() != 0) {
+            rows.add(row("Tips in cash", cashTips, null, ""));
+        }
         rows.add(row("Paid out of the drawer", z.totalPayoutsNetAmount(), null, ""));
         rows.add(row("Expected in the drawer", z.expectedCashAmount(), null, ""));
         rows.add(List.of("Counted", ExportLetterhead.fmtAmt(z.countedCashAmount()), "",
@@ -221,6 +226,12 @@ public class PosSessionReportController {
                 List.of(new Column("", Align.LEFT), new Column("Amount", Align.RIGHT),
                         new Column("Count", Align.RIGHT), new Column("", Align.LEFT)),
                 rows, null, footer, head != null ? head.logoDataUri() : null);
+    }
+
+    private static BigDecimal tip(ZReadDto z, TenderType tender) {
+        return z.tips() == null ? BigDecimal.ZERO : z.tips().stream()
+                .filter(t -> t.tenderType() == tender).map(TenderSubtotalDto::amount)
+                .findFirst().orElse(BigDecimal.ZERO);
     }
 
     private static List<String> row(String label, BigDecimal amount, Long count, String unit) {

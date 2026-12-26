@@ -1,5 +1,6 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.products.domain.enums.PriceSource;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.sales.domain.dto.RestaurantBillRowDto;
 import com.erp.modules.sales.domain.dto.RestaurantBillsReportDto;
@@ -66,6 +67,10 @@ import org.springframework.transaction.annotation.Transactional;
  *       sales.</li>
  * </ul>
  * The two differ only when a return is made in a different report window from its sale.
+ *
+ * <p><b>Service charge and delivery fee (ADR-0085).</b> They are lines of the receipt but not food:
+ * the waiter figures and the items leave them out and show them in columns of their own; the bills
+ * list keeps the whole bill. A company with no restaurant settings has none, and its SQL is as before.
  */
 @Component
 @Transactional(readOnly = true)
@@ -128,6 +133,12 @@ public class RestaurantReportQuery {
         // Bill grain is net of the bill's returns here; line grain is netted by return date below.
         String amount = lines ? "m.gross" : lineAmounts ? receiptGross
                 : "(" + receiptGross + " - " + billReturned(w.baseScale) + ")";
+        // With line amounts of a filter, only the matching items count, so no charge is shown.
+        String service = lines ? "0" : charge(w, PriceSource.SERVICE_CHARGE, !lineAmounts);
+        String delivery = lines ? "0" : charge(w, PriceSource.DELIVERY_FEE, !lineAmounts);
+        if (w.charges && !lines) {
+            amount = "(" + amount + " - " + service + " - " + delivery + ")";
+        }
         String matched = lines ? w.items.matchedGrossJoin(w.baseScale) : "";
         List<Object> params = new ArrayList<>();
         if (lines) {
@@ -140,7 +151,11 @@ public class RestaurantReportQuery {
                        COUNT(*)                          AS bills,
                        COALESCE(SUM(o.guest_count), 0)   AS guests,
                        COALESCE(SUM(""" + amount + """
-                ), 0) AS amount
+                ), 0) AS amount,
+                       COALESCE(SUM(""" + service + """
+                ), 0) AS service_charge,
+                       COALESCE(SUM(""" + delivery + """
+                ), 0) AS delivery_fee
                 FROM restaurant_orders o
                 JOIN sales_invoices i ON i.id = o.sales_invoice_id
                 JOIN app_users u      ON u.id = COALESCE(o.served_by, o.opened_by)
@@ -156,7 +171,8 @@ public class RestaurantReportQuery {
                 ORDER BY amount DESC, u.display_name
                 """,
                 (rs, i) -> waiterRow(rs.getString("waiter_uid"), rs.getString("waiter_name"),
-                        rs.getLong("bills"), rs.getLong("guests"), rs.getBigDecimal("amount")),
+                        rs.getLong("bills"), rs.getLong("guests"), rs.getBigDecimal("amount"),
+                        rs.getBigDecimal("service_charge"), rs.getBigDecimal("delivery_fee")),
                 params.toArray());
         if (lineAmounts) {
             rows = netOfReturnsByDate(rows, w, companyId);
@@ -165,14 +181,32 @@ public class RestaurantReportQuery {
         long bills = 0;
         long guests = 0;
         BigDecimal total = BigDecimal.ZERO;
+        BigDecimal serviceTotal = BigDecimal.ZERO;
+        BigDecimal deliveryTotal = BigDecimal.ZERO;
         for (WaiterSalesRowDto r : rows) {
+            serviceTotal = serviceTotal.add(r.serviceCharge());
+            deliveryTotal = deliveryTotal.add(r.deliveryFee());
             bills += r.bills();
             guests += r.guests();
             total = total.add(r.amount());
         }
         return new WaiterSalesReportDto(w.header.dto(), fromDate.toString(), toDate.toString(),
                 w.waiterName, w.header.baseCurrency, rows,
-                waiterRow(null, "TOTAL", bills, guests, total), Instant.now().toString());
+                waiterRow(null, "TOTAL", bills, guests, total, serviceTotal, deliveryTotal),
+                Instant.now().toString());
+    }
+
+    /**
+     * A charge of the receipts, for one column: {@code 0} for a company that never set any up.
+     * {@code netOfReturns} takes off what was given back, whenever that was.
+     */
+    private static String charge(Window w, PriceSource kind, boolean netOfReturns) {
+        if (!w.charges) {
+            return "(0)"; // in brackets: the reports put a word right after it
+        }
+        String on = BillExtraSql.onReceipt(w.baseScale, kind);
+        return netOfReturns
+                ? "(" + on + " - " + BillExtraSql.returnedOnReceipt(w.baseScale, kind) + ")" : on;
     }
 
     /**
@@ -200,8 +234,12 @@ public class RestaurantReportQuery {
         params.addAll(w.items.params());
         Map<String, BigDecimal> returned = new LinkedHashMap<>();
         Map<String, String> names = new HashMap<>();
-        jdbc.query("SELECT u.uid AS waiter_uid, u.display_name AS waiter_name, SUM("
-                + PosReturnSql.gross(w.baseScale) + ") AS amount "
+        Map<String, BigDecimal[]> charges = new HashMap<>();
+        String food = BillExtraSql.foodOnly("l").substring(" AND ".length());
+        jdbc.query("SELECT u.uid AS waiter_uid, u.display_name AS waiter_name, COALESCE(SUM("
+                + PosReturnSql.gross(w.baseScale) + ") FILTER (WHERE " + food + "), 0) AS amount, "
+                + returnedCharge(w, PriceSource.SERVICE_CHARGE) + " AS service_charge, "
+                + returnedCharge(w, PriceSource.DELIVERY_FEE) + " AS delivery_fee "
                 + PosReturnSql.RETURNED_FROM
                 + " JOIN restaurant_orders o ON o.sales_invoice_id = i.id"
                 + " AND o.company_id = rt.company_id"
@@ -213,6 +251,10 @@ public class RestaurantReportQuery {
                 + " GROUP BY u.uid, u.display_name",
                 rs -> {
                     returned.put(rs.getString("waiter_uid"), rs.getBigDecimal("amount"));
+                    charges.put(rs.getString("waiter_uid"), w.items.active()
+                            ? new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO}
+                            : new BigDecimal[] {rs.getBigDecimal("service_charge"),
+                                    rs.getBigDecimal("delivery_fee")});
                     names.put(rs.getString("waiter_uid"), rs.getString("waiter_name"));
                 },
                 params.toArray());
@@ -223,10 +265,13 @@ public class RestaurantReportQuery {
         for (WaiterSalesRowDto r : rows) {
             BigDecimal back = returned.remove(r.waiterUid());
             out.add(back == null ? r : waiterRow(r.waiterUid(), r.waiterName(), r.bills(),
-                    r.guests(), r.amount().subtract(back)));
+                    r.guests(), r.amount().subtract(back),
+                    r.serviceCharge().subtract(charges.get(r.waiterUid())[0]),
+                    r.deliveryFee().subtract(charges.get(r.waiterUid())[1])));
         }
         returned.forEach((uid, back) -> out.add(
-                waiterRow(uid, names.get(uid), 0, 0, back.negate())));
+                waiterRow(uid, names.get(uid), 0, 0, back.negate(),
+                        charges.get(uid)[0].negate(), charges.get(uid)[1].negate())));
         out.sort((a, b) -> {
             int c = b.amount().compareTo(a.amount());
             return c != 0 ? c : a.waiterName().compareToIgnoreCase(b.waiterName());
@@ -234,11 +279,18 @@ public class RestaurantReportQuery {
         return out;
     }
 
+    private static String returnedCharge(Window w, PriceSource kind) {
+        return "COALESCE(SUM(" + PosReturnSql.gross(w.baseScale)
+                + ") FILTER (WHERE l.price_source = '" + kind.name() + "'), 0)";
+    }
+
     private static WaiterSalesRowDto waiterRow(String uid, String name, long bills, long guests,
-                                               BigDecimal amount) {
+                                               BigDecimal amount, BigDecimal serviceCharge,
+                                               BigDecimal deliveryFee) {
         BigDecimal avg = bills == 0 ? BigDecimal.ZERO
                 : amount.divide(BigDecimal.valueOf(bills), 2, RoundingMode.HALF_EVEN);
-        return new WaiterSalesRowDto(uid, name, bills, guests, amount, avg);
+        return new WaiterSalesRowDto(uid, name, bills, guests, amount, avg, serviceCharge,
+                deliveryFee);
     }
 
     // ---------------------------------------------------------------- bills
@@ -275,8 +327,14 @@ public class RestaurantReportQuery {
                        (SELECT string_agg(CASE WHEN l.quantity = 1 THEN l.product_name
                                                ELSE trim_scale(l.quantity) || '× ' || l.product_name
                                           END, ', ' ORDER BY l.line_no)
-                          FROM sales_invoice_lines l WHERE l.invoice_id = i.id) AS items,
-                       NULLIF(TRIM(o.customer_name), '') AS customer_name
+                          FROM sales_invoice_lines l WHERE l.invoice_id = i.id
+                          """ + BillExtraSql.foodOnly("l") + """
+                ) AS items,
+                       NULLIF(TRIM(o.customer_name), '') AS customer_name,
+                       """ + charge(w, PriceSource.SERVICE_CHARGE, true) + """
+                 AS service_charge,
+                       """ + charge(w, PriceSource.DELIVERY_FEE, true) + """
+                 AS delivery_fee
                 FROM restaurant_orders o
                 JOIN sales_invoices i       ON i.id = o.sales_invoice_id
                 JOIN app_users u            ON u.id = COALESCE(o.served_by, o.opened_by)
@@ -299,7 +357,8 @@ public class RestaurantReportQuery {
                         when(rs, "opened_at", zone), when(rs, "paid_at", zone),
                         rs.getBigDecimal("amount"), rs.getString("tenders"),
                         rs.getBigDecimal("returned"), rs.getString("items"),
-                        rs.getString("customer_name")),
+                        rs.getString("customer_name"),
+                        rs.getBigDecimal("service_charge"), rs.getBigDecimal("delivery_fee")),
                 params.toArray());
 
         long count = 0;
@@ -423,7 +482,7 @@ public class RestaurantReportQuery {
                   AND o.status = 'PAID'
                   AND i.status = 'FINALISED'
                   AND o.paid_at >= ? AND o.paid_at < ?
-                """ + w.filterSql + w.items.lineSql("l", "p") + """
+                """ + w.filterSql + w.items.lineSql("l", "p") + BillExtraSql.foodOnly("l") + """
 
                 GROUP BY u.uid, u.display_name, l.product_id, l.unit_id, p.code, p.name
                 ORDER BY amount DESC, name
@@ -456,7 +515,7 @@ public class RestaurantReportQuery {
                 + " LEFT JOIN products p ON p.id = l.product_id"
                 + " WHERE rt.company_id = ? AND o.status = 'PAID'"
                 + " AND rt.created_at >= ? AND rt.created_at < ? "
-                + w.filterSql + w.items.lineSql("l", "p")
+                + w.filterSql + w.items.lineSql("l", "p") + BillExtraSql.foodOnly("l")
                 + " GROUP BY u.uid, u.display_name, l.product_id, l.unit_id, p.code, p.name",
                 rs -> {
                     String key = waiterItemKey(rs.getString("waiter_uid"),
@@ -630,13 +689,13 @@ public class RestaurantReportQuery {
                 totals[t] = totals[t].add(a);
             }
             rows.add(new RestaurantBillsSummaryDto.Row(r.waiterUid(), r.waiterName(), r.bills(),
-                    r.guests(), tenders, r.amount()));
+                    r.guests(), tenders, r.amount(), r.serviceCharge(), r.deliveryFee()));
         }
         WaiterSalesRowDto t = sales.totals();
         return new RestaurantBillsSummaryDto(sales.company(), sales.fromDate(), sales.toDate(),
                 sales.waiterName(), sales.currency(), tenderTypes, rows,
                 new RestaurantBillsSummaryDto.Row(null, "TOTAL", t.bills(), t.guests(),
-                        List.of(totals), t.amount()),
+                        List.of(totals), t.amount(), t.serviceCharge(), t.deliveryFee()),
                 Instant.now().toString());
     }
 
@@ -746,11 +805,12 @@ public class RestaurantReportQuery {
      * The date window and filters. {@code filterSql} (with {@code params}) holds the branch and
      * waiter filters and, when an item or department filter is set, the bill-grain test that the
      * receipt {@code i} holds a matching line; a line-grain query adds
-     * {@code items.lineSql(...)} on its own lines as well.
+     * {@code items.lineSql(...)} on its own lines as well. {@code charges} is false for a company
+     * with no restaurant settings: no receipt of it can carry a service charge or delivery fee.
      */
     record Window(Header header, ZoneId zone, OffsetDateTime from, OffsetDateTime to,
                   String filterSql, List<Object> params, String waiterName, String branchName,
-                  int baseScale, ItemScope items) {}
+                  int baseScale, ItemScope items, boolean charges) {}
 
     /**
      * The date window and filters; {@code branchColumn} is the branch column the SQL filters on.
@@ -784,7 +844,13 @@ public class RestaurantReportQuery {
                 fromDate.atStartOfDay(zone).toOffsetDateTime(),
                 toDate.plusDays(1).atStartOfDay(zone).toOffsetDateTime(),
                 f.sql + scope.invoiceExists("i.id"), params, f.waiterName, f.branchName,
-                BaseCurrencySql.baseScale(jdbc, companyId), scope);
+                BaseCurrencySql.baseScale(jdbc, companyId), scope, mayCarryCharges(companyId));
+    }
+
+    private boolean mayCarryCharges(Long companyId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM restaurant_settings WHERE company_id = ?)",
+                Boolean.class, companyId));
     }
 
     // ---------------------------------------------------------------- item / department filters
@@ -843,7 +909,8 @@ public class RestaurantReportQuery {
                 return "";
             }
             return " AND EXISTS (SELECT 1 FROM sales_invoice_lines xl" + productJoin("xl", "xp")
-                    + " WHERE xl.invoice_id = " + invoiceId + lineSql("xl", "xp") + ")";
+                    + " WHERE xl.invoice_id = " + invoiceId + lineSql("xl", "xp")
+                    + BillExtraSql.foodOnly("xl") + ")";
         }
 
         /**
@@ -868,7 +935,8 @@ public class RestaurantReportQuery {
                     + BaseCurrencySql.grossToBase("ml.net_amount", "ml.vat_amount", "i.fx_rate",
                             baseScale)
                     + ") AS gross FROM sales_invoice_lines ml" + productJoin("ml", "mp")
-                    + " WHERE ml.invoice_id = i.id" + lineSql("ml", "mp") + ") m ON true";
+                    + " WHERE ml.invoice_id = i.id" + lineSql("ml", "mp")
+                    + BillExtraSql.foodOnly("ml") + ") m ON true";
         }
 
         /** The product join a department match needs; none for the product filter alone. */

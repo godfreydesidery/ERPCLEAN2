@@ -82,6 +82,10 @@ public class PosSessionPayout extends UidEntity {
     @Column(name = "safe_account_id", updatable = false)
     private Long safeAccountId;
 
+    /** Whose tips were paid out (V142, FK → app_users.id); set exactly on a TIP_PAYOUT. */
+    @Column(name = "tip_waiter_id", updatable = false)
+    private Long tipWaiterId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -138,6 +142,16 @@ public class PosSessionPayout extends UidEntity {
         PosSessionPayout payout = new PosSessionPayout(companyId, branchId, posSessionId,
                 PosPayoutType.SAFE_DROP, amount, note, createdBy);
         payout.safeAccountId = safeAccountId;
+        return payout;
+    }
+
+    /** Tips given to their waiter from the drawer (ADR-0085 A-5). */
+    public static PosSessionPayout tips(Long companyId, Long branchId, Long posSessionId,
+                                        BigDecimal amount, String note, Long waiterId,
+                                        Long createdBy) {
+        PosSessionPayout payout = new PosSessionPayout(companyId, branchId, posSessionId,
+                PosPayoutType.TIP_PAYOUT, amount, note, createdBy);
+        payout.tipWaiterId = waiterId;
         return payout;
     }
 

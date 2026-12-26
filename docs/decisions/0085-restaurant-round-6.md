@@ -20,36 +20,47 @@ named manager's step-up approval.
   from a restaurant order.
 - Refusal codes `SOLD_OUT` and `ONLY_N_LEFT` (the message names the item and how many are left) on add line, raising a quantity and a
   direct till sale. Checked beside the branch menu, under a row lock so two tills cannot take the last one.
+- Both refusals are HTTP 422 with `data.errorCode`, like the other till refusals. Priced add-ons are checked too. `DELETE` answers 204 whether or not
+  the item was marked. Raising a line ordered before the mark lowers `limitQty` by the raise, as that line is not counted.
 - Paying an existing order never checks it, since the food was served. An offline sale that syncs later is never refused.
 
 **A-2. Settings.** `GET/PUT /api/v1/restaurant/settings?branchUid?` (read: order or setup permission; write: setup)
 `{serviceChargePercent, serviceChargeDineIn, serviceChargeTakeaway, serviceChargeProductUid, serviceChargeProductName, deliveryFeeAmount,
 deliveryFeeProductUid, deliveryFeeProductName}`. A percent above 0 needs a charge product and a fee above 0 a fee product: active, non-stock
 service products of the company with a selling unit. VAT follows the product. No row = everything off. A delivery order never carries the service charge.
+On `PUT` an omitted field is left as it is and an empty product uid clears it. The two products cannot be added to an order by hand.
 
 **A-3. Charge on the bill.** Base = gross of the food after discount. The charge is one extra line on the sale, sold as the charge product at
 exactly that amount including VAT; `RestaurantBillCalculator` prices bill, quote and sale the same way and payment still compares totals. It needs
 no price-list price, is never discounted, never typed by a till, and is left out of food reports.
 Bill, quote and order DTOs gain `serviceChargePercent`, `serviceChargeAmount`, `serviceChargeRemoved`, `deliveryFeeAmount`, `depositAvailable`, `amountDue`.
 Charge and fee are not repeated in the bill's `lines`. `service_charge_amount` is stored at payment.
+Quote: `undiscounted` and `discount` are about the food, so `undiscounted - discount + serviceChargeAmount + deliveryFeeAmount = gross`.
+Order: `serviceChargePercent` is the percent now in effect, `serviceChargeAmount` is null until paid, `amountDue` is null while OPEN, the printed total
+while BILLED and 0 once closed. Changing the charge puts a BILLED order back to OPEN, like any other change.
 `POST /api/v1/restaurant/orders/uid/{uid}/service-charge/remove` `{reason, authorisedByUid?}` and `.../restore`: void authority.
 Each order of a split or merge works out its own charge; a removal is not carried over.
 
 **A-4. Charge in the ledger.** The net of the charge line credits `SERVICE_CHARGE_REVENUE` and the rest `SALES_REVENUE`. Voids and returns
-debit the same accounts. The posting retry store carries the split. Waiter reports show the charge apart from food.
+debit the same accounts. The posting retry store carries the split. Waiter reports show the charge apart from food: waiter sales, bills, bills summary and dashboard gain
+`serviceCharge` and `deliveryFee`, and waiter `amount` is the food only. The Z-read, the session report and the general sales report keep the charge
+as an item, so that they still add up to the takings.
 
 **A-5. Tips.** Pay accepts `tips: [{tenderType, amount, cashBankAccountId?, reference?}]` (CASH, MOBILE_MONEY, CARD), credited to the order's current
 waiter. A tip is never in `tenders`, the sale total, revenue or VAT; change is worked out before it.
-`POST /api/v1/restaurant/orders/uid/{uid}/tips` (same fields plus `sessionUid`) adds one while the shift is open.
+`POST /api/v1/restaurant/orders/uid/{uid}/tips` (same fields plus `sessionUid`; send an `Idempotency-Key`) adds one while the shift is open.
 `GET .../orders/uid/{uid}/tips` lists them. `POST /api/v1/restaurant/tips/uid/{uid}/void` `{reason, authorisedByUid?}` needs void authority and is
-refused when the waiter's unpaid balance would fall below zero.
+refused when the waiter's unpaid balance would fall below zero, or once the shift that took the tip is closed, as its cash has then been counted.
+Both answer `{uid, orderUid, orderNumber, waiterUid, waiterName, tenderType, amount, currency, reference, takenAt, takenByName, voided, voidReason}`.
 Journal: DR the tender's account / CR `TIPS_PAYABLE`. A cash tip raises the shift's expected cash; mobile and card tips raise that tender's system
 amount in the close counts. Voiding the sale leaves the tip. The cash book mirrors every tip.
+A tip goes to the account a sale paid the same way at that till goes to. X-read and Z-read gain `tips: [{tenderType, amount}]`; their sales figures leave tips out.
 - `GET /api/v1/pos/sessions/uid/{uid}/tips/balances` -> `[{waiterUid, waiterName, unpaid}]` for the branch.
-- `POST /api/v1/pos/sessions/uid/{uid}/tips/payout` `{waiterUid, amount}` with `Idempotency-Key`: payout type `TIP_PAYOUT`, DR `TIPS_PAYABLE` / CR CASH, permission
+- `POST /api/v1/pos/sessions/uid/{uid}/tips/payout` `{waiterUid, amount, authorisedByUid?}` with `Idempotency-Key` (required): payout type `TIP_PAYOUT`, DR `TIPS_PAYABLE` / CR CASH, permission
   as for a till payout, never above the balance or the drawer's cash, serialised per waiter. The ordinary payout endpoint refuses `TIP_PAYOUT` and `DEPOSIT_REFUND`.
 - `GET /api/v1/reports/restaurant/tips?from&to&branchUid?` and `/export`:
-  `{rows:[{waiterUid, waiterName, cash, mobile, card, total, paidOut, unpaid, serviceCharge}], totals}`.
+  `{rows:[{waiterUid, waiterName, cash, mobile, card, total, paidOut, unpaid, serviceCharge}], totals}`. `unpaid` is what was owed at the
+  end of the `to` day. What a waiter is owed is kept per branch.
 
 ## B. Kitchen cost
 

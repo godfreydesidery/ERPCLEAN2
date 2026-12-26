@@ -21,6 +21,7 @@ import com.erp.modules.sales.domain.dto.RestaurantPaymentDto;
 import com.erp.modules.sales.domain.dto.RestaurantSendResultDto;
 import com.erp.modules.sales.domain.dto.RestaurantVoidResultDto;
 import com.erp.modules.sales.domain.dto.SendRestaurantOrderRequest;
+import com.erp.modules.sales.domain.dto.ServiceChargeChangeRequest;
 import com.erp.modules.sales.domain.dto.UpdateRestaurantOrderLineRequest;
 import com.erp.modules.sales.domain.dto.UpdateRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.VoidRestaurantOrderLineRequest;
@@ -206,6 +207,25 @@ public class RestaurantOrderController {
     public RestaurantQuoteDto quote(@PathVariable String uid,
                                     @Valid @RequestBody QuoteRestaurantOrderRequest request) {
         return orders.quote(uid, request);
+    }
+
+    /**
+     * Takes the service charge off this order (ADR-0085 A-3). Waiters may call it; the service needs
+     * {@code RESTAURANT.ORDER.VOID}, held or approved by a manager ({@code authorisedByUid}).
+     */
+    @PostMapping("/uid/{uid}/service-charge/remove")
+    @PreAuthorize("@perm.has('RESTAURANT.ORDER.MANAGE')")
+    public RestaurantOrderDto removeServiceCharge(
+            @PathVariable String uid, @Valid @RequestBody ServiceChargeChangeRequest request) {
+        return orders.removeServiceCharge(uid, request);
+    }
+
+    /** Puts the service charge back; the same authority as taking it off. */
+    @PostMapping("/uid/{uid}/service-charge/restore")
+    @PreAuthorize("@perm.has('RESTAURANT.ORDER.MANAGE')")
+    public RestaurantOrderDto restoreServiceCharge(
+            @PathVariable String uid, @Valid @RequestBody ServiceChargeChangeRequest request) {
+        return orders.restoreServiceCharge(uid, request);
     }
 
     /**
