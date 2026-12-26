@@ -1649,6 +1649,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prtRefundedIn => 'REFUNDED IN:';
 
   @override
+  String get prtDamaged => '(Damaged)';
+
+  @override
+  String get prtExchange => 'Exchange';
+
+  @override
+  String get prtNewReceipt => 'NEW RECEIPT:';
+
+  @override
+  String get prtNewTotal => 'NEW TOTAL:';
+
+  @override
+  String get prtCashGiven => 'CASH GIVEN:';
+
+  @override
   String get prtReasonLabel => 'REASON:';
 
   @override
@@ -3360,6 +3375,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sessionEarlierSales => 'Earlier sales';
+
+  @override
+  String get sessionEarlierHint =>
+      'Type a receipt number or customer name, then press Enter.';
+
+  @override
+  String sessionEarlierNone(String query) {
+    return 'No sale at this branch matches \"$query\".';
+  }
+
+  @override
   String get sessionSalesSearchHint => 'Receipt number or customer';
 
   @override
@@ -4245,6 +4272,78 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get returnOneMore => 'One more';
+
+  @override
+  String get returnDamaged => 'Damaged';
+
+  @override
+  String get returnDamagedNoPlace =>
+      'This branch has no quarantine location for damaged goods. Ask an administrator to add one, or return the item as normal.';
+
+  @override
+  String get returnExchange => 'Exchange for the basket';
+
+  @override
+  String get returnExchangeEmptyBasket =>
+      'Put the new items in the basket first. Then open this receipt again and tap Exchange.';
+
+  @override
+  String get returnExchangeNoPrice =>
+      'An item in the basket has no price yet. Fix its price first, then try the exchange again.';
+
+  @override
+  String get returnExchangeCurrency =>
+      'The basket must be in the same currency as the receipt.';
+
+  @override
+  String get returnExchangeTitle => 'Exchange';
+
+  @override
+  String get returnExchangeBack => 'Items coming back';
+
+  @override
+  String get returnExchangeNew => 'New items';
+
+  @override
+  String get returnExchangePays => 'Customer pays';
+
+  @override
+  String get returnExchangeReceives => 'Customer receives';
+
+  @override
+  String get returnExchangeEven => 'Even exchange. No money changes hands.';
+
+  @override
+  String get returnExchangeCashReceived => 'Cash received';
+
+  @override
+  String get returnExchangeShort =>
+      'The cash received is less than what the customer must pay.';
+
+  @override
+  String get returnExchangeEstimate =>
+      'These amounts are estimates. ERP works out the exact amounts when you confirm.';
+
+  @override
+  String get returnExchangeConfirm => 'Confirm exchange';
+
+  @override
+  String get returnExchangeDone => 'Exchange complete';
+
+  @override
+  String get returnExchangePaid => 'Customer paid the difference';
+
+  @override
+  String get returnExchangeReceipt => 'New receipt';
+
+  @override
+  String get returnExchangePending =>
+      'ERP did not answer, so we do not know if the exchange was saved. Do not hand over any cash, and do not sell the basket again.\n\nPress Retry: the same request is sent again, and ERP will not save it twice.';
+
+  @override
+  String returnExchangeApproval(String number, String amount, String total) {
+    return 'Receipt $number: exchange items worth about $amount for new items of $total';
+  }
 
   @override
   String get returnPendingBody =>

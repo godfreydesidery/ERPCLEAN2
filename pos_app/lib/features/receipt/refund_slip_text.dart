@@ -16,6 +16,7 @@ import 'package:intl/intl.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
+import '../../models/sale_exchange.dart';
 import '../../models/sale_return.dart';
 import 'receipt_text.dart';
 
@@ -33,8 +34,13 @@ String _qty(double q) => formatAmount(q, decimals: q % 1 == 0 ? 0 : 3);
 ///
 /// [copy] marks a reprint (`REFUND - COPY`), so a second slip can never pass as
 /// a second refund.
+///
+/// [exchange] adds the new receipt and the cash that changed hands (ERP
+/// ADR-0080). A reprint, which has only the return, still says *Exchange*
+/// instead of naming cash that was never handed over.
 String buildRefundSlipText({
   required PosSaleReturn ret,
+  PosExchange? exchange,
   required String companyName,
   required String branchName,
   required int width,
@@ -111,6 +117,7 @@ String buildRefundSlipText({
         lines.add(nameLines.first.padRight(nameW) + row);
         lines.addAll(nameLines.skip(1));
       }
+      if (l.damaged) lines.add(t.prtDamaged);
     }
   }
   lines.add(doubleRule(width));
@@ -120,7 +127,16 @@ String buildRefundSlipText({
   lines.addAll(labelValue(t.prtTotalRefunded,
       '${ret.currency} ${formatAmount(ret.grossAmount)}', width));
   lines.addAll(labelValue(
-      t.prtRefundedIn, _tenderName(ret.refundTender, t), width));
+      t.prtRefundedIn,
+      ret.isExchange ? t.prtExchange : _tenderName(ret.refundTender, t),
+      width));
+  if (exchange != null) {
+    lines.addAll(labelValue(t.prtNewReceipt, exchange.sale.invoiceNumber, width));
+    lines.addAll(labelValue(t.prtNewTotal,
+        '${ret.currency} ${formatAmount(exchange.newSaleTotal)}', width));
+    lines.addAll(labelValue(t.prtCashGiven,
+        '${ret.currency} ${formatAmount(exchange.cashToHand)}', width));
+  }
   lines.add(doubleRule(width));
 
   final reason = ret.reason.trim();
@@ -142,6 +158,7 @@ String buildRefundSlipText({
 /// the till has never popped the drawer for that on its own.
 List<int> buildRefundSlipBytes({
   required PosSaleReturn ret,
+  PosExchange? exchange,
   required String companyName,
   required String branchName,
   required int width,
@@ -153,6 +170,7 @@ List<int> buildRefundSlipBytes({
 }) {
   final text = buildRefundSlipText(
     ret: ret,
+    exchange: exchange,
     companyName: companyName,
     branchName: branchName,
     width: width,

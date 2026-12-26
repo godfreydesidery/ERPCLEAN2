@@ -119,22 +119,47 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
   List<PosSaleReturn>? _returns;
   String? _reprintingUid;
 
+  /// ERP ADR-0080: this sale is from another shift and the server would refund
+  /// it from this till's own. False until the server has said so.
+  bool _laterShiftReturn = false;
+
   Receipt get r => widget.receipt;
 
   @override
   void initState() {
     super.initState();
-    if (_hasReturns && !r.invoice.awaitingSync) _loadReturns();
+    if (r.invoice.awaitingSync) return;
+    if (_hasReturns || _askAboutLaterShift) _loadReturns();
+  }
+
+  /// Whether to ask the server about a sale rung on another shift: only for
+  /// someone who could return it, on a till that is open and online.
+  bool get _askAboutLaterShift {
+    final app = ref.read(appControllerProvider);
+    return otherShiftUid(r.invoice, app) != null &&
+        (app.shift?.status.isOpen ?? false) &&
+        (app.can(Perms.saleVoid) ||
+            app.can(stepUpRuleFor(GatedAction.saleReturn).permissionCode)) &&
+        !r.invoice.status.isVoid &&
+        !ref.read(offlineControllerProvider).offline;
   }
 
   /// Refreshes the returns summary from the server. Advisory display only: a
   /// failure (offline, an older server) keeps whatever the dialog already shows.
   Future<void> _loadReturns() async {
     try {
-      final d = await ref.read(saleServiceProvider).getReturns(r.invoice.uid);
+      final sales = ref.read(saleServiceProvider);
+      final app = ref.read(appControllerProvider);
+      final shiftUid = otherShiftUid(r.invoice, app);
+      final d = shiftUid == null
+          ? await sales.getReturns(r.invoice.uid)
+          : await sales.getReturnsForShift(r.invoice.uid, sessionUid: shiftUid);
       if (!mounted) return;
       setState(() {
         _returns = d.returns;
+        _laterShiftReturn = shiftUid != null &&
+            d.returnable &&
+            d.refundSessionUid == shiftUid;
         if (d.hasReturns) {
           _hasReturns = true;
           _returnedGross = d.returnedGross;
@@ -175,16 +200,19 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
     final offline = ref.watch(offlineControllerProvider.select((s) => s.offline));
     // ERP ADR-0072: Return items follows exactly the reverse rules (same gate,
     // same own-shift rule, open shift, online, posted, not reversed)...
-    final canReturn = (app.can(Perms.saleVoid) || supervisor) &&
-        (supervisor || ownShift) &&
+    final allowed = (app.can(Perms.saleVoid) || supervisor) &&
         (app.shift?.status.isOpen ?? false) &&
         !_reversed &&
         !r.invoice.status.isVoid &&
         !offline &&
         !r.invoice.awaitingSync;
-    // ...and once any item has gone back, the whole-sale reverse is refused by
-    // the server ("Return the remaining items with Return items"), so it goes.
-    final canReverse = canReturn && !_hasReturns;
+    // ...plus, where the company allows it, a sale of an earlier shift that the
+    // server has said it would refund from this one (ERP ADR-0080).
+    final canReturn = allowed && (supervisor || ownShift || _laterShiftReturn);
+    // Once any item has gone back, the whole-sale reverse is refused by the
+    // server ("Return the remaining items with Return items"), so it goes.
+    // A later shift takes back items, never the whole sale in one go.
+    final canReverse = allowed && (supervisor || ownShift) && !_hasReturns;
     final voided = _reversed || r.invoice.status.isVoid;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
