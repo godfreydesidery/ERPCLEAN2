@@ -14,6 +14,7 @@ import '../../state/providers.dart';
 import '../../widgets/on_screen_keyboard.dart';
 import '../../widgets/pin_pad.dart';
 import '../../widgets/ui.dart';
+import 'bookings.dart';
 import 'restaurant_printing.dart';
 import 'waiter_tiles.dart';
 

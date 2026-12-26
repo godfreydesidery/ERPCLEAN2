@@ -6672,5 +6672,1093 @@
   "poleThanks": "THANK YOU",
   "@poleThanks": {
     "description": "ON THE DISPLAY: 20 characters at most, plain ASCII"
+  },
+  "msgOrderDelivery": "Delivery",
+  "@msgOrderDelivery": {
+    "description": "where: Restaurant: where an order is served (screen)"
+  },
+  "enumLabelTenderDeposit": "Booking deposit",
+  "@enumLabelTenderDeposit": {
+    "description": "where: Payment type on screen: booking deposit put on a bill"
+  },
+  "enumLabelPayoutTips": "Tips paid to waiters",
+  "@enumLabelPayoutTips": {
+    "description": "where: Shift report: kind of cash paid out"
+  },
+  "enumLabelPayoutDepositRefund": "Booking deposits given back",
+  "@enumLabelPayoutDepositRefund": {
+    "description": "where: Shift report: kind of cash paid out"
+  },
+  "soldOutBadge": "Sold out",
+  "@soldOutBadge": {
+    "description": "where: Product tile badge / sold-out dialog button"
+  },
+  "soldOutLeftBadge": "{n} left",
+  "@soldOutLeftBadge": {
+    "description": "where: Product tile badge",
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutRefused": "{name} is sold out.",
+  "@soldOutRefused": {
+    "description": "where: Toast when a sold-out product is added",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutOnlyLeft": "Only {n} left of {name}.",
+  "@soldOutOnlyLeft": {
+    "description": "where: Toast when more is added than is left",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutBackOn": "{name} is available again.",
+  "@soldOutBackOn": {
+    "description": "where: Sold-out list > toast",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutMarked": "{name} is marked sold out.",
+  "@soldOutMarked": {
+    "description": "where: Sold-out list > toast",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutLimited": "{name}: {n} left to sell.",
+  "@soldOutLimited": {
+    "description": "where: Sold-out list > toast",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutTitle": "Sold out today",
+  "@soldOutTitle": {
+    "description": "where: Sold-out list > title, and the button that opens it"
+  },
+  "soldOutMenuSubtitle": "Mark what is finished, or how many are left",
+  "@soldOutMenuSubtitle": {
+    "description": "where: Cash menu > sold-out row"
+  },
+  "soldOutFind": "Find an item to mark",
+  "@soldOutFind": {
+    "description": "where: Sold-out list > search box"
+  },
+  "soldOutNone": "Nothing is sold out.",
+  "@soldOutNone": {
+    "description": "where: Sold-out list > empty"
+  },
+  "soldOutMarkedBy": "Marked by {name}",
+  "@soldOutMarkedBy": {
+    "description": "where: Sold-out list > row",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "soldOutAvailable": "Available again",
+  "@soldOutAvailable": {
+    "description": "where: Sold-out list > button"
+  },
+  "soldOutTodayOnly": "The list is cleared by itself for the next business day.",
+  "@soldOutTodayOnly": {
+    "description": "where: Sold-out list > note"
+  },
+  "soldOutHowManyLeft": "How many are left?",
+  "@soldOutHowManyLeft": {
+    "description": "where: Sold-out dialog > number field"
+  },
+  "soldOutSetLeft": "Sell only this many",
+  "@soldOutSetLeft": {
+    "description": "where: Sold-out dialog > button"
+  },
+  "moneyMaybeRecorded": "{msg} It may already be recorded.",
+  "@moneyMaybeRecorded": {
+    "description": "where: Toast/dialog: a tip or deposit whose answer was lost",
+    "placeholders": {
+      "msg": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyNowRecorded": "It is recorded now.",
+  "@moneyNowRecorded": {
+    "description": "where: Toast after sending an unanswered entry again"
+  },
+  "moneyNoAnswer": "No answer from the server. It may already be recorded. Try again: it is never recorded twice.",
+  "@moneyNoAnswer": {
+    "description": "where: Money dialog: no answer from the server"
+  },
+  "moneyUnfinishedTitle": "Finish this first",
+  "@moneyUnfinishedTitle": {
+    "description": "where: Dialog: an entry with no answer yet"
+  },
+  "moneyUnfinishedBody": "The server never answered, so this may or may not be recorded. Send it again: it is never recorded twice.",
+  "@moneyUnfinishedBody": {
+    "description": "where: Dialog: an entry with no answer yet"
+  },
+  "moneyRemoveEntry": "Remove it",
+  "@moneyRemoveEntry": {
+    "description": "where: Dialog: an entry with no answer yet > button"
+  },
+  "moneyLater": "Later",
+  "@moneyLater": {
+    "description": "where: Dialog: an entry with no answer yet > button"
+  },
+  "moneySendAgain": "Send again",
+  "@moneySendAgain": {
+    "description": "where: Dialog: an entry with no answer yet > button"
+  },
+  "moneyPaidBy": "Paid by",
+  "@moneyPaidBy": {
+    "description": "where: Tip, deposit and rider money dialogs > payment type"
+  },
+  "moneySlipNoPrinter": "It is recorded. No receipt printer is set up, so no slip was printed.",
+  "@moneySlipNoPrinter": {
+    "description": "where: Toast after a tip/deposit slip could not print"
+  },
+  "moneySlipNotPrinted": "It is recorded, but the slip did not print: {error}",
+  "@moneySlipNotPrinted": {
+    "description": "where: Toast after a tip/deposit slip could not print",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "moneyMobileRefNeeded": "Enter the mobile money reference.",
+  "@moneyMobileRefNeeded": {
+    "description": "where: Toast: mobile money without a reference"
+  },
+  "moneyReference": "Reference number",
+  "@moneyReference": {
+    "description": "where: Money dialogs > field"
+  },
+  "moneyReferenceOptional": "Reference number (optional)",
+  "@moneyReferenceOptional": {
+    "description": "where: Money dialogs > field"
+  },
+  "tipTitle": "Tip",
+  "@tipTitle": {
+    "description": "where: Payment sheet and tip dialog"
+  },
+  "tipAdd": "Tip",
+  "@tipAdd": {
+    "description": "where: Completed orders > button on a paid bill"
+  },
+  "tipHint": "The tip goes to the waiter. It is not part of the bill.",
+  "@tipHint": {
+    "description": "where: Tip dialog > note"
+  },
+  "tipNone": "No tip",
+  "@tipNone": {
+    "description": "where: Tip dialog > button"
+  },
+  "tipCheckTitle": "Is this tip right?",
+  "@tipCheckTitle": {
+    "description": "where: Dialog: an unusually large tip"
+  },
+  "tipCheckBody": "The tip is {tip} on a bill of {total}.",
+  "@tipCheckBody": {
+    "description": "where: Dialog: an unusually large tip",
+    "placeholders": {
+      "tip": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "tipCheckChange": "Change it",
+  "@tipCheckChange": {
+    "description": "where: Dialog: an unusually large tip > button"
+  },
+  "tipCheckYes": "Yes, it is right",
+  "@tipCheckYes": {
+    "description": "where: Dialog: an unusually large tip > button"
+  },
+  "tipNotOffered": "This server does not record tips yet.",
+  "@tipNotOffered": {
+    "description": "where: Toast: older server"
+  },
+  "tipRecorded": "Tip of {amount} recorded for {name}.",
+  "@tipRecorded": {
+    "description": "where: Toast",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tipVoidTitle": "Remove tip",
+  "@tipVoidTitle": {
+    "description": "where: Tip dialog > take a tip back"
+  },
+  "tipVoid": "Remove",
+  "@tipVoid": {
+    "description": "where: Tip dialog > button"
+  },
+  "tipForOrder": "Tip for {order}",
+  "@tipForOrder": {
+    "description": "where: Tip dialog > title",
+    "placeholders": {
+      "order": {
+        "type": "String"
+      }
+    }
+  },
+  "tipGoesTo": "Goes to {name}",
+  "@tipGoesTo": {
+    "description": "where: Tip dialog",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tipPayTitle": "Pay waiter's tips",
+  "@tipPayTitle": {
+    "description": "where: Cash menu and dialog > title"
+  },
+  "tipPaySubtitle": "Hand a waiter their tips from the drawer",
+  "@tipPaySubtitle": {
+    "description": "where: Cash menu > row"
+  },
+  "tipPayNone": "No tips are waiting to be paid.",
+  "@tipPayNone": {
+    "description": "where: Toast"
+  },
+  "tipPayTooMuch": "Only {amount} is waiting for this waiter.",
+  "@tipPayTooMuch": {
+    "description": "where: Toast",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "tipPayDetail": "Pay tips of {amount} to {name}",
+  "@tipPayDetail": {
+    "description": "where: Manager approval > what is approved",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tipPaid": "{amount} in tips paid to {name}.",
+  "@tipPaid": {
+    "description": "where: Toast",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "tipPayAction": "Pay out",
+  "@tipPayAction": {
+    "description": "where: Pay tips dialog > button"
+  },
+  "tipPayWho": "Waiter",
+  "@tipPayWho": {
+    "description": "where: Pay tips dialog > field"
+  },
+  "tipPayHint": "Cash from the drawer. A slip prints for the waiter to sign.",
+  "@tipPayHint": {
+    "description": "where: Pay tips dialog > note"
+  },
+  "bookStatusBooked": "Booked",
+  "@bookStatusBooked": {
+    "description": "where: Booking status"
+  },
+  "bookStatusSeated": "Arrived",
+  "@bookStatusSeated": {
+    "description": "where: Booking status"
+  },
+  "bookStatusNoShow": "Did not come",
+  "@bookStatusNoShow": {
+    "description": "where: Booking status"
+  },
+  "bookStatusCancelled": "Cancelled",
+  "@bookStatusCancelled": {
+    "description": "where: Booking status"
+  },
+  "bookReserved": "Reserved",
+  "@bookReserved": {
+    "description": "where: Table tile"
+  },
+  "bookReservedAt": "Reserved {time}",
+  "@bookReservedAt": {
+    "description": "where: Table tile",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReservedTitle": "{table} is reserved",
+  "@bookReservedTitle": {
+    "description": "where: Dialog: tapping a reserved table",
+    "placeholders": {
+      "table": {
+        "type": "String"
+      }
+    }
+  },
+  "bookReservedBody": "For {name}, {people} people, at {time}.",
+  "@bookReservedBody": {
+    "description": "where: Dialog: tapping a reserved table",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "people": {
+        "type": "int"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "bookSeatAnyway": "Seat others here",
+  "@bookSeatAnyway": {
+    "description": "where: Dialog: tapping a reserved table > button"
+  },
+  "bookNotOffered": "This server does not take bookings yet.",
+  "@bookNotOffered": {
+    "description": "where: Bookings on an older server"
+  },
+  "bookSaved": "Booking for {name} saved.",
+  "@bookSaved": {
+    "description": "where: Toast",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookWhichTable": "Which table?",
+  "@bookWhichTable": {
+    "description": "where: Seating a booking > title"
+  },
+  "bookGiveBackFirst": "Give the deposit back first, then cancel.",
+  "@bookGiveBackFirst": {
+    "description": "where: Toast: cancelling a booking that holds a deposit"
+  },
+  "bookCancelTitle": "Cancel the booking for {name}?",
+  "@bookCancelTitle": {
+    "description": "where: Cancel booking > title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookCancel": "Cancel booking",
+  "@bookCancel": {
+    "description": "where: Bookings > menu"
+  },
+  "bookCancelled": "Booking cancelled.",
+  "@bookCancelled": {
+    "description": "where: Toast"
+  },
+  "bookNoShowTitle": "Did {name} not come?",
+  "@bookNoShowTitle": {
+    "description": "where: Dialog",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "bookNoShowDeposit": "The deposit stays here until it is given back or kept.",
+  "@bookNoShowDeposit": {
+    "description": "where: Dialog"
+  },
+  "bookNoShow": "Did not come",
+  "@bookNoShow": {
+    "description": "where: Bookings > menu"
+  },
+  "bookNoShowSaved": "Marked as did not come.",
+  "@bookNoShowSaved": {
+    "description": "where: Toast"
+  },
+  "bookNeedsShift": "Open a shift first.",
+  "@bookNeedsShift": {
+    "description": "where: Toast: money without an open shift"
+  },
+  "bookDepositTaken": "Deposit of {money} taken.",
+  "@bookDepositTaken": {
+    "description": "where: Toast",
+    "placeholders": {
+      "money": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDepositGivenBack": "Deposit of {money} given back.",
+  "@bookDepositGivenBack": {
+    "description": "where: Toast",
+    "placeholders": {
+      "money": {
+        "type": "String"
+      }
+    }
+  },
+  "bookDepositKept": "Deposit of {money} kept.",
+  "@bookDepositKept": {
+    "description": "where: Toast",
+    "placeholders": {
+      "money": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTitle": "Bookings",
+  "@bookTitle": {
+    "description": "where: Bookings > title and button"
+  },
+  "bookDayBefore": "Day before",
+  "@bookDayBefore": {
+    "description": "where: Bookings > tooltip"
+  },
+  "bookDayAfter": "Day after",
+  "@bookDayAfter": {
+    "description": "where: Bookings > tooltip"
+  },
+  "bookToday": "Today, {date}",
+  "@bookToday": {
+    "description": "where: Bookings > date button",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookNew": "New booking",
+  "@bookNew": {
+    "description": "where: Bookings > button and title"
+  },
+  "bookEdit": "Change booking",
+  "@bookEdit": {
+    "description": "where: Bookings > title"
+  },
+  "bookNone": "No bookings on this day.",
+  "@bookNone": {
+    "description": "where: Bookings > empty"
+  },
+  "bookTakeDeposit": "Take a deposit",
+  "@bookTakeDeposit": {
+    "description": "where: Bookings > menu and title"
+  },
+  "bookGiveBack": "Give the deposit back",
+  "@bookGiveBack": {
+    "description": "where: Bookings > menu and title"
+  },
+  "bookKeepDeposit": "Keep the deposit",
+  "@bookKeepDeposit": {
+    "description": "where: Bookings > menu and title"
+  },
+  "bookDepositHeld": "Deposit held: {money}",
+  "@bookDepositHeld": {
+    "description": "where: Booking row and order",
+    "placeholders": {
+      "money": {
+        "type": "String"
+      }
+    }
+  },
+  "bookArrived": "They have arrived",
+  "@bookArrived": {
+    "description": "where: Bookings > button: the guests came"
+  },
+  "bookNameNeeded": "Enter the guest's name.",
+  "@bookNameNeeded": {
+    "description": "where: Booking form"
+  },
+  "bookPartyNeeded": "Enter how many people.",
+  "@bookPartyNeeded": {
+    "description": "where: Booking form"
+  },
+  "bookGuestName": "Guest name",
+  "@bookGuestName": {
+    "description": "where: Booking form"
+  },
+  "bookPhone": "Phone",
+  "@bookPhone": {
+    "description": "where: Booking, delivery and rider forms"
+  },
+  "bookPeople": "People",
+  "@bookPeople": {
+    "description": "where: Booking form"
+  },
+  "bookHowLong": "How long",
+  "@bookHowLong": {
+    "description": "where: Booking form"
+  },
+  "bookHours": "{h} h",
+  "@bookHours": {
+    "description": "where: Booking form > how long",
+    "placeholders": {
+      "h": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTables": "Tables (leave empty to choose on arrival)",
+  "@bookTables": {
+    "description": "where: Booking form"
+  },
+  "bookNote": "Note",
+  "@bookNote": {
+    "description": "where: Booking form"
+  },
+  "bookOnlyHeld": "Only {money} is held.",
+  "@bookOnlyHeld": {
+    "description": "where: Toast",
+    "placeholders": {
+      "money": {
+        "type": "String"
+      }
+    }
+  },
+  "bookTakeDepositHint": "It comes off the bill when the guests arrive. A slip prints.",
+  "@bookTakeDepositHint": {
+    "description": "where: Take deposit dialog"
+  },
+  "bookGiveBackHint": "Cash from the drawer. A manager approves it.",
+  "@bookGiveBackHint": {
+    "description": "where: Give back dialog"
+  },
+  "bookKeepDepositHint": "The guests did not come. {money} becomes the restaurant's. A manager approves it.",
+  "@bookKeepDepositHint": {
+    "description": "where: Keep deposit dialog",
+    "placeholders": {
+      "money": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvPreparing": "Preparing",
+  "@dlvPreparing": {
+    "description": "where: Delivery status"
+  },
+  "dlvOut": "Out for delivery",
+  "@dlvOut": {
+    "description": "where: Delivery status"
+  },
+  "dlvDelivered": "Delivered",
+  "@dlvDelivered": {
+    "description": "where: Delivery status and button"
+  },
+  "dlvReturned": "Came back",
+  "@dlvReturned": {
+    "description": "where: Delivery status"
+  },
+  "dlvNameNeeded": "Enter the customer's name.",
+  "@dlvNameNeeded": {
+    "description": "where: Delivery form"
+  },
+  "dlvPhoneNeeded": "Enter a phone number.",
+  "@dlvPhoneNeeded": {
+    "description": "where: Delivery form"
+  },
+  "dlvAddressNeeded": "Enter where it goes.",
+  "@dlvAddressNeeded": {
+    "description": "where: Delivery form"
+  },
+  "dlvNew": "New delivery",
+  "@dlvNew": {
+    "description": "where: Floor button and form title"
+  },
+  "dlvChange": "Delivery details",
+  "@dlvChange": {
+    "description": "where: Order menu and form title"
+  },
+  "dlvCustomerName": "Customer name",
+  "@dlvCustomerName": {
+    "description": "where: Delivery form"
+  },
+  "dlvAddress": "Address or directions",
+  "@dlvAddress": {
+    "description": "where: Delivery form"
+  },
+  "dlvFee": "Delivery fee ({currency})",
+  "@dlvFee": {
+    "description": "where: Delivery form",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvRider": "Rider",
+  "@dlvRider": {
+    "description": "where: Delivery form"
+  },
+  "dlvRiderLater": "Choose later",
+  "@dlvRiderLater": {
+    "description": "where: Delivery form > rider list"
+  },
+  "dlvStart": "Start order",
+  "@dlvStart": {
+    "description": "where: Delivery form > button"
+  },
+  "dlvWhichRider": "Which rider?",
+  "@dlvWhichRider": {
+    "description": "where: Send out > title"
+  },
+  "dlvNoRiders": "No riders yet. Add them under Deliveries > Riders.",
+  "@dlvNoRiders": {
+    "description": "where: Send out > empty"
+  },
+  "dlvNotOffered": "This server does not take delivery orders yet.",
+  "@dlvNotOffered": {
+    "description": "where: Deliveries on an older server"
+  },
+  "dlvOutSaved": "{order} is out for delivery.",
+  "@dlvOutSaved": {
+    "description": "where: Toast",
+    "placeholders": {
+      "order": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvReturnedTitle": "{order} came back?",
+  "@dlvReturnedTitle": {
+    "description": "where: Dialog",
+    "placeholders": {
+      "order": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvCameBack": "It came back",
+  "@dlvCameBack": {
+    "description": "where: Deliveries > menu and button"
+  },
+  "dlvReturnedHint": "Say why, for example nobody was there.",
+  "@dlvReturnedHint": {
+    "description": "where: Dialog"
+  },
+  "dlvReturnedSaved": "{order} came back. Void or cancel it if it will not be sold.",
+  "@dlvReturnedSaved": {
+    "description": "where: Toast",
+    "placeholders": {
+      "order": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvSaved": "Delivery details saved.",
+  "@dlvSaved": {
+    "description": "where: Toast"
+  },
+  "dlvTitle": "Deliveries",
+  "@dlvTitle": {
+    "description": "where: Deliveries > title and button"
+  },
+  "dlvMoneyFromRider": "Money from rider",
+  "@dlvMoneyFromRider": {
+    "description": "where: Deliveries > button and title"
+  },
+  "dlvRiders": "Riders",
+  "@dlvRiders": {
+    "description": "where: Deliveries > button and title"
+  },
+  "dlvNone": "No deliveries.",
+  "@dlvNone": {
+    "description": "where: Deliveries > empty"
+  },
+  "dlvOpenOrder": "Open the order",
+  "@dlvOpenOrder": {
+    "description": "where: Deliveries > menu"
+  },
+  "dlvCancelled": "Cancelled",
+  "@dlvCancelled": {
+    "description": "where: Deliveries > row"
+  },
+  "dlvPaid": "Paid",
+  "@dlvPaid": {
+    "description": "where: Deliveries > row"
+  },
+  "dlvSendOut": "Send out",
+  "@dlvSendOut": {
+    "description": "where: Deliveries > button"
+  },
+  "dlvDeliveredSaved": "{order} is delivered.",
+  "@dlvDeliveredSaved": {
+    "description": "where: Toast",
+    "placeholders": {
+      "order": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvMore": "More",
+  "@dlvMore": {
+    "description": "where: Tooltip: more actions"
+  },
+  "dlvRiderNameNeeded": "Enter the rider's name.",
+  "@dlvRiderNameNeeded": {
+    "description": "where: Riders > toast"
+  },
+  "dlvRiderName": "Rider name",
+  "@dlvRiderName": {
+    "description": "where: Riders > field"
+  },
+  "dlvAddRider": "Add rider",
+  "@dlvAddRider": {
+    "description": "where: Riders > button"
+  },
+  "dlvNoCustomer": "Choose the customer for cash sales first.",
+  "@dlvNoCustomer": {
+    "description": "where: Toast: walk-in customer not set"
+  },
+  "dlvNothingOwed": "No rider has money to bring.",
+  "@dlvNothingOwed": {
+    "description": "where: Toast"
+  },
+  "dlvMoneyTaken": "{money} received from {name}.",
+  "@dlvMoneyTaken": {
+    "description": "where: Toast",
+    "placeholders": {
+      "money": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvOrders": "Orders: {n}",
+  "@dlvOrders": {
+    "description": "where: Rider list > row",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "dlvPickOrders": "Tick the orders that are being paid.",
+  "@dlvPickOrders": {
+    "description": "where: Toast"
+  },
+  "dlvMoneyFromRiderName": "Money from {name}",
+  "@dlvMoneyFromRiderName": {
+    "description": "where: Dialog title",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dlvToCollect": "To collect",
+  "@dlvToCollect": {
+    "description": "where: Money from rider > total"
+  },
+  "dlvFeeIncluded": "Includes delivery fee {amount}",
+  "@dlvFeeIncluded": {
+    "description": "where: Order screen, under the total",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeIncluded": "Includes service charge {percent}%",
+  "@chargeIncluded": {
+    "description": "where: Order screen, under the total",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "chargeRemoveTitle": "Remove service charge",
+  "@chargeRemoveTitle": {
+    "description": "where: Order menu and dialog"
+  },
+  "chargeRemove": "Remove charge",
+  "@chargeRemove": {
+    "description": "where: Dialog > button"
+  },
+  "chargeRemoveHint": "Why does this table not pay it?",
+  "@chargeRemoveHint": {
+    "description": "where: Dialog"
+  },
+  "chargeRemoved": "Service charge removed",
+  "@chargeRemoved": {
+    "description": "where: Order screen and toast"
+  },
+  "chargeRestore": "Put service charge back",
+  "@chargeRestore": {
+    "description": "where: Order menu"
+  },
+  "chargeRestored": "Service charge is back on the bill.",
+  "@chargeRestored": {
+    "description": "where: Toast"
+  },
+  "cookedTitle": "Was the food cooked?",
+  "@cookedTitle": {
+    "description": "where: Voiding a sent item or cancelling an order"
+  },
+  "cookedBody": "Food or drinks already made are counted as wasted.",
+  "@cookedBody": {
+    "description": "where: Voiding a sent item or cancelling an order"
+  },
+  "cookedYes": "Yes, already made",
+  "@cookedYes": {
+    "description": "where: Voiding a sent item > button"
+  },
+  "cookedNo": "No, not made",
+  "@cookedNo": {
+    "description": "where: Voiding a sent item > button"
+  },
+  "payServiceCharge": "Service charge {percent}%",
+  "@payServiceCharge": {
+    "description": "where: Payment sheet > row",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "payDeliveryFee": "Delivery fee",
+  "@payDeliveryFee": {
+    "description": "where: Payment sheet > row"
+  },
+  "payUseDeposit": "Use the booking deposit ({amount})",
+  "@payUseDeposit": {
+    "description": "where: Payment sheet > switch",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payDepositUsed": "Booking deposit",
+  "@payDepositUsed": {
+    "description": "where: Payment sheet > row"
+  },
+  "payLeftToPay": "To pay now",
+  "@payLeftToPay": {
+    "description": "where: Payment sheet > row"
+  },
+  "payTipAmount": "Tip {amount}",
+  "@payTipAmount": {
+    "description": "where: Payment sheet > row",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payChangeAfterTip": "Change to give, after the tip",
+  "@payChangeAfterTip": {
+    "description": "where: Payment sheet > row"
+  },
+  "payCollectTip": "Still to collect for the tip",
+  "@payCollectTip": {
+    "description": "where: Payment sheet > row"
+  },
+  "sessionTipsDeposits": "Tips and booking deposits in cash",
+  "@sessionTipsDeposits": {
+    "description": "where: X-read and shift close > row"
+  },
+  "stepUpServiceChargeTitle": "Manager approval — service charge",
+  "@stepUpServiceChargeTitle": {
+    "description": "where: Manager approval dialog > title"
+  },
+  "stepUpServiceChargePurpose": "Take the service charge off this order, or put it back.",
+  "@stepUpServiceChargePurpose": {
+    "description": "where: Manager approval dialog > what is being approved"
+  },
+  "stepUpTipPayoutTitle": "Manager approval — waiter's tips",
+  "@stepUpTipPayoutTitle": {
+    "description": "where: Manager approval dialog > title"
+  },
+  "stepUpTipPayoutPurpose": "Hand a waiter their tips from the drawer.",
+  "@stepUpTipPayoutPurpose": {
+    "description": "where: Manager approval dialog > what is being approved"
+  },
+  "stepUpDepositRefundTitle": "Manager approval — give deposit back",
+  "@stepUpDepositRefundTitle": {
+    "description": "where: Manager approval dialog > title"
+  },
+  "stepUpDepositRefundPurpose": "Give a booking deposit back in cash.",
+  "@stepUpDepositRefundPurpose": {
+    "description": "where: Manager approval dialog > what is being approved"
+  },
+  "stepUpDepositKeepTitle": "Manager approval — keep deposit",
+  "@stepUpDepositKeepTitle": {
+    "description": "where: Manager approval dialog > title"
+  },
+  "stepUpDepositKeepPurpose": "Keep the deposit of guests who did not come.",
+  "@stepUpDepositKeepPurpose": {
+    "description": "where: Manager approval dialog > what is being approved"
+  },
+  "stepUpAbandonMoneyTitle": "Manager approval — remove an unknown entry",
+  "@stepUpAbandonMoneyTitle": {
+    "description": "where: Manager approval dialog > title"
+  },
+  "stepUpAbandonMoneyPurpose": "Stop asking about a tip, deposit or rider's money whose result is still unknown.",
+  "@stepUpAbandonMoneyPurpose": {
+    "description": "where: Manager approval dialog > what is being approved"
+  },
+  "prtSlipDelivery": "DELIVERY",
+  "@prtSlipDelivery": {
+    "description": "where: Printed kitchen slip"
+  },
+  "prtBillDelivery": "Delivery",
+  "@prtBillDelivery": {
+    "description": "where: Printed bill"
+  },
+  "prtDeliveryPhone": "Phone",
+  "@prtDeliveryPhone": {
+    "description": "where: Printed kitchen slip and bill"
+  },
+  "prtDeliveryAddress": "Deliver to",
+  "@prtDeliveryAddress": {
+    "description": "where: Printed kitchen slip and bill"
+  },
+  "prtBillServiceCharge": "Service charge {percent}%",
+  "@prtBillServiceCharge": {
+    "description": "where: Printed bill",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      }
+    }
+  },
+  "prtBillDeliveryFee": "Delivery fee",
+  "@prtBillDeliveryFee": {
+    "description": "where: Printed bill"
+  },
+  "prtBillDeposit": "Deposit paid",
+  "@prtBillDeposit": {
+    "description": "where: Printed bill"
+  },
+  "prtBillToPay": "TO PAY {currency}",
+  "@prtBillToPay": {
+    "description": "where: Printed bill",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "prtTipsDeposits": "Tips, deposits (cash)",
+  "@prtTipsDeposits": {
+    "description": "where: Printed X-read and Z-read"
+  },
+  "prtMoneyShift": "Shift",
+  "@prtMoneyShift": {
+    "description": "where: Printed tip/deposit/rider slip"
+  },
+  "prtMoneyAmount": "Amount",
+  "@prtMoneyAmount": {
+    "description": "where: Printed tip/deposit/rider slip"
+  },
+  "prtTipPayout": "TIPS PAID",
+  "@prtTipPayout": {
+    "description": "where: Printed slip > title"
+  },
+  "prtTipWaiter": "Waiter",
+  "@prtTipWaiter": {
+    "description": "where: Printed tip slip"
+  },
+  "prtTipSignature": "Waiter signature:",
+  "@prtTipSignature": {
+    "description": "where: Printed tip slip"
+  },
+  "prtDepositTaken": "BOOKING DEPOSIT",
+  "@prtDepositTaken": {
+    "description": "where: Printed slip > title"
+  },
+  "prtDepositGivenBack": "DEPOSIT GIVEN BACK",
+  "@prtDepositGivenBack": {
+    "description": "where: Printed slip > title"
+  },
+  "prtDepositBooking": "Booking",
+  "@prtDepositBooking": {
+    "description": "where: Printed deposit slip"
+  },
+  "prtDepositGuest": "Guest",
+  "@prtDepositGuest": {
+    "description": "where: Printed deposit slip"
+  },
+  "prtDepositPhone": "Phone",
+  "@prtDepositPhone": {
+    "description": "where: Printed deposit slip"
+  },
+  "prtDepositFor": "For",
+  "@prtDepositFor": {
+    "description": "where: Printed deposit slip: the day and time booked"
+  },
+  "prtDepositTable": "Table",
+  "@prtDepositTable": {
+    "description": "where: Printed deposit slip"
+  },
+  "prtDepositPaidBy": "Paid by",
+  "@prtDepositPaidBy": {
+    "description": "where: Printed deposit and rider slip"
+  },
+  "prtDepositReference": "Reference",
+  "@prtDepositReference": {
+    "description": "where: Printed deposit slip"
+  },
+  "prtDepositReason": "Reason",
+  "@prtDepositReason": {
+    "description": "where: Printed deposit slip"
+  },
+  "prtRiderMoney": "MONEY FROM RIDER",
+  "@prtRiderMoney": {
+    "description": "where: Printed slip > title"
+  },
+  "prtRider": "Rider",
+  "@prtRider": {
+    "description": "where: Printed slips and bill"
+  },
+  "prtRiderSignature": "Rider signature:",
+  "@prtRiderSignature": {
+    "description": "where: Printed rider slip"
+  },
+  "prtTenderDeposit": "BOOKING DEPOSIT",
+  "@prtTenderDeposit": {
+    "description": "where: Printed receipt > payment type"
   }
 }

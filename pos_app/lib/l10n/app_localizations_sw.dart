@@ -4763,4 +4763,739 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get poleThanks => 'ASANTE';
+
+  @override
+  String get msgOrderDelivery => 'Kupelekwa';
+
+  @override
+  String get enumLabelTenderDeposit => 'Amana ya nafasi';
+
+  @override
+  String get enumLabelPayoutTips => 'Bakshishi waliyolipwa wahudumu';
+
+  @override
+  String get enumLabelPayoutDepositRefund => 'Amana za nafasi zilizorudishwa';
+
+  @override
+  String get soldOutBadge => 'Imeisha';
+
+  @override
+  String soldOutLeftBadge(String n) {
+    return 'Zimebaki $n';
+  }
+
+  @override
+  String soldOutRefused(String name) {
+    return '$name imeisha.';
+  }
+
+  @override
+  String soldOutOnlyLeft(String name, String n) {
+    return '$name: zimebaki $n tu.';
+  }
+
+  @override
+  String soldOutBackOn(String name) {
+    return '$name inapatikana tena.';
+  }
+
+  @override
+  String soldOutMarked(String name) {
+    return '$name imewekwa kuwa imeisha.';
+  }
+
+  @override
+  String soldOutLimited(String name, String n) {
+    return '$name: zimebaki $n za kuuza.';
+  }
+
+  @override
+  String get soldOutTitle => 'Zilizoisha leo';
+
+  @override
+  String get soldOutMenuSubtitle =>
+      'Weka alama ya bidhaa iliyoisha, au zilizobaki ngapi';
+
+  @override
+  String get soldOutFind => 'Tafuta bidhaa ya kuwekea alama';
+
+  @override
+  String get soldOutNone => 'Hakuna bidhaa iliyoisha.';
+
+  @override
+  String soldOutMarkedBy(String name) {
+    return 'Imewekwa na $name';
+  }
+
+  @override
+  String get soldOutAvailable => 'Inapatikana tena';
+
+  @override
+  String get soldOutTodayOnly =>
+      'Orodha hii inajifuta yenyewe siku mpya ya biashara ikianza.';
+
+  @override
+  String get soldOutHowManyLeft => 'Zimebaki ngapi?';
+
+  @override
+  String get soldOutSetLeft => 'Uza idadi hii tu';
+
+  @override
+  String moneyMaybeRecorded(String msg) {
+    return '$msg Huenda tayari imerekodiwa.';
+  }
+
+  @override
+  String get moneyNowRecorded => 'Sasa imerekodiwa.';
+
+  @override
+  String get moneyNoAnswer =>
+      'Seva haijajibu. Huenda tayari imerekodiwa. Jaribu tena: haiwezi kurekodiwa mara mbili.';
+
+  @override
+  String get moneyUnfinishedTitle => 'Maliza hii kwanza';
+
+  @override
+  String get moneyUnfinishedBody =>
+      'Seva haikujibu, kwa hiyo huenda imerekodiwa au haijarekodiwa. Itume tena: haiwezi kurekodiwa mara mbili.';
+
+  @override
+  String get moneyRemoveEntry => 'Iondoe';
+
+  @override
+  String get moneyLater => 'Baadaye';
+
+  @override
+  String get moneySendAgain => 'Tuma tena';
+
+  @override
+  String get moneyPaidBy => 'Imelipwa kwa';
+
+  @override
+  String get moneySlipNoPrinter =>
+      'Imerekodiwa. Hakuna printa ya risiti iliyowekwa, kwa hiyo karatasi haikuchapishwa.';
+
+  @override
+  String moneySlipNotPrinted(String error) {
+    return 'Imerekodiwa, lakini karatasi haikuchapishwa: $error';
+  }
+
+  @override
+  String get moneyMobileRefNeeded =>
+      'Weka namba ya kumbukumbu ya malipo ya simu.';
+
+  @override
+  String get moneyReference => 'Namba ya kumbukumbu';
+
+  @override
+  String get moneyReferenceOptional => 'Namba ya kumbukumbu (si lazima)';
+
+  @override
+  String get tipTitle => 'Bakshishi';
+
+  @override
+  String get tipAdd => 'Bakshishi';
+
+  @override
+  String get tipHint => 'Bakshishi ni ya mhudumu. Haihesabiwi kwenye bili.';
+
+  @override
+  String get tipNone => 'Hakuna bakshishi';
+
+  @override
+  String get tipCheckTitle => 'Bakshishi hii ni sahihi?';
+
+  @override
+  String tipCheckBody(String tip, String total) {
+    return 'Bakshishi ni $tip kwenye bili ya $total.';
+  }
+
+  @override
+  String get tipCheckChange => 'Ibadilishe';
+
+  @override
+  String get tipCheckYes => 'Ndiyo, ni sahihi';
+
+  @override
+  String get tipNotOffered => 'Seva hii bado hairekodi bakshishi.';
+
+  @override
+  String tipRecorded(String amount, String name) {
+    return 'Bakshishi ya $amount imerekodiwa kwa $name.';
+  }
+
+  @override
+  String get tipVoidTitle => 'Ondoa bakshishi';
+
+  @override
+  String get tipVoid => 'Ondoa';
+
+  @override
+  String tipForOrder(String order) {
+    return 'Bakshishi ya $order';
+  }
+
+  @override
+  String tipGoesTo(String name) {
+    return 'Ni ya $name';
+  }
+
+  @override
+  String get tipPayTitle => 'Lipa bakshishi ya mhudumu';
+
+  @override
+  String get tipPaySubtitle => 'Mpe mhudumu bakshishi yake kutoka droo';
+
+  @override
+  String get tipPayNone => 'Hakuna bakshishi inayosubiri kulipwa.';
+
+  @override
+  String tipPayTooMuch(String amount) {
+    return 'Mhudumu huyu anadai $amount tu.';
+  }
+
+  @override
+  String tipPayDetail(String amount, String name) {
+    return 'Lipa bakshishi ya $amount kwa $name';
+  }
+
+  @override
+  String tipPaid(String amount, String name) {
+    return 'Bakshishi ya $amount imelipwa kwa $name.';
+  }
+
+  @override
+  String get tipPayAction => 'Lipa';
+
+  @override
+  String get tipPayWho => 'Mhudumu';
+
+  @override
+  String get tipPayHint =>
+      'Pesa taslimu kutoka droo. Karatasi itachapishwa mhudumu asaini.';
+
+  @override
+  String get bookStatusBooked => 'Imehifadhiwa';
+
+  @override
+  String get bookStatusSeated => 'Wamefika';
+
+  @override
+  String get bookStatusNoShow => 'Hawakufika';
+
+  @override
+  String get bookStatusCancelled => 'Imeghairiwa';
+
+  @override
+  String get bookReserved => 'Imehifadhiwa';
+
+  @override
+  String bookReservedAt(String time) {
+    return 'Imehifadhiwa $time';
+  }
+
+  @override
+  String bookReservedTitle(String table) {
+    return '$table imehifadhiwa';
+  }
+
+  @override
+  String bookReservedBody(String name, int people, String time) {
+    return 'Kwa $name, watu $people, saa $time.';
+  }
+
+  @override
+  String get bookSeatAnyway => 'Weka wageni wengine';
+
+  @override
+  String get bookNotOffered => 'Seva hii bado haipokei nafasi za kuhifadhi.';
+
+  @override
+  String bookSaved(String name) {
+    return 'Nafasi ya $name imehifadhiwa.';
+  }
+
+  @override
+  String get bookWhichTable => 'Meza ipi?';
+
+  @override
+  String get bookGiveBackFirst => 'Rudisha amana kwanza, kisha ghairi.';
+
+  @override
+  String bookCancelTitle(String name) {
+    return 'Ghairi nafasi ya $name?';
+  }
+
+  @override
+  String get bookCancel => 'Ghairi nafasi';
+
+  @override
+  String get bookCancelled => 'Nafasi imeghairiwa.';
+
+  @override
+  String bookNoShowTitle(String name) {
+    return '$name hakufika?';
+  }
+
+  @override
+  String get bookNoShowDeposit =>
+      'Amana inabaki hapa hadi irudishwe au ibaki kuwa ya mgahawa.';
+
+  @override
+  String get bookNoShow => 'Hawakufika';
+
+  @override
+  String get bookNoShowSaved => 'Imewekwa kuwa hawakufika.';
+
+  @override
+  String get bookNeedsShift => 'Fungua zamu kwanza.';
+
+  @override
+  String bookDepositTaken(String money) {
+    return 'Amana ya $money imepokelewa.';
+  }
+
+  @override
+  String bookDepositGivenBack(String money) {
+    return 'Amana ya $money imerudishwa.';
+  }
+
+  @override
+  String bookDepositKept(String money) {
+    return 'Amana ya $money imebaki kwa mgahawa.';
+  }
+
+  @override
+  String get bookTitle => 'Nafasi zilizohifadhiwa';
+
+  @override
+  String get bookDayBefore => 'Siku iliyotangulia';
+
+  @override
+  String get bookDayAfter => 'Siku inayofuata';
+
+  @override
+  String bookToday(String date) {
+    return 'Leo, $date';
+  }
+
+  @override
+  String get bookNew => 'Hifadhi nafasi';
+
+  @override
+  String get bookEdit => 'Badilisha nafasi';
+
+  @override
+  String get bookNone => 'Hakuna nafasi iliyohifadhiwa siku hii.';
+
+  @override
+  String get bookTakeDeposit => 'Pokea amana';
+
+  @override
+  String get bookGiveBack => 'Rudisha amana';
+
+  @override
+  String get bookKeepDeposit => 'Amana ibaki kwa mgahawa';
+
+  @override
+  String bookDepositHeld(String money) {
+    return 'Amana iliyopo: $money';
+  }
+
+  @override
+  String get bookArrived => 'Wamefika';
+
+  @override
+  String get bookNameNeeded => 'Weka jina la mgeni.';
+
+  @override
+  String get bookPartyNeeded => 'Weka idadi ya watu.';
+
+  @override
+  String get bookGuestName => 'Jina la mgeni';
+
+  @override
+  String get bookPhone => 'Simu';
+
+  @override
+  String get bookPeople => 'Watu';
+
+  @override
+  String get bookHowLong => 'Kwa muda gani';
+
+  @override
+  String bookHours(String h) {
+    return 'Saa $h';
+  }
+
+  @override
+  String get bookTables => 'Meza (acha wazi kuchagua wakifika)';
+
+  @override
+  String get bookNote => 'Maelezo';
+
+  @override
+  String bookOnlyHeld(String money) {
+    return 'Amana iliyopo ni $money tu.';
+  }
+
+  @override
+  String get bookTakeDepositHint =>
+      'Itapunguzwa kwenye bili wageni wakifika. Karatasi itachapishwa.';
+
+  @override
+  String get bookGiveBackHint =>
+      'Pesa taslimu kutoka droo. Meneja anaidhinisha.';
+
+  @override
+  String bookKeepDepositHint(String money) {
+    return 'Wageni hawakufika. $money inakuwa ya mgahawa. Meneja anaidhinisha.';
+  }
+
+  @override
+  String get dlvPreparing => 'Inaandaliwa';
+
+  @override
+  String get dlvOut => 'Imetoka kupelekwa';
+
+  @override
+  String get dlvDelivered => 'Imefikishwa';
+
+  @override
+  String get dlvReturned => 'Imerudi';
+
+  @override
+  String get dlvNameNeeded => 'Weka jina la mteja.';
+
+  @override
+  String get dlvPhoneNeeded => 'Weka namba ya simu.';
+
+  @override
+  String get dlvAddressNeeded => 'Weka mahali inapopelekwa.';
+
+  @override
+  String get dlvNew => 'Oda ya kupeleka';
+
+  @override
+  String get dlvChange => 'Maelezo ya kupeleka';
+
+  @override
+  String get dlvCustomerName => 'Jina la mteja';
+
+  @override
+  String get dlvAddress => 'Anwani au maelekezo';
+
+  @override
+  String dlvFee(String currency) {
+    return 'Gharama ya kupeleka ($currency)';
+  }
+
+  @override
+  String get dlvRider => 'Dereva';
+
+  @override
+  String get dlvRiderLater => 'Chagua baadaye';
+
+  @override
+  String get dlvStart => 'Anza oda';
+
+  @override
+  String get dlvWhichRider => 'Dereva yupi?';
+
+  @override
+  String get dlvNoRiders =>
+      'Bado hakuna madereva. Waongeze kwenye Oda za kupeleka > Madereva.';
+
+  @override
+  String get dlvNotOffered => 'Seva hii bado haipokei oda za kupeleka.';
+
+  @override
+  String dlvOutSaved(String order) {
+    return '$order imetoka kupelekwa.';
+  }
+
+  @override
+  String dlvReturnedTitle(String order) {
+    return '$order imerudi?';
+  }
+
+  @override
+  String get dlvCameBack => 'Imerudi';
+
+  @override
+  String get dlvReturnedHint => 'Sema kwa nini, kwa mfano hakukuwa na mtu.';
+
+  @override
+  String dlvReturnedSaved(String order) {
+    return '$order imerudi. Ifute au ighairi kama haitauzwa.';
+  }
+
+  @override
+  String get dlvSaved => 'Maelezo ya kupeleka yamehifadhiwa.';
+
+  @override
+  String get dlvTitle => 'Oda za kupeleka';
+
+  @override
+  String get dlvMoneyFromRider => 'Pesa kutoka kwa dereva';
+
+  @override
+  String get dlvRiders => 'Madereva';
+
+  @override
+  String get dlvNone => 'Hakuna oda za kupeleka.';
+
+  @override
+  String get dlvOpenOrder => 'Fungua oda';
+
+  @override
+  String get dlvCancelled => 'Imeghairiwa';
+
+  @override
+  String get dlvPaid => 'Imelipwa';
+
+  @override
+  String get dlvSendOut => 'Mpe dereva';
+
+  @override
+  String dlvDeliveredSaved(String order) {
+    return '$order imefikishwa.';
+  }
+
+  @override
+  String get dlvMore => 'Zaidi';
+
+  @override
+  String get dlvRiderNameNeeded => 'Weka jina la dereva.';
+
+  @override
+  String get dlvRiderName => 'Jina la dereva';
+
+  @override
+  String get dlvAddRider => 'Ongeza dereva';
+
+  @override
+  String get dlvNoCustomer => 'Chagua kwanza mteja wa mauzo ya taslimu.';
+
+  @override
+  String get dlvNothingOwed => 'Hakuna dereva mwenye pesa ya kuleta.';
+
+  @override
+  String dlvMoneyTaken(String money, String name) {
+    return '$money imepokelewa kutoka kwa $name.';
+  }
+
+  @override
+  String dlvOrders(int n) {
+    return 'Oda: $n';
+  }
+
+  @override
+  String get dlvPickOrders => 'Weka alama kwenye oda zinazolipwa.';
+
+  @override
+  String dlvMoneyFromRiderName(String name) {
+    return 'Pesa kutoka kwa $name';
+  }
+
+  @override
+  String get dlvToCollect => 'Ya kupokea';
+
+  @override
+  String dlvFeeIncluded(String amount) {
+    return 'Pamoja na gharama ya kupeleka $amount';
+  }
+
+  @override
+  String chargeIncluded(String percent) {
+    return 'Pamoja na malipo ya huduma $percent%';
+  }
+
+  @override
+  String get chargeRemoveTitle => 'Ondoa malipo ya huduma';
+
+  @override
+  String get chargeRemove => 'Ondoa malipo';
+
+  @override
+  String get chargeRemoveHint => 'Kwa nini meza hii hailipi?';
+
+  @override
+  String get chargeRemoved => 'Malipo ya huduma yameondolewa';
+
+  @override
+  String get chargeRestore => 'Rudisha malipo ya huduma';
+
+  @override
+  String get chargeRestored => 'Malipo ya huduma yamerudi kwenye bili.';
+
+  @override
+  String get cookedTitle => 'Chakula kilikuwa kimepikwa?';
+
+  @override
+  String get cookedBody =>
+      'Chakula au vinywaji vilivyoandaliwa vinahesabiwa kuwa vimeharibika.';
+
+  @override
+  String get cookedYes => 'Ndiyo, tayari';
+
+  @override
+  String get cookedNo => 'Hapana, bado';
+
+  @override
+  String payServiceCharge(String percent) {
+    return 'Malipo ya huduma $percent%';
+  }
+
+  @override
+  String get payDeliveryFee => 'Gharama ya kupeleka';
+
+  @override
+  String payUseDeposit(String amount) {
+    return 'Tumia amana ya nafasi ($amount)';
+  }
+
+  @override
+  String get payDepositUsed => 'Amana ya nafasi';
+
+  @override
+  String get payLeftToPay => 'Ya kulipa sasa';
+
+  @override
+  String payTipAmount(String amount) {
+    return 'Bakshishi $amount';
+  }
+
+  @override
+  String get payChangeAfterTip => 'Chenji ya kutoa, baada ya bakshishi';
+
+  @override
+  String get payCollectTip => 'Bado kupokea kwa bakshishi';
+
+  @override
+  String get sessionTipsDeposits => 'Bakshishi na amana za nafasi (taslimu)';
+
+  @override
+  String get stepUpServiceChargeTitle => 'Idhini ya meneja — malipo ya huduma';
+
+  @override
+  String get stepUpServiceChargePurpose =>
+      'Ondoa malipo ya huduma kwenye oda hii, au yarudishe.';
+
+  @override
+  String get stepUpTipPayoutTitle => 'Idhini ya meneja — bakshishi ya mhudumu';
+
+  @override
+  String get stepUpTipPayoutPurpose =>
+      'Mpe mhudumu bakshishi yake kutoka droo.';
+
+  @override
+  String get stepUpDepositRefundTitle => 'Idhini ya meneja — kurudisha amana';
+
+  @override
+  String get stepUpDepositRefundPurpose =>
+      'Rudisha amana ya nafasi kwa pesa taslimu.';
+
+  @override
+  String get stepUpDepositKeepTitle => 'Idhini ya meneja — amana kubaki';
+
+  @override
+  String get stepUpDepositKeepPurpose =>
+      'Amana ya wageni ambao hawakufika ibaki kwa mgahawa.';
+
+  @override
+  String get stepUpAbandonMoneyTitle =>
+      'Idhini ya meneja — ondoa kumbukumbu isiyojulikana';
+
+  @override
+  String get stepUpAbandonMoneyPurpose =>
+      'Acha kuuliza kuhusu bakshishi, amana au pesa ya dereva ambayo matokeo yake bado hayajulikani.';
+
+  @override
+  String get prtSlipDelivery => 'KUPELEKWA';
+
+  @override
+  String get prtBillDelivery => 'Kupelekwa';
+
+  @override
+  String get prtDeliveryPhone => 'Simu';
+
+  @override
+  String get prtDeliveryAddress => 'Peleka';
+
+  @override
+  String prtBillServiceCharge(String percent) {
+    return 'Huduma $percent%';
+  }
+
+  @override
+  String get prtBillDeliveryFee => 'Gharama ya kupeleka';
+
+  @override
+  String get prtBillDeposit => 'Amana iliyolipwa';
+
+  @override
+  String prtBillToPay(String currency) {
+    return 'KULIPA $currency';
+  }
+
+  @override
+  String get prtTipsDeposits => 'Bakshishi, amana';
+
+  @override
+  String get prtMoneyShift => 'Zamu';
+
+  @override
+  String get prtMoneyAmount => 'Kiasi';
+
+  @override
+  String get prtTipPayout => 'BAKSHISHI IMELIPWA';
+
+  @override
+  String get prtTipWaiter => 'Mhudumu';
+
+  @override
+  String get prtTipSignature => 'Sahihi ya mhudumu:';
+
+  @override
+  String get prtDepositTaken => 'AMANA YA NAFASI';
+
+  @override
+  String get prtDepositGivenBack => 'AMANA IMERUDISHWA';
+
+  @override
+  String get prtDepositBooking => 'Nafasi';
+
+  @override
+  String get prtDepositGuest => 'Mgeni';
+
+  @override
+  String get prtDepositPhone => 'Simu';
+
+  @override
+  String get prtDepositFor => 'Kwa ajili ya';
+
+  @override
+  String get prtDepositTable => 'Meza';
+
+  @override
+  String get prtDepositPaidBy => 'Imelipwa kwa';
+
+  @override
+  String get prtDepositReference => 'Kumbukumbu';
+
+  @override
+  String get prtDepositReason => 'Sababu';
+
+  @override
+  String get prtRiderMoney => 'PESA KUTOKA KWA DEREVA';
+
+  @override
+  String get prtRider => 'Dereva';
+
+  @override
+  String get prtRiderSignature => 'Sahihi ya dereva:';
+
+  @override
+  String get prtTenderDeposit => 'AMANA YA NAFASI';
 }

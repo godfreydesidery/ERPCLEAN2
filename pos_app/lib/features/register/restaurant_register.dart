@@ -1611,7 +1611,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                             ? null
                             : () => showPaidBillTips(context, ref,
                                 order: o,
-                                total: paid.paidTotal,
+                                total: paid.paidTotal ?? 0,
                                 sessionUid: ref.read(appControllerProvider).shift!.uid),
                       );
                     }

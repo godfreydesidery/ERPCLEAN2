@@ -602,7 +602,7 @@ Future<void> takeRiderMoney(BuildContext context, WidgetRef ref,
       if (d.status != DeliveryStatus.out && d.status != DeliveryStatus.delivered) continue;
       final amount = o.status == OrderStatus.billed && o.billedTotal != null
           ? o.billedTotal!
-          : (await svc.quote(o.uid, customerId: o.customerId ?? customer, currency: currency))
+          : (await svc.quote(o.uid, customerId: customer, currency: currency))
               .grossTotal;
       dues.add((order: o, amount: amount));
     }
