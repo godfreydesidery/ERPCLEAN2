@@ -30,6 +30,12 @@
               {{ c.status | enumLabel }}
             </span>
             <span class="status-tag status-tag--neutral">{{ c.customerKind | enumLabel }}</span>
+            @if (c.onHold) {
+              <span class="status-tag status-tag--danger">On hold</span>
+            }
+            @if (canManageCredit()) {
+              <button type="button" class="btn btn-sm btn-outline-primary ms-2" (click)="openCredit(c)">Credit</button>
+            }
             @if (canManage()) {
               @if (c.status === 'ACTIVE') {
                 <button type="button" class="btn btn-sm btn-outline-secondary ms-2"
@@ -52,10 +58,62 @@
               }
             }
           </div>
+          @if (c.onHold) {
+            <p class="small text-danger mb-0 mt-1">
+              No new credit sales to this customer.@if (c.holdReason) { Reason: {{ c.holdReason }} }
+            </p>
+          }
         }
       }
     }
   </header>
+
+  @if (creditOpen()) {
+    <app-modal title="Credit" size="md" [busy]="creditSaving()" (closed)="creditOpen.set(false)">
+      <form (ngSubmit)="saveCredit()" aria-label="Customer credit">
+        <div class="erp-form-grid">
+          <div class="erp-field">
+            <label class="form-label" for="creditAmount">Credit limit</label>
+            <input id="creditAmount" name="creditAmount" type="text" inputmode="decimal" class="form-control"
+                   autocomplete="off" aria-describedby="creditAmountHint"
+                   [ngModel]="creditAmount()" (ngModelChange)="creditAmount.set($event)" [disabled]="creditSaving()" />
+            <p class="hint mb-0" id="creditAmountHint">Leave empty for no limit.</p>
+          </div>
+          <div class="erp-field">
+            <label class="form-label" for="creditCurrency">Currency</label>
+            <app-currency-select id="creditCurrency" name="creditCurrency" [(ngModel)]="creditCurrency"
+                                 [companyUid]="customerCompanyUid()" [disabled]="creditSaving()" />
+          </div>
+        </div>
+        <div class="form-check form-switch my-3">
+          <input class="form-check-input" type="checkbox" role="switch" id="creditOnHold" name="creditOnHold"
+                 [ngModel]="creditOnHold()" (ngModelChange)="creditOnHold.set($event)" [disabled]="creditSaving()" />
+          <label class="form-check-label" for="creditOnHold">On hold: stop new credit sales</label>
+        </div>
+        @if (creditOnHold()) {
+          <div class="erp-field">
+            <label class="form-label" for="creditHoldReason">
+              Reason <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            <input id="creditHoldReason" name="creditHoldReason" type="text" class="form-control" maxlength="255"
+                   autocomplete="off" required
+                   [ngModel]="creditHoldReason()" (ngModelChange)="creditHoldReason.set($event)"
+                   [disabled]="creditSaving()" />
+          </div>
+        }
+        @if (creditError(); as msg) {
+          <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+        }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="creditSaving()"
+                  (click)="creditOpen.set(false)">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="creditSaving()">
+            {{ creditSaving() ? 'Saving…' : 'Save credit' }}
+          </button>
+        </div>
+      </form>
+    </app-modal>
+  }
 
   @if (customerState() !== 'loading' && customer()) {
     <!-- ARC-21: what the customer owes and how much credit is left -->
@@ -236,18 +294,18 @@
             <!-- Credit account fields -->
             @if (isCreditAccount()) {
               <div class="col-sm-4">
-                <label class="form-label small text-muted mb-1" for="fCreditAmount">Credit limit amount</label>
-                <input id="fCreditAmount" name="fCreditAmount" type="text" class="form-control"
-                       [ngModel]="fCreditAmount()" (ngModelChange)="fCreditAmount.set($event)"
-                       placeholder="e.g. 1000000.00"
-                       [disabled]="saving() || !canManage()" />
-              </div>
-              <div class="col-sm-2">
-                <label class="form-label small text-muted mb-1" for="fCreditCurrency">Currency</label>
-                <app-currency-select id="fCreditCurrency" name="fCreditCurrency"
-                                     [(ngModel)]="fCreditCurrency"
-                                     [companyUid]="customerCompanyUid()"
-                                     [disabled]="saving() || !canManage()" />
+                <span class="form-label small text-muted mb-1 d-block" id="fCreditLimitLabel">Credit limit</span>
+                <p class="mb-0 mono" role="group" aria-labelledby="fCreditLimitLabel">
+                  @if (customer()!.creditLimit; as lim) {
+                    {{ lim.currency }} {{ fmtMoney(lim.amount) }}
+                  } @else {
+                    No limit set
+                  }
+                </p>
+                <p class="form-text small mb-0">
+                  @if (canManageCredit()) { Use the Credit button above to change it. }
+                  @else { Only people allowed to manage credit can change it. }
+                </p>
               </div>
               <div class="col-sm-3">
                 <label class="form-label small text-muted mb-1" for="fPaymentTermsDays">Payment terms (days)</label>
