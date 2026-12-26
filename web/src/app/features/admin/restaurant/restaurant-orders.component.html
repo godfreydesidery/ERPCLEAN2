@@ -84,9 +84,14 @@
                     <td class="text-muted">{{ o.openedAt | appDate: 'datetime' }} · {{ o.waiterName || o.openedByName }}</td>
                     <td class="text-end">{{ itemCount(o) }}</td>
                     <td>{{ statusLabel(o) }}</td>
-                    <td class="text-end">{{ o.billedTotalAmount === null ? '—' : formatMoney(o.billedTotalAmount) }}</td>
+                    <td class="text-end">
+                      {{ o.billedTotalAmount === null ? '—' : formatMoney(o.billedTotalAmount) }}
+                      @if (o.depositAvailable) {
+                        <div class="small text-muted">Deposit {{ formatMoney(o.depositAvailable) }}</div>
+                      }
+                    </td>
                     <td>
-                      <button type="button" class="btn btn-sm btn-outline-danger" (click)="startCancel(o)"
+                      <button type="button" class="btn btn-sm btn-outline-danger" (click)="start(o, { kind: 'cancel' })"
                               [attr.aria-label]="'Cancel order ' + o.orderNumber">
                         <i class="bi bi-x-circle me-1" aria-hidden="true"></i>Cancel
                       </button>
@@ -111,35 +116,95 @@
                                 }
                                 @case ('VOIDED') { <span class="text-danger">voided: {{ l.voidReason }}</span> }
                               }
+                              @if (canVoid(l)) {
+                                <button type="button" class="btn btn-link btn-sm text-danger p-0 ms-1"
+                                        (click)="start(o, { kind: 'void', line: l })"
+                                        [attr.aria-label]="'Void ' + l.productName">Void</button>
+                              }
                             </li>
                           }
                         </ul>
+                        @if (o.serviceChargePercent || o.serviceChargeAmount || o.serviceChargeRemoved || o.deliveryFeeAmount || o.depositAvailable) {
+                          <dl class="row small mt-2 mb-0" style="max-width: 460px">
+                            @if (o.serviceChargePercent || o.serviceChargeAmount || o.serviceChargeRemoved) {
+                              <dt class="col-6">Service charge{{ o.serviceChargePercent ? ' ' + o.serviceChargePercent + '%' : '' }}</dt>
+                              <dd class="col-6 mb-1">
+                                @if (o.serviceChargeRemoved) {
+                                  Removed
+                                  <button type="button" class="btn btn-link btn-sm p-0 ms-1" (click)="restoreCharge(o)"
+                                          [disabled]="busy()">Put it back</button>
+                                } @else {
+                                  {{ formatMoney(o.serviceChargeAmount) }}
+                                  <button type="button" class="btn btn-link btn-sm text-danger p-0 ms-1"
+                                          (click)="start(o, { kind: 'charge' })">Remove</button>
+                                }
+                              </dd>
+                            }
+                            @if (o.deliveryFeeAmount) {
+                              <dt class="col-6">Delivery fee</dt>
+                              <dd class="col-6 mb-1">{{ formatMoney(o.deliveryFeeAmount) }}</dd>
+                            }
+                            @if (o.depositAvailable) {
+                              <dt class="col-6">Booking deposit held</dt>
+                              <dd class="col-6 mb-1">{{ formatMoney(o.depositAvailable) }}</dd>
+                            }
+                            @if (o.amountDue !== null && o.amountDue !== undefined) {
+                              <dt class="col-6">To pay</dt>
+                              <dd class="col-6 mb-1 fw-semibold">{{ formatMoney(o.amountDue) }}</dd>
+                            }
+                          </dl>
+                        }
+                        @if (o.delivery; as d) {
+                          <p class="small mt-2 mb-0">
+                            <strong>Delivery:</strong> {{ deliveryLabels[d.status] }}. {{ d.address }}, {{ d.phone }}.
+                            {{ d.riderName ? 'Rider: ' + d.riderName + '.' : 'No rider yet.' }}
+                            @if (d.returnReason) { <span class="text-danger">Came back: {{ d.returnReason }}</span> }
+                          </p>
+                        }
                       </td>
                     </tr>
                   }
-                  @if (cancelUid() === o.uid) {
-                    <tr>
-                      <td colspan="7">
-                        <form class="d-flex flex-wrap align-items-end gap-2" (ngSubmit)="confirmCancel(o)"
-                              [attr.aria-label]="'Cancel order ' + o.orderNumber">
-                          <div>
-                            <label class="form-label small mb-1" [for]="'reason-' + o.uid">Reason</label>
-                            <input class="form-control form-control-sm" type="text" maxlength="255"
-                                   [id]="'reason-' + o.uid" name="cancelReason"
-                                   [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)" />
-                          </div>
-                          <button type="submit" class="btn btn-sm btn-danger" [disabled]="cancelling()">
-                            Cancel order
-                          </button>
-                          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="cancelUid.set(null)">
-                            Keep it
-                          </button>
-                          @if (cancelError(); as msg) {
-                            <p class="text-danger small mb-0 w-100" role="alert">{{ msg }}</p>
-                          }
-                        </form>
-                      </td>
-                    </tr>
+                  @if (target(); as t) {
+                    @if (t.order.uid === o.uid) {
+                      <tr>
+                        <td colspan="7">
+                          <form class="d-flex flex-wrap align-items-end gap-3" (ngSubmit)="confirm()"
+                                [attr.aria-label]="actionTitle(t)">
+                            <p class="w-100 fw-semibold mb-0">{{ actionTitle(t) }}</p>
+                            @if (asksOutcome(t)) {
+                              <fieldset>
+                                <legend class="form-label small mb-1">Was the food cooked?</legend>
+                                <div class="form-check form-check-inline">
+                                  <input class="form-check-input" type="radio" name="outcome" value="MADE"
+                                         [id]="'made-' + o.uid" [ngModel]="outcome()" (ngModelChange)="outcome.set($event)" />
+                                  <label class="form-check-label" [for]="'made-' + o.uid">Yes, count it as waste</label>
+                                </div>
+                                <div class="form-check form-check-inline">
+                                  <input class="form-check-input" type="radio" name="outcome" value="NOT_MADE"
+                                         [id]="'notmade-' + o.uid" [ngModel]="outcome()" (ngModelChange)="outcome.set($event)" />
+                                  <label class="form-check-label" [for]="'notmade-' + o.uid">No, not cooked</label>
+                                </div>
+                              </fieldset>
+                            }
+                            <div>
+                              <label class="form-label small mb-1" [for]="'reason-' + o.uid">Reason</label>
+                              <input class="form-control form-control-sm" type="text" maxlength="255"
+                                     [id]="'reason-' + o.uid" name="reason"
+                                     [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-danger" [disabled]="busy()">
+                              {{ t.action.kind === 'cancel' ? 'Cancel order' : t.action.kind === 'void' ? 'Void item' : 'Remove charge' }}
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="target.set(null)">
+                              Keep it
+                            </button>
+                            @if (actionError(); as msg) {
+                              <p class="text-danger small mb-0 w-100" role="alert">{{ msg }}</p>
+                            }
+                          </form>
+                        </td>
+                      </tr>
+                    }
                   }
                 }
               </tbody>
@@ -148,5 +213,11 @@
         </div>
       }
     }
+  }
+
+  @if (approving()) {
+    <app-manager-approval-dialog [permissionCode]="voidPermission" title="Manager approval needed"
+                                 reason="A manager must approve this change to the order."
+                                 (approved)="onApproved($event)" (cancelled)="approving.set(null)" />
   }
 </section>

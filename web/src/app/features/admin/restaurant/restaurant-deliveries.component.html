@@ -1,0 +1,156 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>Deliveries</h1>
+      <p class="subtitle">Orders sent to customers, and the money each rider still has to bring to the till.</p>
+    </div>
+  </header>
+
+  <div class="erp-toolbar">
+    <app-restaurant-branch fieldId="deliveryBranch" [choice]="branch" />
+    <div>
+      <label class="form-label small text-muted mb-1" for="deliveryFrom">From</label>
+      <input id="deliveryFrom" name="deliveryFrom" type="date" class="form-control"
+             [ngModel]="from()" (ngModelChange)="from.set($event)" />
+    </div>
+    <div>
+      <label class="form-label small text-muted mb-1" for="deliveryTo">To</label>
+      <input id="deliveryTo" name="deliveryTo" type="date" class="form-control"
+             [ngModel]="to()" (ngModelChange)="to.set($event)" />
+    </div>
+    <div>
+      <label class="form-label small text-muted mb-1" for="deliveryStatus">Status</label>
+      <select id="deliveryStatus" name="deliveryStatus" class="form-select"
+              [ngModel]="status()" (ngModelChange)="status.set($event)">
+        <option value="">All</option>
+        @for (s of statuses; track s) { <option [value]="s">{{ labels[s] }}</option> }
+      </select>
+    </div>
+    <div>
+      <label class="form-label small text-muted mb-1" for="deliveryRider">Rider</label>
+      <select id="deliveryRider" name="deliveryRider" class="form-select"
+              [ngModel]="riderUid()" (ngModelChange)="riderUid.set($event)">
+        <option value="">All</option>
+        @for (r of riders(); track r.uid) { <option [value]="r.uid">{{ r.name }}</option> }
+      </select>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="load()" [disabled]="state() === 'loading'">Show</button>
+  </div>
+
+  <app-restaurant-state [state]="state()" what="deliveries" />
+  @if (state() === 'idle') {
+    <h2 class="h6">Money riders owe</h2>
+    @if (owing().length === 0) {
+      <p class="text-muted">No rider owes money.</p>
+    } @else {
+      <div class="erp-table-wrap mb-2">
+        <table class="erp-table">
+          <caption class="visually-hidden">Money riders owe</caption>
+          <thead>
+            <tr>
+              <th scope="col">Rider</th>
+              <th scope="col" class="num">Unpaid orders</th>
+              <th scope="col" class="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (o of owing(); track o.riderUid) {
+              <tr>
+                <td>{{ o.riderName }}</td>
+                <td class="num">{{ o.orders }}</td>
+                <td class="num">{{ money(o.amount) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="text-muted small">The rider pays at the till.</p>
+    }
+
+    <h2 class="h6 mt-4">Deliveries</h2>
+    @if (rows().length === 0) {
+      <div class="erp-empty"><i class="bi bi-bicycle" aria-hidden="true"></i> No deliveries found.</div>
+    } @else {
+      <div class="erp-table-wrap">
+        <table class="erp-table">
+          <caption class="visually-hidden">Deliveries</caption>
+          <thead>
+            <tr>
+              <th scope="col">Order</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Rider</th>
+              <th scope="col" class="num">Fee</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (d of rows(); track d.orderUid) {
+              <tr>
+                <td>{{ d.orderNumber }}</td>
+                <td>
+                  {{ d.customerName ?? '—' }}
+                  <div class="small text-muted">{{ d.address }}, {{ d.phone }}</div>
+                </td>
+                <td>{{ d.riderName ?? '—' }}</td>
+                <td class="num">{{ money(d.feeAmount) }}</td>
+                <td>
+                  <span class="status-tag" [class.status-tag--neutral]="d.status === 'PREPARING'"
+                        [class.status-tag--info]="d.status === 'OUT'"
+                        [class.status-tag--ok]="d.status === 'DELIVERED'"
+                        [class.status-tag--danger]="d.status === 'RETURNED'">
+                    <span class="status-tag__dot"></span>{{ labels[d.status] }}
+                  </span>
+                  @if (d.returnedAt ?? d.deliveredAt ?? d.sentOutAt; as at) {
+                    <div class="small text-muted">{{ at | appDate: 'datetime' }}</div>
+                  }
+                  @if (d.returnReason) { <div class="small">{{ d.returnReason }}</div> }
+                </td>
+                <td>
+                  <div class="d-flex flex-wrap gap-1">
+                    @if (d.status === 'PREPARING') {
+                      <button type="button" class="btn btn-sm btn-primary" (click)="start(d, 'out')" [disabled]="busy()"
+                              [attr.aria-label]="'Send out ' + d.orderNumber">Send out</button>
+                    }
+                    @if (d.status === 'OUT') {
+                      <button type="button" class="btn btn-sm btn-success" (click)="delivered(d)" [disabled]="busy()"
+                              [attr.aria-label]="d.orderNumber + ' was delivered'">Delivered</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger" (click)="start(d, 'returned')" [disabled]="busy()"
+                              [attr.aria-label]="d.orderNumber + ' came back'">Came back</button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+
+  @if (target(); as t) {
+    <app-modal [title]="(t.kind === 'out' ? 'Send out ' : 'Came back: ') + t.row.orderNumber" size="sm" [busy]="busy()"
+               (closed)="target.set(null)">
+      <form (ngSubmit)="confirm()" aria-label="Delivery">
+        @if (t.kind === 'out') {
+          <label class="form-label" for="outRider">Rider</label>
+          <select id="outRider" name="outRider" class="form-select"
+                  [ngModel]="chosenRider()" (ngModelChange)="chosenRider.set($event)">
+            <option value="">Choose a rider</option>
+            @for (r of activeRiders(); track r.uid) { <option [value]="r.uid">{{ r.name }}</option> }
+          </select>
+        } @else {
+          <label class="form-label" for="returnReason">Why did it come back?</label>
+          <input id="returnReason" name="returnReason" class="form-control" maxlength="255"
+                 [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+          <p class="form-text small mb-0">Then cancel the order in Restaurant Orders.</p>
+        }
+        @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="target.set(null)" [disabled]="busy()">Close</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">Save</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+</section>

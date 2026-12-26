@@ -16,9 +16,25 @@ import {
   RestaurantTableDto,
   RestaurantVoidResultDto,
   SaveModifierGroupRequest,
+  ServiceChargeChangeRequest,
   UpdatePrepStationRequest,
   UpdateRestaurantTableRequest,
+  VoidRestaurantOrderLineRequest,
 } from './models/restaurant.model';
+import {
+  DeliveryFilter,
+  DeliveryRowDto,
+  MarkSoldOutRequest,
+  ReservationDto,
+  ReservationFilter,
+  RestaurantSettingsDto,
+  RiderDto,
+  RiderOwingDto,
+  SaveReservationRequest,
+  SaveRestaurantSettingsRequest,
+  SaveRiderRequest,
+  SoldOutDto,
+} from './models/restaurant-service.model';
 
 /**
  * Restaurant API client (ADR-0065). Every list is per branch: pass the branch uid, or omit it to
@@ -134,6 +150,128 @@ export class RestaurantService {
   cancelOrder(uid: string, request: CancelRestaurantOrderRequest): Observable<RestaurantVoidResultDto> {
     return this.http.post<RestaurantVoidResultDto>(`${this.base}/orders/uid/${uid}/cancel`, request);
   }
+
+  voidLine(
+    uid: string,
+    lineUid: string,
+    request: VoidRestaurantOrderLineRequest,
+  ): Observable<RestaurantVoidResultDto> {
+    return this.http.post<RestaurantVoidResultDto>(
+      `${this.base}/orders/uid/${uid}/lines/uid/${lineUid}/void`,
+      request,
+    );
+  }
+
+  removeServiceCharge(uid: string, request: ServiceChargeChangeRequest): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/orders/uid/${uid}/service-charge/remove`, request);
+  }
+
+  restoreServiceCharge(uid: string, request: ServiceChargeChangeRequest): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/orders/uid/${uid}/service-charge/restore`, request);
+  }
+
+  // ── Service charge and delivery fee (ADR-0085 A-2) ────────────────────────
+
+  settings(branchUid?: string): Observable<RestaurantSettingsDto> {
+    return this.http.get<RestaurantSettingsDto>(`${this.base}/settings`, { params: branch(branchUid) });
+  }
+
+  saveSettings(
+    request: SaveRestaurantSettingsRequest,
+    branchUid?: string,
+  ): Observable<RestaurantSettingsDto> {
+    return this.http.put<RestaurantSettingsDto>(`${this.base}/settings`, request, {
+      params: branch(branchUid),
+    });
+  }
+
+  // ── Sold out today (ADR-0085 A-1) ─────────────────────────────────────────
+
+  listSoldOut(branchUid?: string): Observable<SoldOutDto[]> {
+    return this.http.get<SoldOutDto[]>(`${this.base}/sold-out`, { params: branch(branchUid) });
+  }
+
+  markSoldOut(request: MarkSoldOutRequest): Observable<unknown> {
+    return this.http.put<unknown>(`${this.base}/sold-out`, request);
+  }
+
+  makeAvailable(productUid: string, branchUid?: string): Observable<unknown> {
+    return this.http.delete<unknown>(`${this.base}/sold-out/product/uid/${productUid}`, {
+      params: branch(branchUid),
+    });
+  }
+
+  // ── Riders and deliveries (ADR-0085 C-3, C-4) ─────────────────────────────
+
+  listRiders(branchUid?: string): Observable<RiderDto[]> {
+    return this.http.get<RiderDto[]>(`${this.base}/riders`, { params: branch(branchUid) });
+  }
+
+  createRider(request: SaveRiderRequest, branchUid?: string): Observable<RiderDto> {
+    return this.http.post<RiderDto>(`${this.base}/riders`, request, { params: branch(branchUid) });
+  }
+
+  updateRider(uid: string, request: SaveRiderRequest): Observable<RiderDto> {
+    return this.http.put<RiderDto>(`${this.base}/riders/uid/${uid}`, request);
+  }
+
+  ridersOwing(branchUid?: string): Observable<RiderOwingDto[]> {
+    return this.http.get<RiderOwingDto[]>(`${this.base}/riders/owing`, { params: branch(branchUid) });
+  }
+
+  listDeliveries(filter: DeliveryFilter): Observable<DeliveryRowDto[]> {
+    return this.http.get<DeliveryRowDto[]>(`${this.base}/deliveries`, { params: present(filter) });
+  }
+
+  deliveryOut(orderUid: string, riderUid: string): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/orders/uid/${orderUid}/delivery/out`, { riderUid });
+  }
+
+  deliveryDelivered(orderUid: string): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/orders/uid/${orderUid}/delivery/delivered`, {});
+  }
+
+  deliveryReturned(orderUid: string, reason: string): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/orders/uid/${orderUid}/delivery/returned`, { reason });
+  }
+
+  // ── Bookings (ADR-0085 C-1) ───────────────────────────────────────────────
+
+  listReservations(filter: ReservationFilter): Observable<ReservationDto[]> {
+    return this.http.get<ReservationDto[]>(`${this.base}/reservations`, { params: present(filter) });
+  }
+
+  createReservation(request: SaveReservationRequest): Observable<ReservationDto> {
+    return this.http.post<ReservationDto>(`${this.base}/reservations`, request);
+  }
+
+  updateReservation(uid: string, request: SaveReservationRequest): Observable<ReservationDto> {
+    return this.http.put<ReservationDto>(`${this.base}/reservations/uid/${uid}`, request);
+  }
+
+  seatReservation(
+    uid: string,
+    request: { tableUid: string | null; waiterUid: string | null },
+  ): Observable<RestaurantOrderDto> {
+    return this.http.post<RestaurantOrderDto>(`${this.base}/reservations/uid/${uid}/seat`, request);
+  }
+
+  cancelReservation(uid: string, reason: string): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/reservations/uid/${uid}/cancel`, { reason });
+  }
+
+  noShowReservation(uid: string): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/reservations/uid/${uid}/no-show`, {});
+  }
+}
+
+/** The filters that are set, as query parameters. */
+function present(filter: object): HttpParams {
+  let params = new HttpParams();
+  for (const [key, value] of Object.entries(filter)) {
+    if (value) params = params.set(key, String(value));
+  }
+  return params;
 }
 
 function branch(branchUid?: string): HttpParams {
