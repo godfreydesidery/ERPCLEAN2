@@ -18,6 +18,7 @@ workflow "ERP release build" and pulled from `ghcr.io`.
 | `bin/orbix-restore` | `/usr/local/sbin/` | Replace a database from a backup (server only) |
 | `bin/orbix-refresh-uat` | `/usr/local/sbin/` | Load a client's data into UAT |
 | `bin/orbix-backup` | `/usr/local/sbin/` | Database backup (nightly, predeploy, prerestore, manual) |
+| `bin/orbix-offsite` | `/usr/local/sbin/` | Encrypted off-server copies of the nightly backups (Backblaze B2) |
 | `bin/orbix-status` | `/usr/local/sbin/` | One line per instance |
 | `bin/orbix-setup-instance` | `/usr/local/sbin/` | Prepare an instance (DB, keys, Coolify service + settings, certificate, nginx) |
 | `bin/orbix-deploy-gate` | `/usr/local/sbin/` | The only program GitHub's deploy key may run |
@@ -30,6 +31,7 @@ workflow "ERP release build" and pulled from `ghcr.io`.
 Server layout:
 ```
 /etc/orbix/<instance>.conf                    Coolify service id, ports, host (no secrets)
+/etc/orbix/offsite.rclone                     B2 key + encryption passwords (root 600)
 /etc/orbix/coolify-api.token                  server-local Coolify API token (root 600)
 /data/coolify/services/<uuid>/.env            the instance's settings, edited in the Coolify panel
 /opt/orbix/<instance>/{keys/, backups/, deploy.state, maintenance.flag}
