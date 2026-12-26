@@ -28,6 +28,7 @@ import { StockService, StockMovementPage, LocationOnHandPage } from './stock.ser
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { StockUnitOption, StockUnitOptionsService, packBreakdown, toBaseQty, unitFactor } from './stock-units';
 
+import { BatchFieldsComponent } from './batches/batch-fields.component';
 import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /** Display label for an on-hand row — always built from the denormalised fields. */
@@ -48,7 +49,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-stock-list',
-  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent, SerialNumbersComponent],
+  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent, SerialNumbersComponent, BatchFieldsComponent],
   templateUrl: './stock-list.component.html',
   styleUrl: './stock-list.component.scss',
 })
@@ -105,6 +106,13 @@ export class StockListComponent {
   /** ADR-0078: the picked product is tracked by IMEI / serial number, so the units are named. */
   readonly adjustSerialTracked = signal(false);
   readonly adjustSerials = signal('');
+  /** ADR-0083: batch fields show for lot-tracked products only. */
+  readonly adjustLotTracked = signal(false);
+  readonly adjustLot = signal('');
+  readonly adjustExpiry = signal('');
+  readonly openingLotTracked = signal(false);
+  readonly openingLot = signal('');
+  readonly openingExpiry = signal('');
   readonly adjusting = signal(false);
   readonly adjustError = signal<string | null>(null);
   /** STK-08: the units the adjust quantity may be typed in (base first, then pack sizes). */
@@ -378,7 +386,10 @@ export class StockListComponent {
     this.adjustError.set(null);
   }
 
-  private setAdjustTracking(tracked: boolean): void {
+  private setAdjustTracking(tracked: boolean, lotTracked = false): void {
+    this.adjustLotTracked.set(lotTracked);
+    this.adjustLot.set('');
+    this.adjustExpiry.set('');
     this.adjustSerialTracked.set(tracked);
     this.adjustSerials.set('');
   }
@@ -392,7 +403,7 @@ export class StockListComponent {
         const found = rows.find((p) => p.code === productCode);
         if (found) {
           this.adjustSelectedProduct.set({ uid: found.uid, label });
-          this.setAdjustTracking(found.serialTracked === true);
+          this.setAdjustTracking(found.serialTracked === true, found.lotTracked === true);
           this.loadAdjustUnits(found.uid);
         }
       },
@@ -435,7 +446,7 @@ export class StockListComponent {
 
   selectAdjustProduct(p: ProductModel): void {
     this.adjustSelectedProduct.set({ uid: p.uid, label: `${p.code} — ${p.name}` });
-    this.setAdjustTracking(p.serialTracked === true);
+    this.setAdjustTracking(p.serialTracked === true, p.lotTracked === true);
     this.adjustProductResults.set([]);
     this.adjustProductQ.set(`${p.code} — ${p.name}`);
     // Absolute mode needs the CURRENT on-hand qty to compute the delta — refresh it for whichever
@@ -506,6 +517,13 @@ export class StockListComponent {
       return;
     }
 
+    const lot = this.adjustLotTracked() ? this.adjustLot().trim() : '';
+    const expiry = this.adjustLotTracked() ? this.adjustExpiry() : '';
+    if (expiry && !lot) {
+      this.adjustError.set('Enter the batch number for this expiry date.');
+      return;
+    }
+
     this.adjusting.set(true);
     this.adjustError.set(null);
     const request: AdjustStockRequest = {
@@ -521,6 +539,8 @@ export class StockListComponent {
     if (this.adjustMode() === 'delta' && this.adjustUnitUid()) request.unitUid = this.adjustUnitUid();
     const serials = this.adjustSerialTracked() ? parseSerials(this.adjustSerials()) : [];
     if (serials.length > 0) request.serialNumbers = serials;
+    if (lot) request.lotNumber = lot;
+    if (expiry) request.expiryDate = expiry;
     this.stockService.adjust(request).subscribe({
       next: () => {
         this.adjusting.set(false);
@@ -553,11 +573,19 @@ export class StockListComponent {
     this.openingUnits.set([]);
     this.openingUnitUid.set('');
     this.openingUnitCost.set('');
+    this.setOpeningTracking(false);
+  }
+
+  private setOpeningTracking(lotTracked: boolean): void {
+    this.openingLotTracked.set(lotTracked);
+    this.openingLot.set('');
+    this.openingExpiry.set('');
   }
 
   onOpeningProductSearchChange(q: string): void {
     this.openingProductQ.set(q);
     this.openingSelectedProduct.set(null);
+    this.setOpeningTracking(false);
     this.openingUnits.set([]);
     this.openingUnitUid.set('');
     this.openingProductSearch$.next(q);
@@ -565,6 +593,7 @@ export class StockListComponent {
 
   selectOpeningProduct(p: ProductModel): void {
     this.openingSelectedProduct.set({ uid: p.uid, label: `${p.code} — ${p.name}` });
+    this.setOpeningTracking(p.lotTracked === true);
     this.openingProductResults.set([]);
     this.openingProductQ.set(`${p.code} — ${p.name}`);
     this.unitOptions.load(p.uid).subscribe({
@@ -597,6 +626,12 @@ export class StockListComponent {
       this.openingError.set('Unit cost must be zero or more (leave blank to use the product cost).');
       return;
     }
+    const lot = this.openingLotTracked() ? this.openingLot().trim() : '';
+    const expiry = this.openingLotTracked() ? this.openingExpiry() : '';
+    if (expiry && !lot) {
+      this.openingError.set('Enter the batch number for this expiry date.');
+      return;
+    }
     this.openingBusy.set(true);
     this.openingError.set(null);
     const request: OpeningBalanceRequest = {
@@ -606,6 +641,8 @@ export class StockListComponent {
     };
     if (this.openingUnitUid()) request.unitUid = this.openingUnitUid();
     if (cost) request.unitCost = cost;
+    if (lot) request.lotNumber = lot;
+    if (expiry) request.expiryDate = expiry;
     this.stockService.openingBalance(request).subscribe({
       next: () => {
         this.openingBusy.set(false);

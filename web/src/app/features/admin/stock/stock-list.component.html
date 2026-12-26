@@ -208,6 +208,13 @@
                      [ngModel]="openingNote()" (ngModelChange)="openingNote.set($event)"
                      [disabled]="openingBusy()" autocomplete="off" />
             </div>
+            @if (openingLotTracked()) {
+              <div class="col-12">
+                <app-batch-fields fieldId="openingBatch" [disabled]="openingBusy()"
+                                  [lotNumber]="openingLot()" (lotNumberChange)="openingLot.set($event)"
+                                  [expiryDate]="openingExpiry()" (expiryDateChange)="openingExpiry.set($event)" />
+              </div>
+            }
             <div class="col-sm-2 d-flex align-items-end">
               <button type="submit" class="btn btn-primary w-100" [disabled]="openingBusy()">
                 @if (openingBusy()) {
@@ -380,6 +387,11 @@
               </button>
             </div>
           </div>
+          @if (adjustLotTracked()) {
+            <app-batch-fields fieldId="adjustBatchToolbar" [disabled]="adjusting()"
+                              [lotNumber]="adjustLot()" (lotNumberChange)="adjustLot.set($event)"
+                              [expiryDate]="adjustExpiry()" (expiryDateChange)="adjustExpiry.set($event)" />
+          }
           @if (adjustSerialTracked()) {
             <div class="mb-2">
               <app-serial-numbers fieldId="adjustSerialsToolbar" [product]="adjustSelectedProduct()?.label ?? ''"
@@ -649,6 +661,11 @@
                                 </button>
                               </div>
                             </div>
+                            @if (adjustLotTracked()) {
+                              <app-batch-fields fieldId="adjustBatch" [disabled]="adjusting()"
+                                                [lotNumber]="adjustLot()" (lotNumberChange)="adjustLot.set($event)"
+                                                [expiryDate]="adjustExpiry()" (expiryDateChange)="adjustExpiry.set($event)" />
+                            }
                             @if (adjustSerialTracked()) {
                               <div class="mb-2">
                                 <app-serial-numbers fieldId="adjustSerials" [product]="adjustSelectedProduct()?.label ?? ''"

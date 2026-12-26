@@ -3,7 +3,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { assertA11y } from '../../../../testing/a11y.helper';
 import { SessionStore } from '../../../core/auth/session.store';
@@ -56,6 +56,7 @@ describe('DeliveryCreateComponent — batches', () => {
         { provide: SessionStore, useValue: { hasPermission: () => true, user: signal(null) } },
       ],
     });
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const fixture = TestBed.createComponent(DeliveryCreateComponent);
     fixture.detectChanges();
     const comp = fixture.componentInstance;
