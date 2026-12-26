@@ -13,12 +13,14 @@ import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -30,7 +32,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Time-based notification scanner — invoice-overdue + low-stock (ADR-0024 D-7).
+ * Time-based notification scanner — invoice-overdue, low-stock (ADR-0024 D-7) and
+ * near-expiry (ADR-0083).
  *
  * <p>Mirrors the {@code DomainEventDispatcher}'s {@code @Scheduled} pattern.
  * Runs per company on an hourly cadence (configurable via {@code erp.notifications.scanner.cron}).
@@ -56,9 +59,14 @@ public class NotificationScanner {
     static final String TYPE_LOW_STOCK       = "LOW_STOCK";
     static final String PERM_AR_VIEW         = "AR.VIEW";
     static final String PERM_STOCK_VIEW      = "STOCK.VIEW";
+    static final String TYPE_NEAR_EXPIRY     = "NEAR_EXPIRY";
+    static final String PERM_EXPIRY_VIEW     = "INVENTORY.EXPIRY.VIEW";
 
     /** Above this many new conditions in one group, a scan sends one summary instead. */
     static final int MAX_SINGLE_NOTICES = 5;
+
+    private static final DateTimeFormatter EXPIRY_DATE =
+            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
 
     private final CompanyRepository                companies;
     private final ArInvoiceRepository              arInvoices;
@@ -68,6 +76,7 @@ public class NotificationScanner {
     private final NotificationNames            names;
     private final CompanyCalendar                  calendar;
     private final TransactionTemplate              tx;
+    private final NearExpiryQuery                  nearExpiry;
 
     public NotificationScanner(CompanyRepository companies,
                                 ArInvoiceRepository arInvoices,
@@ -76,7 +85,9 @@ public class NotificationScanner {
                                 NotificationRaiser raiser,
                                 NotificationNames names,
                                 CompanyCalendar calendar,
-                                PlatformTransactionManager transactionManager) {
+                                PlatformTransactionManager transactionManager,
+                                NearExpiryQuery nearExpiry) {
+        this.nearExpiry  = nearExpiry;
         this.companies   = companies;
         this.arInvoices  = arInvoices;
         this.stockOnHand = stockOnHand;
@@ -95,6 +106,7 @@ public class NotificationScanner {
         for (Long companyId : companyIds) {
             runScan(companyId, TYPE_INVOICE_OVERDUE, this::scanOverdue);
             runScan(companyId, TYPE_LOW_STOCK, this::scanLowStock);
+            runScan(companyId, TYPE_NEAR_EXPIRY, this::scanNearExpiry);
         }
     }
 
@@ -272,6 +284,66 @@ public class NotificationScanner {
     private boolean isDue(Long companyId, NotificationScanMarker marker, LocalDate today) {
         return marker == null
                 || (marker.isArmed() && !today.equals(calendar.dateOf(companyId, marker.getLastNotifiedAt())));
+    }
+
+    // -----------------------------------------------------------------------
+    // Near-expiry scanner (ADR-0083): once on entering the window, once on expiry
+    // -----------------------------------------------------------------------
+
+    void scanNearExpiry(Long companyId) {
+        LocalDate today = calendar.today(companyId);
+        Map<String, NotificationScanMarker> known = markersByKey(companyId, TYPE_NEAR_EXPIRY);
+        Map<Long, List<NearExpiryQuery.Batch>> near = new LinkedHashMap<>();
+        Map<Long, List<NearExpiryQuery.Batch>> expired = new LinkedHashMap<>();
+        for (NearExpiryQuery.Batch b : nearExpiry.due(companyId, today)) {
+            boolean gone = b.expiryDate().isBefore(today);
+            if (!known.containsKey(expiryKey(b, gone))) {
+                (gone ? expired : near).computeIfAbsent(b.branchId(), x -> new ArrayList<>()).add(b);
+            }
+        }
+        near.forEach((branchId, rows) -> raiseExpiry(companyId, branchId, rows, false));
+        expired.forEach((branchId, rows) -> raiseExpiry(companyId, branchId, rows, true));
+    }
+
+    private void raiseExpiry(Long companyId, Long branchId, List<NearExpiryQuery.Batch> rows,
+                             boolean gone) {
+        if (rows.size() > MAX_SINGLE_NOTICES) {
+            String branchName = names.branches(companyId, List.of(branchId))
+                    .getOrDefault(branchId, "your branch");
+            String what = gone ? "have expired" : "are near expiry";
+            raiseWithMarkers(new NotificationTrigger(
+                            companyId, branchId, TYPE_NEAR_EXPIRY, PERM_EXPIRY_VIEW, "STOCK_BATCH",
+                            null, Map.of(),
+                            summaryKey(TYPE_NEAR_EXPIRY + (gone ? ":EXPIRED" : ""), branchId),
+                            rows.size() + " batches " + what,
+                            rows.size() + " batches in stock at " + branchName + " " + what + "."),
+                    rows.stream()
+                            .map(b -> newMarker(companyId, TYPE_NEAR_EXPIRY, expiryKey(b, gone)))
+                            .toList());
+            return;
+        }
+        for (NearExpiryQuery.Batch b : rows) {
+            Map<String, String> vals = new HashMap<>();
+            vals.put("productName", b.productName());
+            vals.put("lotNumber", b.lotNumber());
+            vals.put("expiryDate", b.expiryDate().format(EXPIRY_DATE));
+            vals.put("qtyOnHand", formatQty(b.qty()));
+            vals.put("sourceUid", b.batchUid());
+            // The stored template says "expires on", which reads wrongly once the day has passed.
+            raiseWithMarkers(new NotificationTrigger(
+                            companyId, branchId, TYPE_NEAR_EXPIRY, PERM_EXPIRY_VIEW, "STOCK_BATCH",
+                            b.batchUid(), vals,
+                            "scan:" + TYPE_NEAR_EXPIRY + ":" + expiryKey(b, gone),
+                            gone ? "Expired: " + b.productName() : null,
+                            gone ? "Batch " + b.lotNumber() + " of " + b.productName()
+                                    + " expired on " + vals.get("expiryDate") + ". In stock: "
+                                    + vals.get("qtyOnHand") + "." : null),
+                    List.of(newMarker(companyId, TYPE_NEAR_EXPIRY, expiryKey(b, gone))));
+        }
+    }
+
+    private static String expiryKey(NearExpiryQuery.Batch b, boolean gone) {
+        return b.batchUid() + (gone ? ":EXPIRED" : ":NEAR");
     }
 
     // -----------------------------------------------------------------------

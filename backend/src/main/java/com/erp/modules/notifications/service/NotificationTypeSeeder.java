@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Inserts the canonical 6 notification-type rows for a new company on bootstrap (ADR-0024 D-9).
+ * Inserts the canonical 7 notification-type rows for a new company on bootstrap (ADR-0024 D-9).
  *
  * <p>These types mirror the V25 CROSS JOIN seed so that newly created companies (after the initial
  * bootstrap run) also get their catalogue without requiring a manual DB patch.
@@ -65,6 +65,12 @@ public class NotificationTypeSeeder {
                         "Low stock: {productName}",
                         "Stock for {productName} has fallen at or below the reorder level.",
                         "/stock/on-hand"),
+                new TypeSpec("NEAR_EXPIRY",        "Stock near expiry",
+                        "INVENTORY.EXPIRY.VIEW", true,
+                        NotificationSeverity.WARNING,
+                        "Near expiry: {productName}",
+                        "Batch {lotNumber} of {productName} expires on {expiryDate}. In stock: {qtyOnHand}.",
+                        "/stock/batches"),
                 new TypeSpec("APPROVAL_PENDING",   "Approval Pending",
                         "PURCHASE.PO.APPROVE", false,
                         NotificationSeverity.INFO,
