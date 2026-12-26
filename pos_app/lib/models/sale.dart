@@ -209,6 +209,7 @@ class InvoiceLine {
     required this.vatRate,
     this.vatStatus = VatStatus.unknown,
     this.qtyReturned = 0,
+    this.serials = const [],
   });
 
   final int lineNo;
@@ -227,6 +228,9 @@ class InvoiceLine {
   /// ERP ADR-0072: how much of this line has been returned (0 when none).
   final double qtyReturned;
 
+  /// ERP ADR-0078: the units sold on this line, with their warranty.
+  final List<SoldSerial> serials;
+
   factory InvoiceLine.fromJson(Map<String, dynamic> j) => InvoiceLine(
         lineNo: asIntOr(j['lineNo']),
         productCode: asStrOr(j['productCode']),
@@ -241,6 +245,7 @@ class InvoiceLine {
         vatRate: asNumOr(j['vatRate']),
         vatStatus: VatStatus.fromWire(asStr(j['vatStatus'])),
         qtyReturned: asNumOr(j['qtyReturned']),
+        serials: asList(j['serials'], SoldSerial.fromJson),
       );
 
   Map<String, dynamic> toJson() => {
@@ -257,6 +262,29 @@ class InvoiceLine {
         'vatRate': vatRate,
         'vatStatus': vatStatus.wire,
         'qtyReturned': qtyReturned,
+        if (serials.isNotEmpty) 'serials': [for (final s in serials) s.toJson()],
+      };
+}
+
+/// One unit sold (`SoldSerialDto`): its IMEI / serial number and the last day
+/// of its warranty (`yyyy-MM-dd`), null when it was sold without one.
+class SoldSerial {
+  const SoldSerial({required this.number, this.warrantyUntil, this.returned = false});
+
+  final String number;
+  final String? warrantyUntil;
+  final bool returned;
+
+  factory SoldSerial.fromJson(Map<String, dynamic> j) => SoldSerial(
+        number: asStrOr(j['serialNumber']),
+        warrantyUntil: asStr(j['warrantyUntil']),
+        returned: asBool(j['returned']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'serialNumber': number,
+        'warrantyUntil': warrantyUntil,
+        'returned': returned,
       };
 }
 

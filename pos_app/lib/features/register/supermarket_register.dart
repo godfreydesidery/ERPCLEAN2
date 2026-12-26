@@ -30,6 +30,7 @@ import '../auth/approval_dialog.dart';
 import '../customer_account/customer_account.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
+import 'serial_entry.dart';
 
 enum _NumTarget { qty, amount, disc }
 
@@ -205,7 +206,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       double? fixedQuantity,
       double? overridePrice,
       SaleUnit? saleUnit,
-      ScanHit? scanned}) {
+      ScanHit? scanned,
+      String? serial}) {
+    if (p.needsSerials && ref.read(offlineControllerProvider).offline) {
+      showToast(context, context.l10n.serialNotOffline(p.name));
+      return;
+    }
     final app = ref.read(appControllerProvider);
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));
@@ -231,6 +237,20 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     // One stock read for the item just added, so its line can warn when the
     // branch is short — the only stock query a scan makes (POS-G08).
     if (scanned == null || !quick.applyStock(scanned)) _refreshStock(p.code);
+    if (p.needsSerials && lineId != null) _askSerials(lineId, serial);
+  }
+
+  /// ERP ADR-0078: a phone is rung with its IMEI, already known when the IMEI
+  /// itself was scanned ([serial]).
+  Future<void> _askSerials(String lineId, String? serial) async {
+    final line = _selectedActiveLine();
+    if (serial != null && line != null) {
+      ref.read(cartProvider.notifier).setSerials(lineId, [...line.serialNumbers, serial]);
+    }
+    if (_selectedActiveLine()?.serialsMissing ?? false) {
+      await editLineSerials(context, ref, lineId);
+    }
+    if (mounted) _refocusSearch();
   }
 
   /// Patch a line's preview price for the unit it is being sold in. The lookup
@@ -387,7 +407,14 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         _addProduct(hits.first);
         _resetSearch();
       } else if (hits.isEmpty) {
-        showToast(context, scanRefusal ?? context.l10n.regNoMatch(value));
+        final unit = await findBySerial(ref, value);
+        if (!mounted) return;
+        if (unit.product != null) {
+          _addProduct(unit.product!, serial: normaliseSerial(value));
+          _resetSearch();
+          return;
+        }
+        showToast(context, unit.message ?? scanRefusal ?? context.l10n.regNoMatch(value));
       } else {
         _setResults(hits, value);
         _refreshStock(value);
@@ -651,6 +678,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       final id = ref.read(cartProvider).selectedId;
       if (id != null && l.lineDiscountAmount > 0) {
         cart.setDiscount(id, l.lineDiscountAmount);
+      }
+      if (id != null && l.serialNumbers.isNotEmpty) {
+        cart.setSerials(id, l.serialNumbers);
       }
     }
     await store.remove(pick.id);
@@ -984,7 +1014,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                           const SizedBox(width: 6),
                           _agePill(line.product.restrictedKind.ageLabel),
                         ],
-                        if (!voided) _shortStockTag(line),
+                        if (!voided) _shortStockTag(line), if (!voided) SerialTag(line),
                       ],
                     ),
                     Text(line.product.code,
@@ -1405,7 +1435,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                         const SizedBox(width: 6),
                         _agePill(line.product.restrictedKind.ageLabel),
                       ],
-                      if (!voided) _shortStockTag(line),
+                      if (!voided) _shortStockTag(line), if (!voided) SerialTag(line),
                     ],
                   ),
                   if (c.compact)

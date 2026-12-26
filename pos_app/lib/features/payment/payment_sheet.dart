@@ -29,6 +29,7 @@ import '../customer_account/customer_account.dart';
 import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
 import '../receipt/receipt_view.dart';
+import '../register/serial_entry.dart';
 import '../register/pickers.dart';
 import 'pending_sale_recovery.dart';
 
@@ -45,6 +46,8 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
   if (ref.read(offlineControllerProvider).offline) {
     return openOfflinePaymentSheet(context, ref);
   }
+  // ERP ADR-0078: a phone is paid for only once its IMEI is known.
+  if (!await completeSerials(context, ref) || !context.mounted) return;
   // An earlier attempt whose outcome is still unknown must be settled FIRST.
   // Ringing a new basket on top of one is how the same sale gets charged twice.
   if (!await resolvePendingSale(context, ref)) return;

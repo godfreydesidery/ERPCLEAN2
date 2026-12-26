@@ -19,6 +19,7 @@ class Product {
     required this.status,
     this.category,
     this.stockable = true,
+    this.serialTracked = false,
   });
 
   final String id;
@@ -40,6 +41,13 @@ class Product {
   /// Whether a sale takes it out of stock. Carried for the offline cache.
   final bool stockable;
 
+  /// Each unit is sold by its own IMEI / serial number (ERP ADR-0078). False
+  /// when the server or an older offline copy does not say.
+  final bool serialTracked;
+
+  /// The till must ask for one number per unit.
+  bool get needsSerials => serialTracked && stockable;
+
   bool get isActive => status == 'ACTIVE';
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -57,6 +65,7 @@ class Product {
         status: asStrOr(j['status'], 'ACTIVE'),
         category: asStr(j['category']),
         stockable: asBool(j['stockable'], true),
+        serialTracked: asBool(j['serialTracked']),
       );
 
   /// Round-trips through [Product.fromJson] — used to keep a parked basket on
@@ -76,7 +85,21 @@ class Product {
         'status': status,
         'category': category,
         'stockable': stockable,
+        'serialTracked': serialTracked,
       };
+}
+
+/// A unit found by its IMEI / serial number (`SerialSearchDto`).
+class SerialHit {
+  const SerialHit({required this.productUid, required this.inStock});
+
+  final String productUid;
+  final bool inStock;
+
+  factory SerialHit.fromJson(Map<String, dynamic> j) => SerialHit(
+        productUid: asStrOr(j['productUid']),
+        inStock: asStr(j['status']) == 'IN_STOCK',
+      );
 }
 
 /// A barcode lookup result (`ProductBarcodeDto`). The `derived*` fields are

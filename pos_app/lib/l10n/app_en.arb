@@ -6015,5 +6015,31 @@
   "returnPrintSlip": "Print slip",
   "@returnPrintSlip": {
     "description": "where: Return items dialog > done panel button"
-  }
+  },
+  "serialTitle": "IMEI / serial number",
+  "serialTag": "IMEI {done}/{needed}",
+  "@serialTag": {"placeholders": {"done": {"type": "int"}, "needed": {"type": "int"}}},
+  "serialPrompt": "Scan or type the number of each {name}. {done} of {needed} entered.",
+  "@serialPrompt": {"placeholders": {"name": {"type": "String"}, "done": {"type": "int"}, "needed": {"type": "int"}}},
+  "serialAdd": "Add number",
+  "serialRemove": "Remove {number}",
+  "@serialRemove": {"placeholders": {"number": {"type": "String"}}},
+  "serialMissing": "Enter the IMEI / serial number of each {name} before payment.",
+  "@serialMissing": {"placeholders": {"name": {"type": "String"}}},
+  "serialNotInStock": "{number} is not in stock. It has already been sold or taken out.",
+  "@serialNotInStock": {"placeholders": {"number": {"type": "String"}}},
+  "serialAlreadyInBasket": "{number} is already in this sale.",
+  "@serialAlreadyInBasket": {"placeholders": {"number": {"type": "String"}}},
+  "serialTooLong": "That number is too long.",
+  "serialEnough": "All {needed} numbers are entered. Remove one to change it.",
+  "@serialEnough": {"placeholders": {"needed": {"type": "int"}}},
+  "serialNoAmount": "{name} is sold by IMEI / serial number, not by amount.",
+  "@serialNoAmount": {"placeholders": {"name": {"type": "String"}}},
+  "serialWholeOnly": "{name} is sold by IMEI / serial number, so the quantity must be a whole number.",
+  "@serialWholeOnly": {"placeholders": {"name": {"type": "String"}}},
+  "serialNotOffline": "{name} needs its IMEI / serial number checked, so it cannot be sold offline.",
+  "@serialNotOffline": {"placeholders": {"name": {"type": "String"}}},
+  "serialReturnTick": "Tick each unit that came back.",
+  "prtSerial": "IMEI/SN",
+  "prtWarrantyUntil": "Warranty until"
 }
