@@ -73,7 +73,12 @@ public record ProductDto(
         // PRD-03: department/category label, image and notes (columns pre-existed; additive)
         String category,
         String imageUrl,
-        String notes
+        String notes,
+        // #489 (ADR-0079): the variant group and this product's values. Null when it is in no
+        // group, and on reads that do not ask (see ProductVariantService#withVariants).
+        String variantGroupUid,
+        String variantGroupName,
+        List<VariantAttributeDto> attributes
 ) {
 
     /**
@@ -96,7 +101,7 @@ public record ProductDto(
                 vatStatus, status, brand, manufacturer, weight, volume, dimensions, hsCode, version,
                 createdAt, createdBy, updatedAt, updatedBy, reorderLevel, reorderQty, safetyStock,
                 minStock, maxStock, leadTimeDays, purchasable, preferredSupplierId, restrictedKind,
-                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null);
+                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null, null, null, null);
     }
 
     /** Same product, with soft advisories attached (write paths only). */
@@ -110,7 +115,20 @@ public record ProductDto(
                 dimensions, hsCode, version, createdAt, createdBy, updatedAt, updatedBy,
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
-                maxSaleWeight, List.copyOf(warnings), category, imageUrl, notes);
+                maxSaleWeight, List.copyOf(warnings), category, imageUrl, notes, variantGroupUid,
+                variantGroupName, attributes);
+    }
+
+    /** Same product, with its variant group and attribute values attached (#489). */
+    public ProductDto withVariant(String groupUid, String groupName,
+                                  List<VariantAttributeDto> values) {
+        return new ProductDto(id, uid, companyId, code, name, description, type, sellable,
+                stockable, lotTracked, serialTracked, expiryTracked, baseUnitUid, baseUnitCode,
+                baseUnitName, cost, vatStatus, status, brand, manufacturer, weight, volume,
+                dimensions, hsCode, version, createdAt, createdBy, updatedAt, updatedBy,
+                reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
+                purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
+                maxSaleWeight, warnings, category, imageUrl, notes, groupUid, groupName, values);
     }
 
     public static ProductDto from(Product p) {
@@ -163,7 +181,8 @@ public record ProductDto(
                 List.of(),
                 p.getCategory(),
                 p.getImageUrl(),
-                p.getNotes()
+                p.getNotes(),
+                null, null, null
         );
     }
 }

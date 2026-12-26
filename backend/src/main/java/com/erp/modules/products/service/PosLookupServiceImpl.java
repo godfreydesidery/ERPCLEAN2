@@ -43,11 +43,14 @@ public class PosLookupServiceImpl implements PosLookupService {
     private final UnitPriceLookupService unitPrices;
     private final ProductBarcodeRepository barcodes;
     private final ProductBulkPackRepository bulkPacks;
+    private final ProductVariantService variants;
 
     public PosLookupServiceImpl(ProductService productService,
                                 UnitPriceLookupService unitPrices,
                                 ProductBarcodeRepository barcodes,
-                                ProductBulkPackRepository bulkPacks) {
+                                ProductBulkPackRepository bulkPacks,
+                                ProductVariantService variants) {
+        this.variants = variants;
         this.productService = productService;
         this.unitPrices = unitPrices;
         this.barcodes = barcodes;
@@ -122,7 +125,10 @@ public class PosLookupServiceImpl implements PosLookupService {
                 bulkPacks.findWithUnitByCompanyIdAndProductIdIn(companyId, ids).stream()
                         .map(ProductBulkPackDto::from)
                         .collect(Collectors.groupingBy(ProductBulkPackDto::productId));
-        return products.map(p -> new PosCatalogueItemDto(p,
+        // One more query for the page (#489), so the till can group variants while offline too.
+        Map<Long, ProductDto> grouped = variants.withVariants(companyId, products.getContent())
+                .stream().collect(Collectors.toMap(ProductDto::id, p -> p));
+        return products.map(p -> new PosCatalogueItemDto(grouped.get(p.id()),
                 barcodesByProduct.getOrDefault(p.id(), List.of()),
                 packsByProduct.getOrDefault(p.id(), List.of())));
     }

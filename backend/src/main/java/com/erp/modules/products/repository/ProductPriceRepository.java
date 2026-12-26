@@ -11,6 +11,12 @@ public interface ProductPriceRepository extends JpaRepository<ProductPrice, Long
 
     List<ProductPrice> findByProductId(Long productId);
 
+    /** The base-unit prices of several products with their price lists, in one query (#489). */
+    @Query("SELECT pp FROM ProductPrice pp JOIN FETCH pp.priceList WHERE pp.companyId = :companyId "
+            + "AND pp.product.id IN :productIds AND pp.unit IS NULL")
+    List<ProductPrice> findBasePricesOf(@Param("companyId") Long companyId,
+                                        @Param("productIds") java.util.Collection<Long> productIds);
+
     /** All price rows on a price list within a company (rule-based mass price change). */
     List<ProductPrice> findByCompanyIdAndPriceListId(Long companyId, Long priceListId);
 
