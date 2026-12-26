@@ -55,6 +55,8 @@ The slip is laid out top to bottom like a paper till roll:
 
 > **Tip.** If the item area shows `(line detail not loaded)` instead of the products, the totals are still correct and the sale is still recorded — only the itemised breakdown could not be fetched at that moment. Reprint it from **Today's sales** (section 4.1) to pull the full detail from the ERP.
 
+An item sold by IMEI / serial number prints its number (**IMEI/SN**) under the line and, when it has a warranty, **Warranty until** with the last day covered. The customer should keep this receipt.
+
 ### 1.2 A sample receipt
 
 This is what a receipt looks like on 80 mm paper (48 characters wide). The company, address and numbers are examples; yours will show your own. On 58 mm paper the same information is squeezed into 32 characters, so long names and large amounts wrap onto extra lines.
@@ -257,6 +259,7 @@ In every refused case the sale is left untouched.
 2. Press **Return items** (beside **Refund / reverse**). It shows under the same conditions (section 5.2), plus the till must be online.
 3. The **Return items** box lists every item on the sale with how many were **sold**, **returned** and **left**. An item that has already gone back completely shows **Fully returned** and cannot be ticked.
 4. **Tick** each item coming back. The quantity starts at everything that is left; use **−** / **+** or type the number. You cannot enter more than is left. Items sold by weight or measure (sold in a fraction, e.g. 1.5 kg) take a fraction; items sold in whole units are returned in whole units.
+   For an item sold with an IMEI / serial number, **tick each unit that came back**. Check it against the number on the phone.
 5. Type the **Reason** (for example "damaged bottle"). It is required.
 6. Check the **Estimated cash refund**. It is an estimate — the ERP works out the exact amount (to the cent, including any discount and VAT on the line).
 7. Press **Return & refund**.
