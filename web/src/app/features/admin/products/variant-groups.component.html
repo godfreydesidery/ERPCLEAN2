@@ -1,0 +1,110 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-grid-3x3-gap me-2" aria-hidden="true"></i>Variants</h1>
+      <p class="subtitle">
+        Items sold in several colours or sizes. Every variant is its own product, with its own price and stock.
+        <a routerLink="/admin/products/attributes">Colours and sizes</a> are set up once.
+      </p>
+    </div>
+    @if (canManage() && companyId()) {
+      <div class="erp-page-head__actions">
+        <button type="button" class="btn btn-primary" aria-haspopup="dialog" (click)="startCreate()">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New variant group
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (companies().length > 1) {
+        <div class="mb-3" style="max-width:320px">
+          <label class="form-label small text-muted mb-1" for="companyPicker">Company</label>
+          <select id="companyPicker" name="companyPicker" class="form-select"
+                  [ngModel]="companyId()" (ngModelChange)="pickCompany($event)">
+            @for (c of companies(); track c.uid) { <option [value]="c.id">{{ c.name }}</option> }
+          </select>
+        </div>
+      }
+  <form class="d-flex gap-2 mb-3" style="max-width:420px" role="search" (ngSubmit)="load(0)">
+    <label class="sr-only" for="groupSearch">Search variant groups</label>
+    <input id="groupSearch" name="groupSearch" class="form-control" placeholder="Search by name" autocomplete="off"
+           [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    <button type="submit" class="btn btn-outline-secondary">Search</button>
+  </form>
+
+  @if (state() === 'loading') {
+    <p class="text-muted py-3" aria-live="polite">Loading…</p>
+  } @else if (state() === 'error') {
+    <p class="text-danger py-3" role="alert">Could not load this page. Please try again.</p>
+  } @else if (rows().length === 0) {
+    <div class="erp-empty"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>No variant groups found.</div>
+  } @else {
+    <div class="erp-table-wrap">
+      <table class="erp-table">
+        <caption class="sr-only">Variant groups</caption>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Varies by</th>
+            <th scope="col" class="num">Variants</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (g of rows(); track g.uid) {
+            <tr>
+              <td><a [routerLink]="['/admin/products/variants/uid', g.uid]">{{ g.name }}</a></td>
+              <td>{{ attributeNames(g) }}</td>
+              <td class="num">{{ g.variantCount }}</td>
+              <td>{{ g.status === 'ACTIVE' ? 'In use' : 'Archived' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    @if (pages() > 1) {
+      <nav class="d-flex gap-2 align-items-center mt-3" aria-label="Pages">
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page() === 0"
+                (click)="load(page() - 1)">Previous</button>
+        <span>Page {{ page() + 1 }} of {{ pages() }}</span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page() + 1 >= pages()"
+                (click)="load(page() + 1)">Next</button>
+      </nav>
+    }
+  }
+
+  @if (creating()) {
+    <app-modal title="New variant group" size="md" [busy]="busy()" (closed)="creating.set(false)">
+      <form (ngSubmit)="create()" aria-label="New variant group">
+        <label class="form-label" for="groupName">Name shared by all variants</label>
+        <input id="groupName" name="groupName" class="form-control mb-3" maxlength="160" placeholder="e.g. Phone X"
+               autocomplete="off" [ngModel]="name()" (ngModelChange)="name.set($event)" />
+        <fieldset>
+          <legend class="form-label fs-6">Varies by</legend>
+          @for (a of attributes(); track a.uid) {
+            <div class="form-check">
+              <input type="checkbox" class="form-check-input" [id]="'attr-' + a.uid"
+                     [checked]="chosen().includes(a.uid)" (change)="toggle(a.uid)" />
+              <label class="form-check-label" [for]="'attr-' + a.uid">{{ a.name }}</label>
+            </div>
+          } @empty {
+            <p class="text-muted small mb-0">
+              No attributes yet. Add one such as Colour under
+              <a routerLink="/admin/products/attributes">Product Attributes</a> first.
+            </p>
+          }
+        </fieldset>
+        @if (chosen().length) {
+          <p class="small text-muted mt-2 mb-0">
+            Names will look like “{{ preview() }}”. What it varies by cannot be changed later.
+          </p>
+        }
+        @if (problem()) { <p class="text-danger small mt-2 mb-0" role="alert">{{ problem() }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="creating.set(false)">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">Create group</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+</section>
