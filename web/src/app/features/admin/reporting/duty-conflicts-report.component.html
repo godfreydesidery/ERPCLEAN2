@@ -1,0 +1,78 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-people me-2" aria-hidden="true"></i>Conflicting Duties</h1>
+      <p class="subtitle">
+        People whose roles let them do both halves of something two people should share, for example
+        enter a supplier bill and pay it. This report only informs; it does not stop anyone.
+      </p>
+    </div>
+    <div class="erp-page-head__actions">
+      <button type="button" class="btn btn-outline-secondary btn-sm" (click)="exportCsv()"
+              [disabled]="exporting() || state() !== 'idle' || rows().length === 0">
+        <i class="bi bi-download me-1" aria-hidden="true"></i>Download CSV
+      </button>
+    </div>
+  </header>
+
+  <div class="erp-form-grid mb-3">
+    @if (companies().length > 1) {
+      <div class="erp-field">
+        <label for="dutyCompany" class="form-label">Company</label>
+        <select id="dutyCompany" class="form-select" [ngModel]="companyId()" (ngModelChange)="load($event)">
+          @for (c of companies(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+        </select>
+      </div>
+    }
+    <div class="erp-field">
+      <label for="dutySearch" class="form-label">Find a person or role</label>
+      <input id="dutySearch" type="search" class="form-control" autocomplete="off"
+             [ngModel]="search()" (ngModelChange)="search.set($event)" />
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <output class="text-muted d-flex align-items-center gap-2">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Checking who can do what…
+      </output>
+    }
+    @case ('error') {
+      <p class="text-danger" role="alert">
+        <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ loadError() }}
+      </p>
+    }
+    @default {
+      @if (rows().length === 0) {
+        <div class="erp-empty">
+          <i class="bi bi-check2-circle" aria-hidden="true"></i> Nobody has conflicting duties.
+        </div>
+      } @else {
+        <p class="text-muted small">{{ people() }} {{ people() === 1 ? 'person' : 'people' }}, {{ rows().length }} {{ rows().length === 1 ? 'conflict' : 'conflicts' }}.</p>
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Conflicting duties</caption>
+            <thead>
+              <tr>
+                <th scope="col">Person</th>
+                <th scope="col">What they can do</th>
+                <th scope="col">Roles that allow it</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of visible(); track r.userUid + r.conflictCode) {
+                <tr>
+                  <td>{{ r.displayName || r.username }} <span class="text-muted small">{{ r.displayName ? r.username : '' }}</span></td>
+                  <td>{{ r.title }}</td>
+                  <td>{{ r.viaRoles.join(', ') || '—' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="3" class="text-muted">No match. Clear the search to see everyone.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>
