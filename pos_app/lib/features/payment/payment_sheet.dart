@@ -257,6 +257,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// (ERP ADR-0083); empty when that is not why, or not allowed.
   List<CartLine> _expiredLines = const [];
 
+  /// The same for a restaurant bill, where the approval covers the whole bill.
+  bool _offerExpiredBill = false;
+  String? _expiredAuthoriserUid;
+
   /// The on-account amount the cashier last confirmed, so a retry after a
   /// manager's approval does not ask again for the same figure.
   double? _onAccountConfirmed;
@@ -654,8 +658,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       'discountPercent': ?_discPercent,
       'discountAmount': ?_discAmount,
       'discountAuthorisedByUid': ?_discAuthoriserUid,
+      'expiredAuthorisedByUid': ?_expiredAuthoriserUid,
     };
     setState(() {
+      _offerExpiredBill = false;
       _busy = true;
       _ambiguous = false;
       _rejection = null;
@@ -725,7 +731,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     if (!undecided) await pendingStore?.clear();
     if (!mounted) return;
 
-    final expired = status == PosSaleFlowStatus.rejected && isExpiredRefusal(e.message);
+    final expired = status == PosSaleFlowStatus.rejected && isExpiredRefusal(e.errorCode);
     final expiredLines = expired && _resto == null
         ? await linesNeedingExpiredApproval(ref, e.message)
         : const <CartLine>[];
@@ -773,6 +779,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _offerDiscountApproval = canApprove;
       _offerCreditApproval = canApproveCredit;
       _expiredLines = expiredLines;
+      _offerExpiredBill = _resto != null &&
+          status == PosSaleFlowStatus.rejected &&
+          e.errorCode == kExpiredStockApprovalRequired;
     });
     if (status == PosSaleFlowStatus.staleReplay) {
       showToast(context, context.l10n.payBasketTooOld);
@@ -914,7 +923,29 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// Asks a manager to approve selling the expired lines, then retries under
   /// the SAME key. The server re-checks the manager.
   Future<void> _approveExpiredAndRetry() async {
-    if (_busy || _expiredLines.isEmpty) return;
+    if (_busy) return;
+    if (_offerExpiredBill) {
+      setState(() => _offerExpiredBill = false);
+      final approval = await showManagerApproval(context, ref,
+          action: GatedAction.expiredStock,
+          detail: _rejection ?? '',
+          correlationId: _txnId);
+      if (approval == null || !mounted) return;
+      final uid = approval.authoriserUid?.trim() ?? '';
+      if (uid.isEmpty) {
+        showToast(context, context.l10n.payApprovalNotApplied);
+        return;
+      }
+      setState(() {
+        _expiredAuthoriserUid = uid;
+        _rejection = null;
+        _serverDetail = null;
+      });
+      showToast(context, context.l10n.payApprovedBy(approval.approverLabel), ok: true);
+      await _complete();
+      return;
+    }
+    if (_expiredLines.isEmpty) return;
     final lines = _expiredLines;
     setState(() => _expiredLines = const []);
     final approved = await approveExpiredLines(context, ref, lines, correlationId: _txnId);
@@ -1445,7 +1476,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               onPressed: _busy ? null : _approveCreditAndRetry,
             ),
           ],
-          if (_expiredLines.isNotEmpty) ...[
+          if (_expiredLines.isNotEmpty || _offerExpiredBill) ...[
             const SizedBox(height: 10),
             OrbixButton(
               label: context.l10n.payApproveExpired,

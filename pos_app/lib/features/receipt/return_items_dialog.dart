@@ -541,7 +541,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       if (exchange) await unfinished.clear();
       if (!mounted) return;
       final message = returnErrorText(e);
-      final expired = exchange && isExpiredRefusal(message)
+      final expired = exchange && isExpiredRefusal(e.errorCode)
           ? await linesNeedingExpiredApproval(ref, message)
           : const <CartLine>[];
       if (!mounted) return;

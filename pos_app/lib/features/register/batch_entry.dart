@@ -305,9 +305,13 @@ class BatchDialog extends StatelessWidget {
       );
 }
 
-/// Whether a refusal is about an expired batch. The server sends no code for
-/// it, only these words.
-bool isExpiredRefusal(String message) => message.toLowerCase().contains('has expired');
+/// The server's tokens for a sale refused over an expired batch (ERP ADR-0083).
+const String kExpiredStockApprovalRequired = 'EXPIRED_STOCK_APPROVAL_REQUIRED';
+const String kExpiredStockBlocked = 'EXPIRED_STOCK_BLOCKED';
+
+/// Whether a refusal is about an expired batch.
+bool isExpiredRefusal(String? errorCode) =>
+    errorCode == kExpiredStockApprovalRequired || errorCode == kExpiredStockBlocked;
 
 /// The basket lines a manager would have to approve after the server refused an
 /// expired batch. Empty when none can be approved: no such item in the basket,

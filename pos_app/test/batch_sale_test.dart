@@ -11,6 +11,7 @@ import 'package:pos_app/features/register/pharmacy_register.dart';
 import 'package:pos_app/features/register/supermarket_register.dart';
 import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/catalog.dart';
+import 'package:pos_app/models/restaurant.dart';
 import 'package:pos_app/models/sale.dart';
 import 'package:pos_app/models/sale_exchange.dart';
 import 'package:pos_app/models/sale_return.dart';
@@ -19,6 +20,7 @@ import 'package:pos_app/models/stock_batch.dart';
 import 'package:pos_app/offline/offline_controller.dart';
 import 'package:pos_app/offline/offline_sale.dart';
 import 'package:pos_app/services/catalog_service.dart';
+import 'package:pos_app/services/restaurant_service.dart';
 import 'package:pos_app/services/sale_service.dart';
 import 'package:pos_app/services/step_up_service.dart';
 import 'package:pos_app/state/cart_controller.dart';
@@ -56,10 +58,11 @@ Map<String, dynamic> _choices({bool allow = true, String action = 'APPROVE', num
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  OfflineFixture fixture(_Catalog catalog, {_Sales? sales, _StepUp? stepUp}) {
+  OfflineFixture fixture(_Catalog catalog, {_Sales? sales, _StepUp? stepUp, _Kitchen? kitchen}) {
     final f = OfflineFixture(reachable: true, extra: [
       catalogServiceProvider.overrideWithValue(catalog),
       if (sales != null) saleServiceProvider.overrideWithValue(sales),
+      if (kitchen != null) restaurantServiceProvider.overrideWithValue(kitchen),
       if (stepUp != null) stepUpServiceProvider.overrideWithValue(stepUp),
     ]);
     addTearDown(f.dispose);
@@ -304,6 +307,35 @@ void main() {
       });
     }
 
+    testWidgets('a restaurant bill: one approval covers it, same key', (t) async {
+      final kitchen = _Kitchen();
+      final stepUp = _StepUp();
+      final f = fixture(_Catalog(), sales: _Sales(), stepUp: stepUp, kitchen: kitchen);
+      final order = RestaurantOrder.fromJson(
+          const {'id': '1', 'uid': 'O1', 'orderNumber': 'R-1', 'lines': []});
+      await show(
+          t,
+          f,
+          Consumer(
+              builder: (c, ref, _) => ElevatedButton(
+                  onPressed: () => openRestaurantPaymentSheet(
+                      c, ref, RestaurantCheckout(order: order, total: 1180)),
+                  child: const Text('Pay'))));
+      await t.tap(find.text('Pay'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(EditableText).first, '2000');
+      await t.pump();
+      await t.tap(find.text('Complete sale'));
+      await t.pumpAndSettle();
+      expect(kitchen.paid.single.containsKey('expiredAuthorisedByUid'), isFalse);
+      await approveAsManager(t);
+      expect(stepUp.permission, 'SALES.EXPIRED.OVERRIDE');
+      expect(kitchen.paid, hasLength(2));
+      expect(kitchen.paid.last['expiredAuthorisedByUid'], 'MGR-1');
+      expect(kitchen.keys.toSet(), hasLength(1));
+      await t.pump(const Duration(seconds: 5));
+    });
+
     testWidgets('under BLOCK the message is shown and nothing is offered', (t) async {
       final f = fixture(_Catalog(_choices(inDate: 0, action: 'BLOCK')), sales: _Sales());
       ring(f, milk);
@@ -451,6 +483,27 @@ class _StepUp implements StepUpService {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+/// Refuses a bill until it carries a manager's approval.
+class _Kitchen implements RestaurantService {
+  final paid = <Map<String, dynamic>>[];
+  final keys = <String>[];
+
+  @override
+  Future<RestaurantPayment> pay(String uid, Map<String, dynamic> body,
+      {required String idempotencyKey}) async {
+    paid.add(body);
+    keys.add(idempotencyKey);
+    throw ApiException(
+        statusCode: 422,
+        code: 'REJECTED',
+        errorCode: body.containsKey('expiredAuthorisedByUid') ? null : 'EXPIRED_STOCK_APPROVAL_REQUIRED',
+        message: 'Batch OLD3 of Milk 500ml has expired. A manager must approve the sale.');
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 /// Refuses a sale until a line carries a manager's approval.
 class _Sales implements SaleService {
   final rung = <Map<String, dynamic>>[];
@@ -462,6 +515,7 @@ class _Sales implements SaleService {
       throw ApiException(
           statusCode: 422,
           code: 'REJECTED',
+          errorCode: 'EXPIRED_STOCK_APPROVAL_REQUIRED',
           message: 'Batch OLD3 of Milk 500ml has expired. A manager must approve it.');
     }
   }
