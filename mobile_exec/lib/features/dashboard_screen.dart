@@ -12,6 +12,7 @@ import '../services/stock_service.dart';
 import '../widgets/async_view.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
+import '../widgets/subscription_banner.dart';
 
 /// One line of "needs attention": an item at or below its reorder level, or
 /// below zero.
@@ -239,6 +240,7 @@ class DashboardScreen extends StatelessWidget {
                     ? () => onNavigate('notifications')
                     : null,
               ),
+              const SubscriptionBanner(),
               const SizedBox(height: 18),
               if (data.today == null)
                 const _Locked(

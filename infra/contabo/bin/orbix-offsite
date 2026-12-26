@@ -1,0 +1,87 @@
+#!/bin/bash
+# orbix-offsite: encrypted copies of the nightly backups on Backblaze B2 (issue #474).
+#   orbix-offsite setup                      ask for the B2 key and bucket once, write the settings
+#   orbix-offsite copy  <instance>           upload every nightly backup not yet there (run by orbix-backup)
+#   orbix-offsite list  <instance>           what is stored off the server
+#   orbix-offsite fetch <instance> <file> <folder>   download and decrypt one backup
+#
+# Files are encrypted on this server before upload, names included. This script never deletes
+# anything off the server: the B2 key must not have deleteFiles, and old copies are removed by the
+# bucket's own lifecycle rule. LOSING THE SETTINGS FILE MAKES EVERY COPY UNREADABLE - keep it in the
+# secrets folder too. Runbook: docs/runbooks/contabo-deploy.md
+# shellcheck source=orbix-common.sh
+source /usr/local/lib/orbix/common.sh
+require_root
+
+CONF=$ORBIX_ETC/offsite.rclone   # root 600: B2 key + encryption passwords
+REMOTE=orbix-offsite             # the encrypting remote defined in it
+
+run_rclone() { rclone --config "$CONF" --retries 3 --low-level-retries 10 --timeout 5m --contimeout 30s "$@"; }
+need_setup() {
+  command -v rclone >/dev/null || die "rclone is not installed (apt-get install rclone)"
+  [ -s "$CONF" ] || die "off-server copies are not set up: run 'orbix-offsite setup'"
+}
+
+cmd_setup() {
+  local key_id app_key bucket pass salt tmp
+  command -v rclone >/dev/null || die "rclone is not installed (apt-get install rclone)"
+  [ -e "$CONF" ] && die "$CONF exists. Replacing it makes the copies already uploaded unreadable; move it away yourself if that is what you want."
+  read -rp  "B2 keyID: " key_id
+  read -rsp "B2 applicationKey (not shown): " app_key; echo
+  read -rp  "Bucket name: " bucket
+  { [ -n "$key_id" ] && [ -n "$app_key" ] && [[ "$bucket" =~ ^[A-Za-z0-9-]{6,63}$ ]]; } || die "all three values are needed"
+  # Obscured through stdin, so the passwords never appear in the process list.
+  pass=$(openssl rand -base64 32 | rclone obscure -)
+  salt=$(openssl rand -base64 32 | rclone obscure -)
+  tmp=$(umask 077; mktemp "$ORBIX_ETC/.offsite.XXXX")
+  printf '[orbix-b2]\ntype = b2\naccount = %s\nkey = %s\n\n[%s]\ntype = crypt\nremote = orbix-b2:%s\npassword = %s\npassword2 = %s\n' \
+    "$key_id" "$app_key" "$REMOTE" "$bucket" "$pass" "$salt" > "$tmp"
+  if ! rclone --config "$tmp" lsf "$REMOTE:" >/dev/null 2>&1; then
+    rm -f "$tmp"
+    die "Backblaze did not accept the key or the bucket name; nothing was saved"
+  fi
+  chmod 600 "$tmp"; mv "$tmp" "$CONF"
+  info "Saved $CONF. COPY IT TO THE SECRETS FOLDER NOW: without it no copy can ever be read."
+}
+
+# Uploads all nightly backups that are missing, so a night without network is caught up by the next.
+cmd_copy() {
+  local i=$1 dir newest base
+  dir=$ORBIX_ROOT/$i/backups
+  newest=$(find "$dir" -maxdepth 1 -name "$(db_name "$i")_nightly_*.dump" -printf '%f\n' | sort | tail -n1)
+  [ -n "$newest" ] || die "no nightly backup of $i to copy"
+  if run_rclone copy "$dir" "$REMOTE:$i" --max-depth 1 --include "$(db_name "$i")_nightly_*.dump" --immutable \
+     && base=$(run_rclone lsf "$REMOTE:$i" --include "$newest") && [ "$base" = "$newest" ]; then
+    offsite_state "$i" "OK $(date '+%Y-%m-%d %H:%M')"
+    info "off-server copy of $i is up to date ($newest)"
+  else
+    offsite_state "$i" "FAILED $(date '+%Y-%m-%d %H:%M')"
+    log_event "offsite $i FAILED"
+    die "off-server copy of $i failed"
+  fi
+}
+offsite_state() { printf '%s\n' "$2" > "$ORBIX_ROOT/$1/offsite.state"; }
+
+ACTION=${1:-}
+case "$ACTION" in
+  setup) cmd_setup ;;
+  copy|list|fetch)
+    INSTANCE=${2:-}
+    require_instance "$INSTANCE"
+    need_setup
+    case "$ACTION" in
+      copy) cmd_copy "$INSTANCE" ;;
+      list) run_rclone lsl "$REMOTE:$INSTANCE" ;;
+      fetch)
+        FILE=${3:-}; DEST=${4:-}
+        [[ "$FILE" =~ ^[A-Za-z0-9_-]+\.dump$ ]] || die "give the file name as 'orbix-offsite list $INSTANCE' shows it"
+        [ -d "$DEST" ] || die "folder '$DEST' does not exist"
+        [ -e "$DEST/$FILE" ] && die "$DEST/$FILE already exists"
+        run_rclone copyto "$REMOTE:$INSTANCE/$FILE" "$DEST/$FILE"
+        chmod 600 "$DEST/$FILE"
+        pg_restore --list "$DEST/$FILE" >/dev/null || die "the downloaded backup is unreadable"
+        info "$DEST/$FILE is complete and readable"
+        ;;
+    esac ;;
+  *) die "usage: orbix-offsite setup | copy <instance> | list <instance> | fetch <instance> <file> <folder>" ;;
+esac

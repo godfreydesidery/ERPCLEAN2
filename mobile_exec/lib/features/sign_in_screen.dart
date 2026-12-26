@@ -153,6 +153,14 @@ class _SignInScreenState extends State<SignInScreen> {
       ),
     );
     if (saved != null && saved.trim().isNotEmpty) {
+      final refusal = HqConfig.refusalFor(saved);
+      if (refusal != null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(refusal)));
+        }
+        return;
+      }
       await session.setHost(saved);
       if (mounted) setState(() {});
     }

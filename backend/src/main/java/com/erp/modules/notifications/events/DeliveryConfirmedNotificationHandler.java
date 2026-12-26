@@ -1,6 +1,7 @@
 package com.erp.modules.notifications.events;
 
 import com.erp.modules.sales.domain.dto.DeliveryConfirmedPayload;
+import com.erp.modules.notifications.service.NotificationNames;
 import com.erp.modules.notifications.service.NotificationTrigger;
 import com.erp.platform.events.DomainEvent;
 import com.erp.platform.events.DomainEventHandler;
@@ -8,6 +9,7 @@ import com.erp.platform.events.DomainEventType;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,11 +24,14 @@ public class DeliveryConfirmedNotificationHandler implements DomainEventHandler 
 
     private final NotificationDispatcherCore core;
     private final ObjectMapper               objectMapper;
+    private final NotificationNames          names;
 
     public DeliveryConfirmedNotificationHandler(NotificationDispatcherCore core,
-                                                 ObjectMapper objectMapper) {
+                                                 ObjectMapper objectMapper,
+                                             NotificationNames names) {
         this.core         = core;
         this.objectMapper = objectMapper;
+        this.names        = names;
     }
 
     @Override
@@ -39,7 +44,10 @@ public class DeliveryConfirmedNotificationHandler implements DomainEventHandler 
     public void handle(DomainEvent event) {
         DeliveryConfirmedPayload payload = deserialise(event.getPayload());
         Map<String, String> vals = new HashMap<>();
-        vals.put("deliveryReference", payload.deliveryUid());
+        String number = Objects.requireNonNullElse(
+                names.deliveryNumber(event.getCompanyId(), payload.deliveryUid()), "delivery");
+        vals.put("deliveryReference", number);
+        vals.put("documentNo", number);
         vals.put("customerName", "Customer");
         vals.put("sourceUid", payload.deliveryUid());
 

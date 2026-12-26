@@ -1,10 +1,10 @@
 #!/bin/bash
-# orbix-status: one line per instance - version, containers, health, schema, last backup, memory.
+# orbix-status: one line per instance - version, containers, health, schema, last backup, off-server copy, memory.
 # shellcheck source=orbix-common.sh
 source /usr/local/lib/orbix/common.sh
 require_root
 
-printf '%-12s %-14s %-17s %-8s %-7s %-18s %s\n' INSTANCE VERSION CONTAINERS HEALTH SCHEMA LAST-BACKUP MEMORY
+printf '%-12s %-14s %-17s %-8s %-7s %-18s %-24s %s\n' INSTANCE VERSION CONTAINERS HEALTH SCHEMA LAST-BACKUP OFF-SERVER MEMORY
 shopt -s nullglob
 for conf in "$ORBIX_ETC"/*.conf; do
   i=$(basename "$conf" .conf)
@@ -21,7 +21,8 @@ for conf in "$ORBIX_ETC"/*.conf; do
   schema=-
   db_reachable "$i" && schema=$(schema_version "$i")
   last=$(find "$ORBIX_ROOT/$i/backups" -name '*.dump' -printf '%TY-%Tm-%Td %TH:%TM\n' 2>/dev/null | sort | tail -n1)
+  off=$(cat "$ORBIX_ROOT/$i/offsite.state" 2>/dev/null || true)
   mem=$(docker stats --no-stream --format '{{.MemUsage}}' "$api" 2>/dev/null | cut -d/ -f1 | tr -d ' ' || true)
-  printf '%-12s %-14s %-17s %-8s %-7s %-18s %s\n' "$i" "${rel:--}" "$ctr" "$health" "$schema" "${last:-none}" "${mem:--}"
+  printf '%-12s %-14s %-17s %-8s %-7s %-18s %-24s %s\n' "$i" "${rel:--}" "$ctr" "$health" "$schema" "${last:-none}" "${off:-none}" "${mem:--}"
 done
 echo "(* = 'updating' page is on)"
