@@ -82,3 +82,29 @@ describe('CustomerDetailComponent — account balance (ARC-21)', () => {
     expect(ar.getBalance).not.toHaveBeenCalled();
   });
 });
+
+describe('CustomerDetailComponent — VAT exemption (ADR-0082)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('saves the certificate, and sends back the defaults this form does not show', async () => {
+    const { comp } = setup();
+    await Promise.resolve();
+    const cs = TestBed.inject(CustomerService) as unknown as { update: ReturnType<typeof vi.fn> };
+    cs.update = vi.fn(() => of(CUSTOMER));
+    comp.customer.set({ ...comp.customer()!, defaultPriceListId: '7', country: 'TZ' });
+
+    comp.fTaxExempt.set(true);
+    comp.fTaxExemptionRef.set(' CERT-9 ');
+    comp.save();
+    expect(cs.update).toHaveBeenLastCalledWith('KIBO', expect.objectContaining({
+      taxExempt: true, taxExemptionRef: 'CERT-9', defaultPriceListId: '7', country: 'TZ',
+    }));
+
+    comp.customer.set({ ...comp.customer()!, taxExemptionRef: 'CERT-9' });
+    comp.fTaxExempt.set(false);
+    comp.save();
+    expect(cs.update).toHaveBeenLastCalledWith('KIBO', expect.objectContaining({
+      taxExempt: false, taxExemptionRef: undefined,
+    }));
+  });
+});

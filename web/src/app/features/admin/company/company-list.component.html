@@ -234,6 +234,25 @@
                                        [disabled]="savingEdit()" />
                               </div>
                             </div>
+                            <div class="form-check mt-3">
+                              <input [id]="'editVatRegistered-' + c.uid" type="checkbox" class="form-check-input"
+                                     [(ngModel)]="editVatRegistered" [ngModelOptions]="{ standalone: true }"
+                                     [disabled]="savingEdit()"
+                                     [attr.aria-describedby]="'editVatHint-' + c.uid" />
+                              <label class="form-check-label" [for]="'editVatRegistered-' + c.uid">
+                                Registered for VAT
+                              </label>
+                              <p [id]="'editVatHint-' + c.uid" class="small mb-0"
+                                 [class.text-muted]="editVatRegistered()"
+                                 [class.text-danger]="!editVatRegistered()">
+                                @if (editVatRegistered()) {
+                                  Sales charge VAT and purchases can claim it back.
+                                } @else {
+                                  New sales will carry no VAT: customers pay the listed price as it is, and VAT
+                                  on purchases cannot be claimed back. Invoices already finalised do not change.
+                                }
+                              </p>
+                            </div>
                             <p class="small text-muted mt-2 mb-0">
                               VRN, address and contact details appear on POS receipts and printed reports.
                             </p>

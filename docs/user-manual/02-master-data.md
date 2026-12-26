@@ -77,6 +77,8 @@ On the **Parties › Customers** (`/admin/customers`) list:
 
 The header status badge, the Kind tag, and the **Archive** / **Restore** controls sit above the form.
 
+**Exempt from VAT.** For a customer with a VAT exemption certificate, tick **Exempt from VAT** and enter the **Exemption certificate no.** From the next sale on, prices for this customer are shown and charged without VAT, on invoices, orders, quotations and at the till. Until the certificate number is entered, VAT is still charged. A customer file import can set the tick but not the certificate number, so open each imported customer and add it.
+
 **Account Balance.** Users who can view receivables (`AR.VIEW`) also see an **Account Balance** card on the detail page:
 
 - **Balance owed** — what the customer owes now, in your base currency.

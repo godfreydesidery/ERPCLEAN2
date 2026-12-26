@@ -195,6 +195,36 @@
                      [attr.aria-disabled]="!fVatRegistered()" />
             </div>
 
+            <!-- VAT exemption (ADR-0082) -->
+            <div class="col-sm-4">
+              <div class="form-check mt-4">
+                <input class="form-check-input" type="checkbox" id="fTaxExempt"
+                       [ngModel]="fTaxExempt()" (ngModelChange)="fTaxExempt.set($event)"
+                       name="fTaxExempt"
+                       [disabled]="saving() || !canManage()" />
+                <label class="form-check-label" for="fTaxExempt">Exempt from VAT</label>
+              </div>
+            </div>
+            @if (fTaxExempt()) {
+              <div class="col-sm-8">
+                <label class="form-label small text-muted mb-1" for="fTaxExemptionRef">Exemption certificate no.</label>
+                <input id="fTaxExemptionRef" name="fTaxExemptionRef" type="text" class="form-control"
+                       maxlength="80"
+                       [ngModel]="fTaxExemptionRef()" (ngModelChange)="fTaxExemptionRef.set($event)"
+                       [disabled]="saving() || !canManage()"
+                       aria-describedby="fTaxExemptHint" />
+                <p id="fTaxExemptHint" class="small mb-0"
+                   [class.text-muted]="fTaxExemptionRef().trim()"
+                   [class.text-danger]="!fTaxExemptionRef().trim()">
+                  @if (fTaxExemptionRef().trim()) {
+                    New sales to this customer are priced without VAT.
+                  } @else {
+                    VAT is still charged until the certificate number is entered.
+                  }
+                </p>
+              </div>
+            }
+
             <!-- Business reg no -->
             <div class="col-sm-4">
               <label class="form-label small text-muted mb-1" for="fBusinessRegNo">Business reg. no.</label>

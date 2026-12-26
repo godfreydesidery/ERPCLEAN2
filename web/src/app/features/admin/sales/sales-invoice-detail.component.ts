@@ -185,6 +185,15 @@ export class SalesInvoiceDetailComponent {
   readonly finalising = signal(false);
   readonly finaliseError = signal<string | null>(null);
 
+  // ── Export sale (ADR-0082 — DRAFT only, SALES.INVOICE.OVERRIDE) ─────────────
+  readonly showExportForm = signal(false);
+  readonly exportReference = signal('');
+  readonly exporting = signal(false);
+  readonly exportError = signal<string | null>(null);
+  readonly canMarkExport = computed(
+    () => this.isDraft() && this.canOverridePrice() && !this.invoice()?.vatReliefKind,
+  );
+
   // ── Void ───────────────────────────────────────────────────────────────────
   readonly showVoidForm = signal(false);
   readonly voidReason = signal('');
@@ -864,6 +873,36 @@ export class SalesInvoiceDetailComponent {
   }
 
   // ── Void ───────────────────────────────────────────────────────────────────
+
+  toggleExportForm(): void {
+    this.showExportForm.update((v) => !v);
+    this.exportError.set(null);
+    this.exportReference.set('');
+  }
+
+  submitExport(): void {
+    const reference = this.exportReference().trim();
+    if (!reference) {
+      this.exportError.set('Enter the export document number.');
+      return;
+    }
+    if (this.exporting()) return;
+    this.exporting.set(true);
+    this.exportError.set(null);
+    this.salesService.markExport(this.uid(), reference).subscribe({
+      next: () => {
+        this.exporting.set(false);
+        this.showExportForm.set(false);
+        this.alerts.success('Marked as an export', 'VAT was taken off this invoice.');
+        this.loadInvoice();
+        this.loadLines();
+      },
+      error: (err) => {
+        this.exportError.set(this.messageFrom(err, 'Could not mark the invoice as an export.'));
+        this.exporting.set(false);
+      },
+    });
+  }
 
   toggleVoidForm(): void {
     this.showVoidForm.update((v) => !v);

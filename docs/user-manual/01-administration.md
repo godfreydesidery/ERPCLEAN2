@@ -33,6 +33,17 @@ Navigate to **Administration › Companies** (`/admin/companies`).
 
 Above the list, the line **Organisation:** shows your organisation's name. The list has the columns **Code**, **Name**, **Status** (`ACTIVE` or `ARCHIVED`) and **Branches** (a **Manage branches** link), plus a last column with **Edit** and **Provision defaults** for holders of `COMPANY.MANAGE`. A root administrator sees every company in the organisation; everyone else sees only the companies they belong to — through company membership, a branch, or a role.
 
+### Companies not registered for VAT
+
+Every company starts as **Registered for VAT**. If yours is not, click **Edit** on the Companies list and clear the tick **Registered for VAT**. From then on:
+
+- New sales carry no VAT. The customer pays the listed price as it is.
+- Invoices are titled *INVOICE* instead of *TAX INVOICE*.
+- A supplier bill or cash payment cannot claim VAT. Enter the full amount you paid, VAT included, as the cost and leave VAT at 0.
+- The **Tax Rates** screen shows 0% for every band and cannot be edited. The saved rates are kept and return if you tick the box again.
+
+> **Before you change this tick,** finalise or cancel open draft invoices, orders and quotations. Lines already on them keep the VAT they were given. Finalised invoices never change. Ask your accountant which date the change takes effect.
+
 ### Creating a company
 
 **What a company record is.** A company record represents one legal entity — a separately registered business with its own identity, tax registration, and (optionally) its own functional currency. Creating a company establishes the container under which that entity's branches, users, and transactions will live.
@@ -59,7 +70,7 @@ The new company appears in the list with status **ACTIVE** and the confirmation 
 **Required permission:** `COMPANY.MANAGE`
 
 1. On the Companies list, click **Edit** on the company's row. A details panel opens beneath the row.
-2. Change any of: **Name** (required), **Legal name**, **Tax ID (TIN)**, **VRN**, **Contact phone**, **Contact email**, **Time zone**, **Address line 1**, **Address line 2**, **City**, **Region**, **Country**. The note on the panel reads *VRN, address and contact details appear on POS receipts and printed reports.*
+2. Change any of: **Name** (required), **Legal name**, **Tax ID (TIN)**, **VRN**, **Contact phone**, **Contact email**, **Time zone**, **Address line 1**, **Address line 2**, **City**, **Region**, **Country**, and the tick **Registered for VAT**. The note on the panel reads *VRN, address and contact details appear on POS receipts and printed reports.*
 3. Click **Save** to keep the changes (the confirmation reads *Company updated*), or **Cancel** to discard them.
 
 The **Code** never changes. There is no Archive control on the Companies list.

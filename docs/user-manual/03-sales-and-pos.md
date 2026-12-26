@@ -414,6 +414,22 @@ After finalisation:
 
 **Selling at or below cost.** If Sales Settings has a below-cost policy of **Needs supervisor approval** or **Never allow**, finalising a walk-in invoice that contains an item priced at or below its cost is refused (*… priced at or below cost, so this sale cannot be completed. Raise the price, or ask a supervisor to review the pricing policy.*). Supervisor approval for a below-cost sale is given on the till; on this screen, raise the price.
 
+#### Selling without VAT
+
+**Exempt customer.** When the customer has a VAT exemption certificate on file (see *Customers* in the master data chapter), every price on the invoice, order, quotation or till sale is shown and charged without VAT. There is nothing to tick on the sale. The invoice shows *No VAT: Exempt customer, certificate …*, and the VAT return counts it with exempt sales.
+
+**Export.** For goods leaving the country:
+
+1. Create the invoice and add its lines as usual, but do not finalise it.
+2. Click **Export sale** (needs `SALES.INVOICE.OVERRIDE`).
+3. Enter the **Export document no.** and click **Take VAT off**.
+
+VAT comes off every line, lines added later are priced the same way, and the VAT return counts the sale as zero-rated. To undo it, cancel the draft and start again. A till sale cannot be marked as an export.
+
+**Buyer details.** When you finalise an invoice, the customer's name, TIN, VRN and address are copied onto it and printed. Enter them on the customer first: changing the customer later does not change a finalised invoice.
+
+> **Offline tills.** A till without a connection charges VAT to everyone, including exempt customers, and that sale keeps its VAT. Serve exempt customers when the till is online.
+
 #### Cancelling a draft invoice
 
 A draft invoice that is not needed can be discarded. Click **Cancel draft** (needs `SALES.INVOICE.CREATE`) and confirm *Cancel this draft invoice? Its lines and any tenders on it are discarded.* The draft is removed (the action is recorded in the audit trail) and you return to the list (*Draft cancelled*). A draft raised from a delivery gives its quantities back to the delivery, so it can be invoiced again. A finalised invoice cannot be cancelled — void it instead.
