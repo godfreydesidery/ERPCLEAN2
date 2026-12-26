@@ -243,6 +243,13 @@ Uint8List displayBytes(DisplayKind kind, DisplayMessage m, {bool lights = true})
   });
 }
 
+/// Blanks the display, lights included: what it is left with when the till stops
+/// using it.
+Uint8List displayClear(DisplayKind kind, {bool lights = true}) => Uint8List.fromList([
+      if (kind == DisplayKind.numbers && lights) ...[_esc, 0x73, 0x30],
+      _clr,
+    ]);
+
 /// `ESC s n` lights the caption (0 none, 2 total, 4 change) and
 /// `ESC Q A digits CR` shows the number.
 Uint8List _ledBytes(DisplayMessage m, bool lights) {

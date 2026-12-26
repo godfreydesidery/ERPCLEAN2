@@ -93,7 +93,7 @@ class IsolateDisplayLink implements DisplayLink {
   }
 
   @override
-  Future<void> close() async {
+  Future<void> close([Uint8List? last]) async {
     if (_closed) return;
     _closed = true;
     final starting = _worker;
@@ -103,7 +103,7 @@ class IsolateDisplayLink implements DisplayLink {
     }
     final worker = await starting;
     if (worker == null) return;
-    worker.send(null);
+    worker.send((last: last));
     await _ended.future;
   }
 
@@ -112,7 +112,12 @@ class IsolateDisplayLink implements DisplayLink {
     final inbox = ReceivePort();
     SerialPort? port;
     inbox.listen((m) {
-      if (m == null) {
+      if (m is ({Uint8List? last})) {
+        final last = m.last;
+        try {
+          // Never opens a port only to clear it.
+          if (last != null) port?.write(last);
+        } catch (_) {/* the port is being given up anyway */}
         port?.close();
         inbox.close(); // ends the isolate; its onExit is the answer
         return;

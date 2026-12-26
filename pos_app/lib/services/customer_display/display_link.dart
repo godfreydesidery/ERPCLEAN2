@@ -10,8 +10,8 @@ abstract interface class DisplayLink {
   /// display could not be reached; the port is then closed again.
   Future<bool> send(Uint8List frame);
 
-  /// Releases the port.
-  Future<void> close();
+  /// Releases the port, writing [last] first when the port is open.
+  Future<void> close([Uint8List? last]);
 }
 
 /// What the platform offers. A provider holds one, so tests can use a fake.
@@ -86,14 +86,15 @@ class DisplaySender {
     _sending = false;
   }
 
-  /// Releases the port, waiting at most [wait] for a stuck one.
-  Future<void> close({Duration wait = const Duration(seconds: 2)}) async {
+  /// Releases the port, leaving [last] on the display if it can be reached, and
+  /// waiting at most [wait] for a stuck one.
+  Future<void> close({Uint8List? last, Duration wait = const Duration(seconds: 2)}) async {
     _closed = true;
     _next = null;
     _retry?.cancel();
     _retry = null;
     try {
-      await _link.close().timeout(wait);
+      await _link.close(last).timeout(wait);
     } catch (_) {/* a stuck driver lets go when it can, or when the app ends */}
   }
 }

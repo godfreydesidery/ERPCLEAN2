@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +9,7 @@ import 'package:pos_app/core/config/app_config.dart';
 import 'package:pos_app/core/config/till_language.dart';
 import 'package:pos_app/features/auth/setup_screen.dart';
 import 'package:pos_app/features/payment/payment_sheet.dart';
+import 'package:pos_app/features/payment/pending_sale_recovery.dart';
 import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/enums.dart';
 import 'package:pos_app/models/restaurant.dart';
@@ -17,10 +19,13 @@ import 'package:pos_app/services/customer_display/customer_display.dart';
 import 'package:pos_app/services/customer_display/display_link.dart';
 import 'package:pos_app/services/customer_display/display_settings.dart';
 import 'package:pos_app/services/customer_display/display_text.dart';
+import 'package:pos_app/services/restaurant_service.dart';
 import 'package:pos_app/services/sale_service.dart';
 import 'package:pos_app/state/app_controller.dart';
 import 'package:pos_app/state/cart_controller.dart';
+import 'package:pos_app/state/pending_sale_store.dart';
 import 'package:pos_app/state/providers.dart';
+import 'package:pos_app/state/receipt_journal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/offline_fixtures.dart';
@@ -50,8 +55,9 @@ class _Link implements DisplayLink {
   }
 
   @override
-  Future<void> close() {
+  Future<void> close([Uint8List? last]) {
     closed = true;
+    if (last != null && platform.mode == _Mode.works) platform.sent.add(last);
     return platform.mode == _Mode.hangs ? Completer<void>().future : Future.value();
   }
 }
@@ -82,6 +88,22 @@ class _Platform extends DisplayPlatform {
   }
 }
 
+/// Holds a finished sale at the point where its receipt is being stored.
+class _SlowJournal extends ReceiptJournal {
+  final gate = Completer<void>();
+  @override
+  Future<void> add(Receipt r) => gate.future;
+}
+
+class _Kitchen implements RestaurantService {
+  @override
+  Future<RestaurantPayment> pay(String uid, Map<String, dynamic> body,
+          {required String idempotencyKey}) async =>
+      RestaurantPayment.fromJson({'invoice': _invoice(1180).toJson()});
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
 class _App extends StubApp {
   _App() : super(registerApp());
   void phase(AppPhase p) => state = state.copyWith(phase: p);
@@ -110,6 +132,10 @@ InvoicePayment _pay(TenderType t, double amount, [double change = 0]) =>
     InvoicePayment(tenderType: t, amount: amount, changeAmount: change, reference: null);
 
 class _Sales implements SaleService {
+  String verdict = 'POSTED';
+  @override
+  Future<PosSaleLookup> lookupByIdempotencyKey(String key) async => PosSaleLookup.fromJson(
+      {'idempotencyKey': key, 'verdict': verdict, 'message': '', 'invoiceUid': 'INV1', 'invoiceNumber': 'SI-1'});
   @override
   Future<SalesInvoice> ring(Map<String, dynamic> body,
           {required String idempotencyKey, required String xRequestId}) async =>
@@ -127,17 +153,42 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Future<(OfflineFixture, _Platform, CustomerDisplay)> start(
-      {Map<String, Object> prefs = _text, _Platform? platform, _Mode mode = _Mode.works}) async {
+      {Map<String, Object> prefs = _text,
+      _Platform? platform,
+      _Mode mode = _Mode.works,
+      _Sales? sales,
+      ReceiptJournal? journal}) async {
     SharedPreferences.setMockInitialValues(prefs);
     final p = (platform ?? _Platform())..mode = mode;
     final f = OfflineFixture(reachable: true, extra: [
       displayPlatformProvider.overrideWithValue(p),
-      saleServiceProvider.overrideWithValue(_Sales()),
+      saleServiceProvider.overrideWithValue(sales ?? _Sales()),
+      restaurantServiceProvider.overrideWithValue(_Kitchen()),
+      if (journal != null) receiptJournalProvider.overrideWithValue(journal),
     ]);
     addTearDown(f.dispose);
     final d = f.container.read(customerDisplayProvider);
     await d.reload();
     return (f, p, d);
+  }
+
+  Future<void> open(WidgetTester t, OfflineFixture f, Future<void> Function(BuildContext, WidgetRef) pay) async {
+    t.view.physicalSize = const Size(1400, 2200);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(UncontrolledProviderScope(
+      container: f.container,
+      child: MaterialApp(
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) =>
+                ElevatedButton(onPressed: () => pay(context, ref), child: const Text('Pay')),
+          ),
+        ),
+      ),
+    ));
+    await t.tap(find.text('Pay'));
+    await t.pumpAndSettle();
   }
 
   Future<void> turn() => Future<void>.delayed(Duration.zero);
@@ -299,25 +350,6 @@ void main() {
   });
 
   group('the other payment screens', () {
-    Future<void> open(WidgetTester t, OfflineFixture f, Future<void> Function(BuildContext, WidgetRef) pay) async {
-      t.view.physicalSize = const Size(1400, 2200);
-      t.view.devicePixelRatio = 1;
-      addTearDown(t.view.reset);
-      await t.pumpWidget(UncontrolledProviderScope(
-        container: f.container,
-        child: MaterialApp(
-          home: Scaffold(
-            body: Consumer(
-              builder: (context, ref, _) =>
-                  ElevatedButton(onPressed: () => pay(context, ref), child: const Text('Pay')),
-            ),
-          ),
-        ),
-      ));
-      await t.tap(find.text('Pay'));
-      await t.pumpAndSettle();
-    }
-
     testWidgets('offline: total, then change', (t) async {
       final (f, p, _) = await start();
       f.reachable = false;
@@ -344,6 +376,154 @@ void main() {
       await t.tap(find.byIcon(Icons.close).first);
       await t.pumpAndSettle();
       expect(p.reads, 'Tulia | WELCOME');
+      f.dispose();
+    });
+  });
+
+  group('the register goes away while the receipt is being stored', () {
+    for (final restaurant in [false, true]) {
+      for (final prefs in [_text, <String, Object>{}]) {
+        testWidgets('${restaurant ? 'restaurant' : 'shop'}, display ${prefs.isEmpty ? 'off' : 'on'}: no error',
+            (t) async {
+          final journal = _SlowJournal();
+          final (f, _, _) = await start(prefs: prefs, journal: journal);
+          f.pricedCart();
+          final order =
+              RestaurantOrder.fromJson(const {'id': '1', 'uid': 'O1', 'orderNumber': 'R-1', 'lines': []});
+          await open(
+              t,
+              f,
+              (c, r) => restaurant
+                  ? openRestaurantPaymentSheet(c, r, RestaurantCheckout(order: order, total: 1180))
+                  : openPaymentSheet(c, r));
+          await t.enterText(find.byType(EditableText).first, '2000');
+          await t.pump();
+          await t.tap(find.text('Complete sale'));
+          await t.pumpAndSettle();
+          expect(find.text('Complete sale'), findsNothing, reason: 'paid, waiting for the store');
+          await t.pumpWidget(const SizedBox()); // signed out from elsewhere
+          journal.gate.complete();
+          await t.pump();
+          expect(t.takeException(), isNull);
+          await t.pump(const Duration(seconds: 9));
+          f.dispose();
+        });
+      }
+    }
+  });
+
+  group('an unfinished sale settled later', () {
+    for (final verdict in ['POSTED', 'NEVER_POSTED']) {
+      testWidgets('$verdict: shows paid and change, then the basket', (t) async {
+        final (f, p, _) = await start(sales: _Sales()..verdict = verdict);
+        await f.container.read(pendingSaleStoreProvider).save(PendingSale(
+            txnId: 'T', sessionUid: 'SESS1', body: const {}, startedAt: DateTime.now(),
+            amount: 1180, currency: 'TZS', tenderedAmount: 2000));
+        await open(t, f, resolvePendingSale);
+        await t.tap(find.text(L10n.en.pendingCheckSale));
+        await t.pumpAndSettle();
+        if (verdict == 'NEVER_POSTED') {
+          await t.tap(find.text(L10n.en.pendingComplete));
+          await t.pumpAndSettle();
+        }
+        expect(p.reads, 'PAID           2,000 | CHANGE           820');
+        Navigator.of(t.element(find.textContaining('SI-1').first)).pop();
+        await t.pumpAndSettle();
+        await t.pump(const Duration(seconds: 9));
+        expect(p.reads, 'Tulia | WELCOME');
+        f.dispose();
+      });
+    }
+
+    testWidgets('a basket already rung up comes back after the change', (t) async {
+      final (f, p, d) = await start();
+      f.pricedCart();
+      await t.pump();
+      d.paid(_receipt(500, [_pay(TenderType.cash, 500)]));
+      d.saleEnded();
+      await t.pump(const Duration(seconds: 9));
+      expect(p.reads, 'TOTAL          1,180 |');
+      f.dispose();
+    });
+  });
+
+  group('Setup saved while the test is still running', () {
+    Future<_Platform> saveDuringTest(WidgetTester t, DisplaySettings saved, {bool twice = false}) async {
+      final (f, p, d) = await start();
+      await t.pump();
+      p.mode = _Mode.hangs;
+      final testing = d.test(const DisplaySettings(enabled: true, port: 'COM5'));
+      await t.pump(const Duration(milliseconds: 100));
+      final cfg = await AppConfig.load();
+      cfg.customerDisplay = saved;
+      await cfg.save();
+      final saving = [d.reload(), if (twice) d.reload()];
+      await t.pump(const Duration(seconds: 1));
+      p.mode = _Mode.works;
+      for (var i = 0; i < 15; i++) {
+        await t.pump(const Duration(seconds: 1));
+      }
+      await testing;
+      await Future.wait(saving);
+      addTearDown(f.dispose);
+      return p;
+    }
+
+    for (final twice in [false, true]) {
+      testWidgets('another port${twice ? ', saved twice' : ''}: one port is held, the saved one', (t) async {
+        final p = await saveDuringTest(
+            t,
+            const DisplaySettings(enabled: true, port: 'COM7', kind: DisplayKind.textCd5220, baud: 9600),
+            twice: twice);
+        expect(p.links.where((l) => !l.closed).map((l) => l.port), ['COM7']);
+      });
+    }
+
+    testWidgets('switched off: it stays off', (t) async {
+      final p = await saveDuringTest(t, const DisplaySettings());
+      expect(p.links.where((l) => !l.closed), isEmpty);
+    });
+  });
+
+  group('the last total is not left lit', () {
+    const off = {
+      DisplayKind.numbers: [0x1B, 0x73, 0x30, 0x0C],
+      DisplayKind.textCd5220: [0x0C],
+    };
+    for (final kind in off.keys) {
+      Map<String, Object> prefs() => {..._text, 'cfg.display.kind': kind.name};
+
+      testWidgets('${kind.name}: switched off in Setup', (t) async {
+        final (f, p, d) = await start(prefs: prefs());
+        d.readyToPay(d, 1180, 'TZS');
+        await t.pump();
+        final cfg = await AppConfig.load();
+        cfg.customerDisplay = const DisplaySettings();
+        await cfg.save();
+        await d.reload();
+        expect(p.sent.last, off[kind]);
+        f.dispose();
+      });
+
+      testWidgets('${kind.name}: the app is closed', (t) async {
+        final (f, p, d) = await start(prefs: prefs());
+        d.readyToPay(d, 1180, 'TZS');
+        await t.pump();
+        expect(await t.binding.handleRequestAppExit(), AppExitResponse.exit);
+        expect(p.sent.last, off[kind]);
+        expect(p.links.last.closed, isTrue);
+        f.dispose();
+      });
+    }
+
+    testWidgets('a stuck display does not hold up closing the app', (t) async {
+      final (f, _, d) = await start(mode: _Mode.hangs);
+      d.readyToPay(d, 1180, 'TZS');
+      AppExitResponse? answer;
+      unawaited(t.binding.handleRequestAppExit().then((r) => answer = r));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pump();
+      expect(answer, AppExitResponse.exit);
       f.dispose();
     });
   });

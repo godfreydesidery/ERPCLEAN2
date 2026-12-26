@@ -65,6 +65,14 @@ void main() {
     });
   });
 
+  test('leaving the display blank', () {
+    expect(displayClear(DisplayKind.numbers), [0x1B, 0x73, 0x30, 0x0C]);
+    expect(displayClear(DisplayKind.numbers, lights: false), [0x0C]);
+    for (final k in DisplayKind.values.where((k) => k.isText)) {
+      expect(displayClear(k), [0x0C]);
+    }
+  });
+
   group('text displays: bytes', () {
     const up = 'TOTAL          8,500';
     final blank = ' ' * 20;

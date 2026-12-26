@@ -82,8 +82,9 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
     ref.read(cartProvider.notifier).clearLines();
     ref.read(priceCacheProvider).clear();
     // Persist locally so it can be reprinted without re-posting (G-8), offline.
+    final display = ref.read(customerDisplayProvider);
     await ref.read(receiptJournalProvider).add(receipt);
-    final display = ref.read(customerDisplayProvider)..paid(receipt);
+    display.paid(receipt);
     if (context.mounted) await showReceiptSheet(context, ref, receipt);
     display.saleEnded();
   }
@@ -135,8 +136,9 @@ Future<Receipt?> openRestaurantPaymentSheet(
   );
   if (receipt != null) {
     ref.read(priceCacheProvider).clear();
+    final display = ref.read(customerDisplayProvider);
     await ref.read(receiptJournalProvider).add(receipt);
-    final display = ref.read(customerDisplayProvider)..paid(receipt);
+    display.paid(receipt);
     if (context.mounted) {
       await showReceiptSheet(context, ref, receipt,
           served: (

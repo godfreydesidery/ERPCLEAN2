@@ -49,7 +49,9 @@ letters the customer cannot tell the two apart, and at scanning speed the price 
 before it could be read.
 
 CHANGE stays for 8 seconds after the receipt is closed, or until the next item. A held sale, sign-out
-and shift close go back to idle.
+and shift close go back to idle. Closing the app or switching the display off blanks it.
+
+Restaurant orders show nothing until the payment screen opens.
 
 **D-4. Never a wrong amount.** The figure comes from the same basket and payment total the cashier
 sees. An amount is never cut. If it does not fit, the thousands separators go, then a trailing `.00`;
@@ -63,7 +65,8 @@ blank on numbers, and TOTAL without a figure on text. The digits display takes o
 - One message is out at a time and only the newest waits, so there is no queue.
 - A write is cancelled after 1 second. A failed port is closed and tried again after 2, 5, then every
   15 seconds, without telling the cashier, and always with what is current.
-- A stuck port can delay a settings change by 2 seconds at most. It never delays a sale.
+- A stuck port can delay a settings change by 2 seconds and closing the app by 0.3 seconds at most.
+  It never delays a sale. Settings changes and tests run one after the other.
 
 **D-6. Nothing private.** Never shown: customer names, notes, debts, cost, the cashier. A sale on
 account shows only its total; a complimentary one shows THANK YOU. Item names do show on a text

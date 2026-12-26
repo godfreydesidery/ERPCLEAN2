@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,6 +47,10 @@ class CustomerDisplay {
   AppLifecycleListener? _lifecycle;
   bool _disposed = false;
 
+  /// The last settings change or test: they run one after the other, so two of
+  /// them can never each open a port.
+  Future<void> _turn = Future.value();
+
   _Scene _scene = _Scene.idle;
   CartState _shown = const CartState();
   bool _cartChanged = false;
@@ -59,8 +64,16 @@ class CustomerDisplay {
 
   /// Reads this till's setting and starts, restarts or stops accordingly.
   /// Called at start and after Setup saves.
-  Future<void> reload() async {
-    if (!supported) return;
+  Future<void> reload() => _inTurn(_reload);
+
+  Future<T> _inTurn<T>(Future<T> Function() f) {
+    final done = _turn.then((_) => f());
+    _turn = done.then((_) {}, onError: (_) {});
+    return done;
+  }
+
+  Future<void> _reload() async {
+    if (!supported || _disposed) return;
     try {
       final next = (await AppConfig.load()).customerDisplay;
       if (_disposed) return;
@@ -80,7 +93,11 @@ class CustomerDisplay {
             appControllerProvider.select((s) => (s.phase, s.context?.company.name)), (_, _) => _onApp()),
         _container.listen(tillLanguageProvider.select((l) => l.screen), (_, _) => _onApp()),
       ];
-      _lifecycle = AppLifecycleListener(onDetach: () => unawaited(_stop()));
+      _lifecycle = AppLifecycleListener(onExitRequested: () async {
+        // Long enough to blank a working display, too short to be noticed.
+        await _stop(wait: const Duration(milliseconds: 300));
+        return AppExitResponse.exit;
+      });
       _guard(_idle);
     } catch (e) {
       debugPrint('Customer display unavailable: $e');
@@ -90,7 +107,7 @@ class CustomerDisplay {
   void _connect() => _sender = DisplaySender(
       _platform.open(_settings.port, _settings.baud, displayInit(_settings.kind)));
 
-  Future<void> _stop() async {
+  Future<void> _stop({Duration wait = const Duration(seconds: 2)}) async {
     for (final s in _subscriptions) {
       s.close();
     }
@@ -102,7 +119,8 @@ class CustomerDisplay {
     _scene = _Scene.idle;
     final sender = _sender;
     _sender = null;
-    await sender?.close();
+    await sender?.close(
+        last: displayClear(_settings.kind, lights: _settings.lights), wait: wait);
   }
 
   void dispose() {
@@ -112,7 +130,9 @@ class CustomerDisplay {
 
   /// Sends the test message with [settings] as typed in Setup, saved or not.
   /// True when the port took it — whether it can be read is for a person to see.
-  Future<bool> test(DisplaySettings settings) async {
+  Future<bool> test(DisplaySettings settings) => _inTurn(() => _test(settings));
+
+  Future<bool> _test(DisplaySettings settings) async {
     // The running display may hold the very port being tested.
     final running = _sender;
     if (running != null) {
@@ -132,8 +152,9 @@ class CustomerDisplay {
     } catch (_) {
       ok = false;
     }
-    // Back on the saved settings; the test stays readable until the next message.
-    if (running != null && !_disposed) _connect();
+    // Back on the saved settings, unless the display was stopped meanwhile. The
+    // test stays readable until the next message.
+    if (running != null && _sender == null && _subscriptions.isNotEmpty) _connect();
     return ok;
   }
 
@@ -185,11 +206,14 @@ class CustomerDisplay {
   /// The receipt of the last sale was closed.
   void saleEnded() => _guard(() {
         if (_scene != _Scene.paid) return;
+        void next() {
+          if (_scene == _Scene.paid) _basket(_container.read(cartProvider), null);
+        }
+
+        _paidTimer?.cancel();
         final left = paidHold - DateTime.now().difference(_paidAt);
-        if (left <= Duration.zero) return _idle();
-        _paidTimer = Timer(left, () => _guard(() {
-              if (_scene == _Scene.paid) _idle();
-            }));
+        if (left <= Duration.zero) return next();
+        _paidTimer = Timer(left, () => _guard(next));
       });
 
   // ----------------------------------------------------------- basket, shift

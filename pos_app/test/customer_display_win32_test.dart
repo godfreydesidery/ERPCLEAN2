@@ -41,6 +41,19 @@ void main() {
     expect(await link.send(bytes([1])), isFalse, reason: 'closed for good');
   });
 
+  test('close leaves its last bytes behind, but never opens a port for them', () async {
+    final (name, h) = pipe();
+    final used = IsolateDisplayLink(name, 9600, bytes([]), serial: false);
+    expect(await used.send(bytes([1])), isTrue);
+    await used.close(bytes([0x0C]));
+    expect(read(h), [1, 0x0C]);
+    CloseHandle(h);
+
+    final unreachable = IsolateDisplayLink(r'\\.\pipe\orbix-display-none', 9600, bytes([]), serial: false);
+    expect(await unreachable.send(bytes([1])), isFalse);
+    await unreachable.close(bytes([0x0C]));
+  });
+
   test('something that is not a COM port refuses the settings', () async {
     final (name, h) = pipe();
     final link = IsolateDisplayLink(name, 9600, bytes([]));
