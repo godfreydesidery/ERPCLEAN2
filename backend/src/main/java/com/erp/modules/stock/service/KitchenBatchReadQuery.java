@@ -122,6 +122,12 @@ public class KitchenBatchReadQuery {
         return new PageImpl<>(rows, pageable, total == null ? 0 : total);
     }
 
+    /** One batch at a time per company, to the end of the transaction. */
+    void lockBatches(Long companyId) {
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended('KITCHEN_BATCH:' || ?, 0))",
+                rs -> { }, String.valueOf(companyId));
+    }
+
     /** What else came in at the batch's location after it, net of what was sent back or reversed. */
     BigDecimal receivedSince(KitchenBatch batch) {
         BigDecimal in = jdbc.queryForObject("""
@@ -130,8 +136,8 @@ public class KitchenBatchReadQuery {
                  WHERE m.company_id = ? AND m.branch_id = ? AND m.location_id = ? AND m.product_id = ?
                    AND m.id > (SELECT x.id FROM stock_movements x WHERE x.uid = ?)
                    AND (m.movement_type IN ('GOODS_RECEIPT', 'GOODS_RECEIPT_REVERSAL',
-                                            'PRODUCTION_RECEIPT', 'PRODUCTION_RECEIPT_REVERSAL',
-                                            'TRANSFER_IN', 'OPENING_BALANCE')
+                                            'PRODUCTION_RECEIPT', 'TRANSFER_IN',
+                                            'OPENING_BALANCE')
                         OR (m.movement_type = 'ADJUSTMENT' AND m.quantity > 0))
                 """, BigDecimal.class, batch.getCompanyId(), batch.getBranchId(),
                 batch.getLocationId(), batch.getProductId(), batch.getMovementUid());

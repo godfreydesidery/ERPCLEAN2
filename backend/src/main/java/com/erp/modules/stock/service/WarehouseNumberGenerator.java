@@ -55,8 +55,7 @@ public class WarehouseNumberGenerator {
     }
 
     /**
-     * Allocates the next kitchen batch number: {@code KB-0001} (ADR-0085 B-4). Holds the company's
-     * sequence row to the end of the transaction, so two requests for one batch wait in line.
+     * Allocates the next kitchen batch number: {@code KB-0001} (ADR-0085 B-4).
      */
     @Transactional(propagation = Propagation.REQUIRED)
     public String nextKitchenBatch(Long companyId) {

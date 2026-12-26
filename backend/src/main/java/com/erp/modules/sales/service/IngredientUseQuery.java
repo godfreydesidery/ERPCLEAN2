@@ -39,7 +39,7 @@ public class IngredientUseQuery {
                        SUM(m.quantity) FILTER (WHERE m.occurred_at < ?)  AS net,
                        SUM(m.quantity) FILTER (WHERE m.occurred_at < ? AND (m.movement_type IN
                            ('GOODS_RECEIPT', 'GOODS_RECEIPT_REVERSAL', 'PURCHASE_RETURN',
-                            'PRODUCTION_RECEIPT', 'PRODUCTION_RECEIPT_REVERSAL', 'OPENING_BALANCE')
+                            'PRODUCTION_RECEIPT', 'OPENING_BALANCE')
                            OR (m.movement_type = 'ADJUSTMENT'
                                AND m.reason_code IN ('OPENING_STOCK', 'RECEIPT_CORRECTION'))))
                                                                          AS received,

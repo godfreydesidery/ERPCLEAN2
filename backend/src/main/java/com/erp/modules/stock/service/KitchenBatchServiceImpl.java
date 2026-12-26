@@ -122,14 +122,15 @@ public class KitchenBatchServiceImpl implements KitchenBatchService {
         if (earlier.isPresent()) {
             return read.get(companyId, earlier.get().getId());
         }
-        // Taking the number waits for a twin of this request; what it made is then visible.
-        String number = numbers.nextKitchenBatch(companyId);
+        // Waits for a twin of this request; what it made is then visible.
+        read.lockBatches(companyId);
         earlier = alreadyMade(companyId, key, product, quantity, place);
         if (earlier.isPresent()) {
             return read.get(companyId, earlier.get().getId());
         }
 
         List<Ingredient> ingredients = ingredients(companyId, product, quantity, request.lines());
+        String number = numbers.nextKitchenBatch(companyId);
         LocalDate expiry = request.expiryDate();
         String lot = lotNumber(companyId, product, request, number, expiry);
         Map<Long, StockOnHand> rows = lockRows(companyId, place, ingredients, product.id());
@@ -191,9 +192,11 @@ public class KitchenBatchServiceImpl implements KitchenBatchService {
         String note = "Batch " + batch.getNumber() + " reversed";
         valuation.reverseReceipt(batch.getCompanyId(), batch.getBranchId(), batch.getLocationId(),
                 batch.getProductId(), batch.getQuantity(), batch.getTotalCost());
+        // A receipt of less than nothing: the movement type of a reversed production receipt is longer
+        // than its column, so it cannot be stored.
         posting.post(batch.getCompanyId(), batch.getBranchId(), batch.getLocationId(),
                 batch.getProductId(), batch.getQuantity().negate(),
-                MovementType.PRODUCTION_RECEIPT_REVERSAL, null, DOCUMENT_TYPE, batch.getUid(), null,
+                MovementType.PRODUCTION_RECEIPT, null, DOCUMENT_TYPE, batch.getUid(), null,
                 note, now, principal.userId(), batch.getUnitCost(), batch.getTotalCost().negate(),
                 null, null, null, null, batch.getLotNumber() == null ? BatchChoice.NO_BATCH
                         : BatchChoice.of(batch.getLotNumber()));
