@@ -63,10 +63,16 @@ export interface BudgetVersionDto {
   seededFromVersionUid: string | null;
   submittedAt: string | null;
   submittedBy: string | null;
+  /** Display name; absent from servers older than this field. */
+  submittedByName?: string | null;
   approvedAt: string | null;
   approvedBy: string | null;
+  /** Display name; absent from servers older than this field. */
+  approvedByName?: string | null;
   rejectedAt: string | null;
   rejectedBy: string | null;
+  /** Display name; absent from servers older than this field. */
+  rejectedByName?: string | null;
   supersededAt: string | null;
   decisionReason: string | null;
   version: string;

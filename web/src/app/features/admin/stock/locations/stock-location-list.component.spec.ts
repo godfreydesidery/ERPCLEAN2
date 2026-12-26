@@ -404,3 +404,26 @@ describe('StockLocationListComponent', () => {
     });
   });
 });
+
+describe('StockLocationListComponent — inactive in-transit location (G-37)', () => {
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function textFor(status: 'ACTIVE' | 'INACTIVE'): Promise<string> {
+    vi.useFakeTimers();
+    const row = { ...STUB_LOCATION, uid: 'T1', code: 'TRANSIT-B1', name: 'In transit', isDefault: false, status };
+    makeBed({ listSpy: vi.fn(() => of({ ...locationPage(), rows: [STUB_LOCATION, row] })) });
+    const fixture = TestBed.createComponent(StockLocationListComponent);
+    fixture.detectChanges();
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return fixture.nativeElement.textContent;
+  }
+
+  it('warns when it is inactive', async () => {
+    expect(await textFor('INACTIVE')).toContain('TRANSIT-B1 is inactive');
+  });
+
+  it('says nothing when it is active', async () => {
+    expect(await textFor('ACTIVE')).not.toContain('is inactive');
+  });
+});

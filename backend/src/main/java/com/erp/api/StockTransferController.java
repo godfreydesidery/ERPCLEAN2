@@ -310,7 +310,7 @@ public class StockTransferController {
         if (unvalued > 0) {
             footerLines.add("Note: " + unvalued + " of " + lines.size()
                     + (lines.size() == 1 ? " line has" : " lines have")
-                    + " no cost on record, and " + (unvalued == 1 ? "is" : "are")
+                    + " no stock cost at the sending branch, and " + (unvalued == 1 ? "is" : "are")
                     + " left out of the total value.");
         }
         if (withEntered) {

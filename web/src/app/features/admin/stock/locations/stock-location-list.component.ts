@@ -82,6 +82,11 @@ export class StockLocationListComponent {
   readonly meta = signal<PageMeta>({ page: 0, size: DEFAULT_SIZE, totalElements: 0, totalPages: 0, hasNext: false });
   readonly state = signal<'loading' | 'idle' | 'error' | 'forbidden'>('idle');
   readonly currentPage = signal(0);
+  /** Without an active in-transit location no transfer can be sent into the branch. */
+  readonly inactiveTransit = computed(() => {
+    const transit = this.rows().filter((r) => r.code.toUpperCase().startsWith('TRANSIT-'));
+    return transit.some((r) => r.status === 'ACTIVE') ? undefined : transit[0];
+  });
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
   // ── Permissions ───────────────────────────────────────────────────────────

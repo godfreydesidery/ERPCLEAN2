@@ -43,6 +43,13 @@
     </div>
   }
 
+  @if (inactiveTransit(); as t) {
+    <div class="alert alert-warning" role="alert">
+      The in-transit location {{ t.code }} is inactive, so stock transfers into this branch cannot be
+      sent. Reactivate it.
+    </div>
+  }
+
   <!-- Create form -->
   @if (showCreateForm() && canManage()) {
     <app-modal title="New stock location" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">

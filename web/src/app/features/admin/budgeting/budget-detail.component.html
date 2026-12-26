@@ -130,15 +130,15 @@
                 <dl class="row mb-2 small">
                   @if (v.submittedAt) {
                     <dt class="col-sm-3 text-muted">Submitted</dt>
-                    <dd class="col-sm-9">{{ v.submittedAt | slice:0:10 }} by {{ v.submittedBy }}</dd>
+                    <dd class="col-sm-9">{{ v.submittedAt | slice:0:10 }} by {{ v.submittedByName ?? 'unknown user' }}</dd>
                   }
                   @if (v.approvedAt) {
                     <dt class="col-sm-3 text-muted">Approved</dt>
-                    <dd class="col-sm-9">{{ v.approvedAt | slice:0:10 }} by {{ v.approvedBy }}</dd>
+                    <dd class="col-sm-9">{{ v.approvedAt | slice:0:10 }} by {{ v.approvedByName ?? 'unknown user' }}</dd>
                   }
                   @if (v.rejectedAt) {
                     <dt class="col-sm-3 text-muted">Rejected</dt>
-                    <dd class="col-sm-9">{{ v.rejectedAt | slice:0:10 }} by {{ v.rejectedBy }}</dd>
+                    <dd class="col-sm-9">{{ v.rejectedAt | slice:0:10 }} by {{ v.rejectedByName ?? 'unknown user' }}</dd>
                   }
                   @if (v.decisionReason) {
                     <dt class="col-sm-3 text-muted">Reason</dt>
