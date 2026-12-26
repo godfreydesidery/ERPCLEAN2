@@ -279,6 +279,10 @@ public class SalesInvoiceLine {
             if (lineDiscountAmount != null) {
                 lineDiscountAmount = lineDiscountAmount.divide(divisor, 4, RoundingMode.HALF_UP);
             }
+            if (promotionDiscountAmount != null) {
+                promotionDiscountAmount =
+                        promotionDiscountAmount.divide(divisor, 4, RoundingMode.HALF_UP);
+            }
         }
         vatStatus = relievedStatus;
         vatRate = BigDecimal.ZERO;
