@@ -64,6 +64,7 @@ class StepUpAuthServiceImplTest {
     private static final int    MAX_ATTEMPTS = 5;
 
     private AppUserRepository     users;
+    private com.erp.modules.iam.repository.OrganisationRepository organisations;
     private PermissionRepository  permissions;
     private PasswordEncoder       passwordEncoder;
     private PermissionResolver    permissionResolver;
@@ -77,8 +78,10 @@ class StepUpAuthServiceImplTest {
         passwordEncoder    = mock(PasswordEncoder.class);
         permissionResolver = mock(PermissionResolver.class);
         audit              = mock(AuditService.class);
+        organisations      = mock(com.erp.modules.iam.repository.OrganisationRepository.class);
         service = new StepUpAuthServiceImpl(
                 users,
+                organisations,
                 permissions,
                 passwordEncoder,
                 permissionResolver,
@@ -167,6 +170,33 @@ class StepUpAuthServiceImplTest {
         assertThat(event.action()).isEqualTo(AuditActions.AUTH_STEP_UP_SUCCESS);
         assertThat(event.targetUid()).isEqualTo(MANAGER_UID);
         assertThat(event.detail()).containsEntry("permissionCode", CODE);
+    }
+
+    @Test
+    void shortName_isReadWithTheCallersOwnOrganisationAlias() {
+        AppUser m = manager();
+        givenOwnAlias("shop");
+        when(users.findByUsername("manager@shop")).thenReturn(Optional.of(m));
+        givenPasswordMatches(true);
+        givenPermissionSeeded();
+        givenAuthoriserHoldsPermission(true);
+
+        assertThat(service.verifyAuthority(" Manager ", "secret", CODE).authorised()).isTrue();
+    }
+
+    @Test
+    void shortName_unknownInOwnOrganisation_isRefused_andANameWithAnAtIsNeverCompleted() {
+        givenOwnAlias("shop");
+
+        assertThat(service.verifyAuthority("manager", "secret", CODE).authorised()).isFalse();
+        assertThat(service.verifyAuthority("manager@other", "secret", CODE).authorised()).isFalse();
+        verify(users, never()).findByUsername("manager@other@shop");
+    }
+
+    private void givenOwnAlias(String alias) {
+        var own = mock(com.erp.modules.iam.domain.entity.Organisation.class);
+        when(own.getAlias()).thenReturn(alias);
+        when(organisations.findScopedById(ORG_ID)).thenReturn(Optional.of(own));
     }
 
     @Test

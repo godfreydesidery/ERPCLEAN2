@@ -525,7 +525,7 @@ class PendingOperationIT extends PostgresIntegrationTest {
 
     private void policy(PendingOperationType type, BigDecimal from, String branchUid) {
         signIn(root);
-        policies.create(new CreateApprovalPolicyRequest(company.getId(), type.name(), type + " policy",
+        policies.create(new CreateApprovalPolicyRequest(company.getId(), type.policyType(), type + " policy",
                 branchUid == null ? PolicyBranchScope.COMPANY_WIDE : PolicyBranchScope.BRANCH, branchUid,
                 from, null, null, List.of(new PolicyStepInputDto(1, "PAY_APPROVER"))));
     }

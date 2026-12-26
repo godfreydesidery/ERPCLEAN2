@@ -2,7 +2,9 @@ package com.erp.modules.iam.service;
 
 import com.erp.modules.iam.domain.dto.AuthorityVerificationDto;
 import com.erp.modules.iam.domain.entity.AppUser;
+import com.erp.modules.iam.domain.entity.Organisation;
 import com.erp.modules.iam.repository.AppUserRepository;
+import com.erp.modules.iam.repository.OrganisationRepository;
 import com.erp.modules.iam.repository.PermissionRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -89,6 +91,7 @@ public class StepUpAuthServiceImpl implements StepUpAuthService {
     private static final int PRUNE_ABOVE = 512;
 
     private final AppUserRepository users;
+    private final OrganisationRepository organisations;
     private final PermissionRepository permissions;
     private final PasswordEncoder passwordEncoder;
     private final PermissionResolver permissionResolver;
@@ -105,6 +108,7 @@ public class StepUpAuthServiceImpl implements StepUpAuthService {
     private final ConcurrentHashMap<Long, Throttle> throttles = new ConcurrentHashMap<>();
 
     public StepUpAuthServiceImpl(AppUserRepository users,
+                                 OrganisationRepository organisations,
                                  PermissionRepository permissions,
                                  PasswordEncoder passwordEncoder,
                                  PermissionResolver permissionResolver,
@@ -113,6 +117,7 @@ public class StepUpAuthServiceImpl implements StepUpAuthService {
                                  TenancyScopeEnforcer tenancy) {
         this.tenancy = tenancy;
         this.users = users;
+        this.organisations = organisations;
         this.permissions = permissions;
         this.passwordEncoder = passwordEncoder;
         this.permissionResolver = permissionResolver;
@@ -137,7 +142,7 @@ public class StepUpAuthServiceImpl implements StepUpAuthService {
             return refuse(code, attemptedUsername, null, "THROTTLED", THROTTLED_MESSAGE, false);
         }
 
-        AppUser authoriser = users.findByUsername(attemptedUsername).orElse(null);
+        AppUser authoriser = findByTypedName(attemptedUsername, caller);
 
         // P2-3 (ADR-0062): findByUsername is a GLOBAL lookup, so without this a supervisor in one
         // tenant could authorise a till override in another. Collapsed to the unknown-user path
@@ -324,6 +329,23 @@ public class StepUpAuthServiceImpl implements StepUpAuthService {
     // -------------------------------------------------------------------------
 
     /**
+     * The account a typed name refers to. An exact match wins, as at sign-in; otherwise a name typed
+     * without an {@code @} is read as {@code name@alias} of the CALLER's own organisation, so the
+     * short name staff sign in with also works for an approval. It never looks in another tenant.
+     */
+    private AppUser findByTypedName(String typed, RequestContext.Principal caller) {
+        AppUser exact = users.findByUsername(typed).orElse(null);
+        if (exact != null || typed.isEmpty() || typed.indexOf('@') >= 0
+                || caller.organisationId() == null) {
+            return exact;
+        }
+        return organisations.findScopedById(caller.organisationId())
+                .map(Organisation::getAlias)
+                .flatMap(alias -> users.findByUsername(typed + "@" + alias))
+                .orElse(null);
+    }
+
+    /**
      * Audit + deny for the uid re-verification path. Written with {@code recordIndependent} because
      * the caller is about to roll its own transaction back on the refusal, and an audit row written
      * inside that transaction would roll back with it — losing precisely the record of the attempt.
@@ -356,7 +378,7 @@ public class StepUpAuthServiceImpl implements StepUpAuthService {
         if (isThrottled(caller.userId(), now)) {
             return refuse(code, attemptedUsername, null, "THROTTLED", THROTTLED_MESSAGE, false);
         }
-        AppUser waiter = users.findByUsername(attemptedUsername).orElse(null);
+        AppUser waiter = findByTypedName(attemptedUsername, caller);
         if (waiter != null && !tenancy.isSameTenant(caller, waiter.getOrganisationId())) {
             waiter = null;
         }
