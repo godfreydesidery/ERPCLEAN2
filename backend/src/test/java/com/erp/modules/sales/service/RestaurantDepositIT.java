@@ -515,7 +515,8 @@ class RestaurantDepositIT extends RestaurantServiceITBase {
                 .satisfies(d -> assertThat(d.reason()).isEqualTo("Changed plans"));
 
         // The whole rest; the booking can then be cancelled, which held money stops.
-        assertThatThrownBy(() -> reservations.cancel(b.uid(), "Rain")).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> reservations.cancel(b.uid(), "Rain"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("still holds a deposit");
         refund(b.uid(), "r-2", null, manager.getUid());
         assertThat(held(b)).isZero();
         reservations.cancel(b.uid(), "Rain");
