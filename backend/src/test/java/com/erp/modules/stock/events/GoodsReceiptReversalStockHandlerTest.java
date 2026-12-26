@@ -122,11 +122,11 @@ class GoodsReceiptReversalStockHandlerTest {
         // Lot A must lose exactly its own line's qty (5), never movementForLineB's qty (8).
         verify(batchService).reverseReceiptQty(
                 COMPANY_ID, BRANCH_ID, MOVEMENT_LOCATION_ID, PRODUCT_ID,
-                "LOT-A", new BigDecimal("5"), null);
+                "LOT-A", new BigDecimal("5"), null, null);
         // Lot B must lose exactly its own line's qty (8), never movementForLineA's qty (5).
         verify(batchService).reverseReceiptQty(
                 COMPANY_ID, BRANCH_ID, MOVEMENT_LOCATION_ID, PRODUCT_ID,
-                "LOT-B", new BigDecimal("8"), null);
+                "LOT-B", new BigDecimal("8"), null, null);
     }
 
     // ── FIX B — lot-tracked product, blank lot → UNTRACKED sentinel is reversed ────────────────
@@ -148,7 +148,7 @@ class GoodsReceiptReversalStockHandlerTest {
 
         verify(batchService).reverseReceiptQty(
                 COMPANY_ID, BRANCH_ID, MOVEMENT_LOCATION_ID, PRODUCT_ID,
-                "UNTRACKED", new BigDecimal("12"), null);
+                "UNTRACKED", new BigDecimal("12"), null, null);
     }
 
     @Test
@@ -166,7 +166,7 @@ class GoodsReceiptReversalStockHandlerTest {
         handler.handle(buildEvent(payload));
 
         verify(batchService, never()).reverseReceiptQty(
-                anyLong(), anyLong(), anyLong(), anyLong(), anyString(), any(), any());
+                anyLong(), anyLong(), anyLong(), anyLong(), anyString(), any(), any(), any());
     }
 
     // ── FIX C — batch reversal uses the movement's OWN location, not a re-resolved default ─────
@@ -195,10 +195,10 @@ class GoodsReceiptReversalStockHandlerTest {
 
         verify(batchService).reverseReceiptQty(
                 COMPANY_ID, BRANCH_ID, MOVEMENT_LOCATION_ID, PRODUCT_ID,
-                "LOT-X", new BigDecimal("6"), null);
+                "LOT-X", new BigDecimal("6"), null, null);
         verify(batchService, never()).reverseReceiptQty(
                 any(), any(), org.mockito.ArgumentMatchers.eq(STALE_DEFAULT_LOCATION_ID),
-                any(), any(), any(), any());
+                any(), any(), any(), any(), any());
     }
 
     // ── Serials — location-independent, unchanged ───────────────────────────────────────────────
@@ -234,7 +234,7 @@ class GoodsReceiptReversalStockHandlerTest {
         verify(movementRepository, never())
                 .findBySourceDocumentUidAndMovementType(anyString(), any(MovementType.class));
         verify(batchService, never()).reverseReceiptQty(
-                any(), any(), any(), any(), any(), any(), any());
+                any(), any(), any(), any(), any(), any(), any(), any());
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────────────────────

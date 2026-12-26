@@ -5,6 +5,7 @@ import com.erp.modules.iam.repository.BranchRepository;
 import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.service.ProductService;
 import com.erp.modules.stock.domain.dto.CreateStockTransferRequest;
+import com.erp.modules.stock.domain.dto.ProductBatches;
 import com.erp.modules.stock.domain.dto.StockTransferDto;
 import com.erp.modules.stock.domain.dto.StockTransferLineDto;
 import com.erp.modules.stock.domain.dto.TransferDispatchedPayload;
@@ -75,6 +76,7 @@ public class StockTransferServiceImpl implements StockTransferService {
     /** ADR-0078: which IMEI / serial numbers travel, and where they are now. */
     private final StockTransferLineSerialRepository lineSerials;
     private final StockSerialService           serialService;
+    private final BatchStockService            batchStock;
 
     public StockTransferServiceImpl(StockTransferRepository transfers,
                                      StockTransferLineRepository transferLines,
@@ -90,7 +92,9 @@ public class StockTransferServiceImpl implements StockTransferService {
                                      BranchRepository branches,
                                      StockLocationRepository locations,
                                      StockTransferLineSerialRepository lineSerials,
-                                     StockSerialService serialService) {
+                                     StockSerialService serialService,
+                                     BatchStockService batchStock) {
+        this.batchStock       = batchStock;
         this.lineSerials      = lineSerials;
         this.serialService    = serialService;
         this.transfers        = transfers;
@@ -132,13 +136,26 @@ public class StockTransferServiceImpl implements StockTransferService {
         // (non-stock) item would create phantom on-hand rows; the same product on two lines is
         // almost always a typo and makes the printed note and the receipt hard to check.
         java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.Set<String> withoutLot = new java.util.HashSet<>();
+        java.util.Set<String> lotted = new java.util.HashSet<>();
         for (CreateStockTransferRequest.LineRequest lineReq : request.lines()) {
             ProductDto p = productService.getByUid(lineReq.productUid());
             if (!p.stockable()) {
                 throw new IllegalArgumentException(
                         p.name() + " is not a stock item, so it can't be transferred.");
             }
-            if (!seen.add(p.uid())) {
+            // One product may take two lines only to send two named batches (ADR-0083).
+            String lot = lotOf(lineReq.lotNumber());
+            if (lot != null && !p.lotTracked()) {
+                throw new IllegalArgumentException(
+                        p.name() + " is not tracked by batch. Remove the batch number.");
+            }
+            boolean repeated = lot == null ? !withoutLot.add(p.uid()) || lotted.contains(p.uid())
+                    : !seen.add(p.uid() + '\n' + lot) || withoutLot.contains(p.uid());
+            if (lot != null) {
+                lotted.add(p.uid());
+            }
+            if (repeated) {
                 throw new IllegalArgumentException(
                         p.name() + " appears on more than one line. Combine them into one line.");
             }
@@ -194,6 +211,7 @@ public class StockTransferServiceImpl implements StockTransferService {
             if (lineReq.enteredUnitCost() != null) {
                 line.setEnteredUnitCost(lineReq.enteredUnitCost().setScale(SCALE, RM));
             }
+            line.setLotNumber(lotOf(lineReq.lotNumber()));
             transferLines.save(line);
         }
 
@@ -248,6 +266,7 @@ public class StockTransferServiceImpl implements StockTransferService {
             }
         }
 
+        assertBatchesInStock(transfer, lines);
         Instant now = Instant.now();
 
         for (StockTransferLine line : lines) {
@@ -332,6 +351,8 @@ public class StockTransferServiceImpl implements StockTransferService {
                 }
             }
         }
+
+        assertBatchesInStock(transfer, lines);
 
         Long inTransitLocId = locationResolver.inTransitLocationId(
                 principal.companyId(), transfer.getDestBranchId());
@@ -661,6 +682,32 @@ public class StockTransferServiceImpl implements StockTransferService {
                 .orElse(null);
     }
 
+    private static String lotOf(String lotNumber) {
+        return lotNumber == null || lotNumber.isBlank() ? null : lotNumber.trim();
+    }
+
+    /** Refuses to send more of a named batch than the source location holds (ADR-0083). */
+    private void assertBatchesInStock(StockTransfer transfer, List<StockTransferLine> lines) {
+        List<StockTransferLine> named = lines.stream().filter(l -> l.getLotNumber() != null).toList();
+        if (named.isEmpty()) {
+            return;
+        }
+        Map<Long, ProductBatches> here = batchStock.batchesOf(transfer.getCompanyId(),
+                transfer.getSourceBranchId(), transfer.getSourceLocationId(),
+                named.stream().map(StockTransferLine::getProductId).distinct().toList());
+        for (StockTransferLine l : named) {
+            ProductBatches b = here.get(l.getProductId());
+            BigDecimal qty = b == null ? BigDecimal.ZERO : b.lots().stream()
+                    .filter(x -> x.lotNumber().equals(l.getLotNumber()))
+                    .map(ProductBatches.Lot::qty).findFirst().orElse(BigDecimal.ZERO);
+            if (qty.compareTo(l.getQtyTransferredBase()) < 0) {
+                throw new ConflictException("Batch " + l.getLotNumber() + " of " + l.getProductName()
+                        + " has only " + qty.stripTrailingZeros().toPlainString()
+                        + " in stock at the source location.");
+            }
+        }
+    }
+
     /**
      * Resolves source/dest branch and location names at read time (mirrors
      * SalesOrderServiceImpl.buildDto's customer/branch enrichment). Defensive: a missing branch or
@@ -679,7 +726,8 @@ public class StockTransferServiceImpl implements StockTransferService {
                         l.getEnteredUnitCost(), enteredValueOf(l),
                         units.containsKey(l.getId()) || (draft && isSerialTracked(l.getProductId())),
                         units.getOrDefault(l.getId(), List.of()).stream()
-                                .map(StockTransferLineSerial::getSerialNumber).toList()))
+                                .map(StockTransferLineSerial::getSerialNumber).toList(),
+                        l.getLotNumber()))
                 .toList();
 
         Branch srcBranch = branches.findById(t.getSourceBranchId()).orElse(null);

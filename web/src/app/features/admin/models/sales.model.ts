@@ -1,3 +1,4 @@
+import type { BatchPick, ExpiredStockAction, LineBatchDto } from '../stock/batches/stock-batch.model';
 /**
  * Sales feature models — mirrors backend DTOs exactly.
  * All Long id fields are typed `string` (wire contract: Jackson stringifies Longs).
@@ -115,6 +116,8 @@ export interface SalesInvoiceLineDto {
   serialTracked?: boolean;
   /** The units on this line; empty for any other product. */
   serials?: SoldSerialDto[];
+  /** ADR-0083: the batches on this line. */
+  batches?: LineBatchDto[];
 }
 
 /** ADR-0078: a unit on a sale or delivery line and the warranty given on it. */
@@ -205,6 +208,9 @@ export interface AddInvoiceLineRequest {
    * a uid is not by itself an approval. Omitted on every ordinary line.
    */
   discountAuthorisedByUid?: string;
+  /** ADR-0083: omitted or empty = the server chooses. */
+  batches?: BatchPick[];
+  expiredAuthorisedByUid?: string;
 }
 
 /**
@@ -217,6 +223,8 @@ export interface UpdateInvoiceLineRequest {
   lineDiscountAmount?: string;
   lineDiscountPercent?: string;
   discountAuthorisedByUid?: string;
+  batches?: BatchPick[];
+  expiredAuthorisedByUid?: string;
 }
 
 /**
@@ -307,6 +315,12 @@ export interface SalesSettingsDto {
   posSessionServerDefaultHours: number;
   /** Days after a sale that another shift may take its items back (V128). 0 = off. */
   posReturnDays: number;
+  /** ADR-0083: what happens when only expired stock is left. */
+  expiredStockAction: ExpiredStockAction;
+  /** ADR-0083: may the cashier pick a batch. */
+  allowBatchChoice: boolean;
+  /** ADR-0083: stock expiring within this many days is "near expiry". */
+  nearExpiryDays: number;
 }
 
 /**
@@ -342,6 +356,9 @@ export interface UpdateSalesSettingsRequest {
   posSessionMaxOpenHours: number | null;
   /** Days after a sale that another shift may take its items back (V128): 0 = off, up to 365. */
   posReturnDays: number;
+  expiredStockAction: ExpiredStockAction;
+  allowBatchChoice: boolean;
+  nearExpiryDays: number;
 }
 
 // ── FiscalReceiptDto (D-6: EFD / fiscal receipts, ADR-0049) ───────────────────
@@ -364,4 +381,10 @@ export interface FiscalReceiptDto {
   errorDetail: string | null;
   version: string;
   createdAt: string;
+}
+
+/** PUT .../lines/{lineUid}/batches (ADR-0083). */
+export interface SetLineBatchesRequest {
+  batches: BatchPick[];
+  expiredAuthorisedByUid?: string;
 }

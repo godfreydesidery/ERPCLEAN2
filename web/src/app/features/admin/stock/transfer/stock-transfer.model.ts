@@ -34,6 +34,8 @@ export interface StockTransferLineDto {
   serialTracked?: boolean;
   /** The units that left on this line. */
   serialNumbers?: string[];
+  /** ADR-0083: the batch chosen for this line; null = earliest expiry first. */
+  lotNumber?: string | null;
   /**
    * Cost of ONE `unitName` — so for a line counted in cartons this is the price of a carton, not
    * of a piece. Derived by the backend; never re-derive it here, or the screen and the printed
@@ -113,6 +115,8 @@ export interface StockTransferLineRequest {
    * it never changes how the stock is valued. Omit when blank; the backend rounds to 4 dp.
    */
   enteredUnitCost?: string;
+  /** ADR-0083: omit for earliest expiry first. */
+  lotNumber?: string;
 }
 
 export interface CreateStockTransferRequest {

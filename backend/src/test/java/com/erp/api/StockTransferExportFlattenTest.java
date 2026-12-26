@@ -104,7 +104,7 @@ class StockTransferExportFlattenTest {
                 5L, code, "Konyagi 500ml", "Carton",
                 new BigDecimal(qty), new BigDecimal(qty),
                 dec(unitCost), dec(value), "TZS", dec(entered), dec(enteredValue),
-                false, List.of());
+                false, List.of(), null);
     }
 
     private static BigDecimal dec(String s) {

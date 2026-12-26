@@ -2,7 +2,11 @@ package com.erp.modules.stock.service;
 
 import com.erp.modules.stock.domain.dto.StockBatchDto;
 import com.erp.modules.stock.domain.entity.StockBatch;
+import com.erp.modules.stock.domain.entity.StockBatchEntry;
+import com.erp.modules.stock.domain.entity.StockMovement;
+import com.erp.modules.stock.repository.StockBatchEntryRepository;
 import com.erp.modules.stock.repository.StockBatchRepository;
+import com.erp.modules.stock.repository.StockMovementRepository;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.security.BranchReadGuard;
@@ -23,8 +27,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Lot/batch tracking service (ADR-0028 D-7, BR-INVD-10).
  *
- * <p>FEFO consumption order: earliest expiry first (expiry_date ASC NULLS LAST, id ASC).
- * Overselling stance: lot qty may go negative if the primary stock movement was allowed to proceed.
+ * <p>Stock going out takes from batches in {@link StockBatchLedger}, called by the posting service.
+ * Voiding a receipt may take a batch below zero when part of it was already sold.
  */
 @Service
 @Transactional
@@ -34,13 +38,19 @@ public class StockBatchServiceImpl implements StockBatchService {
 
     private final StockBatchRepository batches;
     private final ScopeGuard           scopeGuard;
+    private final StockBatchEntryRepository entries;
+    private final StockMovementRepository movements;
     private final CompanyCalendar calendar;
     private final BranchReadGuard branchGuard;
 
     public StockBatchServiceImpl(StockBatchRepository batches,
                                   ScopeGuard scopeGuard,
                                   CompanyCalendar calendar,
-                                  BranchReadGuard branchGuard) {
+                                  BranchReadGuard branchGuard,
+                                  StockBatchEntryRepository entries,
+                                  StockMovementRepository movements) {
+        this.entries = entries;
+        this.movements = movements;
         this.branchGuard = branchGuard;
         this.batches    = batches;
         this.scopeGuard = scopeGuard;
@@ -54,7 +64,7 @@ public class StockBatchServiceImpl implements StockBatchService {
     @Override
     public StockBatchDto receiveQty(Long companyId, Long branchId, Long locationId, Long productId,
                                      String lotNumber, LocalDate manufactureDate, LocalDate expiryDate,
-                                     BigDecimal qty, Long actorId) {
+                                     BigDecimal qty, Long actorId, String movementUid) {
         if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Batch receipt qty must be > 0; got: " + qty);
         }
@@ -71,6 +81,7 @@ public class StockBatchServiceImpl implements StockBatchService {
 
         batch.applyDelta(qty, actorId);
         batches.save(batch);
+        recordEntry(batch, movementUid, qty, actorId);
 
         log.debug("StockBatch receiveQty: lot={} product={} qty=+{} → newQtyOnHand={}",
                 lotNumber, productId, qty, batch.getQtyOnHand());
@@ -85,7 +96,7 @@ public class StockBatchServiceImpl implements StockBatchService {
     @Override
     public StockBatchDto reverseReceiptQty(Long companyId, Long branchId, Long locationId,
                                             Long productId, String lotNumber, BigDecimal qty,
-                                            Long actorId) {
+                                            Long actorId, String movementUid) {
         if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Batch reversal qty must be > 0; got: " + qty);
         }
@@ -103,6 +114,7 @@ public class StockBatchServiceImpl implements StockBatchService {
 
         batch.applyDelta(qty.negate(), actorId);
         batches.save(batch);
+        recordEntry(batch, movementUid, qty.negate(), actorId);
 
         log.debug("StockBatch reverseReceiptQty: lot={} product={} qty=-{} → newQtyOnHand={}",
                 lotNumber, productId, qty, batch.getQtyOnHand());
@@ -110,38 +122,14 @@ public class StockBatchServiceImpl implements StockBatchService {
         return toDto(batch);
     }
 
-    // -------------------------------------------------------------------------
-    // consumeFefo
-    // -------------------------------------------------------------------------
-
-    @Override
-    public void consumeFefo(Long companyId, Long locationId, Long productId,
-                             BigDecimal qty, Long actorId) {
-        if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new IllegalArgumentException("FEFO consume qty must be > 0; got: " + qty);
+    /** ADR-0083: ties the change to its stock movement, for lot trace and for returns. */
+    private void recordEntry(StockBatch batch, String movementUid, BigDecimal delta, Long actorId) {
+        if (movementUid == null) {
+            return;   // a posting exception listed before ADR-0083 carries no movement
         }
-
-        List<StockBatch> fefoLots = batches.findForFefoConsume(companyId, locationId, productId);
-        BigDecimal remaining = qty;
-
-        for (StockBatch lot : fefoLots) {
-            if (remaining.compareTo(BigDecimal.ZERO) <= 0) break;
-
-            BigDecimal deduct = remaining.min(lot.getQtyOnHand());
-            lot.applyDelta(deduct.negate(), actorId);
-            batches.save(lot);
-            remaining = remaining.subtract(deduct);
-
-            log.debug("StockBatch consumeFefo: lot={} product={} deducted={} remaining={}",
-                    lot.getLotNumber(), productId, deduct, remaining);
-        }
-
-        if (remaining.compareTo(BigDecimal.ZERO) > 0) {
-            // Overselling stance — log a warning; the primary stock movement already allowed it
-            log.warn("StockBatch consumeFefo: qty {} remaining after exhausting all lots " +
-                    "for product={} location={} company={} — overselling stance applies",
-                    remaining, productId, locationId, companyId);
-        }
+        StockMovement movement = movements.findByUid(movementUid).orElseThrow(
+                () -> NotFoundException.of("StockMovement", movementUid));
+        entries.save(StockBatchEntry.moved(batch, movement.getId(), delta, actorId));
     }
 
     // -------------------------------------------------------------------------

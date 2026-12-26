@@ -110,6 +110,11 @@ public class Product extends UidEntity {
     @Setter
     private Short warrantyMonths;
 
+    /** Days before expiry to warn about this product's batches (V133); null = the company's setting. */
+    @Column(name = "near_expiry_days")
+    @Setter
+    private Integer nearExpiryDays;
+
     /**
      * Expiry-date tracking enabled. When true, batch/lot records must carry an expiry date
      * and FEFO picking is applied. Only meaningful when lotTracked = true.

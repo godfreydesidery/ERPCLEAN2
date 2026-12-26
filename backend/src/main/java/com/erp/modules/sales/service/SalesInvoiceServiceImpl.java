@@ -35,6 +35,7 @@ import com.erp.modules.sales.domain.dto.SaleFinalisedPayload;
 import com.erp.modules.sales.domain.dto.SaleVoidedPayload;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
+import com.erp.modules.sales.domain.dto.SetLineBatchesRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoicePaymentDto;
 import com.erp.modules.sales.domain.dto.TaxRateDto;
 import com.erp.modules.sales.domain.dto.UpdateInvoiceLineRequest;
@@ -158,6 +159,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     private final LateOfflineSaleVoidReversal lateSaleVoidReversal;
     /** ADR-0078: the IMEI / serial numbers on a sale. Does nothing for untracked products. */
     private final SoldSerialService soldSerials;
+
+    /** ADR-0083: which batches a sale is made from. */
+    private final SoldBatchService soldBatches;
     /** ADR-0082: the VAT each line is given, and the buyer copied onto the finalised invoice. */
     private final LineVatPolicy lineVat;
     private final InvoiceBuyerSnapshot buyerSnapshot;
@@ -201,6 +205,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                    LateOfflineSaleVoidReversal lateSaleVoidReversal,
                                    com.erp.modules.iam.service.StepUpAuthService stepUpAuth,
                                    SoldSerialService soldSerials,
+                                   SoldBatchService soldBatches,
                                    LineVatPolicy lineVat,
                                    InvoiceBuyerSnapshot buyerSnapshot,
                                    com.erp.platform.common.tax.VatFacts vatFacts) {
@@ -208,6 +213,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         this.buyerSnapshot = buyerSnapshot;
         this.vatFacts = vatFacts;
         this.soldSerials = soldSerials;
+        this.soldBatches = soldBatches;
         this.lateSaleVoidReversal = lateSaleVoidReversal;
         this.posReturns = posReturns;
         this.stepUpAuth = stepUpAuth;
@@ -457,6 +463,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 ? soldSerials.finaliseLines(inv, lineList, calendar.dateOf(inv.getCompanyId(),
                         offline ? inv.getFinalisedAt() : Instant.now()))
                 : Map.of();
+        // ADR-0083: fixes the batches; after the claim above, whose lock keeps two tills apart.
+        if (issuesStock) {
+            soldBatches.finaliseLines(inv, lineList, calendar.dateOf(inv.getCompanyId(),
+                    offline ? inv.getFinalisedAt() : Instant.now()));
+        }
 
         buyerSnapshot.stamp(inv);
 
@@ -845,6 +856,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         BigDecimal gross = inv.getGrossTotalAmount();
         payments.deleteAll(payments.findByInvoiceId(inv.getId()));
         soldSerials.clearDraftLines(inv.getCompanyId(), draftLines);
+        soldBatches.clearDraftLines(inv.getCompanyId(), draftLines);
         lines.deleteAll(draftLines);
         invoices.delete(inv);
 
@@ -1046,6 +1058,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         if (serialsGiven) {
             soldSerials.setOnDraftLine(inv, saved, product, req.serialNumbers());
         }
+        if ((req.batches() != null && !req.batches().isEmpty())
+                || req.expiredAuthorisedByUid() != null) {
+            soldBatches.setOnDraftLine(inv, saved, req.batches(), req.expiredAuthorisedByUid());
+        }
 
         // Recompute header totals
         recomputeTotals(inv);
@@ -1216,6 +1232,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         boolean serialTracked = SoldSerialService.isTracked(product);
         if (serialTracked) {
             soldSerials.onDraftQuantityChanged(line);
+            soldBatches.clearDraftLines(inv.getCompanyId(), List.of(line));
         }
 
         recomputeTotals(inv);
@@ -1251,9 +1268,27 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         return withSerials(line);
     }
 
+    @Override
+    public SalesInvoiceLineDto setLineBatches(String invoiceUid, String lineUid,
+                                              SetLineBatchesRequest req) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "change the batches on");
+        SalesInvoiceLine line = requireLine(lineUid, inv.getId());
+        soldBatches.setOnDraftLine(inv, line, req.batches(), req.expiredAuthorisedByUid());
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_LINE_UPDATE, "sales_invoice_lines",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of("lineUid", lineUid, "batches", req.batches() == null ? "automatic"
+                        : String.valueOf(req.batches()))));
+        return withSerials(line);
+    }
+
+    private List<SalesInvoiceLineDto> describe(Long companyId, List<SalesInvoiceLineDto> dtos) {
+        return soldBatches.describe(companyId, soldSerials.describe(companyId, dtos));
+    }
+
     private SalesInvoiceLineDto withSerials(SalesInvoiceLine line) {
-        return soldSerials.describe(line.getCompanyId(), List.of(SalesInvoiceLineDto.from(line)))
-                .get(0);
+        return describe(line.getCompanyId(), List.of(SalesInvoiceLineDto.from(line))).get(0);
     }
 
     @Override
@@ -1264,6 +1299,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
 
         SalesInvoiceLine line = requireLine(lineUid, inv.getId());
         soldSerials.clearDraftLines(inv.getCompanyId(), List.of(line));
+        soldBatches.clearDraftLines(inv.getCompanyId(), List.of(line));
         lines.delete(line);
 
         recomputeTotals(inv);
@@ -1278,7 +1314,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     public List<SalesInvoiceLineDto> listLines(String invoiceUid) {
         SalesInvoice inv = requireInvoice(invoiceUid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
-        return soldSerials.describe(inv.getCompanyId(),
+        return describe(inv.getCompanyId(),
                 lines.findByInvoiceIdOrderByLineNo(inv.getId()).stream()
                         .map(SalesInvoiceLineDto::from)
                         .toList());

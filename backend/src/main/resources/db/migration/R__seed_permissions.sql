@@ -215,6 +215,7 @@ INSERT INTO permissions (code, module, description) VALUES
     ('SALES.DELIVERY.CREATE', 'sales', 'Create a delivery against a confirmed sales order (issues stock + COGS)'),
     ('SALES.DELIVERY.VIEW', 'sales', 'View delivery documents'),
     ('SALES.DISCOUNT.OVERRIDE', 'sales', 'Authorise a line discount above the company ceiling (manager step-up)'),
+    ('SALES.EXPIRED.OVERRIDE', 'sales', 'Authorise the sale of a batch that has expired (manager step-up)'),
     ('SALES.DROPSHIP.CREATE', 'sales', 'Flag an SO line as drop-ship and trigger the linked PO'),
     ('SALES.DROPSHIP.VIEW', 'sales', 'View drop-ship SO lines and linked supplier POs'),
     ('SALES.INVOICE.CREATE', 'sales', 'Create and edit draft invoices; add/edit/remove lines; finalise'),
@@ -253,6 +254,8 @@ INSERT INTO permissions (code, module, description) VALUES
     ('STOCK.VAN_RECON.MANAGE', 'stock', 'Create, enter counts on, reconcile and cancel a van-stock reconciliation worksheet'),
     ('STOCK.VAN_RECON.VIEW', 'stock', 'View van-stock reconciliation worksheets'),
     ('STOCK.VIEW', 'stock', 'View on-hand levels and movement history'),
+    ('STOCK.WRITEOFF.APPROVE', 'stock', 'Approve or reject a stock write-off and post it to the books'),
+    ('STOCK.WRITEOFF.CREATE', 'stock', 'Create and submit a stock write-off'),
     ('SUPPLIER.MANAGE', 'parties', 'Create, update and archive suppliers'),
     ('SUPPLIER.IMPORT', 'parties', 'Bulk-import suppliers from a spreadsheet template (mass create/update)'),
     ('SUPPLIER.VIEW', 'parties', 'View and select suppliers'),
@@ -493,6 +496,7 @@ SELECT r.id, p.id FROM (VALUES
   ('STOREKEEPER','INVENTORY.BATCH.VIEW'),
   ('STOREKEEPER','INVENTORY.SERIAL.VIEW'),
   ('STOREKEEPER','INVENTORY.EXPIRY.VIEW'),
+  ('STOREKEEPER','STOCK.WRITEOFF.CREATE'),
   ('STOREKEEPER','PURCHASE.RECEIVE'),
   -- Kilimanjaro 2026-08-08 (K3): receive a walk-in / cash purchase with no prior LPO. The service
   -- auto-raises the backing PO, so the storekeeper never authors spend directly; PO approval
@@ -689,6 +693,7 @@ SELECT r.id, p.id FROM (VALUES
   -- is what the manager step-up verifies against when a discount exceeds the company ceiling;
   -- POS.EXPENSE.VIEW is the cross-session till-expense report the cashier cannot see.
   ('SALES_MANAGER','SALES.DISCOUNT.OVERRIDE'),
+  ('SALES_MANAGER','SALES.EXPIRED.OVERRIDE'),
   ('SALES_MANAGER','POS.EXPENSE.VIEW'),
   -- 2026-08-08 (K1): the sales manager is the till supervisor — they authorise a Z-read via the
   -- step-up prompt — but did not hold POS.SESSION.VIEW, so they could approve a report they were
@@ -750,6 +755,8 @@ SELECT r.id, p.id FROM (VALUES
   ('BRANCH_MANAGER','STOCK.LOCATION.VIEW'),
   ('BRANCH_MANAGER','INVENTORY.VALUATION.VIEW'),
   ('BRANCH_MANAGER','INVENTORY.EXPIRY.VIEW'),
+  ('BRANCH_MANAGER','STOCK.WRITEOFF.CREATE'),
+  ('BRANCH_MANAGER','STOCK.WRITEOFF.APPROVE'),
   ('BRANCH_MANAGER','PURCHASE.ORDER.VIEW'),
   ('BRANCH_MANAGER','PURCHASE.ORDER.APPROVE'),
   ('BRANCH_MANAGER','PURCHASE.REQUISITION.VIEW'),
@@ -778,6 +785,7 @@ SELECT r.id, p.id FROM (VALUES
   ('BRANCH_MANAGER','NOTIFICATION.PREFERENCE.MANAGE'),
   ('BRANCH_MANAGER','DOCUMENT.RENDER'),
   ('BRANCH_MANAGER','SALES.DISCOUNT.OVERRIDE'),
+  ('BRANCH_MANAGER','SALES.EXPIRED.OVERRIDE'),
   ('BRANCH_MANAGER','POS.EXPENSE.VIEW'),
   ('BRANCH_MANAGER','BRANCH.VIEW'),
   -- Gap review 2026-10-10 (ADM-12 / LRB-09, owner-approved): a branch manager could post a stock

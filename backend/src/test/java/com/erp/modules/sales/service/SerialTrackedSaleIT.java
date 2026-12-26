@@ -1050,7 +1050,7 @@ class SerialTrackedSaleIT extends PostgresIntegrationTest {
         ProductDto p = productService.create(new CreateProductRequest(
                 company.getUid(), null, name, null, ProductType.GOODS, true, true, pcsUid, null,
                 VatStatus.STANDARD, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, serialTracked, null, null, warrantyMonths));
+                null, null, null, null, null, null, null, serialTracked, null, null, warrantyMonths, null));
         productService.setPrice(p.uid(), new SetProductPriceRequest(priceListUid, new MoneyDto("1000", "TZS")));
         return productService.getByUid(p.uid());
     }
@@ -1058,7 +1058,7 @@ class SerialTrackedSaleIT extends PostgresIntegrationTest {
     private com.erp.modules.products.domain.dto.UpdateProductRequest tracked(ProductDto p) {
         return new com.erp.modules.products.domain.dto.UpdateProductRequest(p.name(), null,
                 ProductType.GOODS, true, true, pcsUid, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null, null, true, null, null, 6);
+                null, null, null, null, null, null, null, null, null, null, null, true, null, null, 6, null);
     }
 
     private GoodsReceiptDto receive(ProductDto p, String... numbers) {

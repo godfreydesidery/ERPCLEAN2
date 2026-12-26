@@ -586,14 +586,12 @@ class ProductServiceImplTest {
     }
 
     @Test
-    void update_turnLotTrackingOnWithStock_isRefused() {
+    void update_turnLotTrackingOnWithStock_isAllowed_andTheOldStockHasNoBatch() {
         when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
-        when(stock.hasStockOnHand(COMPANY_ID, product.getId())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.updateByUid(product.getUid(), withTracking(true, null, null)))
-                .isInstanceOf(ConflictException.class)
-                .hasMessageContaining("stock on hand");
-        assertThat(product.isLotTracked()).isFalse();
+        service.updateByUid(product.getUid(), withTracking(true, null, null));
+
+        assertThat(product.isLotTracked()).isTrue();
     }
 
     @Test
@@ -608,7 +606,6 @@ class ProductServiceImplTest {
     @Test
     void update_turnLotAndExpiryOnWithoutStock_isApplied() {
         when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
-        when(stock.hasStockOnHand(COMPANY_ID, product.getId())).thenReturn(false);
 
         service.updateByUid(product.getUid(), withTracking(true, null, true));
 

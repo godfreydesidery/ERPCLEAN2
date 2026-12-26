@@ -2,6 +2,7 @@ package com.erp.modules.sales.domain.dto;
 
 import com.erp.modules.sales.domain.enums.BelowCostAction;
 import com.erp.modules.sales.domain.enums.DiscountApprovalAction;
+import com.erp.modules.sales.domain.enums.ExpiredStockAction;
 import com.erp.modules.sales.domain.enums.PosSessionLimitMode;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -69,8 +70,32 @@ public record UpdateSalesSettingsRequest(
          */
         @Min(value = 0, message = RETURN_DAYS_MESSAGE)
         @Max(value = RETURN_DAYS_MAX, message = RETURN_DAYS_MESSAGE)
-        Integer posReturnDays
+        Integer posReturnDays,
+        /** ADR-0083: absent = leave alone, as for the two below. */
+        ExpiredStockAction expiredStockAction,
+        Boolean allowBatchChoice,
+        @Min(value = 1, message = NEAR_EXPIRY_MESSAGE)
+        @Max(value = NEAR_EXPIRY_MAX, message = NEAR_EXPIRY_MESSAGE)
+        Integer nearExpiryDays
 ) {
+
+    public static final int NEAR_EXPIRY_MAX = 730;
+
+    public static final String NEAR_EXPIRY_MESSAGE =
+            "Enter the near-expiry warning as a whole number of days from 1 to 730.";
+
+    /** Back-compatible form predating the batch rules, which are left unchanged. */
+    public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,
+                                      BigDecimal soApprovalThresholdAmount, String currency,
+                                      boolean allowNegativeStock, BelowCostAction belowCostAction,
+                                      DiscountApprovalAction discountApprovalAction,
+                                      BigDecimal maxDiscountPercent,
+                                      PosSessionLimitMode posSessionLimitMode,
+                                      Integer posSessionMaxOpenHours, Integer posReturnDays) {
+        this(companyUid, soApprovalEnabled, soApprovalThresholdAmount, currency,
+                allowNegativeStock, belowCostAction, discountApprovalAction, maxDiscountPercent,
+                posSessionLimitMode, posSessionMaxOpenHours, posReturnDays, null, null, null);
+    }
 
     /** Largest number of days a till may take items back. Mirrors the V128 CHECK. */
     public static final int RETURN_DAYS_MAX = 365;

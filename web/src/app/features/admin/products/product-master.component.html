@@ -365,6 +365,20 @@
                          [disabled]="saving() || stockableDisabled()" />
                   <label class="form-check-label" for="masterExpiryTracked">Expiry tracked</label>
                 </div>
+                @if (showNearExpiry()) {
+                  <div class="mt-2">
+                    <label class="form-label small text-muted mb-1" for="masterNearExpiryDays">
+                      Warn before expiry (days)
+                    </label>
+                    <input id="masterNearExpiryDays" name="masterNearExpiryDays" type="number"
+                           class="form-control form-control-sm" style="max-width:160px"
+                           min="1" max="730" step="1" placeholder="Company setting"
+                           aria-describedby="masterNearExpiryHint"
+                           [ngModel]="fNearExpiryDays()" (ngModelChange)="fNearExpiryDays.set($event)"
+                           [disabled]="saving()" />
+                    <div id="masterNearExpiryHint" class="form-text small">Empty uses the company setting.</div>
+                  </div>
+                }
               </fieldset>
             </div>
 

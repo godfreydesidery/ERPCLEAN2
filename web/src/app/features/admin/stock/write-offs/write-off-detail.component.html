@@ -1,0 +1,158 @@
+<section class="admin-page">
+  @switch (state()) {
+    @case ('loading') {
+      <div class="erp-empty" aria-live="polite">Loading write-off…</div>
+    }
+    @case ('error') {
+      <div class="erp-empty" role="alert">Could not load the write-off.</div>
+    }
+    @default {
+      @if (doc(); as d) {
+        <div class="erp-page-head">
+          <div class="erp-page-head__titles">
+            <a class="small text-muted" routerLink="/admin/stock/write-offs">Back to write-offs</a>
+            <h1>
+              {{ d.number }}
+              <span class="status-tag"
+                    [class.status-tag--neutral]="d.status === 'DRAFT' || d.status === 'CANCELLED'"
+                    [class.status-tag--warn]="d.status === 'SUBMITTED'"
+                    [class.status-tag--ok]="d.status === 'POSTED'"
+                    [class.status-tag--danger]="d.status === 'REJECTED'">{{ d.status | enumLabel }}</span>
+            </h1>
+            <p class="subtitle">{{ reasonLabel(d.reason) }} at {{ d.locationName }}, {{ d.branchName }}</p>
+          </div>
+          <div class="erp-page-head__actions">
+            @if (canCreate() && d.status === 'DRAFT') {
+              <a class="btn btn-outline-secondary" [routerLink]="['/admin/stock/write-offs/uid', d.uid, 'edit']">Edit</a>
+              <button type="button" class="btn btn-primary" [disabled]="busy()" (click)="submit()">Submit</button>
+            }
+            @if (canCreate() && (d.status === 'DRAFT' || d.status === 'SUBMITTED')) {
+              <button type="button" class="btn btn-outline-danger" [disabled]="busy()" (click)="cancel()">
+                Cancel write-off
+              </button>
+            }
+          </div>
+        </div>
+
+        <p class="small mb-2">
+          Created {{ d.createdAt | appDate }} by {{ d.createdByName ?? '—' }}.
+          @if (d.submittedByName) {
+            Submitted by {{ d.submittedByName }}.
+          }
+          @if (d.decidedByName) {
+            Decided by {{ d.decidedByName }} on {{ d.decidedAt | appDate }}.
+          }
+          @if (d.note) {
+            <br>Note: {{ d.note }}
+          }
+          @if (d.decisionNote) {
+            <br>Decision note: {{ d.decisionNote }}
+          }
+        </p>
+
+        <div class="erp-table-wrap mb-3">
+          <table class="erp-table">
+            <caption class="visually-hidden">Write-off lines</caption>
+            <thead>
+              <tr>
+                <th scope="col">Product</th>
+                <th scope="col">Batch</th>
+                <th scope="col">Expires</th>
+                <th scope="col" class="num">Quantity</th>
+                @if (showValue()) {
+                  <th scope="col" class="num">Unit cost</th>
+                  <th scope="col" class="num">Value</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (l of d.lines; track l.uid) {
+                <tr>
+                  <td><span class="mono small">{{ l.productCode }}</span><br>{{ l.productName }}</td>
+                  <td class="mono">{{ l.lotNumber ?? 'No batch' }}</td>
+                  <td>{{ (l.expiryDate | appDate) || '—' }}</td>
+                  <td class="num">{{ l.quantity }} {{ l.unitName }}</td>
+                  @if (showValue()) {
+                    <td class="num">{{ money(l.unitCost) }}</td>
+                    <td class="num">{{ money(l.value) }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (showValue()) {
+          <p class="fw-semibold">
+            {{ d.status === 'DRAFT' || d.status === 'SUBMITTED' ? 'Estimated value, at today’s cost' : 'Total value' }}:
+            {{ money(d.totalValue) }}
+          </p>
+        }
+
+        @if (error(); as msg) {
+          <p class="text-danger small" role="alert">{{ msg }}</p>
+        }
+
+        @if (canDecide()) {
+          <div class="erp-card mb-3">
+            <div class="erp-card__head"><h2>Approve or reject</h2></div>
+            <div class="erp-card__body">
+              <label class="form-label" for="woDecision">Note</label>
+              <input id="woDecision" class="form-control form-control-sm mb-2" maxlength="500"
+                     [ngModel]="decisionNote()" (ngModelChange)="decisionNote.set($event)" />
+              <button type="button" class="btn btn-sm btn-primary me-2" [disabled]="busy()" (click)="approve()">
+                Approve
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy()" (click)="reject()">
+                Reject
+              </button>
+            </div>
+          </div>
+        }
+
+        @if (d.status === 'POSTED') {
+          <div class="erp-card">
+            <div class="erp-card__head"><h2>Supplier claim</h2></div>
+            <div class="erp-card__body">
+              @if (canCreate()) {
+                <form class="row g-2" (ngSubmit)="saveClaim()" aria-label="Supplier claim">
+                  <div class="col-sm-5">
+                    <label class="form-label" for="claimSupplier">Supplier</label>
+                    <app-uid-picker id="claimSupplier" name="claimSupplier" ariaLabel="Supplier"
+                                    placeholder="Search supplier" [options]="claimSupplierSeed()"
+                                    [search]="searchSuppliers" [ngModel]="claimSupplierUid()"
+                                    (ngModelChange)="claimSupplierUid.set($event)" />
+                  </div>
+                  <div class="col-sm-3">
+                    <label class="form-label" for="claimStatus">Claim status</label>
+                    <select id="claimStatus" name="claimStatus" class="form-select form-select-sm"
+                            [ngModel]="claimStatus()" (ngModelChange)="claimStatus.set($event)">
+                      <option value="NONE">No claim</option>
+                      <option value="OPEN">Open</option>
+                      <option value="ACCEPTED">Accepted</option>
+                      <option value="REFUSED">Refused</option>
+                    </select>
+                  </div>
+                  <div class="col-sm-4">
+                    <label class="form-label" for="claimReference">Reference</label>
+                    <input id="claimReference" name="claimReference" class="form-control form-control-sm" maxlength="60"
+                           [ngModel]="claimReference()" (ngModelChange)="claimReference.set($event)" />
+                  </div>
+                  <div class="col-12">
+                    <button type="submit" class="btn btn-sm btn-primary" [disabled]="busy()">Save claim</button>
+                  </div>
+                </form>
+              } @else {
+                <p class="mb-0">
+                  {{ (d.claimStatus | enumLabel) || 'No claim' }}
+                  @if (d.claimSupplierName) {
+                    : {{ d.claimSupplierName }} {{ d.claimReference }}
+                  }
+                </p>
+              }
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+</section>

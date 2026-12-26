@@ -3,6 +3,7 @@ import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../models/catalog.dart';
 import '../models/pos_scan.dart';
+import '../models/stock_batch.dart';
 
 /// Catalogue + pricing reads (§03/§04). List endpoints return a bare array in
 /// `data` (pagination lives in the envelope `meta`), so the caller pages by
@@ -134,6 +135,21 @@ class CatalogService {
   Future<List<SerialHit>> findSerial(String number) async => asList(
       await _api.get('/stock-serials/search', query: {'serialNumber': number}),
       SerialHit.fromJson);
+
+  bool _batchesUnsupported = false;
+
+  /// The batches of a product at the active branch (ERP ADR-0083). Null from a
+  /// server without batches, which is then not asked again.
+  Future<BatchChoices?> batchChoices(String productUid) async {
+    if (_batchesUnsupported) return null;
+    try {
+      return BatchChoices.fromJson(asMap(
+          await _api.get('/stock-batches/choices', query: {'productUid': productUid})));
+    } on ApiException catch (e) {
+      if (e.isNotFound || e.statusCode == 405) _batchesUnsupported = true;
+      return null;
+    }
+  }
 
   Future<Product> getProduct(String uid) async =>
       Product.fromJson(asMap(await _api.get('/products/uid/$uid')));

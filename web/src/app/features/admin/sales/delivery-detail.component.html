@@ -186,6 +186,7 @@
                     <td>
                       <span class="mono small">{{ line.productCode }}</span>
                       <br><span class="small text-muted">{{ line.productName }}</span>
+                      <app-line-batch-tags [batches]="line.batches ?? []" />
                       @for (s of line.serials ?? []; track $index) {
                         <span class="d-block small">
                           <span class="mono">{{ s.serialNumber }}</span>

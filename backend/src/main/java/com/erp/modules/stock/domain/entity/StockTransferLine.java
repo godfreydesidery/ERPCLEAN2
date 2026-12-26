@@ -84,6 +84,10 @@ public class StockTransferLine extends UidEntity {
     @Column(name = "updated_by")
     private Long updatedBy;
 
+    /** The batch to send (ADR-0083, V132); null = the one that expires first. */
+    @Column(name = "lot_number", updatable = false, length = 60)
+    private String lotNumber;
+
     protected StockTransferLine() {
         // JPA
     }
@@ -130,6 +134,11 @@ public class StockTransferLine extends UidEntity {
 
     /** Set once at create, before the line is saved (the column is not updatable). */
     public void setEnteredUnitCost(BigDecimal enteredUnitCost) { this.enteredUnitCost = enteredUnitCost; }
+
+    public String     getLotNumber()         { return lotNumber; }
+
+    /** Set once at create, before the line is saved (the column is not updatable). */
+    public void setLotNumber(String lotNumber) { this.lotNumber = lotNumber; }
 
     public void setQtyDispatched(BigDecimal qtyDispatched) { this.qtyDispatched = qtyDispatched; }
     public void setQtyReceived(BigDecimal qtyReceived)     { this.qtyReceived = qtyReceived; }

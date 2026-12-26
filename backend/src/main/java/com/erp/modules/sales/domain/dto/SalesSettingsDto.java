@@ -3,6 +3,7 @@ package com.erp.modules.sales.domain.dto;
 import com.erp.modules.sales.domain.entity.SalesSettings;
 import com.erp.modules.sales.domain.enums.BelowCostAction;
 import com.erp.modules.sales.domain.enums.DiscountApprovalAction;
+import com.erp.modules.sales.domain.enums.ExpiredStockAction;
 import com.erp.modules.sales.domain.enums.PosSessionLimitMode;
 import com.erp.platform.common.money.CurrencyCode;
 import java.math.BigDecimal;
@@ -48,7 +49,10 @@ public record SalesSettingsDto(
          * Days after the sale a till may still take items back on a later shift (V128, ADR-0080).
          * {@code 0} = off: returns only while the shift that sold the items is open.
          */
-        int posReturnDays
+        int posReturnDays,
+        ExpiredStockAction expiredStockAction,
+        boolean allowBatchChoice,
+        int nearExpiryDays
 ) {
     /**
      * @param effectiveSessionHours the enforced session limit, from
@@ -69,7 +73,8 @@ public record SalesSettingsDto(
                 hoursOf(s.getPosSessionMaxOpenHours()),
                 effectiveSessionHours,
                 serverDefaultHours,
-                s.getPosReturnDays() == null ? 0 : s.getPosReturnDays());
+                s.getPosReturnDays() == null ? 0 : s.getPosReturnDays(),
+                s.getExpiredStockAction(), s.isAllowBatchChoice(), s.getNearExpiryDays());
     }
 
     /** V113 storage: NULL = server setting, 0 = no limit, anything else = own hours. */

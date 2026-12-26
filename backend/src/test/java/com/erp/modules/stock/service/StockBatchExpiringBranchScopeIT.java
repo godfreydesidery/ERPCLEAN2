@@ -28,9 +28,9 @@ class StockBatchExpiringBranchScopeIT extends ReportQueryTestBase {
         asRoot();
         LocalDate expiry = today().plusDays(5);
         batchService.receiveQty(companyId, ownBranch.getId(), ownLoc, product, "LOT-OWN",
-                null, expiry, new java.math.BigDecimal("5"), root.getId());
+                null, expiry, new java.math.BigDecimal("5"), root.getId(), null);
         batchService.receiveQty(companyId, otherBranch.getId(), otherLoc, product, "LOT-OTHER",
-                null, expiry, new java.math.BigDecimal("7"), root.getId());
+                null, expiry, new java.math.BigDecimal("7"), root.getId(), null);
     }
 
     @Test

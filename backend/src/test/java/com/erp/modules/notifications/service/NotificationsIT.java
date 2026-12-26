@@ -40,7 +40,7 @@ import org.springframework.data.domain.PageRequest;
  * 1. NotificationRaiser fan-out — creates IN_APP rows, respects company-enabled flag.<br>
  * 2. NotificationInboxService — listInbox, unreadCount, markRead.<br>
  * 3. NotificationPreferenceService — setPreference upsert, mute-suppression in subsequent raise.<br>
- * 4. NotificationTypeSeeder — seeds 6 rows for a new company.<br>
+ * 4. NotificationTypeSeeder — seeds 7 rows for a new company.<br>
  * 5. NotificationTypeService — setCompanyTypeState toggle.
  */
 class NotificationsIT extends PostgresIntegrationTest {
@@ -105,13 +105,13 @@ class NotificationsIT extends PostgresIntegrationTest {
 
     @Test
     void seeder_creates6TypesForCompany() {
-        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(6);
+        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(7);
     }
 
     @Test
     void seeder_isIdempotent() {
         typeSeeder.seedDefaults(companyId); // second call
-        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(6);
+        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(7);
     }
 
     // ---- NotificationRaiser ----

@@ -2,6 +2,7 @@ package com.erp.modules.sales.domain.entity;
 
 import com.erp.modules.sales.domain.enums.BelowCostAction;
 import com.erp.modules.sales.domain.enums.DiscountApprovalAction;
+import com.erp.modules.sales.domain.enums.ExpiredStockAction;
 import com.erp.platform.common.domain.UidEntity;
 import com.erp.platform.common.money.CurrencyCode;
 import jakarta.persistence.Column;
@@ -100,6 +101,22 @@ public class SalesSettings extends UidEntity {
     @Column(name = "pos_return_days")
     @Setter
     private Integer posReturnDays;
+
+    /** Selling expired stock: a manager's approval, or never (V133, ADR-0083). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "expired_stock_action", nullable = false, length = 16)
+    @Setter
+    private ExpiredStockAction expiredStockAction = ExpiredStockAction.APPROVE;
+
+    /** Whether a seller may pick a batch other than the one that expires first (V133). */
+    @Column(name = "allow_batch_choice", nullable = false)
+    @Setter
+    private boolean allowBatchChoice = false;
+
+    /** Days before expiry that a batch counts as near expiry; a product may override it (V133). */
+    @Column(name = "near_expiry_days", nullable = false)
+    @Setter
+    private int nearExpiryDays = 90;
 
     @Column(name = "currency", nullable = false, length = 3)
     @Setter

@@ -14,6 +14,7 @@ import {
 import { CompanyService } from '../../company/company.service';
 import { OrganisationService } from '../../organisation/organisation.service';
 import { SalesSettingsService } from './sales-settings.service';
+import { ExpiredStockAction } from '../../stock/batches/stock-batch.model';
 import { CurrencySelectComponent } from '../../../../shared/currency-select/currency-select.component';
 
 type PageState = 'loading' | 'idle' | 'error' | 'forbidden';
@@ -164,6 +165,11 @@ export class SalesSettingsComponent {
   /** Raw text of the days box. '0' = off: only the shift that made a sale can take items back. */
   readonly fReturnDays = signal('0');
 
+  // ── Batches and expiry (ADR-0083) ──────────────────────────────────────────
+  readonly fExpiredStockAction = signal<ExpiredStockAction>('APPROVE');
+  readonly fAllowBatchChoice = signal(false);
+  readonly fNearExpiryDays = signal('90');
+
   // ── Save state ─────────────────────────────────────────────────────────────
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
@@ -247,6 +253,9 @@ export class SalesSettingsComponent {
     );
     // A response without the field (older API) is a company with later-shift returns off.
     this.fReturnDays.set(String(s.posReturnDays ?? 0));
+    this.fExpiredStockAction.set(s.expiredStockAction ?? 'APPROVE');
+    this.fAllowBatchChoice.set(s.allowBatchChoice ?? false);
+    this.fNearExpiryDays.set(String(s.nearExpiryDays ?? 90));
   }
 
   save(): void {
@@ -279,6 +288,12 @@ export class SalesSettingsComponent {
       return;
     }
 
+    const nearDays = Number(this.fNearExpiryDays().trim());
+    if (!Number.isInteger(nearDays) || nearDays < 1 || nearDays > 730) {
+      this.saveError.set('Enter the near-expiry warning as a whole number of days from 1 to 730.');
+      return;
+    }
+
     this.saving.set(true);
     this.saveError.set(null);
 
@@ -297,6 +312,9 @@ export class SalesSettingsComponent {
       posSessionLimitMode: this.fSessionLimitMode(),
       posSessionMaxOpenHours: sessionHours,
       posReturnDays: returnDays,
+      expiredStockAction: this.fExpiredStockAction(),
+      allowBatchChoice: this.fAllowBatchChoice(),
+      nearExpiryDays: nearDays,
     };
 
     this.settingsService.update(request).subscribe({

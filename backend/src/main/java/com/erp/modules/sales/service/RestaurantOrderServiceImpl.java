@@ -1127,7 +1127,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                             boolean off = i.discount() != null && i.discount().signum() > 0;
                             return new PosSaleRequest.LineItem(i.productId(), i.unitId(),
                                     i.quantity(), null, off ? i.discount() : null,
-                                    off ? req.discountAuthorisedByUid() : null);
+                                    off ? req.discountAuthorisedByUid() : null, null, null,
+                                    null, req.expiredAuthorisedByUid());
                         })
                         .toList(),
                 req.tenders(), req.tenderedAmount(), saleNote(order), req.ageVerified(),
