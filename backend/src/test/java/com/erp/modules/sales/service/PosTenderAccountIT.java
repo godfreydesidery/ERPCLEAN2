@@ -301,11 +301,28 @@ class PosTenderAccountIT extends PostgresIntegrationTest {
             assertThatThrownBy(() -> settings.set(request(t, null, null, mpesaUid)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("Only card");
             assertThat(settings.accountFor(company.getId(), branch.getId(), tillId(till), t, null)).isEmpty();
+            assertThat(settings.accountFor(company.getId(), branch.getId(), tillId(till), t,
+                    accountId(mpesaUid))).as("not even when the client names an account").isEmpty();
         }
         String drawerUid = jdbc.queryForObject("SELECT uid FROM cash_bank_accounts WHERE company_id = ? "
                 + "AND name = 'Till Cash'", String.class, company.getId());
         assertThatThrownBy(() -> settings.set(request(TenderType.CARD, null, null, drawerUid)))
                 .hasMessageContaining("cash sales already go to");
+    }
+
+    @Test
+    void aSwitchedOffLedgerAccount_isRefused_andFlaggedIfItHappensLater() {
+        map(TenderType.CARD, null, null, cardBankUid);
+        setCtx(root);
+        for (String code : List.of("1110", "1120")) {
+            chartOfAccountService.deactivate(chartOfAccountRepo
+                    .findByCompanyIdAndAccountCode(company.getId(), code).orElseThrow().getUid());
+        }
+        setCtx(accountant);
+        assertThatThrownBy(() -> settings.set(request(TenderType.MOBILE_MONEY, null, null, mpesaUid)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("switched off");
+        assertThat(settings.list(company.getId())).singleElement()
+                .satisfies(r -> assertThat(r.bookedAsCash()).isTrue());
     }
 
     @Test

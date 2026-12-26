@@ -65,6 +65,12 @@ describe('TakingsAccountsComponent', () => {
     await assertA11y(fixture);
   });
 
+  it('says so when a set account no longer receives its takings', async () => {
+    const { el, fixture } = setup([{ ...CARD_ALL, bookedAsCash: true }]);
+    expect(el.textContent).toContain('ledger account is switched off');
+    await assertA11y(fixture);
+  });
+
   it('does not warn about cheques', () => {
     const { el } = setup([CARD_ALL, { ...MOBILE_TILL, branchUid: null, tillUid: null }]);
     expect(el.querySelector('.alert-warning')).toBeNull();

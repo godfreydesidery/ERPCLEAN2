@@ -49,7 +49,12 @@
                 <tr>
                   <td>{{ tenderLabel(r.tenderType) }}</td>
                   <td>{{ scopeLabel(r) }}</td>
-                  <td>{{ r.accountCode }} {{ r.accountName }}</td>
+                  <td>
+                    {{ r.accountCode }} {{ r.accountName }}
+                    @if (r.bookedAsCash) {
+                      <div class="small text-danger">Its ledger account is switched off, so these payments are booked as Cash.</div>
+                    }
+                  </td>
                   @if (canManage()) {
                     <td>
                       <button type="button" class="btn btn-sm btn-outline-danger"

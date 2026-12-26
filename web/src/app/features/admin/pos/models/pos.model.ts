@@ -25,6 +25,8 @@ export interface PosTenderAccountDto {
   cashBankAccountUid: string | null;
   accountCode: string | null;
   accountName: string | null;
+  /** The ledger account behind it is switched off, so these takings are booked as Cash. */
+  bookedAsCash?: boolean;
 }
 
 export interface SetPosTenderAccountRequest {

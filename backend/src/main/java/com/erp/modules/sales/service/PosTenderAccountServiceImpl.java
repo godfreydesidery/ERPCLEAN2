@@ -168,15 +168,16 @@ public class PosTenderAccountServiceImpl implements PosTenderAccountService {
     @Transactional(readOnly = true)
     public Optional<Long> accountFor(Long companyId, Long branchId, Long tillId, TenderType tender,
                                      Long namedByTill) {
+        // First, so that cash can never leave the drawer's account, whatever a client sends.
+        if (tender == null || !MAPPABLE.contains(tender)) {
+            return Optional.empty();
+        }
         if (namedByTill != null) {
             Optional<Long> named = cashAccounts.findByCompanyIdAndId(companyId, namedByTill)
                     .filter(CashBankAccount::isActive).map(CashBankAccount::getId);
             if (named.isPresent()) {
                 return named;
             }
-        }
-        if (tender == null || !MAPPABLE.contains(tender)) {
-            return Optional.empty();
         }
         return settings.findByCompanyIdAndTenderType(companyId, tender).stream()
                 .filter(r -> r.covers(branchId, tillId))
@@ -206,6 +207,10 @@ public class PosTenderAccountServiceImpl implements PosTenderAccountService {
             throw new IllegalArgumentException(
                     "Choose an account in the company's own currency (" + baseCurrency + ").");
         }
+        if (accountResolver.findSaleTenderGlAccount(companyId, account.getId()).isEmpty()) {
+            throw new IllegalArgumentException("This account's ledger account is switched off."
+                    + " Switch it on first, or choose another.");
+        }
         boolean isDrawerCash = glConfigs.findByCompanyIdAndConfigKey(companyId, GlConfigKey.CASH)
                 .map(c -> account.getGlAccountId().equals(c.getAccountId())).orElse(false);
         if (isDrawerCash) {
@@ -222,14 +227,16 @@ public class PosTenderAccountServiceImpl implements PosTenderAccountService {
         return detail;
     }
 
-    private static PosTenderAccountDto toDto(PosTenderAccount r, Branch branch, PosTill till,
+    private PosTenderAccountDto toDto(PosTenderAccount r, Branch branch, PosTill till,
                                              CashBankAccount account) {
         return new PosTenderAccountDto(r.getUid(), r.getTenderType(),
                 branch == null ? null : branch.getUid(), branch == null ? null : branch.getName(),
                 till == null ? null : till.getUid(), till == null ? null : till.getName(),
                 account == null ? null : account.getUid(),
                 account == null ? null : account.getCode(),
-                account == null ? null : account.getName());
+                account == null ? null : account.getName(),
+                accountResolver.findSaleTenderGlAccount(r.getCompanyId(), r.getCashBankAccountId())
+                        .isEmpty());
     }
 
     private static boolean hasText(String s) {

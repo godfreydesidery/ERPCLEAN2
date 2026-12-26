@@ -15,5 +15,7 @@ public record PosTenderAccountDto(
         String tillName,
         String cashBankAccountUid,
         String accountCode,
-        String accountName
+        String accountName,
+        /** The account's ledger account is missing or switched off, so its takings are booked as Cash. */
+        boolean bookedAsCash
 ) {}
