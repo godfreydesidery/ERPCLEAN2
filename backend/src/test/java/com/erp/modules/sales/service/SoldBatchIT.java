@@ -398,6 +398,7 @@ class SoldBatchIT extends PostgresIntegrationTest {
     void oldStockIsGivenABatch_withoutMovingStock() {
         receive(null, 0, "5");
         setRootCtx();
+        assertThat(soldBatches.choices(milk.uid(), null).unbatchedQty()).isEqualByComparingTo("5");
         assertRefused(() -> batchStock.assign(assign("6")), "Only 5");
         batchStock.assign(assign("3"));
         assertThat(lots()).containsExactly("LATE=3");

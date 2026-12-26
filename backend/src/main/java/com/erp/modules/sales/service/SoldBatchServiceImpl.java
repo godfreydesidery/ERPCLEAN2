@@ -32,12 +32,14 @@ import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -52,6 +54,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class SoldBatchServiceImpl implements SoldBatchService {
+
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
 
     private final SaleLineBatchRepository sold;
     private final BatchStockService stock;
@@ -249,7 +253,7 @@ public class SoldBatchServiceImpl implements SoldBatchService {
             return;
         }
         throw new ExpiredStockException("Batch " + s.lotNumber() + " of " + n.productName()
-                + " has expired (" + s.expiryDate() + "). " + (blocked ? "It cannot be sold."
+                + " has expired (" + s.expiryDate().format(DAY) + "). " + (blocked ? "It cannot be sold."
                         : "A manager must approve the sale."),
                 blocked ? ExpiredStockException.BLOCKED : ExpiredStockException.APPROVAL_REQUIRED);
     }
@@ -370,8 +374,11 @@ public class SoldBatchServiceImpl implements SoldBatchService {
                 }).collect(Collectors.toCollection(ArrayList::new));
         // The order they would be used: expired ones last (ADR-0083 D-2).
         choices.sort(java.util.Comparator.comparing(BatchChoicesDto.Choice::expired));
+        // A product that never had a batch: all its stock has none.
+        BigDecimal unbatched = here != null ? here.unbatched()
+                : stock.onHandAt(companyId, who.branchId(), locationId, product.getId());
         return new BatchChoicesDto(s.isAllowBatchChoice(), s.getExpiredStockAction(), days, choices,
-                here == null ? null : here.unbatched().max(BigDecimal.ZERO));
+                unbatched.max(BigDecimal.ZERO));
     }
 
     private SalesSettings settingsOf(Long companyId) {

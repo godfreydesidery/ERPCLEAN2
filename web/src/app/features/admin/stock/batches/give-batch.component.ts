@@ -101,7 +101,11 @@ export class GiveBatchComponent implements OnInit {
     const branchUid = this.context.activeBranchUid();
     if (!branchUid) return;
     this.locationService.activeForBranch(branchUid).subscribe({
-      next: (rows) => this.locations.set(rows.map((l) => ({ uid: l.uid, label: l.name, hint: l.code }))),
+      next: (rows) => {
+        this.locations.set(rows.map((l) => ({ uid: l.uid, label: l.name, hint: l.code })));
+        const main = rows.find((l) => l.isDefault);
+        if (main && !this.locationUid()) this.onLocation(main.uid);
+      },
       error: () => this.error.set('Could not load the stock locations.'),
     });
   }

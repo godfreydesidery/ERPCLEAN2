@@ -20,6 +20,9 @@ public interface BatchStockService {
     Map<Long, ProductBatches> batchesOf(Long companyId, Long branchId, Long locationId,
                                         Collection<Long> productIds);
 
+    /** Stock at the location ({@code null} = the branch's default), batched or not. */
+    BigDecimal onHandAt(Long companyId, Long branchId, Long locationId, Long productId);
+
     /** Which batches {@code qty} would leave from, by the same rule the stock posting uses. */
     java.util.List<BatchShare> plan(ProductBatches stock, BigDecimal qty, LocalDate today);
 

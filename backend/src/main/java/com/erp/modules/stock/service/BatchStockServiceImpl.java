@@ -112,6 +112,15 @@ public class BatchStockServiceImpl implements BatchStockService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public BigDecimal onHandAt(Long companyId, Long branchId, Long locationId, Long productId) {
+        Long at = locationId != null ? locationId
+                : locationResolver.defaultLocationId(companyId, branchId);
+        return onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(companyId, branchId, at,
+                productId).map(StockOnHand::getQuantity).orElse(BigDecimal.ZERO);
+    }
+
+    @Override
     public List<BatchShare> plan(ProductBatches stock, BigDecimal qty, LocalDate today) {
         return BatchAllocator.allocate(stock.lots().stream()
                 .map(l -> new BatchAllocator.Lot(l.lotNumber(), l.expiryDate(), l.qty())).toList(),

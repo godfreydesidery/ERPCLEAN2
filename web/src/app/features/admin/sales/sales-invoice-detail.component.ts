@@ -1002,6 +1002,7 @@ export class SalesInvoiceDetailComponent {
       next: () => {
         this.finalising.set(false);
         this.alerts.success('Invoice finalised');
+        this.loadLines();   // the batches are fixed now (ADR-0083)
         this.loadInvoice();
       },
       error: (err) => {
