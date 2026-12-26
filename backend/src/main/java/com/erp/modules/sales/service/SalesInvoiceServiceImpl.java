@@ -1173,7 +1173,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         "quantity", "1",
                         "unitPrice", extra.grossAmount().toPlainString(),
                         "priceSource", extra.kind().name())));
-        return toLineDto(saved);
+        return SalesInvoiceLineDto.from(saved);
     }
 
     /** BigDecimal → plain string for an audit detail, or "" when absent (JSONB, but keep it flat). */

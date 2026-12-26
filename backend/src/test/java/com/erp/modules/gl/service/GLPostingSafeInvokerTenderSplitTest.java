@@ -38,6 +38,7 @@ class GLPostingSafeInvokerTenderSplitTest {
     private static final long MPESA_GL = 120L;
     private static final long REVENUE = 400L;
     private static final long VAT = 300L;
+    private static final long SERVICE = 411L;
 
     private GLPostingService postingService;
     private CashBankAccountResolver cashBank;
@@ -71,6 +72,8 @@ class GLPostingSafeInvokerTenderSplitTest {
         when(configResolver.resolve(CO, GlConfigKey.ACCOUNTS_RECEIVABLE)).thenReturn(ar);
         when(configResolver.resolve(CO, GlConfigKey.SALES_REVENUE)).thenReturn(revenue);
         when(configResolver.resolve(CO, GlConfigKey.VAT_PAYABLE)).thenReturn(vat);
+        ChartOfAccount service = account(SERVICE);
+        when(configResolver.resolve(CO, GlConfigKey.SERVICE_CHARGE_REVENUE)).thenReturn(service);
         when(cashBank.findSaleTenderGlAccount(CO, 7L))
                 .thenReturn(Optional.of(new CashAccountGlResolutionDto(7L, "MPESA", MPESA_GL, "1020")));
         when(cashBank.findSaleTenderGlAccount(CO, 8L)).thenReturn(Optional.empty());
@@ -89,6 +92,30 @@ class GLPostingSafeInvokerTenderSplitTest {
         assertThat(debit(CASH)).isEqualByComparingTo("40000");
         assertThat(debit(AR)).isEqualByComparingTo("60000");
         assertBalanced();
+    }
+
+    @Test
+    void serviceCharge_isCreditedToItsOwnAccount_andRevenueIsTheRest() {
+        invoker.postSaleWithTendersInNewTx(CO, 1L, "INV", "TZS", new BigDecimal("15576"),
+                new BigDecimal("13200"), new BigDecimal("2376"), true, List.of(),
+                LocalDate.of(2026, 12, 26), null, null, null, null, new BigDecimal("1200"));
+
+        assertThat(line(SERVICE).creditAmount()).isEqualByComparingTo("1200");
+        assertThat(line(REVENUE).creditAmount()).isEqualByComparingTo("12000");
+        assertBalanced();
+    }
+
+    @Test
+    void noServiceCharge_postsTheSameLinesAsBefore() {
+        invoker.postSaleWithTendersInNewTx(CO, 1L, "INV", "TZS", new BigDecimal("14160"),
+                new BigDecimal("12000"), new BigDecimal("2160"), true, List.of(),
+                LocalDate.of(2026, 12, 26), null, null, null, null, BigDecimal.ZERO);
+        List<LineDraft> withZero = draft.getValue().lines();
+        invoker.postSaleWithTendersInNewTx(CO, 1L, "INV", "TZS", new BigDecimal("14160"),
+                new BigDecimal("12000"), new BigDecimal("2160"), true, List.of(),
+                LocalDate.of(2026, 12, 26), null, null, null, null);
+
+        assertThat(withZero).hasSize(3).isEqualTo(draft.getValue().lines());
     }
 
     @Test
