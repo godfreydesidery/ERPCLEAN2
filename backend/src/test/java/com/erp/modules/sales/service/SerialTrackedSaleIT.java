@@ -1006,7 +1006,7 @@ class SerialTrackedSaleIT extends PostgresIntegrationTest {
         for (String n : numbers) {
             refunded = refunded.add(returnService.returnItems(sale.uid(), null,
                     new PosSaleReturnRequest("faulty item", null, List.of(
-                            new PosSaleReturnRequest.LineDto(lineUid, asSent, List.of(n)))))
+                            new PosSaleReturnRequest.LineDto(lineUid, asSent, null, List.of(n)))))
                     .grossAmount());
         }
         drainOutbox();
@@ -1026,7 +1026,7 @@ class SerialTrackedSaleIT extends PostgresIntegrationTest {
         String lineUid = invoiceService.listLines(sale.uid()).get(0).uid();
         assertRefused(() -> returnService.returnItems(sale.uid(), null, new PosSaleReturnRequest(
                 "faulty item", null, List.of(new PosSaleReturnRequest.LineDto(lineUid,
-                new BigDecimal("2"), List.of(A))))), "2 needed, 1 entered");
+                new BigDecimal("2"), null, List.of(A))))), "2 needed, 1 entered");
     }
 
     // ------------------------------------------------------------------- helpers
