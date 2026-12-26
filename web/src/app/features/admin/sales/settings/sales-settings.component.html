@@ -239,6 +239,27 @@
                     </div>
                   }
 
+                  <!-- Returns at a till on a later shift (V128). 0 keeps the same-shift rule. -->
+                  <div class="mb-3">
+                    <label class="form-label small text-muted mb-1" for="posReturnDays">
+                      Days a till may take items back after the sale
+                    </label>
+                    <input id="posReturnDays" name="posReturnDays" type="number"
+                           class="form-control"
+                           style="max-width:320px"
+                           inputmode="numeric"
+                           min="0" max="365" step="1"
+                           aria-describedby="posReturnDaysHint"
+                           [ngModel]="fReturnDays()"
+                           (ngModelChange)="fReturnDays.set(String($event ?? ''))"
+                           [disabled]="saving() || !canEdit()" />
+                    <span class="hint" id="posReturnDaysHint">
+                      0 = off: items can only be returned on the shift that sold them. With 7, a sale made
+                      on Monday can be returned until the next Monday. The refund is cash from the open till,
+                      at the branch that made the sale, and a supervisor must approve it.
+                    </span>
+                  </div>
+
                   @if (saveError(); as msg) {
                     <p class="text-danger small mb-2" role="alert">{{ msg }}</p>
                   }

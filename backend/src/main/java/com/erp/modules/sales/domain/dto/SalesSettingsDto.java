@@ -43,7 +43,12 @@ public record SalesSettingsDto(
          * The server setting in hours ({@code 0} = no limit), whatever this company chose. Read-only
          * — lets the screen label "use the server setting" with its real number before saving.
          */
-        int posSessionServerDefaultHours
+        int posSessionServerDefaultHours,
+        /**
+         * Days after the sale a till may still take items back on a later shift (V128, ADR-0080).
+         * {@code 0} = off: returns only while the shift that sold the items is open.
+         */
+        int posReturnDays
 ) {
     /**
      * @param effectiveSessionHours the enforced session limit, from
@@ -63,7 +68,8 @@ public record SalesSettingsDto(
                 modeOf(s.getPosSessionMaxOpenHours()),
                 hoursOf(s.getPosSessionMaxOpenHours()),
                 effectiveSessionHours,
-                serverDefaultHours);
+                serverDefaultHours,
+                s.getPosReturnDays() == null ? 0 : s.getPosReturnDays());
     }
 
     /** V113 storage: NULL = server setting, 0 = no limit, anything else = own hours. */

@@ -2856,6 +2856,36 @@ abstract class AppLocalizations {
   /// **'REFUNDED IN:'**
   String get prtRefundedIn;
 
+  /// Printed refund slip: under a line that came back damaged
+  ///
+  /// In en, this message translates to:
+  /// **'(Damaged)'**
+  String get prtDamaged;
+
+  /// Printed refund slip: instead of a tender when the items were exchanged
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange'**
+  String get prtExchange;
+
+  /// Printed refund slip: exchange, number of the new receipt
+  ///
+  /// In en, this message translates to:
+  /// **'NEW RECEIPT:'**
+  String get prtNewReceipt;
+
+  /// Printed refund slip: exchange, total of the new sale
+  ///
+  /// In en, this message translates to:
+  /// **'NEW TOTAL:'**
+  String get prtNewTotal;
+
+  /// Printed refund slip: exchange, cash handed to the customer
+  ///
+  /// In en, this message translates to:
+  /// **'CASH GIVEN:'**
+  String get prtCashGiven;
+
   /// Printed refund slip
   ///
   /// In en, this message translates to:
@@ -5652,6 +5682,24 @@ abstract class AppLocalizations {
   /// **'{number}  ·  Items returned'**
   String sessionInvoiceItemsReturned(String number);
 
+  /// where: Session menu > Earlier sales > title; also the button in Today's sales
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier sales'**
+  String get sessionEarlierSales;
+
+  /// where: Session menu > Earlier sales > shown before a search
+  ///
+  /// In en, this message translates to:
+  /// **'Type a receipt number or customer name, then press Enter.'**
+  String get sessionEarlierHint;
+
+  /// where: Session menu > Earlier sales > nothing found
+  ///
+  /// In en, this message translates to:
+  /// **'No sale at this branch matches \"{query}\".'**
+  String sessionEarlierNone(String query);
+
   /// where: Today's sales > search box hint
   ///
   /// In en, this message translates to:
@@ -7012,6 +7060,132 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'One more'**
   String get returnOneMore;
+
+  /// where: Return items dialog > switch on a ticked line whose goods came back damaged
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged'**
+  String get returnDamaged;
+
+  /// where: Return items dialog > message when the branch cannot take damaged goods
+  ///
+  /// In en, this message translates to:
+  /// **'This branch has no quarantine location for damaged goods. Ask an administrator to add one, or return the item as normal.'**
+  String get returnDamagedNoPlace;
+
+  /// where: Return items dialog > button: swap the ticked items for the items in the basket
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange for the basket'**
+  String get returnExchange;
+
+  /// where: Return items dialog > Exchange > message when the basket is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Put the new items in the basket first. Then open this receipt again and tap Exchange.'**
+  String get returnExchangeEmptyBasket;
+
+  /// where: Return items dialog > Exchange > message
+  ///
+  /// In en, this message translates to:
+  /// **'An item in the basket has no price yet. Fix its price first, then try the exchange again.'**
+  String get returnExchangeNoPrice;
+
+  /// where: Return items dialog > Exchange > message
+  ///
+  /// In en, this message translates to:
+  /// **'The basket must be in the same currency as the receipt.'**
+  String get returnExchangeCurrency;
+
+  /// where: Return items dialog > Exchange > pay dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange'**
+  String get returnExchangeTitle;
+
+  /// where: Return items dialog > Exchange > pay dialog row
+  ///
+  /// In en, this message translates to:
+  /// **'Items coming back'**
+  String get returnExchangeBack;
+
+  /// where: Return items dialog > Exchange > pay dialog and done panel row
+  ///
+  /// In en, this message translates to:
+  /// **'New items'**
+  String get returnExchangeNew;
+
+  /// where: Return items dialog > Exchange > pay dialog: the new items cost more
+  ///
+  /// In en, this message translates to:
+  /// **'Customer pays'**
+  String get returnExchangePays;
+
+  /// where: Return items dialog > Exchange > pay dialog: the new items cost less
+  ///
+  /// In en, this message translates to:
+  /// **'Customer receives'**
+  String get returnExchangeReceives;
+
+  /// where: Return items dialog > Exchange > pay dialog and done panel
+  ///
+  /// In en, this message translates to:
+  /// **'Even exchange. No money changes hands.'**
+  String get returnExchangeEven;
+
+  /// where: Return items dialog > Exchange > pay dialog field
+  ///
+  /// In en, this message translates to:
+  /// **'Cash received'**
+  String get returnExchangeCashReceived;
+
+  /// where: Return items dialog > Exchange > pay dialog error
+  ///
+  /// In en, this message translates to:
+  /// **'The cash received is less than what the customer must pay.'**
+  String get returnExchangeShort;
+
+  /// where: Return items dialog > Exchange > pay dialog note
+  ///
+  /// In en, this message translates to:
+  /// **'These amounts are estimates. ERP works out the exact amounts when you confirm.'**
+  String get returnExchangeEstimate;
+
+  /// where: Return items dialog > Exchange > pay dialog button
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm exchange'**
+  String get returnExchangeConfirm;
+
+  /// where: Return items dialog > Exchange > dialog title when done
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange complete'**
+  String get returnExchangeDone;
+
+  /// where: Return items dialog > Exchange > done panel
+  ///
+  /// In en, this message translates to:
+  /// **'Customer paid the difference'**
+  String get returnExchangePaid;
+
+  /// where: Return items dialog > Exchange > done panel button: opens the new receipt
+  ///
+  /// In en, this message translates to:
+  /// **'New receipt'**
+  String get returnExchangeReceipt;
+
+  /// where: Return items dialog > Exchange > panel when the outcome is unknown
+  ///
+  /// In en, this message translates to:
+  /// **'ERP did not answer, so we do not know if the exchange was saved. Do not hand over any cash, and do not sell the basket again.\n\nPress Retry: the same request is sent again, and ERP will not save it twice.'**
+  String get returnExchangePending;
+
+  /// where: Return items dialog > Exchange > manager approval detail
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt {number}: exchange items worth about {amount} for new items of {total}'**
+  String returnExchangeApproval(String number, String amount, String total);
 
   /// where: Return items dialog > unknown-outcome message (names the Retry button)
   ///

@@ -283,6 +283,8 @@ export interface SalesSettingsDto {
   posSessionMaxOpenHoursEffective: number;
   /** The server setting in hours (0 = no limit), whatever this company chose. Read-only. */
   posSessionServerDefaultHours: number;
+  /** Days after a sale that another shift may take its items back (V128). 0 = off. */
+  posReturnDays: number;
 }
 
 /**
@@ -316,6 +318,8 @@ export interface UpdateSalesSettingsRequest {
   posSessionLimitMode: PosSessionLimitMode;
   /** Required (12–168) with HOURS; send null with the other modes. */
   posSessionMaxOpenHours: number | null;
+  /** Days after a sale that another shift may take its items back (V128): 0 = off, up to 365. */
+  posReturnDays: number;
 }
 
 // ── FiscalReceiptDto (D-6: EFD / fiscal receipts, ADR-0049) ───────────────────

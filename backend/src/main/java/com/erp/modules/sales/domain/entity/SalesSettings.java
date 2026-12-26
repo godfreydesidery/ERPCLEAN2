@@ -92,6 +92,15 @@ public class SalesSettings extends UidEntity {
     @Setter
     private Integer posSessionMaxOpenHours;
 
+    /**
+     * How many days after the sale a till may still take items back, on a later shift (V128,
+     * ADR-0080). {@code null} (the default) or {@code 0} = off: items can only be returned while the
+     * shift that sold them is open. Otherwise 1–365 (DB CHECK).
+     */
+    @Column(name = "pos_return_days")
+    @Setter
+    private Integer posReturnDays;
+
     @Column(name = "currency", nullable = false, length = 3)
     @Setter
     private CurrencyCode currency = CurrencyCode.of("TZS");

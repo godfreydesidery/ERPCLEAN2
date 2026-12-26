@@ -1,8 +1,11 @@
 package com.erp.modules.sales.domain.entity;
 
+import com.erp.modules.sales.domain.enums.PosReturnDisposition;
 import com.erp.platform.common.domain.UidEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -58,6 +61,11 @@ public class PosSaleReturnLine extends UidEntity {
     @Column(name = "cost_amount", precision = 19, scale = 4)
     private BigDecimal costAmount;
 
+    /** Whether the goods went back on the shelf or to quarantine (V129, ADR-0080). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "disposition", nullable = false, length = 20)
+    private PosReturnDisposition disposition = PosReturnDisposition.SELLABLE;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -85,5 +93,11 @@ public class PosSaleReturnLine extends UidEntity {
         this.vatAmount          = vatAmount;
         this.grossAmount        = grossAmount;
         this.createdBy          = createdBy;
+    }
+
+    /** Marks the goods of this line as damaged; called before the row is first saved. */
+    public PosSaleReturnLine withDisposition(PosReturnDisposition value) {
+        this.disposition = value == null ? PosReturnDisposition.SELLABLE : value;
+        return this;
     }
 }

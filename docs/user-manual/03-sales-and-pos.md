@@ -863,7 +863,12 @@ Both are done on the till (OrbixPOS), not on the web:
 - **Reverse** undoes a whole sale rung in error: it reverses revenue and VAT, refunds the cash from the drawer, and returns the goods to stock.
 - **Return items** refunds only the chosen items and quantities from a receipt, in cash from the drawer, and returns those goods to stock. The original invoice is not changed; the return is recorded separately and shows in the reports (see section 10).
 
-Both are allowed only while the sale's **till session is still OPEN**, so the cash comes out of the same drawer that took it. They need `POS.SALE.VOID` (or `SALES.INVOICE.VOID`); a cashier without it needs a supervisor to approve on the till. Once any item of a sale has been returned, the whole sale can no longer be reversed. After the session is closed, a mis-rung sale is corrected through a back-office invoice void (section 4.5).
+Both are allowed while the sale's **till session is still OPEN**, so the cash comes out of the same drawer that took it. For **Return items** a company can also allow a **later** shift to take the goods back for a number of days (*Sales Settings › Days a till may take items back after the sale*); the cash then comes from, and counts on, the shift that takes the goods. They need `POS.SALE.VOID` (or `SALES.INVOICE.VOID`); a cashier without it needs a supervisor to approve on the till. Once any item of a sale has been returned, the whole sale can no longer be reversed. After the session is closed, a mis-rung sale is corrected through a back-office invoice void (section 4.5).
+
+Two more choices on **Return items**:
+
+- **Damaged** — the goods go to the branch's quarantine location instead of back on sale. They still count as stock until you write them off with a stock adjustment.
+- **Exchange** — the customer takes other goods instead of money. The return and the new sale are saved together, and only the difference is paid. The reports show a return and a sale.
 
 ### 9.5 Record a payout
 

@@ -19,7 +19,17 @@ public record PosSaleReturnsDto(
         boolean returnable,
         String returnBlockedReason,
         List<SoldLineDto> lines,
-        List<PosSaleReturnDto> returns
+        List<PosSaleReturnDto> returns,
+        /**
+         * True when the sale's branch has a quarantine location, so an item can be returned as
+         * damaged (ADR-0080). A till that reads no value here is talking to an older server.
+         */
+        boolean damagedAllowed,
+        /**
+         * The till session a refund of this sale would be paid from: the caller's own when the
+         * company takes returns on a later shift, else the session that made the sale (ADR-0080).
+         */
+        String refundSessionUid
 ) {
 
     /** A sold line with its returned and remaining quantity (all in the sold line's unit). */

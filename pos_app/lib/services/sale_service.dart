@@ -2,6 +2,7 @@ import '../core/api/api_client.dart';
 import '../core/json.dart';
 import '../models/dashboard.dart';
 import '../models/sale.dart';
+import '../models/sale_exchange.dart';
 import '../models/sale_return.dart';
 
 /// The POS sale path (§09): ring (with idempotency), whole-sale reverse, and the
@@ -58,6 +59,28 @@ class SaleService {
   Future<PosSaleReturns> getReturns(String invoiceUid) async =>
       PosSaleReturns.fromJson(
           asMap(await _api.get('/pos/sales/uid/$invoiceUid/returns')));
+
+  /// [getReturns] for a sale rung on ANOTHER shift: [sessionUid] is the till's
+  /// own open shift, which would pay the refund (ERP ADR-0080). While the
+  /// company keeps the same-shift rule the server ignores it.
+  Future<PosSaleReturns> getReturnsForShift(String invoiceUid,
+          {required String sessionUid}) async =>
+      PosSaleReturns.fromJson(asMap(await _api.get(
+          '/pos/sales/uid/$invoiceUid/returns',
+          query: {'sessionUid': sessionUid})));
+
+  /// Exchanges items of [invoiceUid] for a new sale, saved together or not at
+  /// all (ERP ADR-0080). [body] is `{items: <return>, sale: <PosSaleRequest>}`;
+  /// [idempotencyKey] is held and resent exactly like a return's.
+  Future<PosExchange> exchangeItems(
+    String invoiceUid,
+    Map<String, dynamic> body, {
+    required String idempotencyKey,
+  }) async {
+    final data = await _api.post('/pos/sales/uid/$invoiceUid/exchanges',
+        body: body, idempotencyKey: idempotencyKey, xRequestId: idempotencyKey);
+    return PosExchange.fromJson(asMap(data));
+  }
 
   /// Returns chosen items of a finalised POS sale and refunds them in CASH from
   /// the drawer. [body] is built by `buildReturnRequest`.
@@ -130,6 +153,24 @@ class SaleService {
       'companyId': companyId,
       'branchId': branchId,
       'finalisedFrom': midnight.toUtc().toIso8601String(),
+      'page': page,
+      'size': size,
+    });
+    return asList(data, SalesInvoice.fromJson);
+  }
+
+  /// Finds till sales of any day whose receipt number or customer matches
+  /// [query], newest first. The server's search covers the whole company, so the
+  /// caller keeps only its own branch's till sales.
+  Future<List<SalesInvoice>> searchSales(
+    String companyId, {
+    required String query,
+    int page = 0,
+    int size = 100,
+  }) async {
+    final data = await _api.get('/sales-invoices', query: {
+      'companyId': companyId,
+      'q': query,
       'page': page,
       'size': size,
     });

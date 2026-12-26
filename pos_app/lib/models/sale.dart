@@ -100,6 +100,7 @@ class SalesInvoice {
     this.offlineNumber,
     this.hasReturns = false,
     this.returnedGross = 0,
+    this.branchId,
   });
 
   final String id;
@@ -146,6 +147,9 @@ class SalesInvoice {
   /// unchanged by a return; net of returns is `grossTotalAmount - returnedGross`.
   final double returnedGross;
 
+  /// The branch that made the sale. Null on a receipt kept by an older till.
+  final String? branchId;
+
   factory SalesInvoice.fromJson(Map<String, dynamic> j) => SalesInvoice(
         id: asStrOr(j['id']),
         uid: asStrOr(j['uid']),
@@ -167,6 +171,7 @@ class SalesInvoice {
         offlineNumber: asStr(j['offlineNumber']),
         hasReturns: asBool(j['hasReturns']),
         returnedGross: asNumOr(j['returnedGross']),
+        branchId: asStr(j['branchId']),
       );
 
   Map<String, dynamic> toJson() => {

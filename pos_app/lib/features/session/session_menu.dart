@@ -29,6 +29,7 @@ import '../offline/sync_sheet.dart';
 import '../catalog/add_product_dialog.dart';
 import '../customer_account/customer_account.dart';
 import '../dashboard/dashboard_screen.dart';
+import 'earlier_sales_dialog.dart';
 import '../receipt/receipt_view.dart';
 import '../receipt/report_text.dart';
 import '../settings/language_dialog.dart';
@@ -1503,7 +1504,8 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
     if (hits.length == 1) {
       await _reprint(hits.single);
     } else if (hits.isEmpty && mounted && _error == null) {
-      showToast(context, context.l10n.sessionNoSaleMatches(_query.text.trim()));
+      // Not today's: look through earlier days (ERP ADR-0080).
+      await showEarlierSales(context, ref, query: _query.text.trim());
     }
   }
 
@@ -1625,12 +1627,23 @@ class _TodaysSalesDialogState extends ConsumerState<_TodaysSalesDialog> {
             Flexible(child: body),
             Padding(
               padding: const EdgeInsets.all(12),
-              child: Align(
-                alignment: Alignment.centerRight,
-                child: OrbixButton(
-                    label: context.l10n.commonClose,
-                    kind: BtnKind.ghost,
-                    onPressed: () => Navigator.pop(context)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: OrbixButton(
+                        label: context.l10n.sessionEarlierSales,
+                        icon: Icons.manage_search,
+                        kind: BtnKind.ghost,
+                        onPressed: () => showEarlierSales(context, ref,
+                            query: _query.text.trim())),
+                  ),
+                  const SizedBox(width: 8),
+                  OrbixButton(
+                      label: context.l10n.commonClose,
+                      kind: BtnKind.ghost,
+                      onPressed: () => Navigator.pop(context)),
+                ],
               ),
             ),
           ],

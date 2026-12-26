@@ -1,6 +1,8 @@
 # 0072 — POS item returns ("refund by item")
 
 - **Status:** Accepted — owner rulings 2026-11-21; **Implemented** on `feat/pos-item-return` (migration **V117**).
+- **Changed by:** [ADR-0080](0080-later-shift-returns-exchange-damaged.md) (2026-12-26): a company may let a
+  **later** shift take items back for a set number of days. Until it does, everything below applies as written.
 - **Date:** 2026-11-21
 - **Deciders:** owner (rulings 1-5 below), backend-engineer (design)
 - **Supersedes the deferral in:** [ADR-0042](0042-pos-api-gap-closure.md) (partial refunds deferred) and
@@ -22,6 +24,8 @@ back-office credit note that needs a delivery. The owner approved a partial, ite
    `recordIndependent`. Endpoint gate `POS.SALE.VOID or SALES.INVOICE.VOID` scoped to the invoice's company.
    **No new permission codes.**
 3. The originating session must be **OPEN**; the till must be online (no offline path).
+   *(Changed by [ADR-0080](0080-later-shift-returns-exchange-damaged.md): with return days set, the caller's own
+   open shift at the same branch may pay the refund instead.)*
 4. After **any** item return on a sale the **whole-sale reverse is refused** (409, "Some items on this sale were
    already returned. Return the remaining items with Return items.") and the sale DTO exposes `hasReturns` so the
    app hides *Reverse*.
