@@ -1303,6 +1303,14 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         return toDto(order);
     }
 
+    /** ADR-0086; a setter so hand-built services keep compiling. */
+    private SaleOfferApplier offers;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOffers(SaleOfferApplier offers) {
+        this.offers = offers;
+    }
+
     // -------------------------------------------------------------------------
     // Bill (D-7)
     // -------------------------------------------------------------------------
@@ -1334,7 +1342,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
 
         var billLines = priced.lines().stream()
                 .map(l -> new RestaurantBillDto.Line(l.productName(), l.unitName(), l.quantity(),
-                        l.unitGross(), l.gross(), null, BigDecimal.ZERO))
+                        l.unitGross(), l.gross(), l.offerName(), l.offerSaving()))
                 .toList();
         return new RestaurantBillDto(order.getUid(), order.getOrderNumber(), order.getOrderType(),
                 tableName(order), order.getGuestCount(), nameOf(order.currentWaiter()), now,
@@ -1342,7 +1350,12 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 priced.net(), priced.vat(), priced.gross(), unsent, order.getCustomerName(),
                 servicePercent(order), billed.amountOf(PriceSource.SERVICE_CHARGE),
                 order.isServiceChargeRemoved(), billed.amountOf(PriceSource.DELIVERY_FEE),
-                deposit, leftToPay(priced.gross(), deposit), BigDecimal.ZERO);
+                deposit, leftToPay(priced.gross(), deposit), offerSavingOf(priced));
+    }
+
+    private static BigDecimal offerSavingOf(RestaurantBillCalculator.Priced priced) {
+        return priced.lines().stream().map(RestaurantBillCalculator.PricedLine::offerSaving)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private BigDecimal depositHeld(RestaurantOrder order) {
@@ -1431,6 +1444,11 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 req.belowCostApproved(), null, req.onAccount(), req.creditAuthorisedByUid(),
                 discounted.extras().isEmpty() ? null : discounted.extras(),
                 deposit.signum() > 0 ? deposit : null);
+        if (offers.switchedOn(order.getCompanyId())) {
+            // Offers go by when each item was ordered, not by when the bill is paid.
+            sale = sale.withOrderTimes(items.stream()
+                    .map(RestaurantBillCalculator.Item::orderedAt).toList());
+        }
         SalesInvoiceDto invoice = posSales.processSale(idempotencyKey, sale);
 
         // Belt and braces: the posted sale must be the figure the customer was shown. Throwing here
@@ -1528,7 +1546,12 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     private Discounted priceWithDiscount(RestaurantOrder order, List<RestaurantOrderLine> active,
                                          Long customerId, String currency,
                                          BigDecimal percent, BigDecimal amount) {
-        var items = combine(active);
+        var items = combine(active, offers.runningOffers(order.getCompanyId(), order.getBranchId(),
+                customerId, currency,
+                active.stream().map(RestaurantOrderLine::getProductId)
+                        .collect(java.util.stream.Collectors.toSet()),
+                active.stream().map(RestaurantOrderLine::getCreatedAt)
+                        .min(Instant::compareTo).orElseGet(Instant::now)));
         var base = calculator.price(order.getCompanyId(), order.getBranchId(), customerId,
                 currency, items);
         BigDecimal target = RestaurantDiscount.target(base.gross(), percent, amount);
@@ -1545,9 +1568,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         for (int pass = 0; pass < 3; pass++) {
             withDiscount = new ArrayList<>(items.size());
             for (int i = 0; i < items.size(); i++) {
-                var it = items.get(i);
-                withDiscount.add(new RestaurantBillCalculator.Item(it.productId(), it.unitId(),
-                        it.quantity(), perLine.get(i)));
+                withDiscount.add(items.get(i).withDiscount(perLine.get(i)));
             }
             priced = calculator.price(order.getCompanyId(), order.getBranchId(), customerId,
                     currency, withDiscount);
@@ -1590,7 +1611,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 d.priced().vat(), d.priced().gross(),
                 servicePercent(order), d.amountOf(PriceSource.SERVICE_CHARGE),
                 order.isServiceChargeRemoved(), d.amountOf(PriceSource.DELIVERY_FEE),
-                deposit, leftToPay(d.priced().gross(), deposit), BigDecimal.ZERO);
+                deposit, leftToPay(d.priced().gross(), deposit), offerSavingOf(d.priced()));
     }
 
     @Override
@@ -1769,13 +1790,19 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
      * Combines identical items (same product, same unit) across rounds into one line, in first-seen
      * order. The bill and the sale use exactly this list, so they price the same lines.
      */
-    private static List<RestaurantBillCalculator.Item> combine(List<RestaurantOrderLine> active) {
+    /**
+     * One line per item and unit, except that items ordered while different offers were running
+     * stay apart, so a bill does not change when a happy hour ends (ADR-0086).
+     */
+    private static List<RestaurantBillCalculator.Item> combine(
+            List<RestaurantOrderLine> active, java.util.function.Function<Instant, String> offers) {
         Map<String, RestaurantBillCalculator.Item> byKey = new LinkedHashMap<>();
         for (var l : active) {
-            String key = l.getProductId() + "|" + l.getUnitId();
+            String key = l.getProductId() + "|" + l.getUnitId() + "|" + offers.apply(l.getCreatedAt());
             var prev = byKey.get(key);
             byKey.put(key, new RestaurantBillCalculator.Item(l.getProductId(), l.getUnitId(),
-                    prev == null ? l.getQuantity() : prev.quantity().add(l.getQuantity())));
+                    prev == null ? l.getQuantity() : prev.quantity().add(l.getQuantity()), null,
+                    prev == null ? l.getCreatedAt() : prev.orderedAt()));
         }
         return new ArrayList<>(byKey.values());
     }

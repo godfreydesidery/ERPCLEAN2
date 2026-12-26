@@ -20,7 +20,7 @@ public interface PromotionUsageRepository extends JpaRepository<PromotionUsage, 
     long countByPromotionId(Long promotionId);
 
     /** Uses that still count: a voided sale's use is given back. */
-    long countByPromotionIdAndReversedAtIsNull(Long promotionId);
+    long countByCompanyIdAndPromotionIdAndReversedAtIsNull(Long companyId, Long promotionId);
 
     List<PromotionUsage> findByCompanyIdAndOrderUidAndReversedAtIsNull(Long companyId, String orderUid);
 

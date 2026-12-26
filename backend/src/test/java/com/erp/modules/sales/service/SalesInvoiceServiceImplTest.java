@@ -100,6 +100,9 @@ class SalesInvoiceServiceImplTest {
     @Mock com.erp.platform.common.tax.VatFacts vatFacts;
     @Mock LineVatPolicy lineVat;
     @Mock InvoiceBuyerSnapshot buyerSnapshot;
+    // ADR-0086: offers are off (the mock answers false), so no line is re-priced.
+    @Mock SaleOfferApplier offerApplier;
+    @Mock OfferUsageRecorder offerUsage;
     @InjectMocks SalesInvoiceServiceImpl service;
 
     @org.junit.jupiter.api.BeforeEach

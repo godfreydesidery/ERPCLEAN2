@@ -6,6 +6,7 @@ import com.erp.modules.products.domain.dto.UnitListPriceDto;
 import com.erp.modules.products.domain.dto.UnitPriceQuoteDto;
 import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.domain.entity.UnitOfMeasure;
+import com.erp.modules.products.repository.ProductBulkPackRepository;
 import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.products.repository.UnitOfMeasureRepository;
 import com.erp.modules.products.service.PriceResolutionService;
@@ -16,6 +17,7 @@ import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.time.CompanyCalendar;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
@@ -33,17 +35,36 @@ import org.springframework.stereotype.Component;
 @Component
 class RestaurantBillCalculator {
 
-    /** One line to price; {@code discount} is in the line's price basis, or null. */
-    record Item(Long productId, Long unitId, BigDecimal quantity, BigDecimal discount) {
+    /**
+     * One line to price; {@code discount} is in the line's price basis, or null.
+     *
+     * @param orderedAt when it was ordered, which decides the offers it takes (ADR-0086)
+     */
+    record Item(Long productId, Long unitId, BigDecimal quantity, BigDecimal discount,
+                Instant orderedAt) {
         Item(Long productId, Long unitId, BigDecimal quantity) {
-            this(productId, unitId, quantity, null);
+            this(productId, unitId, quantity, null, null);
+        }
+
+        Item withDiscount(BigDecimal newDiscount) {
+            return new Item(productId, unitId, quantity, newDiscount, orderedAt);
         }
     }
 
-    /** A priced line; {@code gross} is VAT-inclusive, {@code raw} is price × quantity. */
+    /**
+     * A priced line; {@code gross} is VAT-inclusive, {@code raw} is price × quantity less any offer.
+     * {@code offerSaving} includes VAT.
+     */
     record PricedLine(Long productId, Long unitId, String productName, String unitName,
                       BigDecimal quantity, BigDecimal unitGross, BigDecimal net, BigDecimal vat,
-                      BigDecimal gross, BigDecimal raw) {}
+                      BigDecimal gross, BigDecimal raw, String offerName, BigDecimal offerSaving) {
+        PricedLine(Long productId, Long unitId, String productName, String unitName,
+                   BigDecimal quantity, BigDecimal unitGross, BigDecimal net, BigDecimal vat,
+                   BigDecimal gross, BigDecimal raw) {
+            this(productId, unitId, productName, unitName, quantity, unitGross, net, vat, gross, raw,
+                    null, BigDecimal.ZERO);
+        }
+    }
 
     /** {@code lines} is the food only; the totals include whatever the server added to the bill. */
     record Priced(List<PricedLine> lines, BigDecimal net, BigDecimal vat, BigDecimal gross) {}
@@ -55,11 +76,16 @@ class RestaurantBillCalculator {
     private final CustomerRepository customers;
     private final LineVatPolicy lineVat;
     private final CompanyCalendar calendar;
+    private final ProductBulkPackRepository bulkPacks;
+    private final SaleOfferApplier offers;
 
     RestaurantBillCalculator(PriceResolutionService prices, InvoiceTotalsCalculator totals,
                              ProductRepository products, UnitOfMeasureRepository units,
                              CustomerRepository customers, LineVatPolicy lineVat,
-                             CompanyCalendar calendar) {
+                             CompanyCalendar calendar, ProductBulkPackRepository bulkPacks,
+                             SaleOfferApplier offers) {
+        this.bulkPacks = bulkPacks;
+        this.offers    = offers;
         this.prices    = prices;
         this.totals    = totals;
         this.products  = products;
@@ -97,6 +123,11 @@ class RestaurantBillCalculator {
         var invoice = new SalesInvoice(companyId, branchId, customerId, null, currency, null);
         var customer = LinePriceResolver.pricingCustomer(customers, companyId, customerId);
         var businessDate = calendar.today(companyId);
+        boolean offersOn = offers.switchedOn(companyId);
+        if (offersOn && LineVatPolicy.reliefOf(customer) != null) {
+            // So quantity prices are compared without VAT, as the till sale compares them.
+            invoice.relieveOfVat(LineVatPolicy.reliefOf(customer), customer.getTaxExemptionRef());
+        }
 
         List<SalesInvoiceLine> lines = new ArrayList<>(items.size());
         List<String> productNames = new ArrayList<>(items.size());
@@ -115,10 +146,12 @@ class RestaurantBillCalculator {
             var line = new SalesInvoiceLine(invoice, ++lineNo,
                     product.getId(), product.getCode(), product.getName(),
                     unit.getId(), unit.getName(),
-                    item.quantity(), item.quantity(),
+                    item.quantity(), inBaseUnits(product, unit.getId(), item.quantity()),
                     price.amount(), price.amount(),
                     vat.status(), vat.rate(), null);
             line.setPriceInclusive(price.vatInclusive());
+            line.setPriceSource(price.source());
+            line.setRequestedQuantity(item.quantity());
             if (item.discount() != null && item.discount().signum() > 0) {
                 line.setLineDiscountAmount(item.discount());
             }
@@ -143,6 +176,12 @@ class RestaurantBillCalculator {
             lines.add(line);
         }
 
+        if (offersOn) {
+            offers.apply(invoice, lines, Instant.now(), line -> {
+                int index = lines.indexOf(line);
+                return index < items.size() ? items.get(index).orderedAt() : null;
+            });
+        }
         totals.recompute(invoice, lines);
 
         List<PricedLine> priced = new ArrayList<>(foodLines);
@@ -155,9 +194,23 @@ class RestaurantBillCalculator {
             priced.add(new PricedLine(l.getProductId(), l.getUnitId(), productNames.get(i),
                     l.getUnitName(), l.getQuantity(), unitGross,
                     l.getNetAmount(), l.getVatAmount(), l.getGrossAmount(),
-                    l.getUnitPriceAmount().multiply(l.getQuantity())));
+                    l.getUnitPriceAmount().multiply(l.getQuantity()).subtract(
+                            l.getPromotionDiscountAmount() == null
+                                    ? BigDecimal.ZERO : l.getPromotionDiscountAmount()),
+                    l.getPromotionName(), SaleOfferApplier.offerSaving(l)));
         }
         return new Priced(priced, invoice.getNetTotalAmount(), invoice.getVatTotalAmount(),
                 invoice.getGrossTotalAmount());
+    }
+
+    private BigDecimal inBaseUnits(Product product, Long unitId, BigDecimal quantity) {
+        if (product.getBaseUnit().getId().equals(unitId)) {
+            return quantity;
+        }
+        return bulkPacks.findByProductId(product.getId()).stream()
+                .filter(pack -> pack.getUnit().getId().equals(unitId))
+                .findFirst()
+                .map(pack -> quantity.multiply(pack.getFactorToBase()))
+                .orElse(quantity);
     }
 }

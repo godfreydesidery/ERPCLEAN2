@@ -22,6 +22,13 @@ import com.erp.modules.products.domain.dto.RecordPromotionUsageRequest;
 import com.erp.modules.products.domain.enums.PromotionEffect;
 import com.erp.modules.products.domain.enums.PromotionTarget;
 import com.erp.platform.common.api.ConflictException;
+import com.erp.modules.products.domain.dto.OfferContextDto;
+import com.erp.modules.products.domain.dto.SellingPriceQuery;
+import com.erp.modules.products.domain.dto.SetProductPriceRequest;
+import com.erp.modules.products.domain.dto.UpdatePromotionRequest;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Set;
 import com.erp.modules.products.domain.dto.CreateCustomerPriceRequest;
 import com.erp.modules.products.domain.dto.CreatePriceListRequest;
 import com.erp.modules.products.domain.dto.CreatePriceTierRequest;
@@ -33,6 +40,7 @@ import com.erp.platform.security.RequestContext;
 import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
+import com.erp.platform.common.money.MoneyDto;
 import java.time.LocalDate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +60,8 @@ class PricingRulePromotionIT extends PostgresIntegrationTest {
     @Autowired private PricingRuleService pricingRuleService;
     @Autowired private CustomerService customerService;
     @Autowired private ProductService productService;
+    @Autowired private OfferService offerService;
+    @Autowired private PriceResolutionService priceResolution;
     @Autowired private PriceListService priceListService;
     @Autowired private UnitOfMeasureService unitService;
     @Autowired private OrganisationRepository organisations;
@@ -234,5 +244,67 @@ class PricingRulePromotionIT extends PostgresIntegrationTest {
         assertThatThrownBy(() -> pricingRuleService.recordUsage(new RecordPromotionUsageRequest(
                 promo.uid(), foreignCustomer, "ORDER-X", new BigDecimal("5"))))
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    // -----------------------------------------------------------------------
+    // ADR-0086: a multi-item offer through its life, and a quantity price
+    // -----------------------------------------------------------------------
+
+    @Test
+    void offer_createChangeStop_andQuantityPrice_againstTheRealSchema() {
+        var unit = unitService.create(
+                new CreateUnitOfMeasureRequest(companyA.getUid(), "PCS", "Piece"));
+        String unitUid = unit.uid();
+        var soap = productService.create(new CreateProductRequest(
+                companyA.getUid(), null, "Soap", null, ProductType.GOODS, true, true,
+                unitUid, null, null, null, null, null, null, null, null, null, null, null));
+        var list = priceListService.create(
+                new CreatePriceListRequest(companyA.getUid(), "RETAIL", "Retail"));
+        productService.setPrice(soap.uid(), new SetProductPriceRequest(
+                list.uid(), new MoneyDto("1000", "TZS")));
+        pricingRuleService.createTier(new CreatePriceTierRequest(companyA.getUid(), soap.uid(),
+                list.uid(), new BigDecimal("6"), new BigDecimal("900"), "TZS",
+                new BigDecimal("12")));
+
+        PromotionDto created = pricingRuleService.createPromotion(new CreatePromotionRequest(
+                companyA.getUid(), "B2G1", "Buy 2 get 1", PromotionTarget.PRODUCTS, null, null,
+                PromotionEffect.BUY_X_GET_Y, new BigDecimal("100"),
+                LocalDate.of(2020, 1, 1), LocalDate.of(2099, 12, 31), (short) 0,
+                null, null, null, null, null, null,
+                null, null, null, null, null, new BigDecimal("2"), BigDecimal.ONE,
+                List.of(soap.uid()), null));
+        assertThat(created.targetProducts()).extracting("uid").containsExactly(soap.uid());
+
+        PromotionDto changed = pricingRuleService.updatePromotion(created.uid(),
+                new UpdatePromotionRequest("Happy hour", PromotionTarget.ALL, null, null,
+                        PromotionEffect.PERCENT_DISCOUNT, new BigDecimal("20"),
+                        LocalDate.of(2020, 1, 1), LocalDate.of(2099, 12, 31), (short) 0,
+                        null, null, null, null, null, null, 16, LocalTime.of(22, 0),
+                        LocalTime.of(2, 0), null, null, null, null, null, null));
+        assertThat(changed.targetProducts()).isEmpty();
+        assertThat(changed.buyQty()).isNull();
+        assertThat(changed.startTime()).isEqualTo(LocalTime.of(22, 0));
+
+        var offers = offerService.offersFor(new OfferContextDto(companyA.getId(), branchA.getId(),
+                null, null, "TZS", LocalDate.now(), LocalDate.now(), Set.of(soap.id())));
+        assertThat(offers).extracting("uid").containsExactly(created.uid());
+
+        var query = new SellingPriceQuery(companyA.getId(), soap.id(), unit.id(), null, null,
+                "TZS", new BigDecimal("6"), null, null);
+        assertThat(priceResolution.findSellingPriceQuote(query).price().amount())
+                .isEqualByComparingTo("1000");
+        assertThat(priceResolution.findSellingPriceQuote(query.withQuantityPrices()).price().amount())
+                .isEqualByComparingTo("900");
+
+        pricingRuleService.deactivatePromotion(created.uid());
+        assertThat(offerService.offersFor(new OfferContextDto(companyA.getId(), branchA.getId(),
+                null, null, "TZS", LocalDate.now(), LocalDate.now(), Set.of(soap.id())))).isEmpty();
+        assertThatThrownBy(() -> pricingRuleService.updatePromotion(created.uid(),
+                new UpdatePromotionRequest("Again", PromotionTarget.ALL, null, null,
+                        PromotionEffect.PERCENT_DISCOUNT, BigDecimal.ONE,
+                        LocalDate.of(2020, 1, 1), LocalDate.of(2099, 12, 31), (short) 0,
+                        null, null, null, null, null, null, null, null, null, null, null, null,
+                        null, null, null)))
+                .isInstanceOf(ConflictException.class);
     }
 }

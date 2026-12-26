@@ -171,6 +171,8 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
     @Autowired private PosSaleService          posSales;
     @Autowired private JdbcTemplate            jdbc;
     @Autowired private PosSaleReturnService    posReturns;
+    @Autowired private com.erp.modules.products.service.PricingRuleService pricingRules;
+    @Autowired private SalesSettingsService    salesSettings;
 
     private Company company;
     private Branch  branch;
@@ -2015,6 +2017,49 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
 
     private AddRestaurantOrderLineRequest item(ProductDto p) {
         return new AddRestaurantOrderLineRequest(p.id(), pcsId, null, null);
+    }
+
+    @Test
+    void happyHour_appliesByTheTimeEachItemWasOrdered_onOneBill() {
+        setRootCtx();
+        salesSettings.update(new com.erp.modules.sales.domain.dto.UpdateSalesSettingsRequest(
+                company.getUid(), false, null, "TZS", true,
+                com.erp.modules.sales.domain.enums.BelowCostAction.OFF,
+                com.erp.modules.sales.domain.enums.DiscountApprovalAction.OFF,
+                null, null, null, null, null, null, null, null, null, null, true));
+        java.time.ZoneId zone = java.time.ZoneId.of("Africa/Dar_es_Salaam");
+        java.time.LocalDate today = java.time.LocalDate.now(zone);
+        pricingRules.createPromotion(new com.erp.modules.products.domain.dto.CreatePromotionRequest(
+                company.getUid(), "HAPPY", "Happy hour",
+                com.erp.modules.products.domain.enums.PromotionTarget.PRODUCT, latte.uid(), null,
+                com.erp.modules.products.domain.enums.PromotionEffect.PERCENT_DISCOUNT,
+                new BigDecimal("50"), today.minusDays(1), today.plusDays(1), (short) 0,
+                null, null, null, null, null, null, null,
+                java.time.LocalTime.of(17, 0), java.time.LocalTime.of(19, 0),
+                null, null, null, null, null, false));
+
+        setCashierCtx();
+        RestaurantOrderDto order = openWith(latte);
+        orders.send(order.uid());
+        orders.addLine(order.uid(), item(latte));
+        orders.send(order.uid());
+        List<Long> lineIds = jdbcTemplate.queryForList(
+                "SELECT id FROM restaurant_order_lines ORDER BY id", Long.class);
+        assertThat(lineIds).hasSize(2);
+        java.time.LocalTime[] orderedAt = {
+                java.time.LocalTime.of(16, 59), java.time.LocalTime.of(17, 0)};
+        for (int i = 0; i < 2; i++) {
+            jdbcTemplate.update("UPDATE restaurant_order_lines SET created_at = ? WHERE id = ?",
+                    today.atTime(orderedAt[i]).atZone(zone).toOffsetDateTime(), lineIds.get(i));
+        }
+
+        RestaurantBillDto bill = orders.bill(order.uid(),
+                new BillRestaurantOrderRequest(customerId, "TZS"));
+        RestaurantPaymentDto paid = orders.pay(order.uid(), "happy-1", payment(bill.grossTotal()));
+
+        // 6,000 + 18% full price, then the same at half price.
+        assertThat(bill.grossTotal()).isEqualByComparingTo("10620");
+        assertThat(paid.invoice().grossTotalAmount()).isEqualByComparingTo("10620");
     }
 
     private RestaurantOrderDto openWith(ProductDto p) {

@@ -24,6 +24,8 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
 
     boolean existsByCompanyIdAndCode(Long companyId, String code);
 
+    Optional<Promotion> findByCompanyIdAndUid(Long companyId, String uid);
+
     Optional<Promotion> findByCompanyIdAndId(Long companyId, Long id);
 
     /** Running offers whose dates touch {@code from..to}, best priority first. */

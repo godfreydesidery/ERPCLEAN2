@@ -101,7 +101,9 @@ public record PosSaleRequest(
         /** ADR-0086: {@code pricedAt} of the quote; honoured for 15 minutes. */
         java.time.Instant pricedAt,
         /** ADR-0086: a discount off the whole bill. */
-        @Valid BillDiscountRequest billDiscount
+        @Valid BillDiscountRequest billDiscount,
+        /** ADR-0086: when each line was ordered; set by the server for a restaurant bill only. */
+        @JsonIgnore List<java.time.Instant> orderedAt
 ) {
 
     /** Every field a client may send. */
@@ -124,7 +126,7 @@ public record PosSaleRequest(
                           List<BillExtra> billExtras, BigDecimal depositAmount) {
         this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
                 ageVerified, belowCostApproved, capturedAt, onAccount, creditAuthorisedByUid,
-                billExtras, depositAmount, null, null, null, null);
+                billExtras, depositAmount, null, null, null, null, null);
     }
 
     /** The same sale with exactly these server-only parts, which only the restaurant payment has. */
@@ -132,7 +134,15 @@ public record PosSaleRequest(
         return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
                 tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
                 creditAuthorisedByUid, extras, deposit, offersVersion, expectedTotal, pricedAt,
-                billDiscount);
+                billDiscount, orderedAt);
+    }
+
+    /** The same sale priced for offers as of the time each line was ordered (restaurant). */
+    public PosSaleRequest withOrderTimes(List<java.time.Instant> times) {
+        return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
+                tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
+                creditAuthorisedByUid, billExtras, depositAmount, 1, expectedTotal, pricedAt,
+                billDiscount, times);
     }
 
     /** Back-compat: every field up to {@code capturedAt}, no sale on account (pre-G-44 callers). */

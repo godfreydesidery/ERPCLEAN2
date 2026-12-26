@@ -132,6 +132,13 @@ public class SalesInvoiceController {
         salesInvoiceService.cancelDraft(uid, reason);
     }
 
+    /** ADR-0086: re-price a counter invoice draft for the offers running now. */
+    @PostMapping("/uid/{uid}/refresh-offers")
+    @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.CREATE')")
+    public SalesInvoiceDto refreshOffers(@PathVariable String uid) {
+        return salesInvoiceService.refreshOffers(uid);
+    }
+
     // -------------------------------------------------------------------------
     // Lines
     // -------------------------------------------------------------------------

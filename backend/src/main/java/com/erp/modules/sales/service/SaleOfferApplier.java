@@ -7,6 +7,7 @@ import com.erp.modules.products.domain.dto.OfferLineDto;
 import com.erp.modules.products.domain.dto.OfferResultDto;
 import com.erp.modules.products.domain.dto.OfferRuleDto;
 import com.erp.modules.products.domain.dto.SellingPriceQuery;
+import com.erp.modules.products.domain.dto.SoldOfferDto;
 import com.erp.modules.products.domain.dto.UnitPriceQuoteResult;
 import com.erp.modules.products.domain.entity.PriceList;
 import com.erp.modules.products.domain.entity.Product;
@@ -76,6 +77,81 @@ public class SaleOfferApplier {
         return settings.findByCompanyId(companyId)
                 .map(com.erp.modules.sales.domain.entity.SalesSettings::isOffersEnabled)
                 .orElse(false);
+    }
+
+    /**
+     * For a moment in time, which offers were running: two orders with the same answer may share a
+     * bill line. Empty when offers are off.
+     */
+    public Function<Instant, String> runningOffers(Long companyId, Long branchId, Long customerId,
+                                                   String currency, Set<Long> productIds,
+                                                   Instant earliest) {
+        if (!switchedOn(companyId) || productIds.isEmpty()) {
+            return at -> "";
+        }
+        ZoneId zone = calendar.zoneOf(companyId);
+        Customer customer = LinePriceResolver.pricingCustomer(customers, companyId, customerId);
+        List<OfferRuleDto> rules = offers.offersFor(new OfferContextDto(companyId, branchId,
+                customerId, customer == null ? null : customer.getSegment(), currency,
+                LocalDate.ofInstant(earliest, zone).minusDays(1), calendar.today(companyId),
+                productIds));
+        return at -> {
+            LocalDateTime local = LocalDateTime.ofInstant(at, zone);
+            return rules.stream()
+                    .filter(rule -> rule.openAt(local))
+                    .map(rule -> rule.uid())
+                    .collect(java.util.stream.Collectors.joining(","));
+        };
+    }
+
+    /**
+     * Records on a line the offer an offline till gave. The sale already happened, so the line is
+     * posted as sold; the answer says what did not match, or is null.
+     *
+     * @param quantity what the till handed over (differs from the server's for a sale by amount)
+     */
+    public String takeTillOffer(SalesInvoice invoice, SalesInvoiceLine line, String offerUid,
+                                BigDecimal discount, BigDecimal quantity, Instant soldAt) {
+        int scale = minorUnits.of(invoice.getCurrency());
+        Long companyId = invoice.getCompanyId();
+        if (line.getQuantity().compareTo(quantity) != 0) {
+            resize(line, quantity);
+        }
+        BigDecimal given = discount.min(value(line));
+        line.setLineDiscountAmount(given);
+        line.setPromotionDiscountAmount(given);
+        SoldOfferDto sold = offers.offerAsSold(companyId, invoice.getBranchId(), offerUid,
+                line.getProductId(), soldAt).orElse(null);
+        if (sold == null) {
+            return line.getProductName() + ": sold under an offer that is not known here";
+        }
+        line.setPromotionId(sold.rule().id());
+        line.setPromotionName(sold.rule().name());
+        BigDecimal due = dueFor(line, sold, soldAt, scale);
+        if (due.subtract(given).abs().compareTo(BigDecimal.ONE) <= 0) {
+            return null;
+        }
+        return line.getProductName() + ": the till took off " + given.toPlainString() + " for "
+                + sold.rule().name() + ", it should have been " + due.toPlainString();
+    }
+
+    private BigDecimal dueFor(SalesInvoiceLine line, SoldOfferDto sold, Instant soldAt, int scale) {
+        if (!sold.stood()) {
+            return BigDecimal.ZERO;
+        }
+        LocalDateTime local = LocalDateTime.ofInstant(soldAt, calendar.zoneOf(line.getCompanyId()));
+        boolean baseUnit = products.findByCompanyIdAndId(line.getCompanyId(), line.getProductId())
+                .map(p -> p.getBaseUnit().getId().equals(line.getUnitId()))
+                .orElse(false);
+        OfferLineDto one = new OfferLineDto(0, line.getProductId(), line.getUnitId(), baseUnit,
+                line.getQuantity(), line.getUnitPriceAmount(), null, local, true);
+        return OfferCalculator.price(List.of(one), List.of(sold.rule()), scale).get(0).discount();
+    }
+
+    /** Takes every offer and quantity price off, leaving what the user entered. */
+    public void remove(SalesInvoice invoice, List<SalesInvoiceLine> lines) {
+        int scale = minorUnits.of(invoice.getCurrency());
+        lines.forEach(line -> strip(line, scale));
     }
 
     /**

@@ -185,6 +185,14 @@ public class PosSaleServiceImpl implements PosSaleService {
         this.branchMenu        = branchMenu;
     }
 
+    /** ADR-0086; a setter so hand-built services keep compiling. */
+    private SaleOfferApplier offers;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOffers(SaleOfferApplier offers) {
+        this.offers = offers;
+    }
+
     /** Items sold out today (ADR-0085 A-1); a setter so hand-built services keep compiling. */
     private SoldOutService soldOut;
 
@@ -373,8 +381,10 @@ public class PosSaleServiceImpl implements PosSaleService {
             // payment layer already supports every TenderType + instrument refs (ADR-0041 D3) and the
             // over-tender/change rule (BR-SALES-07, CASH only); we just need the tenders to cover
             // the gross.
+            priceWholeSale(invoiceUid, companyId, req);
             SalesInvoice reloaded = invoiceRepo.findByUid(invoiceUid)
                     .orElseThrow(() -> NotFoundException.of("SalesInvoice", invoiceUid));
+            requireExpectedTotal(req, reloaded.getGrossTotalAmount());
             BigDecimal grossTotal = reloaded.getGrossTotalAmount();
             var tenders = req.tenders();
             // G-44: a sale on account leaves part (or all) of the gross unpaid; finalise then raises
@@ -858,7 +868,50 @@ public class PosSaleServiceImpl implements PosSaleService {
      * pinned by line number in the ArchUnit tenant-scoping freeze store, and an added import line
      * would shift every one of them.
      */
+    /** How long a quoted price is honoured. */
+    private static final java.time.Duration QUOTE_LIFE = java.time.Duration.ofMinutes(15);
+
+    /**
+     * ADR-0086: offers and the bill discount, once every line is on the sale. A client that sends
+     * no {@code offersVersion} gets exactly the prices it always got.
+     */
+    private void priceWholeSale(String invoiceUid, Long companyId, PosSaleRequest req) {
+        var bill = req.billDiscount();
+        if (req.offersVersion() == null && bill == null) {
+            return;
+        }
+        boolean on = offers.switchedOn(companyId);
+        if (bill != null && (req.offersVersion() == null || !on)) {
+            throw PosSaleFlowException.rejected(
+                    "Discounts on the whole bill are not turned on for this company.",
+                    "OFFERS_OFF");
+        }
+        if (on) {
+            invoiceService.applyPricing(invoiceUid,
+                    new com.erp.modules.sales.domain.dto.SalePricingDto(
+                            true, pricedAt(req.pricedAt()), req.orderedAt(), bill));
+        }
+    }
+
+    private static Instant pricedAt(Instant quoted) {
+        Instant now = Instant.now();
+        boolean honoured = quoted != null && !quoted.isAfter(now)
+                && quoted.isAfter(now.minus(QUOTE_LIFE));
+        return honoured ? quoted : now;
+    }
+
+    private static void requireExpectedTotal(PosSaleRequest req, BigDecimal total) {
+        if (req.offersVersion() != null && req.expectedTotal() != null
+                && total.compareTo(req.expectedTotal()) != 0) {
+            throw new com.erp.modules.sales.domain.exception.PriceChangedException(
+                    "The price has changed. Check the new total with the customer.");
+        }
+    }
+
     private static String refusalCodeOf(RuntimeException ex) {
+        if (ex instanceof com.erp.modules.sales.domain.exception.PriceChangedException) {
+            return com.erp.modules.sales.domain.exception.PriceChangedException.CODE;
+        }
         if (ex instanceof com.erp.modules.sales.domain.exception.CreditLimitException credit) {
             return credit.getCode();       // G-44: the till offers a manager step-up
         }
