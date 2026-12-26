@@ -63,18 +63,32 @@ Short stock never blocks a void.
 **B-3. Recipes.** Component `yieldPercent` (above 0, up to 100, default 100): used = quantity * 100 / yield, worked out in the one resolver that sales, waste, batches
 and reports share. Product `madeInBatches`: a sale or a recipe takes the item itself from stock instead of its recipe; it must be a stock item with a recipe.
 `GET /api/v1/products/uid/{uid}/recipe-card?branchUid?` -> `{productUid, productName, sellingPrice, currency, netPrice, cost, marginAmount, foodCostPercent,
-components:[{productUid, productName, unitName, quantity, yieldPercent, usedQuantity, unitCost, cost}], missingCost:[names]}`, for callers who may see cost today.
+components:[{productUid, productName, unitName, quantity, yieldPercent, usedQuantity, unitCost, cost}], missingCost:[names]}`, for callers who may see cost today
+(`PRODUCT.VIEW` and `INVENTORY.VALUATION.VIEW`). Money is null when it is not known. An ingredient with no cost is in `missingCost` and `cost` leaves it out.
+`yieldPercent` is on `POST /api/v1/products/uid/{uid}/components` (optional) and on every component returned. `PUT .../components/{componentUid}` `{quantity, yieldPercent?}` changes one
+in place (`PRODUCT.MANAGE`). `madeInBatches` is on the product response and is set on product update only (omitted = unchanged), because a new product has no recipe yet.
+A sale's movements record which dish used them and how many, so a return puts back exactly what the sale took even if the recipe or yield has changed since.
 
 **B-4. Batches.** `/api/v1/kitchen/batches`, stock module. Create and list: `STOCK.WRITEOFF.CREATE`. Reverse: `STOCK.WRITEOFF.APPROVE`.
 `POST` `{branchUid?, locationUid?, productUid, quantity, lines?:[{productUid, quantity}], lotNumber?, expiryDate?, note?, idempotencyKey?}`; no lines = what the recipe says.
 `GET ?branchUid&from&to&page&size`, `GET /uid/{uid}`, `GET /preview?productUid&quantity&branchUid?` (lines with on hand and short), `POST /uid/{uid}/reverse` `{reason}`.
 Movements `PRODUCTION_ISSUE` and `PRODUCTION_RECEIPT`. The batch costs what went in, so stock value moves between items and total stock value does not change: no journal.
 Refused when an ingredient is short, and on reverse when some of the batch was used. Numbers KB-0001.
+The product must be `madeInBatches`. Items tracked by serial number cannot be made or used. When the product keeps batches and no `lotNumber` is given, the batch number is the lot.
+- Batch: `{uid, number, branchUid, branchName, locationUid, locationName, productUid, productName, unitName, quantity, unitCost, totalCost, lotNumber, expiryDate, note, status
+  (POSTED or REVERSED), createdAt, createdByName, reversedAt, reversedByName, reverseReason, lines:[{productUid, productName, unitName, plannedQuantity, quantity, unitCost, value}]}`.
+  `unitCost`, `totalCost` and `value` are null for callers without `INVENTORY.VALUATION.VIEW`. The list has the same shape with `lines` empty, newest first, paged as elsewhere.
+- Preview: `{productUid, productName, unitName, quantity, locationUid, locationName, lines:[{productUid, productName, unitName, quantity, onHand, short}]}`; `short` is the
+  quantity missing, 0 when there is enough.
 
 **B-5. Reports** under `/api/v1/reports/restaurant/`, each with `/export`; the other restaurant reports' permission plus cost visibility.
 - `ingredient-use?from&to&branchUid?`: `{productUid, productName, unitName, opening, received, transfers, closing, actualUse, expectedUse, waste, staffMeals, difference,
   differenceValue, counted}`. Expected = recipes of what was sold. Opening plus movements must equal closing; `counted` = a stock count fell in the period.
+  Answered as `{fromDate, toDate, branchUid, currency, rows[], totals:{differenceValue}, generatedAt}`. Optional `category` (a product category) narrows the items.
+  `transfers` is in less out. `actualUse` = opening + received + transfers - closing. `difference` = actualUse - expectedUse - waste - staffMeals, so above 0 means stock is missing.
 - `food-cost?from&to&branchUid?`: `{sales, foodCost, foodCostPercent, waste, wastePercent, staffMeals, byCategory[], byDish[]}`; sales without VAT, charge or fee.
+  Also `fromDate, toDate, branchUid, currency, generatedAt` and `unknownCostSales` (sales whose cost is not known; they are in `sales` but `foodCostPercent` leaves them out).
+  `byCategory`: `{category, sales, foodCost, foodCostPercent}`. `byDish`: `{productUid, productName, category, quantity, sales, foodCost, foodCostPercent}`; an unknown cost is null.
 
 **B-6. Bar.** An open bottle is counted as a part of its unit (0.4) on the ordinary stock count, and `ingredient-use` filtered by category is the bar report.
 
