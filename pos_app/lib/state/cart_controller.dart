@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
+import '../models/pharmacy.dart';
 import '../models/sale.dart';
 import '../models/stock_batch.dart';
 
@@ -219,6 +220,7 @@ class CartState {
     this.currency = 'TZS',
     this.selectedId,
     this.notes,
+    this.dispensing = const Dispensing(),
   });
 
   final List<CartLine> lines;
@@ -229,6 +231,76 @@ class CartState {
 
   /// Free-text carried onto the sale (e.g. pharmacy Rx / restaurant table).
   final String? notes;
+
+  /// How the basket's medicines are supplied (ERP ADR-0087).
+  final Dispensing dispensing;
+
+  /// The active lines of medicines that need a prescription.
+  List<CartLine> get restrictedMedicines =>
+      activeLines.where((l) => l.product.medicineClass.restricted).toList();
+
+  /// Prescription (not controlled) medicines with no prescription named yet.
+  List<CartLine> get medicinesWithoutPrescription => [
+        for (final l in restrictedMedicines)
+          if (l.product.medicineClass == MedicineClass.prescription &&
+              !dispensing.links.containsKey(l.product.id))
+            l
+      ];
+
+  List<CartLine> get controlledMedicines => [
+        for (final l in restrictedMedicines)
+          if (l.product.medicineClass == MedicineClass.controlled) l
+      ];
+
+  /// What an approval of [lines] covers: each medicine and how much of it.
+  static String coverageOf(List<CartLine> lines) {
+    final qty = <String, double>{};
+    for (final l in lines) {
+      qty.update(l.product.id, (q) => q + l.baseQuantity, ifAbsent: () => l.baseQuantity);
+    }
+    return (qty.entries.map((e) => '${e.key}:${e.value}').toList()..sort()).join(',');
+  }
+
+  /// The pharmacist's approval, while the basket is still what they saw.
+  DispensingApproval? get validOverride {
+    final o = dispensing.override;
+    return o != null && o.covers == coverageOf(medicinesWithoutPrescription) ? o : null;
+  }
+
+  DispensingApproval? get validWitness {
+    final w = dispensing.witness;
+    return w != null && w.covers == coverageOf(controlledMedicines) ? w : null;
+  }
+
+  /// The `dispensing` part of the sale, or null when there is nothing to say.
+  Map<String, dynamic>? get _dispensingJson {
+    final d = dispensing;
+    final reason = d.reason?.trim() ?? '';
+    final lines = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final l in activeLines) {
+      if (!seen.add(l.product.id)) continue;
+      final link = d.links[l.product.id];
+      if (link != null) {
+        lines.add({'productId': l.product.id, 'prescriptionLineUid': link.lineUid});
+      } else if (reason.isNotEmpty && l.product.medicineClass == MedicineClass.prescription) {
+        lines.add({'productId': l.product.id, 'noPrescriptionReason': reason});
+      }
+    }
+    final byReason = lines.any((l) => l.containsKey('noPrescriptionReason'));
+    final witness = controlledMedicines.isEmpty ? null : validWitness?.uid;
+    final collects = restrictedMedicines.isNotEmpty || lines.isNotEmpty;
+    final name = collects ? d.collectedByName?.trim() ?? '' : '';
+    final idNo = collects ? d.collectedByIdNo?.trim() ?? '' : '';
+    if (lines.isEmpty && witness == null && name.isEmpty && idNo.isEmpty) return null;
+    return {
+      'lines': lines,
+      if (byReason) 'authorisedByUid': ?validOverride?.uid,
+      'witnessUid': ?witness,
+      if (name.isNotEmpty) 'collectedByName': name,
+      if (idNo.isNotEmpty) 'collectedByIdNo': idNo,
+    };
+  }
 
   List<CartLine> get activeLines => lines.where((l) => !l.voided).toList();
   bool get isEmpty => activeLines.isEmpty;
@@ -316,6 +388,7 @@ class CartState {
       'creditAuthorisedByUid': ?creditAuthorisedByUid,
       'notes': ?(notes ?? this.notes),
       if (capturedAt != null) 'capturedAt': capturedAt.toUtc().toIso8601String(),
+      'dispensing': ?_dispensingJson,
     };
   }
 
@@ -327,6 +400,7 @@ class CartState {
     String? selectedId,
     bool clearSelected = false,
     String? notes,
+    Dispensing? dispensing,
   }) =>
       CartState(
         lines: lines ?? this.lines,
@@ -335,6 +409,7 @@ class CartState {
         currency: currency ?? this.currency,
         selectedId: clearSelected ? null : (selectedId ?? this.selectedId),
         notes: notes ?? this.notes,
+        dispensing: dispensing ?? this.dispensing,
       );
 }
 
@@ -612,6 +687,7 @@ class CartController extends Notifier<CartState> {
     if (state.selectedId == localId && (line?.voided ?? false)) {
       state = state.copyWith(clearSelected: true);
     }
+    _pruneDispensing();
   }
 
   void removeLine(String localId) {
@@ -619,6 +695,7 @@ class CartController extends Notifier<CartState> {
     state = state.copyWith(
         lines: lines,
         clearSelected: state.selectedId == localId);
+    _pruneDispensing();
   }
 
   void select(String localId) => state = state.copyWith(selectedId: localId);
@@ -641,7 +718,27 @@ class CartController extends Notifier<CartState> {
         currency: state.currency,
         selectedId: state.selectedId,
         notes: n,
+        dispensing: state.dispensing,
       );
+
+  void setDispensing(Dispensing d) => state = state.copyWith(dispensing: d);
+
+  /// A medicine that left the basket takes its prescription with it, and an
+  /// empty basket forgets the lot: the next customer is someone else.
+  void _pruneDispensing() {
+    final d = state.dispensing;
+    if (state.isEmpty) {
+      state = state.copyWith(dispensing: const Dispensing());
+      return;
+    }
+    final here = {for (final l in state.activeLines) l.product.id};
+    if (d.links.keys.every(here.contains)) return;
+    state = state.copyWith(
+        dispensing: d.copyWith(links: {
+      for (final e in d.links.entries)
+        if (here.contains(e.key)) e.key: e.value
+    }));
+  }
 
   /// Empties the basket for the next sale.
   ///

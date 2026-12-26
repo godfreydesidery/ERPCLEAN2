@@ -2104,9 +2104,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pharmPrescriber => 'Prescriber';
 
   @override
-  String get pharmRxNo => 'Rx #';
-
-  @override
   String get pharmEmpty => 'Scan or search to dispense';
 
   @override
@@ -5615,4 +5612,303 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restOffPaymentHeld =>
       'Payment for this order is waiting for a manager.';
+
+  @override
+  String get stepUpPrescriptionTitle => 'Pharmacist approval';
+
+  @override
+  String get stepUpPrescriptionPurpose =>
+      'Sell this medicine without a prescription.';
+
+  @override
+  String get stepUpWitnessTitle => 'Second person';
+
+  @override
+  String get stepUpWitnessPurpose =>
+      'Confirm that this controlled medicine is sold correctly.';
+
+  @override
+  String pharmControlledNotOffline(String name) {
+    return '$name is a controlled medicine. It cannot be sold without internet.';
+  }
+
+  @override
+  String get pharmClassPrescription => 'Needs prescription';
+
+  @override
+  String get pharmClassControlled => 'Controlled';
+
+  @override
+  String pharmChooseTitle(String query) {
+    return 'Medicines for \"$query\"';
+  }
+
+  @override
+  String get pharmChooseHint =>
+      'Choose what to sell. Check the name, strength and stock.';
+
+  @override
+  String get pharmEqualTitle => 'Equal medicines';
+
+  @override
+  String pharmEqualHint(String medicine) {
+    return 'Same medicine, strength and form: $medicine';
+  }
+
+  @override
+  String get pharmEqualNone => 'No equal medicine found.';
+
+  @override
+  String pharmEqualSwapped(String name) {
+    return 'Changed to $name.';
+  }
+
+  @override
+  String get pharmEqualLinkDropped =>
+      'The prescription does not allow another brand. Choose the prescription again.';
+
+  @override
+  String get pharmStockUnknown => 'Stock not known';
+
+  @override
+  String get pharmCustomer => 'Customer';
+
+  @override
+  String get pharmPrescription => 'Prescription';
+
+  @override
+  String get pharmPrescriptions => 'Find a prescription';
+
+  @override
+  String get pharmRxSearchHint => 'Number or patient name';
+
+  @override
+  String get pharmRxNone => 'No prescription found.';
+
+  @override
+  String get pharmRxNew => 'Record a new prescription';
+
+  @override
+  String pharmRxPaper(String number) {
+    return 'Paper no. $number';
+  }
+
+  @override
+  String get pharmRxCancelled => 'Cancelled';
+
+  @override
+  String pharmRxValidUntil(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String pharmRxQty(String allowed, String given, String left) {
+    return 'Allowed $allowed · Given $given · Left $left';
+  }
+
+  @override
+  String pharmRxNow(String quantity) {
+    return 'Can give now: $quantity';
+  }
+
+  @override
+  String pharmRxNext(String date) {
+    return 'Next supply from $date';
+  }
+
+  @override
+  String get pharmRxGive => 'Give';
+
+  @override
+  String pharmRxInBasket(String medicine) {
+    return 'In the basket: $medicine';
+  }
+
+  @override
+  String pharmRxTooMuch(String quantity) {
+    return 'Only $quantity can be given now.';
+  }
+
+  @override
+  String get pharmRxNeedQty => 'Enter the quantity.';
+
+  @override
+  String get pharmRxUse => 'Use this prescription';
+
+  @override
+  String pharmRxLinked(String number) {
+    return 'Prescription $number';
+  }
+
+  @override
+  String get pharmRxNewTitle => 'New prescription';
+
+  @override
+  String get pharmPatientFind => 'Find the patient';
+
+  @override
+  String get pharmPatientNew => 'New patient';
+
+  @override
+  String get pharmPatientSearchHint => 'Name or phone';
+
+  @override
+  String get pharmPatientName => 'Patient name';
+
+  @override
+  String get pharmPatientPhone => 'Phone (optional)';
+
+  @override
+  String get pharmPatientNone => 'No patient found.';
+
+  @override
+  String get pharmPatientUnknownOutcome =>
+      'No answer from the server. Search for the patient before adding again.';
+
+  @override
+  String get pharmRegNo => 'Registration number (optional)';
+
+  @override
+  String get pharmFacility => 'Hospital or clinic (optional)';
+
+  @override
+  String get pharmPaperNo => 'Number on the paper (optional)';
+
+  @override
+  String get pharmRxDate => 'Date written';
+
+  @override
+  String get pharmRxValid => 'Valid until (optional)';
+
+  @override
+  String get pharmRxRepeats => 'Repeats';
+
+  @override
+  String get pharmRxInterval => 'Days between repeats (optional)';
+
+  @override
+  String get pharmRxMedicines => 'Medicines';
+
+  @override
+  String get pharmRxAddMedicine => 'Add a medicine';
+
+  @override
+  String get pharmMedicineSearchHint => 'Medicine name or code';
+
+  @override
+  String pharmRxQtyUnit(String unit) {
+    return 'Quantity ($unit)';
+  }
+
+  @override
+  String get pharmRxDirections => 'Directions (optional)';
+
+  @override
+  String get pharmRxAllowEqual => 'Another brand is allowed';
+
+  @override
+  String get pharmRxNeedPatient => 'Choose or add the patient.';
+
+  @override
+  String get pharmRxNeedPrescriber => 'Enter the prescriber\'s name.';
+
+  @override
+  String get pharmRxNeedLines => 'Add the medicines, each with a quantity.';
+
+  @override
+  String get pharmRxUnknownOutcome =>
+      'No answer from the server. Search for the prescription before saving again.';
+
+  @override
+  String get pharmDispTitle => 'Medicines in this sale';
+
+  @override
+  String get pharmNoReason => 'Without a prescription';
+
+  @override
+  String get pharmReasonLabel => 'Reason';
+
+  @override
+  String get pharmReasonHint => 'Why is it sold without a prescription?';
+
+  @override
+  String get pharmPharmacistApprove => 'Pharmacist approval';
+
+  @override
+  String get pharmSecondPerson => 'Second person';
+
+  @override
+  String get pharmSecondPersonNeeded =>
+      'A second person must confirm the controlled medicine.';
+
+  @override
+  String pharmControlledNeedsRx(String name) {
+    return '$name is a controlled medicine. It needs a prescription.';
+  }
+
+  @override
+  String pharmNeedsRx(String name) {
+    return '$name needs a prescription, or a reason that a pharmacist accepts.';
+  }
+
+  @override
+  String get pharmNeedsPharmacist => 'A pharmacist must accept the reason.';
+
+  @override
+  String get pharmCollectedBy => 'Collected by (optional)';
+
+  @override
+  String get pharmCollectedId => 'Their ID number (optional)';
+
+  @override
+  String get pharmNoRxAccess =>
+      'You cannot open prescriptions. Ask a pharmacist.';
+
+  @override
+  String get pharmCheckMedicines => 'Check the medicines';
+
+  @override
+  String get pharmHintRequired =>
+      'Choose the prescription, or give a reason that a pharmacist accepts.';
+
+  @override
+  String get pharmHintControlled =>
+      'Choose the prescription. A controlled medicine is never sold without one.';
+
+  @override
+  String get pharmHintOverride => 'Ask a pharmacist to accept the reason.';
+
+  @override
+  String get pharmHintWitness => 'Ask a second person to confirm.';
+
+  @override
+  String get pharmHintQuantity =>
+      'Give a smaller quantity, or choose another prescription.';
+
+  @override
+  String get pharmHintTooSoon =>
+      'The next supply is not due yet. Take the medicine out or choose another prescription.';
+
+  @override
+  String get pharmHintNotValid =>
+      'Check the prescription or choose another one.';
+
+  @override
+  String get pharmOffTitle => 'Prescription details';
+
+  @override
+  String get pharmOffBody =>
+      'There is no internet. Type what is on the paper. It is kept locked on this till until it is sent.';
+
+  @override
+  String get pharmOffSkip => 'Sell without the details';
+
+  @override
+  String get pharmOffNeedNames => 'Enter the patient and the prescriber.';
+
+  @override
+  String get pharmPendingTitle => 'Details needed to finish the sale';
+
+  @override
+  String get pharmTotalChanged => 'The total changed. Take the payment again.';
 }

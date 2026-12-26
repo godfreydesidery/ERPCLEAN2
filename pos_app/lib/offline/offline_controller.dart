@@ -8,6 +8,7 @@ import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../l10n/l10n.dart';
 import '../models/enums.dart';
+import '../models/pharmacy.dart';
 import '../models/pos.dart';
 import '../models/restaurant.dart';
 import '../services/catalog_service.dart';
@@ -497,7 +498,14 @@ class OfflineController extends Notifier<OfflineState> {
           ref.read(appControllerProvider.notifier).refreshTill(till);
         } catch (_) {/* keep the cached till */}
       }
-      await _catalog.save(till == null ? snap : snap.copyWith(till: till));
+      // Only a shop with such medicines needs the rule offline.
+      PharmacyPolicy? rule;
+      if (snap.products.values.any((p) => p.medicineClass.restricted)) {
+        try {
+          rule = await ref.read(pharmacyServiceProvider).policy(ctx.companyId);
+        } catch (_) {/* keep the last one read */}
+      }
+      await _catalog.save(snap.copyWith(till: till, pharmacyPolicy: rule));
       state = state.copyWith(
         refreshing: false,
         pricesAsOf: snap.pricesAsOf,
@@ -970,11 +978,21 @@ class OfflineController extends Notifier<OfflineState> {
         periodKey: state.periodKey,
         cashTendered: cash > 0 ? cash : null,
         rungByUid: app.me?.uid,
+        prescription: _typedPrescription(cart),
       ),
     );
     state = state.copyWith(firstOfflineSaleAt: state.firstOfflineSaleAt ?? sale.soldAt);
     _publishQueue();
     return sale;
+  }
+
+  /// The prescription typed for this basket, or null when it has no medicine
+  /// that needs one or nothing was typed.
+  static OfflinePrescription? _typedPrescription(CartState cart) {
+    final typed = cart.dispensing.typed;
+    return cart.restrictedMedicines.isEmpty || typed == null || typed.toJson().isEmpty
+        ? null
+        : typed;
   }
 
   // ---------------------------------------------------------------- shifts

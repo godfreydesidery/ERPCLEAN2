@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../core/json.dart';
 import '../core/money.dart';
 import 'enums.dart';
+import 'pharmacy.dart';
 
 /// A sellable product (subset of `ProductDto` the till needs).
 /// One attribute of a variant, e.g. Colour = Black (#489).
@@ -44,6 +45,7 @@ class Product {
     this.serialTracked = false,
     this.lotTracked = false,
     this.expiryTracked = false,
+    this.medicine,
   });
 
   final String id;
@@ -83,6 +85,11 @@ class Product {
 
   bool get batchTracked => (lotTracked || expiryTracked) && stockable;
 
+  /// Generic name, strength, form and class (ERP ADR-0087); null when unset.
+  final MedicineInfo? medicine;
+
+  MedicineClass get medicineClass => medicine?.medicineClass ?? MedicineClass.general;
+
   bool get isActive => status == 'ACTIVE';
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -106,6 +113,7 @@ class Product {
         serialTracked: asBool(j['serialTracked']),
         lotTracked: asBool(j['lotTracked']),
         expiryTracked: asBool(j['expiryTracked']),
+        medicine: j['medicine'] is Map ? MedicineInfo.fromJson(asMap(j['medicine'])) : null,
       );
 
   /// Round-trips through [Product.fromJson] — used to keep a parked basket on
@@ -133,6 +141,7 @@ class Product {
         'serialTracked': serialTracked,
         if (lotTracked) 'lotTracked': true,
         if (expiryTracked) 'expiryTracked': true,
+        if (medicine != null) 'medicine': medicine!.toJson(),
       };
 }
 

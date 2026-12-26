@@ -13,6 +13,7 @@ import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/catalog.dart';
+import '../../models/pharmacy.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
 import '../../state/basket_pricer.dart';
@@ -754,6 +755,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         cart.setSerials(id, l.serialNumbers);
       }
       if (id != null && l.batch != null) cart.setBatch(id, l.batch);
+    }
+    if (pick.prescriptions.isNotEmpty) {
+      cart.setDispensing(Dispensing(links: pick.prescriptions));
     }
     await store.remove(pick.id);
     await ref.read(basketPricerProvider).price();

@@ -2113,9 +2113,6 @@ class AppLocalizationsSw extends AppLocalizations {
   String get pharmPrescriber => 'Daktari';
 
   @override
-  String get pharmRxNo => 'Cheti #';
-
-  @override
   String get pharmEmpty => 'Skani au tafuta ili kutoa dawa';
 
   @override
@@ -5637,4 +5634,301 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get restOffPaymentHeld => 'Malipo ya oda hii yanasubiri meneja.';
+
+  @override
+  String get stepUpPrescriptionTitle => 'Idhini ya mfamasia';
+
+  @override
+  String get stepUpPrescriptionPurpose => 'Uza dawa hii bila cheti.';
+
+  @override
+  String get stepUpWitnessTitle => 'Mtu wa pili';
+
+  @override
+  String get stepUpWitnessPurpose =>
+      'Thibitisha kuwa dawa hii inayodhibitiwa inauzwa kwa usahihi.';
+
+  @override
+  String pharmControlledNotOffline(String name) {
+    return '$name ni dawa inayodhibitiwa. Haiwezi kuuzwa bila intaneti.';
+  }
+
+  @override
+  String get pharmClassPrescription => 'Inahitaji cheti';
+
+  @override
+  String get pharmClassControlled => 'Inadhibitiwa';
+
+  @override
+  String pharmChooseTitle(String query) {
+    return 'Dawa za \"$query\"';
+  }
+
+  @override
+  String get pharmChooseHint =>
+      'Chagua dawa ya kuuza. Angalia jina, nguvu na stoku.';
+
+  @override
+  String get pharmEqualTitle => 'Dawa zinazolingana';
+
+  @override
+  String pharmEqualHint(String medicine) {
+    return 'Dawa, nguvu na aina ileile: $medicine';
+  }
+
+  @override
+  String get pharmEqualNone => 'Hakuna dawa inayolingana.';
+
+  @override
+  String pharmEqualSwapped(String name) {
+    return 'Imebadilishwa kuwa $name.';
+  }
+
+  @override
+  String get pharmEqualLinkDropped =>
+      'Cheti hakiruhusu dawa ya jina lingine. Chagua cheti tena.';
+
+  @override
+  String get pharmStockUnknown => 'Stoku haijulikani';
+
+  @override
+  String get pharmCustomer => 'Mteja';
+
+  @override
+  String get pharmPrescription => 'Cheti cha dawa';
+
+  @override
+  String get pharmPrescriptions => 'Tafuta cheti cha dawa';
+
+  @override
+  String get pharmRxSearchHint => 'Namba au jina la mgonjwa';
+
+  @override
+  String get pharmRxNone => 'Hakuna cheti kilichopatikana.';
+
+  @override
+  String get pharmRxNew => 'Andika cheti kipya';
+
+  @override
+  String pharmRxPaper(String number) {
+    return 'Karatasi na. $number';
+  }
+
+  @override
+  String get pharmRxCancelled => 'Kimefutwa';
+
+  @override
+  String pharmRxValidUntil(String date) {
+    return 'Kinatumika hadi $date';
+  }
+
+  @override
+  String pharmRxQty(String allowed, String given, String left) {
+    return 'Inaruhusiwa $allowed · Imetolewa $given · Imebaki $left';
+  }
+
+  @override
+  String pharmRxNow(String quantity) {
+    return 'Unaweza kutoa sasa: $quantity';
+  }
+
+  @override
+  String pharmRxNext(String date) {
+    return 'Dawa nyingine kuanzia $date';
+  }
+
+  @override
+  String get pharmRxGive => 'Toa';
+
+  @override
+  String pharmRxInBasket(String medicine) {
+    return 'Kwenye kikapu: $medicine';
+  }
+
+  @override
+  String pharmRxTooMuch(String quantity) {
+    return 'Unaweza kutoa $quantity tu sasa.';
+  }
+
+  @override
+  String get pharmRxNeedQty => 'Andika idadi.';
+
+  @override
+  String get pharmRxUse => 'Tumia cheti hiki';
+
+  @override
+  String pharmRxLinked(String number) {
+    return 'Cheti $number';
+  }
+
+  @override
+  String get pharmRxNewTitle => 'Cheti kipya';
+
+  @override
+  String get pharmPatientFind => 'Tafuta mgonjwa';
+
+  @override
+  String get pharmPatientNew => 'Mgonjwa mpya';
+
+  @override
+  String get pharmPatientSearchHint => 'Jina au simu';
+
+  @override
+  String get pharmPatientName => 'Jina la mgonjwa';
+
+  @override
+  String get pharmPatientPhone => 'Simu (si lazima)';
+
+  @override
+  String get pharmPatientNone => 'Hakuna mgonjwa aliyepatikana.';
+
+  @override
+  String get pharmPatientUnknownOutcome =>
+      'Seva haikujibu. Tafuta mgonjwa kabla ya kuongeza tena.';
+
+  @override
+  String get pharmRegNo => 'Namba ya usajili (si lazima)';
+
+  @override
+  String get pharmFacility => 'Hospitali au kliniki (si lazima)';
+
+  @override
+  String get pharmPaperNo => 'Namba ya kwenye karatasi (si lazima)';
+
+  @override
+  String get pharmRxDate => 'Tarehe kilipoandikwa';
+
+  @override
+  String get pharmRxValid => 'Kinatumika hadi (si lazima)';
+
+  @override
+  String get pharmRxRepeats => 'Marudio';
+
+  @override
+  String get pharmRxInterval => 'Siku kati ya marudio (si lazima)';
+
+  @override
+  String get pharmRxMedicines => 'Dawa';
+
+  @override
+  String get pharmRxAddMedicine => 'Ongeza dawa';
+
+  @override
+  String get pharmMedicineSearchHint => 'Jina la dawa au namba';
+
+  @override
+  String pharmRxQtyUnit(String unit) {
+    return 'Idadi ($unit)';
+  }
+
+  @override
+  String get pharmRxDirections => 'Maelekezo (si lazima)';
+
+  @override
+  String get pharmRxAllowEqual => 'Dawa ya jina lingine inaruhusiwa';
+
+  @override
+  String get pharmRxNeedPatient => 'Chagua au ongeza mgonjwa.';
+
+  @override
+  String get pharmRxNeedPrescriber => 'Andika jina la daktari.';
+
+  @override
+  String get pharmRxNeedLines => 'Ongeza dawa, kila moja na idadi yake.';
+
+  @override
+  String get pharmRxUnknownOutcome =>
+      'Seva haikujibu. Tafuta cheti kabla ya kuhifadhi tena.';
+
+  @override
+  String get pharmDispTitle => 'Dawa kwenye mauzo haya';
+
+  @override
+  String get pharmNoReason => 'Bila cheti';
+
+  @override
+  String get pharmReasonLabel => 'Sababu';
+
+  @override
+  String get pharmReasonHint => 'Kwa nini inauzwa bila cheti?';
+
+  @override
+  String get pharmPharmacistApprove => 'Idhini ya mfamasia';
+
+  @override
+  String get pharmSecondPerson => 'Mtu wa pili';
+
+  @override
+  String get pharmSecondPersonNeeded =>
+      'Mtu wa pili lazima athibitishe dawa inayodhibitiwa.';
+
+  @override
+  String pharmControlledNeedsRx(String name) {
+    return '$name ni dawa inayodhibitiwa. Inahitaji cheti.';
+  }
+
+  @override
+  String pharmNeedsRx(String name) {
+    return '$name inahitaji cheti, au sababu ambayo mfamasia ameikubali.';
+  }
+
+  @override
+  String get pharmNeedsPharmacist => 'Mfamasia lazima aikubali sababu.';
+
+  @override
+  String get pharmCollectedBy => 'Aliyechukua dawa (si lazima)';
+
+  @override
+  String get pharmCollectedId => 'Namba ya kitambulisho chake (si lazima)';
+
+  @override
+  String get pharmNoRxAccess =>
+      'Huwezi kufungua vyeti vya dawa. Muulize mfamasia.';
+
+  @override
+  String get pharmCheckMedicines => 'Angalia dawa';
+
+  @override
+  String get pharmHintRequired =>
+      'Chagua cheti, au andika sababu ambayo mfamasia ameikubali.';
+
+  @override
+  String get pharmHintControlled =>
+      'Chagua cheti. Dawa inayodhibitiwa haiuzwi kamwe bila cheti.';
+
+  @override
+  String get pharmHintOverride => 'Mwombe mfamasia aikubali sababu.';
+
+  @override
+  String get pharmHintWitness => 'Mwombe mtu wa pili athibitishe.';
+
+  @override
+  String get pharmHintQuantity =>
+      'Toa idadi ndogo zaidi, au chagua cheti kingine.';
+
+  @override
+  String get pharmHintTooSoon =>
+      'Muda wa dawa nyingine haujafika. Ondoa dawa au chagua cheti kingine.';
+
+  @override
+  String get pharmHintNotValid => 'Angalia cheti au chagua kingine.';
+
+  @override
+  String get pharmOffTitle => 'Maelezo ya cheti cha dawa';
+
+  @override
+  String get pharmOffBody =>
+      'Hakuna intaneti. Andika yaliyo kwenye karatasi. Yanatunzwa kwa siri kwenye kaunta hii hadi yatumwe.';
+
+  @override
+  String get pharmOffSkip => 'Uza bila maelezo';
+
+  @override
+  String get pharmOffNeedNames => 'Andika mgonjwa na daktari.';
+
+  @override
+  String get pharmPendingTitle => 'Maelezo yanahitajika ili kumaliza mauzo';
+
+  @override
+  String get pharmTotalChanged => 'Jumla imebadilika. Chukua malipo tena.';
 }

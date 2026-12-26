@@ -18,6 +18,7 @@ import '../../state/receipt_journal.dart';
 import '../../services/customer_display/customer_display.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
+import '../pharmacy/dispensing.dart';
 import '../receipt/receipt_view.dart';
 
 /// What the cashier chose in the unfinished-sale prompt.
@@ -183,13 +184,15 @@ Future<bool> _settleNeverPosted(
     return true;
   }
 
+  final body = await completePendingBody(context, pending.body);
+  if (body == null || !context.mounted) return false;
   final sale = ref.read(saleServiceProvider);
   try {
     final exchangeOf = pending.exchangeOf;
     final invoice = exchangeOf == null
-        ? await sale.ring(pending.body,
+        ? await sale.ring(body,
             idempotencyKey: pending.txnId, xRequestId: pending.txnId)
-        : (await sale.exchangeItems(exchangeOf, pending.body,
+        : (await sale.exchangeItems(exchangeOf, body,
                 idempotencyKey: pending.txnId))
             .sale;
     await store.clear();

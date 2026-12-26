@@ -17,6 +17,7 @@ import '../../models/auth.dart';
 import '../../models/customer_account.dart';
 import '../../models/enums.dart';
 import '../../models/parties.dart';
+import '../../models/pharmacy.dart';
 import '../../models/restaurant.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
@@ -34,6 +35,7 @@ import '../auth/approval_dialog.dart';
 import '../customer_account/customer_account.dart';
 import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
+import '../pharmacy/dispensing.dart';
 import '../receipt/receipt_view.dart';
 import '../register/batch_entry.dart';
 import '../register/serial_entry.dart';
@@ -57,6 +59,8 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
   }
   // ERP ADR-0078: a phone is paid for only once its IMEI is known.
   if (!await completeSerials(context, ref) || !context.mounted) return;
+  // ERP ADR-0087: a prescription medicine needs its prescription.
+  if (!await completeDispensing(context, ref) || !context.mounted) return;
   // An earlier attempt whose outcome is still unknown must be settled FIRST.
   // Ringing a new basket on top of one is how the same sale gets charged twice.
   if (!await resolvePendingSale(context, ref)) return;
@@ -318,6 +322,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// The same for a restaurant bill, where the approval covers the whole bill.
   bool _offerExpiredBill = false;
   String? _expiredAuthoriserUid;
+
+  /// Set when the server refused the sale over a medicine (ERP ADR-0087).
+  String? _dispensingCode;
 
   /// The on-account amount the cashier last confirmed, so a retry after a
   /// manager's approval does not ask again for the same figure.
@@ -651,6 +658,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _offerDiscountApproval = false;
       _offerCreditApproval = false;
       _expiredLines = const [];
+      _dispensingCode = null;
     });
     final pendingStore = ref.read(pendingSaleStoreProvider);
     try {
@@ -863,6 +871,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _offerDiscountApproval = canApprove;
       _offerCreditApproval = canApproveCredit;
       _expiredLines = expiredLines;
+      _dispensingCode = _resto == null && !undecided && isDispensingRefusal(e.errorCode)
+          ? e.errorCode
+          : null;
       _offerExpiredBill = _resto != null &&
           status == PosSaleFlowStatus.rejected &&
           e.errorCode == kExpiredStockApprovalRequired;
@@ -1001,6 +1012,37 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _serverDetail = null;
     });
     showToast(context, context.l10n.payApprovedBy(approval.approverLabel), ok: true);
+    await _complete();
+  }
+
+  /// Reopens the medicines after the server refused one, then retries under the
+  /// SAME key: nothing was written.
+  Future<void> _fixDispensingAndRetry() async {
+    final code = _dispensingCode;
+    if (_busy || code == null) return;
+    setState(() => _dispensingCode = null);
+    final before = ref.read(cartProvider).previewSubtotal;
+    final again = await fixDispensing(context, ref, code);
+    if (!mounted) return;
+    if (!again) {
+      setState(() => _dispensingCode = code);
+      return;
+    }
+    // A prescription may have added medicines: the payment was for another total.
+    if (ref.read(cartProvider).previewSubtotal != before) {
+      setState(() {
+        _tenders.clear();
+        _amountCtrl.clear();
+        _rejection = null;
+        _serverDetail = null;
+      });
+      showToast(context, context.l10n.pharmTotalChanged);
+      return;
+    }
+    setState(() {
+      _rejection = null;
+      _serverDetail = null;
+    });
     await _complete();
   }
 
@@ -1641,6 +1683,20 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           // failure routes to the ambiguous banner, which says to press Retry.
           Text(context.l10n.payNothingCharged,
               style: const TextStyle(color: AppColors.ink2, fontSize: 11.5)),
+          if (_dispensingCode != null) ...[
+            const SizedBox(height: 8),
+            Text(dispensingHint(context.l10n, _dispensingCode!),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            OrbixButton(
+              key: const Key('pay-check-medicines'),
+              label: context.l10n.pharmCheckMedicines,
+              icon: Icons.medication_outlined,
+              kind: BtnKind.ghost,
+              block: true,
+              onPressed: _busy ? null : _fixDispensingAndRetry,
+            ),
+          ],
           if (_offerCreditApproval) ...[
             const SizedBox(height: 10),
             OrbixButton(

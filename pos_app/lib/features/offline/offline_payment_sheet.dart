@@ -23,6 +23,7 @@ import '../../state/price_cache.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
+import '../pharmacy/dispensing.dart';
 import '../payment/payment_sheet.dart' show RestaurantCheckout, tenderIcon;
 import '../receipt/receipt_view.dart';
 import '../restaurant/tips.dart';
@@ -46,6 +47,7 @@ Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
     await _cannotSell(context, ref, problem);
     return;
   }
+  if (!await completeOfflinePrescription(context, ref) || !context.mounted) return;
   if (!await _pastUnconfirmed(context, ref, reuseKey) || !context.mounted) return;
 
   final pendingStore = ref.read(pendingSaleStoreProvider);

@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import '../core/money.dart';
 import '../l10n/l10n.dart';
 import '../models/enums.dart';
+import '../models/pharmacy.dart';
 import '../models/sale.dart';
 import '../state/cart_controller.dart';
 import 'offline_models.dart';
@@ -30,6 +31,9 @@ String? offlineBasketProblem(CartState cart) {
     // ERP ADR-0078: only the server knows whether that very unit is in stock.
     if (l.product.needsSerials) {
       return t.serialNotOffline(l.product.name);
+    }
+    if (l.product.medicineClass == MedicineClass.controlled) {
+      return t.pharmControlledNotOffline(l.product.name);
     }
     if (l.lineDiscountAmount > 0) {
       return t.offCtlNoDiscount(l.product.name);

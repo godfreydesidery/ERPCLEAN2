@@ -8,6 +8,7 @@ library;
 
 import '../core/json.dart';
 import '../models/enums.dart';
+import '../models/pharmacy.dart';
 import '../state/cart_controller.dart' show roundMinor;
 import 'offline_order.dart';
 
@@ -179,6 +180,7 @@ class OfflineSale {
     this.cashTendered,
     this.rungByUid,
     this.restaurant,
+    this.prescription,
   });
 
   final String idempotencyKey;
@@ -226,6 +228,9 @@ class OfflineSale {
   /// hold the food only, and [grossTotal] includes the service charge.
   final OfflineRestaurantBill? restaurant;
 
+  /// The prescription typed for a medicine (ERP ADR-0087). Sealed with the sale.
+  final OfflinePrescription? prescription;
+
   OfflineSale copyWith(
           {String? sessionUid, bool clearClientKey = false, OfflineRestaurantBill? restaurant}) =>
       OfflineSale(
@@ -249,6 +254,7 @@ class OfflineSale {
         cashTendered: cashTendered,
         rungByUid: rungByUid,
         restaurant: restaurant ?? this.restaurant,
+        prescription: prescription,
       );
 
   Map<String, dynamic> toWire() => {
@@ -266,6 +272,7 @@ class OfflineSale {
         'notes': notes,
         'rungByUid': rungByUid,
         'restaurant': ?restaurant?.toWire(),
+        'prescription': ?prescription?.toJson(),
       };
 
   Map<String, dynamic> toJson() => {
@@ -289,6 +296,7 @@ class OfflineSale {
         'cashTendered': cashTendered,
         'rungByUid': rungByUid,
         'restaurant': ?restaurant?.toJson(),
+        'prescription': ?prescription?.toJson(),
       };
 
   factory OfflineSale.fromJson(Map<String, dynamic> j) => OfflineSale(
@@ -313,6 +321,9 @@ class OfflineSale {
         rungByUid: asStr(j['rungByUid']),
         restaurant: j['restaurant'] is Map
             ? OfflineRestaurantBill.fromJson(asMap(j['restaurant']))
+            : null,
+        prescription: j['prescription'] is Map
+            ? OfflinePrescription.fromJson(asMap(j['prescription']))
             : null,
       );
 }

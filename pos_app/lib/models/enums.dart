@@ -3,6 +3,7 @@
 // free text.
 
 import '../l10n/l10n.dart';
+import 'pharmacy.dart';
 
 /// `TenderType` — CASH / MOBILE_MONEY / CHEQUE / CARD (sales enums).
 enum TenderType {
@@ -106,6 +107,7 @@ bool refusalOffersDiscountApproval({
     errorCode != kNotOnBranchMenu &&
     !isSoldOutRefusal(errorCode) &&
     !isCreditRefusal(errorCode) &&
+    !isDispensingRefusal(errorCode) &&
     hasUnapprovedDiscount;
 
 /// The item is on today's sold-out list, or fewer are left than were asked for

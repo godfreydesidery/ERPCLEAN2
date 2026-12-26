@@ -15,6 +15,7 @@ import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/sale.dart';
 import '../../models/sale_exchange.dart';
+import '../../models/pharmacy.dart';
 import '../../models/sale_return.dart';
 import '../../services/receipt_printer.dart';
 import '../../state/app_controller.dart';
@@ -24,6 +25,7 @@ import '../../state/price_cache.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
+import '../pharmacy/dispensing.dart';
 import '../auth/approval_dialog.dart';
 import '../payment/pending_sale_recovery.dart';
 import '../register/batch_entry.dart';
@@ -153,6 +155,10 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   /// may approve (ERP ADR-0083). Nothing was written.
   ({Map<String, dynamic> body, List<CartLine> lines})? _expired;
   bool _busy = false;
+
+  /// Why an exchange was refused over a medicine (ERP ADR-0087); the next try
+  /// opens the medicines first.
+  String? _dispensingCode;
 
   /// An attempt whose outcome is unknown (no answer, or a 5xx). It is resent
   /// EXACTLY as it was — same body, same Idempotency-Key — so if it did land the
@@ -346,6 +352,14 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
     if (reason.length > 255) {
       setState(() => _formError = context.l10n.returnReasonTooLong);
       return;
+    }
+    if (exchange) {
+      final refused = _dispensingCode;
+      final asked = refused == null
+          ? completeDispensing(context, ref)
+          : fixDispensing(context, ref, refused);
+      if (!await asked || !mounted) return;
+      _dispensingCode = null;
     }
     _expired = null;
     final estimate = estimateSelectionGross(d.lines, _sel);
@@ -547,7 +561,10 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _formError = message;
+        _dispensingCode = exchange && isDispensingRefusal(e.errorCode) ? e.errorCode : null;
+        _formError = _dispensingCode == null
+            ? message
+            : '$message\n${dispensingHint(context.l10n, _dispensingCode!)}';
         _expired = expired.isEmpty ? null : (body: body, lines: expired);
       });
       // Someone else may have returned items meanwhile: show the fresh counts.

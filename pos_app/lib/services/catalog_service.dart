@@ -38,6 +38,21 @@ class CatalogService {
     return asList(data, Product.fromJson);
   }
 
+  /// [searchProducts] that also finds medicines by generic name (ERP ADR-0087).
+  /// An older server ignores the flag.
+  Future<List<Product>> searchMedicines(String companyId,
+      {required String q, int size = 50}) async {
+    final data = await _api.get('/products', query: {
+      'companyId': companyId,
+      'q': q,
+      'page': 0,
+      'size': size,
+      soldHereParam: true,
+      'includeGeneric': true,
+    });
+    return asList(data, Product.fromJson);
+  }
+
   /// Every colour/size of one group sold at this branch (#489), for the picker.
   Future<List<Product>> variantsOfGroup(String companyId, String groupUid) async =>
       asList(await _api.get('/product-variant-groups/uid/$groupUid/sellable'), Product.fromJson);

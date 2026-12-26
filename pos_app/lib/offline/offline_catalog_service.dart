@@ -64,6 +64,15 @@ class OfflineAwareCatalogService extends CatalogService {
   }
 
   @override
+  Future<List<Product>> searchMedicines(String companyId,
+      {required String q, int size = 50}) async {
+    if (_offline()) {
+      return _cacheFits ? _cache.search(q: q, size: size, includeGeneric: true) : const [];
+    }
+    return super.searchMedicines(companyId, q: q, size: size);
+  }
+
+  @override
   Future<List<Product>> variantsOfGroup(String companyId, String groupUid) async {
     if (_offline()) return _cacheFits ? _cache.variantsOf(groupUid) : const [];
     return super.variantsOfGroup(companyId, groupUid);

@@ -7,6 +7,7 @@ import '../core/json.dart';
 import '../models/catalog.dart';
 import '../models/enums.dart';
 import '../models/parties.dart';
+import '../models/pharmacy.dart';
 import '../models/pos.dart';
 import '../models/pos_scan.dart';
 import '../services/catalog_service.dart';
@@ -69,6 +70,7 @@ class CatalogSnapshot {
     this.till,
     this.pricesAsOf,
     this.sweptAt,
+    this.pharmacyPolicy,
   });
 
   final String companyId;
@@ -100,6 +102,9 @@ class CatalogSnapshot {
   /// the paged catalogue (ERP G-54), else the daily per-product sweep.
   final DateTime? sweptAt;
 
+  /// The company's prescription rule (ERP ADR-0087); null when never read.
+  final PharmacyPolicy? pharmacyPolicy;
+
   bool get isEmpty => products.isEmpty;
 
   static String priceKey(String productUid, String? unitUid) => '$productUid|${unitUid ?? ''}';
@@ -120,6 +125,7 @@ class CatalogSnapshot {
     PosTill? till,
     DateTime? pricesAsOf,
     DateTime? sweptAt,
+    PharmacyPolicy? pharmacyPolicy,
   }) =>
       CatalogSnapshot(
         companyId: companyId ?? this.companyId,
@@ -137,6 +143,7 @@ class CatalogSnapshot {
         till: till ?? this.till,
         pricesAsOf: pricesAsOf ?? this.pricesAsOf,
         sweptAt: sweptAt ?? this.sweptAt,
+        pharmacyPolicy: pharmacyPolicy ?? this.pharmacyPolicy,
       );
 
   Map<String, dynamic> toJson() => {
@@ -158,6 +165,7 @@ class CatalogSnapshot {
         'till': till?.toJson(),
         'pricesAsOf': pricesAsOf?.toUtc().toIso8601String(),
         'sweptAt': sweptAt?.toUtc().toIso8601String(),
+        'pharmacyPolicy': ?pharmacyPolicy?.toJson(),
       };
 
   factory CatalogSnapshot.fromJson(Map<String, dynamic> j) {
@@ -189,6 +197,9 @@ class CatalogSnapshot {
       till: j['till'] is Map ? PosTill.fromJson(asMap(j['till'])) : null,
       pricesAsOf: asDate(j['pricesAsOf'])?.toUtc(),
       sweptAt: asDate(j['sweptAt'])?.toUtc(),
+      pharmacyPolicy: j['pharmacyPolicy'] is Map
+          ? PharmacyPolicy.fromJson(asMap(j['pharmacyPolicy']))
+          : null,
     );
   }
 }
@@ -261,7 +272,8 @@ class OfflineCatalog {
           return a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
 
-  List<Product> search({String? q, String? category, int page = 0, int size = 50}) {
+  List<Product> search(
+      {String? q, String? category, int page = 0, int size = 50, bool includeGeneric = false}) {
     final needle = q?.trim().toLowerCase() ?? '';
     final exact = <Product>[];
     final rest = <Product>[];
@@ -272,7 +284,9 @@ class OfflineCatalog {
       } else if (p.code.toLowerCase() == needle) {
         exact.add(p);
       } else if (p.code.toLowerCase().contains(needle) ||
-          p.name.toLowerCase().contains(needle)) {
+          p.name.toLowerCase().contains(needle) ||
+          (includeGeneric &&
+              (p.medicine?.genericName?.toLowerCase().contains(needle) ?? false))) {
         rest.add(p);
       }
     }
@@ -488,7 +502,8 @@ class OfflineCatalogRefresher {
       }
     }
 
-    return previous.copyWith(
+    final base = previous.companyId == companyId ? previous : CatalogSnapshot(till: previous.till);
+    return base.copyWith(
       companyId: companyId,
       branchUid: branchUid,
       currency: currency,
