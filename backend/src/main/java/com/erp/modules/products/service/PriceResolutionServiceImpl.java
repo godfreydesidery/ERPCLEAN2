@@ -601,6 +601,8 @@ public class PriceResolutionServiceImpl implements PriceResolutionService {
             }
             case AMOUNT_DISCOUNT -> basePrice.subtract(effectValue).max(BigDecimal.ZERO);
             case OVERRIDE_PRICE  -> effectValue;
+            // Multi-buy offers are priced over a whole basket by OfferCalculator, not per item.
+            case BUY_X_GET_Y, N_FOR_PRICE -> basePrice;
         };
 
         BigDecimal discountAmount = null;

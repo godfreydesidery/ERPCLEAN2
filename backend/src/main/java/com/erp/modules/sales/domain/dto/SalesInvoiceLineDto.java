@@ -48,7 +48,11 @@ public record SalesInvoiceLineDto(
         /** The units on this line and their warranty; empty for any other product. */
         List<SoldSerialDto> serials,
         // ADR-0083: the batches sold on the line; empty when none (or not decided yet on a draft).
-        List<SaleLineBatchDto> batches
+        List<SaleLineBatchDto> batches,
+        // ADR-0086: the offer on the line and its part of lineDiscountAmount; null when none.
+        Long promotionId,
+        String promotionName,
+        BigDecimal promotionDiscountAmount
 ) {
 
     /** This line with the batches sold on it. */
@@ -57,7 +61,8 @@ public record SalesInvoiceLineDto(
                 productCode, productName, unitId, unitName, quantity, qtyInBase, requestedQuantity,
                 listPriceAmount, unitPriceAmount, priceOverridden, overriddenBy, lineDiscountAmount,
                 lineDiscountPercent, vatStatus, vatRate, netAmount, vatAmount, grossAmount,
-                priceInclusive, currency, createdAt, createdBy, qtyReturned, serialTracked, serials, sold);
+                priceInclusive, currency, createdAt, createdBy, qtyReturned, serialTracked, serials, sold,
+                promotionId, promotionName, promotionDiscountAmount);
     }
 
     /** ADR-0078: this line with its units filled in. */
@@ -67,7 +72,7 @@ public record SalesInvoiceLineDto(
                 listPriceAmount, unitPriceAmount, priceOverridden, overriddenBy, lineDiscountAmount,
                 lineDiscountPercent, vatStatus, vatRate, netAmount, vatAmount, grossAmount,
                 priceInclusive, currency, createdAt, createdBy, qtyReturned, tracked, units,
-                batches);
+                batches, promotionId, promotionName, promotionDiscountAmount);
     }
 
     /** ADR-0072: this line with how much of it has been returned filled in. */
@@ -77,7 +82,8 @@ public record SalesInvoiceLineDto(
                 listPriceAmount, unitPriceAmount, priceOverridden, overriddenBy, lineDiscountAmount,
                 lineDiscountPercent, vatStatus, vatRate, netAmount, vatAmount, grossAmount,
                 priceInclusive, currency, createdAt, createdBy,
-                returned == null ? BigDecimal.ZERO : returned, serialTracked, serials, batches);
+                returned == null ? BigDecimal.ZERO : returned, serialTracked, serials, batches,
+                promotionId, promotionName, promotionDiscountAmount);
     }
 
     public static SalesInvoiceLineDto from(SalesInvoiceLine l) {
@@ -114,7 +120,10 @@ public record SalesInvoiceLineDto(
                 BigDecimal.ZERO,
                 false,
                 List.of(),
-                List.of()
+                List.of(),
+                l.getPromotionId(),
+                l.getPromotionName(),
+                l.getPromotionDiscountAmount()
         );
     }
 }

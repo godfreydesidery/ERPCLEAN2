@@ -362,6 +362,8 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 p.getTargetCustomerId(), p.getTargetBranchId(),
                 p.getMinThreshold(), p.getUsageLimit(),
                 p.getCouponCode(), p.isCombinable(),
-                p.getStatus());
+                p.getStatus(),
+                127, null, null, null, null, null, null, null, java.util.List.of(), null, null,
+                false, java.util.List.of(), 0L);
     }
 }

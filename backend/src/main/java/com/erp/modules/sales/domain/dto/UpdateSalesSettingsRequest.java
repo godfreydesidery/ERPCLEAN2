@@ -82,8 +82,29 @@ public record UpdateSalesSettingsRequest(
         @PositiveOrZero(message = VARIANCE_TOLERANCE_MESSAGE)
         @Digits(integer = 15, fraction = 4, message = VARIANCE_TOLERANCE_MESSAGE)
         BigDecimal posVarianceTolerance,
-        Boolean posAllowSelfReconcile
+        Boolean posAllowSelfReconcile,
+        /** ADR-0086: absent = leave alone. */
+        Boolean offersEnabled
 ) {
+    /** Back-compatible form predating offers, which are left unchanged. */
+    public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,
+                                      BigDecimal soApprovalThresholdAmount, String currency,
+                                      boolean allowNegativeStock, BelowCostAction belowCostAction,
+                                      DiscountApprovalAction discountApprovalAction,
+                                      BigDecimal maxDiscountPercent,
+                                      PosSessionLimitMode posSessionLimitMode,
+                                      Integer posSessionMaxOpenHours, Integer posReturnDays,
+                                      ExpiredStockAction expiredStockAction,
+                                      Boolean allowBatchChoice, Integer nearExpiryDays,
+                                      Boolean posCountByDenomination,
+                                      BigDecimal posVarianceTolerance,
+                                      Boolean posAllowSelfReconcile) {
+        this(companyUid, soApprovalEnabled, soApprovalThresholdAmount, currency,
+                allowNegativeStock, belowCostAction, discountApprovalAction, maxDiscountPercent,
+                posSessionLimitMode, posSessionMaxOpenHours, posReturnDays, expiredStockAction,
+                allowBatchChoice, nearExpiryDays, posCountByDenomination, posVarianceTolerance,
+                posAllowSelfReconcile, null);
+    }
 
     public static final String VARIANCE_TOLERANCE_MESSAGE =
             "Enter the allowed cash difference as an amount of zero or more.";

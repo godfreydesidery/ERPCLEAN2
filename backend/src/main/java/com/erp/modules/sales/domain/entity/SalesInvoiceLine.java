@@ -143,6 +143,19 @@ public class SalesInvoiceLine {
     @Setter
     private Long discountAuthorisedBy;
 
+    /** ADR-0086: the offer on this line (soft key), its name as sold, and its part of the discount. */
+    @Column(name = "promotion_id")
+    @Setter
+    private Long promotionId;
+
+    @Column(name = "promotion_name", length = 120)
+    @Setter
+    private String promotionName;
+
+    @Column(name = "promotion_discount_amount", precision = 19, scale = 4)
+    @Setter
+    private BigDecimal promotionDiscountAmount;
+
     /** Snapshot of product VAT status at sale time (ADR-0008 D-3/D-5). */
     @Enumerated(EnumType.STRING)
     @Column(name = "vat_status", nullable = false, length = 20)

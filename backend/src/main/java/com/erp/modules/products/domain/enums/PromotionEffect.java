@@ -8,5 +8,9 @@ package com.erp.modules.products.domain.enums;
 public enum PromotionEffect {
     PERCENT_DISCOUNT,
     AMOUNT_DISCOUNT,
-    OVERRIDE_PRICE
+    OVERRIDE_PRICE,
+    /** ADR-0086: buy X, get Y of the cheapest units free or part-off. */
+    BUY_X_GET_Y,
+    /** ADR-0086: N units, mix and match, for one price. */
+    N_FOR_PRICE
 }
