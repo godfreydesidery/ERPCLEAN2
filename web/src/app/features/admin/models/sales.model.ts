@@ -321,6 +321,12 @@ export interface SalesSettingsDto {
   allowBatchChoice: boolean;
   /** ADR-0083: stock expiring within this many days is "near expiry". */
   nearExpiryDays: number;
+  /** ADR-0084: cashiers count notes and coins when they close a shift. */
+  posCountByDenomination?: boolean;
+  /** ADR-0084: a cash difference above this needs a reason. In the company's own currency. */
+  posVarianceTolerance?: number | null;
+  /** ADR-0084: a cashier may reconcile their own shift. */
+  posAllowSelfReconcile?: boolean;
 }
 
 /**
@@ -359,6 +365,9 @@ export interface UpdateSalesSettingsRequest {
   expiredStockAction: ExpiredStockAction;
   allowBatchChoice: boolean;
   nearExpiryDays: number;
+  posCountByDenomination?: boolean;
+  posVarianceTolerance?: number;
+  posAllowSelfReconcile?: boolean;
 }
 
 // ── FiscalReceiptDto (D-6: EFD / fiscal receipts, ADR-0049) ───────────────────
