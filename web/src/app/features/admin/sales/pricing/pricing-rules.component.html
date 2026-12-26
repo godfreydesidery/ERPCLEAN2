@@ -140,6 +140,14 @@
                            [disabled]="tierSaving()" placeholder="e.g. 10" autocomplete="off" />
                   </div>
                   <div class="erp-field">
+                    <label for="newTierMaxQty">Max Quantity</label>
+                    <input id="newTierMaxQty" name="newTierMaxQty" type="text" class="form-control"
+                           aria-describedby="newTierMaxQtyHint"
+                           [ngModel]="newTierMaxQty()" (ngModelChange)="newTierMaxQty.set($event)"
+                           [disabled]="tierSaving()" autocomplete="off" />
+                    <span class="hint" id="newTierMaxQtyHint">Empty = no upper limit.</span>
+                  </div>
+                  <div class="erp-field">
                     <label for="newTierPrice">Unit Price <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="newTierPrice" name="newTierPrice" type="text" class="form-control"
                            [ngModel]="newTierPrice()" (ngModelChange)="newTierPrice.set($event)"
@@ -210,6 +218,7 @@
                       <th scope="col">Product</th>
                       <th scope="col">Price List</th>
                       <th scope="col" class="num">Min Qty</th>
+                      <th scope="col" class="num">Max Qty</th>
                       <th scope="col" class="num">Unit Price</th>
                       <th scope="col">Currency</th>
                       <th scope="col">Status</th>
@@ -224,6 +233,7 @@
                         <td class="small">{{ productLabel(tier.productId) }}</td>
                         <td class="small">{{ priceListLabel(tier.priceListId) }}</td>
                         <td class="num mono">{{ +tier.minQty | number:'1.3-3' }}</td>
+                        <td class="num mono">{{ tier.maxQty ? (+tier.maxQty | number:'1.3-3') : '—' }}</td>
                         <td class="num mono">{{ +tier.unitPriceAmount | number:'1.2-2' }}</td>
                         <td class="small">{{ tier.currency }}</td>
                         <td>

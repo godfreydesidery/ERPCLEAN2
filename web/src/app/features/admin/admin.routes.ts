@@ -1809,6 +1809,31 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./sales/pricing/pricing-rules.component').then((m) => m.PricingRulesComponent),
   },
+  // ── Offers (ADR-0086) — guards equal the endpoint codes ────────────────────
+  {
+    path: 'offers',
+    canActivate: [requirePermission('SALES.PRICING.RULE.VIEW')],
+    loadComponent: () =>
+      import('./sales/offers/offer-list.component').then((m) => m.OfferListComponent),
+  },
+  {
+    path: 'reports/offers',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./sales/offers/offers-report.component').then((m) => m.OffersReportComponent),
+  },
+  {
+    path: 'customer-rewards',
+    canActivate: [requirePermission('CUSTOMER.POINTS.MANAGE')],
+    loadComponent: () =>
+      import('./sales/rewards/rewards-settings.component').then((m) => m.RewardsSettingsComponent),
+  },
+  {
+    path: 'vouchers',
+    canActivate: [requirePermission('SALES.VOUCHER.MANAGE')],
+    loadComponent: () =>
+      import('./sales/rewards/voucher-list.component').then((m) => m.VoucherListComponent),
+  },
   // ── Sales Settings (D-4: SO approval threshold) ───────────────────────────
   {
     path: 'sales-settings',

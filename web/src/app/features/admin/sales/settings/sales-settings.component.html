@@ -345,6 +345,46 @@
                     </span>
                   </div>
 
+                  <!-- Offers (ADR-0086) -->
+                  @if (settings()?.offersEnabled !== undefined) {
+                    <fieldset class="mb-3">
+                      <legend class="fs-6 fw-semibold">Offers</legend>
+                      <div class="form-check form-switch">
+                        <input class="form-check-input" type="checkbox" role="switch" id="offersEnabled"
+                               name="offersEnabled" aria-describedby="offersEnabledHint"
+                               [ngModel]="fOffersEnabled()" (ngModelChange)="setOffersEnabled($event)"
+                               [disabled]="saving() || !canEdit()" />
+                        <label class="form-check-label" for="offersEnabled">Use offers at the till and on invoices</label>
+                      </div>
+                      <span class="hint" id="offersEnabledHint">
+                        Off: offers, quantity prices and offer prices are not applied anywhere.
+                      </span>
+                      @if (turningOffersOn()) {
+                        <div class="alert alert-warning mt-2 mb-0" role="status">
+                          <strong>When you save, these start to apply:</strong>
+                          <ul class="mb-1">
+                            <li>Quantity prices you have set up in Pricing Rules.</li>
+                            <li>Every offer below, on its own dates and hours.</li>
+                          </ul>
+                          @if (liveOffersFailed()) {
+                            <p class="mb-0">The list of offers could not be read. Check Offers before you save.</p>
+                          } @else if (liveOffers() === null) {
+                            <p class="mb-0">Reading the offers…</p>
+                          } @else {
+                            <ul class="mb-1" aria-label="Offers that start to apply">
+                              @for (o of liveOffers(); track o.uid) {
+                                <li><strong>{{ o.name }}</strong>: {{ offerSentenceOf(o) }}</li>
+                              } @empty {
+                                <li>No current offers.</li>
+                              }
+                            </ul>
+                          }
+                          <p class="small mb-0">Special prices set for one customer already apply today.</p>
+                        </div>
+                      }
+                    </fieldset>
+                  }
+
                   <!-- Pharmacy (ADR-0087) -->
                   @if (pharmacySettings()) {
                     <fieldset class="mb-3">

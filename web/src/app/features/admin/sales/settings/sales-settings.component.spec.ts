@@ -605,3 +605,31 @@ describe('SalesSettingsComponent pharmacy settings (ADR-0087)', () => {
     expect('prescriptionAction' in http.expectOne(BASE).request.body).toBe(false);
   });
 });
+
+describe('SalesSettingsComponent — offers switch (ADR-0086)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function load() {
+    makeBed();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SalesSettingsComponent);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/by-company/CO1`).flush({ ...STUB_SETTINGS, offersEnabled: false });
+    fixture.detectChanges();
+    return { http, fixture, comp: fixture.componentInstance };
+  }
+
+  it('lists what becomes live before the switch is saved, then saves it', () => {
+    const { http, fixture, comp } = load();
+    comp.setOffersEnabled(true);
+    http.expectOne((r) => r.url.endsWith('/pricing-rules/promotions')).flush({
+      data: [{ uid: 'OF1', name: 'Friday offer', status: 'ACTIVE', effectiveFrom: '2000-01-01',
+        effectiveTo: '2999-12-31', target: 'ALL', effect: 'PERCENT_DISCOUNT', effectValue: 5, runDays: 16 }],
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('5% off every item, every Friday');
+
+    comp.save();
+    expect(http.expectOne(BASE).request.body.offersEnabled).toBe(true);
+  });
+});

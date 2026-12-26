@@ -994,10 +994,39 @@ export class SalesInvoiceDetailComponent {
     this.sendFinalise(true);
   }
 
+  // ── Offers (ADR-0086) ──────────────────────────────────────────────────────
+
+  readonly refreshingOffers = signal(false);
+  /** Set when finalise was refused as a conflict: offer prices may have changed since. */
+  readonly finaliseConflict = signal(false);
+  readonly canRefreshOffers = computed(
+    () =>
+      this.isDraft() &&
+      this.canCreate() &&
+      (this.finaliseConflict() || this.lines().some((l) => !!l.promotionId)),
+  );
+
+  refreshOffers(): void {
+    if (this.refreshingOffers()) return;
+    this.refreshingOffers.set(true);
+    this.salesService.refreshOffers(this.uid()).subscribe({
+      next: () => {
+        this.refreshingOffers.set(false);
+        this.finaliseError.set(null);
+        this.finaliseConflict.set(false);
+        this.alerts.success('Offer prices updated', 'Check the new total.');
+        this.loadLines();
+        this.refetchInvoice();
+      },
+      error: () => this.refreshingOffers.set(false),
+    });
+  }
+
   private sendFinalise(mayAskApproval: boolean): void {
     if (this.finalising()) return;
     this.finalising.set(true);
     this.finaliseError.set(null);
+    this.finaliseConflict.set(false);
     this.salesService.finalise(this.uid()).subscribe({
       next: () => {
         this.finalising.set(false);
@@ -1008,6 +1037,7 @@ export class SalesInvoiceDetailComponent {
       error: (err) => {
         this.finaliseError.set(this.messageFrom(err, 'Could not finalise invoice.'));
         this.finalising.set(false);
+        this.finaliseConflict.set((err as { status?: number })?.status === 409);
         if (mayAskApproval) {
           const message = expiredRefusal(err) ?? '';
           this.askExpiredApproval(err, (by) => this.finaliseApproved(message, by));

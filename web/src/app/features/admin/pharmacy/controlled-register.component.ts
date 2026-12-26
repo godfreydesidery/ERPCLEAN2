@@ -261,7 +261,12 @@ function batchKey(x: { locationUid: string; lotNumber: string | null }): string 
       }
       @if (signing()) {
         <app-manager-approval-dialog [permissionCode]="witnessPermission" title="Second person signs"
-                                     reason="Count checked together. Enter your own username and password."
+                                     reason="Count checked together."
+                                     usernameLabel="Second person's username"
+                                     passwordLabel="Second person's password"
+                                     signInNote="They enter their own sign-in details here. You stay signed in."
+                                     confirmLabel="Sign"
+                                     missingMessage="Enter the second person's username and password."
                                      (approved)="onWitness($event)" (cancelled)="signing.set(false)" />
       }
     </section>

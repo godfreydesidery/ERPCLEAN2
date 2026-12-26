@@ -15,6 +15,8 @@ export interface PriceTierDto {
   priceListId: string;
   /** BigDecimal on wire */
   minQty: string;
+  /** ADR-0086: most this price applies to, in base units; null = no upper limit. */
+  maxQty?: string | null;
   /** BigDecimal on wire */
   unitPriceAmount: string;
   currency: string;
@@ -28,6 +30,7 @@ export interface CreatePriceTierRequest {
   productUid: string;
   priceListUid: string;
   minQty: string;
+  maxQty?: string;
   unitPriceAmount: string;
   currency: string;
 }
