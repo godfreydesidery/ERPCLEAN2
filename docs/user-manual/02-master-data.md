@@ -437,6 +437,8 @@ The quick form has no age restriction, department, prices or branch settings —
 
 **Renaming.** Renaming a group or a value does not rename products that already exist.
 
+**Loading many at once.** The Products import can create groups and variants from a spreadsheet. See *Notes on each import type* under bulk import.
+
 ### How to set a custom code
 
 Type the code in the **Code** field. The system converts it to upper case (so `sku-001` becomes `SKU-001`). Codes must be unique within the company — if you enter a duplicate you will see an error after you submit.
@@ -499,9 +501,27 @@ If the company has a scale label rule for barcodes starting with the same digits
 
 #### Scale labels (weight and price barcodes)
 
-Supermarket scales print their own labels for loose goods sold by weight — for example, a label on a tray of meat that carries the item plus the weighed amount or the calculated price inside the barcode itself. The system can read these labels: when such a label is scanned in the product barcode lookup or at the till, it identifies the product and reads the embedded weight or price out of the barcode automatically, so the cashier does not have to key in the amount.
+Some scales print their own label for goods sold by weight, for example a tray of meat. The barcode on it carries the item code and the weight. When it is scanned at the till, or in the product barcode lookup, the system finds the item and reads the weight, so the cashier does not type it.
 
-How a particular store's labels are laid out is set up once by an administrator as a set of **barcode symbology rules** for the company (this requires the `PRODUCT.SYMBOLOGY.MANAGE` permission). These rules are configured in the back office rather than on a screen in the main application; once they are in place, the product **Barcode** lookup and the till accept scale labels with no further setup. If your business does not sell weighed goods, you can ignore this — ordinary EAN-13 and UPC barcodes work without any rules.
+The till must first be told where these are on your labels. Do this once for each kind of label on **Products › Scale Labels** (`/admin/products/scale-labels`). Seeing the screen requires `PRODUCT.VIEW`; adding, changing and archiving require `PRODUCT.SYMBOLOGY.MANAGE`. If your scale does not print barcodes, you do not need this screen.
+
+**Add a scale label**
+
+1. Click **New Scale Label**. The form opens with the usual 13-digit weight label already filled in: 2 first digits, a 5-digit item code, a 5-digit weight in grams, and a check digit.
+2. In **Label starts with**, enter the first digits set in your scale, for example `21`.
+3. If your label is different, change where the item code and the weight start and how many digits each has. Count from 1, from the left. **Decimal places** is 3 when the scale prints grams (`01500` is 1.500 kg).
+4. Under **Try a label**, scan or type a real label from your scale. The screen shows the item code and the weight it reads. Nothing is sold or saved.
+5. When both are right, click **Save**.
+
+With the usual label, `2101234015009` reads as item code `01234` and weight `1.500` kg.
+
+**Prepare the item.** Add the item code from the label (here `01234`, with its zeros) as a barcode of the product, or use it as the product's own code. Its base unit must be the kilogram, and it should be set up as *Weighed goods*.
+
+**Price labels.** Choose **Price** under **The label carries**. At the till the customer pays exactly the price on the label, and stock goes down by the weight that price buys at today's price. If you change the price after the labels are printed, the old labels still charge what they say, so weigh and label again. The tills need the version released with this screen, or a newer one.
+
+**Two labels with the same first digits.** Only one of them reads a label: the one with the lower **Order**. The screen warns you.
+
+**Archive.** Click **Archive** on the row and confirm. The till stops reading those labels. To use them again, add the scale label again.
 
 ### Print shelf and barcode labels
 
@@ -516,6 +536,10 @@ Navigate to **Products › Print Labels** (`/admin/products/labels`). Requires `
 5. Click **Print N label(s)**. A file named `labels.pdf` downloads. Open it and print at **100% size** ("Actual size"), not "Fit to page", or the labels will not line up with the stickers.
 
 **The price on the label** is the price a walk-in customer pays for one base unit at the branch you are working in, **VAT included**. If branches have their own prices, switch to the right branch first. An item with no price prints *No price set*. Labels do not change by themselves: print new ones after a price change.
+
+**After a price change.** Pick the date under **Price changed since** and click **Add changed prices**. The list gets the items whose price at your branch changed on or after that day: single price changes, imports, mass price changes, and this branch's own prices. A change that does not alter what a walk-in customer pays at your branch, such as a wholesale price, is not listed. Neither are items not sold at your branch. If there are more than fit in the list, print, click **Clear list**, then click **Add next changed prices**.
+
+> **Note.** The date does not find a changed VAT rate, or changes made on the form of the price list itself, such as *VAT included*. After one of those, add the items by category and print them all.
 
 **The barcode on the label** is one that rings the base unit; a barcode set to ring a pack is not used.
 
@@ -953,7 +977,7 @@ When you have many products, customers, suppliers, prices, stock levels or branc
 | **Branch menu & prices** | Which branches sell each item, and each branch's own price | `PRODUCT.BRANCH.ASSIGN` |
 | **Customers** | Customer master — name, TIN, VAT registration, contacts, kind, credit limit, payment terms, segment, country, default currency, tax exempt | `CUSTOMER.IMPORT` |
 | **Product prices & cost** | The selling price on a chosen price list (base unit or a pack) **and** the unit cost, in one sheet | `PRICE.MASS_UPDATE` |
-| **Products** | The product catalogue — code, name, type, sellable/stockable, base unit, cost, VAT status, reorder level and quantity, lead time, purchasable, barcode, department, brand, age restriction, Sold At | `PRODUCT.IMPORT` |
+| **Products** | The product catalogue — code, name, type, sellable/stockable, base unit, cost, VAT status, reorder level and quantity, lead time, purchasable, barcode, department, brand, age restriction, Sold At, variant group and attributes | `PRODUCT.IMPORT` |
 | **Stock on-hand levels** | The quantity on hand at your active branch | `STOCK.IMPORT` |
 | **Suppliers** | Supplier master — name, TIN, contacts, kind, payment terms, country, default currency, lead time, minimum order value | `SUPPLIER.IMPORT` |
 
@@ -995,6 +1019,21 @@ If you hold none of these, the screen reads *You don't have permission to import
 **Products.** The **Barcode** column sets the item's primary barcode; a barcode already used by another product, or used twice in the file, is refused. **Department** sets the department / category (see the Product Master). **Age Restriction** takes `NONE`, `AGE_18` or `AGE_21`. Changing an existing item to non-stock is refused while it has stock on hand.
 
 The optional **Sold At** column applies to **new items only**: enter the branch code(s) that sell the item, separated by commas (for example `BR-02, BR-03`). The new item is then sold only at those branches. Leave it blank to sell the item at every branch, including branches opened later. An unknown branch code rejects the row (*'Sold At': '…' is not an active branch code of this company.*). On an existing item the column is ignored, and the row message tells you to use the **Branch menu & prices** import instead.
+
+**Variants in the Products import.** Two optional columns load items that come in several colours or sizes. Fill one row per item:
+
+| Name | Variant Group | Variant Attributes |
+|---|---|---|
+| Phone X 64GB Black | Phone X | Storage=64GB; Colour=Black |
+| Phone X 128GB Black | Phone X | Storage=128GB; Colour=Black |
+
+- Write each attribute as *name=value* and separate them with semicolons. You can use up to four.
+- A group, attribute or value that does not exist yet is created. Capitals and outer spaces do not matter when matching names.
+- Every item of a group must use the same attributes. A new group takes them in the order you write them, and new values are listed in the order they appear in the file.
+- Fill both columns or neither. Blank columns leave the item's group as it is. The import never moves an item to another group or changes its values: take it out on the **Variants** screen first.
+- Uploading the same file again changes nothing in the groups.
+- These columns also need `PRODUCT.MANAGE`. Without it, rows that fill them are refused and the other rows are imported.
+- *Export current data* leaves these two columns blank.
 
 **Product prices & cost.** Choose the **Price List** for each row (a drop-down). The **Unit** column is blank for the base-unit price, or a unit code to set that pack's own price (the pack must already exist on the product). A blank **Selling Price** leaves the price unchanged. Changing the **Cost Amount** also needs product-management permission (`PRODUCT.MANAGE` or `PRODUCT.IMPORT`); the cost is only applied when it actually differs from the current value, so a price-only user can safely re-upload a pre-filled sheet.
 

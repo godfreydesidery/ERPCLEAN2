@@ -4,11 +4,13 @@ import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.products.domain.dto.AddBarcodeRequest;
 import com.erp.modules.products.domain.dto.CreateBulkPackRequest;
+import com.erp.modules.products.domain.dto.CreateProductAttributeRequest;
 import com.erp.modules.products.domain.dto.CreateProductRequest;
 import com.erp.modules.products.domain.dto.CreateVariantGroupRequest;
 import com.erp.modules.products.domain.dto.GenerateVariantsRequest;
 import com.erp.modules.products.domain.dto.LinkVariantRequest;
 import com.erp.modules.products.domain.dto.ProductDto;
+import com.erp.modules.products.domain.dto.SaveAttributeValueRequest;
 import com.erp.modules.products.domain.dto.SetProductPriceRequest;
 import com.erp.modules.products.domain.dto.SetProductWeighingRequest;
 import com.erp.modules.products.domain.dto.UpdateVariantGridRequest;
@@ -98,6 +100,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
     private final CompanyRepository companies;
     private final ScopeGuard scopeGuard;
     private final AuditService audit;
+    private final ProductAttributeService attributeService;
 
     public ProductVariantServiceImpl(ProductService productService, ProductRepository products,
                                      ProductBranchRepository productBranches,
@@ -112,7 +115,8 @@ public class ProductVariantServiceImpl implements ProductVariantService {
                                      ProductVariantRepository variants,
                                      ProductVariantValueRepository variantValues,
                                      CompanyRepository companies, ScopeGuard scopeGuard,
-                                     AuditService audit) {
+                                     AuditService audit,
+                                     ProductAttributeService attributeService) {
         this.productService = productService;
         this.products = products;
         this.productBranches = productBranches;
@@ -129,6 +133,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         this.companies = companies;
         this.scopeGuard = scopeGuard;
         this.audit = audit;
+        this.attributeService = attributeService;
     }
 
     // ---- groups ---------------------------------------------------------------------------
@@ -169,13 +174,22 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         List<String> uids = List.copyOf(new LinkedHashSet<>(req.attributeUids()));
         Map<String, ProductAttribute> found = attributes.findByCompanyIdAndUidIn(companyId, uids)
                 .stream().collect(Collectors.toMap(ProductAttribute::getUid, a -> a));
-        ProductVariantGroup g = groups.save(new ProductVariantGroup(companyId, name, actorId()));
-        short position = 0;
+        List<ProductAttribute> chosen = new ArrayList<>();
         for (String attributeUid : uids) {
             ProductAttribute a = found.get(attributeUid);
             if (a == null) {
                 throw new NotFoundException("Attribute not found.");
             }
+            chosen.add(a);
+        }
+        return detail(createGroup(companyId, name, chosen));
+    }
+
+    private ProductVariantGroup createGroup(Long companyId, String name,
+                                            List<ProductAttribute> chosen) {
+        ProductVariantGroup g = groups.save(new ProductVariantGroup(companyId, name, actorId()));
+        short position = 0;
+        for (ProductAttribute a : chosen) {
             if (a.getStatus() != MasterStatus.ACTIVE) {
                 throw new IllegalArgumentException(a.getName() + " is no longer in use.");
             }
@@ -184,7 +198,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         }
         audit.record(AuditEvent.of(AuditActions.VARIANT_GROUP_CREATE, "product_variant_groups",
                 g.getId(), g.getUid()).detail(Map.of("name", name)));
-        return detail(g);
+        return g;
     }
 
     @Override
@@ -250,12 +264,105 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         if (variants.findByCompanyIdAndProductId(g.getCompanyId(), p.getId()).isPresent()) {
             throw new ConflictException(p.getName() + " is already in a variant group.");
         }
-        List<ProductAttributeValue> chosen = chosenValues(g, req.valueUids());
+        addMember(g, p, req.valueUids());
+        return detail(g);
+    }
+
+    private void addMember(ProductVariantGroup g, Product p, List<String> valueUids) {
+        List<ProductAttributeValue> chosen = chosenValues(g, valueUids);
         assertFree(g, chosen);
         record(g, p.getId(), chosen);
         audit.record(AuditEvent.of(AuditActions.VARIANT_GROUP_LINK, "product_variant_groups",
                 g.getId(), g.getUid()).detail(Map.of("productUid", p.getUid())));
-        return detail(g);
+    }
+
+    // ---- by name (spreadsheet import) ------------------------------------------------------
+
+    @Override
+    public void assignByName(Long companyId, String productUid, String groupName,
+                             Map<String, String> attributeValues) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        Product p = products(companyId, List.of(productUid)).get(productUid);
+        ProductVariantGroup g = groups.findByName(companyId, groupName).orElse(null);
+        ProductVariant current =
+                variants.findByCompanyIdAndProductId(companyId, p.getId()).orElse(null);
+        if (current != null && (g == null || !current.getGroupId().equals(g.getId()))) {
+            throw new ConflictException(p.getName() + " is already in another variant group. "
+                    + "Take it out of that group on the Variants screen first.");
+        }
+        List<ProductAttribute> ofGroup = g == null ? null : attributesFor(g, attributeValues);
+        if (current != null) {
+            if (!current.getVariantKey().equals(existingKey(ofGroup, attributeValues))) {
+                throw new ConflictException(p.getName() + " is already in " + g.getName()
+                        + " with different attribute values. Take it out of the group on the "
+                        + "Variants screen first.");
+            }
+            return;
+        }
+        if (g == null) {
+            ofGroup = attributeValues.keySet().stream()
+                    .map(name -> findOrCreateAttribute(companyId, name)).toList();
+            g = createGroup(companyId, groupName.trim(), ofGroup);
+        } else {
+            requireActive(g.getUid());
+        }
+        List<String> valueUids = new ArrayList<>();
+        for (ProductAttribute a : ofGroup) {
+            valueUids.add(findOrCreateValue(a, valueFor(a, attributeValues)).getUid());
+        }
+        addMember(g, p, valueUids);
+    }
+
+    /** The group's own attributes, refused unless the file names exactly those. */
+    private List<ProductAttribute> attributesFor(ProductVariantGroup g, Map<String, String> given) {
+        List<Long> ids = groupAttributes
+                .findByCompanyIdAndGroupIdInOrderByPositionAsc(g.getCompanyId(), List.of(g.getId()))
+                .stream().map(ProductVariantGroupAttribute::getAttributeId).toList();
+        Map<Long, ProductAttribute> byId = attributes.findByCompanyIdAndIdIn(g.getCompanyId(), ids)
+                .stream().collect(Collectors.toMap(ProductAttribute::getId, a -> a));
+        List<ProductAttribute> own = ids.stream().map(byId::get).toList();
+        if (own.size() != given.size() || own.stream().anyMatch(a -> valueFor(a, given) == null)) {
+            throw new IllegalArgumentException(g.getName() + " varies by " + own.stream()
+                    .map(ProductAttribute::getName).collect(Collectors.joining(" and "))
+                    + ". Give one value for each of these, and no others.");
+        }
+        return own;
+    }
+
+    private static String valueFor(ProductAttribute a, Map<String, String> given) {
+        return given.entrySet().stream()
+                .filter(e -> e.getKey().trim().equalsIgnoreCase(a.getName().trim()))
+                .map(Map.Entry::getValue).findFirst().orElse(null);
+    }
+
+    /** The variant key these values would give; empty when one of them does not exist yet. */
+    private String existingKey(List<ProductAttribute> ofGroup, Map<String, String> given) {
+        List<ProductAttributeValue> found = new ArrayList<>();
+        for (ProductAttribute a : ofGroup) {
+            values.findByValue(a.getCompanyId(), a.getId(), valueFor(a, given))
+                    .ifPresent(found::add);
+        }
+        return found.size() == ofGroup.size() ? key(found) : "";
+    }
+
+    private ProductAttribute findOrCreateAttribute(Long companyId, String name) {
+        return attributes.findByName(companyId, name).orElseGet(() -> {
+            Company company = companies.findScopedById(companyId)
+                    .orElseThrow(() -> new NotFoundException("Company not found."));
+            attributeService.create(
+                    new CreateProductAttributeRequest(company.getUid(), name.trim(), null));
+            return attributes.findByName(companyId, name)
+                    .orElseThrow(() -> new NotFoundException("Attribute not found."));
+        });
+    }
+
+    private ProductAttributeValue findOrCreateValue(ProductAttribute a, String value) {
+        return values.findByValue(a.getCompanyId(), a.getId(), value).orElseGet(() -> {
+            attributeService.addValue(a.getUid(),
+                    new SaveAttributeValueRequest(value.trim(), null, null));
+            return values.findByValue(a.getCompanyId(), a.getId(), value)
+                    .orElseThrow(() -> new NotFoundException("Value not found."));
+        });
     }
 
     @Override

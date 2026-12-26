@@ -6,6 +6,8 @@ import 'package:pos_app/core/api/api_exception.dart';
 import 'package:pos_app/core/api/token_manager.dart';
 import 'package:pos_app/core/money.dart';
 import 'package:pos_app/core/storage/secure_store.dart';
+import 'package:pos_app/features/register/pharmacy_register.dart';
+import 'package:pos_app/features/register/restaurant_register.dart';
 import 'package:pos_app/features/register/supermarket_register.dart';
 import 'package:pos_app/features/register/variant_picker.dart';
 import 'package:pos_app/models/catalog.dart';
@@ -16,9 +18,11 @@ import 'package:pos_app/offline/blob_store.dart';
 import 'package:pos_app/offline/offline_catalog.dart';
 import 'package:pos_app/offline/offline_catalog_service.dart';
 import 'package:pos_app/services/catalog_service.dart';
+import 'package:pos_app/services/restaurant_service.dart';
 import 'package:pos_app/state/app_controller.dart';
 import 'package:pos_app/state/cart_controller.dart';
 import 'package:pos_app/state/providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Colours and sizes at the till (#489): one row per group in the search, a
 /// picker behind it, and the exact variant for a scan or a full code.
@@ -140,6 +144,37 @@ class _Api extends ApiClient {
   }
 }
 
+/// A restaurant with one table and one open order on it.
+class _RestaurantApi extends ApiClient {
+  _RestaurantApi()
+      : super(
+            apiBase: 'http://erp.test/api/v1',
+            tokens: TokenManager(apiBase: 'http://erp.test/api/v1', store: SecureStore()));
+
+  /// The product ids put on the order.
+  final added = <String>[];
+  static const _order = {
+    'uid': 'O1', 'orderNumber': '1', 'orderType': 'DINE_IN', 'status': 'OPEN',
+    'tableUid': 'T1', 'tableName': 'Table 1', 'lines': [],
+  };
+
+  @override
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async => switch (path) {
+        '/restaurant/tables' => [{'uid': 'T1', 'name': 'Table 1', 'active': true, 'status': 'ACTIVE'}],
+        '/restaurant/orders' => [_order],
+        '/restaurant/orders/uid/O1' => _order,
+        _ => [],
+      };
+
+  @override
+  Future<dynamic> post(String path,
+      {Object? body, Map<String, dynamic>? query, String? idempotencyKey, String? xRequestId,
+      bool noAuth = false}) async {
+    if (path.endsWith('/lines')) added.add('${(body as Map)['productId']}');
+    return _order;
+  }
+}
+
 void main() {
   group('collapseVariants', () {
     test('several hits of one group become one row, in the place of the first', () {
@@ -206,7 +241,7 @@ void main() {
   group('the register', () {
     late _FakeCatalog catalog;
 
-    Future<void> pump(WidgetTester tester) async {
+    Future<void> pump(WidgetTester tester, {Widget till = const SupermarketRegister()}) async {
       tester.view.physicalSize = const Size(1600, 1000);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -216,7 +251,7 @@ void main() {
           catalogServiceProvider.overrideWithValue(catalog),
           appControllerProvider.overrideWith(_TestApp.new),
         ],
-        child: const MaterialApp(home: Scaffold(body: SupermarketRegister())),
+        child: MaterialApp(home: Scaffold(body: till)),
       ));
       await tester.pump();
     }
@@ -228,7 +263,7 @@ void main() {
     }
 
     Future<void> type(WidgetTester tester, String text) async {
-      await tester.enterText(find.byType(TextField).first, text);
+      await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.onSubmitted != null).first, text);
       await settle(tester);
     }
 
@@ -238,11 +273,81 @@ void main() {
     }
 
     List<String> cart(WidgetTester tester) => ProviderScope.containerOf(
-            tester.element(find.byType(SupermarketRegister)))
+            tester.element(find.byType(Scaffold).first))
         .read(cartProvider)
         .activeLines
         .map((l) => l.product.name)
         .toList();
+
+    testWidgets('the restaurant menu shows the group once and sends the chosen one', (tester) async {
+      tester.view.physicalSize = const Size(1600, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      SharedPreferences.setMockInitialValues({});
+      catalog = _FakeCatalog();
+      final api = _RestaurantApi();
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          catalogServiceProvider.overrideWithValue(catalog),
+          restaurantServiceProvider.overrideWithValue(RestaurantService(api)),
+          appControllerProvider.overrideWith(_TestApp.new),
+        ],
+        child: const MaterialApp(home: Scaffold(body: RestaurantRegister())),
+      ));
+      await settle(tester);
+      await tester.tap(find.text('Table 1').first);
+      await settle(tester);
+
+      expect(find.text('Phone X'), findsOneWidget);
+      expect(find.text('Phone X 64GB Blue'), findsNothing);
+      await tester.tap(find.text('Phone X'));
+      await settle(tester);
+      expect(api.added, isEmpty, reason: 'it asks first');
+      await tester.tap(find.text('Phone X 64GB Blue'));
+      await settle(tester);
+      await tester.tap(find.text('Case 9'));
+      await settle(tester);
+
+      expect(api.added, ['2', '9']);
+      await tester.pumpWidget(const SizedBox()); // stops the floor's timer
+    });
+
+    testWidgets('the pharmacy till asks which one instead of taking the first', (tester) async {
+      await pump(tester, till: const PharmacyRegister());
+      await type(tester, 'phone');
+      await enter(tester);
+      expect(cart(tester), isEmpty);
+      await tester.tap(find.text('Phone X 64GB Blue'));
+      await settle(tester);
+      expect(cart(tester), ['Phone X 64GB Blue']);
+      expect(catalog.groupReads, ['G1']);
+    });
+
+    testWidgets('pharmacy: closing adds nothing; a full code or a single hit adds at once',
+        (tester) async {
+      await pump(tester, till: const PharmacyRegister());
+      await type(tester, 'phone');
+      await enter(tester);
+      await tester.tap(find.byIcon(Icons.close));
+      await settle(tester);
+      expect(cart(tester), isEmpty);
+      await type(tester, 'code-2');
+      await enter(tester);
+      await type(tester, 'case');
+      await enter(tester);
+      expect(cart(tester), ['Phone X 64GB Blue', 'Case 9']);
+    });
+
+    testWidgets('pharmacy: with nothing in the group read, what was found is offered',
+        (tester) async {
+      await pump(tester, till: const PharmacyRegister());
+      catalog.noneSold = true;
+      await type(tester, 'phone');
+      await enter(tester);
+      await tester.tap(find.text('Phone X 128GB Black'));
+      await settle(tester);
+      expect(cart(tester), ['Phone X 128GB Black']);
+    });
 
     testWidgets('one row for the group; the picker adds the chosen variant', (tester) async {
       await pump(tester);
@@ -264,7 +369,7 @@ void main() {
 
       expect(cart(tester), ['Phone X 64GB Blue']);
       expect(find.byType(Dialog), findsNothing);
-      expect(tester.widget<TextField>(find.byType(TextField).first).controller!.text, isEmpty);
+      expect(tester.widget<TextField>(find.byWidgetPredicate((w) => w is TextField && w.onSubmitted != null).first).controller!.text, isEmpty);
     });
 
     testWidgets('Enter opens the picker too; closing it adds nothing', (tester) async {
@@ -291,7 +396,7 @@ void main() {
     testWidgets('a scan, a full code and a single hit add that variant at once', (tester) async {
       await pump(tester);
       for (final text in ['6001', 'CODE-3', '64gb black']) {
-        await tester.enterText(find.byType(TextField).first, text);
+        await tester.enterText(find.byWidgetPredicate((w) => w is TextField && w.onSubmitted != null).first, text);
         await enter(tester);
       }
       expect(cart(tester).toSet(),

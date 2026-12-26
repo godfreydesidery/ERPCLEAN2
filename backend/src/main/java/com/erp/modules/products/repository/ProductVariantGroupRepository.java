@@ -17,6 +17,12 @@ public interface ProductVariantGroupRepository extends JpaRepository<ProductVari
     Page<ProductVariantGroup> search(@Param("companyId") Long companyId, @Param("q") String q,
                                      Pageable pageable);
 
+    /** By name as the unique index compares it: ignoring case and outer spaces. */
+    @Query("SELECT g FROM ProductVariantGroup g WHERE g.companyId = :companyId "
+            + "AND LOWER(TRIM(g.name)) = LOWER(TRIM(:name))")
+    Optional<ProductVariantGroup> findByName(@Param("companyId") Long companyId,
+                                             @Param("name") String name);
+
     @Query("SELECT COUNT(g) > 0 FROM ProductVariantGroup g WHERE g.companyId = :companyId "
             + "AND LOWER(TRIM(g.name)) = LOWER(TRIM(:name)) AND g.id <> :exceptId")
     boolean nameTaken(@Param("companyId") Long companyId, @Param("name") String name,

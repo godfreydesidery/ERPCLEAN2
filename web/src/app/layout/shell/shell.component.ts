@@ -231,6 +231,7 @@ export class ShellComponent {
         { label: 'Print Labels', route: '/admin/products/labels', icon: 'bi-upc', available: true, permission: 'PRODUCT.VIEW' },
         { label: 'Price Lists', route: '/admin/price-lists', icon: 'bi-tags', available: true, permission: 'PRICELIST.VIEW' },
         { label: 'Units of Measure', route: '/admin/units', icon: 'bi-rulers', available: true, permission: 'UOM.VIEW' },
+        { label: 'Scale Labels', route: '/admin/products/scale-labels', icon: 'bi-upc-scan', available: true, permission: 'PRODUCT.VIEW', keywords: ['weight', 'barcode', 'mizani'] },
       ],
     },
     // ── Bulk / mass data tools (Excel import wizard + rule-based price change) ─
@@ -341,6 +342,7 @@ export class ShellComponent {
         { label: 'Product List', route: '/admin/reports/product-list', icon: 'bi-list-columns-reverse', available: true, permission: 'INVENTORY.VALUATION.VIEW', keywords: ['product list', 'item list', 'catalogue', 'catalog', 'buying price', 'selling price', 'supplier', 'orodha ya bidhaa', 'bei ya kununua', 'bei ya kuuza'] },
         { label: 'Stock Value', route: '/admin/reports/stock-value', icon: 'bi-cash-stack', available: true, permission: 'INVENTORY.VALUATION.VIEW', keywords: ['stock value', 'cost value', 'sale value', 'supplier wise', 'by supplier', 'total value', 'grand total', 'thamani ya bidhaa', 'thamani ya stoo'] },
         { label: 'Reorder Report', route: '/admin/reports/reorder', icon: 'bi-cart-plus', available: true, permission: 'STOCK.VIEW', keywords: ['reorder', 're-order', 'low stock', 'below reorder level', 'what to order', 'order list', 'running out', 'shortfall', 'bidhaa zinazoisha', 'agiza'] },
+        { label: 'Stock and Sales by Variant', route: '/admin/reports/variants', icon: 'bi-diagram-2', available: true, anyPermission: ['STOCK.VIEW', 'SALES.INVOICE.VIEW'], keywords: ['variant report', 'variants', 'by colour', 'by color', 'by size', 'storage size', 'sales by variant', 'stock by variant', 'rangi', 'saizi'] },
         { label: 'Stock Ageing', route: '/admin/reports/stock-ageing', icon: 'bi-hourglass-split', available: true, permission: 'INVENTORY.VALUATION.VIEW', keywords: ['stock ageing', 'stock aging', 'old stock', 'slow moving', 'dead stock', 'not selling', 'days since last sale', 'age analysis', 'bidhaa zisizouzika'] },
         { label: 'Stock Counts', route: '/admin/stock-counts', icon: 'bi-clipboard2-check', available: true, permission: 'STOCK.COUNT.VIEW' },
         { label: 'Van Reconciliations', route: '/admin/van-reconciliations', icon: 'bi-truck', available: true, permission: 'STOCK.VAN_RECON.VIEW' },

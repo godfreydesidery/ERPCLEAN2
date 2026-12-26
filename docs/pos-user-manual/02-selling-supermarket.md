@@ -73,7 +73,7 @@ You can also change a line to a pack by hand — see section 3.4.
 
 **How it works.** Scan the scale label exactly as you would any barcode. The item is added as its **own** line with the weighed quantity already filled in (for example 1.250 kg). It is never merged into another line, because each weighed pack is different.
 
-> **Price labels are not accepted.** Some scales print a label with the **price** built in instead of the weight. The till refuses these and shows *Price-embedded labels aren't supported yet — enter [product] manually.* Nothing is added. Search for the product by name or code instead and key the quantity yourself (section 3.3).
+> **Labels with a price.** Some scales print the **price** in the barcode instead of the weight. Scan them the same way. The line totals exactly the price on the label, and the till works out the weight from today's price. If the price has changed since the label was printed, the customer still pays what the label says. This works for goods sold by weight, volume or length. An item sold in whole pieces is refused, so key its quantity instead.
 
 > **Tip.** If a scale label is wrong, weigh the item again and scan the new label, then remove the old line (see section 3.7).
 
@@ -340,7 +340,8 @@ Taking payment, change, split tenders, and what to do when the outcome of a sale
 | A scan or search shows **No match for "…"**. | The code is not in this company's product list, or the barcode did not read cleanly. Try searching by name, or type the exact product code and press Enter. |
 | A scan or search shows **Can't reach the ERP — check the connection.** | The till could not reach the ERP for a moment — this does **not** mean the product is missing. Check the network, then scan again. |
 | The prices changed after you picked the customer. | Correct — the basket is priced for the chosen customer, who may have their own prices. |
-| *Price-embedded labels aren't supported yet — enter … manually.* | The scale label carries a price, not a weight. Search for the product and key the quantity instead. |
+| *… is sold in whole …, so its price label cannot be used. Enter the quantity.* | The scale label carries a price, but the item is sold in pieces. Search for the product and key the quantity. |
+| *The label for … has no price on it. …* | The price on the scale label reads zero. Weigh the item again and scan the new label. |
 | A search row says *no price*, or a line's **PRICE** stays a dash (—). | The product has no selling price in the ERP for this unit. Do not sell it until your supervisor or administrator sets a price — the ERP may refuse the sale. |
 | *Enter an amount greater than zero.* / *… has no price yet, so it cannot be sold by amount.* / *…: that amount is too small to sell.* | You are on **= Amount**. Key a larger amount, or tap **× Qty** and key the quantity. An item with no price needs a price in the ERP first. |
 | You typed a number and nothing changed on the line. | Press **Set qty** / **Set amount** / **Set disc** (or Enter) to apply it. If you see *Select a line first.*, tap the line, then try again. |

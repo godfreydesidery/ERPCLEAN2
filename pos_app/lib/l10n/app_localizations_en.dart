@@ -2008,8 +2008,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String regPriceEmbedded(String name) {
-    return 'Price-embedded labels aren\'t supported yet — enter $name manually.';
+  String regPriceLabelEmpty(String name) {
+    return 'The label for $name has no price on it. Weigh it again, or enter it by hand.';
+  }
+
+  @override
+  String regPriceLabelWholeUnit(String name, String unit) {
+    return '$name is sold in whole $unit, so its price label cannot be used. Enter the quantity.';
   }
 
   @override

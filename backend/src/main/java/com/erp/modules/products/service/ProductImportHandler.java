@@ -24,12 +24,17 @@ import com.erp.platform.bulk.RowAction;
 import com.erp.platform.bulk.RowOutcome;
 import com.erp.platform.common.domain.MasterStatus;
 import com.erp.platform.common.money.MoneyDto;
+import com.erp.platform.security.PermissionResolver;
+import com.erp.platform.security.RequestContext;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -77,6 +82,12 @@ public class ProductImportHandler implements BulkImportHandler {
     private static final String COL_RESTRICTED = "Age Restriction";
     // ADR-0073: appended last, so sheets downloaded before it still map; blank = every branch.
     private static final String COL_SOLD_AT = "Sold At";
+    // #489: appended last, so older sheets still map; both blank = the product's group is untouched.
+    private static final String COL_VARIANT_GROUP = "Variant Group";
+    private static final String COL_VARIANT_ATTRIBUTES = "Variant Attributes";
+
+    /** What the Variants screens require to change anything (ADR-0079 D-10). */
+    private static final String VARIANT_PERMISSION = "PRODUCT.MANAGE";
 
     private final ProductService productService;
     private final ProductRepository products;
@@ -84,19 +95,25 @@ public class ProductImportHandler implements BulkImportHandler {
     private final UnitOfMeasureRepository units;
     private final CompanyRepository companies;
     private final ProductBranchGuard branchGuard;
+    private final ProductVariantService variantService;
+    private final PermissionResolver permissions;
 
     public ProductImportHandler(ProductService productService,
                                 ProductRepository products,
                                 ProductBarcodeRepository barcodes,
                                 UnitOfMeasureRepository units,
                                 CompanyRepository companies,
-                                ProductBranchGuard branchGuard) {
+                                ProductBranchGuard branchGuard,
+                                ProductVariantService variantService,
+                                PermissionResolver permissions) {
         this.productService = productService;
         this.products = products;
         this.barcodes = barcodes;
         this.units = units;
         this.companies = companies;
         this.branchGuard = branchGuard;
+        this.variantService = variantService;
+        this.permissions = permissions;
     }
 
     @Override
@@ -156,7 +173,15 @@ public class ProductImportHandler implements BulkImportHandler {
                         "NEW items only. Branch code(s) that sell the item, comma-separated, e.g. "
                       + "BR-02, BR-03. Blank = sold at every branch, including branches opened "
                       + "later. To change an existing item's branches, use the 'Branch menu & "
-                      + "prices' import."));
+                      + "prices' import."),
+                ColumnSpec.of(COL_VARIANT_GROUP, false,
+                        "Items that are one product in several colours or sizes, e.g. Phone X. A "
+                      + "new name creates the group. Needs '" + COL_VARIANT_ATTRIBUTES + "' and "
+                      + "permission to manage products. Blank = group left as it is."),
+                ColumnSpec.of(COL_VARIANT_ATTRIBUTES, false,
+                        "This item's values, e.g. Colour=Black; Storage=128GB. Up to 4, the same "
+                      + "attributes for every item of a group. New attributes and values are "
+                      + "created."));
     }
 
     @Override
@@ -184,10 +209,15 @@ public class ProductImportHandler implements BulkImportHandler {
 
         String barcode = ImportParsers.text(row, COL_BARCODE);
         validateBarcode(companyId, barcode, existing, ctx);
+        VariantCells variant = variantCells(row);
+        List<Claim> claims = variant == null
+                ? List.of()
+                : variantClaims(variant, existing != null ? existing.getCode() : code, name, ctx);
 
         if (existing != null) {
             productService.updateByUid(existing.getUid(), buildUpdate(companyId, existing, row));
             applyBarcodeToExisting(existing, barcode);
+            applyVariant(companyId, existing.getUid(), variant, claims);
             if (row.has(COL_SOLD_AT)) {
                 // Never re-scopes an existing item from this sheet: that is the branch-menu sheet's
                 // job, with its own "blank = unchanged" rules. Say so rather than ignore silently.
@@ -209,6 +239,7 @@ public class ProductImportHandler implements BulkImportHandler {
         if (barcode != null) {
             productService.addBarcode(created.uid(), new AddBarcodeRequest(barcode, true));
         }
+        applyVariant(companyId, created.uid(), variant, claims);
         return RowOutcome.create(row.rowNumber(), created.code());
     }
 
@@ -228,6 +259,70 @@ public class ProductImportHandler implements BulkImportHandler {
                             + branchCode + "' is not an active branch code of this company.")));
         }
         return List.copyOf(uids);
+    }
+
+    // -- variants -----------------------------------------------------------------------------------
+
+    /** The two variant cells, or null when both are blank. */
+    private VariantCells variantCells(ImportRow row) {
+        if (!row.has(COL_VARIANT_GROUP) && !row.has(COL_VARIANT_ATTRIBUTES)) {
+            return null;
+        }
+        if (!permissions.hasPermission(
+                RequestContext.get(), VARIANT_PERMISSION, System.currentTimeMillis())) {
+            throw new IllegalArgumentException("You need permission to manage products to fill '"
+                    + COL_VARIANT_GROUP + "' and '" + COL_VARIANT_ATTRIBUTES + "'. Leave both blank "
+                    + "or ask your administrator.");
+        }
+        return VariantCells.parse(row.get(COL_VARIANT_GROUP), row.get(COL_VARIANT_ATTRIBUTES));
+    }
+
+    /**
+     * Cross-row checks. A validate row is rolled back before the next one runs, so clashes inside
+     * the file must be caught here. The claims are only recorded once the row has succeeded, so one
+     * bad row does not fail the good ones after it.
+     */
+    private static List<Claim> variantClaims(VariantCells v, String code, String name,
+                                             ImportContext ctx) {
+        String group = lower(v.group());
+        String product = code.isBlank() ? "name:" + lower(name) : "code:" + lower(code);
+        String attributes = v.values().keySet().stream().map(ProductImportHandler::lower).sorted()
+                .collect(Collectors.joining("\n"));
+        String combination = group + "\n" + v.values().entrySet().stream()
+                .map(e -> lower(e.getKey()) + "=" + lower(e.getValue())).sorted()
+                .collect(Collectors.joining("\n"));
+        if (ctx.claimSet("variantProduct").contains(product)) {
+            throw new IllegalArgumentException(
+                    "This item is given a variant group more than once in this file.");
+        }
+        Set<String> shape = ctx.claimSet("variantShape:" + group);
+        if (!shape.isEmpty() && !shape.contains(attributes)) {
+            throw new IllegalArgumentException("'" + COL_VARIANT_ATTRIBUTES + "' names different "
+                    + "attributes from an earlier row of the group '" + v.group() + "'.");
+        }
+        if (ctx.claimSet("variantCombination").contains(combination)) {
+            throw new IllegalArgumentException("An earlier row already uses these values in the "
+                    + "group '" + v.group() + "'.");
+        }
+        return List.of(new Claim(ctx.claimSet("variantProduct"), product),
+                new Claim(shape, attributes),
+                new Claim(ctx.claimSet("variantCombination"), combination));
+    }
+
+    private void applyVariant(Long companyId, String productUid, VariantCells variant,
+                              List<Claim> claims) {
+        if (variant == null) {
+            return;
+        }
+        variantService.assignByName(companyId, productUid, variant.group(), variant.values());
+        claims.forEach(c -> c.set().add(c.value()));
+    }
+
+    private static String lower(String s) {
+        return s.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private record Claim(Set<String> set, String value) {
     }
 
     // -- barcode ------------------------------------------------------------------------------------

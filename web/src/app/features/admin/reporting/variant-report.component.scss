@@ -1,0 +1,12 @@
+.erp-table .group-row > * {
+  background: var(--erp-surface-2);
+  font-weight: 600;
+}
+
+.erp-table .variant-name {
+  padding-left: 1.75rem;
+}
+
+.erp-table tfoot .totals-row td {
+  border-top: 2px solid var(--erp-text-3);
+}

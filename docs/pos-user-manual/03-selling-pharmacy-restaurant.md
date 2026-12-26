@@ -82,9 +82,9 @@ OrbixPOS finds your item like this:
 | What you scan or type | What happens |
 |---|---|
 | A barcode | The product is added. A box or carton barcode set up for the product rings that pack. A scale label with a weight sets the quantity. |
-| A scale label with a **price** in it | Refused: *Price-embedded labels aren't supported yet — enter [product] manually.* |
+| A scale label with a **price** in it | The line totals exactly the price on the label. The quantity follows from today's price. |
 | An exact product code | That product is added. |
-| Part of a name or code | The **first** match is added — there is no list to choose from. |
+| Part of a name or code | The **first** match is added. If that item comes in several sizes or strengths, a window asks which one. |
 | Something with no match | *No match for "…"*. Nothing is added. |
 | Anything, while the network is down | **Can't reach the ERP — check the connection.** Nothing is added. The product may exist — check the network and try again. |
 

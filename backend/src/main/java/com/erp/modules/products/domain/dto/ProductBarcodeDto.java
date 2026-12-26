@@ -1,5 +1,6 @@
 package com.erp.modules.products.domain.dto;
 
+import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.domain.entity.ProductBarcode;
 import com.erp.modules.products.domain.enums.BarcodeType;
 import com.erp.modules.products.domain.enums.SymbologyValueKind;
@@ -69,5 +70,14 @@ public record ProductBarcodeDto(
                 derivedAmount,
                 decode.valueKind()
         );
+    }
+
+    /** The same for a product found by its code that has no barcode row of its own (no id or uid). */
+    public static ProductBarcodeDto fromDecode(Product p, String scanned, EmbeddedBarcodeDecode decode) {
+        return new ProductBarcodeDto(null, null, p.getId(), p.getUid(), p.getCompanyId(), scanned,
+                null, null, true,
+                decode.valueKind() == SymbologyValueKind.WEIGHT ? decode.value() : null,
+                decode.valueKind() == SymbologyValueKind.PRICE ? decode.value() : null,
+                decode.valueKind());
     }
 }
