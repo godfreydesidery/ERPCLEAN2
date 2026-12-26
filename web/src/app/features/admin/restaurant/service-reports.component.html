@@ -1,0 +1,124 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>Tips, food cost and bookings</h1>
+      <p class="subtitle">Tips owed to waiters, deliveries, bookings, and what the food cost.</p>
+    </div>
+  </header>
+
+  <div class="btn-group flex-wrap mb-3" role="group" aria-label="Report">
+    @for (t of tabs(); track t.kind) {
+      <button type="button" class="btn" [class.btn-primary]="kind() === t.kind"
+              [class.btn-outline-primary]="kind() !== t.kind" [attr.aria-pressed]="kind() === t.kind"
+              (click)="setKind(t.kind)">{{ t.label }}</button>
+    }
+  </div>
+
+  <div class="erp-card mb-3">
+    <div class="erp-card__head"><h2>Filters</h2></div>
+    <div class="erp-card__body">
+      <div class="row g-3 align-items-end">
+        <div class="col-sm-6 col-lg-2">
+          <label class="form-label" for="sr-from">From date</label>
+          <input id="sr-from" name="sr-from" type="date" class="form-control"
+                 [ngModel]="from()" (ngModelChange)="from.set($event)" />
+        </div>
+        <div class="col-sm-6 col-lg-2">
+          <label class="form-label" for="sr-to">To date</label>
+          <input id="sr-to" name="sr-to" type="date" class="form-control"
+                 [ngModel]="to()" (ngModelChange)="to.set($event)" />
+        </div>
+        <div class="col-sm-6 col-lg-3">
+          <label class="form-label" for="sr-branch">Branch <span class="text-muted small">(optional)</span></label>
+          <app-uid-picker [id]="'sr-branch'" name="sr-branch" [(ngModel)]="branchUid"
+                          [options]="branchOptions()" placeholder="All branches" />
+        </div>
+        @if (kind() === 'ingredient-use') {
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="sr-category">Category <span class="text-muted small">(optional)</span></label>
+            <app-uid-picker [id]="'sr-category'" name="sr-category" [(ngModel)]="category"
+                            [options]="categoryOptions()" placeholder="All categories" />
+          </div>
+        }
+        <div class="col-auto">
+          <button type="button" class="btn btn-primary" (click)="run()" [disabled]="state() === 'loading' || !datesValid()">
+            <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run report
+          </button>
+        </div>
+      </div>
+      @if (!datesValid()) {
+        <p class="text-danger small mb-0 mt-2" role="alert">
+          Choose a start date and an end date, with the end date on or after the start.
+        </p>
+      }
+      @if (kind() === 'ingredient-use') {
+        <p class="form-text small mb-0">For the bar, choose the drinks category. Count an open bottle as a part of one, such as 0.4.</p>
+      }
+    </div>
+  </div>
+
+  <app-restaurant-state [state]="state()" what="this report" />
+  @if (view(); as v) {
+    @if (canExport()) {
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="export('PDF')" [disabled]="exporting()">
+          <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="export('XLSX')" [disabled]="exporting()">
+          <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Export Excel
+        </button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" (click)="export('CSV')" [disabled]="exporting()">
+          <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV
+        </button>
+      </div>
+    }
+    @if (v.figures.length > 0) {
+      <div class="d-flex flex-wrap gap-3 mb-3">
+        @for (f of v.figures; track f.label) {
+          <div class="erp-kpi">
+            <span class="erp-kpi__label">{{ f.label }}</span>
+            <span class="erp-kpi__value">{{ f.value }}</span>
+          </div>
+        }
+      </div>
+    }
+    @if (isEmpty()) {
+      <div class="erp-empty"><i class="bi bi-clipboard-data" aria-hidden="true"></i> Nothing to show for these days.</div>
+    } @else {
+      @for (note of v.notes; track note) { <p class="text-muted small mb-2">{{ note }}</p> }
+      @for (t of v.tables; track t.title) {
+        <h2 class="h6">{{ t.title }}</h2>
+        <div class="erp-table-wrap mb-4">
+          <table class="erp-table">
+            <caption class="visually-hidden">{{ t.title }}</caption>
+            <thead>
+              <tr>
+                @for (c of t.columns; track c; let i = $index) {
+                  <th scope="col" [class.num]="i >= (t.textColumns ?? 1)">{{ c }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of t.rows; track $index) {
+                <tr>
+                  @for (cell of row; track $index; let i = $index) {
+                    <td [class.num]="i >= (t.textColumns ?? 1)">{{ cell }}</td>
+                  }
+                </tr>
+              }
+            </tbody>
+            @if (t.total; as total) {
+              <tfoot>
+                <tr class="fw-semibold">
+                  @for (cell of total; track $index; let i = $index) {
+                    <td [class.num]="i >= (t.textColumns ?? 1)">{{ cell }}</td>
+                  }
+                </tr>
+              </tfoot>
+            }
+          </table>
+        </div>
+      }
+    }
+  }
+</section>

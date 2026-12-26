@@ -1,0 +1,144 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>Kitchen batches</h1>
+      <p class="subtitle">Food made ahead, such as sauce or dough. The ingredients leave stock and the finished item goes in.</p>
+    </div>
+    <div class="erp-page-head__actions">
+      <button type="button" class="btn btn-primary" (click)="making.set(true)">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Make a batch
+      </button>
+    </div>
+  </header>
+
+  <div class="erp-toolbar">
+    <app-restaurant-branch fieldId="batchBranch" [choice]="branch" />
+    <div>
+      <label class="form-label small text-muted mb-1" for="batchFrom">From</label>
+      <input id="batchFrom" name="batchFrom" type="date" class="form-control" [ngModel]="from()" (ngModelChange)="from.set($event)" />
+    </div>
+    <div>
+      <label class="form-label small text-muted mb-1" for="batchTo">To</label>
+      <input id="batchTo" name="batchTo" type="date" class="form-control" [ngModel]="to()" (ngModelChange)="to.set($event)" />
+    </div>
+    <button type="button" class="btn btn-primary" (click)="load()" [disabled]="state() === 'loading' || !from() || !to()">Show</button>
+  </div>
+
+  <app-restaurant-state [state]="state()" what="batches" />
+  @if (state() === 'idle') {
+    @if (rows().length === 0) {
+      <div class="erp-empty"><i class="bi bi-basket" aria-hidden="true"></i> No batches in these days.</div>
+    } @else {
+      <div class="erp-table-wrap">
+        <table class="erp-table">
+          <caption class="visually-hidden">Kitchen batches</caption>
+          <thead>
+            <tr>
+              <th scope="col">Number</th>
+              <th scope="col">Made on</th>
+              <th scope="col">Item</th>
+              <th scope="col" class="num">Quantity</th>
+              @if (canSeeCost()) { <th scope="col" class="num">Total cost</th> }
+              <th scope="col">Status</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of rows(); track b.uid) {
+              <tr>
+                <td class="mono">{{ b.number }}</td>
+                <td>{{ b.createdAt | appDate: 'datetime' }}<div class="small text-muted">{{ b.createdByName }}</div></td>
+                <td>{{ b.productName }}</td>
+                <td class="num">{{ qty(b.quantity) }} {{ b.unitName }}</td>
+                @if (canSeeCost()) { <td class="num">{{ money(b.totalCost) }}</td> }
+                <td>
+                  <span class="status-tag" [class.status-tag--ok]="b.status === 'POSTED'"
+                        [class.status-tag--neutral]="b.status === 'REVERSED'">
+                    <span class="status-tag__dot"></span>{{ b.status === 'POSTED' ? 'Made' : 'Undone' }}
+                  </span>
+                </td>
+                <td>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" (click)="open(b)"
+                          [attr.aria-label]="'Open batch ' + b.number">Open</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <app-paginator [meta]="meta()" (pageChange)="load($event)" />
+    }
+  }
+
+  @if (making()) {
+    <app-modal title="Make a batch" size="lg" (closed)="making.set(false)">
+      <app-make-batch [branchUid]="branch.branchUid()" (made)="onMade($event)" (cancelled)="making.set(false)" />
+    </app-modal>
+  }
+
+  @if (detail(); as b) {
+    <app-modal [title]="'Batch ' + b.number" size="lg" [busy]="busy()" (closed)="detail.set(null)">
+      <dl class="row mb-2">
+        <dt class="col-sm-4 text-muted">Item</dt>
+        <dd class="col-sm-8">{{ qty(b.quantity) }} {{ b.unitName }} {{ b.productName }}</dd>
+        <dt class="col-sm-4 text-muted">Made</dt>
+        <dd class="col-sm-8">{{ b.createdAt | appDate: 'datetime' }}{{ b.createdByName ? ' by ' + b.createdByName : '' }}</dd>
+        <dt class="col-sm-4 text-muted">Kept in</dt>
+        <dd class="col-sm-8">{{ b.locationName }}, {{ b.branchName }}</dd>
+        @if (b.lotNumber) { <dt class="col-sm-4 text-muted">Batch number</dt><dd class="col-sm-8">{{ b.lotNumber }}</dd> }
+        @if (b.expiryDate) { <dt class="col-sm-4 text-muted">Use before</dt><dd class="col-sm-8">{{ b.expiryDate | appDate }}</dd> }
+        @if (b.note) { <dt class="col-sm-4 text-muted">Note</dt><dd class="col-sm-8">{{ b.note }}</dd> }
+        @if (canSeeCost()) {
+          <dt class="col-sm-4 text-muted">Cost</dt>
+          <dd class="col-sm-8">{{ money(b.totalCost) }} ({{ money(b.unitCost) }} for each {{ b.unitName }})</dd>
+        }
+        @if (b.status === 'REVERSED') {
+          <dt class="col-sm-4 text-muted">Undone</dt>
+          <dd class="col-sm-8">
+            {{ b.reversedAt | appDate: 'datetime' }}{{ b.reversedByName ? ' by ' + b.reversedByName : '' }}: {{ b.reverseReason }}
+          </dd>
+        }
+      </dl>
+      <div class="erp-table-wrap mb-3">
+        <table class="erp-table">
+          <caption class="visually-hidden">Ingredients of the batch</caption>
+          <thead>
+            <tr>
+              <th scope="col">Ingredient</th>
+              <th scope="col" class="num">Recipe says</th>
+              <th scope="col" class="num">Used</th>
+              @if (canSeeCost()) { <th scope="col" class="num">Value</th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (l of b.lines; track l.productUid) {
+              <tr>
+                <td>{{ l.productName }}</td>
+                <td class="num">{{ qty(l.plannedQuantity) }} {{ l.unitName }}</td>
+                <td class="num">{{ qty(l.quantity) }} {{ l.unitName }}</td>
+                @if (canSeeCost()) { <td class="num">{{ money(l.value) }}</td> }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <form (ngSubmit)="reverse()" aria-label="Undo the batch">
+        @if (reversing()) {
+          <label class="form-label" for="reverseReason">Why is it undone?</label>
+          <input id="reverseReason" name="reverseReason" class="form-control" maxlength="255" autocomplete="off"
+                 [ngModel]="reason()" (ngModelChange)="reason.set($event)" />
+          <p class="form-text small mb-0">The ingredients go back into stock. This is not possible once some of the batch was used.</p>
+        }
+        @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="detail.set(null)" [disabled]="busy()">Close</button>
+          @if (reversing()) {
+            <button type="submit" class="btn btn-danger" [disabled]="busy()">Undo batch</button>
+          } @else if (canReverse() && b.status === 'POSTED') {
+            <button type="button" class="btn btn-outline-danger" (click)="reversing.set(true)">Undo batch</button>
+          }
+        </div>
+      </form>
+    </app-modal>
+  }
+</section>

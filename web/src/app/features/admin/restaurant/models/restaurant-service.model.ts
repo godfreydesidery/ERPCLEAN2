@@ -51,6 +51,8 @@ export interface RiderDto {
 }
 
 export interface SaveRiderRequest {
+  /** Read only when adding. */
+  branchUid?: string | null;
   name: string;
   phone: string | null;
   status?: MasterStatus;
@@ -65,26 +67,11 @@ export interface RiderOwingDto {
 
 // ── Deliveries (C-4) ──────────────────────────────────────────────────────────
 
-export interface DeliveryRowDto {
-  orderUid: string;
-  orderNumber: string;
-  customerName: string | null;
-  phone: string;
-  address: string;
-  feeAmount: number;
-  riderUid: string | null;
-  riderName: string | null;
-  status: DeliveryStatus;
-  sentOutAt: string | null;
-  deliveredAt: string | null;
-  returnedAt: string | null;
-  returnReason: string | null;
-}
-
 export interface DeliveryFilter {
   branchUid?: string;
   status: DeliveryStatus | '';
   riderUid: string;
+  /** Both blank = every unpaid delivery and today's. */
   from: string;
   to: string;
 }
@@ -120,6 +107,8 @@ export interface DepositDto {
   entryType: DepositEntryType;
   tenderType: string | null;
   amount: number;
+  /** A used deposit whose sale was voided: the money is held again. */
+  returned?: boolean;
   createdAt?: string | null;
 }
 

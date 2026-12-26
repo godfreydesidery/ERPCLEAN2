@@ -1466,6 +1466,52 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./restaurant/restaurant-kitchen.component').then((m) => m.RestaurantKitchenComponent),
   },
+  // ADR-0085: reading is open to the kitchen, order takers and tills; the screen gates the changes.
+  {
+    path: 'restaurant/sold-out',
+    canActivate: [
+      requireAnyPermission(
+        'RESTAURANT.KITCHEN.MANAGE',
+        'RESTAURANT.SETUP.MANAGE',
+        'RESTAURANT.ORDER.MANAGE',
+        'POS.SALE.CREATE',
+      ),
+    ],
+    loadComponent: () =>
+      import('./restaurant/sold-out.component').then((m) => m.SoldOutComponent),
+  },
+  {
+    path: 'restaurant/bookings',
+    canActivate: [requirePermission('RESTAURANT.ORDER.MANAGE')],
+    loadComponent: () =>
+      import('./restaurant/restaurant-bookings.component').then((m) => m.RestaurantBookingsComponent),
+  },
+  {
+    path: 'restaurant/deliveries',
+    canActivate: [requirePermission('RESTAURANT.ORDER.MANAGE')],
+    loadComponent: () =>
+      import('./restaurant/restaurant-deliveries.component').then((m) => m.RestaurantDeliveriesComponent),
+  },
+  {
+    path: 'restaurant/batches',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./restaurant/kitchen-batches.component').then((m) => m.KitchenBatchesComponent),
+  },
+  // The kitchen’s way to write off food: Waste or Staff meal only, sent for approval at once.
+  {
+    path: 'restaurant/waste',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    data: { kitchen: true },
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-edit.component').then((m) => m.WriteOffEditComponent),
+  },
+  {
+    path: 'restaurant/service-reports',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/service-reports.component').then((m) => m.ServiceReportsComponent),
+  },
   // RST-G27 Kitchen speed — SALES.INVOICE.VIEW, the same code as GET
   // /reports/restaurant/kitchen-speed and the nav entry.
   {

@@ -3,17 +3,15 @@ import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
-import { todayLocal } from '../../../shared/date.util';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { formatMoney } from '../../../shared/money.util';
 import { serverMessage } from '../../../shared/server-message';
 import {
   DELIVERY_STATUS_LABELS,
-  DeliveryRowDto,
   RiderDto,
   RiderOwingDto,
 } from './models/restaurant-service.model';
-import { DeliveryStatus } from './models/restaurant.model';
+import { DeliveryStatus, RestaurantOrderDto } from './models/restaurant.model';
 import {
   PageState,
   RestaurantBranchComponent,
@@ -37,19 +35,20 @@ export class RestaurantDeliveriesComponent {
   private readonly alerts = inject(AlertService);
 
   readonly branch = injectBranchChoice();
-  readonly from = signal(todayLocal());
-  readonly to = signal(todayLocal());
+  /** Blank dates = every unpaid delivery, whatever its day, and today's. */
+  readonly from = signal('');
+  readonly to = signal('');
   readonly status = signal<DeliveryStatus | ''>('');
   readonly riderUid = signal('');
 
   readonly state = signal<PageState>('loading');
-  readonly rows = signal<DeliveryRowDto[]>([]);
+  readonly rows = signal<RestaurantOrderDto[]>([]);
   readonly owing = signal<RiderOwingDto[]>([]);
   readonly riders = signal<RiderDto[]>([]);
   readonly activeRiders = computed(() => this.riders().filter((r) => r.status === 'ACTIVE'));
 
   /** The delivery being sent out or marked as come back. */
-  readonly target = signal<{ row: DeliveryRowDto; kind: 'out' | 'returned' } | null>(null);
+  readonly target = signal<{ row: RestaurantOrderDto; kind: 'out' | 'returned' } | null>(null);
   readonly chosenRider = signal('');
   readonly reason = signal('');
   readonly busy = signal(false);
@@ -90,8 +89,8 @@ export class RestaurantDeliveriesComponent {
     });
   }
 
-  start(row: DeliveryRowDto, kind: 'out' | 'returned'): void {
-    this.chosenRider.set(row.riderUid ?? '');
+  start(row: RestaurantOrderDto, kind: 'out' | 'returned'): void {
+    this.chosenRider.set(row.delivery?.riderUid ?? '');
     this.reason.set('');
     this.error.set(null);
     this.target.set({ row, kind });
@@ -105,7 +104,7 @@ export class RestaurantDeliveriesComponent {
         this.error.set('Choose the rider.');
         return;
       }
-      this.run(this.restaurant.deliveryOut(t.row.orderUid, this.chosenRider()), 'Sent out', t.row);
+      this.run(this.restaurant.deliveryOut(t.row.uid, this.chosenRider()), 'Sent out', t.row);
       return;
     }
     const reason = this.reason().trim();
@@ -113,15 +112,15 @@ export class RestaurantDeliveriesComponent {
       this.error.set('Say why it came back.');
       return;
     }
-    this.run(this.restaurant.deliveryReturned(t.row.orderUid, reason), 'Marked as come back', t.row);
+    this.run(this.restaurant.deliveryReturned(t.row.uid, reason), 'Marked as come back', t.row);
   }
 
-  delivered(row: DeliveryRowDto): void {
+  delivered(row: RestaurantOrderDto): void {
     if (this.busy()) return;
-    this.run(this.restaurant.deliveryDelivered(row.orderUid), 'Delivered', row);
+    this.run(this.restaurant.deliveryDelivered(row.uid), 'Delivered', row);
   }
 
-  private run(call: Observable<unknown>, done: string, row: DeliveryRowDto): void {
+  private run(call: Observable<unknown>, done: string, row: RestaurantOrderDto): void {
     this.busy.set(true);
     this.error.set(null);
     call.subscribe({

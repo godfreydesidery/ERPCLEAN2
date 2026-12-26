@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import { lockedModuleFor } from '../../features/admin/platform/subscription.model';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { NgClass } from '@angular/common';
@@ -42,6 +43,11 @@ interface NavItem {
   readonly anyPermission?: readonly string[];
   readonly allPermissions?: readonly string[];
   readonly keywords?: readonly string[];
+  /**
+   * A restaurant screen whose permission is not a RESTAURANT.* code. Those codes disappear with a
+   * plan that has no restaurant module; this hides the entry in the same case.
+   */
+  readonly restaurantOnly?: boolean;
 }
 
 interface NavGroup {
@@ -652,10 +658,16 @@ export class ShellComponent {
         { label: 'Offline Sales Review', route: '/admin/pos/offline-review', icon: 'bi-wifi-off', available: true, permission: 'POS.OFFLINE.REVIEW', keywords: ['offline', 'review', 'held sales'] },
         { label: 'Restaurant Orders', route: '/admin/restaurant/orders', icon: 'bi-receipt', available: true, permission: 'RESTAURANT.ORDER.MANAGE' },
         { label: 'Kitchen Display', route: '/admin/restaurant/kitchen', icon: 'bi-fire', available: true, permission: 'RESTAURANT.KITCHEN.MANAGE' },
+        { label: 'Sold Out Today', route: '/admin/restaurant/sold-out', icon: 'bi-slash-circle', available: true, anyPermission: ['RESTAURANT.KITCHEN.MANAGE', 'RESTAURANT.SETUP.MANAGE', 'RESTAURANT.ORDER.MANAGE'], keywords: ['sold out', 'finished', 'not available', 'only left', 'menu item'] },
+        { label: 'Table Bookings', route: '/admin/restaurant/bookings', icon: 'bi-calendar-check', available: true, permission: 'RESTAURANT.ORDER.MANAGE', keywords: ['booking', 'reservation', 'reserve a table', 'deposit', 'no show'] },
+        { label: 'Deliveries', route: '/admin/restaurant/deliveries', icon: 'bi-bicycle', available: true, permission: 'RESTAURANT.ORDER.MANAGE', keywords: ['delivery', 'rider', 'riders owe', 'send out'] },
+        { label: 'Kitchen Batches', route: '/admin/restaurant/batches', icon: 'bi-basket', available: true, permission: 'STOCK.WRITEOFF.CREATE', restaurantOnly: true, keywords: ['batch', 'prepare', 'cook in advance', 'sauce'] },
+        { label: 'Waste and Staff Meals', route: '/admin/restaurant/waste', icon: 'bi-trash3', available: true, permission: 'STOCK.WRITEOFF.CREATE', restaurantOnly: true, keywords: ['waste', 'spoiled food', 'staff meal', 'write off'] },
         { label: 'Restaurant Setup', route: '/admin/restaurant/setup', icon: 'bi-cup-hot', available: true, permission: 'RESTAURANT.SETUP.MANAGE' },
         { label: 'Restaurant Dashboard', route: '/admin/restaurant/dashboard', icon: 'bi-speedometer2', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['flash report', 'daily summary', 'restaurant sales', 'busy hours'] },
         { label: 'Session Reports', route: '/admin/restaurant/sessions', icon: 'bi-journal-text', available: true, permission: 'POS.SESSION.VIEW', keywords: ['session report', 'shift report', 'till session', 'z report', 'items sold', 'waiter', 'open bills'] },
         { label: 'Restaurant Reports', route: '/admin/restaurant/reports', icon: 'bi-person-badge', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['waiter', 'waiter sales', 'bills', 'pending bills', 'sales by hour', 'payments', 'cancelled orders', 'voided items'] },
+        { label: 'Tips, Food Cost and Bookings', route: '/admin/restaurant/service-reports', icon: 'bi-clipboard-data', available: true, permission: 'SALES.INVOICE.VIEW', restaurantOnly: true, keywords: ['tips', 'service charge', 'food cost', 'ingredient use', 'bar report', 'deliveries report', 'bookings report', 'deposits'] },
         { label: 'Kitchen Speed', route: '/admin/restaurant/kitchen-speed', icon: 'bi-stopwatch', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['kitchen speed', 'ticket time', 'prep time', 'slow kitchen', 'bar speed', 'ready time', 'muda wa jikoni'] },
       ],
     },
@@ -770,6 +782,12 @@ export class ShellComponent {
   }
 
   private isNavItemVisible(item: NavItem): boolean {
+    if (
+      item.restaurantOnly &&
+      lockedModuleFor('RESTAURANT.ORDER.MANAGE', this.session.subscription()?.lockedModules)
+    ) {
+      return false;
+    }
     if (item.allPermissions && item.allPermissions.length > 0) {
       return item.allPermissions.every((code) => this.session.hasPermission(code));
     }

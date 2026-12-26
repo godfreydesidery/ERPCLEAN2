@@ -157,7 +157,7 @@ export class RestaurantRidersComponent {
     this.error.set(null);
     const call = editUid
       ? this.restaurant.updateRider(editUid, { name, phone, status: this.active() ? 'ACTIVE' : 'INACTIVE' })
-      : this.restaurant.createRider({ name, phone }, this.branchUid() || undefined);
+      : this.restaurant.createRider({ branchUid: this.branchUid() || null, name, phone });
     call.subscribe({
       next: (saved) => {
         this.saving.set(false);

@@ -36,6 +36,7 @@
     </div>
     <button type="button" class="btn btn-primary" (click)="load()" [disabled]="state() === 'loading'">Show</button>
   </div>
+  <p class="text-muted small">With no dates you see every delivery not yet paid, and today's.</p>
 
   <app-restaurant-state [state]="state()" what="deliveries" />
   @if (state() === 'idle') {
@@ -85,11 +86,12 @@
             </tr>
           </thead>
           <tbody>
-            @for (d of rows(); track d.orderUid) {
+            @for (o of rows(); track o.uid) {
+              @if (o.delivery; as d) {
               <tr>
-                <td>{{ d.orderNumber }}</td>
+                <td>{{ o.orderNumber }}</td>
                 <td>
-                  {{ d.customerName ?? '—' }}
+                  {{ o.customerName ?? '—' }}
                   <div class="small text-muted">{{ d.address }}, {{ d.phone }}</div>
                 </td>
                 <td>{{ d.riderName ?? '—' }}</td>
@@ -104,23 +106,26 @@
                   @if (d.returnedAt ?? d.deliveredAt ?? d.sentOutAt; as at) {
                     <div class="small text-muted">{{ at | appDate: 'datetime' }}</div>
                   }
+                  @if (o.status === 'CANCELLED') { <div class="small">Order cancelled</div> }
+                  @if (o.status === 'PAID') { <div class="small">Paid</div> }
                   @if (d.returnReason) { <div class="small">{{ d.returnReason }}</div> }
                 </td>
                 <td>
                   <div class="d-flex flex-wrap gap-1">
-                    @if (d.status === 'PREPARING') {
-                      <button type="button" class="btn btn-sm btn-primary" (click)="start(d, 'out')" [disabled]="busy()"
-                              [attr.aria-label]="'Send out ' + d.orderNumber">Send out</button>
+                    @if (d.status === 'PREPARING' && o.status !== 'CANCELLED') {
+                      <button type="button" class="btn btn-sm btn-primary" (click)="start(o, 'out')" [disabled]="busy()"
+                              [attr.aria-label]="'Send out ' + o.orderNumber">Send out</button>
                     }
-                    @if (d.status === 'OUT') {
-                      <button type="button" class="btn btn-sm btn-success" (click)="delivered(d)" [disabled]="busy()"
-                              [attr.aria-label]="d.orderNumber + ' was delivered'">Delivered</button>
-                      <button type="button" class="btn btn-sm btn-outline-danger" (click)="start(d, 'returned')" [disabled]="busy()"
-                              [attr.aria-label]="d.orderNumber + ' came back'">Came back</button>
+                    @if (d.status === 'OUT' && o.status !== 'CANCELLED') {
+                      <button type="button" class="btn btn-sm btn-success" (click)="delivered(o)" [disabled]="busy()"
+                              [attr.aria-label]="o.orderNumber + ' was delivered'">Delivered</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger" (click)="start(o, 'returned')" [disabled]="busy()"
+                              [attr.aria-label]="o.orderNumber + ' came back'">Came back</button>
                     }
                   </div>
                 </td>
               </tr>
+              }
             }
           </tbody>
         </table>

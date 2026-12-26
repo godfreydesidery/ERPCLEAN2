@@ -23,7 +23,6 @@ import {
 } from './models/restaurant.model';
 import {
   DeliveryFilter,
-  DeliveryRowDto,
   MarkSoldOutRequest,
   ReservationDto,
   ReservationFilter,
@@ -207,8 +206,8 @@ export class RestaurantService {
     return this.http.get<RiderDto[]>(`${this.base}/riders`, { params: branch(branchUid) });
   }
 
-  createRider(request: SaveRiderRequest, branchUid?: string): Observable<RiderDto> {
-    return this.http.post<RiderDto>(`${this.base}/riders`, request, { params: branch(branchUid) });
+  createRider(request: SaveRiderRequest): Observable<RiderDto> {
+    return this.http.post<RiderDto>(`${this.base}/riders`, request);
   }
 
   updateRider(uid: string, request: SaveRiderRequest): Observable<RiderDto> {
@@ -219,8 +218,8 @@ export class RestaurantService {
     return this.http.get<RiderOwingDto[]>(`${this.base}/riders/owing`, { params: branch(branchUid) });
   }
 
-  listDeliveries(filter: DeliveryFilter): Observable<DeliveryRowDto[]> {
-    return this.http.get<DeliveryRowDto[]>(`${this.base}/deliveries`, { params: present(filter) });
+  listDeliveries(filter: DeliveryFilter): Observable<RestaurantOrderDto[]> {
+    return this.http.get<RestaurantOrderDto[]>(`${this.base}/deliveries`, { params: present(filter) });
   }
 
   deliveryOut(orderUid: string, riderUid: string): Observable<unknown> {
