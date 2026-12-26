@@ -35,7 +35,9 @@ class StockBatchServiceImplTest {
     void setUp() {
         batches = mock(StockBatchRepository.class);
         ScopeGuard scopeGuard = mock(ScopeGuard.class);
-        service = new StockBatchServiceImpl(batches, scopeGuard, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()), mock(com.erp.platform.security.BranchReadGuard.class));
+        service = new StockBatchServiceImpl(batches, scopeGuard, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()), mock(com.erp.platform.security.BranchReadGuard.class),
+                mock(com.erp.modules.stock.repository.StockBatchEntryRepository.class),
+                mock(com.erp.modules.stock.repository.StockMovementRepository.class));
     }
 
     // -------------------------------------------------------------------------
@@ -54,7 +56,7 @@ class StockBatchServiceImplTest {
 
         StockBatchDto result = service.reverseReceiptQty(
                 COMPANY_ID, BRANCH_ID, LOCATION_ID, PRODUCT_ID, "LOT-001",
-                new BigDecimal("10"), 99L);
+                new BigDecimal("10"), 99L, null);
 
         assertThat(result).isNotNull();
         assertThat(batch.getQtyOnHand()).isEqualByComparingTo(BigDecimal.ZERO);
@@ -69,7 +71,7 @@ class StockBatchServiceImplTest {
 
         StockBatchDto result = service.reverseReceiptQty(
                 COMPANY_ID, BRANCH_ID, LOCATION_ID, PRODUCT_ID, "MISSING-LOT",
-                new BigDecimal("5"), 99L);
+                new BigDecimal("5"), 99L, null);
 
         assertThat(result).isNull();
         verify(batches, never()).save(org.mockito.ArgumentMatchers.any());
@@ -81,7 +83,7 @@ class StockBatchServiceImplTest {
     void reverseReceiptQty_zeroOrNegativeQty_throws() {
         assertThatThrownBy(() -> service.reverseReceiptQty(
                 COMPANY_ID, BRANCH_ID, LOCATION_ID, PRODUCT_ID, "LOT-001",
-                BigDecimal.ZERO, 99L))
+                BigDecimal.ZERO, 99L, null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

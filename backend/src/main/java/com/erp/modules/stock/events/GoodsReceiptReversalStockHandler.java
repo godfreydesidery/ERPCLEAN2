@@ -183,7 +183,7 @@ public class GoodsReceiptReversalStockHandler implements DomainEventHandler {
                 // stock (D-5 "value = −original.value"). It used to carry the receipt's positive
                 // value on a negative quantity, so the ledger read as stock leaving while value
                 // arrived. Posted to the original movement's own location (null = branch default).
-                posting.post(
+                String movementUid = posting.post(
                         original.getCompanyId(), original.getBranchId(), original.getLocationId(),
                         original.getProductId(),
                         originalQty.negate(),             // GOODS_RECEIPT was +; reversal is −
@@ -207,7 +207,8 @@ public class GoodsReceiptReversalStockHandler implements DomainEventHandler {
                     // FIX A: qty comes from the SAME line that supplies the lot — never from the
                     // ledger's originalQty (see class Javadoc).
                     if (batchLocationId != null) {
-                        reverseBatchTracking(event, matchedLine, batchLocationId, matchedLine.qtyInBase());
+                        reverseBatchTracking(event, matchedLine, batchLocationId,
+                                matchedLine.qtyInBase(), movementUid);
                     }
                     reverseSerialTracking(event, matchedLine, payload.receiptUid());
                 }
@@ -279,7 +280,7 @@ public class GoodsReceiptReversalStockHandler implements DomainEventHandler {
      * (FIX B), including its {@code "UNTRACKED"} sentinel when the lot number is blank.
      */
     private void reverseBatchTracking(DomainEvent event, StockReceiptVoidedPayload.LineItem line,
-                                       Long locationId, BigDecimal qty) {
+                                       Long locationId, BigDecimal qty, String movementUid) {
         boolean hasLotData = (line.lotNumber() != null && !line.lotNumber().isBlank())
                 || line.expiryDate() != null;
         boolean shouldReverse = line.lotTracked() || hasLotData;
@@ -292,7 +293,7 @@ public class GoodsReceiptReversalStockHandler implements DomainEventHandler {
         try {
             batchService.reverseReceiptQty(
                     event.getCompanyId(), event.getBranchId(), locationId, line.productId(),
-                    lotNumber, qty, null /* actorId — SYSTEM */);
+                    lotNumber, qty, null /* actorId — SYSTEM */, movementUid);
             log.debug("GoodsReceiptReversalStockHandler: batch reversed lot='{}' product={} qty=-{} " +
                             "receipt={}", lotNumber, line.productId(), qty, event.getUid());
         } catch (Exception ex) {

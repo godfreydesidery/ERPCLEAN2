@@ -186,7 +186,7 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
                         text(a, "lotNumber"),
                         mapper.convertValue(a.path("manufactureDate"), java.time.LocalDate.class),
                         mapper.convertValue(a.path("expiryDate"), java.time.LocalDate.class),
-                        decimal(a, "qty"), null);
+                        decimal(a, "qty"), null, text(a, "movementUid"));
         // Same marker as the receipt handler: if the write actually landed (the receipt event was
         // retried after the exception was listed) the re-post resolves without writing it twice.
         isolator.writeOnce(text(a, "idempotencyKey"), write);

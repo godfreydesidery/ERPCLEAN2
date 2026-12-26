@@ -48,7 +48,8 @@ class StockPostingServiceImplIdempotencyTest {
         movementRepo     = mock(StockMovementRepository.class);
         onHandRepo       = mock(StockOnHandRepository.class);
         locationResolver = mock(LocationResolver.class);
-        service = new StockPostingServiceImpl(movementRepo, onHandRepo, locationResolver);
+        service = new StockPostingServiceImpl(movementRepo, onHandRepo, locationResolver,
+                mock(StockBatchLedger.class));
 
         // Default: no existing movement (first call scenario)
         when(movementRepo.existsBySourceEventUidAndProductId(anyString(), anyLong()))
