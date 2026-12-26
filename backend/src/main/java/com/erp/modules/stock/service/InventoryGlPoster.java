@@ -659,7 +659,7 @@ public class InventoryGlPoster {
         ChartOfAccount inventoryAcct   = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
         boolean opening = AdjustmentReason.OPENING_STOCK.name().equals(cmd.reasonCode());
         ChartOfAccount adjustmentAcct  = configResolver.resolve(companyId,
-                opening ? GlConfigKey.OPENING_BALANCE_EQUITY : GlConfigKey.STOCK_ADJUSTMENT);
+                adjustmentKey(cmd.reasonCode()));
 
         // FOLLOW-001: build a human-readable memo; never embed the raw ULID (movementUid).
         // Use productCode + reasonCode as the descriptor — always available from the caller.
@@ -703,6 +703,20 @@ public class InventoryGlPoster {
                 null, cmd.postedBy(), lines);
 
         return directPosting.post(draft);
+    }
+
+    /** The other side of a stock adjustment: kitchen waste and staff meals have their own accounts. */
+    private static GlConfigKey adjustmentKey(String reasonCode) {
+        if (AdjustmentReason.OPENING_STOCK.name().equals(reasonCode)) {
+            return GlConfigKey.OPENING_BALANCE_EQUITY;
+        }
+        if (AdjustmentReason.WASTE.name().equals(reasonCode)) {
+            return GlConfigKey.FOOD_WASTE;
+        }
+        if (AdjustmentReason.STAFF_MEAL.name().equals(reasonCode)) {
+            return GlConfigKey.STAFF_MEALS;
+        }
+        return GlConfigKey.STOCK_ADJUSTMENT;
     }
 
     /** Build human-readable descriptor for the adjustment GL memo (FOLLOW-001). */

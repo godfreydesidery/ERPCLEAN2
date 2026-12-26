@@ -21,5 +21,9 @@ public enum PosPayoutType {
     REFUND,
     PAID_OUT,
     EXPENSE,
-    SAFE_DROP
+    SAFE_DROP,
+    /** A waiter's tips paid from the drawer (V142): settles TIPS_PAYABLE, not a cost. */
+    TIP_PAYOUT,
+    /** A booking deposit given back in cash (V142): settles CUSTOMER_DEPOSITS. */
+    DEPOSIT_REFUND
 }

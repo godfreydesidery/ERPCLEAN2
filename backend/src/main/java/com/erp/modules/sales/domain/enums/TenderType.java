@@ -14,5 +14,7 @@ public enum TenderType {
     MOBILE_MONEY,
     CHEQUE,
     CARD,
-    COMPLIMENTARY
+    COMPLIMENTARY,
+    /** A booking deposit used on the bill (V142); debits CUSTOMER_DEPOSITS, never a till account. */
+    DEPOSIT
 }

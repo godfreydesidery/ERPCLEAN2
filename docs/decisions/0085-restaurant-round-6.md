@@ -1,0 +1,111 @@
+# ADR-0085: Restaurant: sold out, service charge, tips, kitchen cost, bookings, delivery, offline
+
+Status: Accepted (owner rulings 2026-12-26). Migrations V139 to V143. Issues #499, #497, #500, #498, #496.
+
+This is the contract between server, web and till. Anything a client omits keeps today's behaviour; response fields
+are only added. Quantities and money are JSON numbers, ids are strings, entities are addressed by uid. No new permission codes.
+A money action and its journal commit together or not at all. Every write is audited. Reads and writes prove company and
+branch from the loaded row (`RestaurantScope`). "Void authority" is the rule that voids a sent item today: the permission, or a
+named manager's step-up approval.
+
+## A. Sold out, service charge, tips
+
+**A-1. Sold out.** `/api/v1/restaurant/sold-out`. Write: `RESTAURANT.KITCHEN.MANAGE` or `RESTAURANT.SETUP.MANAGE`. Read: those,
+`RESTAURANT.ORDER.MANAGE` or `POS.SALE.CREATE`.
+- `GET ?branchUid?` -> `[{uid, productUid, productId, productName, limitQty, remaining, markedByName, markedAt}]`, today's rows only.
+- `PUT` `{branchUid?, productUid, limitQty}`: 0 = sold out, N = only N left, counted from now. Sending it again replaces it.
+- `DELETE /product/uid/{productUid}?branchUid?`: available again.
+- A row counts only on its `business_date` (company calendar), so it ends the next day without a job.
+- Used = base quantity on order lines added after `counted_from` that are not void, plus till sales since then that did not come
+  from a restaurant order.
+- Refusal codes `SOLD_OUT` and `ONLY_N_LEFT` (the message names the item and how many are left) on add line, raising a quantity and a
+  direct till sale. Checked beside the branch menu, under a row lock so two tills cannot take the last one.
+- Paying an existing order never checks it, since the food was served. An offline sale that syncs later is never refused.
+
+**A-2. Settings.** `GET/PUT /api/v1/restaurant/settings?branchUid?` (read: order or setup permission; write: setup)
+`{serviceChargePercent, serviceChargeDineIn, serviceChargeTakeaway, serviceChargeProductUid, serviceChargeProductName, deliveryFeeAmount,
+deliveryFeeProductUid, deliveryFeeProductName}`. A percent above 0 needs a charge product and a fee above 0 a fee product: active, non-stock
+service products of the company with a selling unit. VAT follows the product. No row = everything off. A delivery order never carries the service charge.
+
+**A-3. Charge on the bill.** Base = gross of the food after discount. The charge is one extra line on the sale, sold as the charge product at
+exactly that amount including VAT; `RestaurantBillCalculator` prices bill, quote and sale the same way and payment still compares totals. It needs
+no price-list price, is never discounted, never typed by a till, and is left out of food reports.
+Bill, quote and order DTOs gain `serviceChargePercent`, `serviceChargeAmount`, `serviceChargeRemoved`, `deliveryFeeAmount`, `depositAvailable`, `amountDue`.
+Charge and fee are not repeated in the bill's `lines`. `service_charge_amount` is stored at payment.
+`POST /api/v1/restaurant/orders/uid/{uid}/service-charge/remove` `{reason, authorisedByUid?}` and `.../restore`: void authority.
+Each order of a split or merge works out its own charge; a removal is not carried over.
+
+**A-4. Charge in the ledger.** The net of the charge line credits `SERVICE_CHARGE_REVENUE` and the rest `SALES_REVENUE`. Voids and returns
+debit the same accounts. The posting retry store carries the split. Waiter reports show the charge apart from food.
+
+**A-5. Tips.** Pay accepts `tips: [{tenderType, amount, cashBankAccountId?, reference?}]` (CASH, MOBILE_MONEY, CARD), credited to the order's current
+waiter. A tip is never in `tenders`, the sale total, revenue or VAT; change is worked out before it.
+`POST /api/v1/restaurant/orders/uid/{uid}/tips` (same fields plus `sessionUid`) adds one while the shift is open.
+`GET .../orders/uid/{uid}/tips` lists them. `POST /api/v1/restaurant/tips/uid/{uid}/void` `{reason, authorisedByUid?}` needs void authority and is
+refused when the waiter's unpaid balance would fall below zero.
+Journal: DR the tender's account / CR `TIPS_PAYABLE`. A cash tip raises the shift's expected cash; mobile and card tips raise that tender's system
+amount in the close counts. Voiding the sale leaves the tip. The cash book mirrors every tip.
+- `GET /api/v1/pos/sessions/uid/{uid}/tips/balances` -> `[{waiterUid, waiterName, unpaid}]` for the branch.
+- `POST /api/v1/pos/sessions/uid/{uid}/tips/payout` `{waiterUid, amount}` with `Idempotency-Key`: payout type `TIP_PAYOUT`, DR `TIPS_PAYABLE` / CR CASH, permission
+  as for a till payout, never above the balance or the drawer's cash, serialised per waiter. The ordinary payout endpoint refuses `TIP_PAYOUT` and `DEPOSIT_REFUND`.
+- `GET /api/v1/reports/restaurant/tips?from&to&branchUid?` and `/export`:
+  `{rows:[{waiterUid, waiterName, cash, mobile, card, total, paidOut, unpaid, serviceCharge}], totals}`.
+
+## B. Kitchen cost
+
+**B-1. Waste and staff meals.** Write-offs accept `WASTE` and `STAFF_MEAL`. A dish with a recipe that is not `madeInBatches` is exploded into its ingredients on
+the document's lines when it is created. A second person approves, as today. Debit `FOOD_WASTE` or `STAFF_MEALS`. Neither reason can be chosen on a plain adjustment.
+
+**B-2. Voided cooked food.** Voiding a sent line and cancelling an order take `outcome` `MADE` or `NOT_MADE`; omitted = not asked and nothing moves.
+`MADE` issues the ingredients (or the item itself, when it is held in stock) to `FOOD_WASTE` at once, through an outbox event handled in the stock module.
+Short stock never blocks a void.
+
+**B-3. Recipes.** Component `yieldPercent` (above 0, up to 100, default 100): used = quantity * 100 / yield, worked out in the one resolver that sales, waste, batches
+and reports share. Product `madeInBatches`: a sale or a recipe takes the item itself from stock instead of its recipe; it must be a stock item with a recipe.
+`GET /api/v1/products/uid/{uid}/recipe-card?branchUid?` -> `{productUid, productName, sellingPrice, currency, netPrice, cost, marginAmount, foodCostPercent,
+components:[{productUid, productName, unitName, quantity, yieldPercent, usedQuantity, unitCost, cost}], missingCost:[names]}`, for callers who may see cost today.
+
+**B-4. Batches.** `/api/v1/kitchen/batches`, stock module. Create and list: `STOCK.WRITEOFF.CREATE`. Reverse: `STOCK.WRITEOFF.APPROVE`.
+`POST` `{branchUid?, locationUid?, productUid, quantity, lines?:[{productUid, quantity}], lotNumber?, expiryDate?, note?, idempotencyKey?}`; no lines = what the recipe says.
+`GET ?branchUid&from&to&page&size`, `GET /uid/{uid}`, `GET /preview?productUid&quantity&branchUid?` (lines with on hand and short), `POST /uid/{uid}/reverse` `{reason}`.
+Movements `PRODUCTION_ISSUE` and `PRODUCTION_RECEIPT`. The batch costs what went in, so stock value moves between items and total stock value does not change: no journal.
+Refused when an ingredient is short, and on reverse when some of the batch was used. Numbers KB-0001.
+
+**B-5. Reports** under `/api/v1/reports/restaurant/`, each with `/export`; the other restaurant reports' permission plus cost visibility.
+- `ingredient-use?from&to&branchUid?`: `{productUid, productName, unitName, opening, received, transfers, closing, actualUse, expectedUse, waste, staffMeals, difference,
+  differenceValue, counted}`. Expected = recipes of what was sold. Opening plus movements must equal closing; `counted` = a stock count fell in the period.
+- `food-cost?from&to&branchUid?`: `{sales, foodCost, foodCostPercent, waste, wastePercent, staffMeals, byCategory[], byDish[]}`; sales without VAT, charge or fee.
+
+**B-6. Bar.** An open bottle is counted as a part of its unit (0.4) on the ordinary stock count, and `ingredient-use` filtered by category is the bar report.
+
+## C. Bookings and delivery
+
+**C-1. Bookings.** `/api/v1/restaurant/reservations`, `RESTAURANT.ORDER.MANAGE`.
+`POST` and `PUT /uid/{uid}` `{branchUid?, guestName, guestPhone?, partySize, reservedFrom, reservedUntil, tableUids[], note?}`; `GET ?branchUid&from&to&status`; `GET /uid/{uid}`;
+`POST /uid/{uid}/seat` `{tableUid?, waiterUid?}` opens the DINE_IN order and returns it; `/cancel` `{reason}`; `/no-show`.
+Row: `{uid, number, guestName, guestPhone, partySize, reservedFrom, reservedUntil, tables:[{uid, name}], note, status, orderUid, depositHeld, currency, deposits[]}`.
+Two bookings may not hold one table at overlapping times (409; tables are locked in id order). The table list gains `nextReservation {uid, guestName, partySize, reservedFrom}`
+when one starts within 60 minutes or is running and not seated. The till shows RESERVED and warns; it never refuses to seat. Cancelling is refused while a deposit is held.
+
+**C-2. Deposits.** `POST .../reservations/uid/{uid}/deposits` `{sessionUid, tenderType, amount, cashBankAccountId?, reference?, idempotencyKey}`: DR the tender's account / CR
+`CUSTOMER_DEPOSITS`; raises the shift's expected money like a tip.
+`.../deposits/refund` `{sessionUid, amount?, reason, authorisedByUid?, idempotencyKey}`: void authority, cash only, payout type `DEPOSIT_REFUND`.
+`.../deposits/keep` `{reason, authorisedByUid?}`: void authority, NO_SHOW only; DR `CUSTOMER_DEPOSITS` / CR `SALES_REVENUE`, without VAT until the accountant rules.
+Pay takes `useDeposit` (default false). True puts the held deposit, up to the bill total, on the sale as a `DEPOSIT` tender built by the server; `tenders` cover the rest and what is left over stays
+held for refund. A `DEPOSIT` tender sent by any client is refused. Balance = TAKEN - USED - REFUNDED - KEPT, under a lock on the booking. Voiding a sale that used a deposit puts it back.
+
+**C-3. Riders.** `GET/POST /api/v1/restaurant/riders`, `PUT /uid/{uid}` `{name, phone?, status}`; write `RESTAURANT.SETUP.MANAGE`.
+
+**C-4. Delivery.** An order of type `DELIVERY` is opened with a customer name and `delivery {phone, address, feeAmount?, riderUid?}`. The fee is one line on the sale, like the charge.
+`PUT .../orders/uid/{uid}/delivery` changes it while live; `POST .../delivery/out` `{riderUid?}`, `.../delivery/delivered`, `.../delivery/returned` `{reason}`.
+The order DTO gains `delivery {phone, address, feeAmount, riderUid, riderName, status, sentOutAt, deliveredAt, returnedAt, returnReason}`.
+The order stays unpaid under the rider until it is paid. A returned order is then cancelled in the ordinary way.
+`GET /api/v1/restaurant/deliveries?branchUid&status&riderUid&from&to`; `GET /api/v1/restaurant/riders/owing?branchUid` -> `[{riderUid, riderName, orders, amount}]`.
+`POST /api/v1/restaurant/riders/uid/{uid}/settle` `{sessionUid, orderUids[], tenderType, cashBankAccountId?, customerId, currency, idempotencyKey}` pays each order in full, all or none.
+
+**C-5. Reports**: `deliveries` (orders, fees and average minutes by rider) and `reservations` (booked, seated, no-show, cancelled; deposits taken, used, refunded, kept), with `/export`.
+
+## D. Without internet
+
+Designed in detail before it is built, once A to C are merged. One main till per branch (`pos_tills.restaurant_offline_main`) opens orders, prints slips, bills and takes
+payment; other devices show OFFLINE and wait. Each order syncs once, by `offline_client_key`.

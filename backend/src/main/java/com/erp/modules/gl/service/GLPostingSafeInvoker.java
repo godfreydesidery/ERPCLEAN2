@@ -459,6 +459,10 @@ public class GLPostingSafeInvoker {
         if ("COMPLIMENTARY".equals(tender.tenderType())) {
             return configResolver.resolve(companyId, GlConfigKey.COMPLIMENTARY_EXPENSE).getId();
         }
+        // V142: a deposit was already received; using it settles what we owe the guest.
+        if ("DEPOSIT".equals(tender.tenderType())) {
+            return configResolver.resolve(companyId, GlConfigKey.CUSTOMER_DEPOSITS).getId();
+        }
         if (cashBankAccounts == null || tender.cashBankAccountId() == null) {
             return cashAcct.getId();
         }

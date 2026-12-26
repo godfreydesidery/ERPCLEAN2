@@ -78,6 +78,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class PosSessionServiceImpl implements PosSessionService {
 
+    /** Payout types shown on the shift report only when the shift had one. */
+    private static final java.util.Set<PosPayoutType> LISTED_ONLY_WHEN_USED = java.util.EnumSet.of(
+            PosPayoutType.SAFE_DROP, PosPayoutType.TIP_PAYOUT, PosPayoutType.DEPOSIT_REFUND);
+
     private static final Logger log = LoggerFactory.getLogger(PosSessionServiceImpl.class);
 
     /** Shortest reason that can plausibly say what drawer cash was spent on (K8). */
@@ -1640,15 +1644,15 @@ public class PosSessionServiceImpl implements PosSessionService {
      *
      * <p>EXPENSE is a real payout type since V94, so an expense no longer hides inside PAID_OUT: a
      * printed Z that lumped a refund together with a paid-out expense is the defect this fixes.
-     * Adding a value to {@link PosPayoutType} adds its line here automatically — except SAFE_DROP,
-     * listed only when there was one, so a shop without a safe sees no change (ADR-0084 A-4).
+     * Adding a value to {@link PosPayoutType} adds its line here automatically — except those in
+     * {@link #LISTED_ONLY_WHEN_USED}, so a shop without a safe, tips or deposits sees no change.
      */
     private List<PayoutSubtotalDto> computePayoutSubtotals(PosSession session) {
         Map<PosPayoutType, PayoutSubtotalDto> recorded = payouts
                 .payoutBreakdownForSession(session.getId()).stream()
                 .collect(Collectors.toMap(PayoutSubtotalDto::payoutType, row -> row));
         return Arrays.stream(PosPayoutType.values())
-                .filter(type -> type != PosPayoutType.SAFE_DROP || recorded.containsKey(type))
+                .filter(type -> !LISTED_ONLY_WHEN_USED.contains(type) || recorded.containsKey(type))
                 .map(type -> recorded.getOrDefault(type,
                         new PayoutSubtotalDto(type, BigDecimal.ZERO, 0L)))
                 .toList();

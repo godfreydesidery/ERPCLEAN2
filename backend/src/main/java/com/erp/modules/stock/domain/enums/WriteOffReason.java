@@ -6,6 +6,9 @@ public enum WriteOffReason {
     DAMAGE,
     RECALL,
     SHRINKAGE,
+    /** Spoiled, burnt or cooked and not sold (ADR-0085). */
+    WASTE,
+    STAFF_MEAL,
     OTHER;
 
     public AdjustmentReason adjustmentReason() {
@@ -13,6 +16,8 @@ public enum WriteOffReason {
             case EXPIRY -> AdjustmentReason.EXPIRY;
             case DAMAGE -> AdjustmentReason.DAMAGE;
             case SHRINKAGE -> AdjustmentReason.SHRINKAGE;
+            case WASTE -> AdjustmentReason.WASTE;
+            case STAFF_MEAL -> AdjustmentReason.STAFF_MEAL;
             case RECALL, OTHER -> AdjustmentReason.OTHER;
         };
     }
