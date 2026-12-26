@@ -75,7 +75,15 @@ final class LinePriceResolver {
         return new SellingPriceQuery(companyId, productId, unitId,
                 customer == null ? null : customer.getId(),
                 customer == null ? null : customer.getDefaultPriceListId(),
-                currency, quantity, businessDate, branchId);
+                currency, quantity, businessDate, branchId,
+                customer != null && customer.isVatExempt());
+    }
+
+    /** {@code query} with the sale's VAT relief as the document records it, not as the customer is now. */
+    static SellingPriceQuery vatFree(SellingPriceQuery query, boolean vatFree) {
+        return new SellingPriceQuery(query.companyId(), query.productId(), query.unitId(),
+                query.customerId(), query.customerPriceListId(), query.currency(), query.quantity(),
+                query.businessDate(), query.branchId(), vatFree);
     }
 
     /**

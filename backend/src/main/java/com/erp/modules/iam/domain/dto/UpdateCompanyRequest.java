@@ -24,5 +24,16 @@ public record UpdateCompanyRequest(
         @Size(max = 160) String addressLine2,
         @Size(max = 80) String city,
         @Size(max = 80) String region,
-        @Size(max = 80) String country) {
+        @Size(max = 80) String country,
+        /** Whether the company charges and claims VAT (ADR-0082). Null = leave unchanged. */
+        Boolean vatRegistered) {
+
+    /** The shape before {@code vatRegistered}. */
+    public UpdateCompanyRequest(String name, String legalName, String taxId, String timeZone,
+                                String baseCurrency, String vrn, String contactPhone,
+                                String contactEmail, String addressLine1, String addressLine2,
+                                String city, String region, String country) {
+        this(name, legalName, taxId, timeZone, baseCurrency, vrn, contactPhone, contactEmail,
+                addressLine1, addressLine2, city, region, country, null);
+    }
 }

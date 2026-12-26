@@ -29,6 +29,7 @@ import com.erp.modules.sales.domain.dto.AddPaymentRequest;
 import com.erp.modules.sales.domain.dto.CreateSalesInvoiceRequest;
 import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
 import com.erp.modules.sales.domain.dto.InvoicePostingTotalsDto;
+import com.erp.modules.sales.domain.dto.MarkInvoiceExportRequest;
 import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SaleFinalisedPayload;
 import com.erp.modules.sales.domain.dto.SaleVoidedPayload;
@@ -39,6 +40,7 @@ import com.erp.modules.sales.domain.dto.TaxRateDto;
 import com.erp.modules.sales.domain.dto.UpdateInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.UpdateTaxRateRequest;
 import com.erp.modules.sales.domain.dto.VoidInvoiceRequest;
+import com.erp.modules.sales.domain.enums.VatReliefKind;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
@@ -156,6 +158,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     private final LateOfflineSaleVoidReversal lateSaleVoidReversal;
     /** ADR-0078: the IMEI / serial numbers on a sale. Does nothing for untracked products. */
     private final SoldSerialService soldSerials;
+    /** ADR-0082: the VAT each line is given, and the buyer copied onto the finalised invoice. */
+    private final LineVatPolicy lineVat;
+    private final InvoiceBuyerSnapshot buyerSnapshot;
+    private final com.erp.platform.common.tax.VatFacts vatFacts;
 
     public SalesInvoiceServiceImpl(SalesInvoiceRepository invoices,
                                    SalesInvoiceLineRepository lines,
@@ -194,7 +200,13 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                    com.erp.modules.sales.repository.PosSaleReturnRepository posReturns,
                                    LateOfflineSaleVoidReversal lateSaleVoidReversal,
                                    com.erp.modules.iam.service.StepUpAuthService stepUpAuth,
-                                   SoldSerialService soldSerials) {
+                                   SoldSerialService soldSerials,
+                                   LineVatPolicy lineVat,
+                                   InvoiceBuyerSnapshot buyerSnapshot,
+                                   com.erp.platform.common.tax.VatFacts vatFacts) {
+        this.lineVat = lineVat;
+        this.buyerSnapshot = buyerSnapshot;
+        this.vatFacts = vatFacts;
         this.soldSerials = soldSerials;
         this.lateSaleVoidReversal = lateSaleVoidReversal;
         this.posReturns = posReturns;
@@ -275,6 +287,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         Long createTermId = resolvePaymentTermsOverrideId(companyId, req.paymentTermsUid());
         if (createTermId != null) {
             inv.setPaymentTermsId(createTermId);
+        }
+
+        // ADR-0082: decided now and kept for the whole draft, so its lines never mix two rules.
+        if (LineVatPolicy.reliefOf(customer) != null && vatFacts.registered(companyId)) {
+            inv.relieveOfVat(VatReliefKind.EXEMPT_CUSTOMER, customer.getTaxExemptionRef());
         }
 
         SalesInvoice saved = invoices.save(inv);
@@ -440,6 +457,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 ? soldSerials.finaliseLines(inv, lineList, calendar.dateOf(inv.getCompanyId(),
                         offline ? inv.getFinalisedAt() : Instant.now()))
                 : Map.of();
+
+        buyerSnapshot.stamp(inv);
 
         // Recompute totals one final time and freeze
         totalsCalc.recompute(inv, lineList);
@@ -937,11 +956,13 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         BigDecimal statedPrice = req.unitPriceOverride();
         UnitListPriceDto resolvedPrice = LinePriceResolver.resolve(
                 priceResolutionService,
-                LinePriceResolver.query(inv.getCompanyId(), product.getId(), unit.getId(),
-                        LinePriceResolver.pricingCustomer(customers, inv.getCompanyId(),
-                                inv.getCustomerId()),
-                        inv.getCurrency() == null ? null : inv.getCurrency().value(), quantity,
-                        calendar.today(inv.getCompanyId()), inv.getBranchId()),
+                LinePriceResolver.vatFree(
+                        LinePriceResolver.query(inv.getCompanyId(), product.getId(), unit.getId(),
+                                LinePriceResolver.pricingCustomer(customers, inv.getCompanyId(),
+                                        inv.getCustomerId()),
+                                inv.getCurrency() == null ? null : inv.getCurrency().value(),
+                                quantity, calendar.today(inv.getCompanyId()), inv.getBranchId()),
+                        inv.getVatReliefKind() != null),
                 statedPrice);
         BigDecimal listPrice = resolvedPrice.amount();
 
@@ -960,8 +981,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
         BigDecimal appliedPrice = statedPrice != null ? statedPrice : listPrice;
 
-        // Snapshot VAT rate from tax_rates (ADR-0008 D-5b)
-        BigDecimal vatRate = resolveVatRate(inv.getCompanyId(), product);
+        // Snapshot the line's VAT (ADR-0008 D-5b, ADR-0082)
+        LineVatPolicy.LineVat vat = lineVat.of(
+                inv.getCompanyId(), product.getVatStatus(), inv.getVatReliefKind());
+        BigDecimal vatRate = vat.rate();
 
         if (byAmount) {
             quantity = SaleByAmount.quantityFor(product.getName(), req.saleAmount(), appliedPrice,
@@ -982,7 +1005,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 unit.getId(), unit.getName(),
                 quantity, qtyInBase,
                 listPrice, appliedPrice,   // applied = list unless a permitted override was stated
-                product.getVatStatus(), vatRate,
+                vat.status(), vatRate,
                 actorId());
         line.setPriceInclusive(offline ? offlineInclusive : resolvedPrice.vatInclusive());
         // Which rule priced the line (ADR-0029 D-6): the column existed since V42 but was never
@@ -1074,6 +1097,65 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     /** BigDecimal → plain string for an audit detail, or "" when absent (JSONB, but keep it flat). */
     private static String plainOrEmpty(BigDecimal value) {
         return value != null ? value.toPlainString() : "";
+    }
+
+    @Override
+    public SalesInvoiceDto markExport(String uid, MarkInvoiceExportRequest req) {
+        SalesInvoice inv = requireInvoice(uid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "mark as an export");
+        if (inv.getOrigin() == DocumentOrigin.POS) {
+            throw new IllegalStateException("A till sale cannot be marked as an export. "
+                    + "Raise an invoice in the back office instead.");
+        }
+        if (inv.getVatReliefKind() == VatReliefKind.EXEMPT_CUSTOMER) {
+            throw new IllegalStateException("This customer is already exempt from VAT, "
+                    + "so the invoice cannot also be an export.");
+        }
+        if (!vatFacts.registered(inv.getCompanyId())) {
+            throw new IllegalStateException("This company is not registered for VAT, "
+                    + "so its invoices already carry none.");
+        }
+        List<SalesInvoiceLine> lineList = lines.findByInvoiceIdOrderByLineNo(inv.getId());
+        BigDecimal grossBefore = inv.getGrossTotalAmount();
+        BigDecimal rawBefore = rawTotal(lineList);
+        inv.relieveOfVat(VatReliefKind.EXPORT, req.exportReference());
+        for (SalesInvoiceLine line : lineList) {
+            line.relieveVat(LineVatPolicy.reliefStatus(VatReliefKind.EXPORT));
+            line.setUpdatedAt(Instant.now());
+            line.setUpdatedBy(actorId());
+        }
+        // A fixed discount on the whole invoice was agreed against prices with VAT in them; it keeps
+        // the same share of the new prices.
+        BigDecimal rawAfter = rawTotal(lineList);
+        if (inv.getDocDiscountAmount() != null && rawBefore.signum() > 0) {
+            inv.setDocDiscountAmount(inv.getDocDiscountAmount().multiply(rawAfter)
+                    .divide(rawBefore, 4, java.math.RoundingMode.HALF_UP));
+        }
+        recomputeTotals(inv);
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_UPDATE, "sales_invoices",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of(
+                        "vatRelief", VatReliefKind.EXPORT.name(),
+                        "exportReference", inv.getVatReliefRef(),
+                        "grossBefore", grossBefore.toPlainString(),
+                        "grossAfter", inv.getGrossTotalAmount().toPlainString())));
+        return toDto(inv);
+    }
+
+    /** Sum of price x quantity less line discounts, before any discount on the whole invoice. */
+    private static BigDecimal rawTotal(List<SalesInvoiceLine> lineList) {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (SalesInvoiceLine l : lineList) {
+            BigDecimal value = l.getUnitPriceAmount().multiply(l.getQuantity());
+            if (l.getLineDiscountAmount() != null) {
+                value = value.subtract(l.getLineDiscountAmount());
+            } else if (l.getLineDiscountPercent() != null) {
+                value = value.subtract(value.multiply(l.getLineDiscountPercent()).movePointLeft(2));
+            }
+            sum = sum.add(value.max(BigDecimal.ZERO));
+        }
+        return sum;
     }
 
     @Override
@@ -1350,9 +1432,13 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     @Transactional(readOnly = true)
     public List<TaxRateDto> listTaxRates(Long companyId) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        boolean registered = vatFacts.registered(companyId);
         return taxRates.findAll().stream()
                 .filter(r -> r.getCompanyId().equals(companyId))
                 .map(TaxRateDto::from)
+                // ADR-0082: tills work out VAT from this list, so a company that is not registered
+                // for VAT is told zero. The stored rates are kept for the day it registers.
+                .map(r -> registered ? r : r.withRate(BigDecimal.ZERO))
                 .toList();
     }
 
@@ -1764,17 +1850,6 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     private UnitOfMeasure resolveUnit(Long companyId, String unitUid) {
         return units.findByCompanyIdAndUid(companyId, unitUid)
                 .orElseThrow(() -> new NotFoundException("Unit of measure not found."));
-    }
-
-    /**
-     * Snapshot the VAT rate from the company's tax_rates table (ADR-0008 D-5b, FR-SALES-10).
-     * Throws if the rate is not configured (should not happen post-seeder).
-     */
-    private BigDecimal resolveVatRate(Long companyId, Product product) {
-        return taxRates.findByCompanyIdAndVatStatus(companyId, product.getVatStatus())
-                .map(TaxRate::getRate)
-                .orElseThrow(() -> new IllegalStateException(
-                        "VAT rate not configured for status " + product.getVatStatus() + "."));
     }
 
     /**

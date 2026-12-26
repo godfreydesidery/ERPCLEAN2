@@ -23,7 +23,9 @@ import org.junit.jupiter.api.Test;
 class PurchaseReturnNoteLayoutTest {
 
     private final DocumentModelBuilder builder =
-            new DocumentModelBuilder(new ObjectMapper(), org.mockito.Mockito.mock(CompanyRepository.class), com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+            new DocumentModelBuilder(new ObjectMapper(), org.mockito.Mockito.mock(CompanyRepository.class), com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()),
+            org.mockito.Mockito.mock(com.erp.modules.documents.service.CustomerPrintQuery.class),
+            org.mockito.Mockito.mock(com.erp.platform.common.tax.VatFacts.class));
     private final DocumentPdfRenderer renderer = new DocumentPdfRenderer();
 
     private static final Instant NOW = Instant.parse("2026-10-10T21:15:00Z");

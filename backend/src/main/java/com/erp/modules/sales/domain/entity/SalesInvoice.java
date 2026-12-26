@@ -3,6 +3,7 @@ package com.erp.modules.sales.domain.entity;
 import com.erp.modules.sales.domain.enums.DocumentOrigin;
 import com.erp.modules.sales.domain.enums.DocumentType;
 import com.erp.modules.sales.domain.enums.InvoiceStatus;
+import com.erp.modules.sales.domain.enums.VatReliefKind;
 import com.erp.platform.common.domain.UidEntity;
 import com.erp.platform.common.money.CurrencyCode;
 import jakarta.persistence.Column;
@@ -267,6 +268,29 @@ public class SalesInvoice extends UidEntity {
     @Setter
     private String billToAddressText;
 
+    // --- ADR-0082 (V130) — the buyer as printed, and why the sale carries no VAT ---
+    /** The buyer's name on the day of sale; copied at finalise. Null on drafts and older invoices. */
+    @Column(name = "buyer_name", length = 200)
+    private String buyerName;
+
+    @Column(name = "buyer_tin", length = 60)
+    private String buyerTin;
+
+    @Column(name = "buyer_vrn", length = 40)
+    private String buyerVrn;
+
+    @Column(name = "buyer_address", length = 500)
+    private String buyerAddress;
+
+    /** Set while DRAFT; null for an ordinary sale. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "vat_relief_kind", length = 20)
+    private VatReliefKind vatReliefKind;
+
+    /** The exemption certificate number, or the export document number. */
+    @Column(name = "vat_relief_ref", length = 80)
+    private String vatReliefRef;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -311,9 +335,33 @@ public class SalesInvoice extends UidEntity {
         if (this.soldOffline) {
             throw new IllegalStateException("This invoice is already marked as an offline sale.");
         }
+        // The till charged what it charged: a sale rung offline is never relieved afterwards.
+        this.vatReliefKind = null;
+        this.vatReliefRef = null;
         this.soldOffline = true;
         this.offlineNumber = offlineNumber;
         this.finalisedAt = soldAt;
         this.syncedAt = syncedAt;
+    }
+
+    /** Records why this draft carries no VAT (ADR-0082). The reference is its proof. */
+    public void relieveOfVat(VatReliefKind kind, String reference) {
+        if (status != InvoiceStatus.DRAFT) {
+            throw new IllegalStateException("Only a draft invoice can be changed.");
+        }
+        if (reference == null || reference.isBlank()) {
+            throw new IllegalArgumentException("A sale without VAT needs its document number.");
+        }
+        this.vatReliefKind = kind;
+        this.vatReliefRef = reference.trim();
+    }
+
+    /** Copies the buyer as printed (G-18). Called once, at finalise. */
+    public void recordBuyer(String name, String tin, String vrn, String address) {
+        this.buyerName = name;
+        this.buyerTin = tin;
+        this.buyerVrn = vrn;
+        this.buyerAddress = address != null && address.length() > 500
+                ? address.substring(0, 500) : address;
     }
 }

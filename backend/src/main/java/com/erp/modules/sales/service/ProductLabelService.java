@@ -9,8 +9,6 @@ import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.products.service.PriceResolutionService;
 import com.erp.modules.sales.domain.dto.LabelRowDto;
 import com.erp.modules.sales.domain.dto.PrintLabelsRequest;
-import com.erp.modules.sales.domain.entity.TaxRate;
-import com.erp.modules.sales.repository.TaxRateRepository;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.money.CurrencyCode;
 import com.erp.platform.common.money.CurrencyMinorUnits;
@@ -39,19 +37,19 @@ public class ProductLabelService {
     private final ProductRepository products;
     private final ProductBarcodeRepository barcodes;
     private final PriceResolutionService prices;
-    private final TaxRateRepository taxRates;
+    private final LineVatPolicy lineVat;
     private final CurrencyMinorUnits minorUnits;
     private final CompanyCalendar calendar;
     private final ScopeGuard scopeGuard;
 
     public ProductLabelService(ProductRepository products, ProductBarcodeRepository barcodes,
-                               PriceResolutionService prices, TaxRateRepository taxRates,
+                               PriceResolutionService prices, LineVatPolicy lineVat,
                                CurrencyMinorUnits minorUnits, CompanyCalendar calendar,
                                ScopeGuard scopeGuard) {
         this.products = products;
         this.barcodes = barcodes;
         this.prices = prices;
-        this.taxRates = taxRates;
+        this.lineVat = lineVat;
         this.minorUnits = minorUnits;
         this.calendar = calendar;
         this.scopeGuard = scopeGuard;
@@ -128,8 +126,7 @@ public class ProductLabelService {
         int scale = minorUnits.of(CurrencyCode.of(quote.currency()));
         BigDecimal gross = quote.amount().setScale(scale, RoundingMode.HALF_UP);
         if (!quote.vatInclusive()) {
-            BigDecimal rate = taxRates.findByCompanyIdAndVatStatus(companyId, p.getVatStatus())
-                    .map(TaxRate::getRate).orElse(BigDecimal.ZERO);
+            BigDecimal rate = lineVat.of(companyId, p.getVatStatus(), null).rate();
             // Net and VAT rounded apart, exactly as the invoice does for a quantity of one.
             gross = gross.add(gross.multiply(rate).setScale(scale, RoundingMode.HALF_UP));
         }

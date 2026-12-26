@@ -34,7 +34,9 @@ class GoodsReceiptNoteLayoutTest {
     // The repository is only consulted when the branding row's TIN is blank, and this fixture's is
     // not — a mock that is never called keeps the layout assertions about the layout.
     private final DocumentModelBuilder builder =
-            new DocumentModelBuilder(new ObjectMapper(), org.mockito.Mockito.mock(CompanyRepository.class), com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+            new DocumentModelBuilder(new ObjectMapper(), org.mockito.Mockito.mock(CompanyRepository.class), com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()),
+            org.mockito.Mockito.mock(com.erp.modules.documents.service.CustomerPrintQuery.class),
+            org.mockito.Mockito.mock(com.erp.platform.common.tax.VatFacts.class));
     private final DocumentPdfRenderer  renderer = new DocumentPdfRenderer();
 
     // -------------------------------------------------------------------------

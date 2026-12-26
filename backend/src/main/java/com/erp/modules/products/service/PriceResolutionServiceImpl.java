@@ -18,6 +18,7 @@ import com.erp.modules.products.domain.enums.PriceSource;
 import com.erp.modules.products.domain.enums.PromotionEffect;
 import com.erp.modules.products.domain.enums.PromotionTarget;
 import com.erp.modules.products.domain.enums.UnitPriceStatus;
+import com.erp.modules.products.domain.enums.VatStatus;
 import com.erp.modules.products.repository.CustomerPriceRepository;
 import com.erp.modules.products.repository.PriceListRepository;
 import com.erp.modules.products.repository.ProductBranchRepository;
@@ -29,6 +30,7 @@ import com.erp.modules.products.repository.PriceTierRepository;
 import com.erp.modules.products.repository.PromotionRepository;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.money.CurrencyCode;
+import com.erp.platform.common.tax.VatFacts;
 import com.erp.platform.common.time.CompanyCalendar;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -75,6 +77,7 @@ public class PriceResolutionServiceImpl implements PriceResolutionService {
     private final ProductBranchRepository productBranches;
     private final CompanyRepository       companies;
     private final CompanyCalendar calendar;
+    private final VatFacts vatFacts;
 
     public PriceResolutionServiceImpl(CustomerPriceRepository customerPrices,
                                       PromotionRepository promotions,
@@ -85,7 +88,8 @@ public class PriceResolutionServiceImpl implements PriceResolutionService {
                                       PriceListRepository priceLists,
                                       ProductBranchRepository productBranches,
                                       CompanyRepository companies,
-                                      CompanyCalendar calendar) {
+                                      CompanyCalendar calendar,
+                                      VatFacts vatFacts) {
         this.customerPrices = customerPrices;
         this.promotions     = promotions;
         this.priceTiers     = priceTiers;
@@ -96,6 +100,7 @@ public class PriceResolutionServiceImpl implements PriceResolutionService {
         this.productBranches = productBranches;
         this.companies       = companies;
         this.calendar       = calendar;
+        this.vatFacts       = vatFacts;
     }
 
     @Override
@@ -216,11 +221,32 @@ public class PriceResolutionServiceImpl implements PriceResolutionService {
             Optional<UnitPriceQuoteResult> contract =
                     customerContractPrice(product, query, factor, date, listPrice);
             if (contract.isPresent()) {
-                return contract.get();
+                return withoutVat(product, query, contract.get());
             }
         }
         // 2 — List price: customer list > branch price > company default list > legacy lowest-id row.
-        return listPrice;
+        return withoutVat(product, query, listPrice);
+    }
+
+    /**
+     * ADR-0082: the quote for a sale that carries no VAT. A VAT-inclusive price loses its VAT; an
+     * exclusive one is already net. Both come back marked inclusive, meaning "this is the final
+     * price", so that no till or document adds VAT on top. A company that is not registered for VAT
+     * has none in its prices, so there is nothing to take out.
+     */
+    private UnitPriceQuoteResult withoutVat(Product product, SellingPriceQuery query,
+                                            UnitPriceQuoteResult quote) {
+        if (!query.vatFree() || !quote.isResolved() || product.getVatStatus() != VatStatus.STANDARD
+                || !vatFacts.registered(query.companyId())) {
+            return quote;
+        }
+        UnitPriceQuoteDto price = quote.price();
+        BigDecimal net = price.vatInclusive()
+                ? price.amount().divide(BigDecimal.ONE.add(vatFacts.standardRate(query.companyId())),
+                        4, RoundingMode.HALF_UP)
+                : price.amount();
+        return UnitPriceQuoteResult.resolved(new UnitPriceQuoteDto(net, price.currency(), true,
+                price.source(), price.priceListUid(), price.priceListName()));
     }
 
     /** Name the quote carries when a branch price priced the line (no price list behind it). */

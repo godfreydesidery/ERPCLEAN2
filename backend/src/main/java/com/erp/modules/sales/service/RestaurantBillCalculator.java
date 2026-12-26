@@ -11,8 +11,6 @@ import com.erp.modules.products.repository.UnitOfMeasureRepository;
 import com.erp.modules.products.service.PriceResolutionService;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
 import com.erp.modules.sales.domain.entity.SalesInvoiceLine;
-import com.erp.modules.sales.domain.entity.TaxRate;
-import com.erp.modules.sales.repository.TaxRateRepository;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.time.CompanyCalendar;
 import java.math.BigDecimal;
@@ -53,19 +51,19 @@ class RestaurantBillCalculator {
     private final ProductRepository products;
     private final UnitOfMeasureRepository units;
     private final CustomerRepository customers;
-    private final TaxRateRepository taxRates;
+    private final LineVatPolicy lineVat;
     private final CompanyCalendar calendar;
 
     RestaurantBillCalculator(PriceResolutionService prices, InvoiceTotalsCalculator totals,
                              ProductRepository products, UnitOfMeasureRepository units,
-                             CustomerRepository customers, TaxRateRepository taxRates,
+                             CustomerRepository customers, LineVatPolicy lineVat,
                              CompanyCalendar calendar) {
         this.prices    = prices;
         this.totals    = totals;
         this.products  = products;
         this.units     = units;
         this.customers = customers;
-        this.taxRates  = taxRates;
+        this.lineVat = lineVat;
         this.calendar  = calendar;
     }
 
@@ -101,16 +99,14 @@ class RestaurantBillCalculator {
                     LinePriceResolver.query(companyId, product.getId(), unit.getId(), customer,
                             currency, item.quantity(), businessDate, branchId),
                     null);
-            BigDecimal vatRate = taxRates.findByCompanyIdAndVatStatus(companyId, product.getVatStatus())
-                    .map(TaxRate::getRate)
-                    .orElseThrow(() -> new IllegalStateException(
-                            "VAT rate not configured for status " + product.getVatStatus() + "."));
+            LineVatPolicy.LineVat vat = lineVat.of(companyId, product.getVatStatus(),
+                    LineVatPolicy.reliefOf(customer));
             var line = new SalesInvoiceLine(invoice, ++lineNo,
                     product.getId(), product.getCode(), product.getName(),
                     unit.getId(), unit.getName(),
                     item.quantity(), item.quantity(),
                     price.amount(), price.amount(),
-                    product.getVatStatus(), vatRate, null);
+                    vat.status(), vat.rate(), null);
             line.setPriceInclusive(price.vatInclusive());
             if (item.discount() != null && item.discount().signum() > 0) {
                 line.setLineDiscountAmount(item.discount());

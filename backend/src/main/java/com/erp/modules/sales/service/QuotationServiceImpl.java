@@ -23,7 +23,6 @@ import com.erp.modules.sales.domain.entity.QuotationLine;
 import com.erp.modules.sales.domain.enums.QuotationStatus;
 import com.erp.modules.sales.repository.QuotationLineRepository;
 import com.erp.modules.sales.repository.QuotationRepository;
-import com.erp.modules.sales.repository.TaxRateRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
@@ -60,7 +59,7 @@ public class QuotationServiceImpl implements QuotationService {
     private final UnitOfMeasureRepository  units;
     private final PriceResolutionService   priceResolutionService;
     private final ProductBulkPackRepository bulkPacks;
-    private final TaxRateRepository        taxRates;
+    private final LineVatPolicy            lineVat;
     private final SalesOrderService        salesOrderService;
     private final OrderToCashNumberGenerator numberGen;
     private final SalesOrderTotalsCalculator totalsCalc;
@@ -77,7 +76,7 @@ public class QuotationServiceImpl implements QuotationService {
                                 UnitOfMeasureRepository units,
                                 PriceResolutionService priceResolutionService,
                                 ProductBulkPackRepository bulkPacks,
-                                TaxRateRepository taxRates,
+                                LineVatPolicy lineVat,
                                 SalesOrderService salesOrderService,
                                 OrderToCashNumberGenerator numberGen,
                                 SalesOrderTotalsCalculator totalsCalc,
@@ -93,7 +92,7 @@ public class QuotationServiceImpl implements QuotationService {
         this.units           = units;
         this.priceResolutionService = priceResolutionService;
         this.bulkPacks       = bulkPacks;
-        this.taxRates        = taxRates;
+        this.lineVat = lineVat;
         this.salesOrderService = salesOrderService;
         this.numberGen       = numberGen;
         this.totalsCalc      = totalsCalc;
@@ -184,7 +183,9 @@ public class QuotationServiceImpl implements QuotationService {
                 req.unitPriceOverride());
         BigDecimal listPrice = resolvedPrice.amount();
         BigDecimal appliedPrice = req.unitPriceOverride() != null ? req.unitPriceOverride() : listPrice;
-        BigDecimal vatRate = resolveVatRate(q.getCompanyId(), product);
+        LineVatPolicy.LineVat vat = lineVat.of(q.getCompanyId(), product.getVatStatus(),
+                LineVatPolicy.reliefOf(LinePriceResolver.pricingCustomer(
+                        customers, q.getCompanyId(), q.getCustomerId())));
         BigDecimal qtyInBase = computeQtyInBase(product, unit, req.quantity());
         short lineNo = (short) (quotationLines.findMaxLineNo(q.getId()) + 1);
 
@@ -195,7 +196,7 @@ public class QuotationServiceImpl implements QuotationService {
                 unit.getId(), unit.getName(),
                 req.quantity(), qtyInBase,
                 listPrice, appliedPrice,
-                product.getVatStatus(), vatRate,
+                vat.status(), vat.rate(),
                 q.getCurrency().value(), actorId());
         line.setPriceInclusive(resolvedPrice.vatInclusive());
         line.setLineDiscountAmount(req.lineDiscountAmount());
@@ -358,13 +359,6 @@ public class QuotationServiceImpl implements QuotationService {
     private UnitOfMeasure resolveUnit(Long companyId, String uid) {
         return units.findByCompanyIdAndUid(companyId, uid)
                 .orElseThrow(() -> new NotFoundException("Unit of measure not found."));
-    }
-
-    private BigDecimal resolveVatRate(Long companyId, Product product) {
-        return taxRates.findByCompanyIdAndVatStatus(companyId, product.getVatStatus())
-                .map(r -> r.getRate())
-                .orElseThrow(() -> new IllegalStateException(
-                        "VAT rate not configured for " + product.getVatStatus()));
     }
 
     private BigDecimal computeQtyInBase(Product product, UnitOfMeasure unit, BigDecimal qty) {

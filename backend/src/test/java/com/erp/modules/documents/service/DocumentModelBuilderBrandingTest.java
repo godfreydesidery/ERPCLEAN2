@@ -44,7 +44,9 @@ class DocumentModelBuilderBrandingTest {
     @Mock CompanyRepository companies;
 
     private DocumentModelBuilder builder() {
-        return new DocumentModelBuilder(new ObjectMapper(), companies, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+        return new DocumentModelBuilder(new ObjectMapper(), companies, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()),
+            org.mockito.Mockito.mock(com.erp.modules.documents.service.CustomerPrintQuery.class),
+            org.mockito.Mockito.mock(com.erp.platform.common.tax.VatFacts.class));
     }
 
     // -------------------------------------------------------------------------

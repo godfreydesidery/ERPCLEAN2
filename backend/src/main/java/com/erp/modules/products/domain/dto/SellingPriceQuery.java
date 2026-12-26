@@ -26,6 +26,8 @@ import java.time.LocalDate;
  * @param businessDate        the date validity windows are judged on; null = today
  * @param branchId            the branch the document belongs to; null = no branch in view. When set,
  *                            the item's branch price there (ADR-0073) replaces the company list price.
+ * @param vatFree             the sale carries no VAT (exempt customer or export, ADR-0082): a normally
+ *                            taxed item is quoted without its VAT, as the final price to pay
  */
 public record SellingPriceQuery(
         Long companyId,
@@ -36,7 +38,16 @@ public record SellingPriceQuery(
         String currency,
         BigDecimal quantity,
         LocalDate businessDate,
-        Long branchId) {
+        Long branchId,
+        boolean vatFree) {
+
+    /** An ordinary sale — every caller that predates ADR-0082. */
+    public SellingPriceQuery(Long companyId, Long productId, Long unitId, Long customerId,
+                             Long customerPriceListId, String currency, BigDecimal quantity,
+                             LocalDate businessDate, Long branchId) {
+        this(companyId, productId, unitId, customerId, customerPriceListId, currency, quantity,
+                businessDate, branchId, false);
+    }
 
     /** The question without a branch in view — every caller that predates ADR-0073. */
     public SellingPriceQuery(Long companyId, Long productId, Long unitId, Long customerId,

@@ -1,5 +1,6 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.products.domain.enums.VatStatus;
 import com.erp.modules.sales.domain.dto.CreateDeliveryRequest;
 import com.erp.modules.sales.domain.dto.DeliveryConfirmedPayload;
 import com.erp.modules.sales.domain.dto.DeliveryDto;
@@ -29,6 +30,7 @@ import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.money.CurrencyMinorUnits;
 import com.erp.platform.common.repository.Lookups;
+import com.erp.platform.common.tax.VatFacts;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.security.RequestContext;
@@ -88,6 +90,9 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final CurrencyMinorUnits         minorUnits;
     /** ADR-0078: the IMEI / serial numbers delivered. Does nothing for untracked products. */
     private final SoldSerialService          soldSerials;
+    /** ADR-0082: records an exempt customer's certificate on the invoice. */
+    private final InvoiceBuyerSnapshot       buyerSnapshot;
+    private final VatFacts                   vatFacts;
 
     public DeliveryServiceImpl(DeliveryRepository deliveries,
                                DeliveryLineRepository deliveryLines,
@@ -105,7 +110,11 @@ public class DeliveryServiceImpl implements DeliveryService {
                                ProductRepository productRepository,
                                NegativeStockGuard negativeStockGuard,
                                CurrencyMinorUnits minorUnits,
-                               SoldSerialService soldSerials) {
+                               SoldSerialService soldSerials,
+                               InvoiceBuyerSnapshot buyerSnapshot,
+                               VatFacts vatFacts) {
+        this.buyerSnapshot = buyerSnapshot;
+        this.vatFacts = vatFacts;
         this.soldSerials       = soldSerials;
         this.deliveries        = deliveries;
         this.deliveryLines     = deliveryLines;
@@ -473,6 +482,15 @@ public class DeliveryServiceImpl implements DeliveryService {
             sol.setQtyInvoicedBase(sol.getQtyInvoicedBase().add(qtyToInvoice));
             sol.setUpdatedAt(Instant.now());
             sol.setUpdatedBy(actorId());
+        }
+
+        // ADR-0082: the order's lines already carry no VAT for an exempt customer; the invoice says
+        // why. Not when the order was taken with VAT, and never for a non-VAT company, whose lines
+        // are untaxed for another reason.
+        if (createdLines.stream().anyMatch(l -> l.getVatStatus() == VatStatus.EXEMPT)
+                && createdLines.stream().noneMatch(l -> l.getVatStatus() == VatStatus.STANDARD)
+                && vatFacts.registered(savedInv.getCompanyId())) {
+            buyerSnapshot.inheritExemption(savedInv);
         }
 
         // Compute totals on the new invoice

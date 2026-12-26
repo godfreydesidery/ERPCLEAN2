@@ -4,6 +4,7 @@ import com.erp.modules.sales.domain.dto.AddInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.AddPaymentRequest;
 import com.erp.modules.sales.domain.dto.CreateSalesInvoiceRequest;
 import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
+import com.erp.modules.sales.domain.dto.MarkInvoiceExportRequest;
 import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
@@ -173,6 +174,14 @@ public class SalesInvoiceController {
     @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.CREATE')")
     public void removeLine(@PathVariable String uid, @PathVariable String lineUid) {
         salesInvoiceService.removeLine(uid, lineUid);
+    }
+
+    /** Mark a draft as an export sale, taking its VAT off (ADR-0082). */
+    @PostMapping("/uid/{uid}/export")
+    @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.OVERRIDE')")
+    public SalesInvoiceDto markExport(@PathVariable String uid,
+                                      @Valid @RequestBody MarkInvoiceExportRequest request) {
+        return salesInvoiceService.markExport(uid, request);
     }
 
     /** Override a draft line's unit price (FR-SALES-08, BR-SALES-09) — requires SALES.INVOICE.OVERRIDE. */

@@ -38,7 +38,6 @@ import com.erp.modules.sales.repository.QuotationLineRepository;
 import com.erp.modules.sales.repository.QuotationRepository;
 import com.erp.modules.sales.repository.SalesOrderLineRepository;
 import com.erp.modules.sales.repository.SalesOrderRepository;
-import com.erp.modules.sales.repository.TaxRateRepository;
 import com.erp.modules.stock.service.StockReservationService;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -89,7 +88,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     private final UnitOfMeasureRepository  units;
     private final PriceResolutionService   priceResolutionService;
     private final ProductBulkPackRepository bulkPacks;
-    private final TaxRateRepository        taxRates;
+    private final LineVatPolicy            lineVat;
     private final StockReservationService  reservationService;
     private final OrderToCashNumberGenerator numberGen;
     private final SalesOrderTotalsCalculator totalsCalc;
@@ -119,7 +118,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                                  UnitOfMeasureRepository units,
                                  PriceResolutionService priceResolutionService,
                                  ProductBulkPackRepository bulkPacks,
-                                 TaxRateRepository taxRates,
+                                 LineVatPolicy lineVat,
                                  StockReservationService reservationService,
                                  OrderToCashNumberGenerator numberGen,
                                  SalesOrderTotalsCalculator totalsCalc,
@@ -145,7 +144,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
         this.units            = units;
         this.priceResolutionService = priceResolutionService;
         this.bulkPacks        = bulkPacks;
-        this.taxRates         = taxRates;
+        this.lineVat = lineVat;
         this.reservationService = reservationService;
         this.numberGen        = numberGen;
         this.totalsCalc       = totalsCalc;
@@ -243,7 +242,9 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                 req.unitPriceOverride());
         BigDecimal listPrice = resolvedPrice.amount();
         BigDecimal appliedPrice = req.unitPriceOverride() != null ? req.unitPriceOverride() : listPrice;
-        BigDecimal vatRate = resolveVatRate(order.getCompanyId(), product);
+        LineVatPolicy.LineVat vat = lineVat.of(order.getCompanyId(), product.getVatStatus(),
+                LineVatPolicy.reliefOf(LinePriceResolver.pricingCustomer(
+                        customers, order.getCompanyId(), order.getCustomerId())));
         BigDecimal qtyInBase = computeQtyInBase(product, unit, req.quantity());
         short lineNo = (short) (orderLines.findMaxLineNo(order.getId()) + 1);
 
@@ -255,7 +256,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                 unit.getId(), unit.getName(),
                 req.quantity(), qtyInBase,
                 listPrice, appliedPrice,
-                product.getVatStatus(), vatRate,
+                vat.status(), vat.rate(),
                 order.getCurrency().value(), actorId());
         line.setPriceInclusive(resolvedPrice.vatInclusive());
         line.setLineDiscountAmount(req.lineDiscountAmount());
@@ -806,13 +807,6 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     private UnitOfMeasure resolveUnit(Long companyId, String uid) {
         return units.findByCompanyIdAndUid(companyId, uid)
                 .orElseThrow(() -> new NotFoundException("Unit of measure not found."));
-    }
-
-    private BigDecimal resolveVatRate(Long companyId, Product product) {
-        return taxRates.findByCompanyIdAndVatStatus(companyId, product.getVatStatus())
-                .map(r -> r.getRate())
-                .orElseThrow(() -> new IllegalStateException(
-                        "VAT rate not configured for " + product.getVatStatus()));
     }
 
     private BigDecimal computeQtyInBase(Product product, UnitOfMeasure unit, BigDecimal qty) {

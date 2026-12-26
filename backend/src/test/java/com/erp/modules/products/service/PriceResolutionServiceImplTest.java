@@ -77,6 +77,9 @@ class PriceResolutionServiceImplTest {
     private final List<ProductPrice> rows = new ArrayList<>();
     private long nextRowId = 1;
 
+    private final com.erp.platform.common.tax.VatFacts vatFacts =
+            org.mockito.Mockito.mock(com.erp.platform.common.tax.VatFacts.class);
+
     @BeforeEach
     void setUp() {
         customerPrices = mock(CustomerPriceRepository.class);
@@ -91,7 +94,8 @@ class PriceResolutionServiceImplTest {
 
         service = new PriceResolutionServiceImpl(
                 customerPrices, promotions, priceTiers, productPrices, bulkPacks, products, priceLists,
-                productBranches, companies, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()));
+                productBranches, companies, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()),
+                vatFacts);
 
         baseUnit = unitWithId(1L, "BASEUID0000000000000040", "PCS");
         boxUnit = unitWithId(2L, "BOXUID00000000000000040", "BOX");
@@ -102,6 +106,51 @@ class PriceResolutionServiceImplTest {
         when(bulkPacks.findByProductId(product.getId()))
                 .thenReturn(List.of(new ProductBulkPack(product, boxUnit, new BigDecimal("12"), 1L)));
         when(productPrices.findPricingRowsOfProduct(COMPANY_ID, product.getId())).thenReturn(rows);
+    }
+
+    // =========================================================================
+    // ADR-0082 — a sale that carries no VAT
+    // =========================================================================
+
+    @Test
+    void vatFreeSale_takesVatOutOfAnInclusivePrice_andMarksItFinal() {
+        when(vatFacts.registered(COMPANY_ID)).thenReturn(true);
+        when(vatFacts.standardRate(COMPANY_ID)).thenReturn(new BigDecimal("0.18"));
+        PriceList retail = list(500L, "RETAIL");
+        retail.setPriceIncludesVat(true);
+        row(retail, null, "1180.0000");
+
+        var quote = service.findSellingPriceQuote(vatFreeQuery()).price();
+
+        assertThat(quote.amount()).isEqualByComparingTo("1000.0000");
+        assertThat(quote.vatInclusive()).isTrue();
+    }
+
+    @Test
+    void vatFreeSale_keepsAnExclusivePrice_butMarksItFinal() {
+        when(vatFacts.registered(COMPANY_ID)).thenReturn(true);
+        row(list(500L, "RETAIL"), null, "1000.0000");
+
+        var quote = service.findSellingPriceQuote(vatFreeQuery()).price();
+
+        assertThat(quote.amount()).isEqualByComparingTo("1000.0000");
+        assertThat(quote.vatInclusive()).isTrue();
+    }
+
+    @Test
+    void vatFreeSale_changesNothing_whenTheCompanyIsNotRegistered() {
+        when(vatFacts.registered(COMPANY_ID)).thenReturn(false);
+        PriceList retail = list(500L, "RETAIL");
+        retail.setPriceIncludesVat(true);
+        row(retail, null, "1180.0000");
+
+        assertThat(service.findSellingPriceQuote(vatFreeQuery()).price().amount())
+                .isEqualByComparingTo("1180.0000");
+    }
+
+    private com.erp.modules.products.domain.dto.SellingPriceQuery vatFreeQuery() {
+        return new com.erp.modules.products.domain.dto.SellingPriceQuery(COMPANY_ID, product.getId(),
+                baseUnit.getId(), null, null, null, BigDecimal.ONE, java.time.LocalDate.now(), null, true);
     }
 
     // =========================================================================

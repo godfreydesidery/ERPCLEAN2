@@ -17,6 +17,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import lombok.Getter;
 import lombok.Setter;
@@ -247,5 +248,26 @@ public class SalesInvoiceLine {
         this.vatStatus = vatStatus;
         this.vatRate = vatRate;
         this.createdBy = createdBy;
+    }
+
+    /**
+     * Takes the VAT off this draft line (ADR-0082): a price that included VAT loses it, together with
+     * a fixed discount; a price that did not include VAT stays as it is. A line that was not taxed is
+     * left alone.
+     */
+    public void relieveVat(VatStatus relievedStatus) {
+        if (vatStatus != VatStatus.STANDARD) {
+            return;
+        }
+        if (priceInclusive) {
+            BigDecimal divisor = BigDecimal.ONE.add(vatRate);
+            unitPriceAmount = unitPriceAmount.divide(divisor, 4, RoundingMode.HALF_UP);
+            listPriceAmount = listPriceAmount.divide(divisor, 4, RoundingMode.HALF_UP);
+            if (lineDiscountAmount != null) {
+                lineDiscountAmount = lineDiscountAmount.divide(divisor, 4, RoundingMode.HALF_UP);
+            }
+        }
+        vatStatus = relievedStatus;
+        vatRate = BigDecimal.ZERO;
     }
 }

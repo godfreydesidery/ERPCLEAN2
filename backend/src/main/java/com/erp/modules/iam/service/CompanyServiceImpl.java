@@ -239,6 +239,9 @@ public class CompanyServiceImpl implements CompanyService {
         if (request.country() != null) {
             company.setCountry(request.country());
         }
+        if (request.vatRegistered() != null) {
+            company.setVatRegistered(request.vatRegistered());
+        }
         return CompanyDto.from(company); // dirty-checked within the TX
     }
 

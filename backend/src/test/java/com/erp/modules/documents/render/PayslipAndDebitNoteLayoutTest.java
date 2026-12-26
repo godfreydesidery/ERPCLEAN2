@@ -32,7 +32,9 @@ class PayslipAndDebitNoteLayoutTest {
 
     private final DocumentModelBuilder builder = new DocumentModelBuilder(new ObjectMapper(),
             Mockito.mock(CompanyRepository.class),
-            CompanyCalendar.fixed(BusinessZone.DEFAULT, Clock.systemUTC()));
+            CompanyCalendar.fixed(BusinessZone.DEFAULT, Clock.systemUTC()),
+            org.mockito.Mockito.mock(com.erp.modules.documents.service.CustomerPrintQuery.class),
+            org.mockito.Mockito.mock(com.erp.platform.common.tax.VatFacts.class));
     private final DocumentPdfRenderer renderer = new DocumentPdfRenderer();
 
     // -------------------------------------------------------------------------

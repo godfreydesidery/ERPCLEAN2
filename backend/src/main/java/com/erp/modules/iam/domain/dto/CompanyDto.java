@@ -26,7 +26,8 @@ public record CompanyDto(
         String addressLine2,
         String city,
         String region,
-        String country) {
+        String country,
+        boolean vatRegistered) {
 
     public static CompanyDto from(Company c) {
         return new CompanyDto(
@@ -49,6 +50,7 @@ public record CompanyDto(
                 c.getAddressLine2(),
                 c.getCity(),
                 c.getRegion(),
-                c.getCountry());
+                c.getCountry(),
+                c.isVatRegistered());
     }
 }
