@@ -195,6 +195,22 @@
               </div>
             </div>
 
+            @if (offersBatches()) {
+              <div class="col-sm-4 d-flex align-items-end pb-1">
+                <div class="form-check">
+                  <input class="form-check-input" type="checkbox" id="fMadeInBatches" name="fMadeInBatches"
+                         aria-describedby="fMadeInBatchesHint"
+                         [ngModel]="fMadeInBatches()" (ngModelChange)="fMadeInBatches.set($event)"
+                         [disabled]="saving() || !canManage() || !fStockable()" />
+                  <label class="form-check-label" for="fMadeInBatches">Made in batches</label>
+                  <div class="form-text small mt-0" id="fMadeInBatchesHint">
+                    The kitchen makes it ahead and keeps it in stock. A sale takes the item, not its ingredients.
+                    @if (!fStockable()) { Tick Stockable first. }
+                  </div>
+                </div>
+              </div>
+            }
+
             <!-- VAT Status -->
             <div class="col-sm-2">
               <label class="form-label small text-muted mb-1" for="fVatStatus">VAT Status</label>
@@ -870,6 +886,7 @@
                       <th scope="col">Code</th>
                       <th scope="col">Name</th>
                       <th scope="col" class="num">Quantity</th>
+                      <th scope="col" class="num">Usable part</th>
                       @if (canManage()) {
                         <th scope="col"><span class="sr-only">Actions</span></th>
                       }
@@ -880,9 +897,33 @@
                       <tr>
                         <td class="mono">{{ comp.componentProductCode }}</td>
                         <td>{{ comp.componentProductName }}</td>
+                        @if (editingComponentUid() === comp.componentProductUid) {
+                          <td class="num">
+                            <input type="text" inputmode="decimal" class="form-control form-control-sm" name="editComponentQty"
+                                   [attr.aria-label]="'Quantity of ' + comp.componentProductName"
+                                   [ngModel]="editComponentQuantity()" (ngModelChange)="editComponentQuantity.set($event)" />
+                          </td>
+                          <td class="num">
+                            <input type="text" inputmode="decimal" class="form-control form-control-sm" name="editComponentYield"
+                                   [attr.aria-label]="'Usable part of ' + comp.componentProductName + ' in percent'"
+                                   [ngModel]="editComponentYield()" (ngModelChange)="editComponentYield.set($event)" />
+                          </td>
+                          <td>
+                            <div class="d-flex gap-1">
+                              <button type="button" class="btn btn-sm btn-primary" (click)="saveComponentEdit()"
+                                      [disabled]="savingComponent()">Save</button>
+                              <button type="button" class="btn btn-sm btn-outline-secondary"
+                                      (click)="editingComponentUid.set(null)" [disabled]="savingComponent()">Cancel</button>
+                            </div>
+                          </td>
+                        } @else {
                         <td class="num mono">{{ comp.quantity }}</td>
+                        <td class="num mono">{{ comp.yieldPercent ?? 100 }}%</td>
                         @if (canManage()) {
                           <td>
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-1"
+                                    [disabled]="rowBusyComponentId() !== null" (click)="startComponentEdit(comp)"
+                                    [attr.aria-label]="'Change component ' + comp.componentProductName">Change</button>
                             <button type="button" class="btn btn-sm btn-outline-danger"
                                     [disabled]="rowBusyComponentId() !== null"
                                     (click)="removeComponent(comp)"
@@ -894,11 +935,18 @@
                             </button>
                           </td>
                         }
+                        }
                       </tr>
                     }
                   </tbody>
                 </table>
               </div>
+              @if (componentEditError(); as msg) {
+                <p class="text-danger small" role="alert">{{ msg }}</p>
+              }
+              @if (canSeeCost()) {
+                <app-recipe-card [productUid]="uid()" [recipe]="components()" />
+              }
             }
           }
         }
@@ -937,7 +985,7 @@
                   </p>
                 }
               </div>
-              <div class="col-sm-3">
+              <div class="col-sm-2">
                 <label class="form-label small text-muted mb-1" for="newComponentQty">
                   Quantity <span class="text-danger" aria-hidden="true">*</span>
                 </label>
@@ -946,7 +994,14 @@
                        [ngModel]="newComponentQuantity()" (ngModelChange)="newComponentQuantity.set($event)"
                        [disabled]="addingComponent()" autocomplete="off" />
               </div>
-              <div class="col-sm-4">
+              <div class="col-sm-2">
+                <label class="form-label small text-muted mb-1" for="newComponentYield">Usable part (%)</label>
+                <input id="newComponentYield" name="newComponentYield" type="text" inputmode="decimal" class="form-control"
+                       placeholder="100" aria-describedby="newComponentYieldHint"
+                       [ngModel]="newComponentYield()" (ngModelChange)="newComponentYield.set($event)"
+                       [disabled]="addingComponent()" autocomplete="off" />
+              </div>
+              <div class="col-sm-3">
                 <button type="submit" class="btn btn-primary w-100"
                         [disabled]="addingComponent() || !selectedComponent() || !newComponentQuantity().trim()">
                   @if (addingComponent()) {
@@ -958,6 +1013,9 @@
                 </button>
               </div>
             </div>
+            <p class="form-text small mb-0" id="newComponentYieldHint">
+              Usable part: what is left after peeling, cleaning and cooking. If 1 kg gives 800 g, enter 80.
+            </p>
             @if (componentFormError(); as msg) {
               <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
             }
