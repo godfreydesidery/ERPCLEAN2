@@ -124,6 +124,7 @@ public final class AuditActions {
     // -- Customer lifecycle (ADR-0006 D-12) -----------------------------------
     public static final String CUSTOMER_CREATE        = "CUSTOMER.CREATE";
     public static final String CUSTOMER_UPDATE        = "CUSTOMER.UPDATE";
+    public static final String CUSTOMER_CREDIT_UPDATE = "CUSTOMER.CREDIT.UPDATE";
     public static final String CUSTOMER_ARCHIVE       = "CUSTOMER.ARCHIVE";
     public static final String CUSTOMER_RESTORE       = "CUSTOMER.RESTORE";
     public static final String CUSTOMER_BRANCH_ADD    = "CUSTOMER.BRANCH.ADD";

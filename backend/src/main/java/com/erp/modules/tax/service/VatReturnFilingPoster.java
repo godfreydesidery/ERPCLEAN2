@@ -8,10 +8,13 @@ import com.erp.modules.gl.domain.enums.GlConfigKey;
 import com.erp.modules.gl.domain.enums.JournalSourceType;
 import com.erp.modules.gl.service.GLConfigResolver;
 import com.erp.modules.gl.service.GLPostingService;
+import com.erp.modules.iam.domain.entity.Company;
+import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.tax.domain.entity.VatAdjustment;
 import com.erp.modules.tax.domain.entity.VatReturn;
 import com.erp.modules.tax.domain.enums.VatAdjustmentSign;
 import com.erp.modules.tax.repository.VatAdjustmentRepository;
+import com.erp.platform.common.api.NotFoundException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,12 +53,15 @@ public class VatReturnFilingPoster {
     private final GLPostingService        glPosting;
     private final GLConfigResolver        glConfig;
     private final VatAdjustmentRepository adjustments;
+    private final CompanyRepository       companies;
 
     public VatReturnFilingPoster(GLPostingService glPosting, GLConfigResolver glConfig,
-                                 VatAdjustmentRepository adjustments) {
+                                 VatAdjustmentRepository adjustments,
+                                 CompanyRepository companies) {
         this.glPosting   = glPosting;
         this.glConfig    = glConfig;
         this.adjustments = adjustments;
+        this.companies   = companies;
     }
 
     /**
@@ -68,7 +74,9 @@ public class VatReturnFilingPoster {
      */
     public String post(VatReturn vatReturn, Long actorId) {
         Long   companyId = vatReturn.getCompanyId();
-        String currency  = "TZS"; // BR-VAT-13: base currency only
+        String currency  = companies.findScopedById(companyId)   // BR-VAT-13: base currency only
+                .map(Company::getBaseCurrency)
+                .orElseThrow(() -> new NotFoundException("Company not found."));
         String ref       = vatReturn.getReturnNumber();
 
         ChartOfAccount vatPayableAcct = glConfig.resolve(companyId, GlConfigKey.VAT_PAYABLE);

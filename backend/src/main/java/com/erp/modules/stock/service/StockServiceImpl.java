@@ -6,6 +6,7 @@ import com.erp.modules.costing.service.DimensionResolver;
 import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.service.ProductService;
 import com.erp.modules.stock.domain.dto.AdjustStockRequest;
+import com.erp.modules.stock.domain.dto.AdjustmentReasonDto;
 import com.erp.modules.stock.domain.dto.BatchChoice;
 import com.erp.modules.stock.domain.dto.OpeningBalanceRequest;
 import com.erp.modules.stock.domain.dto.SetOpeningValuationRequest;
@@ -15,6 +16,7 @@ import com.erp.modules.stock.domain.dto.StockOnHandDto;
 import com.erp.modules.stock.domain.entity.StockLocation;
 import com.erp.modules.stock.domain.entity.StockMovement;
 import com.erp.modules.stock.domain.entity.StockOnHand;
+import com.erp.modules.stock.domain.enums.AdjustmentReason;
 import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.repository.StockLocationRepository;
 import com.erp.modules.stock.repository.StockMovementRepository;
@@ -23,6 +25,7 @@ import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
+import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.SerialNumbers;
 import com.erp.platform.common.time.CompanyCalendar;
@@ -33,6 +36,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -80,6 +84,8 @@ public class StockServiceImpl implements StockService {
 
     /** Gates the opening VALUE leg (it posts to the GL) — same rule as the bulk stock sheet. */
     private static final String PERM_OPENING_SET = "INVENTORY.OPENING.SET";
+    /** ADR-0084 C-1: correcting a quantity is the same authority as posting a stock count. */
+    private static final String PERM_COUNT_POST = "STOCK.COUNT.POST";
 
     public StockServiceImpl(StockOnHandRepository onHands,
                             StockMovementRepository movements,
@@ -127,6 +133,7 @@ public class StockServiceImpl implements StockService {
         if (request.quantity().signum() == 0) {
             throw new IllegalArgumentException("Adjustment quantity must be non-zero.");
         }
+        assertReasonAllowed(product, request, principal);
         // STK-08 / OPN-01: the operator may state the quantity in a pack size ("2 cartons"); stock
         // is always posted in base units. Null unit = base, exactly as before.
         StockUnitResolver.Uom uom = unitResolver.resolve(product, request.unitUid());
@@ -216,6 +223,43 @@ public class StockServiceImpl implements StockService {
                 )));
 
         return StockMovementDto.from(movement);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdjustmentReasonDto> adjustmentReasons(boolean serialTracked) {
+        boolean mayCorrect = mayCorrect(RequestContext.get());
+        return Arrays.stream(AdjustmentReason.values())
+                .map(r -> new AdjustmentReasonDto(r.name(),
+                        r.allowed(false, serialTracked, mayCorrect),
+                        r.allowed(true, serialTracked, mayCorrect)))
+                .filter(r -> r.allowIncrease() || r.allowDecrease())
+                .toList();
+    }
+
+    private void assertReasonAllowed(ProductDto product, AdjustStockRequest request,
+                                     RequestContext.Principal principal) {
+        AdjustmentReason reason = request.reasonCode();
+        boolean decrease = request.quantity().signum() < 0;
+        boolean mayCorrect = mayCorrect(principal);
+        if (reason.allowed(decrease, product.serialTracked(), mayCorrect)) {
+            return;
+        }
+        if (reason == AdjustmentReason.OPENING_STOCK) {
+            throw new IllegalArgumentException(
+                    "Opening stock can only be added. To lower the quantity, choose another reason.");
+        }
+        if (reason.allowed(decrease, product.serialTracked(), true)) {
+            throw new ForbiddenException("Correcting the stock of " + product.name()
+                    + " needs someone who is allowed to post stock counts.");
+        }
+        throw new IllegalArgumentException("Damaged, expired, missing or other lost stock is taken "
+                + "out with a write-off. Open Stock Write-offs and enter " + product.name() + " there.");
+    }
+
+    private boolean mayCorrect(RequestContext.Principal principal) {
+        return permissionResolver.hasPermission(principal, PERM_COUNT_POST,
+                System.currentTimeMillis());
     }
 
     /** The batch named on an adjustment or opening balance (ADR-0083); null when none was. */

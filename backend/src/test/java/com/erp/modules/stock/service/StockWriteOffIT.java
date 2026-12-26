@@ -126,7 +126,7 @@ class StockWriteOffIT extends ReportQueryTestBase {
         asRoot();
         String location = uid("stock_locations", shop);
         StockWriteOffDto draft = service.create(new StockWriteOffRequest(location,
-                WriteOffReason.DAMAGE, "wet", List.of(line("OLD", "1"))));
+                WriteOffReason.SHRINKAGE, "wet", List.of(line("OLD", "1"))));
         StockWriteOffDto changed = service.update(draft.uid(), new StockWriteOffRequest(location,
                 WriteOffReason.RECALL, null, List.of(line("SOON", "2"), line(null, "1"))));
         assertThat(changed.lines()).extracting(l -> l.lotNumber()).containsExactly("SOON", null);

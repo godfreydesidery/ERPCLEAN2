@@ -45,7 +45,10 @@ public record CustomerDto(
         String createdAt,
         Long createdBy,
         String updatedAt,
-        Long updatedBy
+        Long updatedBy,
+        // ADR-0084 C-3
+        boolean onHold,
+        String holdReason
 ) {
 
     public static CustomerDto from(Customer c) {
@@ -84,7 +87,9 @@ public record CustomerDto(
                 c.getCreatedAt() != null ? c.getCreatedAt().toString() : null,
                 c.getCreatedBy(),
                 c.getUpdatedAt() != null ? c.getUpdatedAt().toString() : null,
-                c.getUpdatedBy()
+                c.getUpdatedBy(),
+                c.isOnCreditHold(),
+                c.isOnCreditHold() ? c.getCreditHoldReason() : null
         );
     }
 }

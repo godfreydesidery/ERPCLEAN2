@@ -773,7 +773,8 @@ class SerialTrackedSaleIT extends PostgresIntegrationTest {
         drainOutbox();
         setRootCtx();
         transferService.receive(t.uid());
-        stockService.adjust(adjustment(bread, "-1", null));
+        stockService.adjust(new AdjustStockRequest(bread.uid(), new BigDecimal("-1"),
+                AdjustmentReason.COUNT_CORRECTION, "broken", null, null, null, null, null));
         drainOutbox();
 
         assertThat(onHand(bread, branch)).as("20 - 1.5 + 1 returned - 4 sent - 1 adjusted")

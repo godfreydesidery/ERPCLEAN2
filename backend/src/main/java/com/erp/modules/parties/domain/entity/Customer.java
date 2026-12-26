@@ -83,6 +83,21 @@ public class Customer extends PartyBase {
     @Setter
     private String creditHoldReason;
 
+    /** No new credit: held by hand, or by the credit status. */
+    public boolean isOnCreditHold() {
+        return manualHold || creditStatus == CreditStatus.ON_HOLD
+                || creditStatus == CreditStatus.STOPPED;
+    }
+
+    /** Puts the account on hold, or releases it whatever had stopped it (ADR-0084 C-3). */
+    public void changeCreditHold(boolean hold, String reason) {
+        this.manualHold = hold;
+        this.creditHoldReason = hold ? reason : null;
+        if (!hold && (creditStatus == CreditStatus.ON_HOLD || creditStatus == CreditStatus.STOPPED)) {
+            this.creditStatus = CreditStatus.OK;
+        }
+    }
+
     // -------------------------------------------------------------------------
     // P2 mechanical — tax exemption + default currency
     // -------------------------------------------------------------------------

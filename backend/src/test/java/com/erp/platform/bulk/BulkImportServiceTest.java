@@ -59,6 +59,15 @@ class BulkImportServiceTest {
     }
 
     @Test
+    void run_rowTheUserMayNotDo_saysWhy() {
+        MockMultipartFile file = new MockMultipartFile("file", "x.xlsx", null,
+                sheet(List.of("* Name"), List.of(List.of("DENIED"))));
+
+        assertThat(service.run("test", file, ImportMode.VALIDATE).rows().get(0).message())
+                .isEqualTo("Ask a manager.");
+    }
+
+    @Test
     void run_unknownKey_is404() {
         MockMultipartFile file = new MockMultipartFile("file", "x.xlsx", null, sheet(List.of("* Name"),
                 List.of(List.of("Alpha"))));
@@ -140,6 +149,9 @@ class BulkImportServiceTest {
             String name = ImportParsers.requireText(row, "Name");
             if ("FAIL".equals(name)) {
                 throw new IllegalArgumentException("Name may not be FAIL.");
+            }
+            if ("DENIED".equals(name)) {
+                throw new com.erp.platform.common.api.ForbiddenException("Ask a manager.");
             }
             if ("SKIP".equals(name)) {
                 return RowOutcome.skip(row.rowNumber(), name, "nothing to do");

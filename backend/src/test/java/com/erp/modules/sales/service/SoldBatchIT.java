@@ -414,9 +414,9 @@ class SoldBatchIT extends PostgresIntegrationTest {
         receive("JUNE", 100, "5");
         setRootCtx();
         stockService.adjust(new AdjustStockRequest(milk.uid(), new BigDecimal("-1"),
-                AdjustmentReason.DAMAGE, "torn", null, null, null, null, null, "JUNE", null, null));
+                AdjustmentReason.COUNT_CORRECTION, "torn", null, null, null, null, null, "JUNE", null, null));
         assertRefused(() -> stockService.adjust(new AdjustStockRequest(milk.uid(), new BigDecimal("-5"),
-                AdjustmentReason.DAMAGE, "torn", null, null, null, null, null, "JUNE", null, null)),
+                AdjustmentReason.COUNT_CORRECTION, "torn", null, null, null, null, null, "JUNE", null, null)),
                 "only 4");
         assertRefused(() -> transferService.dispatch(transfer("5")), "only 4");
         String t = transfer("2");
