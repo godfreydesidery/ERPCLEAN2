@@ -145,13 +145,14 @@ When you are done with the receipt, press **Done** (or the **✕** in the top-ri
 
 ## 4. Reprinting an earlier receipt
 
-Sometimes a customer comes back later — they lost the slip, the printer jammed, or they need a copy. OrbixPOS gives you two ways to find an earlier receipt. Both are in the **Session** menu (press the **☰** button in the top bar).
+Sometimes a customer comes back later — they lost the slip, the printer jammed, or they need a copy. OrbixPOS gives you three ways to find an earlier receipt. They are in the **Session** menu (press the **☰** button in the top bar).
 
 **The golden rule:** reprinting **never creates a new sale**. It shows the same finalised sale again. The customer is not charged a second time, stock is not touched, and no new receipt number is created. You can reprint a receipt as many times as you need.
 
 | Source | Where it looks | Use it when |
 |---|---|---|
 | **Today's sales** | The ERP server | You want a sale rung **today at this branch**, even one rung on a different till or by a different cashier. Needs a network connection. |
+| **Today's sales** › **Earlier sales** | The ERP server | You want a sale rung at this branch on **any earlier day**, by receipt number or customer name. Needs a network connection. |
 | **Recent receipts** | This till only | You want a sale that was rung **on this till**, and you may be offline. Works without the network. |
 
 > **The CASHIER line on a reprint.** A reprint prints the name of the cashier who **rang** the sale, not the person reprinting it. If you reprint a colleague's receipt, their name appears on the **CASHIER:** line, not yours. On a reprint of an older receipt — one saved on the till before OrbixPOS 1.5.4 — the till may not know who rang it; it then leaves the **CASHIER:** line off rather than print the wrong name. The ERP still records who really made the sale.
@@ -164,7 +165,9 @@ Sometimes a customer comes back later — they lost the slip, the printer jammed
 4. Tap the sale you want. The full receipt loads and the receipt screen opens.
 5. Press **Print** (or **Gift receipt** then **Print**) as normal.
 
-> **Note.** **Today's sales** needs the network. If the connection is down, use **Recent receipts** instead. If the list shows *No sales at this branch today.*, nothing has been sold at this branch since midnight. A sale from an earlier day is not listed — find it under **Recent receipts** on the till that rang it, or ask the back office. A sale that has been **reversed** stays in the list, marked **· Reversed** after its receipt number, so a refund never makes a sale disappear from the day; it reprints with the header **Sale reversed** and the `*** REVERSED ***` stamp. If you do not see **Today's sales** in the menu at all, your account is not allowed to look up sales; ask your supervisor.
+> **Note.** **Today's sales** needs the network. If the connection is down, use **Recent receipts** instead. If the list shows *No sales at this branch today.*, nothing has been sold at this branch since midnight. A sale from an earlier day is not listed — press **Earlier sales** at the bottom of the box. A sale that has been **reversed** stays in the list, marked **· Reversed** after its receipt number, so a refund never makes a sale disappear from the day; it reprints with the header **Sale reversed** and the `*** REVERSED ***` stamp. If you do not see **Today's sales** in the menu at all, your account is not allowed to look up sales; ask your supervisor.
+
+**A sale from an earlier day.** Type the receipt number (or scan it) in the search box and press **Enter**. If it was not sold today, OrbixPOS looks through earlier days and opens it. You can also press **Earlier sales** and type a receipt number or a customer's name; each result shows its date. Only till sales of **this branch** are listed.
 
 ### 4.2 Recent receipts (this till, works offline)
 
@@ -247,6 +250,7 @@ In every refused case the sale is left untouched.
 
 - The refund is **always cash from the drawer**, whatever the customer paid with (cash, card, mobile money). Your drawer's expected cash drops by the refund automatically — do **not** record a cash payout for it.
 - **Who can do it** is exactly as for **Refund / reverse** (section 5): a cashier on a sale from **their own** open shift, with a manager's approval at the till; a supervisor with the invoice-void right on any sale while their own shift is open, with no second approval.
+- **A sale from an earlier shift** can be returned too, if your company allows it (section 6.3).
 - It needs the **network** — there is no item return while the till is selling offline.
 - **Once any item has been returned, Refund / reverse disappears** from that sale. Return the remaining items with **Return items** instead.
 - The refund slip is **not a fiscal receipt**.
@@ -273,7 +277,41 @@ Back on the receipt, a yellow strip shows **Returned: TZS …** with each refund
 
 The box shows the reason instead of the item list, for example when the sale was already reversed, every item has already been returned, the shift that rang the sale is closed, the sale was complimentary, or it was not paid in full at the till (a credit sale). The ERP also re-checks when you press **Return & refund** and may refuse with a message such as *Only 2 of Widget can still be returned.* or *This refund needs a supervisor's approval…* — nothing is refunded in that case.
 
-> **A return for a sale from a shift that has already closed** cannot be done at the till; send the customer to the back office for a sales return.
+### 6.3 A sale from an earlier shift or day
+
+Your company decides whether tills may take items back after the shift that sold them has closed, and for how many days. If it does:
+
+1. Find the receipt (**☰** › **Today's sales**, type the number, press **Enter**).
+2. If **Return items** shows on it, carry on as in section 6.1. A manager still approves.
+3. Give the cash from **your** drawer. The refund counts on **your** shift today. The old shift does not change.
+
+You need an open shift of your own, at the branch that made the sale. **Refund / reverse** is not offered to a cashier here: to give everything back, tick every item.
+
+If **Return items** does not show, or the box says *This sale is too old to return at the till…*, the till cannot take the goods back. Send the customer to the back office.
+
+### 6.4 Goods that come back damaged
+
+Tick the item, then press **Damaged** under it. The customer gets the same money, but the item goes to the branch's quarantine location and cannot be sold again.
+
+If you see *This branch has no quarantine location for damaged goods…*, ask your administrator to add one. Do not return broken goods as normal ones: the till would sell them to the next customer.
+
+### 6.5 Exchanging items
+
+Use this when the customer wants other goods instead of money.
+
+1. **Ring the new items first**, as for any sale, but do not press **Pay**.
+2. Open the old receipt (**☰** › **Today's sales**) and press **Return items**.
+3. Tick the items coming back and type the reason.
+4. Press **Exchange for the basket**. A box shows what the old items are worth, what the new ones cost, and the difference:
+   - **Customer pays** — choose **Cash**, **Mobile** or **Card**. For cash, type what you received and the box shows the change.
+   - **Customer receives** — the new items cost less. You will give the difference in cash.
+   - *Even exchange. No money changes hands.*
+5. Press **Confirm exchange**. If you are a cashier, a manager approves.
+6. Give the customer the cash shown, if any. The refund slip prints. Press **New receipt** to print the receipt of the new sale.
+
+Everything is saved in one step. If the new sale is refused, for example because an item is out of stock, nothing is returned either and the basket stays on the till. If ERP does not answer, press **Retry**. Do not give any cash and do not sell the basket again until you know the result.
+
+An exchange cannot be put on a customer's account or given as complimentary.
 
 ---
 
@@ -300,11 +338,14 @@ Earlier versions of OrbixPOS let a cashier hand cash back as a **Refund** *cash 
 | *No receipt printer set — configure one in Setup.* | A printer has not been chosen for this till. Set it in **Server setup** on the sign-in screen — tap the version text at the bottom seven times (usually an administrator's job). |
 | The company address, TIN or VRN is missing from the receipt | It has not been filled in on the company record in the ERP. Ask your administrator. |
 | You need to undo a whole sale and the shift is still open | On the receipt, press **Refund / reverse**, enter a reason, press **Continue**, and have a manager approve it. |
-| **Refund / reverse** is missing | Items of the sale were already returned (use **Return items**), the shift on this till is already closed (the back office must handle it), the sale was already reversed, the sale was rung on a colleague's shift (a cashier can only reverse their own — ask a supervisor), or your account has no refund rights (ask a supervisor). |
+| **Refund / reverse** is missing | Items of the sale were already returned (use **Return items**), the shift that made the sale is already closed (try **Return items**, section 6.3, or the back office), the sale was already reversed, the sale was rung on a colleague's shift (a cashier can only reverse their own — ask a supervisor), or your account has no refund rights (ask a supervisor). |
 | *You can only reverse sales rung on your own till session.* | It is a colleague's sale. Ask a supervisor to reverse it. (Rare — normally the button is not shown on a colleague's sale.) |
 | *Not approved — the sale stands.* | The approval was cancelled. Nothing changed. |
 | Customer wants to return just one item from a bigger sale | On the receipt press **Return items**, tick the item and quantity, enter a reason, have a manager approve, and give the cash shown (section 6). |
 | *The ERP did not answer…* after **Return & refund** | Do not hand over cash yet. Press **Retry** — it never refunds twice (section 6.1). |
+| A customer brings back something bought on an earlier day | **☰** › **Today's sales**, type the receipt number, press **Enter**. If **Return items** shows, use it (section 6.3). |
+| A customer wants another item instead of money | Ring the new item, open the old receipt, **Return items** › **Exchange for the basket** (section 6.5). |
+| The goods came back broken | Tick the item and press **Damaged** (section 6.4). |
 | You need another copy of a refund slip | Open the sale's receipt; in the **Returned** strip press the printer button beside the refund. |
 | You must hand cash back but there is no reversible sale | Ask the back office for a sales return — there is no till refund payout (section 7). |
 | The item area shows `(line detail not loaded)` | Totals are still correct. Reprint from **Today's sales** to pull the full breakdown. |
@@ -312,5 +353,5 @@ Earlier versions of OrbixPOS let a cashier hand cash back as a **Refund** *cash 
 > **Remember the four rules of this chapter:**
 > 1. The receipt is built from the **finalised sale** — the ERP's official record. It is an ordinary sales receipt, **not** a TRA fiscal receipt.
 > 2. **Reprinting never creates a new sale** and never charges the customer.
-> 3. Refunds at the till are **whole-sale only**, only while the shift is open, and always **approved by a manager** (or done by one).
+> 3. Refunds at the till are always **approved by a manager** (or done by one). A whole sale can be reversed only while its shift is open; items can be returned later only if your company allows it.
 > 4. For anything else, reverse-and-re-ring, or ask the back office for a sales return.
