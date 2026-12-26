@@ -1188,9 +1188,14 @@ public class ProductServiceImpl implements ProductService {
         // G-29: the price before this call ("" for a new row), for the leakage feed's price-change
         // line — product_prices keeps no history, so the audit row is the only record of it.
         BigDecimal previousAmount = amountOf(pp.getPrice());
-        pp.setPrice(MoneyDto.toMoney(req.price()));
-        pp.setUpdatedAt(Instant.now());
-        pp.setUpdatedBy(actorId());
+        Money newPrice = MoneyDto.toMoney(req.price());
+        // Product Master sends every price again on each save. Only a real change moves updated_at,
+        // which "labels for changed prices" reads (#493).
+        if (pp.getId() == null || !samePrice(pp.getPrice(), newPrice)) {
+            pp.setPrice(newPrice);
+            pp.setUpdatedAt(Instant.now());
+            pp.setUpdatedBy(actorId());
+        }
 
         ProductPrice saved = prices.save(pp);
         Map<String, Object> priceDetail = new LinkedHashMap<>();
@@ -1204,6 +1209,12 @@ public class ProductServiceImpl implements ProductService {
         audit.record(AuditEvent.of(AuditActions.PRODUCT_PRICE_SET, "product_prices", p.getId(), p.getUid())
                 .detail(priceDetail));
         return ProductPriceDto.from(saved);
+    }
+
+    private static boolean samePrice(Money a, Money b) {
+        return a != null && a.isPresent() && b != null && b.isPresent()
+                && a.getAmount().compareTo(b.getAmount()) == 0
+                && a.getCurrency().equals(b.getCurrency());
     }
 
     @Override

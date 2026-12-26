@@ -535,6 +535,10 @@ Navigate to **Products › Print Labels** (`/admin/products/labels`). Requires `
 
 **The price on the label** is the price a walk-in customer pays for one base unit at the branch you are working in, **VAT included**. If branches have their own prices, switch to the right branch first. An item with no price prints *No price set*. Labels do not change by themselves: print new ones after a price change.
 
+**After a price change.** Pick the date under **Price changed since** and click **Add changed prices**. The list gets the items whose price at your branch changed on or after that day: single price changes, imports, mass price changes, and this branch's own prices. A change that does not alter what a walk-in customer pays at your branch, such as a wholesale price, is not listed. Neither are items not sold at your branch. If there are more than fit in the list, print, click **Clear list**, then click **Add next changed prices**.
+
+> **Note.** The date does not find a changed VAT rate, or changes made on the form of the price list itself, such as *VAT included*. After one of those, add the items by category and print them all.
+
 **The barcode on the label** is one that rings the base unit; a barcode set to ring a pack is not used.
 
 **Limits.** At most 500 different items and 1,200 labels at a time, and 1,000 copies of one item.
