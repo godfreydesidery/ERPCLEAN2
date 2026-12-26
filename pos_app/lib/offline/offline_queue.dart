@@ -2,11 +2,13 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 import '../core/json.dart';
 import '../l10n/l10n.dart';
 import 'blob_store.dart';
 import 'offline_models.dart';
+import 'offline_order.dart';
 import 'secret_cipher.dart';
 
 /// How long a till may keep selling offline, counted from its first unsynced
@@ -23,6 +25,7 @@ bool offlineCapReached(DateTime? firstUnsyncedSoldAt, DateTime now) =>
 const int kSyncMaxSessions = 20;
 const int kSyncMaxSales = 200;
 const int kSyncMaxPeriods = 50;
+const int kSyncMaxOrders = 200;
 
 /// Formats a provisional offline number: `OFF-<tag>-<6-digit sequence>`.
 ///
@@ -55,6 +58,8 @@ class QueueSnapshot {
     this.shifts = const [],
     this.periods = const [],
     this.held = const [],
+    this.orders = const [],
+    this.paymentKeys = const {},
     this.lastSyncAt,
     this.lastSyncError,
   });
@@ -68,19 +73,40 @@ class QueueSnapshot {
   final List<OfflineShift> shifts;
   final List<OfflinePeriod> periods;
   final List<HeldSale> held;
+
+  /// Restaurant orders worked without internet (ERP ADR-0085 D), the refused
+  /// ones included until staff dismiss them.
+  final List<OfflineOrder> orders;
+
+  /// Server order uid → the key of an online payment that got no answer. Paid
+  /// again without internet, the sale carries the same key.
+  final Map<String, String> paymentKeys;
   final DateTime? lastSyncAt;
   final String? lastSyncError;
 
   int get waiting => sales.length;
 
-  /// The oldest sale still waiting — the 24-hour limit counts from it.
-  DateTime? get firstUnsyncedSoldAt => sales.isEmpty
-      ? null
-      : sales.map((s) => s.soldAt).reduce((a, b) => a.isBefore(b) ? a : b);
+  /// Orders the server has not got yet.
+  Iterable<OfflineOrder> get openOrders => orders.where((o) => !o.refused);
+
+  /// The oldest sale or order still waiting — the 24-hour limit counts from it.
+  DateTime? get firstUnsyncedSoldAt {
+    DateTime? first;
+    for (final at in [
+      for (final s in sales) s.soldAt,
+      for (final o in openOrders) o.changedAt,
+    ]) {
+      if (first == null || at.isBefore(first)) first = at;
+    }
+    return first;
+  }
 
   /// True when there is anything at all to send.
   bool get hasWork =>
-      sales.isNotEmpty || shifts.any((s) => !s.adopted) || periods.isNotEmpty;
+      sales.isNotEmpty ||
+      openOrders.isNotEmpty ||
+      shifts.any((s) => !s.adopted) ||
+      periods.isNotEmpty;
 
   QueueSnapshot copyWith({
     String? deviceTag,
@@ -89,6 +115,8 @@ class QueueSnapshot {
     List<OfflineShift>? shifts,
     List<OfflinePeriod>? periods,
     List<HeldSale>? held,
+    List<OfflineOrder>? orders,
+    Map<String, String>? paymentKeys,
     DateTime? lastSyncAt,
     String? lastSyncError,
     bool clearSyncError = false,
@@ -100,6 +128,8 @@ class QueueSnapshot {
         shifts: shifts ?? this.shifts,
         periods: periods ?? this.periods,
         held: held ?? this.held,
+        orders: orders ?? this.orders,
+        paymentKeys: paymentKeys ?? this.paymentKeys,
         lastSyncAt: lastSyncAt ?? this.lastSyncAt,
         lastSyncError: clearSyncError ? null : (lastSyncError ?? this.lastSyncError),
       );
@@ -112,6 +142,8 @@ class QueueSnapshot {
         'shifts': [for (final s in shifts) s.toJson()],
         'periods': [for (final p in periods) p.toJson()],
         'held': [for (final h in held) h.toJson()],
+        if (orders.isNotEmpty) 'orders': [for (final o in orders) o.toJson()],
+        if (paymentKeys.isNotEmpty) 'paymentKeys': paymentKeys,
         'lastSyncAt': lastSyncAt?.toUtc().toIso8601String(),
         'lastSyncError': lastSyncError,
       };
@@ -125,6 +157,10 @@ class QueueSnapshot {
         shifts: asList(j['shifts'], OfflineShift.fromJson),
         periods: asList(j['periods'], OfflinePeriod.fromJson),
         held: asList(j['held'], HeldSale.fromJson),
+        orders: asList(j['orders'], OfflineOrder.fromJson),
+        paymentKeys: {
+          for (final e in asMap(j['paymentKeys']).entries) e.key: asStrOr(e.value),
+        },
         lastSyncAt: asDate(j['lastSyncAt'])?.toUtc(),
         lastSyncError: asStr(j['lastSyncError']),
       );
@@ -138,6 +174,7 @@ class SyncBatch {
     required this.shifts,
     required this.sales,
     required this.periods,
+    this.orders = const [],
   });
 
   final String tillUid;
@@ -145,12 +182,16 @@ class SyncBatch {
   final List<OfflineShift> shifts;
   final List<OfflineSale> sales;
   final List<OfflinePeriod> periods;
+  final List<OfflineOrder> orders;
 
-  bool get isEmpty => shifts.isEmpty && sales.isEmpty && periods.isEmpty;
+  bool get isEmpty =>
+      shifts.isEmpty && sales.isEmpty && periods.isEmpty && orders.isEmpty;
 
   Map<String, dynamic> toWire() => {
         'tillUid': tillUid,
         'sessions': [for (final s in shifts) s.toWire()],
+        // Left out for a shop, so its call is what it always was.
+        if (orders.isNotEmpty) 'restaurantOrders': [for (final o in orders) o.toWire()],
         'sales': [for (final s in sales) s.toWire()],
         'periods': [for (final p in periods) p.toWire()],
       };
@@ -164,6 +205,8 @@ class SyncApplied {
     this.kept = 0,
     this.adopted = const [],
     this.deferred = 0,
+    this.orders = const [],
+    this.deferredKeys = const {},
   });
 
   /// POSTED and ALREADY_POSTED results (settled, on the books).
@@ -181,6 +224,12 @@ class SyncApplied {
   /// Sales the server DEFERRED (ERP ADR-0075 D-8): still queued, waiting for
   /// the subscription to be paid.
   final int deferred;
+
+  /// What the server said of each restaurant order sent.
+  final List<({OfflineOrder order, SyncOrderResult result})> orders;
+
+  /// The keys of the sales and orders the server deferred.
+  final Set<String> deferredKeys;
 }
 
 /// The durable, encrypted queue of offline work (ADR-0068 D-3, D-4): unsynced
@@ -284,19 +333,145 @@ class OfflineQueue {
   }) =>
       _serial(() async {
         await _ensureLoaded();
-        final tag = offlineTillTag(tillCode, tillUid, _snap.deviceTag);
-        final seq = (_snap.sequences[tag] ?? 0) + 1;
-        final sale = build(formatOfflineNumber(tag, seq));
-        final periods = [
-          for (final p in _snap.periods)
+        final (next, sale) = _withSale(_snap, tillCode, tillUid, build);
+        await _persist(next);
+        return sale;
+      });
+
+  static (QueueSnapshot, OfflineSale) _withSale(QueueSnapshot snap, String tillCode,
+      String tillUid, OfflineSale Function(String offlineNumber) build) {
+    final tag = offlineTillTag(tillCode, tillUid, snap.deviceTag);
+    final seq = (snap.sequences[tag] ?? 0) + 1;
+    final sale = build(formatOfflineNumber(tag, seq));
+    return (
+      snap.copyWith(
+        sequences: {...snap.sequences, tag: seq},
+        sales: [...snap.sales, sale],
+        periods: [
+          for (final p in snap.periods)
             p.clientKey == sale.periodKey ? p.copyWith(salesCount: p.salesCount + 1) : p,
-        ];
-        await _persist(_snap.copyWith(
-          sequences: {..._snap.sequences, tag: seq},
-          sales: [..._snap.sales, sale],
-          periods: periods,
+        ],
+      ),
+      sale,
+    );
+  }
+
+  // ------------------------------------------------------------------ orders
+
+  static const _orderSequence = '#orders';
+
+  /// The order the screens know as [viewUid] that the server has not got yet.
+  /// One the server has just taken is still found under the key it had here.
+  OfflineOrder? order(String viewUid) {
+    for (final o in _snap.openOrders) {
+      if (!o.paid && (o.viewUid == viewUid || o.clientKey == viewUid)) return o;
+    }
+    return null;
+  }
+
+  (QueueSnapshot, OfflineOrder) _found(
+      String? viewUid, OfflineOrder Function(String number, String clientKey) create) {
+    final known = viewUid == null ? null : order(viewUid);
+    if (known != null) return (_snap, known);
+    final seq = (_snap.sequences[_orderSequence] ?? 0) + 1;
+    final number = formatOfflineOrderNumber(_snap.deviceTag, seq);
+    return (
+      _snap.copyWith(sequences: {..._snap.sequences, _orderSequence: seq}),
+      create(number, '$number|${const Uuid().v4()}'),
+    );
+  }
+
+  static List<OfflineOrder> _put(List<OfflineOrder> all, OfflineOrder o) => [
+        for (final x in all)
+          if (x.clientKey != o.clientKey) x,
+        o,
+      ];
+
+  /// Changes the order the screens know as [viewUid], or takes a new one up
+  /// ([create], with its number and key), in ONE durable write. Whatever
+  /// [change] throws, nothing is stored.
+  Future<OfflineOrder> editOrder(
+    String? viewUid, {
+    required OfflineOrder Function(String number, String clientKey) create,
+    OfflineOrder Function(OfflineOrder order)? change,
+  }) =>
+      _serial(() async {
+        await _ensureLoaded();
+        final (snap, found) = _found(viewUid, create);
+        final next = change == null ? found : change(found);
+        await _persist(snap.copyWith(orders: _put(snap.orders, next)));
+        return next;
+      });
+
+  /// Pays an order: the sale and the order marked paid are ONE durable write,
+  /// so a till that stops half-way has either both or neither. [build] gets the
+  /// order, the sale's offline number and the key of an online payment that got
+  /// no answer, if there was one.
+  Future<OfflineSale> payOrder(
+    String viewUid, {
+    required String tillCode,
+    required String tillUid,
+    required OfflineOrder Function(String number, String clientKey) create,
+    required OfflineSale Function(OfflineOrder order, String offlineNumber, String? unansweredKey)
+        build,
+  }) =>
+      _serial(() async {
+        await _ensureLoaded();
+        final (snap, found) = _found(viewUid, create);
+        final (withSale, sale) = _withSale(snap, tillCode, tillUid,
+            (number) => build(found, number, snap.paymentKeys[viewUid]));
+        await _persist(withSale.copyWith(
+          orders: _put(
+              snap.orders,
+              found.copyWith(
+                saleKey: sale.idempotencyKey,
+                paidAt: sale.soldAt,
+                billedAt: found.billedAt ?? sale.soldAt,
+                billedTotal: sale.grossTotal,
+              )),
+          paymentKeys: {...snap.paymentKeys}..remove(viewUid),
         ));
         return sale;
+      });
+
+  /// Remembers the key of an online payment BEFORE it is sent, and forgets it
+  /// ([key] null) once the server has said yes or no.
+  Future<void> rememberPaymentKey(String orderUid, String? key) => _serial(() async {
+        await _ensureLoaded();
+        if (_snap.paymentKeys[orderUid] == key) return;
+        final next = {..._snap.paymentKeys}..remove(orderUid);
+        if (key != null) next[orderUid] = key;
+        while (next.length > 100) {
+          next.remove(next.keys.first);
+        }
+        await _persist(_snap.copyWith(paymentKeys: next));
+      });
+
+  /// Staff have read why an order was refused.
+  Future<void> dismissRefusedOrder(String clientKey) => _serial(() async {
+        await _ensureLoaded();
+        await _persist(_snap.copyWith(orders: [
+          for (final o in _snap.orders)
+            if (!(o.refused && o.clientKey == clientKey)) o
+        ]));
+      });
+
+  /// Marks the lines of [batch] as offered to the server, BEFORE they are sent:
+  /// if the answer is lost and the line drops again, they may not change here,
+  /// because the server skips a line it already has.
+  Future<void> markOffered(SyncBatch batch) => _serial(() async {
+        await _ensureLoaded();
+        final keys = {for (final o in batch.orders) o.clientKey};
+        if (!_snap.orders.any(
+            (o) => keys.contains(o.clientKey) && o.lines.any((l) => !l.offered))) {
+          return;
+        }
+        await _persist(_snap.copyWith(orders: [
+          for (final o in _snap.orders)
+            keys.contains(o.clientKey)
+                ? o.copyWith(lines: [for (final l in o.lines) l.copyWith(offered: true)])
+                : o,
+        ]));
       });
 
   /// True when [sessionUid] (a server shift) or [clientKey] (a shift opened
@@ -374,6 +549,7 @@ class OfflineQueue {
       ..._snap.sales.where((s) => s.branchUid == branchUid).map((s) => s.tillUid),
       ..._snap.shifts.where((s) => !s.adopted && s.branchUid == branchUid).map((s) => s.tillUid),
       ..._snap.periods.where((p) => p.branchUid == branchUid).map((p) => p.tillUid),
+      ..._snap.openOrders.where((o) => o.branchUid == branchUid).map((o) => o.tillUid),
     ];
     if (tills.isEmpty) return null;
     final till = tills.first;
@@ -392,9 +568,19 @@ class OfflineQueue {
         if (!s.adopted && !sentKeys.contains(s.clientKey)) s.clientKey
     };
 
+    // A refused order goes again only with the payment that still waits for it.
+    final unpaidFor = {for (final s in _snap.sales) ?s.restaurant?.clientKey};
+    final tillOrders = _snap.orders
+        .where((o) => o.tillUid == till && (!o.refused || unpaidFor.contains(o.clientKey)))
+        .toList()
+      ..sort((a, b) => a.changedAt.compareTo(b.changedAt));
+    final orders = tillOrders.take(kSyncMaxOrders).toList();
+    final laterOrders = {for (final o in tillOrders.skip(kSyncMaxOrders)) o.clientKey};
+
     final sales = (_snap.sales.where((s) => s.tillUid == till).toList()
           ..sort((a, b) => a.soldAt.compareTo(b.soldAt)))
         .where((s) => s.sessionUid != null || !waitingKeys.contains(s.sessionClientKey))
+        .where((s) => !laterOrders.contains(s.restaurant?.clientKey))
         .take(kSyncMaxSales)
         .toList();
     final periods =
@@ -403,6 +589,7 @@ class OfflineQueue {
         tillUid: till,
         branchUid: branchUid,
         shifts: shifts,
+        orders: orders,
         sales: [for (final s in sales) _withAdoptedSession(s)],
         periods: [for (final p in periods) _periodWithAdoptedSession(p)]);
     return batch.isEmpty ? null : batch;
@@ -436,7 +623,10 @@ class OfflineQueue {
   ///   in flight on the server);
   /// * a shift opened offline that the server answered is adopted: its sales
   ///   and periods now carry the server's session uid;
-  /// * ended periods are dropped once the server says it recorded them all.
+  /// * ended periods are dropped once the server says it recorded them all;
+  /// * a restaurant order SAVED leaves the queue and its unposted sale learns
+  ///   the server's order; a REFUSED one stays with its reason; a DEFERRED or
+  ///   missing one is sent again (ERP ADR-0085 D-6).
   Future<SyncApplied> applyAnswer(SyncBatch sent, SyncAnswer answer, {DateTime? now}) =>
       _serial(() async {
         await _ensureLoaded();
@@ -465,6 +655,12 @@ class OfflineQueue {
         };
         final sentKeys = {for (final s in sent.sales) s.idempotencyKey};
 
+        final sentOrders = {for (final o in sent.orders) o.clientKey: o};
+        final orderResults = {
+          for (final r in answer.orders)
+            if (sentOrders.containsKey(r.clientKey)) r.clientKey: r
+        };
+
         final posted = <SyncSaleResult>[];
         final heldResults = <SyncSaleResult>[];
         final held = [..._snap.held];
@@ -476,9 +672,14 @@ class OfflineQueue {
           if (r == null) {
             if (sentKeys.contains(s.idempotencyKey)) kept++;
             final key = s.sessionClientKey;
+            final bill = s.restaurant;
+            final order = bill == null ? null : orderResults[bill.clientKey];
+            final orderUid = order != null && order.saved ? order.orderUid : null;
+            final known =
+                orderUid == null ? s : s.copyWith(restaurant: bill!.withOrderUid(orderUid));
             remaining.add(s.sessionUid == null && key != null && uidByKey.containsKey(key)
-                ? s.copyWith(sessionUid: uidByKey[key], clearClientKey: true)
-                : s);
+                ? known.copyWith(sessionUid: uidByKey[key], clearClientKey: true)
+                : known);
             continue;
           }
           if (r.isHeld) {
@@ -496,6 +697,30 @@ class OfflineQueue {
           } else {
             posted.add(r);
           }
+        }
+
+        final stillUnpaid = {for (final s in remaining) ?s.restaurant?.clientKey};
+        final orders = <OfflineOrder>[];
+        final told = <({OfflineOrder order, SyncOrderResult result})>[];
+        for (final o in _snap.orders) {
+          final r = orderResults[o.clientKey];
+          if (r != null) told.add((order: o, result: r));
+          if (r != null && r.saved) {
+            // Added to while this answer was on its way (the line dropped again):
+            // the server has the rest, the new items still have to go.
+            final had = {for (final l in sentOrders[o.clientKey]!.lines) l.uid};
+            if (o.lines.any((l) => !had.contains(l.uid))) {
+              orders.add(o.copyWith(orderUid: r.orderUid));
+            }
+            continue;
+          }
+          if (r != null && r.refused) {
+            // Its payment was settled (held for a manager): that notice says it all.
+            if (o.paid && !stillUnpaid.contains(o.clientKey)) continue;
+            orders.add(o.copyWith(refusal: r.message ?? L10n.ui.restOffRefusedNoReason));
+            continue;
+          }
+          orders.add(o);
         }
 
         final recordedAll = answer.periodsRecorded >= sent.periods.length;
@@ -529,11 +754,24 @@ class OfflineQueue {
           shifts: shifts,
           periods: periods,
           held: held,
+          orders: orders,
           lastSyncAt: at,
           clearSyncError: true,
         ));
         final deferred = answer.sales.where((r) => r.isDeferred).length;
         return SyncApplied(
-            posted: posted, held: heldResults, kept: kept, adopted: adopted, deferred: deferred);
+          posted: posted,
+          held: heldResults,
+          kept: kept,
+          adopted: adopted,
+          deferred: deferred,
+          orders: told,
+          deferredKeys: {
+            for (final r in answer.sales)
+              if (r.isDeferred) r.idempotencyKey,
+            for (final r in orderResults.values)
+              if (r.deferred) r.clientKey,
+          },
+        );
       });
 }

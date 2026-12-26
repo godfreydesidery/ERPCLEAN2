@@ -5,10 +5,14 @@ import 'package:intl/intl.dart';
 import '../../app/theme.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
+import '../../core/api/api_exception.dart';
+import '../../core/config/till_language.dart';
 import '../../models/enums.dart';
+import '../../models/restaurant.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
 import '../../offline/offline_models.dart';
+import '../../offline/offline_restaurant.dart';
 import '../../offline/offline_sale.dart';
 import '../../offline/secret_cipher.dart';
 import '../../services/customer_display/customer_display.dart';
@@ -16,10 +20,12 @@ import '../../state/basket_pricer.dart';
 import '../../state/cart_controller.dart';
 import '../../state/pending_sale_store.dart';
 import '../../state/price_cache.dart';
+import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
-import '../payment/payment_sheet.dart' show tenderIcon;
+import '../payment/payment_sheet.dart' show RestaurantCheckout, tenderIcon;
 import '../receipt/receipt_view.dart';
+import '../restaurant/tips.dart';
 
 /// Takes payment for the basket while the till is offline (ERP ADR-0068 D-3).
 ///
@@ -37,64 +43,12 @@ Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
   final cart = ref.read(cartProvider);
   final problem = ctrl.sellingProblem() ?? offlineBasketProblem(cart);
   if (problem != null) {
-    final walkInFix = cart.customer != null && !cart.customer!.isWalkIn;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: Row(children: [
-          const Icon(Icons.cloud_off, color: AppColors.danger),
-          const SizedBox(width: 10),
-          Text(dialogContext.l10n.offPayCannotSell),
-        ]),
-        content: Text(problem),
-        actions: [
-          if (walkInFix)
-            TextButton(
-              onPressed: () {
-                ref.read(cartProvider.notifier).resetCustomer();
-                ref.read(basketPricerProvider).price();
-                Navigator.pop(dialogContext);
-              },
-              child: Text(dialogContext.l10n.offPaySwitchWalkIn),
-            ),
-          OrbixButton(
-              label: dialogContext.l10n.commonOk,
-              onPressed: () => Navigator.pop(dialogContext)),
-        ],
-      ),
-    );
+    await _cannotSell(context, ref, problem);
     return;
   }
+  if (!await _pastUnconfirmed(context, ref, reuseKey) || !context.mounted) return;
 
-  // An online sale that never got its answer is still on the device. It is
-  // checked when the server is back; meanwhile it must not be rung again.
   final pendingStore = ref.read(pendingSaleStoreProvider);
-  final pending = await pendingStore.read();
-  if (pending != null && pending.txnId != reuseKey) {
-    if (!context.mounted) return;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        title: Text(dialogContext.l10n.offPayEarlierUnconfirmed),
-        content: Text(dialogContext.l10n.offPayEarlierBody(
-            formatMoneyParts(pending.amount, pending.currency),
-            DateFormat('HH:mm').format(pending.startedAt.toLocal()))),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(dialogContext.l10n.commonBack)),
-          OrbixButton(
-              label: dialogContext.l10n.offPayNewSale,
-              onPressed: () => Navigator.pop(dialogContext, true)),
-        ],
-      ),
-    );
-    if (go != true) return;
-  }
-  if (!context.mounted) return;
-
   ctrl.paymentOpened();
   Receipt? receipt;
   try {
@@ -125,9 +79,148 @@ Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
   display.saleEnded();
 }
 
+/// Takes payment for a restaurant order on the main till without internet (ERP
+/// ADR-0085 D): the same payments as an offline sale, the server's cached
+/// prices and service charge, and tips. The order and its sale are one write.
+Future<Receipt?> openOfflineRestaurantPayment(
+    BuildContext context, WidgetRef ref, RestaurantCheckout checkout) async {
+  final ctrl = ref.read(offlineControllerProvider.notifier);
+  final desk = ref.read(offlineRestaurantProvider);
+  final customer = ref.read(cartProvider).customer;
+  var problem = ctrl.restaurantProblem(money: true);
+  if (problem == null && customer != null && !customer.isWalkIn) {
+    problem = context.l10n.offCtlWalkInOnly;
+  }
+  _RestaurantBill? bill;
+  if (problem == null) {
+    try {
+      final uid = checkout.order.uid;
+      bill = _RestaurantBill(
+        order: desk.get(uid),
+        price: desk.price(uid),
+        hasRestricted: checkout.hasRestricted,
+        tips: desk.settings != null,
+      );
+    } on ApiException catch (e) {
+      problem = e.message;
+    }
+  }
+  if (bill == null) {
+    await _cannotSell(context, ref, problem!);
+    return null;
+  }
+  if (!await _pastUnconfirmed(context, ref, null) || !context.mounted) return null;
+
+  final toPay = bill;
+  ctrl.paymentOpened();
+  Receipt? receipt;
+  try {
+    receipt = await showDialog<Receipt>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => CustomerDisplayTotal(
+          amount: toPay.price.total,
+          currency: ref.read(cartProvider).currency,
+          child: _OfflinePaymentSheet(restaurant: toPay)),
+    );
+    if (receipt != null) await ref.read(receiptJournalProvider).add(receipt);
+  } finally {
+    ctrl.paymentClosed();
+  }
+  if (receipt == null || !context.mounted) return receipt;
+  final display = ref.read(customerDisplayProvider)..paid(receipt);
+  await showReceiptSheet(context, ref, receipt,
+      served: (
+        waiter: toPay.order.waiterName,
+        where: toPay.order.whereIn(ref.read(tillLanguageProvider).receiptStrings),
+        order: toPay.order.orderNumber,
+      ));
+  display.saleEnded();
+  return receipt;
+}
+
+/// Tells why nothing can be sold offline now, with the walk-in customer as the
+/// way out when that is all it is.
+Future<void> _cannotSell(BuildContext context, WidgetRef ref, String problem) async {
+  final customer = ref.read(cartProvider).customer;
+  final walkInFix = customer != null && !customer.isWalkIn;
+  await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
+        title: Row(children: [
+          const Icon(Icons.cloud_off, color: AppColors.danger),
+          const SizedBox(width: 10),
+          Text(dialogContext.l10n.offPayCannotSell),
+        ]),
+        content: Text(problem),
+        actions: [
+          if (walkInFix)
+            TextButton(
+              onPressed: () {
+                ref.read(cartProvider.notifier).resetCustomer();
+                ref.read(basketPricerProvider).price();
+                Navigator.pop(dialogContext);
+              },
+              child: Text(dialogContext.l10n.offPaySwitchWalkIn),
+            ),
+          OrbixButton(
+              label: dialogContext.l10n.commonOk,
+              onPressed: () => Navigator.pop(dialogContext)),
+        ],
+      ),
+  );
+}
+
+/// An online sale that never got its answer is still on the device. It is checked
+/// when the server is back; meanwhile it must not be rung again. False when the
+/// cashier stops here.
+Future<bool> _pastUnconfirmed(BuildContext context, WidgetRef ref, String? reuseKey) async {
+  final pending = await ref.read(pendingSaleStoreProvider).read();
+  if (pending != null && pending.txnId != reuseKey) {
+    if (!context.mounted) return false;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
+        title: Text(dialogContext.l10n.offPayEarlierUnconfirmed),
+        content: Text(dialogContext.l10n.offPayEarlierBody(
+            formatMoneyParts(pending.amount, pending.currency),
+            DateFormat('HH:mm').format(pending.startedAt.toLocal()))),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(dialogContext.l10n.commonBack)),
+          OrbixButton(
+              label: dialogContext.l10n.offPayNewSale,
+              onPressed: () => Navigator.pop(dialogContext, true)),
+        ],
+      ),
+    );
+    if (go != true) return false;
+  }
+  return true;
+}
+
+/// The restaurant order being paid without internet.
+class _RestaurantBill {
+  const _RestaurantBill(
+      {required this.order,
+      required this.price,
+      required this.hasRestricted,
+      required this.tips});
+  final RestaurantOrder order;
+  final OfflineOrderPrice price;
+  final bool hasRestricted;
+  final bool tips;
+}
+
 class _OfflinePaymentSheet extends ConsumerStatefulWidget {
-  const _OfflinePaymentSheet({this.reuseKey});
+  const _OfflinePaymentSheet({this.reuseKey, this.restaurant});
   final String? reuseKey;
+
+  /// Set when paying a restaurant order rather than the basket.
+  final _RestaurantBill? restaurant;
   @override
   ConsumerState<_OfflinePaymentSheet> createState() => _OfflinePaymentSheetState();
 }
@@ -148,7 +241,11 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
   }
 
   int get _minor => minorUnitsFor(ref.read(cartProvider).currency);
-  double get _due => offlineGross(offlineLinesFrom(ref.read(cartProvider)), _minor);
+  _RestaurantBill? get _resto => widget.restaurant;
+  List<TipEntry> _tips = const [];
+
+  double get _due =>
+      _resto?.price.total ?? offlineGross(offlineLinesFrom(ref.read(cartProvider)), _minor);
   double get _paid => _tenders.fold(0.0, (s, t) => s + t.amount);
   double get _left => (_due - _paid).clamp(0, double.infinity);
   double get _typed => double.tryParse(_amount.text.trim()) ?? 0;
@@ -219,7 +316,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
     }
     final cart = ref.read(cartProvider);
     var ageVerified = false;
-    if (cart.hasRestricted) {
+    if (_resto?.hasRestricted ?? cart.hasRestricted) {
       ageVerified = await _confirmAge();
       if (!mounted) return;
       if (!ageVerified) {
@@ -233,16 +330,22 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
     });
     try {
       // Durable FIRST: the sale is sealed and on disk before any receipt exists.
-      final sale = await ref.read(offlineControllerProvider.notifier).recordSale(
-            cart: cart,
-            tendered: tenders,
-            ageVerified: ageVerified,
-            idempotencyKey: widget.reuseKey,
-          );
+      final resto = _resto;
+      final sale = resto != null
+          ? await ref.read(offlineRestaurantProvider).pay(resto.order.uid,
+              tendered: tenders, tips: _tips, ageVerified: ageVerified)
+          : await ref.read(offlineControllerProvider.notifier).recordSale(
+                cart: cart,
+                tendered: tenders,
+                ageVerified: ageVerified,
+                idempotencyKey: widget.reuseKey,
+              );
       final receipt = offlineReceipt(sale, tendered: tenders, minorUnits: _minor);
       if (!mounted) return;
       Navigator.of(context).pop(receipt);
     } on OfflineSaleRefused catch (e) {
+      if (mounted) setState(() => _problem = e.message);
+    } on ApiException catch (e) {
       if (mounted) setState(() => _problem = e.message);
     } on SecretCipherException catch (e) {
       if (mounted) setState(() => _problem = e.message);
@@ -381,9 +484,11 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                     ),
                 ],
                 const Divider(),
+                ..._chargeRows(),
                 _sum(context.l10n.payTotal, due, bold: true),
                 _sum(context.l10n.payPaid, _paid + (_boxTender()?.amount ?? 0)),
                 if (change > 0) _sum(context.l10n.payChangeCash, change, color: AppColors.payD),
+                ..._tipRows(change),
                 if (_problem != null) ...[
                   const SizedBox(height: 8),
                   Container(
@@ -419,6 +524,67 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
         ),
       ),
     );
+  }
+
+  /// The service charge in the total, the deposit that cannot be used now, and
+  /// a discount, which needs a manager and the server.
+  List<Widget> _chargeRows() {
+    final resto = _resto;
+    if (resto == null) return const [];
+    final t = context.l10n;
+    final p = resto.price;
+    final percent = p.percent % 1 == 0 ? p.percent.toStringAsFixed(0) : p.percent.toString();
+    return [
+      if ((resto.order.charges?.depositAvailable ?? 0) > 0)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(t.restOffDeposit,
+              style: const TextStyle(
+                  color: AppColors.warn, fontSize: 12.5, fontWeight: FontWeight.w600)),
+        ),
+      if (p.charge > 0) _sum(t.payServiceCharge(percent), p.charge),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          key: const ValueKey('offline-discount'),
+          onPressed: _busy ? null : () => showToast(context, t.restOffNeedsManager),
+          child: Text(t.payDiscount),
+        ),
+      ),
+    ];
+  }
+
+  /// The tip, beside the bill and never in it, as in the online sheet.
+  List<Widget> _tipRows(double change) {
+    if (!(_resto?.tips ?? false)) return const [];
+    final t = context.l10n;
+    final cash = _tips
+        .where((x) => x.tenderType == TenderType.cash)
+        .fold(0.0, (s, x) => s + x.amount);
+    return [
+      Row(children: [
+        Expanded(
+          child: Text(_tips.isEmpty ? t.tipTitle : t.payTipAmount(formatAmount(tipTotal(_tips))),
+              style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.ink2)),
+        ),
+        TextButton.icon(
+          key: const Key('pay-tip'),
+          onPressed: _busy ? null : _askTip,
+          icon: const Icon(Icons.volunteer_activism_outlined, size: 16),
+          label: Text(_tips.isEmpty ? t.commonAdd : t.payDiscountChange),
+        ),
+      ]),
+      if (cash > 0)
+        change >= cash
+            ? _sum(t.payChangeAfterTip, change - cash, color: AppColors.payD)
+            : _sum(t.payCollectTip, cash - change),
+    ];
+  }
+
+  Future<void> _askTip() async {
+    final tips = await askTips(context,
+        total: _due, currency: ref.read(cartProvider).currency, initial: _tips);
+    if (tips != null && mounted) setState(() => _tips = tips);
   }
 
   Widget _sum(String label, double v, {bool bold = false, Color? color}) => Padding(

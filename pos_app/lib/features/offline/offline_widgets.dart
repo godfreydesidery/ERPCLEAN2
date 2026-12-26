@@ -136,6 +136,9 @@ class OfflineStatusStrip extends ConsumerWidget {
             context.l10n.offlineBannerDetail(s.waiting, _hm(s.pricesAsOf)),
             style: t(AppColors.danger),
           ),
+          if (s.ordersWaiting > 0)
+            Text(context.l10n.restOffOrdersWaiting(s.ordersWaiting),
+                style: t(AppColors.danger)),
           if (capSoon)
             Text(context.l10n.offlineSellingStopsAt(_hm(cap)),
                 style: t(AppColors.warn, bold: true)),
@@ -199,16 +202,27 @@ class OfflineStatusStrip extends ConsumerWidget {
       );
     }
 
-    if (s.waiting > 0 || s.held.isNotEmpty || !s.queueReadable) {
+    if (s.waiting > 0 ||
+        s.held.isNotEmpty ||
+        s.ordersWaiting > 0 ||
+        s.refusedOrders.isNotEmpty ||
+        !s.queueReadable) {
       final msg = !s.queueReadable
           ? context.l10n.offlineCannotOpen
-          : s.syncing
+          : s.syncing && s.waiting > 0
               ? context.l10n.offlineSending(s.waiting)
               : s.waiting > 0
                   ? (s.lastSyncError == null
                       ? context.l10n.offlineWaiting(s.waiting)
                       : context.l10n.offlineWaitingError(s.waiting, s.lastSyncError!))
-                  : context.l10n.offlineHeld(s.held.length);
+                  : s.refusedOrders.isNotEmpty
+                      ? context.l10n.restOffRefusedCount(s.refusedOrders.length)
+                      : s.held.isNotEmpty
+                          ? context.l10n.offlineHeld(s.held.length)
+                          : [
+                              context.l10n.restOffOrdersWaiting(s.ordersWaiting),
+                              ?s.lastSyncError,
+                            ].join(' — ');
       return bar(
         bg: AppColors.brandSoft,
         fg: AppColors.brandD,

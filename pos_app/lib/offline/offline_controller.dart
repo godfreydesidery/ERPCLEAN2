@@ -9,6 +9,7 @@ import '../core/json.dart';
 import '../l10n/l10n.dart';
 import '../models/enums.dart';
 import '../models/pos.dart';
+import '../models/restaurant.dart';
 import '../services/catalog_service.dart';
 import '../state/app_controller.dart';
 import '../state/cart_controller.dart';
@@ -16,6 +17,7 @@ import '../state/providers.dart';
 import '../state/receipt_journal.dart';
 import 'offline_catalog.dart';
 import 'offline_models.dart';
+import 'offline_order.dart';
 import 'offline_providers.dart';
 import 'offline_queue.dart';
 import 'offline_sale.dart';
@@ -34,6 +36,10 @@ const Duration kCatalogRefreshEvery = Duration(minutes: 15);
 /// How often the till checks for the server while offline, or while it is
 /// showing "no connection".
 const Duration kProbeEvery = Duration(seconds: 15);
+
+/// How often the main till saves the restaurant floor while online (ERP
+/// ADR-0085 D-1), also while an order is open on it.
+const Duration kFloorRefreshEvery = Duration(seconds: 20);
 
 /// A till switched offline BY HAND (server reachable but slow) counts the server
 /// as back only once it answers this fast. Otherwise the first probe after the
@@ -119,6 +125,10 @@ class OfflineState {
     this.queueReadable = true,
     this.firstUnsyncedSoldAt,
     this.offlineSession = false,
+    this.restaurantMain,
+    this.ordersWaiting = 0,
+    this.floorWaits = false,
+    this.refusedOrders = const [],
   });
 
   final bool offline;
@@ -169,6 +179,28 @@ class OfflineState {
   /// online before the offline sales can be sent.
   bool get needsOnlineSignIn => offlineSession && serverBack;
 
+  /// This till runs the branch's restaurant without internet (ERP ADR-0085
+  /// D-1). False = another till does. Null = the server does not know it, and
+  /// the restaurant stops without internet as it always did.
+  final bool? restaurantMain;
+
+  /// Restaurant orders on this device that the server has not got yet.
+  final int ordersWaiting;
+
+  /// Orders or order payments still have to reach the server. One the server
+  /// put off (a subscription to pay) does not count: waiting would not end.
+  final bool floorWaits;
+
+  /// Orders the server refused, until staff dismiss them.
+  final List<OfflineOrder> refusedOrders;
+
+  /// The restaurant is being run on this till now, without the server.
+  bool get restaurantOffline => offline && restaurantMain == true;
+
+  /// Online again, and the server does not have everything yet: nobody works on
+  /// the floor until it has (D-4), or an item would be ordered or paid twice.
+  bool get floorLocked => !offline && floorWaits;
+
   bool get serverBack => serverBackAt != null;
   DateTime? get onlineBy => serverBackAt?.add(kReturnGrace);
 
@@ -197,6 +229,11 @@ class OfflineState {
     DateTime? firstUnsyncedSoldAt,
     bool clearFirstUnsynced = false,
     bool? offlineSession,
+    bool? restaurantMain,
+    bool clearRestaurantMain = false,
+    int? ordersWaiting,
+    bool? floorWaits,
+    List<OfflineOrder>? refusedOrders,
   }) =>
       OfflineState(
         offline: offline ?? this.offline,
@@ -221,6 +258,10 @@ class OfflineState {
             ? null
             : (firstUnsyncedSoldAt ?? this.firstUnsyncedSoldAt),
         offlineSession: offlineSession ?? this.offlineSession,
+        restaurantMain: clearRestaurantMain ? null : (restaurantMain ?? this.restaurantMain),
+        ordersWaiting: ordersWaiting ?? this.ordersWaiting,
+        floorWaits: floorWaits ?? this.floorWaits,
+        refusedOrders: refusedOrders ?? this.refusedOrders,
       );
 }
 
@@ -232,8 +273,15 @@ class OfflineController extends Notifier<OfflineState> {
   Timer? _graceTimer;
   Timer? _refreshTimer;
   Timer? _syncTimer;
+  Timer? _floorTimer;
   bool _probing = false;
   bool _paymentOpen = false;
+
+  /// A restaurant order is on screen: like a basket, it is finished first.
+  bool _orderOpen = false;
+
+  /// What the server put off in the last sync.
+  Set<String> _deferred = const {};
 
   /// An ONLINE sign-in is in place (a real server session). Sync needs it.
   bool _signedIn = false;
@@ -241,6 +289,8 @@ class OfflineController extends Notifier<OfflineState> {
   /// The user signed in offline (D-7). Never syncs on those credentials.
   bool _offlineSession = false;
   int _syncFailures = 0;
+
+  DateTime get now => clock();
 
   /// The clock — replaced in tests.
   @visibleForTesting
@@ -260,7 +310,11 @@ class OfflineController extends Notifier<OfflineState> {
   OfflineQueue get _queue => ref.read(offlineQueueProvider);
   OfflineCatalog get _catalog => ref.read(offlineCatalogProvider);
 
+  /// Nothing is being rung or ordered.
+  bool get _idle => !_orderOpen && ref.read(cartProvider).isEmpty;
+
   void _cancelAll() {
+    _floorTimer?.cancel();
     _probeTimer?.cancel();
     _graceTimer?.cancel();
     _refreshTimer?.cancel();
@@ -286,7 +340,16 @@ class OfflineController extends Notifier<OfflineState> {
 
   void _publishQueue() {
     final q = _queue.snapshot;
+    final branch = ref.read(appControllerProvider).context?.branchUid;
+    final orders = q.openOrders.where((o) => o.branchUid == branch).toList();
     state = state.copyWith(
+      ordersWaiting: orders.length,
+      floorWaits: orders.any((o) => !_deferred.contains(o.clientKey)) ||
+          q.sales.any((s) =>
+              s.restaurant != null &&
+              s.branchUid == branch &&
+              !_deferred.contains(s.idempotencyKey)),
+      refusedOrders: [for (final o in q.orders) if (o.refused) o],
       waiting: q.waiting,
       held: q.held,
       lastSyncAt: q.lastSyncAt,
@@ -309,28 +372,37 @@ class OfflineController extends Notifier<OfflineState> {
     ref.read(apiClientProvider).onUnreachable = onUnreachable;
     await _queue.load();
     await _catalog.load();
+    await ref.read(restaurantFloorProvider).load();
     _publishQueue();
     // A cache built at another branch is not this branch's menu (ERP ADR-0073):
     // no "prices as of" until the refresh below rebuilds it here.
     final fits = _catalog.servesBranch(ref.read(appControllerProvider).context?.branchUid);
     state = state.copyWith(
       tillAllowed: currentTill?.offlineAllowed ?? false,
+      restaurantMain: currentTill?.restaurantOfflineMain,
+      clearRestaurantMain: currentTill?.restaurantOfflineMain == null,
       pricesAsOf: fits ? _catalog.snapshot.pricesAsOf : null,
       clearPricesAsOf: !fits,
     );
     _refreshTimer?.cancel();
     _refreshTimer = Timer.periodic(kCatalogRefreshEvery, (_) => refreshCatalog());
+    _floorTimer?.cancel();
+    _floorTimer = Timer.periodic(kFloorRefreshEvery, (_) => refreshFloor());
     unawaited(refreshCatalog());
-    unawaited(syncNow());
+    unawaited(syncNow().then((_) => refreshFloor()));
   }
 
   /// Signing out ends any offline period (it is sent with the next sync).
   Future<void> signedOut() async {
     _signedIn = false;
     _offlineSession = false;
+    _orderOpen = false;
     if (state.offline) await _endPeriod();
     _cancelAll();
     state = OfflineState(
+      ordersWaiting: state.ordersWaiting,
+      floorWaits: state.floorWaits,
+      refusedOrders: state.refusedOrders,
       waiting: _queue.snapshot.waiting,
       held: _queue.snapshot.held,
       lastSyncAt: _queue.snapshot.lastSyncAt,
@@ -342,8 +414,26 @@ class OfflineController extends Notifier<OfflineState> {
 
   /// The till of the open shift changed (opened, resumed, refreshed).
   Future<void> tillChanged(PosTill? till) async {
-    state = state.copyWith(tillAllowed: till?.offlineAllowed ?? false);
+    state = state.copyWith(
+      tillAllowed: till?.offlineAllowed ?? false,
+      restaurantMain: till?.restaurantOfflineMain,
+      clearRestaurantMain: till?.restaurantOfflineMain == null,
+    );
     if (till != null) await _catalog.rememberTill(till);
+    unawaited(refreshFloor());
+  }
+
+  /// Saves the restaurant floor on the main till (ERP ADR-0085 D-1). Not while
+  /// this till's own orders are still going to the server: the floor it would
+  /// read does not have them yet.
+  Future<void> refreshFloor() async {
+    if (state.offline || state.floorWaits || !_signedIn || state.restaurantMain != true) return;
+    final app = ref.read(appControllerProvider);
+    final ctx = app.context;
+    if (ctx == null || !app.modes.contains(BusinessMode.restaurant)) return;
+    await ref
+        .read(restaurantFloorProvider)
+        .refresh(ref.read(apiClientProvider), branchUid: ctx.branchUid, now: clock());
   }
 
   // ---------------------------------------------------------------- catalogue
@@ -390,6 +480,8 @@ class OfflineController extends Notifier<OfflineState> {
         refreshing: false,
         pricesAsOf: snap.pricesAsOf,
         tillAllowed: till?.offlineAllowed ?? state.tillAllowed,
+        restaurantMain: till?.restaurantOfflineMain,
+        clearRestaurantMain: till != null && till.restaurantOfflineMain == null,
       );
     } catch (e) {
       debugPrint('POS offline catalogue refresh failed: $e');
@@ -439,10 +531,10 @@ class OfflineController extends Notifier<OfflineState> {
         // the sign-in forced. Otherwise: nothing being rung, or the grace is
         // over — back online now. Never under an open payment.
         if (_offlineSession) {
-          if (!_paymentOpen && _graceOver && ref.read(cartProvider).isEmpty) {
+          if (!_paymentOpen && _graceOver && _idle) {
             unawaited(requestOnlineSignIn());
           }
-        } else if (!_paymentOpen && (ref.read(cartProvider).isEmpty || _graceOver)) {
+        } else if (!_paymentOpen && (_idle || _graceOver)) {
           unawaited(returnOnline());
         }
       } else if (state.serverBackAt != null) {
@@ -481,7 +573,7 @@ class OfflineController extends Notifier<OfflineState> {
     // A payment on screen finishes first; paymentClosed() completes the return.
     if (_paymentOpen) return;
     if (_offlineSession) {
-      if (ref.read(cartProvider).isEmpty) unawaited(requestOnlineSignIn());
+      if (_idle) unawaited(requestOnlineSignIn());
       return;
     }
     unawaited(returnOnline());
@@ -588,15 +680,22 @@ class OfflineController extends Notifier<OfflineState> {
     basketDone();
   }
 
+  /// A restaurant order came on screen, or left it.
+  void orderOnScreen(bool open) {
+    if (_orderOpen == open) return;
+    _orderOpen = open;
+    if (!open) basketDone();
+  }
+
   /// A basket was finished (or emptied). If the server is back, this is the
   /// moment to return online.
   void basketDone() {
     if (!state.offline || !state.serverBack || _paymentOpen) return;
     if (_offlineSession) {
-      if (_graceOver && ref.read(cartProvider).isEmpty) unawaited(requestOnlineSignIn());
+      if (_graceOver && _idle) unawaited(requestOnlineSignIn());
       return;
     }
-    if (ref.read(cartProvider).isEmpty || _graceOver) unawaited(returnOnline());
+    if (_idle || _graceOver) unawaited(returnOnline());
   }
 
   // ---------------------------------------------------------------- offline sign-in
@@ -669,7 +768,12 @@ class OfflineController extends Notifier<OfflineState> {
     _offlineSession = true;
     await _queue.load();
     await _catalog.load();
+    await ref.read(restaurantFloorProvider).load();
     final till = currentTill ?? _catalog.snapshot.till;
+    state = state.copyWith(
+      restaurantMain: till?.restaurantOfflineMain,
+      clearRestaurantMain: till?.restaurantOfflineMain == null,
+    );
     if (till == null) throw OfflineSaleRefused(L10n.ui.offCtlTillNotAllowed);
     final open = _queue.snapshot.periods
         .where((p) => !p.ended && p.tillUid == till.uid)
@@ -744,7 +848,10 @@ class OfflineController extends Notifier<OfflineState> {
   // ---------------------------------------------------------------- selling
 
   /// Why an offline sale cannot be rung right now, or null when it can.
-  String? sellingProblem() {
+  String? sellingProblem() => restaurantProblem(money: true);
+
+  /// The same for a restaurant order: it needs a shift only for its [money].
+  String? restaurantProblem({required bool money}) {
     final t = L10n.ui;
     if (!state.offline) return t.offCtlTillOnline;
     if (!_queue.readable) {
@@ -759,8 +866,21 @@ class OfflineController extends Notifier<OfflineState> {
     if (app.defaultCustomer == null) {
       return t.offCtlNoWalkIn;
     }
-    if (app.shift == null) return t.offCtlOpenShiftFirst;
+    if (money && app.shift == null) return t.offCtlOpenShiftFirst;
     return null;
+  }
+
+  /// The restaurant wrote an order or a payment to the queue. When the till came
+  /// back online in the same moment, it is sent at once.
+  void restaurantChanged() {
+    _publishQueue();
+    if (!state.offline) unawaited(syncNow());
+  }
+
+  /// Staff have read why an order was refused.
+  Future<void> dismissRefusedOrder(String clientKey) async {
+    await _queue.dismissRefusedOrder(clientKey);
+    _publishQueue();
   }
 
   /// Records an offline sale: checks every rule, numbers it, and writes it to
@@ -923,14 +1043,22 @@ class OfflineController extends Notifier<OfflineState> {
     String? error;
     var stalled = false;
     var deferred = 0;
+    String? whyDeferred;
+    _deferred = const {};
     try {
       for (var round = 0; round < 50; round++) {
         final batch = _queue.nextBatch(branchUid: ctx.branchUid);
         if (batch == null) break;
         final before = _progressMark();
+        if (batch.orders.isNotEmpty) await _queue.markOffered(batch);
         final data = await ref.read(apiClientProvider).post('/pos/offline-sync', body: batch.toWire());
-        final applied =
-            await _queue.applyAnswer(batch, SyncAnswer.fromJson(asMap(data)), now: clock());
+        final answer = SyncAnswer.fromJson(asMap(data));
+        await _keepSavedOrders(batch, answer);
+        final applied = await _queue.applyAnswer(batch, answer, now: clock());
+        _deferred = {..._deferred, ...applied.deferredKeys};
+        for (final o in applied.orders) {
+          if (o.result.deferred) whyDeferred ??= o.result.message;
+        }
         await _afterApplied(applied);
         deferred += applied.deferred;
         _publishQueue();
@@ -949,6 +1077,8 @@ class OfflineController extends Notifier<OfflineState> {
       debugPrint('POS offline sync failed: $e');
       error = L10n.ui.offCtlSyncFailed;
     }
+    // An order kept on the till: the server says why, in words for a cashier.
+    error ??= whyDeferred;
     if (error == null && deferred > 0) {
       // ERP ADR-0075 D-8: kept on the till, not lost; they post once the subscription is paid.
       error = L10n.ui.offCtlSyncDeferred(deferred);
@@ -963,6 +1093,7 @@ class OfflineController extends Notifier<OfflineState> {
     }
     state = state.copyWith(syncing: false);
     _publishQueue();
+    if (!state.floorWaits) unawaited(refreshFloor());
     if (error != null || stalled) {
       final wait = kSyncBackoff[(_syncFailures - 1).clamp(0, kSyncBackoff.length - 1)];
       _syncTimer?.cancel();
@@ -973,7 +1104,29 @@ class OfflineController extends Notifier<OfflineState> {
 
   String _progressMark() {
     final q = _queue.snapshot;
-    return '${q.sales.length}/${q.shifts.where((s) => !s.adopted).length}/${q.periods.length}';
+    return '${q.sales.length}/${q.shifts.where((s) => !s.adopted).length}/${q.periods.length}'
+        '/${q.openOrders.length}';
+  }
+
+  /// The orders the server now has go on the saved floor under its own uid and
+  /// number, BEFORE they leave the queue: should the line drop again before the
+  /// next refresh, an open table is still on this till.
+  Future<void> _keepSavedOrders(SyncBatch sent, SyncAnswer answer) async {
+    if (sent.orders.isEmpty) return;
+    final floor = ref.read(restaurantFloorProvider);
+    final settings = RestaurantSettings.parse(floor.snapshot.settings);
+    final byKey = {for (final o in sent.orders) o.clientKey: o};
+    for (final r in answer.orders) {
+      final o = byKey[r.clientKey];
+      final uid = r.orderUid;
+      if (o == null || uid == null || !r.saved) continue;
+      await floor.noteOrder({
+        ...o.toView(
+            servicePercent: settings?.percentFor(takeaway: o.orderType == 'TAKEAWAY') ?? 0),
+        'uid': uid,
+        'orderNumber': r.orderNumber ?? o.number,
+      }, branchUid: o.branchUid);
+    }
   }
 
   Future<void> _afterApplied(SyncApplied applied) async {

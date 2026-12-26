@@ -7776,5 +7776,121 @@
   "prtDepositsCash": "Booking deposits (cash)",
   "@prtDepositsCash": {
     "description": "where: Printed X-read and Z-read"
+  },
+  "restOffNeedsManager": "This needs a manager and the internet.",
+  "@restOffNeedsManager": {
+    "description": "where: Restaurant without internet > refused: void, cancel, discount, removing the charge"
+  },
+  "restOffItemLater": "This item can be changed when the internet is back.",
+  "@restOffItemLater": {
+    "description": "where: Restaurant without internet > changing an item from before the outage"
+  },
+  "restOffNotPossible": "Not possible without internet.",
+  "@restOffNotPossible": {
+    "description": "where: Restaurant without internet > refused: split, merge, transfer, move table"
+  },
+  "restOffNeedsInternet": "This needs the internet.",
+  "@restOffNeedsInternet": {
+    "description": "where: Restaurant without internet > refused: deliveries, bookings, tips on paid bills, sold-out changes"
+  },
+  "restOffDeposit": "The deposit cannot be used without internet. Take the full bill and give the deposit back later, or wait.",
+  "@restOffDeposit": {
+    "description": "where: Restaurant payment without internet > the guests paid a booking deposit"
+  },
+  "restOffUseMainTill": "No internet. Use the main till.",
+  "@restOffUseMainTill": {
+    "description": "where: Restaurant without internet > a device that is not the main till (title)"
+  },
+  "restOffUseMainTillBody": "Orders and payments go on at the main till. This device works again when the internet is back.",
+  "@restOffUseMainTillBody": {
+    "description": "where: Restaurant without internet > a device that is not the main till (text)"
+  },
+  "restOffStationNoPrinter": "{station} has no printer on this till. Tell them yourself.",
+  "@restOffStationNoPrinter": {
+    "description": "where: Restaurant without internet > after sending; station = name(s) of the kitchen or bar",
+    "placeholders": {
+      "station": {
+        "type": "String"
+      }
+    }
+  },
+  "restOffSending": "Sending orders",
+  "@restOffSending": {
+    "description": "where: Restaurant > the floor is locked after the internet came back (title)"
+  },
+  "restOffSendingBody": "The tables open again when the server has every order taken without internet.",
+  "@restOffSendingBody": {
+    "description": "where: Restaurant > the floor is locked after the internet came back (text)"
+  },
+  "restOffNoFloor": "This till has no saved tables and orders yet, so it cannot run the restaurant without internet.",
+  "@restOffNoFloor": {
+    "description": "where: Restaurant without internet > nothing was saved before the outage"
+  },
+  "restOffOldNotSent": "Items added before the internet went cannot be sent from here. Tell the kitchen or bar yourself.",
+  "@restOffOldNotSent": {
+    "description": "where: Restaurant without internet > Send, with unsent items from before the outage"
+  },
+  "restOffRefusedTitle": "Orders the server did not take",
+  "@restOffRefusedTitle": {
+    "description": "where: Offline sales screen > list of refused restaurant orders (title)"
+  },
+  "restOffRefusedExplain": "Tell a manager. Enter what is still needed as a new order, then close the note here.",
+  "@restOffRefusedExplain": {
+    "description": "where: Offline sales screen > list of refused restaurant orders (text)"
+  },
+  "restOffRefusedNoReason": "The server did not take this order.",
+  "@restOffRefusedNoReason": {
+    "description": "where: Offline sales screen > refused restaurant order without a reason"
+  },
+  "restOffAlreadyPaid": "This order is already paid on this till.",
+  "@restOffAlreadyPaid": {
+    "description": "where: Restaurant without internet > opening an order that was paid here"
+  },
+  "restOffOrderNotHere": "This is not saved on this till. Open it when the internet is back.",
+  "@restOffOrderNotHere": {
+    "description": "where: Restaurant without internet > an order or table this till does not know"
+  },
+  "restOffAddedByItself": "{name} is added to the bill by itself.",
+  "@restOffAddedByItself": {
+    "description": "where: Restaurant without internet > adding the service charge or delivery fee as an item",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "restOffChoiceNotHere": "This choice is not saved on this till. Pick another one.",
+  "@restOffChoiceNotHere": {
+    "description": "where: Restaurant without internet > an unknown choice on an item"
+  },
+  "restOffNoteTooLong": "The note is too long. Use 200 letters or less.",
+  "@restOffNoteTooLong": {
+    "description": "where: Restaurant without internet > item note"
+  },
+  "restOffChargeName": "Service charge",
+  "@restOffChargeName": {
+    "description": "where: Restaurant without internet > name of the charge when the till knows no other"
+  },
+  "restOffOrdersWaiting": "{count, plural, =1{1 order waiting to be sent} other{{count} orders waiting to be sent}}",
+  "@restOffOrdersWaiting": {
+    "description": "where: Offline strip and offline sales screen > restaurant orders not on the server yet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restOffRefusedCount": "{count, plural, =1{The server did not take 1 order. Open Details.} other{The server did not take {count} orders. Open Details.}}",
+  "@restOffRefusedCount": {
+    "description": "where: Offline strip > refused restaurant orders",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restOffPaymentHeld": "Payment for this order is waiting for a manager.",
+  "@restOffPaymentHeld": {
+    "description": "where: Restaurant order > paid without internet and held by the server"
   }
 }

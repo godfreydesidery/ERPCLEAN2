@@ -20,6 +20,7 @@ import '../../models/parties.dart';
 import '../../models/restaurant.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
+import '../../offline/offline_providers.dart';
 import '../../services/customer_display/customer_display.dart';
 import '../../state/app_controller.dart';
 import '../../state/cart_controller.dart';
@@ -135,8 +136,12 @@ class RestaurantCheckout {
 /// order has been paid (and shown), or null when the cashier backed out.
 Future<Receipt?> openRestaurantPaymentSheet(
     BuildContext context, WidgetRef ref, RestaurantCheckout checkout) async {
-  // Restaurant orders live on the server (offline phase 2 is not built).
-  if (ref.read(offlineControllerProvider).offline) {
+  // Without internet the main till takes the payment itself (ERP ADR-0085 D).
+  final line = ref.read(offlineControllerProvider);
+  if (line.restaurantOffline) {
+    return openOfflineRestaurantPayment(context, ref, checkout);
+  }
+  if (line.offline) {
     showToast(context, context.l10n.payRestaurantNeedsServer);
     return null;
   }
@@ -148,11 +153,20 @@ Future<Receipt?> openRestaurantPaymentSheet(
     await showCustomerPicker(context, ref);
     if (!context.mounted || ref.read(cartProvider).customer == null) return null;
   }
+  _offlineHandoffKey = null;
   final receipt = await showDialog<Receipt>(
     context: context,
     barrierDismissible: false,
     builder: (_) => _PaymentSheet(restaurant: checkout),
   );
+  final handoff = _offlineHandoffKey;
+  _offlineHandoffKey = null;
+  if (receipt == null && handoff != null && context.mounted) {
+    // The payment got no answer. The offline one goes under the same key, which
+    // the queue remembers with the order, so it is never booked twice.
+    if (!await switchToOffline(context, ref) || !context.mounted) return null;
+    return openOfflineRestaurantPayment(context, ref, checkout);
+  }
   if (receipt != null) {
     ref.read(priceCacheProvider).clear();
     final display = ref.read(customerDisplayProvider);
@@ -193,7 +207,29 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// It is written to device storage (see [PendingSaleStore]) BEFORE the POST,
   /// so it also survives the till being force-closed or losing power mid-sale —
   /// in memory alone it would be lost exactly when it matters most.
-  final String _txnId = ApiClient.newTxnId();
+  ///
+  /// On the restaurant's main till an order whose payment never got its answer
+  /// keeps that payment's key, also in a new sheet or without internet.
+  late final String _txnId = _rememberedKey ?? ApiClient.newTxnId();
+
+  bool get _keepsPaymentKeys => ref.read(offlineControllerProvider).restaurantMain == true;
+
+  String? get _rememberedKey {
+    final order = widget.restaurant?.order;
+    if (order == null || !_keepsPaymentKeys) return null;
+    return ref.read(offlineQueueProvider).snapshot.paymentKeys[order.uid];
+  }
+
+  /// Keeps the key on the disk before the payment is sent; null forgets it once
+  /// the server has said yes or no.
+  Future<void> _rememberKey(String orderUid, String? key) async {
+    if (!_keepsPaymentKeys) return;
+    try {
+      await ref.read(offlineQueueProvider).rememberPaymentKey(orderUid, key);
+    } catch (_) {
+      // The store cannot be opened, so nothing can be sold offline either.
+    }
+  }
 
   /// When this basket was taken to payment (K11). Sent as `capturedAt` so a
   /// basket that only reaches the server days later is refused as a stale
@@ -711,9 +747,11 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _offerCreditApproval = false;
     });
     try {
+      await _rememberKey(resto.order.uid, _txnId);
       final paid = await ref
           .read(restaurantServiceProvider)
           .pay(resto.order.uid, body, idempotencyKey: _txnId);
+      await _rememberKey(resto.order.uid, null);
       final sale = ref.read(saleServiceProvider);
       Receipt receipt;
       try {
@@ -769,7 +807,11 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     final undecided = !declaredNoWrite ||
         e.isAmbiguousWrite ||
         status == PosSaleFlowStatus.inFlight;
-    if (!undecided) await pendingStore?.clear();
+    if (!undecided) {
+      await pendingStore?.clear();
+      final order = widget.restaurant?.order;
+      if (order != null) await _rememberKey(order.uid, null);
+    }
     if (!mounted) return;
 
     final expired = status == PosSaleFlowStatus.rejected && isExpiredRefusal(e.errorCode);
@@ -1524,7 +1566,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// the sync answers ALREADY_POSTED instead of charging twice.
   Widget _finishOfflineOffer() {
     final s = ref.watch(offlineControllerProvider);
-    if (_resto != null || !s.serverDown || !s.tillAllowed || _busy) {
+    if ((_resto != null && s.restaurantMain != true) ||
+        !s.serverDown ||
+        !s.tillAllowed ||
+        _busy) {
       return const SizedBox.shrink();
     }
     return Padding(
