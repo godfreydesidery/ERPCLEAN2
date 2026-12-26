@@ -1,10 +1,12 @@
 package com.erp.modules.stock.service;
 
 import com.erp.modules.stock.domain.dto.AdjustStockRequest;
+import com.erp.modules.stock.domain.dto.AdjustmentReasonDto;
 import com.erp.modules.stock.domain.dto.OpeningBalanceRequest;
 import com.erp.modules.stock.domain.dto.SetReorderLevelRequest;
 import com.erp.modules.stock.domain.dto.StockMovementDto;
 import com.erp.modules.stock.domain.dto.StockOnHandDto;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -19,9 +21,13 @@ public interface StockService {
 
     /**
      * Record a manual ADJUSTMENT (+/-) for a stockable product at the caller's active branch.
-     * reason is mandatory (BR-STOCK-05). Gate: STOCK.ADJUST.
+     * reason is mandatory (BR-STOCK-05). Gate: STOCK.ADJUST. For user requests only: it applies
+     * the ADR-0084 C-1 rules on who may use which reason. Documents post through AdjustmentPoster.
      */
     StockMovementDto adjust(AdjustStockRequest request);
+
+    /** The reasons the caller may use, and in which direction (ADR-0084 C-1). */
+    List<AdjustmentReasonDto> adjustmentReasons(boolean serialTracked);
 
     /**
      * Seed an OPENING_BALANCE for a never-tracked (product, active branch).

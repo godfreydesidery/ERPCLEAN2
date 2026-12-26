@@ -33,13 +33,16 @@ enum TenderType {
       TenderType.values.firstWhere((t) => t.wire == w, orElse: () => cash);
 }
 
-/// `PosPayoutType` — REFUND / PAID_OUT / EXPENSE. All subtract from expected
-/// cash. EXPENSE is recorded only through the till-expense form (its own
-/// endpoint and permission); the Cash payout dialog offers the other two.
+/// `PosPayoutType` — REFUND / PAID_OUT / EXPENSE / SAFE_DROP. All subtract from
+/// expected cash. EXPENSE is recorded only through the till-expense form and
+/// SAFE_DROP only through the safe-drop form (each its own endpoint).
 enum PosPayoutType {
   refund('REFUND', 'Refund'),
   paidOut('PAID_OUT', 'Paid out'),
-  expense('EXPENSE', 'Expense');
+  expense('EXPENSE', 'Expense'),
+
+  /// Cash moved from the drawer to the till's safe (ERP ADR-0084 A-2).
+  safeDrop('SAFE_DROP', 'Safe drop');
 
   const PosPayoutType(this.wire, this.label);
   final String wire;
@@ -52,6 +55,7 @@ enum PosPayoutType {
         refund => t.enumLabelPayoutRefund,
         paidOut => t.enumLabelPayoutPaidOut,
         expense => t.enumLabelPayoutExpense,
+        safeDrop => t.enumLabelPayoutSafeDrop,
       };
 
   /// Unknown types fall back to PAID_OUT: a payout the client cannot name is

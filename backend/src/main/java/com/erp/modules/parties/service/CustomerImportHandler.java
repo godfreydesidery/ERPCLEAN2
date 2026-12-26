@@ -102,7 +102,8 @@ public class CustomerImportHandler implements BulkImportHandler {
                 ColumnSpec.of(COL_DISTRICT, false, "District."),
                 ColumnSpec.choice(COL_KIND, true, "Walk-in (cash) or a credit account.",
                         List.of(CustomerKind.CASH_WALK_IN.name(), CustomerKind.CREDIT_ACCOUNT.name())),
-                ColumnSpec.number(COL_CREDIT_AMOUNT, false, "Credit limit. Requires a currency when set."),
+                ColumnSpec.number(COL_CREDIT_AMOUNT, false, "Credit limit. Requires a currency when set. "
+                        + "Setting or changing it needs the permission to manage customer credit."),
                 ColumnSpec.of(COL_CREDIT_CURRENCY, false, "3-letter code, e.g. TZS."),
                 ColumnSpec.number(COL_TERMS_DAYS, false, "Payment terms in days."),
                 ColumnSpec.choice(COL_SEGMENT, false, "Commercial segment.",

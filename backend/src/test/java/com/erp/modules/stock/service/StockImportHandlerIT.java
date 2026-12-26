@@ -204,14 +204,14 @@ class StockImportHandlerIT extends PostgresIntegrationTest {
         stockService.openingBalance(new OpeningBalanceRequest(product.uid(), new BigDecimal("50"), null));
 
         RowOutcome o = handler.process(companyA.getId(),
-                row("Product Code", product.code(), "New On-Hand Qty", "45", "Reason", "DAMAGE",
+                row("Product Code", product.code(), "New On-Hand Qty", "45", "Reason", "RECEIPT_CORRECTION",
                         "Note", "flood"),
                 ImportMode.COMMIT, new ImportContext());
 
         assertThat(o.action()).isEqualTo(RowAction.UPDATE);
         assertThat(onHand(product.id())).isEqualByComparingTo("45");
         StockMovement last = lastMovement(product.id());
-        assertThat(last.getReasonCode()).isEqualTo(AdjustmentReason.DAMAGE.name());
+        assertThat(last.getReasonCode()).isEqualTo(AdjustmentReason.RECEIPT_CORRECTION.name());
         assertThat(last.getNote()).isEqualTo("flood");
     }
 
@@ -351,7 +351,8 @@ class StockImportHandlerIT extends PostgresIntegrationTest {
         asNonRoot(); // STOCK.IMPORT got them this far; INVENTORY.OPENING.SET posts the GL leg
 
         assertThatThrownBy(() -> handler.process(companyA.getId(),
-                row("Product Code", product.code(), "New On-Hand Qty", "5", "Unit Cost", "100"),
+                row("Product Code", product.code(), "New On-Hand Qty", "5", "Unit Cost", "100",
+                        "Reason", "OPENING_STOCK"),
                 ImportMode.COMMIT, new ImportContext()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("permission");

@@ -14,5 +14,11 @@ public record CreatePosTillRequest(
         @NotBlank String companyUid,
         @NotNull  Long   branchId,
         @NotBlank @Size(max = 60) String name,
-        String cashBankAccountUid   // nullable — defaults to company's default cash account
-) {}
+        String cashBankAccountUid,   // nullable — defaults to company's default cash account
+        String safeAccountUid        // nullable — no safe (ADR-0084 A-1)
+) {
+    public CreatePosTillRequest(String companyUid, Long branchId, String name,
+                                String cashBankAccountUid) {
+        this(companyUid, branchId, name, cashBankAccountUid, null);
+    }
+}

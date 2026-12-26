@@ -18,6 +18,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
+import '../../models/enums.dart';
 import '../../models/pos.dart';
 import '../../models/session_report.dart';
 import 'receipt_text.dart';
@@ -67,8 +68,10 @@ String buildXReadText({
 
   lines.add(rule(width));
   _row(lines, t.prtOpeningFloat, formatAmount(x.openingFloatAmount), width);
+  _floatAdded(lines, x.topUpTotal, width, t);
   _row(lines, t.prtCashSales, formatAmount(x.cashTenderAmount), width);
-  _payouts(lines, x.totalPayoutsNetAmount, x.payoutSubtotals, width, t);
+  _payouts(lines, x.otherPayoutsAmount, x.otherPayoutSubtotals, width, t);
+  _safeDrops(lines, x.safeDropTotal, width, t);
   lines.add(rule(width));
   _row(
       lines,
@@ -76,6 +79,7 @@ String buildXReadText({
       // POS-04: withheld for a reader who may not settle the till.
       x.expectedCashAmount == null ? '-' : formatAmount(x.expectedCashAmount!),
       width);
+  _counts(lines, x.counts, x.expectedCashAmount, width, t);
   lines.add(rule(width));
   _row(lines, t.prtInvoices, '${x.invoiceCount}', width);
 
@@ -116,8 +120,10 @@ String buildZReadText({
 
   lines.add(rule(width));
   _row(lines, t.prtOpeningFloat, formatAmount(z.openingFloatAmount), width);
+  _floatAdded(lines, z.topUpTotal, width, t);
   _row(lines, t.prtCashSales, formatAmount(z.cashTenderAmount), width);
-  _payouts(lines, z.totalPayoutsNetAmount, z.payoutSubtotals, width, t);
+  _payouts(lines, z.otherPayoutsAmount, z.otherPayoutSubtotals, width, t);
+  _safeDrops(lines, z.safeDropTotal, width, t);
   lines.add(rule(width));
   _row(lines, t.prtExpectedCash, formatAmount(z.expectedCashAmount), width);
   _row(lines, t.prtCountedCash, formatAmount(z.countedCashAmount), width);
@@ -127,6 +133,7 @@ String buildZReadText({
   for (final w in wrapText(_varianceWord(z.varianceAmount, t), width)) {
     lines.add(centered(w, width));
   }
+  _counts(lines, z.counts, z.expectedCashAmount, width, t);
   lines.add(rule(width));
   _row(lines, t.prtInvoices, '${z.invoiceCount}', width);
 
@@ -318,6 +325,47 @@ void _payouts(List<String> lines, double totalNet,
     final label = s.count == 0 ? '  $name' : '  $name (${s.count})';
     lines.add(leftRight(label, '-${formatAmount(s.amount)}', width));
   }
+}
+
+/// Cash moved from the safe to the drawer: it ADDS to what the drawer holds.
+/// Nothing at all when there was none — most tills have no safe.
+void _floatAdded(List<String> lines, double amount, int width, AppLocalizations t) {
+  if (amount == 0) return;
+  _row(lines, t.prtFloatAdded, '+${formatAmount(amount)}', width);
+}
+
+/// Cash moved from the drawer to the safe. Printed here only; the payouts above
+/// leave it out, so it is never deducted twice.
+void _safeDrops(List<String> lines, double amount, int width, AppLocalizations t) {
+  if (amount == 0) return;
+  _row(lines, t.prtSafeDrops, '-${formatAmount(amount)}', width);
+}
+
+/// Counted beside the system's figure for each payment type (ERP ADR-0084 A-4).
+///
+/// The system figure for cash is the expected cash printed above it. When that
+/// was withheld (POS-04 blind count) no system figure is printed for any type.
+void _counts(List<String> lines, List<SessionCount> counts, double? expectedCash,
+    int width, AppLocalizations t) {
+  if (counts.isEmpty) return;
+  lines.add(rule(width));
+  for (final w in wrapText(t.prtCountedSystem, width)) {
+    lines.add(centered(w, width));
+  }
+  for (final c in counts) {
+    lines.add(c.tenderType.labelIn(t));
+    _row(lines, '  ${t.prtCounted}', formatAmount(c.amount), width);
+    final system = systemAmountOf(c, expectedCash);
+    if (system == null) continue;
+    _row(lines, '  ${t.prtSystem}', formatAmount(system), width);
+    _row(lines, '  ${t.prtDifference}', formatAmount(c.amount - system), width);
+  }
+}
+
+/// What the system had for [c], or null when it must not be shown.
+double? systemAmountOf(SessionCount c, double? expectedCash) {
+  if (expectedCash == null) return null;
+  return c.tenderType == TenderType.cash ? expectedCash : c.systemAmount;
 }
 
 String _varianceWord(double variance, AppLocalizations t) {

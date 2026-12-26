@@ -51,6 +51,9 @@ describe('batch on stock forms', () => {
     comp.selectedCompanyId.set('10');
     comp.selectAdjustProduct(PRODUCT as never);
     expect(comp.adjustLotTracked()).toBe(true);
+    http.match((r) => r.url.includes('adjustments/reasons')).forEach((r) => {
+      if (!r.cancelled) r.flush([{ code: 'COUNT_CORRECTION', allowIncrease: true, allowDecrease: true }]);
+    });
     comp.adjustQty.set('2');
     comp.adjustExpiry.set('2027-05-01');
     comp.submitAdjust();

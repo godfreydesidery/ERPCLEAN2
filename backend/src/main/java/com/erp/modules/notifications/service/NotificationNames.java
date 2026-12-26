@@ -1,5 +1,6 @@
 package com.erp.modules.notifications.service;
 
+import com.erp.modules.approvals.domain.enums.PendingOperationType;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -49,6 +50,11 @@ public class NotificationNames {
 
     /** The number of a document sent for approval, or null for a type without one. */
     public String approvalDocumentNumber(Long companyId, String documentType, String uid) {
+        if (documentType != null && PendingOperationType.isOne(documentType)) {
+            // It has no number until it is posted; the summary says what it is.
+            return one("SELECT LEFT(summary, 100) FROM pending_operations WHERE company_id = ? AND uid = ?",
+                    companyId, uid);
+        }
         String table = switch (documentType == null ? "" : documentType) {
             case "PURCHASE_ORDER" -> "purchase_orders";
             case "SALES_ORDER" -> "sales_orders";

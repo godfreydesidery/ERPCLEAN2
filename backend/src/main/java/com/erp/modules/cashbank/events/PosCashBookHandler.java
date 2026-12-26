@@ -60,6 +60,9 @@ public class PosCashBookHandler implements DomainEventHandler {
             if (PosCashMovedPayload.KIND_VARIANCE_REVERSAL.equals(p.kind())) {
                 mirror.mirrorPosCashReversal(event.getCompanyId(), event.getBranchId(),
                         p.sourceUid(), p.journalEntryUid(), p.memo());
+            } else if (PosCashMovedPayload.KIND_TRANSFER.equals(p.kind())) {
+                mirror.mirrorPosTransfer(event.getCompanyId(), event.getBranchId(),
+                        p.sourceUid(), p.journalEntryUid(), p.memo());
             } else {
                 CashTxnType type = PosCashMovedPayload.KIND_VARIANCE.equals(p.kind())
                         ? CashTxnType.POS_VARIANCE : CashTxnType.POS_PAYOUT;

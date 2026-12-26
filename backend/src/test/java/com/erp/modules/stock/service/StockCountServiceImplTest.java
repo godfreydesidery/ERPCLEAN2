@@ -307,6 +307,7 @@ class StockCountServiceImplTest {
 
         assertThat(soh.getLastCountedAt()).isNull();
 
+        asSupervisor();
         service.post("SC-UID-0004", LocalDate.now());
 
         // Before the fix, last_counted_at had a column + getter but NO write path anywhere.
@@ -341,6 +342,7 @@ class StockCountServiceImplTest {
         assertThat(sohBeforePosting.getLastCountedAt()).isNull();
         assertThat(sohFresh.getLastCountedAt()).isNull();
 
+        asSupervisor();
         service.post("SC-UID-0005", LocalDate.now());
 
         assertThat(sohFresh.getLastCountedAt())
@@ -385,6 +387,7 @@ class StockCountServiceImplTest {
         when(valuation.revalueAdjustmentWithoutGl(any(), eq(soh2), any()))
                 .thenReturn(new BigDecimal("300.0000"));
 
+        asSupervisor();
         service.post("SC-UID-0006", LocalDate.now());
 
         // The GL-posting revalue form must never run for a count: it posted a journal per line
@@ -425,6 +428,7 @@ class StockCountServiceImplTest {
         when(movements.sumQuantityAtLocationSince(COMPANY_ID, BRANCH_ID, LOCATION_ID, PRODUCT_ID,
                 line.getUpdatedAt())).thenReturn(new BigDecimal("-3"));
 
+        asSupervisor();
         service.post("SC-UID-0008", LocalDate.now());
 
         // Before: variance = counted 10 − live 7 = +3 phantom units and a phantom GL gain.
@@ -452,6 +456,7 @@ class StockCountServiceImplTest {
         when(valuation.revalueAdjustmentWithoutGl(any(), any(), any()))
                 .thenReturn(new BigDecimal("-500.0000"));
 
+        asSupervisor();
         service.post("SC-UID-0009", LocalDate.now());
 
         assertThat(line.getVarianceQty()).isEqualByComparingTo("-1");
@@ -636,6 +641,32 @@ class StockCountServiceImplTest {
                         service.addLine("SC-UID-0415", new AddStockCountLineRequest("FOREIGN-UID")))
                 .isInstanceOf(com.erp.platform.common.api.NotFoundException.class);
         verify(countLines, never()).save(any(StockCountLine.class));
+    }
+
+    @Test
+    void post_byWhoeverEnteredTheQuantities_isRefused_butRootMay() {
+        StockCount count = countInCounting(417L, "SC-UID-0417");
+        StockCountLine line = countLine(517L, count.getId());
+        line.enterCount(BigDecimal.TEN, null, USER_ID);
+        when(countLines.findByStockCountIdOrderByLineNoAsc(417L)).thenReturn(List.of(line));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> service.post("SC-UID-0417", LocalDate.now()))
+                .isInstanceOf(com.erp.platform.common.api.ConflictException.class)
+                .hasMessageStartingWith("Someone else must post this count.");
+        assertThat(count.getApprovedBy()).isNull();
+
+        RequestContext.set(new RequestContext.Principal(
+                USER_ID, "counter@test.com", true, COMPANY_ID, BRANCH_ID, null));
+        service.post("SC-UID-0417", LocalDate.now());
+        assertThat(count.getApprovedBy()).isEqualTo(USER_ID);
+        verify(audit).record(org.mockito.ArgumentMatchers.argThat(
+                e -> com.erp.platform.audit.AuditActions.ROOT_BYPASS.equals(e.action())));
+    }
+
+    /** Whoever entered the quantities may not post them, so another user presses Post. */
+    private static void asSupervisor() {
+        RequestContext.set(new RequestContext.Principal(
+                USER_ID + 1, "supervisor@test.com", false, COMPANY_ID, BRANCH_ID, null));
     }
 
     @Test

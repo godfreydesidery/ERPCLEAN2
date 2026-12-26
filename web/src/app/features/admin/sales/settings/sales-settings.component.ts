@@ -170,6 +170,11 @@ export class SalesSettingsComponent {
   readonly fAllowBatchChoice = signal(false);
   readonly fNearExpiryDays = signal('90');
 
+  // ── Till cash controls (ADR-0084) ──────────────────────────────────────────
+  readonly fCountByDenomination = signal(false);
+  readonly fVarianceTolerance = signal('1000');
+  readonly fAllowSelfReconcile = signal(false);
+
   // ── Save state ─────────────────────────────────────────────────────────────
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
@@ -256,6 +261,9 @@ export class SalesSettingsComponent {
     this.fExpiredStockAction.set(s.expiredStockAction ?? 'APPROVE');
     this.fAllowBatchChoice.set(s.allowBatchChoice ?? false);
     this.fNearExpiryDays.set(String(s.nearExpiryDays ?? 90));
+    this.fCountByDenomination.set(s.posCountByDenomination ?? false);
+    this.fVarianceTolerance.set(String(s.posVarianceTolerance ?? 1000));
+    this.fAllowSelfReconcile.set(s.posAllowSelfReconcile ?? false);
   }
 
   save(): void {
@@ -294,6 +302,12 @@ export class SalesSettingsComponent {
       return;
     }
 
+    const tolerance = this.fVarianceTolerance().trim();
+    if (tolerance === '' || !(Number(tolerance) >= 0)) {
+      this.saveError.set('Enter the allowed cash difference as an amount of zero or more.');
+      return;
+    }
+
     this.saving.set(true);
     this.saveError.set(null);
 
@@ -315,6 +329,9 @@ export class SalesSettingsComponent {
       expiredStockAction: this.fExpiredStockAction(),
       allowBatchChoice: this.fAllowBatchChoice(),
       nearExpiryDays: nearDays,
+      posCountByDenomination: this.fCountByDenomination(),
+      posVarianceTolerance: Number(tolerance),
+      posAllowSelfReconcile: this.fAllowSelfReconcile(),
     };
 
     this.settingsService.update(request).subscribe({

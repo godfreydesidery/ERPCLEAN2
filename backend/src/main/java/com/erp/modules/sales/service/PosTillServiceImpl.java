@@ -5,6 +5,7 @@ import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.sales.domain.dto.CreatePosTillRequest;
 import com.erp.modules.sales.domain.dto.PosTillDto;
+import com.erp.modules.sales.domain.dto.UpdatePosTillRequest;
 import com.erp.modules.sales.domain.entity.PosSession;
 import com.erp.modules.sales.domain.entity.PosTill;
 import com.erp.modules.sales.domain.enums.PosSessionStatus;
@@ -69,6 +70,14 @@ public class PosTillServiceImpl implements PosTillService {
         this.numberGen    = numberGen;
     }
 
+    /** ADR-0084 A-1: the till's safe. Setter-injected so the hand-built unit tests are unchanged. */
+    private TillCashStore tillCash;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setTillCash(TillCashStore tillCash) {
+        this.tillCash = tillCash;
+    }
+
     @Override
     public PosTillDto createTill(CreatePosTillRequest req) {
         var company = companies.findByUid(req.companyUid())
@@ -84,6 +93,9 @@ public class PosTillServiceImpl implements PosTillService {
         // Generate a short per-company code (was left null forever — busy-day-sim bugfix; the
         // open-shift card needs something more legible than a blank field).
         till.setCode(numberGen.nextPosTill(company.getId()));
+        if (tillCash != null) {
+            till.setSafeAccountId(tillCash.requireSafeId(company.getId(), req.safeAccountUid()));
+        }
         till = tills.save(till);
 
         audit.record(AuditEvent.of(AuditActions.POS_TILL_CREATE, "pos_tills", till.getId(), till.getUid())
@@ -110,7 +122,8 @@ public class PosTillServiceImpl implements PosTillService {
                 PosTill::getId,
                 t -> sessions.findByPosTillIdAndStatus(t.getId(), PosSessionStatus.OPEN)));
         var names = cashierNames(openByTillId.values());
-        return rows.stream().map(t -> toDto(t, openByTillId.get(t.getId()), names)).toList();
+        var safes = safeLabels(companyId);
+        return rows.stream().map(t -> toDto(t, openByTillId.get(t.getId()), names, safes)).toList();
     }
 
     @Override
@@ -157,6 +170,25 @@ public class PosTillServiceImpl implements PosTillService {
         return toDto(till);
     }
 
+    @Override
+    public PosTillDto updateTill(String uid, UpdatePosTillRequest req) {
+        var till = requireTill(uid);
+        scopeGuard.assertCanActIn(RequestContext.get(), till.getCompanyId());
+        if (req.name() != null && !req.name().isBlank()) {
+            till.setName(req.name().trim());
+        }
+        Long before = till.getSafeAccountId();
+        till.setSafeAccountId(tillCash.requireSafeId(till.getCompanyId(), req.safeAccountUid()));
+        till.setUpdatedAt(Instant.now());
+        till.setUpdatedBy(actorId());
+        audit.record(AuditEvent.of(AuditActions.POS_TILL_UPDATE, "pos_tills", till.getId(), till.getUid())
+                .detail(Map.of("name", till.getName(),
+                        "safeAccountId", String.valueOf(till.getSafeAccountId()),
+                        "previousSafeAccountId", String.valueOf(before))));
+        tills.saveAndFlush(till);
+        return toDto(till);
+    }
+
     private PosTill requireTill(String uid) {
         return tills.findByUid(uid).orElseThrow(() -> NotFoundException.of("PosTill", uid));
     }
@@ -193,7 +225,12 @@ public class PosTillServiceImpl implements PosTillService {
      */
     private PosTillDto toDto(PosTill t) {
         var open = sessions.findByPosTillIdAndStatus(t.getId(), PosSessionStatus.OPEN);
-        return toDto(t, open, cashierNames(List.of(open)));
+        return toDto(t, open, cashierNames(List.of(open)),
+                t.getSafeAccountId() == null ? Map.of() : safeLabels(t.getCompanyId()));
+    }
+
+    private Map<Long, TillCashStore.SafeLabel> safeLabels(Long companyId) {
+        return tillCash == null ? Map.of() : tillCash.safeLabels(companyId);
     }
 
     /**
@@ -205,7 +242,9 @@ public class PosTillServiceImpl implements PosTillService {
      * A cashier IAM can no longer name falls back to that same neutral phrase; an internal id is
      * never surfaced as a label.
      */
-    private PosTillDto toDto(PosTill t, Optional<PosSession> open, Map<Long, String> cashierNames) {
+    private PosTillDto toDto(PosTill t, Optional<PosSession> open, Map<Long, String> cashierNames,
+                             Map<Long, TillCashStore.SafeLabel> safes) {
+        var safe = t.getSafeAccountId() == null ? null : safes.get(t.getSafeAccountId());
         Long cashierId = open.map(PosSession::getCashierId).orElse(null);
         return new PosTillDto(t.getId(), t.getUid(), t.getCompanyId(), t.getBranchId(),
                 t.getCode(), t.getName(), t.getCashBankAccountId(), t.getStatus(),
@@ -215,7 +254,9 @@ public class PosTillServiceImpl implements PosTillService {
                 cashierId == null ? null : cashierNames.getOrDefault(cashierId, UNNAMED_CASHIER),
                 open.map(PosSession::getOpenedAt).orElse(null),
                 t.isOfflineAllowed(),
-                t.getMobileUserId());
+                t.getMobileUserId(),
+                safe == null ? null : safe.uid(),
+                safe == null ? null : safe.name());
     }
 
     /** One IAM lookup for the cashiers holding the given sessions; empty when none are held. */

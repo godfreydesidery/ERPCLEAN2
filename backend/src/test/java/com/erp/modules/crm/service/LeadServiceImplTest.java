@@ -259,7 +259,7 @@ class LeadServiceImplTest {
                 CustomerKind.CASH_WALK_IN, null, null, null,
                 false, null, null, null, null, null,
                 com.erp.platform.common.domain.MasterStatus.ACTIVE, null,
-                null, 1L, null, null
+                null, 1L, null, null, false, null
         );
     }
 }

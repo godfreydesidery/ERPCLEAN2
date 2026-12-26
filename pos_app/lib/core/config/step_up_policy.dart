@@ -90,6 +90,12 @@ enum GatedAction {
   /// POS-05: a categorised till expense paid out of the drawer.
   expense,
 
+  /// Cash moved from the drawer to the till's safe (ERP ADR-0084 A-2).
+  safeDrop,
+
+  /// Cash moved from the safe to the drawer (ERP ADR-0084 A-3).
+  topUp,
+
   /// Cancel an item (or a whole order) already sent to the kitchen or bar.
   restaurantVoid,
 
@@ -143,6 +149,8 @@ class StepUpRule {
         GatedAction.expiredStock => t.stepUpExpiredTitle,
         GatedAction.payout => t.stepUpPayoutTitle,
         GatedAction.expense => t.stepUpExpenseTitle,
+        GatedAction.safeDrop => t.stepUpSafeDropTitle,
+        GatedAction.topUp => t.stepUpTopUpTitle,
         GatedAction.restaurantVoid => t.stepUpRestaurantVoidTitle,
         GatedAction.restaurantTransfer => t.stepUpRestaurantTransferTitle,
         GatedAction.offlineSwitch => t.stepUpOfflineSwitchTitle,
@@ -161,6 +169,8 @@ class StepUpRule {
         GatedAction.expiredStock => t.stepUpExpiredPurpose,
         GatedAction.payout => t.stepUpPayoutPurpose,
         GatedAction.expense => t.stepUpExpensePurpose,
+        GatedAction.safeDrop => t.stepUpSafeDropPurpose,
+        GatedAction.topUp => t.stepUpTopUpPurpose,
         GatedAction.restaurantVoid => t.stepUpRestaurantVoidPurpose,
         GatedAction.restaurantTransfer => t.stepUpRestaurantTransferPurpose,
         GatedAction.offlineSwitch => t.stepUpOfflineSwitchPurpose,
@@ -268,6 +278,18 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
   ),
   GatedAction.expense: StepUpRule(
     action: GatedAction.expense,
+    requiresApproval: true,
+    permissionCode: 'POS.SESSION.RECONCILE',
+  ),
+  // ADR-0084 A-2 / A-3: a safe drop is approved exactly like a paid-out, and a
+  // top-up always needs a holder of this code (the operator, or an approver).
+  GatedAction.safeDrop: StepUpRule(
+    action: GatedAction.safeDrop,
+    requiresApproval: true,
+    permissionCode: 'POS.SESSION.RECONCILE',
+  ),
+  GatedAction.topUp: StepUpRule(
+    action: GatedAction.topUp,
     requiresApproval: true,
     permissionCode: 'POS.SESSION.RECONCILE',
   ),

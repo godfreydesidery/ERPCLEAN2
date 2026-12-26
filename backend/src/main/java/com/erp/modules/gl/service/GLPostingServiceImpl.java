@@ -84,7 +84,12 @@ public class GLPostingServiceImpl implements GLPostingService {
     }
 
     @Override
-    public JournalEntryDto post(JournalEntryDraft draft) {
+    public void validate(JournalEntryDraft draft) {
+        check(draft);
+    }
+
+    /** Everything that can refuse a journal; returns its period and total. */
+    private Checked check(JournalEntryDraft draft) {
         // 1. ≥2 lines (BR-GL-01)
         List<JournalEntryDraft.LineDraft> draftLines = draft.lines();
         if (draftLines == null || draftLines.size() < 2) {
@@ -138,7 +143,18 @@ public class GLPostingServiceImpl implements GLPostingService {
         }
 
         // 4. Resolve OPEN fiscal period for the posting date (BR-GL-03)
-        FiscalPeriod period = periodResolver.resolveOpen(draft.companyId(), draft.postingDate());
+        return new Checked(periodResolver.resolveOpen(draft.companyId(), draft.postingDate()), totalDebit);
+    }
+
+    private record Checked(FiscalPeriod period, BigDecimal total) {}
+
+    @Override
+    public JournalEntryDto post(JournalEntryDraft draft) {
+        Checked checked = check(draft);
+        FiscalPeriod period = checked.period();
+        BigDecimal totalDebit = checked.total();
+        BigDecimal totalCredit = checked.total();
+        List<JournalEntryDraft.LineDraft> draftLines = draft.lines();
 
         // 5. Allocate JB-#### (concurrency-safe, ADR-0007 D-6/ADR-0013 D-3)
         String batchNumber = batchNumberGen.next(draft.companyId());

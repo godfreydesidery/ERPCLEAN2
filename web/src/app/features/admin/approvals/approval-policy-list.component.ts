@@ -12,6 +12,7 @@ import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { BranchService } from '../branch/branch.service';
+import { documentTypeLabel, documentTypeOptions } from './document-type.util';
 import { ApprovalsService } from './approvals.service';
 import type { ApprovalPolicyPage } from './approvals.service';
 import {
@@ -68,6 +69,8 @@ export class ApprovalPolicyListComponent {
   // ── Create form ───────────────────────────────────────────────────────────────
   readonly showCreateForm = signal(false);
   readonly newDocumentType = signal('');
+  readonly documentTypes = documentTypeOptions();
+  readonly docTypeLabel = documentTypeLabel;
   readonly newName = signal('');
   readonly newBranchScope = signal<PolicyBranchScope>('COMPANY_WIDE');
   readonly newBranchUid = signal('');

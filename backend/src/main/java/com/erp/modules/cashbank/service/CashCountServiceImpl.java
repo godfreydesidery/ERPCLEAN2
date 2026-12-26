@@ -218,6 +218,17 @@ public class CashCountServiceImpl implements CashCountService {
                     "Record the denomination count before reconciling this cash count.");
         }
 
+        // ADR-0084 A-9: a shift's over/short is booked when it is reconciled; booking this count's
+        // difference before that would book the same money twice.
+        int waiting = saleTenderAccounts.closedShiftsNotReconciled(
+                count.getCompanyId(), count.getCashAccountId());
+        if (waiting > 0) {
+            throw new ConflictException((waiting == 1
+                    ? "1 closed shift of the tills on this account is"
+                    : waiting + " closed shifts of the tills on this account are")
+                    + " not reconciled yet. Reconcile the shifts first, then this cash count.");
+        }
+
         // ARC-01: a count on a sales-taking account opened before the cash book carried sales
         // derived an "expected" without them - its "over" would be the day's takings again.
         CashBankAccount countedTill = accounts

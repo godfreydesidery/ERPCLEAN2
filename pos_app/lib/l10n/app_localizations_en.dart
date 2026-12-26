@@ -216,6 +216,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get enumLabelPayoutExpense => 'Expense';
 
   @override
+  String get enumLabelPayoutSafeDrop => 'Safe drop';
+
+  @override
   String get enumLabelModeSupermarket => 'Supermarket';
 
   @override
@@ -296,6 +299,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get stepUpExpensePurpose =>
       'Pay a business expense out of the drawer.';
+
+  @override
+  String get stepUpSafeDropTitle => 'Manager approval — safe drop';
+
+  @override
+  String get stepUpSafeDropPurpose => 'Move cash from the drawer to the safe.';
+
+  @override
+  String get stepUpTopUpTitle => 'Manager approval — add float';
+
+  @override
+  String get stepUpTopUpPurpose => 'Move cash from the safe to the drawer.';
 
   @override
   String get stepUpRestaurantVoidTitle => 'Manager approval — void';
@@ -1513,6 +1528,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prtPayouts => 'Payouts';
+
+  @override
+  String get prtFloatAdded => 'Float added';
+
+  @override
+  String get prtSafeDrops => 'Safe drops';
+
+  @override
+  String get prtCountedSystem => 'COUNTED AND SYSTEM';
+
+  @override
+  String get prtCounted => 'Counted';
+
+  @override
+  String get prtSystem => 'System';
+
+  @override
+  String get prtDifference => 'Difference';
 
   @override
   String get prtSlipTakeaway => 'TAKEAWAY';
@@ -3446,6 +3479,136 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionReconcileButton => 'Reconcile';
+
+  @override
+  String get sessionSafeDropTitle => 'Safe drop';
+
+  @override
+  String sessionSafeDropSubtitle(String safe) {
+    return 'Move cash from the drawer to $safe — manager approves';
+  }
+
+  @override
+  String get sessionTopUpTitle => 'Add float';
+
+  @override
+  String sessionTopUpSubtitle(String safe) {
+    return 'Move cash from $safe to the drawer — manager approves';
+  }
+
+  @override
+  String sessionSafeDropHint(String safe) {
+    return 'Count the cash, put it in $safe, then record it here.';
+  }
+
+  @override
+  String sessionTopUpHint(String safe) {
+    return 'Take the cash from $safe, put it in the drawer, then record it here.';
+  }
+
+  @override
+  String get sessionNoteOptional => 'Note (optional)';
+
+  @override
+  String sessionSafeDropDetail(String amount, String safe) {
+    return '$amount to $safe';
+  }
+
+  @override
+  String sessionTopUpDetail(String amount, String safe) {
+    return '$amount from $safe';
+  }
+
+  @override
+  String sessionSafeDropRecorded(String amount) {
+    return 'Safe drop recorded: $amount.';
+  }
+
+  @override
+  String sessionTopUpRecorded(String amount) {
+    return 'Float added: $amount.';
+  }
+
+  @override
+  String get sessionFloatAdded => 'Float added';
+
+  @override
+  String get sessionSafeDrops => 'Safe drops';
+
+  @override
+  String get sessionCountNotesPrompt =>
+      'Count the notes and coins in the drawer. Enter how many of each.';
+
+  @override
+  String get sessionCountNotes => 'Notes';
+
+  @override
+  String get sessionCountCoins => 'Coins';
+
+  @override
+  String sessionCountNoteOrCoin(String value) {
+    return '$value (note or coin)';
+  }
+
+  @override
+  String sessionCountHowMany(String value) {
+    return 'How many of $value';
+  }
+
+  @override
+  String get sessionCountCashTotal => 'Cash counted';
+
+  @override
+  String sessionCountMobileLabel(String currency) {
+    return 'Mobile money total ($currency), optional';
+  }
+
+  @override
+  String sessionCountCardLabel(String currency) {
+    return 'Card total ($currency), optional';
+  }
+
+  @override
+  String get sessionCountedSystem => 'Counted and system';
+
+  @override
+  String sessionCountLine(String counted) {
+    return 'Counted $counted';
+  }
+
+  @override
+  String sessionCountSystemLine(
+    String counted,
+    String system,
+    String difference,
+  ) {
+    return 'Counted $counted, system $system, difference $difference';
+  }
+
+  @override
+  String get sessionExpectedFormulaSafe =>
+      'Expected = float + float added + cash sales − payouts − safe drops (cash tenders only; card & mobile money settle separately).';
+
+  @override
+  String sessionReconcileDifference(String amount) {
+    return 'Cash difference: $amount';
+  }
+
+  @override
+  String get sessionVarianceReasonRequired =>
+      'Reason for the difference (required)';
+
+  @override
+  String get sessionVarianceReasonOptional =>
+      'Reason for the difference (optional)';
+
+  @override
+  String get sessionVarianceReasonMissing =>
+      'Give the reason for the cash difference (at least 3 letters).';
+
+  @override
+  String get sessionOwnShiftRefused =>
+      'You cannot confirm your own shift. Ask a supervisor to confirm it.';
 
   @override
   String get sessionSyncBeforeClosingTitle => 'Sync before closing';

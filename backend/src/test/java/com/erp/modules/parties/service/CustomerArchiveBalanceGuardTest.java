@@ -44,7 +44,9 @@ class CustomerArchiveBalanceGuardTest {
         service = new CustomerServiceImpl(customers, mock(CustomerBranchRepository.class),
                 mock(PaymentTermsRepository.class), mock(PriceListRepository.class),
                 mock(AgentRepository.class), mock(PartyCodeGenerator.class),
-                mock(PartyBranchGuard.class), mock(ScopeGuard.class), audit, arBalance);
+                mock(PartyBranchGuard.class), mock(ScopeGuard.class), audit, arBalance,
+                mock(com.erp.platform.security.PermissionResolver.class),
+                mock(com.erp.modules.iam.repository.CompanyRepository.class));
         customer = mock(Customer.class);
         when(customer.getId()).thenReturn(7L);
         when(customer.getUid()).thenReturn("KIBO");

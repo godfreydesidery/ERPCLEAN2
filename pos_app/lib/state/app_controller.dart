@@ -674,10 +674,13 @@ class AppController extends Notifier<AppData> {
 
   /// Refresh the shift from the server.
   Future<void> refreshShift() async {
-    final uid = state.shift?.uid;
+    final before = state.shift;
+    final uid = before?.uid;
     if (uid == null) return;
     try {
       final s = await ref.read(sessionServiceProvider).getByUid(uid);
+      // Closed or replaced while this was being read: the newer copy stays.
+      if (!identical(state.shift, before)) return;
       state = state.copyWith(shift: s);
     } catch (_) {/* keep last-known on a transient read error */}
   }

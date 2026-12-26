@@ -124,6 +124,7 @@ public final class AuditActions {
     // -- Customer lifecycle (ADR-0006 D-12) -----------------------------------
     public static final String CUSTOMER_CREATE        = "CUSTOMER.CREATE";
     public static final String CUSTOMER_UPDATE        = "CUSTOMER.UPDATE";
+    public static final String CUSTOMER_CREDIT_UPDATE = "CUSTOMER.CREDIT.UPDATE";
     public static final String CUSTOMER_ARCHIVE       = "CUSTOMER.ARCHIVE";
     public static final String CUSTOMER_RESTORE       = "CUSTOMER.RESTORE";
     public static final String CUSTOMER_BRANCH_ADD    = "CUSTOMER.BRANCH.ADD";
@@ -321,6 +322,7 @@ public final class AuditActions {
     public static final String CASH_ACCOUNT_CREATE     = "CASH.ACCOUNT.CREATE";
     public static final String CASH_ACCOUNT_UPDATE     = "CASH.ACCOUNT.UPDATE";
     public static final String CASH_TRANSFER_RECORD    = "CASH.TRANSFER.RECORD";
+    public static final String CASH_DEPOSIT_RECORD     = "CASH.DEPOSIT.RECORD";
     public static final String CASH_ENTRY_RECORD       = "CASH.ENTRY.RECORD";
     public static final String CASH_SETTLEMENT_RECORD  = "CASH.SETTLEMENT.RECORD";
     /** G-14: the one-off back-fill of cash-book rows for sales re-posted before the cash book followed. */
@@ -391,6 +393,10 @@ public final class AuditActions {
     public static final String APPROVAL_STEP_DECIDE       = "APPROVAL.STEP.DECIDE";
     public static final String APPROVAL_REQUEST_RECALL    = "APPROVAL.REQUEST.RECALL";
     public static final String APPROVAL_REQUEST_CANCEL    = "APPROVAL.REQUEST.CANCEL";
+    // Payments and journals that wait for a second person (ADR-0084 B-1)
+    public static final String PENDING_OPERATION_SUBMIT   = "PENDING.OPERATION.SUBMIT";
+    public static final String PENDING_OPERATION_POST     = "PENDING.OPERATION.POST";
+    public static final String PENDING_OPERATION_CANCEL   = "PENDING.OPERATION.CANCEL";
     // ---- Multi-level BOM (ADR-0026) ----
     public static final String BOM_CREATE          = "BOM.CREATE";
     public static final String BOM_UPDATE          = "BOM.UPDATE";
@@ -521,6 +527,7 @@ public final class AuditActions {
     // POS session lifecycle
     public static final String POS_SESSION_OPEN          = "POS.SESSION.OPEN";
     public static final String POS_SESSION_PAYOUT        = "POS.SESSION.PAYOUT";
+    public static final String POS_SESSION_TOP_UP        = "POS.SESSION.TOP_UP";
     public static final String POS_SESSION_CLOSE         = "POS.SESSION.CLOSE";
     public static final String POS_SESSION_RECONCILE     = "POS.SESSION.RECONCILE";
     /**

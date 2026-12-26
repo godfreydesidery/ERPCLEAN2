@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 
 import { RecordPaymentComponent } from './record-payment.component';
@@ -13,6 +13,8 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
+import { PendingOperationsService } from '../approvals/pending-operations.service';
+import { assertA11y } from '../../../../testing/a11y.helper';
 import { CashbankService } from '../cashbank/cashbank.service';
 
 // Record Payment guard: submit must be disabled when zero bills are selected,
@@ -288,5 +290,52 @@ describe('RecordPaymentComponent — bill-selection guard', () => {
     expect(text).toContain('PMT-001');
     expect(text).toContain('Paid from CRDB Main');
     expect(text).not.toContain('undefined');
+  });
+});
+
+describe('RecordPaymentComponent — approval (ADR-0084)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function render(required: boolean) {
+    makeBed();
+    const pending = {
+      isRequired: vi.fn(() => of(required)),
+      submit: vi.fn(() => of({ uid: 'OP1', summary: 'Payment to Acme Supplies' })),
+    };
+    TestBed.overrideProvider(PendingOperationsService, { useValue: pending });
+    const fixture = TestBed.createComponent(RecordPaymentComponent);
+    const comp = fixture.componentInstance as any;
+    primeSupplierSelected(comp);
+    comp.bills.set([makePayableBill('B1', 500)]);
+    comp.toggleBill('B1', true);
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(300);
+    fixture.detectChanges();
+    return { pending, fixture, comp, ap: TestBed.inject(ApService) as any, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('sends for approval, with the same body, instead of recording', async () => {
+    const { pending, fixture, comp, ap, el } = await render(true);
+    expect(pending.isRequired).toHaveBeenCalledWith('PAYMENT_RUN', 500, undefined);
+    expect(el.querySelector('button[type=submit]')?.textContent).toContain('Send for approval');
+    vi.useRealTimers();
+    await assertA11y(fixture);
+    comp.submit();
+    expect(ap.paymentRun).not.toHaveBeenCalled();
+    expect(pending.submit).toHaveBeenCalledWith('PAYMENT_RUN', expect.objectContaining({ supplierUid: 'SUP1', billUids: ['B1'] }));
+  }, 15_000);
+
+  it('changes to Send for approval when the server refuses to record it', async () => {
+    const { pending, fixture, comp, ap, el } = await render(false);
+    expect(el.querySelector('button[type=submit]')?.textContent).toContain('Record Payment');
+    ap.paymentRun.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409, error: { errors: ['This payment needs approval. Send it for approval.'] },
+    })));
+    pending.isRequired.mockReturnValue(of(true));
+    comp.submit();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('This payment needs approval. Send it for approval.');
+    expect(el.querySelector('button[type=submit]')?.textContent).toContain('Send for approval');
   });
 });

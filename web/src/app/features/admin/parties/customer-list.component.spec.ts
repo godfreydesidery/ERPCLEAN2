@@ -105,7 +105,7 @@ describe('CustomerListComponent — BR-PARTY-04 client-side guard', () => {
         {
           provide: SessionStore,
           useValue: {
-            hasPermission: vi.fn(() => false),
+            hasPermission: vi.fn((code: string) => code === 'CUSTOMER.CREDIT.MANAGE'),
             isAuthenticated: signal(true),
             user: signal(null),
             permissions: signal([]),
@@ -188,6 +188,17 @@ describe('CustomerListComponent — BR-PARTY-04 client-side guard', () => {
     expect(req.region).toBe('Dar es Salaam');
     expect(req.creditLimit).toEqual({ amount: '500000.00', currency: 'TZS' });
     expect(req.paymentTermsDays).toBe(30);
+  });
+
+  it('sends no credit limit from someone who may not manage credit', async () => {
+    vi.mocked(TestBed.inject(SessionStore).hasPermission).mockReturnValue(false);
+    const comp = TestBed.createComponent(CustomerListComponent).componentInstance;
+    await vi.runAllTimersAsync();
+    comp.newDisplayName.set('Credit Co');
+    comp.newCustomerKind.set('CREDIT_ACCOUNT');
+    comp.newCreditAmount.set('500');
+    comp.create();
+    expect(createSpy.mock.calls[0][0].creditLimit).toBeUndefined();
   });
 
   it('PSL-01: a cash customer never sends a credit limit or terms, and a bad limit is rejected', async () => {

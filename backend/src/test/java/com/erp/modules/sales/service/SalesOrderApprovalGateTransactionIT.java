@@ -107,6 +107,7 @@ class SalesOrderApprovalGateTransactionIT extends PostgresIntegrationTest {
     @Autowired private SalesSettingsService   salesSettingsService;
     @Autowired private ApprovalPolicyService  approvalPolicyService;
     @Autowired private ApprovalEngine         approvalEngine;
+    @Autowired private com.erp.modules.approvals.service.ApprovalDecisionService approvalDecisionService;
 
     private static final String DOC_TYPE = "SALES_ORDER";
 
@@ -192,6 +193,39 @@ class SalesOrderApprovalGateTransactionIT extends PostgresIntegrationTest {
         setCtx();
         SalesOrderDto reread = salesOrderService.getByUid(so.uid());
         assertThat(reread.status()).isEqualTo(SalesOrderStatus.DRAFT.name());
+    }
+
+    @Test
+    void recallingTheRequest_doesNotFreeTheOrder_itIsSentForApprovalAgain() {
+        roles.save(new Role("SALES_APPROVER", "Sales Approver"));
+        approvalPolicyService.create(new CreateApprovalPolicyRequest(
+                company.getId(), DOC_TYPE, "SO threshold policy",
+                PolicyBranchScope.COMPANY_WIDE, null,
+                new BigDecimal("1000"), null, null,
+                List.of(new PolicyStepInputDto(1, "SALES_APPROVER"))));
+        SalesOrderDto so = orderOverThreshold();
+        setCtx();
+        assertThatThrownBy(() -> salesOrderService.confirm(so.uid())).isInstanceOf(IllegalStateException.class);
+        String requestUid = approvalEngine.getApprovalState(DOC_TYPE, so.uid(), company.getId())
+                .orElseThrow().uid();
+
+        approvalDecisionService.recall(requestUid);
+        setCtx();
+        assertThatThrownBy(() -> salesOrderService.confirm(so.uid()))
+                .as("ADR-0084 B-2: a recalled request used to let the order through")
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("submitted for approval");
+        assertThat(approvalEngine.getApprovalState(DOC_TYPE, so.uid(), company.getId()).orElseThrow().status())
+                .isEqualTo(ApprovalRequestStatus.PENDING);
+
+        // Withdrawn again, and sent again by hand this time.
+        approvalDecisionService.recall(requestUid);
+        setCtx();
+        salesOrderService.submitForApproval(so.uid());
+        assertThat(approvalEngine.getApprovalState(DOC_TYPE, so.uid(), company.getId()).orElseThrow().status())
+                .isEqualTo(ApprovalRequestStatus.PENDING);
+        setCtx();
+        assertThat(salesOrderService.getByUid(so.uid()).status()).isEqualTo(SalesOrderStatus.DRAFT.name());
     }
 
     // =========================================================================

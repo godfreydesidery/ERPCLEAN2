@@ -65,7 +65,7 @@ public class PosSession extends UidEntity {
     @Setter
     private BigDecimal countedCashAmount;
 
-    /** System-computed expected cash = opening + cash sales + CASH_IN payouts - CASH_OUT payouts. */
+    /** System-computed expected cash = opening + top-ups + cash taken - payouts (safe drops included). */
     @Column(name = "expected_cash_amount", precision = 19, scale = 4)
     @Setter
     private BigDecimal expectedCashAmount;
@@ -79,6 +79,16 @@ public class PosSession extends UidEntity {
     @Column(name = "variance_journal_id")
     @Setter
     private Long varianceJournalId;
+
+    /** Why the cash did not match, given at reconcile (V136, ADR-0084 A-6). */
+    @Column(name = "variance_reason", length = 255)
+    @Setter
+    private String varianceReason;
+
+    /** FK → app_users.id; who reconciled the shift. */
+    @Column(name = "reconciled_by")
+    @Setter
+    private Long reconciledBy;
 
     @Column(name = "notes", length = 500)
     @Setter

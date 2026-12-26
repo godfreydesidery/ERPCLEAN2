@@ -1,0 +1,165 @@
+<section class="admin-page">
+  @if (mayAct()) {
+    <div class="mb-3">
+      <a routerLink="/admin/approvals/waiting" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Waiting to Post
+      </a>
+    </div>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <output class="text-muted d-flex align-items-center gap-2">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading…
+      </output>
+    }
+    @case ('forbidden') {
+      <p class="text-muted" role="alert">
+        <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>You don't have permission to view this entry.
+      </p>
+    }
+    @case ('error') {
+      <p class="text-danger" role="alert">
+        <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load this entry. Please try again.
+      </p>
+    }
+    @default {
+      @if (operation(); as op) {
+        <header class="erp-page-head">
+          <div class="erp-page-head__titles">
+            <h1>{{ typeLabel(op.documentType) }}</h1>
+            <p class="subtitle">{{ op.summary }}</p>
+          </div>
+          <div class="erp-page-head__actions">
+            @if (status(); as s) {
+              <span [class]="'status-tag status-tag--' + s.tone">
+                <span class="status-tag__dot" aria-hidden="true"></span>{{ s.label }}
+              </span>
+            }
+            @if (canPost()) {
+              <button type="button" class="btn btn-primary btn-sm" [disabled]="busy()" (click)="post()">
+                <i class="bi bi-check-lg me-1" aria-hidden="true"></i>Post
+              </button>
+            }
+            @if (open() && mayAct()) {
+              <button type="button" class="btn btn-outline-danger btn-sm" [disabled]="busy()" (click)="cancel()">
+                Cancel entry
+              </button>
+            }
+          </div>
+        </header>
+
+        @if (actionError(); as msg) {
+          <p class="text-danger" role="alert"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ msg }}</p>
+        }
+        @if (open()) {
+          <p class="text-muted small">
+            @if (canPost()) {
+              This is approved but not posted yet. Press Post to record it.
+            } @else {
+              Nothing is recorded until this is approved and someone posts it. Only the person who entered it can cancel it.
+            }
+          </p>
+        }
+
+        <div class="erp-card mb-3">
+          <div class="erp-card__body">
+            <dl class="row mb-0">
+              <dt class="col-sm-3">Amount</dt>
+              <dd class="col-sm-9">{{ op.currency }} {{ fmtMoney(op.amount) }}</dd>
+              <dt class="col-sm-3">Entered by</dt>
+              <dd class="col-sm-9">{{ op.createdByName || '—' }}, {{ op.createdAt | appDate:'datetime' }}</dd>
+              @if (op.approvalRequestUid && canSeeRequest()) {
+                <dt class="col-sm-3">Approval</dt>
+                <dd class="col-sm-9">
+                  <a [routerLink]="['/admin/approvals/requests/uid', op.approvalRequestUid]">See the approval request</a>
+                </dd>
+              }
+              @if (op.postedAt) {
+                <dt class="col-sm-3">Posted by</dt>
+                <dd class="col-sm-9">{{ op.postedByName || '—' }}, {{ op.postedAt | appDate:'datetime' }}</dd>
+              }
+              @if (postedRoute(); as route) {
+                <dt class="col-sm-3">Recorded as</dt>
+                <dd class="col-sm-9">
+                  <a [routerLink]="route">{{ op.documentType === 'MANUAL_JOURNAL' ? 'Open the journal' : 'Open the payment' }}</a>
+                </dd>
+              }
+            </dl>
+          </div>
+        </div>
+
+        @if (payment(); as p) {
+          <div class="erp-card mb-3">
+            <div class="erp-card__head"><h2>What will be paid</h2></div>
+            <div class="erp-card__body">
+              <dl class="row mb-0">
+                <dt class="col-sm-3">Payment date</dt>
+                <dd class="col-sm-9">{{ p.date | appDate }}</dd>
+                <dt class="col-sm-3">Paid by</dt>
+                <dd class="col-sm-9">{{ p.tenderType | enumLabel }}</dd>
+                <dt class="col-sm-3">Bank reference</dt>
+                <dd class="col-sm-9">{{ p.reference || '—' }}</dd>
+                <dt class="col-sm-3">Bills</dt>
+                <dd class="col-sm-9">
+                  @if (p.bills.length === 0) {
+                    All bills due
+                  } @else {
+                    {{ p.bills.length }}
+                    <ul class="mb-0">
+                      @for (b of p.bills; track b.uid) {
+                        @if (names()[b.uid]; as label) {
+                          <li>
+                            <a [routerLink]="['/admin/ap/supplier-bills/uid', b.uid]">{{ label }}</a>:
+                            {{ b.amount === null ? 'paid in full' : fmtMoney(b.amount) }}
+                          </li>
+                        }
+                      }
+                    </ul>
+                  }
+                </dd>
+              </dl>
+            </div>
+          </div>
+        }
+
+        @if (journal(); as j) {
+          <div class="erp-card mb-3">
+            <div class="erp-card__head"><h2>What will be posted</h2></div>
+            <div class="erp-card__body">
+              <dl class="row">
+                <dt class="col-sm-3">Posting date</dt>
+                <dd class="col-sm-9">{{ j.postingDate | appDate }}</dd>
+                <dt class="col-sm-3">Description</dt>
+                <dd class="col-sm-9">{{ j.description }}</dd>
+              </dl>
+              <div class="erp-table-wrap">
+                <table class="erp-table">
+                  <caption class="visually-hidden">Journal lines</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Account</th>
+                      <th scope="col">Note</th>
+                      <th scope="col" class="num">Debit</th>
+                      <th scope="col" class="num">Credit</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (l of j.lines; track $index) {
+                      <tr>
+                        <td>{{ names()[l.accountUid] || '—' }}</td>
+                        <td>{{ l.lineMemo || '—' }}</td>
+                        <td class="num">{{ fmtMoney(l.debitAmount) }}</td>
+                        <td class="num">{{ fmtMoney(l.creditAmount) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+</section>

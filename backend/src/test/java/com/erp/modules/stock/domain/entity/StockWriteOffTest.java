@@ -61,5 +61,6 @@ class StockWriteOffTest {
         assertThat(WriteOffReason.DAMAGE.adjustmentReason()).isEqualTo(AdjustmentReason.DAMAGE);
         assertThat(WriteOffReason.RECALL.adjustmentReason()).isEqualTo(AdjustmentReason.OTHER);
         assertThat(WriteOffReason.OTHER.adjustmentReason()).isEqualTo(AdjustmentReason.OTHER);
+        assertThat(WriteOffReason.SHRINKAGE.adjustmentReason()).isEqualTo(AdjustmentReason.SHRINKAGE);
     }
 }

@@ -104,6 +104,20 @@ public class SalesSettingsServiceImpl implements SalesSettingsService {
             }
             s.setNearExpiryDays(req.nearExpiryDays());
         }
+        // V136: absent = leave alone, so an older client cannot loosen the till cash controls.
+        if (req.posCountByDenomination() != null) {
+            s.setPosCountByDenomination(req.posCountByDenomination());
+        }
+        if (req.posVarianceTolerance() != null) {
+            if (req.posVarianceTolerance().signum() < 0) {
+                throw new IllegalArgumentException(
+                        UpdateSalesSettingsRequest.VARIANCE_TOLERANCE_MESSAGE);
+            }
+            s.setPosVarianceTolerance(req.posVarianceTolerance());
+        }
+        if (req.posAllowSelfReconcile() != null) {
+            s.setPosAllowSelfReconcile(req.posAllowSelfReconcile());
+        }
         if (req.currency() != null && !req.currency().isBlank()) {
             s.setCurrency(CurrencyCode.ofNullable(req.currency()));
         }

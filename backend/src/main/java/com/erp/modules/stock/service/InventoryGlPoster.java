@@ -11,6 +11,7 @@ import com.erp.modules.gl.domain.enums.JournalSourceType;
 import com.erp.modules.gl.service.GLConfigResolver;
 import com.erp.modules.gl.service.GLPostingService;
 import com.erp.modules.gl.service.GlPostingFailureRecorder;
+import com.erp.modules.stock.domain.enums.AdjustmentReason;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -645,7 +646,8 @@ public class InventoryGlPoster {
 
     /**
      * Post DR STOCK_ADJUSTMENT (5160) / CR INVENTORY (1300) for an adjustment decrease,
-     * or DR INVENTORY / CR STOCK_ADJUSTMENT for an increase.
+     * or DR INVENTORY / CR STOCK_ADJUSTMENT for an increase. Opening stock is not a gain, so its
+     * other side is OPENING_BALANCE_EQUITY (ADR-0084 C-1).
      * Direct post — a missing config MUST fail the operator's command (BR-INV-12).
      *
      * @param cmd bundles the adjustment-specific posting parameters to keep the method under
@@ -655,7 +657,9 @@ public class InventoryGlPoster {
                                                  LocalDate postingDate,
                                                  AdjustmentPostCmd cmd) {
         ChartOfAccount inventoryAcct   = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
-        ChartOfAccount adjustmentAcct  = configResolver.resolve(companyId, GlConfigKey.STOCK_ADJUSTMENT);
+        boolean opening = AdjustmentReason.OPENING_STOCK.name().equals(cmd.reasonCode());
+        ChartOfAccount adjustmentAcct  = configResolver.resolve(companyId,
+                opening ? GlConfigKey.OPENING_BALANCE_EQUITY : GlConfigKey.STOCK_ADJUSTMENT);
 
         // FOLLOW-001: build a human-readable memo; never embed the raw ULID (movementUid).
         // Use productCode + reasonCode as the descriptor — always available from the caller.
@@ -681,10 +685,14 @@ public class InventoryGlPoster {
                     new LineDraft(inventoryAcct.getId(),
                             cmd.value(), BigDecimal.ZERO,
                             cmd.currency(), "Inventory adjustment — " + memoDescriptor),
-                    new LineDraft(adjustmentAcct.getId(),
-                            BigDecimal.ZERO, cmd.value(),
-                            cmd.currency(), "Stock adjustment — " + memoDescriptor,
-                            cmd.costCentreValueId(), cmd.departmentValueId(), null, null)
+                    opening
+                            ? new LineDraft(adjustmentAcct.getId(),
+                                    BigDecimal.ZERO, cmd.value(),
+                                    cmd.currency(), "Opening balance equity — " + memoDescriptor)
+                            : new LineDraft(adjustmentAcct.getId(),
+                                    BigDecimal.ZERO, cmd.value(),
+                                    cmd.currency(), "Stock adjustment — " + memoDescriptor,
+                                    cmd.costCentreValueId(), cmd.departmentValueId(), null, null)
             );
         }
 
