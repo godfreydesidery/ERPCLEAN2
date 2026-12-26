@@ -6283,6 +6283,34 @@
   "serialReturnTick": "Tick each unit that came back.",
   "prtSerial": "IMEI/SN",
   "prtWarrantyUntil": "Warranty until",
+  "batchTitle": "Batch",
+  "batchNumber": "Batch {number}",
+  "@batchNumber": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "batchExpires": "Expires {date}",
+  "@batchExpires": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "batchNone": "No batch",
+  "batchExpired": "Expired",
+  "batchExpiresSoon": "Expires soon",
+  "batchNotEnough": "Not enough",
+  "batchAutomatic": "Automatic",
+  "batchAutomaticHint": "Earliest expiry first",
+  "payApproveExpired": "Get manager approval to sell expired stock",
+  "stepUpExpiredTitle": "Manager approval — expired stock",
+  "stepUpExpiredPurpose": "Sell these items although their batch has expired.",
+  "prtBatch": "Batch",
+  "prtExpiry": "Exp",
   "displaySection": "Customer display",
   "@displaySection": {
     "description": "where: Setup & diagnostics, customer display. Section heading"

@@ -18,6 +18,7 @@
 /// | `SALES.DISCOUNT.OVERRIDE` | SALES_MANAGER, BRANCH_MANAGER |
 /// | `POS.SESSION.RECONCILE`   | supervisors only (explicitly withheld from CASHIER) |
 /// | `SALES.CREDIT.OVERRIDE`   | SALES_MANAGER, BRANCH_MANAGER |
+/// | `SALES.EXPIRED.OVERRIDE`  | SALES_MANAGER, BRANCH_MANAGER |
 ///
 /// `POS.SALE.VOID` was the obvious-looking choice for a reversal and is the
 /// wrong one: the CASHIER bundle holds it, so a cashier could approve their own
@@ -99,6 +100,9 @@ enum GatedAction {
   /// (G-44). Never for an account on hold — that has no override at the till.
   creditOverride,
 
+  /// Selling from a batch past its expiry date (ERP ADR-0083).
+  expiredStock,
+
   /// Switch the till to offline selling while the server still answers
   /// (ERP ADR-0068 D-1). Only a manager's PASSWORD — never the 4-digit PIN.
   offlineSwitch,
@@ -136,6 +140,7 @@ class StepUpRule {
         GatedAction.discountOverride => t.stepUpDiscountTitle,
         GatedAction.complimentary => t.stepUpComplimentaryTitle,
         GatedAction.creditOverride => t.stepUpCreditTitle,
+        GatedAction.expiredStock => t.stepUpExpiredTitle,
         GatedAction.payout => t.stepUpPayoutTitle,
         GatedAction.expense => t.stepUpExpenseTitle,
         GatedAction.restaurantVoid => t.stepUpRestaurantVoidTitle,
@@ -153,6 +158,7 @@ class StepUpRule {
         GatedAction.discountOverride => t.stepUpDiscountPurpose,
         GatedAction.complimentary => t.stepUpComplimentaryPurpose,
         GatedAction.creditOverride => t.stepUpCreditPurpose,
+        GatedAction.expiredStock => t.stepUpExpiredPurpose,
         GatedAction.payout => t.stepUpPayoutPurpose,
         GatedAction.expense => t.stepUpExpensePurpose,
         GatedAction.restaurantVoid => t.stepUpRestaurantVoidPurpose,
@@ -246,6 +252,12 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
     // creditAuthorisedByUid (StepUpAuthService.verifyAuthoriserUid). The CASHIER bundle does not
     // hold it, so a cashier cannot approve their own customer's credit.
     permissionCode: 'SALES.CREDIT.OVERRIDE',
+  ),
+  GatedAction.expiredStock: StepUpRule(
+    action: GatedAction.expiredStock,
+    requiresApproval: true,
+    // The server re-checks this code for the line's expiredAuthorisedByUid.
+    permissionCode: 'SALES.EXPIRED.OVERRIDE',
   ),
   GatedAction.payout: StepUpRule(
     action: GatedAction.payout,

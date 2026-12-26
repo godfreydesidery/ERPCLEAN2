@@ -17,6 +17,7 @@ import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../models/sale.dart';
+import '../../models/stock_batch.dart';
 
 /// Standard column counts for the two supported paper widths.
 const int kCols58mm = 32;
@@ -177,6 +178,27 @@ List<String> serialLines(InvoiceLine l, int width, AppLocalizations t) {
   return out;
 }
 
+/// "Batch A12  Exp 31-12-2026" for each batch a line was sold from (ERP
+/// ADR-0083); on two rows when the paper is too narrow for one.
+List<String> batchLines(InvoiceLine l, int width, AppLocalizations t) {
+  final out = <String>[];
+  for (final b in l.batches) {
+    final lot = b.lotNumber?.trim() ?? '';
+    if (lot.isEmpty) continue;
+    final date = batchDate(b.expiryDate);
+    final batch = '${t.prtBatch} $lot';
+    final expiry = date == null ? null : '${t.prtExpiry} $date';
+    final row = expiry == null ? batch : '$batch  $expiry';
+    if (row.length <= width - 2) {
+      out.add('  $row');
+    } else {
+      out.addAll(wrapText(batch, width - 2).map((s) => '  $s'));
+      if (expiry != null) out.add('  $expiry');
+    }
+  }
+  return out;
+}
+
 /// Builds the full receipt as a newline-joined string for [width] columns.
 ///
 /// Laid out after the TRA-style supermarket receipt: centred company header
@@ -323,6 +345,7 @@ String buildReceiptText({
         }
       }
       lines.addAll(serialLines(l, width, t));
+      lines.addAll(batchLines(l, width, t));
     }
   }
   lines.add(doubleRule(width));

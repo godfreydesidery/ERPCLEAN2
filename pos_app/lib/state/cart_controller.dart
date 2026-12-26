@@ -8,6 +8,7 @@ import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
 import '../models/sale.dart';
+import '../models/stock_batch.dart';
 
 const _uuid = Uuid();
 
@@ -51,6 +52,8 @@ class CartLine {
     this.minorUnits = 2,
     this.saleAmount,
     this.serialNumbers = const [],
+    this.batch,
+    this.expiredAuthorisedByUid,
   });
 
   final String localId;
@@ -104,6 +107,13 @@ class CartLine {
   /// The IMEI / serial number of each unit on this line (ERP ADR-0078); always
   /// empty for a product that is not tracked. Never mutated in place.
   List<String> serialNumbers;
+
+  /// The batch the cashier picked (ERP ADR-0083); null lets the server choose.
+  StockBatch? batch;
+
+  /// The manager who approved selling this line from an expired batch. Dropped
+  /// when the batch, unit or quantity changes.
+  String? expiredAuthorisedByUid;
 
   /// How many numbers the line needs: one per base unit, 0 when not tracked.
   int get serialsNeeded => product.needsSerials ? baseQuantity.ceil() : 0;
@@ -170,6 +180,8 @@ class CartLine {
         minorUnits: minorUnits,
         saleAmount: saleAmount,
         serialNumbers: serialNumbers,
+        batch: batch,
+        expiredAuthorisedByUid: expiredAuthorisedByUid,
       );
 }
 
@@ -276,6 +288,14 @@ class CartState {
                 'discountAuthorisedByUid': l.discountAuthorisedByUid,
               'saleAmount': ?l.saleAmount,
               if (l.serialNumbers.isNotEmpty) 'serialNumbers': l.serialNumbers,
+              if (l.batch != null)
+                'batches': [
+                  {
+                    'lotNumber': l.batch!.lotNumber,
+                    'quantity': roundMinor(l.baseQuantity, 6),
+                  }
+                ],
+              'expiredAuthorisedByUid': ?l.expiredAuthorisedByUid,
             })
         .toList();
     return {
@@ -362,6 +382,7 @@ class CartController extends Notifier<CartState> {
       );
       if (existing.localId.isNotEmpty) {
         existing.quantity += quantity;
+        existing.expiredAuthorisedByUid = null;
         state = state.copyWith(lines: lines, selectedId: existing.localId);
         return;
       }
@@ -417,6 +438,8 @@ class CartController extends Notifier<CartState> {
       // yield fractional cartons (2 pcs of 24 → 0.083), which no till can ring.
       twin.quantity += line.quantity;
       twin.serialNumbers = [...twin.serialNumbers, ...line.serialNumbers];
+      if (twin.batch?.lotNumber != line.batch?.lotNumber) twin.batch = null;
+      twin.expiredAuthorisedByUid = null;
       final mergedDiscount = twin.lineDiscountAmount + line.lineDiscountAmount;
       // The merged discount is one the manager never saw as a single figure, so
       // any approval on either half lapses. If it still needs one, the server
@@ -433,6 +456,7 @@ class CartController extends Notifier<CartState> {
 
     line.unit = unit;
     line.unitFactor = factor;
+    line.expiredAuthorisedByUid = null;
     line.unitPricePreview = null;
     line.unitNetPrice = null;
     state = state.copyWith(lines: lines, selectedId: localId);
@@ -462,6 +486,7 @@ class CartController extends Notifier<CartState> {
     _mutate(localId, (l) {
       l.quantity = q;
       l.saleAmount = null;
+      l.expiredAuthorisedByUid = null;
     });
     return null;
   }
@@ -486,6 +511,8 @@ class CartController extends Notifier<CartState> {
     _mutate(localId, (l) {
       l.saleAmount = amount;
       l.quantity = q;
+      l.batch = null;
+      l.expiredAuthorisedByUid = null;
       l.lineDiscountAmount = 0;
       l.discountAuthorisedByUid = null;
       l.discountAuthorisedByName = null;
@@ -497,6 +524,16 @@ class CartController extends Notifier<CartState> {
   void setSerials(String localId, List<String> numbers) =>
       _mutate(localId, (l) => l.serialNumbers = List.unmodifiable(numbers));
 
+  /// Sells the line from [batch], or from whichever the server picks when null.
+  void setBatch(String localId, StockBatch? batch) => _mutate(localId, (l) {
+        l.batch = batch;
+        l.expiredAuthorisedByUid = null;
+      });
+
+  /// Attaches a manager's approval to sell the line from an expired batch.
+  void setExpiredAuthorisation(String localId, String uid) =>
+      _mutate(localId, (l) => l.expiredAuthorisedByUid = uid);
+
   /// The active line whose number [number] already is, ignoring [exceptLine].
   CartLine? lineWithSerial(String number, {String? exceptLine}) => state.activeLines
       .where((l) => l.localId != exceptLine && l.serialNumbers.contains(number))
@@ -505,6 +542,7 @@ class CartController extends Notifier<CartState> {
   void addQuantity(String localId, double delta) => _mutate(localId, (l) {
         final q = l.quantity + delta;
         l.quantity = q < 1 ? 1 : (q > kMaxLineQuantity ? l.quantity : q);
+        l.expiredAuthorisedByUid = null;
         l.saleAmount = null;
       });
 

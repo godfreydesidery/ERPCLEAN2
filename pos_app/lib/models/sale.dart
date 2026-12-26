@@ -1,5 +1,6 @@
 import '../core/json.dart';
 import 'enums.dart';
+import 'stock_batch.dart';
 
 /// A single tender on a POS sale request (`PosSaleRequest.PosTender`). Populate
 /// only the instrument field relevant to [tenderType].
@@ -215,6 +216,7 @@ class InvoiceLine {
     this.vatStatus = VatStatus.unknown,
     this.qtyReturned = 0,
     this.serials = const [],
+    this.batches = const [],
   });
 
   final int lineNo;
@@ -236,6 +238,9 @@ class InvoiceLine {
   /// ERP ADR-0078: the units sold on this line, with their warranty.
   final List<SoldSerial> serials;
 
+  /// ERP ADR-0083: the batches this line was sold from.
+  final List<SoldBatch> batches;
+
   factory InvoiceLine.fromJson(Map<String, dynamic> j) => InvoiceLine(
         lineNo: asIntOr(j['lineNo']),
         productCode: asStrOr(j['productCode']),
@@ -251,6 +256,7 @@ class InvoiceLine {
         vatStatus: VatStatus.fromWire(asStr(j['vatStatus'])),
         qtyReturned: asNumOr(j['qtyReturned']),
         serials: asList(j['serials'], SoldSerial.fromJson),
+        batches: asList(j['batches'], SoldBatch.fromJson),
       );
 
   Map<String, dynamic> toJson() => {
@@ -268,6 +274,7 @@ class InvoiceLine {
         'vatStatus': vatStatus.wire,
         'qtyReturned': qtyReturned,
         if (serials.isNotEmpty) 'serials': [for (final s in serials) s.toJson()],
+        if (batches.isNotEmpty) 'batches': [for (final b in batches) b.toJson()],
       };
 }
 

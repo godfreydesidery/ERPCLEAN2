@@ -42,6 +42,8 @@ class Product {
     this.variantGroupName,
     this.attributes = const [],
     this.serialTracked = false,
+    this.lotTracked = false,
+    this.expiryTracked = false,
   });
 
   final String id;
@@ -75,6 +77,12 @@ class Product {
   /// The till must ask for one number per unit.
   bool get needsSerials => serialTracked && stockable;
 
+  /// Kept in batches, with or without an expiry date (ERP ADR-0083).
+  final bool lotTracked;
+  final bool expiryTracked;
+
+  bool get batchTracked => (lotTracked || expiryTracked) && stockable;
+
   bool get isActive => status == 'ACTIVE';
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -96,6 +104,8 @@ class Product {
         variantGroupName: asStr(j['variantGroupName']),
         attributes: asList(j['attributes'], VariantAttribute.fromJson),
         serialTracked: asBool(j['serialTracked']),
+        lotTracked: asBool(j['lotTracked']),
+        expiryTracked: asBool(j['expiryTracked']),
       );
 
   /// Round-trips through [Product.fromJson] — used to keep a parked basket on
@@ -121,6 +131,8 @@ class Product {
           'attributes': [for (final a in attributes) a.toJson()],
         },
         'serialTracked': serialTracked,
+        if (lotTracked) 'lotTracked': true,
+        if (expiryTracked) 'expiryTracked': true,
       };
 }
 

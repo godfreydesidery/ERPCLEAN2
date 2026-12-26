@@ -21,6 +21,7 @@ import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
+import 'batch_entry.dart';
 import 'serial_entry.dart';
 import '../../state/price_cache.dart';
 import 'variant_picker.dart';
@@ -600,7 +601,9 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
           final l = cart.lines[i];
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
+            child: BatchLine(
+                line: l,
+                child: Row(
               children: [
                 Expanded(
                   child: Column(
@@ -630,15 +633,19 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('${l.product.code}  ·  ${l.unit.name}',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: l.unitFactor == 1
-                                        ? FontWeight.w400
-                                        : FontWeight.w700,
-                                    color: l.unitFactor == 1
-                                        ? AppColors.ink3
-                                        : AppColors.brand)),
+                            Flexible(
+                              child: Text('${l.product.code}  ·  ${l.unit.name}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: l.unitFactor == 1
+                                          ? FontWeight.w400
+                                          : FontWeight.w700,
+                                      color: l.unitFactor == 1
+                                          ? AppColors.ink3
+                                          : AppColors.brand)),
+                            ),
                             const Icon(Icons.arrow_drop_down,
                                 size: 14, color: AppColors.ink3),
                           ],
@@ -658,7 +665,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                   icon: const Icon(Icons.close, size: 16, color: AppColors.ink3),
                 ),
               ],
-            ),
+            )),
           );
         },
       ),
