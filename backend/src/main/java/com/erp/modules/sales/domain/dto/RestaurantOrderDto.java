@@ -53,5 +53,7 @@ public record RestaurantOrderDto(
         /** A booking deposit that could still be used on this order; 0 when there is none. */
         BigDecimal depositAvailable,
         /** The printed bill less the deposit; null while no bill stands, 0 once closed. */
-        BigDecimal amountDue
+        BigDecimal amountDue,
+        /** Where a DELIVERY order goes and how far it is (ADR-0085); null for any other order. */
+        RestaurantDeliveryDto delivery
 ) {}

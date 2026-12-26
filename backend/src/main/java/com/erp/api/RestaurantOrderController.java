@@ -248,6 +248,10 @@ public class RestaurantOrderController {
      */
     @ExceptionHandler(PosSaleFlowException.class)
     public ResponseEntity<ApiResponse<PosSaleConflictDto>> handlePosSaleFlow(PosSaleFlowException ex) {
+        return posSaleFlow(ex);
+    }
+
+    static ResponseEntity<ApiResponse<PosSaleConflictDto>> posSaleFlow(PosSaleFlowException ex) {
         HttpStatus status = switch (ex.getStatus()) {
             case IN_FLIGHT    -> HttpStatus.CONFLICT;
             case REJECTED     -> HttpStatus.UNPROCESSABLE_ENTITY;

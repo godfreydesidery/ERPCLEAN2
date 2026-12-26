@@ -81,9 +81,10 @@ public class RestaurantReportQuery {
     /** The department of an item with no category, as the reports show and filter it. */
     static final String NO_DEPARTMENT = "(no department)";
 
-    /** Where the order was served: its table, or Takeaway. */
+    /** Where the order was served: its table, or Takeaway / Delivery. */
     private static final String SERVED_AT =
-            "COALESCE(t.name, CASE WHEN o.order_type = 'TAKEAWAY' THEN 'Takeaway' END)";
+            "COALESCE(t.name, CASE o.order_type WHEN 'TAKEAWAY' THEN 'Takeaway'"
+                    + " WHEN 'DELIVERY' THEN 'Delivery' END)";
 
     private final JdbcTemplate    jdbc;
     private final ScopeGuard      scopeGuard;

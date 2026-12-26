@@ -20,6 +20,7 @@ import com.erp.modules.sales.domain.dto.CreateRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.FireRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.MergeRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.QuoteRestaurantOrderRequest;
+import com.erp.modules.sales.domain.dto.RestaurantDeliveryDto;
 import com.erp.modules.sales.domain.dto.RestaurantPaidOrderDto;
 import com.erp.modules.sales.domain.dto.RestaurantQuoteDto;
 import com.erp.modules.sales.domain.dto.TransferRestaurantOrderRequest;
@@ -62,6 +63,7 @@ import com.erp.modules.sales.repository.PrepStationRepository;
 import com.erp.modules.sales.repository.ProductModifierGroupRepository;
 import com.erp.modules.sales.repository.RestaurantOrderLineRepository;
 import com.erp.modules.sales.repository.RestaurantOrderRepository;
+import com.erp.modules.sales.repository.RestaurantReservationRepository;
 import com.erp.modules.sales.repository.RestaurantTableRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -132,6 +134,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     private final CompanyCalendar calendar;
     private final BranchMenuService branchMenu;
     private final RestaurantCharges charges;
+    private final RestaurantDeliveryStore deliveries;
+    private final RestaurantReservationRepository reservations;
 
     public RestaurantOrderServiceImpl(RestaurantOrderRepository orders,
                                       RestaurantOrderLineRepository lines,
@@ -158,7 +162,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                                       ProductModifierGroupRepository productModifierGroups,
                                       CompanyCalendar calendar,
                                       BranchMenuService branchMenu,
-                                      RestaurantCharges charges) {
+                                      RestaurantCharges charges,
+                                      RestaurantDeliveryStore deliveries,
+                                      RestaurantReservationRepository reservations) {
         this.orders             = orders;
         this.lines              = lines;
         this.tables             = tables;
@@ -185,6 +191,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         this.calendar = calendar;
         this.branchMenu = branchMenu;
         this.charges = charges;
+        this.deliveries = deliveries;
+        this.reservations = reservations;
     }
 
     /** Items sold out today (ADR-0085 A-1); a setter so hand-built services keep compiling. */
@@ -236,6 +244,21 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         return toDto(order);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<RestaurantOrderDto> listByIds(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        var found = orders.findByCompanyIdAndIdIn(scope.companyId(), ids).stream()
+                .sorted(Comparator.comparing(RestaurantOrder::getOpenedAt)
+                        .thenComparing(RestaurantOrder::getId))
+                .toList();
+        found.stream().map(RestaurantOrder::getBranchId).distinct()
+                .forEach(b -> scope.assertCanActOn(scope.companyId(), b));
+        return toDtos(found);
+    }
+
     // -------------------------------------------------------------------------
     // Order header
     // -------------------------------------------------------------------------
@@ -252,12 +275,20 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             }
             tableId = requireTable(companyId, branchId, req.tableUid(), true).getId();
         }
+        if (type == RestaurantOrderType.DELIVERY) {
+            RestaurantDeliveryStore.assertComplete(req.customerName(), req.delivery());
+        } else if (req.delivery() != null) {
+            throw new IllegalArgumentException("Only a delivery order takes delivery details.");
+        }
         var order = new RestaurantOrder(companyId, branchId, numberGen.nextRestaurantOrder(companyId),
                 type, tableId, servedBy(companyId, req.waiterUid()));
         order.setGuestCount(req.guestCount());
         order.setNotes(blankToNull(req.notes()));
         order.setCustomerName(blankToNull(req.customerName()));
         order = orders.save(order);
+        if (type == RestaurantOrderType.DELIVERY) {
+            deliveries.attach(order, req.delivery(), scope.actorId());
+        }
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_ORDER_OPEN, "restaurant_orders",
                 order.getId(), order.getUid())
                 .detail(Map.of("orderNumber", order.getOrderNumber(), "type", type.name())));
@@ -282,6 +313,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             order.setNotes(blankToNull(req.notes()));
         }
         if (req.customerName() != null) {
+            if (order.getOrderType() == RestaurantOrderType.DELIVERY && req.customerName().isBlank()) {
+                throw new IllegalArgumentException("Enter the customer's name for a delivery.");
+            }
             order.setCustomerName(blankToNull(req.customerName()));
             detail.put("customerName", req.customerName().strip());
         }
@@ -866,6 +900,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     @Override
     public RestaurantSplitResultDto split(String uid, SplitRestaurantOrderRequest req) {
         var source = lockLive(uid);
+        if (source.getOrderType() == RestaurantOrderType.DELIVERY) {
+            throw new IllegalArgumentException("A delivery goes out as one order. It cannot be split.");
+        }
         var all = lines.findByRestaurantOrderIdOrderByLineNoAsc(source.getId());
         Map<String, RestaurantOrderLine> byUid = all.stream()
                 .collect(Collectors.toMap(RestaurantOrderLine::getUid, Function.identity()));
@@ -960,6 +997,10 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         if (!source.getBranchId().equals(target.getBranchId())) {
             throw new IllegalArgumentException("Orders of different branches cannot be merged.");
         }
+        if (source.getOrderType() == RestaurantOrderType.DELIVERY
+                || target.getOrderType() == RestaurantOrderType.DELIVERY) {
+            throw new IllegalArgumentException("A delivery cannot be merged with another order.");
+        }
 
         Long actor = scope.actorId();
         Instant now = Instant.now();
@@ -969,6 +1010,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             line.moveTo(target, ++lineNo, actor, now);
         }
         source.cancel("Merged into " + target.getOrderNumber(), actor, now);
+        // A booking seated on the closed order, and its deposit, follow the guests.
+        reservations.findByCompanyIdAndOrderIdForUpdate(source.getCompanyId(), source.getId())
+                .forEach(r -> r.followOrder(target.getId(), actor, now));
         touch(source);
         target.reopenAfterChange();
         touch(target);
@@ -1421,9 +1465,12 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     }
 
     private static String saleNote(RestaurantOrder order) {
-        return order.getOrderType() == RestaurantOrderType.TAKEAWAY
-                ? "Takeaway · " + order.getOrderNumber()
-                : "Restaurant · " + order.getOrderNumber();
+        String kind = switch (order.getOrderType()) {
+            case TAKEAWAY -> "Takeaway";
+            case DELIVERY -> "Delivery";
+            case DINE_IN -> "Restaurant";
+        };
+        return kind + " · " + order.getOrderNumber();
     }
 
     // -------------------------------------------------------------------------
@@ -1712,6 +1759,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         });
         Map<Long, String> names = userLookup.displayNamesByIds(userIds);
         Map<Long, String> userUids = userLookup.uidsByIds(userIds);
+        Map<Long, RestaurantDeliveryDto> deliveryByOrder = deliveries.byOrder(companyId, list.stream()
+                .filter(o -> o.getOrderType() == RestaurantOrderType.DELIVERY)
+                .map(RestaurantOrder::getId).toList());
 
         // One read per branch on the page; an empty Optional means that branch has no settings.
         Map<Long, Optional<RestaurantSettings>> settingsByBranch = new HashMap<>();
@@ -1740,6 +1790,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             int pending = (int) orderLines.stream()
                     .filter(l -> l.isPending() && !l.isHeld() && !l.isChild()).count();
             RestaurantTable t = o.getRestaurantTableId() == null ? null : tableById.get(o.getRestaurantTableId());
+            RestaurantDeliveryDto delivery = deliveryByOrder.get(o.getId());
             out.add(new RestaurantOrderDto(o.getId(), o.getUid(), o.getBranchId(), o.getOrderNumber(),
                     o.getOrderType(), o.getStatus(),
                     t == null ? null : t.getUid(), t == null ? null : t.getName(),
@@ -1758,7 +1809,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                             : BigDecimal.ZERO,
                     o.getStatus() == RestaurantOrderStatus.PAID && o.getServiceChargeAmount() == null
                             ? BigDecimal.ZERO : o.getServiceChargeAmount(),
-                    o.isServiceChargeRemoved(), BigDecimal.ZERO, BigDecimal.ZERO, amountDue(o)));
+                    o.isServiceChargeRemoved(),
+                    delivery == null ? BigDecimal.ZERO : delivery.feeAmount(),
+                    BigDecimal.ZERO, amountDue(o), delivery));
         }
         return out;
     }

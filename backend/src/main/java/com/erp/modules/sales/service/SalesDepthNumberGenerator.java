@@ -19,6 +19,7 @@ public class SalesDepthNumberGenerator {
     private static final String KIND_POS_SESSION = "POS_SESSION";
     private static final String KIND_POS_TILL = "POS_TILL";
     private static final String KIND_RESTAURANT_ORDER = "RESTAURANT_ORDER";
+    private static final String KIND_RESTAURANT_RESERVATION = "RESTAURANT_RESERVATION";
 
     private final CodeSequenceRepository sequences;
 
@@ -54,6 +55,18 @@ public class SalesDepthNumberGenerator {
     @Transactional(propagation = Propagation.REQUIRED)
     public String nextRestaurantOrder(Long companyId) {
         return format("ORD", allocate(companyId, KIND_RESTAURANT_ORDER));
+    }
+
+    /** Allocates the next table booking number: {@code RSV-0001} (ADR-0085 C-1). */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public String nextRestaurantReservation(Long companyId) {
+        // Named in full rather than through allocate(), so the check that every kind is seeded for a
+        // new company sees this one.
+        CodeSequence seq = sequences
+                .findByCompanyIdAndEntityKindForUpdate(companyId, KIND_RESTAURANT_RESERVATION)
+                .orElseGet(() -> sequences.saveAndFlush(
+                        new CodeSequence(companyId, KIND_RESTAURANT_RESERVATION)));
+        return format("RSV", seq.consumeNext());
     }
 
     private long allocate(Long companyId, String kind) {
