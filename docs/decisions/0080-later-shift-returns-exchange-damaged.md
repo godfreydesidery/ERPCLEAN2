@@ -38,6 +38,10 @@ cash may only leave a drawer whose cashier is standing at it. The rules live in 
 The return row, its REFUND payout, expected cash and the X/Z-read all use the paying shift. The reports already
 net returns by the return's own date and shift (ADR-0072), so no report changed.
 
+One exception, kept from ADR-0072: the restaurant's **waiter sales** and **bills** reports list whole bills by the
+day they were paid, each net of all its returns. A return on a later day therefore lowers the day of the bill in
+those two reports, and only there.
+
 ### Counting the days
 Calendar days in the **company's** time zone. With 7 days, a sale made on the 1st can be returned until the end of
 the 8th.
@@ -48,8 +52,9 @@ instead, which refunds the full amount, including a line that was sold by amount
 
 ### Damaged goods
 A returned line carries `disposition`: `SELLABLE` (also when absent) or `DAMAGED`. Stock first comes back at its
-original issue cost, exactly as in ADR-0072. A damaged line is then moved to the quarantine location at the same
-cost, so it is counted but cannot be sold. It stays an asset until someone writes it off with a stock adjustment.
+original issue cost, exactly as in ADR-0072. A damaged line is then moved to the quarantine location at the
+branch's average cost, like any stock transfer, so it is counted
+but cannot be sold. It stays an asset until someone writes it off with a stock adjustment.
 If the quarantine location is removed between the return and the stock posting, the posting is retried; the goods
 are never put back on sale silently. Damaged goods work on a same-shift return as well and need no setting.
 
@@ -66,6 +71,10 @@ selling shift, with the setting off.
 - `exchange_invoice_uid` on the return links it to the new sale.
 - The `Idempotency-Key` is stored as `EXC:<key>`. A retry gets the first exchange back. A refused exchange leaves
   nothing behind, so the same key can be used again.
+- The till keeps an exchange on the device before sending it, like any sale. If the answer is lost, *Pay* asks
+  about it first, so the same basket cannot be sold again. `GET /pos/sales/idempotency/{key}` answers for an
+  exchange too, with the new sale.
+- A credit customer gets change like anyone else. Till sales now record change for them when cash exceeds the total.
 
 ### Permissions
 No new codes. Returns keep ADR-0072's gate. An exchange also needs `POS.SALE.CREATE`. The number of days is changed

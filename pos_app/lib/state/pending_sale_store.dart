@@ -26,6 +26,7 @@ class PendingSale {
     required this.amount,
     required this.currency,
     this.tenderedAmount,
+    this.exchangeOf,
   });
 
   /// The Idempotency-Key / X-Request-Id of the attempt.
@@ -46,6 +47,10 @@ class PendingSale {
 
   final double? tenderedAmount;
 
+  /// Set for an exchange (ERP ADR-0080): the uid of the sale whose items came
+  /// back. [body] is then the exchange request, replayed to that sale.
+  final String? exchangeOf;
+
   Map<String, dynamic> toJson() => {
         'txnId': txnId,
         'sessionUid': sessionUid,
@@ -54,6 +59,7 @@ class PendingSale {
         'amount': amount,
         'currency': currency,
         'tenderedAmount': tenderedAmount,
+        if (exchangeOf != null) 'exchangeOf': exchangeOf,
       };
 
   factory PendingSale.fromJson(Map<String, dynamic> j) => PendingSale(
@@ -65,6 +71,7 @@ class PendingSale {
         amount: (j['amount'] as num?)?.toDouble() ?? 0,
         currency: (j['currency'] ?? '').toString(),
         tenderedAmount: (j['tenderedAmount'] as num?)?.toDouble(),
+        exchangeOf: j['exchangeOf'] as String?,
       );
 }
 

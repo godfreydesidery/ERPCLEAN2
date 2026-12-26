@@ -18,11 +18,13 @@ import '../../models/sale_return.dart';
 import '../../services/receipt_printer.dart';
 import '../../state/app_controller.dart';
 import '../../state/cart_controller.dart';
+import '../../state/pending_sale_store.dart';
 import '../../state/price_cache.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
+import '../payment/pending_sale_recovery.dart';
 import 'exchange_payment_dialog.dart';
 import 'receipt_view.dart' show companyReceiptLines, showReceiptSheet;
 import 'refund_slip_text.dart';
@@ -298,6 +300,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
 
     ExchangePayment? payment;
     if (exchange) {
+      // The till remembers one unfinished sale at a time: settle that one first.
+      if (!await resolvePendingSale(context, ref) || !mounted) return;
       if (!await basketReadyForExchange(context, ref, inv.currency) || !mounted) {
         return;
       }
@@ -411,16 +415,33 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   Future<void> _send(Map<String, dynamic> body, String key,
       {bool exchange = false}) async {
     final retry = _pendingKey == key;
+    final unfinished = ref.read(pendingSaleStoreProvider);
     setState(() {
       _busy = true;
       _formError = null;
     });
+    if (exchange && !retry) {
+      // Kept on the till BEFORE it is sent, like any sale: if the answer is lost
+      // and this window or the app is closed, Pay asks about it first, so the
+      // same basket cannot be sold a second time.
+      final cart = ref.read(cartProvider);
+      await unfinished.save(PendingSale(
+          txnId: key,
+          sessionUid: ((body['sale'] as Map)['sessionUid'] ?? '').toString(),
+          body: body,
+          startedAt: DateTime.now(),
+          amount: cart.previewSubtotal,
+          currency: cart.currency,
+          exchangeOf: inv.uid));
+      if (!mounted) return;
+    }
     try {
       final ret = exchange
           ? await _postExchange(body, key)
           : await ref
               .read(saleServiceProvider)
               .returnItems(inv.uid, body, idempotencyKey: key);
+      if (exchange) await unfinished.clear();
       if (!mounted) return;
       setState(() {
         _busy = false;
@@ -445,6 +466,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         });
         return;
       }
+      if (exchange) await unfinished.clear();
+      if (!mounted) return;
       setState(() {
         _busy = false;
         _formError = returnErrorText(e);
