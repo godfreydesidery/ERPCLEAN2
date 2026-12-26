@@ -836,7 +836,7 @@ If any product on the sale is **age-restricted** (18+ or 21+ â€” see *Products â
 
 #### Selling by money amount ("sugar for 500")
 
-On the OrbixPOS **supermarket** till a cashier can enter the money the customer wants to spend, and the system works out the quantity. For sugar at TZS 3,000 per kilogram (VAT included), an amount of 500 sells 0.166667 kg for TZS 500. Any cashier who can sell may use it. It also works when the till is offline.
+On the OrbixPOS **supermarket** till a cashier can enter the money the customer wants to spend, and the system works out the quantity. For sugar at TZS 3,000 per kilogram (VAT included), an amount of 500 sells 0.166667 kg for TZS 500. It works the same way for anything sold by weight, volume or length: beans or flour by the kilogram, cooking oil by the litre, rope or cloth by the metre. Items sold by the piece or sheet are not split. Any cashier who can sell may use it. It also works when the till is offline.
 
 Its limits:
 

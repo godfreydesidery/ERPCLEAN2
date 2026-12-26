@@ -448,6 +448,23 @@ class WeighedGoodsIT extends PostgresIntegrationTest {
                 new BigDecimal("500")))).hasMessageContaining("cannot also have a discount");
     }
 
+    /** Not only weighed goods: rope is sold by the metre. */
+    @Test
+    void saleByAmount_worksForGoodsSoldByLength() {
+        String metre = unitService.create(new CreateUnitOfMeasureRequest(
+                company.getUid(), "MTR", "Metre", "m", DimensionType.LENGTH, (short) 2, true)).uid();
+        String rope = productService.create(new CreateProductRequest(
+                company.getUid(), null, "Rope 8mm", null, ProductType.GOODS, true, true, metre, null,
+                VatStatus.STANDARD, null, null, null, null, null, null, null, null, null)).uid();
+        productService.setPrice(rope, new SetProductPriceRequest(priceListUid, new MoneyDto("1000", "TZS")));
+        String inv = salesInvoiceService.create(new CreateSalesInvoiceRequest(
+                company.getUid(), customerUid, agentUid, "TZS", null, null)).uid();
+
+        assertThat(salesInvoiceService.addLine(inv, byAmount(rope, metre, "590")).quantity())
+                .isEqualByComparingTo("0.5");
+        assertThat(salesInvoiceService.getByUid(inv).grossTotalAmount()).isEqualByComparingTo("590");
+    }
+
     private static AddInvoiceLineRequest byAmount(String product, String unit, String amount) {
         return new AddInvoiceLineRequest(product, unit, BigDecimal.ONE, null, null, null, null,
                 new BigDecimal(amount));
