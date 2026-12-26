@@ -51,6 +51,8 @@ import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
 import com.erp.modules.sales.domain.dto.OffersReportDto;
 import com.erp.modules.sales.domain.dto.OfflineSyncRequest;
 import com.erp.modules.sales.domain.dto.OpenSessionRequest;
+import com.erp.modules.sales.domain.dto.PosExchangeDto;
+import com.erp.modules.sales.domain.dto.PosExchangeRequest;
 import com.erp.modules.sales.domain.dto.PosQuoteDto;
 import com.erp.modules.sales.domain.dto.PosQuoteRequest;
 import com.erp.modules.sales.domain.dto.PosSaleRequest;
@@ -126,6 +128,7 @@ class OfferSaleIT extends PostgresIntegrationTest {
     @Autowired private PosSaleService saleService;
     @Autowired private PosQuoteService quoteService;
     @Autowired private PosSaleReturnService returnService;
+    @Autowired private PosExchangeService exchangeService;
     @Autowired private SalesInvoiceService invoiceService;
     @Autowired private SalesSettingsService salesSettingsService;
     @Autowired private DomainEventRepository domainEventRepo;
@@ -488,6 +491,28 @@ class OfferSaleIT extends PostgresIntegrationTest {
                 .isInstanceOfSatisfying(PosSaleFlowException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo("PRICE_CHANGED"));
         assertThat(count("sales_invoices")).isEqualTo(1);
+    }
+
+    @Test
+    void anExchange_chargesTheOfferPriceTheTillShowed() {
+        ProductDto soap = stocked("Soap", "1000", "500");
+        ProductDto rice = stocked("Rice", "1000", "500");
+        offer("TEN", rice, PromotionEffect.PERCENT_DISCOUNT, "10", null, null, null, false);
+        asCashier();
+        SalesInvoiceDto first = saleService.processSale(null, sale(List.of(line(soap, "1")), 1,
+                null, null));
+        String lineUid = invoiceService.listLines(first.uid()).get(0).uid();
+
+        asRoot();
+        PosExchangeDto swapped = exchangeService.exchange(first.uid(), "swap-1",
+                new PosExchangeRequest(new PosSaleReturnRequest("wrong item", null,
+                        List.of(new PosSaleReturnRequest.LineDto(lineUid, BigDecimal.ONE))),
+                        sale(List.of(line(rice, "1")), 1, new BigDecimal("1062"), null)));
+
+        SalesInvoiceDto sold = swapped.sale();
+        assertThat(sold.grossTotalAmount()).isEqualByComparingTo("1062");
+        assertThat(swapped.cashToHand()).isEqualByComparingTo("118");
+        assertThat(sold.offerSavingAmount()).isEqualByComparingTo("118");
     }
 
     @Test

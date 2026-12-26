@@ -143,9 +143,7 @@ public class PosExchangeServiceImpl implements PosExchangeService {
         all.add(new PosSaleRequest.PosTender(TenderType.CASH, cash,
                 EXCHANGE_REFERENCE + refund.stripTrailingZeros().toPlainString(),
                 null, null, null, null));
-        return new PosSaleRequest(sale.sessionUid(), sale.customerId(), sale.agentId(),
-                sale.currency(), sale.lines(), all, sale.tenderedAmount(), sale.notes(),
-                sale.ageVerified(), sale.belowCostApproved(), sale.capturedAt());
+        return sale.withTenders(all);
     }
 
     private static void requireNoCreditOrGift(PosSaleRequest sale) {

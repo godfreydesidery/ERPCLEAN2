@@ -139,6 +139,14 @@ public record PosSaleRequest(
                 billDiscount, orderedAt);
     }
 
+    /** The same sale, paid with exactly these tenders; everything else the till sent is kept. */
+    public PosSaleRequest withTenders(List<PosTender> paid) {
+        return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, paid,
+                tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
+                creditAuthorisedByUid, billExtras, depositAmount, dispensing, offersVersion,
+                expectedTotal, pricedAt, billDiscount, orderedAt);
+    }
+
     /** The same sale priced for offers as of the time each line was ordered (restaurant). */
     public PosSaleRequest withOrderTimes(List<java.time.Instant> times) {
         return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
