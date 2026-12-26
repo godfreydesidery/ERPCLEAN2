@@ -71,6 +71,48 @@ describe('PosTillListComponent offline switch', () => {
   });
 });
 
+describe('PosTillListComponent main till without internet (ADR-0085)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  const FIRST = { ...TILL, offlineAllowed: true, restaurantOfflineMain: true };
+  const SECOND = { ...TILL, uid: 'T2', name: 'Till 2', offlineAllowed: true, restaurantOfflineMain: false };
+  const main = (el: HTMLElement, uid: string) => el.querySelector(`#main-till-${uid}`) as HTMLInputElement | null;
+
+  it('PUTs the choice and clears the other till of the branch', async () => {
+    const { http, fixture, el } = setup(true, [FIRST, SECOND]);
+    await assertA11y(fixture);
+    main(el, 'T2')!.click();
+    const put = http.expectOne((r) => r.method === 'PUT' && r.url.endsWith('/pos/tills/uid/T2/restaurant-offline'));
+    expect(put.request.body).toEqual({ main: true });
+    put.flush({ ...SECOND, restaurantOfflineMain: true });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.rows().map((r) => r.restaurantOfflineMain)).toEqual([false, true]);
+    http.verify();
+  }, 15_000);
+
+  it('puts the switch back when the server refuses', () => {
+    const { http, fixture, el } = setup(true, [SECOND]);
+    main(el, 'T2')!.click();
+    http.expectOne((r) => r.method === 'PUT').flush(
+      { errors: ['Activate this till first.'] }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    expect(main(el, 'T2')!.checked).toBe(false);
+    http.verify();
+  });
+
+  it('is not offered on a till that may not sell offline', () => {
+    const { el } = setup(true);
+    expect(el.textContent).toContain('Main till without internet');
+    expect(main(el, 'T1')).toBeNull();
+  });
+
+  it('is not shown without POS.TILL.MANAGE', () => {
+    const { el } = setup(false, [FIRST]);
+    expect(el.textContent).not.toContain('Main till without internet');
+    expect(main(el, 'T1')).toBeNull();
+  });
+});
+
 describe('PosTillListComponent safe (ADR-0084)', () => {
   afterEach(() => TestBed.resetTestingModule());
 

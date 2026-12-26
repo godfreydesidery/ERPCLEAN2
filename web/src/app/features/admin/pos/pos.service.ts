@@ -108,6 +108,11 @@ export class PosService {
     return this.http.get<PosTillHealthDto[]>(`${environment.apiBaseUrl}/pos/till-health`, { params });
   }
 
+  /** Make, or stop making, a till the branch's restaurant main till without internet (POS.TILL.MANAGE). */
+  setTillRestaurantOffline(uid: string, main: boolean): Observable<PosTillDto> {
+    return this.http.put<PosTillDto>(`${this.tillBase}/uid/${uid}/restaurant-offline`, { main });
+  }
+
   /** Allow / disallow offline selling on a till (POS.TILL.MANAGE). */
   setTillOffline(uid: string, offlineAllowed: boolean): Observable<PosTillDto> {
     return this.http.put<PosTillDto>(`${this.tillBase}/uid/${uid}/offline`, { offlineAllowed });
