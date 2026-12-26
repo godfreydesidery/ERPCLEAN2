@@ -119,6 +119,8 @@
                     @if (d.status === 'OUT' && o.status !== 'CANCELLED') {
                       <button type="button" class="btn btn-sm btn-success" (click)="delivered(o)" [disabled]="busy()"
                               [attr.aria-label]="o.orderNumber + ' was delivered'">Delivered</button>
+                    }
+                    @if ((d.status === 'OUT' || d.status === 'DELIVERED') && o.status !== 'CANCELLED') {
                       <button type="button" class="btn btn-sm btn-outline-danger" (click)="start(o, 'returned')" [disabled]="busy()"
                               [attr.aria-label]="o.orderNumber + ' came back'">Came back</button>
                     }

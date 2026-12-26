@@ -7,6 +7,7 @@ import { DeliveryStatus, MasterStatus } from './restaurant.model';
 
 // ── Settings (A-2) ────────────────────────────────────────────────────────────
 
+/** A field left out or null keeps its saved value; an empty product uid clears that product. */
 export interface SaveRestaurantSettingsRequest {
   serviceChargePercent: number;
   serviceChargeDineIn: boolean;

@@ -200,7 +200,7 @@ export class RestaurantOrdersComponent {
   /** Runs the action, after a manager approves when the user may not void. */
   private withAuthority(needed: boolean, action: (authorisedByUid: string | null) => void): void {
     if (needed && !this.session.hasPermission(VOID_PERMISSION)) {
-      this.approving.set(() => action);
+      this.approving.set(action);
       return;
     }
     action(null);

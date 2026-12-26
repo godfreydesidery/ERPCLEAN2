@@ -150,9 +150,9 @@ export class RestaurantChargesComponent {
           serviceChargePercent: percent,
           serviceChargeDineIn: this.dineIn(),
           serviceChargeTakeaway: this.takeaway(),
-          serviceChargeProductUid: this.chargeUid() || null,
+          serviceChargeProductUid: this.chargeUid(),
           deliveryFeeAmount: fee,
-          deliveryFeeProductUid: this.feeUid() || null,
+          deliveryFeeProductUid: this.feeUid(),
         },
         this.branchUid() || undefined,
       )

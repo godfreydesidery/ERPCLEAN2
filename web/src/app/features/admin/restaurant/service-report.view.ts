@@ -36,7 +36,7 @@ export function tipsView(r: TipsReportDto): ServiceReportView {
     [t.cash, t.mobile, t.card, t.total, t.paidOut, t.unpaid, t.serviceCharge].map(money);
   return {
     figures: [],
-    notes: ['Not paid yet is what the restaurant owes each waiter today, whatever the dates chosen.'],
+    notes: ['Not paid yet is what each waiter was still owed at the end of the last day, earlier tips included.'],
     tables: [
       {
         title: 'Tips by waiter',
