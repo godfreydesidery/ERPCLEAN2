@@ -55,8 +55,9 @@ amount in the close counts. Voiding the sale leaves the tip. The cash book mirro
 
 **B-1. Waste and staff meals.** Write-offs accept `WASTE` and `STAFF_MEAL`. A dish with a recipe that is not `madeInBatches` is exploded into its ingredients on
 the document's lines when it is created. A second person approves, as today. Debit `FOOD_WASTE` or `STAFF_MEALS`. Neither reason can be chosen on a plain adjustment.
-`locationUid` is optional on create and update; omitted = the branch's default stock location. A caller with `STOCK.WRITEOFF.CREATE` but not `INVENTORY.EXPIRY.VIEW`
+`locationUid` is optional: omitted on create = the branch's default stock location, on update = the location the draft already has. A caller with `STOCK.WRITEOFF.CREATE` but not `INVENTORY.EXPIRY.VIEW`
 may read the list and one document, but only those they created (another's = not found).
+`GET` the list with `mine=true` gives only the caller's own documents, also to a caller who may see all.
 A `WASTE` or `STAFF_MEAL` line that names no batch takes the item's batches at approval, earliest expiry first, then stock in no batch, then expired batches.
 Other reasons are refused at approval when only stock in batches is left, as today.
 
