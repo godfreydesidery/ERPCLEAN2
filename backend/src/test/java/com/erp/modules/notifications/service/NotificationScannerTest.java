@@ -51,6 +51,7 @@ class NotificationScannerTest {
     private NotificationScanner             scanner;
 
     private NotificationNames            names;
+    private NearExpiryQuery              nearExpiry;
 
     @BeforeEach
     void setUp() {
@@ -60,12 +61,13 @@ class NotificationScannerTest {
         markers     = mock(NotificationScanMarkerRepository.class);
         raiser      = mock(NotificationRaiser.class);
         names       = mock(NotificationNames.class);
+        nearExpiry  = mock(NearExpiryQuery.class);
         when(names.activeProducts(any(), any())).thenReturn(Map.of(42L, "Sugar 1kg"));
         when(names.customers(any(), any())).thenReturn(Map.of(99L, "Asha Stores"));
         when(names.branches(any(), any())).thenReturn(Map.of(1L, "Main"));
         scanner     = new NotificationScanner(companies, arInvoices, stockOnHand, markers, raiser, names,
                 CompanyCalendar.fixed(BusinessZone.DEFAULT, Clock.systemUTC()),
-                mock(PlatformTransactionManager.class));
+                mock(PlatformTransactionManager.class), nearExpiry);
     }
 
     // ---- Overdue ----
@@ -121,6 +123,53 @@ class NotificationScannerTest {
         scanner.scanOverdue(1L);
         assertThat(raised(1).get(0).titleOverride()).isEqualTo("6 invoices are overdue");
         assertThat(savedMarkers()).hasSize(6);
+    }
+
+    // ---- Near expiry ----
+
+    @Test
+    void scanNearExpiry_onceInTheWindow_andOnceMoreWhenExpired() {
+        batches(batch("B1", 10));
+        scanner.scanNearExpiry(1L);
+        assertThat(raised(1).get(0).titleOverride()).isNull();
+        NotificationScanMarker near = savedMarkers().get(0);
+        assertThat(near.getConditionKey()).isEqualTo("B1:NEAR");
+
+        org.mockito.Mockito.clearInvocations(raiser, markers);
+        known(near);
+        scanner.scanNearExpiry(1L);
+        verify(raiser, never()).raise(any());
+
+        batches(batch("B1", -1));
+        scanner.scanNearExpiry(1L);
+        assertThat(raised(1).get(0).titleOverride()).isEqualTo("Expired: Milk");
+        assertThat(savedMarkers().get(0).getConditionKey()).isEqualTo("B1:EXPIRED");
+    }
+
+    @Test
+    void scanNearExpiry_manyAtOnce_oneSummaryForEachState() {
+        List<NearExpiryQuery.Batch> due = new java.util.ArrayList<>();
+        for (int i = 0; i <= NotificationScanner.MAX_SINGLE_NOTICES; i++) {
+            due.add(batch("N" + i, 5));
+            due.add(batch("X" + i, -5));
+        }
+        batches(due.toArray(NearExpiryQuery.Batch[]::new));
+
+        scanner.scanNearExpiry(1L);
+
+        assertThat(raised(2)).extracting(NotificationTrigger::titleOverride)
+                .containsExactly("6 batches are near expiry", "6 batches have expired");
+        assertThat(raised(2)).extracting(NotificationTrigger::triggerKey).doesNotHaveDuplicates();
+    }
+
+    private void batches(NearExpiryQuery.Batch... due) {
+        when(nearExpiry.due(any(), any())).thenReturn(List.of(due));
+    }
+
+    private static NearExpiryQuery.Batch batch(String uid, int daysLeft) {
+        return new NearExpiryQuery.Batch(uid, 1L, "Milk", "LOT1",
+                java.time.LocalDate.now(BusinessZone.DEFAULT).plusDays(daysLeft),
+                java.math.BigDecimal.TEN);
     }
 
     // ---- Low stock ----

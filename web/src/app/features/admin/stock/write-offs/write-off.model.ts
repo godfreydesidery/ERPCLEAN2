@@ -39,6 +39,7 @@ export interface WriteOffDto {
   createdAt: string;
   createdByName: string | null;
   submittedByName: string | null;
+  submittedByMe: boolean;
   decidedByName: string | null;
   decidedAt: string | null;
   decisionNote: string | null;

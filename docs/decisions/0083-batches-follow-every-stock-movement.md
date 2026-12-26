@@ -63,7 +63,7 @@ All under `/api/v1`. Ids are strings on the wire. `lotNumber` null means stock w
   Cost fields are null without `INVENTORY.VALUATION.VIEW`.
 - `GET /stock-batches/trace?productUid=&lotNumber=` (`INVENTORY.BATCH.VIEW`) → `{ product, lotNumber, expiryDate, onHand, received,
   sold, movements: [{ occurredAt, type, documentType, documentUid, documentNumber, partyName, partyPhone, branchName, locationName, quantity }] }`.
-  `partyName` is the customer of a sale or the supplier of a receipt.
+  `product` is `{ uid, code, name, unitName }`. `partyName` is the customer of a sale or the supplier of a receipt.
 
 ### Write-offs (`StockWriteOffController`, `/stock-write-offs`)
 - `GET` list `?status=&reason=&from=&to=&page=&size=`, `GET /uid/{uid}` (`INVENTORY.EXPIRY.VIEW`)
@@ -72,7 +72,7 @@ All under `/api/v1`. Ids are strings on the wire. `lotNumber` null means stock w
 - `PUT /uid/{uid}/claim` `{ supplierUid, status, reference }` (`STOCK.WRITEOFF.CREATE`; posted documents only)
 - `GET /summary?from=&to=` → `[{ reason, documents, quantity, value }]`
 - Body `{ locationUid, reason: EXPIRY|DAMAGE|RECALL|OTHER, note, lines: [{ productUid, batchUid, quantity }] }`
-- Document `{ uid, number, status, reason, note, branchName, locationUid, locationName, createdAt, createdByName, submittedByName,
+- Document `{ uid, number, status, reason, note, branchName, locationUid, locationName, createdAt, createdByName, submittedByName, submittedByMe,
   decidedByName, decidedAt, decisionNote, claimSupplierUid, claimSupplierName, claimStatus, claimReference, totalValue,
   lines: [{ uid, productUid, productCode, productName, unitName, batchUid, lotNumber, expiryDate, quantity, unitCost, value }] }`
 

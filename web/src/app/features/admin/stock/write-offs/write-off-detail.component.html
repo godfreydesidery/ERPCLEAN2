@@ -82,7 +82,10 @@
           </table>
         </div>
         @if (showValue()) {
-          <p class="fw-semibold">Total value: {{ money(d.totalValue) }}</p>
+          <p class="fw-semibold">
+            {{ d.status === 'DRAFT' || d.status === 'SUBMITTED' ? 'Estimated value, at today’s cost' : 'Total value' }}:
+            {{ money(d.totalValue) }}
+          </p>
         }
 
         @if (error(); as msg) {

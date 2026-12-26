@@ -211,6 +211,13 @@ public final class AuditActions {
     public static final String STOCK_BATCH_ASSIGN = "STOCK.BATCH.ASSIGN";
     public static final String STOCK_OPENING     = "STOCK.OPENING";
     public static final String STOCK_REORDER_SET = "STOCK.REORDER.SET";
+    public static final String STOCK_WRITEOFF_CREATE  = "STOCK.WRITEOFF.CREATE";
+    public static final String STOCK_WRITEOFF_UPDATE  = "STOCK.WRITEOFF.UPDATE";
+    public static final String STOCK_WRITEOFF_SUBMIT  = "STOCK.WRITEOFF.SUBMIT";
+    public static final String STOCK_WRITEOFF_CANCEL  = "STOCK.WRITEOFF.CANCEL";
+    public static final String STOCK_WRITEOFF_APPROVE = "STOCK.WRITEOFF.APPROVE";
+    public static final String STOCK_WRITEOFF_REJECT  = "STOCK.WRITEOFF.REJECT";
+    public static final String STOCK_WRITEOFF_CLAIM   = "STOCK.WRITEOFF.CLAIM";
 
     // -- Purchases module (ADR-0011 D-13; target_type = plural table names) --
     public static final String PURCHASE_ORDER_CREATE      = "PURCHASE.ORDER.CREATE";

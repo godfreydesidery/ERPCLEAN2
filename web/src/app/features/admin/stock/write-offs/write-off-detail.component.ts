@@ -47,18 +47,11 @@ export class WriteOffDetailComponent implements OnInit {
 
   readonly canCreate = computed(() => this.session.hasPermission('STOCK.WRITEOFF.CREATE'));
 
-  /** The API names the submitter but gives no uid; the server has the last word. */
-  readonly submittedByMe = computed(() => {
-    const name = this.doc()?.submittedByName?.toLowerCase();
-    const user = this.session.user();
-    return !!name && [user?.displayName, user?.username].some((mine) => mine?.toLowerCase() === name);
-  });
-
   readonly canDecide = computed(
     () =>
       this.doc()?.status === 'SUBMITTED' &&
       this.session.hasPermission('STOCK.WRITEOFF.APPROVE') &&
-      !this.submittedByMe(),
+      !this.doc()?.submittedByMe,
   );
 
   readonly showValue = computed(() => this.doc()?.totalValue !== null);

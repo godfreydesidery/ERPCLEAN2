@@ -74,6 +74,7 @@ public class StockServiceImpl implements StockService {
     private final StockUnitResolver        unitResolver;
     private final PermissionResolver       permissionResolver;
     private final CompanyCalendar calendar;
+    private final AdjustmentPoster adjustments;
     /** ADR-0078: the IMEI / serial numbers of tracked items. */
     private final StockSerialService       serialService;
 
@@ -94,7 +95,9 @@ public class StockServiceImpl implements StockService {
                             StockUnitResolver unitResolver,
                             PermissionResolver permissionResolver,
                             CompanyCalendar calendar,
-                            StockSerialService serialService) {
+                            StockSerialService serialService,
+                            AdjustmentPoster adjustments) {
+        this.adjustments       = adjustments;
         this.serialService     = serialService;
         this.onHands           = onHands;
         this.movements         = movements;
@@ -170,22 +173,6 @@ public class StockServiceImpl implements StockService {
         BatchChoice batch = batchOf(product, request.lotNumber(), request.manufactureDate(),
                 request.expiryDate());
 
-        // FIX C (adversarial review): resolve avg_cost BEFORE posting so the movement row
-        // carries unit_cost_amount + value_amount immediately (columns are immutable/updatable=false
-        // on the entity — they cannot be patched after the fact). If avg_cost is null (no cost
-        // established yet) pass null cost and skip the value — consistent with the D-2 null-cost edge.
-        BigDecimal avgCostNow = sohBefore != null ? sohBefore.getAvgCost() : null;
-        BigDecimal movementValue = null;
-        if (avgCostNow != null) {
-            movementValue = qty.abs()
-                    .multiply(avgCostNow)
-                    .setScale(4, RoundingMode.HALF_UP);
-            // sign: decrease → negative, increase → positive (D-2 convention)
-            if (qty.signum() < 0) {
-                movementValue = movementValue.negate();
-            }
-        }
-
         // ADR-0025 D-6: resolve optional dimension tag before posting.
         // AdjustStockRequest carries nullable *ValueUid fields — unresolved when null.
         ResolvedDimensionTagDto dimTag = dimensionResolver.resolveTag(
@@ -199,25 +186,11 @@ public class StockServiceImpl implements StockService {
         // (no on-hand row yet) — which is what a location-unaware caller means by "the branch".
         Long locationId = target.locationId();
 
-        String movementUid = batch != null ? posting.post(
-                product.companyId(), principal.branchId(), locationId, product.id(), qty,
-                MovementType.ADJUSTMENT, null, null, null, request.reasonCode().name(),
-                request.note(), Instant.now(), principal.userId(), avgCostNow, movementValue,
-                dimTag.costCentreValueId(), dimTag.departmentValueId(), null, null, batch)
-                : posting.post(
-                product.companyId(),
-                principal.branchId(),
-                locationId,
-                product.id(),
-                qty,
-                MovementType.ADJUSTMENT,
-                null, null, null,
-                request.reasonCode().name(),
-                request.note(),
-                Instant.now(),
-                principal.userId(),
-                avgCostNow, movementValue,   // FIX C: carry cost on the movement row
-                dimTag.costCentreValueId(), dimTag.departmentValueId());
+        String movementUid = adjustments.post(new AdjustmentPoster.Adjustment(
+                product.companyId(), principal.branchId(), locationId, product.id(), product.code(),
+                qty, request.reasonCode(), request.note(), principal.userId(), null, null,
+                dimTag.costCentreValueId(), dimTag.departmentValueId(), batch), sohBefore)
+                .movementUid();
 
         if (!serialNumbers.isEmpty()) {
             if (qty.signum() < 0) {
@@ -241,19 +214,6 @@ public class StockServiceImpl implements StockService {
                         "reasonCode",  request.reasonCode().name(),
                         "branchId",    String.valueOf(principal.branchId())
                 )));
-
-        // Revalue on_hand_value + post GL DR STOCK_ADJUSTMENT / CR INVENTORY (ADR-0020 D-7).
-        // Re-read the on-hand row (posting.post may have upserted it if it was absent) — by LOCATION,
-        // the key on-hand is actually stored under. The branch-wide finder would throw here the moment
-        // a product were held at a second location.
-        StockOnHand soh = onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(
-                product.companyId(), principal.branchId(), locationId, product.id()).orElse(null);
-        if (soh != null) {
-            // FOLLOW-001: pass productCode + reasonCode so memo text avoids raw ULID.
-            valuation.revalueAdjustment(movementUid, soh, qty, calendar.today(product.companyId()),
-                    dimTag.costCentreValueId(), dimTag.departmentValueId(),
-                    product.code(), request.reasonCode() != null ? request.reasonCode().name() : null);
-        }
 
         return StockMovementDto.from(movement);
     }

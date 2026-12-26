@@ -70,6 +70,9 @@ public class StockBatchLedger {
                 takeOut(m, onHandBefore, choice);
             }
         } else if (choice != null) {
+            if (choice.lotNumber() == null) {
+                return;
+            }
             putInto(m, choice.lotNumber(), choice.manufactureDate(), choice.expiryDate(),
                     m.getQuantity());
         } else if (m.getMovementType() != MovementType.GOODS_RECEIPT
@@ -101,6 +104,15 @@ public class StockBatchLedger {
         List<StockBatch> here = batches.lockAllAt(m.getCompanyId(), m.getLocationId(),
                 m.getProductId());
         BigDecimal need = m.getQuantity().negate();
+        if (BatchChoice.NO_BATCH.equals(choice)) {
+            BigDecimal loose = onHandBefore.subtract(here.stream().map(StockBatch::getQtyOnHand)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add));
+            if (loose.compareTo(need) < 0) {
+                throw new ConflictException("Only " + loose.max(BigDecimal.ZERO).stripTrailingZeros()
+                        .toPlainString() + " in stock at this location has no batch. Choose a batch.");
+            }
+            return;
+        }
         if (choice != null) {
             StockBatch chosen = here.stream()
                     .filter(b -> b.getLotNumber().equals(choice.lotNumber())).findFirst().orElse(null);

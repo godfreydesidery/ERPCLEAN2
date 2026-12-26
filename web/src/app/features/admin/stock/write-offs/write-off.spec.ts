@@ -19,7 +19,7 @@ import { WriteOffDto } from './write-off.model';
 const DOC: WriteOffDto = {
   uid: 'W1', number: 'WO-1', status: 'SUBMITTED', reason: 'EXPIRY', note: null, branchName: 'Main',
   locationUid: 'L1', locationName: 'Shop', createdAt: '2026-12-01T08:00:00Z', createdByName: 'Juma',
-  submittedByName: 'Juma', decidedByName: null, decidedAt: null, decisionNote: null,
+  submittedByName: 'Juma', submittedByMe: false, decidedByName: null, decidedAt: null, decisionNote: null,
   claimSupplierUid: null, claimSupplierName: null, claimStatus: 'NONE', claimReference: null, totalValue: 500,
   lines: [{
     uid: 'WL1', productUid: 'P1', productCode: 'P001', productName: 'Panadol', unitName: 'Each',
@@ -29,7 +29,7 @@ const DOC: WriteOffDto = {
 
 const confirm = vi.fn(() => Promise.resolve(true));
 
-function setup(displayName = 'Asha') {
+function setup() {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -43,7 +43,7 @@ function setup(displayName = 'Asha') {
       { provide: SupplierService, useValue: {} },
       { provide: ConfirmService, useValue: { confirm } },
       { provide: AlertService, useValue: { success: vi.fn() } },
-      { provide: SessionStore, useValue: { hasPermission: () => true, user: signal({ displayName, username: 'x' }) } },
+      { provide: SessionStore, useValue: { hasPermission: () => true, user: signal({ displayName: 'Asha', username: 'x' }) } },
     ],
   });
   return TestBed.inject(HttpTestingController);
@@ -62,7 +62,7 @@ describe('stock write-offs', () => {
   afterEach(() => TestBed.resetTestingModule());
 
   it('does not offer approval to the person who submitted', () => {
-    const fixture = detail(setup('Juma'), DOC);
+    const fixture = detail(setup(), { ...DOC, submittedByMe: true });
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Approve');
   });
 
