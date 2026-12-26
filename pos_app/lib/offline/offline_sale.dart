@@ -121,6 +121,7 @@ List<OfflineLine> offlineLinesFrom(CartState cart) => [
           priceInclusive: l.unitNetPrice == null,
           vatFraction: l.vatFraction,
           vatStatus: l.product.vatStatus,
+          saleAmount: l.saleAmount,
         ),
     ];
 

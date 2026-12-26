@@ -49,6 +49,7 @@ class CartLine {
     this.unitNetPrice,
     this.vatFraction = 0,
     this.minorUnits = 2,
+    this.saleAmount,
   });
 
   final String localId;
@@ -93,6 +94,19 @@ class CartLine {
   /// Decimal places of the sale currency (TZS 0, USD 2) — the server rounds
   /// each line to these, so the preview does too.
   int minorUnits;
+
+  /// #487 — the money the customer asked to spend on this line ("sugar for
+  /// 500"), VAT included; null for a line sold by quantity. [quantity] is then
+  /// worked out from it, here for the screen and again by the server.
+  double? saleAmount;
+
+  /// Re-derives [quantity] from [saleAmount] at the line's current price.
+  void applySaleAmount() {
+    final amount = saleAmount;
+    if (amount == null) return;
+    final q = quantityForAmount(amount, unitNetPrice, unitPricePreview, vatFraction);
+    if (q != null) quantity = q;
+  }
 
   /// True when this line carries a discount that no manager has approved. The
   /// SERVER decides whether that matters — the ceiling is company policy and
@@ -142,7 +156,18 @@ class CartLine {
         unitNetPrice: unitNetPrice,
         vatFraction: vatFraction,
         minorUnits: minorUnits,
+        saleAmount: saleAmount,
       );
+}
+
+/// How much [amount] buys, to the 6 decimals the server keeps; null when the
+/// line has no price. Mirrors the server's `SaleByAmount`: a VAT-exclusive
+/// price ([netPrice]) is grossed up first.
+double? quantityForAmount(
+    double amount, double? netPrice, double? grossPrice, double vatFraction) {
+  final price = netPrice != null ? netPrice * (1 + vatFraction) : grossPrice;
+  if (price == null || price <= 0) return null;
+  return roundMinor(amount / price, 6);
 }
 
 /// Decimal places the server rounds an invoice in (`CurrencyMinorUnits`):
@@ -236,6 +261,7 @@ class CartState {
                 'lineDiscountAmount': l.lineDiscountAmount,
               if (l.discountAuthorisedByUid != null)
                 'discountAuthorisedByUid': l.discountAuthorisedByUid,
+              'saleAmount': ?l.saleAmount,
             })
         .toList();
     return {
@@ -307,11 +333,17 @@ class CartController extends Notifier<CartState> {
     double? unitPricePreview,
     double? fixedQuantity,
     double? overridePrice,
+    double? saleAmount,
   }) {
     final lines = _copy;
-    if (fixedQuantity == null && overridePrice == null) {
+    if (fixedQuantity == null && overridePrice == null && saleAmount == null) {
       final existing = lines.firstWhere(
-        (l) => l.product.id == product.id && l.unit.id == unit.id && !l.voided,
+        // A line sold by amount keeps its amount: a new scan starts its own line.
+        (l) =>
+            l.product.id == product.id &&
+            l.unit.id == unit.id &&
+            !l.voided &&
+            l.saleAmount == null,
         orElse: () => CartLine(localId: '', product: product, unit: unit),
       );
       if (existing.localId.isNotEmpty) {
@@ -327,6 +359,7 @@ class CartController extends Notifier<CartState> {
       unitFactor: unitFactor,
       quantity: fixedQuantity ?? quantity,
       unitPricePreview: overridePrice ?? unitPricePreview,
+      saleAmount: saleAmount,
     );
     lines.add(line);
     state = state.copyWith(lines: lines, selectedId: line.localId);
@@ -347,10 +380,19 @@ class CartController extends Notifier<CartState> {
     final line = lines.where((l) => l.localId == localId).firstOrNull;
     if (line == null || line.unit.id == unit.id) return;
 
+    // A line sold by amount keeps its amount in the new unit; the quantity
+    // follows once that unit's price arrives. A whole-number unit cannot.
+    if (line.saleAmount != null && !unit.sellsByAmount) {
+      line.saleAmount = null;
+      line.quantity = 1;
+    }
+
     final twin = lines
         .where((l) =>
             l.localId != localId &&
             !l.voided &&
+            l.saleAmount == null &&
+            line.saleAmount == null &&
             l.product.id == line.product.id &&
             l.unit.id == unit.id)
         .firstOrNull;
@@ -398,13 +440,41 @@ class CartController extends Notifier<CartState> {
     final q = qty <= 0 ? 1.0 : qty;
     final problem = quantityProblem(line.unit, q);
     if (problem != null) return problem;
-    _mutate(localId, (l) => l.quantity = q);
+    _mutate(localId, (l) {
+      l.quantity = q;
+      l.saleAmount = null;
+    });
+    return null;
+  }
+
+  /// #487: sells the line for [amount] money instead of by quantity. Returns
+  /// why it was refused, leaving the line as it was; null when it was set.
+  /// A discount on the line is dropped: the amount is what the customer pays.
+  String? setSaleAmount(String localId, double amount) {
+    final line = state.lines.where((l) => l.localId == localId).firstOrNull;
+    if (line == null) return null;
+    if (amount <= 0) return L10n.ui.appCtlAmountZero;
+    if (!line.unit.sellsByAmount) return L10n.ui.appCtlWholeNumbersOnly(line.unit.name);
+    final q = quantityForAmount(
+        amount, line.unitNetPrice, line.unitPricePreview, line.vatFraction);
+    if (q == null) return L10n.ui.appCtlAmountNoPrice(line.product.name);
+    if (q < 0.0001) return L10n.ui.appCtlAmountTooSmall(line.product.name);
+    final problem = quantityProblem(line.unit, q);
+    if (problem != null) return problem;
+    _mutate(localId, (l) {
+      l.saleAmount = amount;
+      l.quantity = q;
+      l.lineDiscountAmount = 0;
+      l.discountAuthorisedByUid = null;
+      l.discountAuthorisedByName = null;
+    });
     return null;
   }
 
   void addQuantity(String localId, double delta) => _mutate(localId, (l) {
         final q = l.quantity + delta;
         l.quantity = q < 1 ? 1 : (q > kMaxLineQuantity ? l.quantity : q);
+        l.saleAmount = null;
       });
 
   /// Sets a line discount, **dropping any manager approval attached to it**.
@@ -414,6 +484,8 @@ class CartController extends Notifier<CartState> {
   /// stamp that only has to be obtained once.
   void setDiscount(String localId, double amount) => _mutate(localId, (l) {
         l.lineDiscountAmount = amount < 0 ? 0 : amount;
+        // A discounted line is sold by quantity (the server refuses both).
+        if (amount > 0) l.saleAmount = null;
         l.discountAuthorisedByUid = null;
         l.discountAuthorisedByName = null;
       });
@@ -431,6 +503,7 @@ class CartController extends Notifier<CartState> {
   void setLinePrice(String localId, double? price) => _mutate(localId, (l) {
         l.unitPricePreview = price;
         l.unitNetPrice = null;
+        l.applySaleAmount();
       });
 
   /// Patch a line with the SERVER's resolved unit price (POS-07 / PRD-01).
@@ -459,6 +532,7 @@ class CartController extends Notifier<CartState> {
           l.unitNetPrice = amount;
           l.unitPricePreview = amount * (1 + vatFraction);
         }
+        l.applySaleAmount();
       });
 
   void toggleVoid(String localId) {

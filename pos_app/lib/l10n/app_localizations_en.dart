@@ -568,6 +568,25 @@ class AppLocalizationsEn extends AppLocalizations {
       'That quantity is too large — a line can hold at most 9,999. Check the number and key it again.';
 
   @override
+  String get appCtlAmountZero => 'Enter an amount greater than zero.';
+
+  @override
+  String appCtlAmountNoPrice(String name) {
+    return '$name has no price yet, so it cannot be sold by amount.';
+  }
+
+  @override
+  String appCtlAmountTooSmall(String name) {
+    return '$name: that amount is too small to sell.';
+  }
+
+  @override
+  String get regAmountToggle => '= Amount';
+
+  @override
+  String get regSetAmount => 'Set amount';
+
+  @override
   String appCtlWholeNumbersOnly(String unit) {
     return '$unit is sold in whole numbers only.';
   }

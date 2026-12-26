@@ -104,6 +104,12 @@ public interface ProductService {
     // --- Barcodes ---
     ProductBarcodeDto addBarcode(String uid, AddBarcodeRequest req);
 
+    /**
+     * Gives a product with no barcode an in-house one (#493). A product that already has a barcode
+     * keeps it: its existing one is returned and nothing is added.
+     */
+    ProductBarcodeDto generateBarcode(String uid);
+
     void removeBarcode(String productUid, String barcodeUid);
 
     List<ProductBarcodeDto> listBarcodes(String uid);

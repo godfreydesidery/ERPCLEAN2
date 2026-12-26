@@ -5,13 +5,19 @@
     <div class="erp-page-head__titles">
       <h1>
         <i class="bi bi-box-seam me-2" aria-hidden="true"></i>
-        {{ isEdit() ? 'Edit Product' : 'New Product' }}
+        {{ isEdit() ? 'Edit Product' : copyFrom() ? 'Copy Product' : 'New Product' }}
       </h1>
       <p class="subtitle">
         {{ isEdit() ? 'Update product details across all sections.' : 'Set up a product with pricing, stock and branch availability.' }}
       </p>
     </div>
     <div class="erp-page-head__actions">
+      @if (isEdit() && canManage()) {
+        <a routerLink="/admin/products/master" [queryParams]="{ copyFrom: uid() }"
+           class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-copy me-1" aria-hidden="true"></i>Copy product
+        </a>
+      }
       <a routerLink="/admin/products" class="btn btn-outline-secondary btn-sm">
         <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Products
       </a>
@@ -37,7 +43,7 @@
             <label class="form-label small text-muted mb-1" for="masterCompanyPicker">Company</label>
             <select id="masterCompanyPicker" name="masterCompanyPicker" class="form-select"
                     [ngModel]="selectedCompanyId()" (ngModelChange)="onCompanyChange($event)"
-                    [disabled]="saving()">
+                    [disabled]="saving() || !!copyFrom()">
               @for (c of companies(); track c.uid) {
                 <option [value]="c.id">{{ c.name }}</option>
               }
@@ -57,6 +63,22 @@
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load product.
       </p>
+    }
+  }
+
+  @if (copyFrom()) {
+    @if (copyState() === 'loading') {
+      <p class="text-muted d-flex align-items-center gap-2 mb-3" aria-live="polite">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading the product to copy…
+      </p>
+    } @else if (copyState() === 'error') {
+      <p class="text-danger mb-3" role="alert">
+        <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load the product to copy. Go back and try again.
+      </p>
+    } @else if (!savedUid()) {
+      <div class="alert alert-info" role="status">
+        This is a copy. Change the name, and check the price. The code, barcodes and stock were not copied.
+      </div>
     }
   }
 
@@ -403,7 +425,7 @@
                   </select>
                 </div>
                 <div class="col-sm-3">
-                  <label [for]="'priceAmt_' + i" class="form-label small">Amount</label>
+                  <label [for]="'priceAmt_' + i" class="form-label small">Amount{{ row.unitName ? ' per ' + row.unitName : '' }}</label>
                   <input [id]="'priceAmt_' + i" [name]="'priceAmt_' + i" type="text"
                          class="form-control form-control-sm" inputmode="decimal" placeholder="e.g. 1,500.00"
                          [ngModel]="row.amount"

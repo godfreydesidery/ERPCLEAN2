@@ -215,7 +215,7 @@ describe('StockTransferDetailComponent — line value', () => {
     expect(comp.unvaluedLineCount()).toBe(1);
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('no cost on record');
+    expect(text).toContain('no stock cost at the sending branch');
     // The give-away the fix exists for: a null must never have printed as a confident zero.
     const bodyCells = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr:nth-child(2) td'),

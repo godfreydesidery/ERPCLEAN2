@@ -834,6 +834,22 @@ A POS sale can be split across **several tenders** — for example part **cash**
 
 If any product on the sale is **age-restricted** (18+ or 21+ — see *Products › Age restriction* in chapter 02), the sale is **blocked** until age has been dealt with. On the till the cashier confirms that the customer's age was checked. The web checkout has no age prompt, so there an age-restricted item can be sold only by a user holding `POS.SALE.AGE_OVERRIDE`; others are refused.
 
+#### Selling by money amount ("sugar for 500")
+
+On the OrbixPOS **supermarket** till a cashier can enter the money the customer wants to spend, and the system works out the quantity. For sugar at TZS 3,000 per kilogram (VAT included), an amount of 500 sells 0.166667 kg for TZS 500. It works the same way for anything sold by weight, volume or length: beans or flour by the kilogram, cooking oil by the litre, rope or cloth by the metre. Items sold by the piece or sheet are not split. Any cashier who can sell may use it. It also works when the till is offline.
+
+Its limits:
+
+- It is on the supermarket till only — not on the till's Pharmacy screen, the web checkout or sales invoices.
+- Only units sold in fractions (kilogram, gram, litre) can be sold this way, not pieces.
+- The line cannot also have a discount.
+- On a price list **without** VAT, some totals cannot be reached exactly because net and VAT are each rounded: the total may differ by one shilling. The till shows the real total before payment.
+- The scale step is not applied; the product's max sale weight still is.
+
+Stock goes down by the quantity worked out, and the amount is recorded in the audit trail.
+
+> **Update the server first.** Update OrbixERP before the tills. An older server does not know about amounts, so tills must not use this until the server is updated.
+
 #### Scale labels (embedded weight or price barcodes)
 
 Deli, butchery and produce items are often weighed on a scale that prints a **scale label** — a barcode carrying the item plus its weight or price. When such a label is scanned on the till, the system identifies the product and works out the quantity (or price) automatically. On the web checkout you type the quantity yourself.

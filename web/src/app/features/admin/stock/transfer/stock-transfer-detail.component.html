@@ -284,7 +284,8 @@
                   <tr>
                     <td [attr.colspan]="hasEnteredCost() ? 10 : 8" class="small text-muted">
                       {{ unvaluedLineCount() }} of {{ t.lines.length }}
-                      {{ t.lines.length === 1 ? 'line has' : 'lines have' }} no cost on record, so
+                      {{ t.lines.length === 1 ? 'line has' : 'lines have' }} no stock cost at the
+                      sending branch yet (nothing was received there with a cost), so
                       the total above leaves {{ unvaluedLineCount() === 1 ? 'it' : 'them' }} out.
                     </td>
                   </tr>

@@ -1,0 +1,117 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-upc me-2" aria-hidden="true"></i>Print Labels</h1>
+      <p class="subtitle">Shelf and barcode labels on A4 sticker sheets: 24 a page, 70 × 36 mm. Print at 100% size.</p>
+    </div>
+    <div class="erp-page-head__actions">
+      <a routerLink="/admin/products" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Back to Products
+      </a>
+    </div>
+  </div>
+
+  @if (companies().length > 1) {
+    <div class="mb-3" style="max-width: 320px">
+      <label class="form-label small text-muted mb-1" for="labelCompany">Company</label>
+      <select id="labelCompany" class="form-select" [ngModel]="companyId()" (ngModelChange)="setCompany($event)">
+        @for (c of companies(); track c.uid) {
+          <option [value]="c.id">{{ c.name }}</option>
+        }
+      </select>
+    </div>
+  }
+
+  <div class="erp-toolbar">
+    <form class="d-flex gap-2 align-items-end" (ngSubmit)="addBySearch()">
+      <div>
+        <label class="form-label small text-muted mb-1" for="labelSearch">Product name or code</label>
+        <input id="labelSearch" name="labelSearch" type="search" class="form-control" autocomplete="off"
+               [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      </div>
+      <button type="submit" class="btn btn-outline-secondary" [disabled]="busy() || !search().trim()">Add matching</button>
+    </form>
+    <form class="d-flex gap-2 align-items-end" (ngSubmit)="addByCategory()">
+      <div>
+        <label class="form-label small text-muted mb-1" for="labelCategory">Category</label>
+        <select id="labelCategory" name="labelCategory" class="form-select"
+                [ngModel]="category()" (ngModelChange)="category.set($event)">
+          <option value="">Choose…</option>
+          @for (c of categories(); track c) {
+            <option [value]="c">{{ c }}</option>
+          }
+        </select>
+      </div>
+      <button type="submit" class="btn btn-outline-secondary" [disabled]="busy() || !category()">Add category</button>
+    </form>
+  </div>
+
+  @if (message()) {
+    <p class="text-danger" role="alert">{{ message() }}</p>
+  }
+
+  @if (rows().length > 0) {
+    <div class="d-flex flex-wrap gap-3 align-items-end mb-3">
+      <div>
+        <label class="form-label small text-muted mb-1" for="labelKind">Label</label>
+        <select id="labelKind" class="form-select" [ngModel]="kind()" (ngModelChange)="kind.set($event)">
+          <option value="SHELF">Shelf label (big price)</option>
+          <option value="BARCODE">Barcode label (big barcode)</option>
+        </select>
+      </div>
+      <button type="button" class="btn btn-primary" [disabled]="busy() || !!problem()" (click)="print()">
+        <i class="bi bi-printer me-1" aria-hidden="true"></i>Print {{ total() }} label(s)
+      </button>
+      @if (canManage() && withoutBarcode().length > 0) {
+        <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="giveBarcodes()">
+          Give {{ withoutBarcode().length }} item(s) a barcode
+        </button>
+      }
+      <button type="button" class="btn btn-link" [disabled]="busy()" (click)="rows.set([])">Clear list</button>
+    </div>
+    @if (problem()) {
+      <p class="text-warning-emphasis small" role="status">{{ problem() }}</p>
+    }
+    <div class="erp-table-wrap">
+      <table class="erp-table">
+        <caption class="visually-hidden">Labels to print</caption>
+        <thead>
+          <tr>
+            <th scope="col">Code</th>
+            <th scope="col">Product</th>
+            <th scope="col">Unit</th>
+            <th scope="col" class="num">Price (VAT included)</th>
+            <th scope="col">Barcode</th>
+            <th scope="col">Copies</th>
+            <th scope="col"><span class="visually-hidden">Remove</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of rows(); track r.productUid) {
+            <tr>
+              <td class="mono">{{ r.code }}</td>
+              <td>{{ r.name }}</td>
+              <td>{{ r.unit }}</td>
+              <td class="num mono">{{ r.price ?? 'No price set' }}</td>
+              <td class="mono">{{ r.barcode ?? 'None' }}</td>
+              <td>
+                <input type="number" min="1" max="1000" class="form-control form-control-sm" style="width: 6rem"
+                       [attr.aria-label]="'Copies of ' + r.name"
+                       [ngModel]="r.copies" (ngModelChange)="setCopies(r.productUid, $event)"
+                       [ngModelOptions]="{ updateOn: 'blur' }" />
+              </td>
+              <td>
+                <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(r.productUid)"
+                        [attr.aria-label]="'Remove ' + r.name">
+                  <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!busy()) {
+    <p class="text-muted">Add products by name or category. To label what you received, open the goods receipt and choose Print labels.</p>
+  }
+</section>

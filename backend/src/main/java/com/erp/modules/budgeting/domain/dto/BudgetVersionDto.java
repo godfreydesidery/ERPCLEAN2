@@ -33,5 +33,9 @@ public record BudgetVersionDto(
         Instant createdAt,
         Long createdBy,
         /** Included when fetching version detail. */
-        List<BudgetLineDto> lines
+        List<BudgetLineDto> lines,
+        /** Display names of the people above; null when there is none or it cannot be found. */
+        String submittedByName,
+        String approvedByName,
+        String rejectedByName
 ) {}

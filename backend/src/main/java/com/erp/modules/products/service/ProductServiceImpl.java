@@ -32,6 +32,8 @@ import com.erp.modules.products.domain.enums.ProductType;
 import com.erp.modules.products.domain.enums.RestrictedKind;
 import com.erp.modules.products.domain.enums.VatStatus;
 import com.erp.modules.products.repository.PriceListRepository;
+import com.erp.modules.products.domain.enums.BarcodeType;
+import com.erp.modules.products.repository.BarcodeSymbologyRuleRepository;
 import com.erp.modules.products.repository.ProductBarcodeRepository;
 import com.erp.modules.products.repository.ProductBranchRepository;
 import com.erp.modules.products.repository.ProductBulkPackRepository;
@@ -80,6 +82,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductBranchRepository productBranches;
     private final ProductBulkPackRepository bulkPacks;
     private final ProductBarcodeRepository barcodes;
+    private final BarcodeSymbologyRuleRepository scaleRules;
     private final ProductPriceRepository prices;
     private final ProductComponentRepository components;
     private final PriceListRepository priceLists;
@@ -114,7 +117,9 @@ public class ProductServiceImpl implements ProductService {
                               BarcodeSymbologyRuleService symbologyRules,
                               StockReservationService stock,
                               CompanyCalendar calendar,
-                              com.erp.modules.subscription.service.SubscriptionGate subscriptionGate) {
+                              com.erp.modules.subscription.service.SubscriptionGate subscriptionGate,
+                              BarcodeSymbologyRuleRepository scaleRules) {
+        this.scaleRules = scaleRules;
         this.products = products;
         this.productBranches = productBranches;
         this.bulkPacks = bulkPacks;
@@ -986,6 +991,39 @@ public class ProductServiceImpl implements ProductService {
     // -------------------------------------------------------------------------
     // Barcodes
     // -------------------------------------------------------------------------
+
+    @Override
+    public ProductBarcodeDto generateBarcode(String uid) {
+        Product p = require(uid);
+        scopeGuard.assertCanActIn(RequestContext.get(), p.getCompanyId());
+        List<ProductBarcode> all = barcodes.findByProductId(p.getId());
+        // A carton's barcode does not count: it rings a carton, not the single item.
+        List<ProductBarcode> existing = all.stream()
+                .filter(b -> b.getUomId() == null || b.getUomId().equals(p.getBaseUnit().getId()))
+                .toList();
+        if (!existing.isEmpty()) {
+            return ProductBarcodeDto.from(existing.stream().filter(ProductBarcode::isPrimary)
+                    .findFirst().orElse(existing.get(0)));
+        }
+        String value = InHouseBarcode.forProduct(p.getId());
+        // A scale-label rule on the same leading digits would read this as a weight or a price.
+        boolean readAsScaleLabel = scaleRules
+                .findByCompanyIdAndStatusOrderByPriorityAsc(p.getCompanyId(), MasterStatus.ACTIVE)
+                .stream().anyMatch(r -> value.startsWith(r.getPrefix()));
+        if (readAsScaleLabel) {
+            throw new IllegalStateException("Barcodes starting " + InHouseBarcode.PREFIX
+                    + " are used by a scale label rule in this company. Change that rule first.");
+        }
+        boolean primary = all.stream().noneMatch(ProductBarcode::isPrimary);
+        ProductBarcode barcode = new ProductBarcode(p, value, primary, actorId());
+        barcode.setBarcodeType(BarcodeType.EAN);
+        barcode = barcodes.save(barcode);
+        audit.record(AuditEvent.of(AuditActions.PRODUCT_BARCODE_ADD, "product_barcodes",
+                        p.getId(), p.getUid())
+                .detail(Map.of("barcode", value, "isPrimary", String.valueOf(primary),
+                        "generated", "true")));
+        return ProductBarcodeDto.from(barcode);
+    }
 
     @Override
     public ProductBarcodeDto addBarcode(String uid, AddBarcodeRequest req) {

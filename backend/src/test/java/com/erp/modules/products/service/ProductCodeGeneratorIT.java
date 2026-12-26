@@ -87,6 +87,17 @@ class ProductCodeGeneratorIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void codesAlreadyTakenByHand_areSkipped() {
+        for (String taken : new String[] {"PROD-0001", "PROD-0002"}) {
+            productService.create(new CreateProductRequest(companyA.getUid(), taken, "Item " + taken,
+                    null, ProductType.GOODS, true, true, pcsUidA, null, null, null, null, null, null,
+                    null, null, null, null, null));
+        }
+        assertThat(productService.create(goods(companyA.getUid(), "Next", pcsUidA)).code())
+                .isEqualTo("PROD-0003");
+    }
+
+    @Test
     void differentCompanies_eachGetProd0001() {
         Company companyB = companies.save(new Company(org, "CGCB", "Code Gen Co B"));
         Branch branchB = branches.save(new Branch(companyB, "CG-B1", "CG Branch B1"));

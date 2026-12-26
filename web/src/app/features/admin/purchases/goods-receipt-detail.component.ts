@@ -54,6 +54,7 @@ export class GoodsReceiptDetailComponent {
 
   readonly canVoid = computed(() => this.session.hasPermission('PURCHASE.VOID'));
   readonly canPrint = computed(() => this.session.hasPermission('DOCUMENT.RENDER'));
+  readonly canPrintLabels = computed(() => this.session.hasPermission('PRODUCT.VIEW'));
 
   readonly isReceived = computed(() => this.gr()?.status === 'RECEIVED');
   readonly isVoid = computed(() => this.gr()?.status === 'VOID');

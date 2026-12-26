@@ -42,6 +42,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.erp.modules.iam.service.UserLookupService;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /**
  * Budget CRUD + version lifecycle (ADR-0034 D-1/D-5/D-8).
@@ -68,6 +71,7 @@ public class BudgetServiceImpl implements BudgetService {
     private final BudgetSpreadCalculator spreadCalculator;
     private final ScopeGuard scopeGuard;
     private final AuditService audit;
+    private final UserLookupService userLookup;
 
     public BudgetServiceImpl(BudgetRepository budgets,
                              BudgetVersionRepository versions,
@@ -79,7 +83,8 @@ public class BudgetServiceImpl implements BudgetService {
                              BudgetingNumberGenerator numberGenerator,
                              BudgetSpreadCalculator spreadCalculator,
                              ScopeGuard scopeGuard,
-                             AuditService audit) {
+                             AuditService audit,
+                             UserLookupService userLookup) {
         this.budgets          = budgets;
         this.versions         = versions;
         this.lines            = lines;
@@ -91,6 +96,7 @@ public class BudgetServiceImpl implements BudgetService {
         this.spreadCalculator = spreadCalculator;
         this.scopeGuard       = scopeGuard;
         this.audit            = audit;
+        this.userLookup       = userLookup;
     }
 
     // -------------------------------------------------------------------------
@@ -540,6 +546,9 @@ public class BudgetServiceImpl implements BudgetService {
                         .map(BudgetVersion::getUid)
                         .orElse(null)
                 : null;
+        List<Long> people = Stream.of(v.getSubmittedBy(), v.getApprovedBy(), v.getRejectedBy())
+                .filter(Objects::nonNull).distinct().toList();
+        Map<Long, String> names = people.isEmpty() ? Map.of() : userLookup.displayNamesByIds(people);
         return new BudgetVersionDto(
                 v.getId(), v.getUid(), v.getBudgetId(), budgetUid,
                 v.getCompanyId(), v.getFiscalYearId(), v.getCostCentreValueId(),
@@ -550,7 +559,14 @@ public class BudgetServiceImpl implements BudgetService {
                 v.getRejectedAt(), v.getRejectedBy(),
                 v.getSupersededAt(), v.getDecisionReason(),
                 v.getVersion(), v.getCreatedAt(), v.getCreatedBy(),
-                lineDtos);
+                lineDtos,
+                nameOf(names, v.getSubmittedBy()),
+                nameOf(names, v.getApprovedBy()),
+                nameOf(names, v.getRejectedBy()));
+    }
+
+    private static String nameOf(Map<Long, String> names, Long userId) {
+        return userId == null ? null : names.get(userId);
     }
 
     BudgetLineDto toLineDto(BudgetLine l) {

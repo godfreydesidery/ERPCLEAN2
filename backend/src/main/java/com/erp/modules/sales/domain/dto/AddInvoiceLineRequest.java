@@ -27,6 +27,10 @@ import java.math.BigDecimal;
  *        its own endpoint ({@code POST .../lines/uid/{lineUid}/override-price}, gated by
  *        {@code SALES.INVOICE.OVERRIDE}). Without this field a company with no price list could not
  *        invoice anything at all.
+ * @param saleAmount optional (#487, "sell by amount"). The money the customer asked to spend on this
+ *        line, VAT included. When present the server works the quantity out from the price it
+ *        resolved ({@link com.erp.modules.sales.service.SaleByAmount}) and {@code quantity} is only
+ *        the till's own estimate. Cannot be combined with a line discount.
  */
 public record AddInvoiceLineRequest(
         @NotBlank String productUid,
@@ -39,8 +43,17 @@ public record AddInvoiceLineRequest(
         // "stated price" also reads as equal to the resolved price, no override permission would be
         // demanded and no priceOverridden mark stamped — a plain cashier could invoice for free.
         // Mirrors the dedicated override endpoint, which refuses signum() <= 0.
-        @Positive BigDecimal unitPriceOverride
+        @Positive BigDecimal unitPriceOverride,
+        BigDecimal saleAmount
 ) {
+
+    /** Back-compat: every field up to the stated price, sold by quantity (pre-#487 callers). */
+    public AddInvoiceLineRequest(String productUid, String unitUid, BigDecimal quantity,
+                                 BigDecimal lineDiscountAmount, BigDecimal lineDiscountPercent,
+                                 String discountAuthorisedByUid, BigDecimal unitPriceOverride) {
+        this(productUid, unitUid, quantity, lineDiscountAmount, lineDiscountPercent,
+                discountAuthorisedByUid, unitPriceOverride, null);
+    }
 
     /** Back-compat: add a line with no manager authorisation attached (the overwhelming case). */
     public AddInvoiceLineRequest(String productUid, String unitUid, BigDecimal quantity,

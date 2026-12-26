@@ -52,6 +52,7 @@ class OfflineLine {
     required this.priceInclusive,
     required this.vatFraction,
     required this.vatStatus,
+    this.saleAmount,
   });
 
   final String productId;
@@ -71,6 +72,9 @@ class OfflineLine {
   /// VAT rate as a fraction (0.18), for the receipt's VAT split only.
   final double vatFraction;
   final String vatStatus;
+
+  /// #487 — the money asked for when the line was sold by amount, else null.
+  final double? saleAmount;
 
   /// Net, VAT and gross of the line, rounded per line as the server does
   /// (`InvoiceTotalsCalculator`): a NET price adds VAT on top, a GROSS price
@@ -92,6 +96,7 @@ class OfflineLine {
         'quantity': quantity,
         'unitPrice': unitPrice,
         'priceInclusive': priceInclusive,
+        'saleAmount': ?saleAmount,
       };
 
   Map<String, dynamic> toJson() => {
@@ -106,6 +111,7 @@ class OfflineLine {
         'priceInclusive': priceInclusive,
         'vatFraction': vatFraction,
         'vatStatus': vatStatus,
+        'saleAmount': ?saleAmount,
       };
 
   factory OfflineLine.fromJson(Map<String, dynamic> j) => OfflineLine(
@@ -120,6 +126,7 @@ class OfflineLine {
         priceInclusive: asBool(j['priceInclusive']),
         vatFraction: asNumOr(j['vatFraction']),
         vatStatus: asStrOr(j['vatStatus'], 'STANDARD'),
+        saleAmount: (j['saleAmount'] as num?)?.toDouble(),
       );
 }
 

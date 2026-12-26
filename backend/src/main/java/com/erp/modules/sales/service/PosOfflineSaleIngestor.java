@@ -259,7 +259,7 @@ public class PosOfflineSaleIngestor {
                     .orElseThrow(() -> new NotFoundException("Unit not found."));
             SalesInvoiceLineDto added = invoiceService.addOfflineLine(draft.uid(),
                     new AddInvoiceLineRequest(product.getUid(), unit.getUid(), line.quantity(),
-                            null, null, null, line.unitPrice()),
+                            null, null, null, line.unitPrice(), line.saleAmount()),
                     Boolean.TRUE.equals(line.priceInclusive()));
             if (added.priceOverridden()) {
                 priceNotes.add(product.getName() + ": sold at " + line.unitPrice().toPlainString()

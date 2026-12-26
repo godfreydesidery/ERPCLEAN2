@@ -31,7 +31,7 @@ import '../customer_account/customer_account.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
 
-enum _NumTarget { qty, disc }
+enum _NumTarget { qty, amount, disc }
 
 /// Supermarket register: 75% Excel-style line grid + 25% number pad
 /// (prototype `.reg-pos`). Scanner-first: the search field stays focused and
@@ -555,6 +555,17 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         _numFocus.requestFocus();
         return;
       }
+    } else if (_target == _NumTarget.amount) {
+      // #487: "sugar for 500" — the quantity follows from the price.
+      final problem = ctrl.setSaleAmount(id, val);
+      if (problem != null) {
+        showToast(context, problem);
+        _numCtrl.clear();
+        _numFocus.requestFocus();
+        return;
+      }
+      // Back to Qty, so the next number keyed is never taken as money.
+      setState(() => _target = _NumTarget.qty);
     } else if (ref.read(offlineControllerProvider).offline && val > 0) {
       // ERP ADR-0068 D-3: no discounts offline — nobody can approve one.
       showToast(context, context.l10n.regNoDiscountOffline);
@@ -636,7 +647,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         continue;
       }
       cart.addProduct(l.product, unit,
-          unitFactor: l.unitFactor, quantity: l.quantity);
+          unitFactor: l.unitFactor, quantity: l.quantity, saleAmount: l.saleAmount);
       final id = ref.read(cartProvider).selectedId;
       if (id != null && l.lineDiscountAmount > 0) {
         cart.setDiscount(id, l.lineDiscountAmount);
@@ -1885,7 +1896,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         borderRadius: AppRadii.brSm,
         border: Border.all(color: AppColors.line),
       ),
-      child: Row(children: [seg(RegisterKeys.showHints ? context.l10n.regQtyToggleKeys : context.l10n.regQtyToggle, _NumTarget.qty), seg(context.l10n.regDiscToggle, _NumTarget.disc)]),
+      child: Row(children: [seg(RegisterKeys.showHints ? context.l10n.regQtyToggleKeys : context.l10n.regQtyToggle, _NumTarget.qty), seg(context.l10n.regAmountToggle, _NumTarget.amount), seg(context.l10n.regDiscToggle, _NumTarget.disc)]),
     );
   }
 
@@ -2023,7 +2034,11 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             const SizedBox(width: 8),
             Expanded(
                 child: OrbixButton(
-                    label: _target == _NumTarget.qty ? context.l10n.regSetQty : context.l10n.regSetDisc,
+                    label: switch (_target) {
+                      _NumTarget.qty => context.l10n.regSetQty,
+                      _NumTarget.amount => context.l10n.regSetAmount,
+                      _NumTarget.disc => context.l10n.regSetDisc,
+                    },
                     onPressed: _applyNumpad)),
           ],
         ),

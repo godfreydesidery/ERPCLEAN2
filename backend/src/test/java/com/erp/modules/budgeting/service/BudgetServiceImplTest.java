@@ -83,7 +83,7 @@ class BudgetServiceImplTest {
         service = new BudgetServiceImpl(
                 budgets, versions, lines, fiscalYears, fiscalPeriods,
                 accounts, dimensionService, numberGenerator, spreadCalculator,
-                scopeGuard, audit);
+                scopeGuard, audit, mock(com.erp.modules.iam.service.UserLookupService.class));
 
         RequestContext.set(new RequestContext.Principal(1L, "tester@test.com", false, 10L, null, null));
     }

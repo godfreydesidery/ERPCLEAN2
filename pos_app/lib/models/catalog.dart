@@ -272,6 +272,7 @@ class Unit {
     required this.symbol,
     required this.decimalPlaces,
     required this.fractional,
+    this.dimensionType,
   });
 
   final String id;
@@ -282,6 +283,15 @@ class Unit {
   final int decimalPlaces;
   final bool fractional;
 
+  /// COUNT, WEIGHT, VOLUME, LENGTH or TIME; null in a catalogue cached by an older till.
+  final String? dimensionType;
+
+  /// Can be sold by money amount (#487): weight, volume or length, never pieces.
+  /// The server applies the same rule. [fractional] alone is not enough, because
+  /// the starter units all have it on, Pieces included.
+  bool get sellsByAmount =>
+      fractional && dimensionType != null && dimensionType != 'COUNT';
+
   factory Unit.fromJson(Map<String, dynamic> j) => Unit(
         id: asStrOr(j['id']),
         uid: asStrOr(j['uid']),
@@ -290,6 +300,7 @@ class Unit {
         symbol: asStr(j['symbol']),
         decimalPlaces: asIntOr(j['decimalPlaces'], 0),
         fractional: asBool(j['fractional']),
+        dimensionType: asStr(j['dimensionType']),
       );
 
   /// Round-trips through [Unit.fromJson] (the offline catalogue cache).
@@ -301,6 +312,7 @@ class Unit {
         'symbol': symbol,
         'decimalPlaces': decimalPlaces,
         'fractional': fractional,
+        'dimensionType': dimensionType,
       };
 }
 

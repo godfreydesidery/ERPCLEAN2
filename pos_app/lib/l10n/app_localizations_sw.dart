@@ -571,6 +571,25 @@ class AppLocalizationsSw extends AppLocalizations {
       'Idadi hiyo ni kubwa mno — mstari mmoja unaweza kubeba 9,999 tu. Kagua namba na uiandike tena.';
 
   @override
+  String get appCtlAmountZero => 'Weka kiasi kikubwa kuliko sifuri.';
+
+  @override
+  String appCtlAmountNoPrice(String name) {
+    return '$name haina bei bado, hivyo haiwezi kuuzwa kwa kiasi cha pesa.';
+  }
+
+  @override
+  String appCtlAmountTooSmall(String name) {
+    return '$name: kiasi hicho ni kidogo mno kuuza.';
+  }
+
+  @override
+  String get regAmountToggle => '= Kiasi';
+
+  @override
+  String get regSetAmount => 'Weka kiasi';
+
+  @override
   String appCtlWholeNumbersOnly(String unit) {
     return '$unit huuzwa kwa namba kamili tu.';
   }
