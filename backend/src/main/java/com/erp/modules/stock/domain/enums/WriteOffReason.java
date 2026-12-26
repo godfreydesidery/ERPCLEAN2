@@ -11,6 +11,11 @@ public enum WriteOffReason {
     STAFF_MEAL,
     OTHER;
 
+    /** Kitchen use: a dish is written off as the ingredients its recipe uses. */
+    public boolean isKitchen() {
+        return this == WASTE || this == STAFF_MEAL;
+    }
+
     public AdjustmentReason adjustmentReason() {
         return switch (this) {
             case EXPIRY -> AdjustmentReason.EXPIRY;
