@@ -14,6 +14,7 @@ import '../../state/providers.dart';
 import '../../widgets/on_screen_keyboard.dart';
 import '../../widgets/pin_pad.dart';
 import '../../widgets/ui.dart';
+import 'bookings.dart';
 import 'restaurant_printing.dart';
 import 'waiter_tiles.dart';
 
@@ -339,6 +340,8 @@ class _VoidDialogState extends State<_VoidDialog> {
 /// already sent. Returns the reason ('' when none was needed), or null.
 Future<String?> askCancelOrder(
     BuildContext context, RestaurantOrder order, {required bool anySent}) {
+  // Not disposed here: the dialog still draws the field while it closes, and the
+  // next question opens over it.
   final reason = TextEditingController();
   return showDialog<String>(
     context: context,
@@ -381,8 +384,30 @@ Future<String?> askCancelOrder(
         ],
       ),
     ),
-  ).whenComplete(reason.dispose);
+  );
 }
+
+/// Whether the voided food was already made (ADR-0085 B-2): it is then counted
+/// as wasted. Null = backed out.
+Future<VoidOutcome?> askWasCooked(BuildContext context) => showDialog<VoidOutcome>(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
+        title: Text(context.l10n.cookedTitle),
+        content: Text(context.l10n.cookedBody),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context), child: Text(context.l10n.commonBack)),
+          OrbixButton(
+              label: context.l10n.cookedNo,
+              kind: BtnKind.ghost,
+              onPressed: () => Navigator.pop(context, VoidOutcome.notMade)),
+          OrbixButton(
+              label: context.l10n.cookedYes,
+              onPressed: () => Navigator.pop(context, VoidOutcome.made)),
+        ],
+      ),
+    );
 
 // ---------------------------------------------------------------- send first?
 
@@ -1154,7 +1179,8 @@ Future<RestaurantTable?> pickTable(BuildContext context,
       title: Text(context.l10n.restDlgMoveToTable),
       content: SizedBox(
         width: 420,
-        child: Wrap(
+        child: SingleChildScrollView(
+            child: Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
@@ -1164,11 +1190,25 @@ Future<RestaurantTable?> pickTable(BuildContext context,
                 height: 56,
                 child: OutlinedButton(
                   onPressed: () => Navigator.pop(context, t),
-                  child: Text(t.name + (t.state == TableState.free ? '' : ' •')),
+                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(t.name + (t.state == TableState.free ? '' : ' •')),
+                      if (t.nextReservation != null) ...[
+                        Text(reservedLabel(t.nextReservation!, context.l10n),
+                            style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.danger)),
+                        Text(t.nextReservation!.guestName, style: const TextStyle(fontSize: 10)),
+                      ],
+                    ]),
+                  ),
                 ),
               ),
           ],
-        ),
+        )),
       ),
       actions: [
         TextButton(

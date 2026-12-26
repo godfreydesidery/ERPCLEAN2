@@ -1,6 +1,9 @@
 import '../core/json.dart';
 import '../l10n/l10n.dart';
+import 'restaurant_extras.dart';
 import 'sale.dart';
+
+export 'restaurant_extras.dart';
 
 /// Restaurant orders on the server (ERP ADR-0065): tables, prep stations, the
 /// open order ("check"), the slips the till prints at the kitchen and bar, and
@@ -58,6 +61,7 @@ class RestaurantTable {
     required this.state,
     required this.liveOrderCount,
     this.readyItemCount = 0,
+    this.nextReservation,
   });
 
   final String uid;
@@ -71,6 +75,9 @@ class RestaurantTable {
   /// Items the kitchen marked ready (ADR-0066 D-6): the floor says "Food ready".
   final int readyItemCount;
 
+  /// A booking due within the hour, or running and not seated (ADR-0085 C-1).
+  final NextReservation? nextReservation;
+
   factory RestaurantTable.fromJson(Map<String, dynamic> j) => RestaurantTable(
         uid: asStrOr(j['uid']),
         name: asStrOr(j['name']),
@@ -80,6 +87,7 @@ class RestaurantTable {
         state: TableState.parse(asStr(j['state'])),
         liveOrderCount: asIntOr(j['liveOrderCount']),
         readyItemCount: asIntOr(j['readyItemCount']),
+        nextReservation: NextReservation.parse(j['nextReservation']),
       );
 }
 
@@ -234,6 +242,8 @@ class RestaurantOrder {
     this.salesInvoiceUid,
     required this.pendingLineCount,
     required this.lines,
+    this.delivery,
+    this.charges,
   }) : _waiterName = waiterName;
 
   final String _waiterName;
@@ -260,16 +270,32 @@ class RestaurantOrder {
   final int pendingLineCount;
   final List<RestaurantOrderLine> lines;
 
+  /// Set on a delivery order (ADR-0085 C-4): where it goes and who carries it.
+  final DeliveryInfo? delivery;
+
+  /// Service charge, delivery fee and deposit; null from an older server.
+  final BillCharges? charges;
+
+  bool get isDelivery => delivery != null;
+
+  /// Eaten at a table: only such an order can be moved to another one.
+  bool get dineIn => !takeaway && !isDelivery;
+
   /// The waiter holding the order, named everywhere the till says "waiter".
   String get waiterName => _waiterName.isNotEmpty ? _waiterName : openedByName;
 
   /// Where the order is being served, for headers and slips.
-  String get where => takeaway ? 'Takeaway' : 'Table ${tableName ?? ''}'.trim();
+  String get where => isDelivery
+      ? 'Delivery'
+      : takeaway
+          ? 'Takeaway'
+          : 'Table ${tableName ?? ''}'.trim();
 
   /// [where] in the strings [t], for the screen (`context.l10n` / `L10n.ui`).
   /// [where] itself stays English: it is printed on receipts and slips.
-  String whereIn(AppLocalizations t) =>
-      takeaway ? t.msgOrderTakeaway : t.msgOrderTable(tableName ?? '').trim();
+  String whereIn(AppLocalizations t) => isDelivery
+      ? t.msgOrderDelivery
+      : takeaway ? t.msgOrderTakeaway : t.msgOrderTable(tableName ?? '').trim();
 
   List<RestaurantOrderLine> get activeLines =>
       lines.where((l) => !l.isVoided).toList();
@@ -292,8 +318,16 @@ class RestaurantOrder {
         salesInvoiceUid: asStr(j['salesInvoiceUid']),
         pendingLineCount: asIntOr(j['pendingLineCount']),
         lines: asList(j['lines'], RestaurantOrderLine.fromJson),
+        delivery: _deliveryOf(j),
+        charges: BillCharges.parse(j),
       );
 }
+
+/// The delivery of an order, slip or bill; an empty one when only its type says
+/// DELIVERY, so it never reads as a table.
+DeliveryInfo? _deliveryOf(Map<String, dynamic> j) =>
+    DeliveryInfo.parse(j['delivery']) ??
+    (asStr(j['orderType']) == 'DELIVERY' ? const DeliveryInfo() : null);
 
 /// One slip for one prep station. The till prints it; the server never does.
 class PrepSlip {
@@ -313,6 +347,8 @@ class PrepSlip {
     this.at,
     required this.lines,
     this.lineUids = const [],
+    this.delivery,
+    this.customerName,
   });
 
   final bool isVoid;
@@ -334,6 +370,35 @@ class PrepSlip {
   /// already printed.
   final List<String> lineUids;
 
+  /// Set on a delivery order's slip: the address and phone are printed on it.
+  final DeliveryInfo? delivery;
+  final String? customerName;
+
+  /// This slip with [order]'s delivery details, when the server left them out.
+  PrepSlip forOrder(RestaurantOrder order) {
+    final own = delivery;
+    if (order.delivery == null || (own != null && own.address.isNotEmpty)) return this;
+    return PrepSlip(
+      isVoid: isVoid,
+      stationUid: stationUid,
+      stationName: stationName,
+      printerHost: printerHost,
+      printerPort: printerPort,
+      orderNumber: orderNumber,
+      takeaway: takeaway,
+      tableName: tableName,
+      guestCount: guestCount,
+      round: round,
+      reprint: reprint,
+      byName: byName,
+      at: at,
+      lines: lines,
+      lineUids: lineUids,
+      delivery: order.delivery,
+      customerName: customerName ?? order.customerName,
+    );
+  }
+
   /// Identity of this slip's paper: kind, station and the lines on it.
   String get key => '${isVoid ? 'V' : 'F'}:$stationUid:${([...lineUids]..sort()).join(',')}';
 
@@ -353,6 +418,8 @@ class PrepSlip {
         at: asDate(j['at']),
         lines: asList(j['lines'], PrepSlipLine.fromJson),
         lineUids: (j['lineUids'] as List? ?? const []).map((e) => e.toString()).toList(),
+        delivery: _deliveryOf(j),
+        customerName: asStr(j['customerName']),
       );
 }
 
@@ -406,6 +473,8 @@ class RestaurantBill {
     required this.grossTotal,
     required this.unsentLineCount,
     this.customerName,
+    this.delivery,
+    this.charges,
   });
 
   final String orderUid;
@@ -426,6 +495,36 @@ class RestaurantBill {
   /// Whose table it is, printed under the table; null when not given.
   final String? customerName;
 
+  final DeliveryInfo? delivery;
+
+  /// Service charge, delivery fee and deposit; null from an older server.
+  final BillCharges? charges;
+
+  /// This bill with [order]'s delivery details, when the server left them out.
+  RestaurantBill forOrder(RestaurantOrder order) {
+    final own = delivery;
+    if (order.delivery == null || (own != null && own.address.isNotEmpty)) return this;
+    return RestaurantBill(
+      orderUid: orderUid,
+      orderNumber: orderNumber,
+      takeaway: takeaway,
+      tableName: tableName,
+      guestCount: guestCount,
+      serverName: serverName,
+      billedAt: billedAt,
+      printCount: printCount,
+      currency: currency,
+      lines: lines,
+      netTotal: netTotal,
+      vatTotal: vatTotal,
+      grossTotal: grossTotal,
+      unsentLineCount: unsentLineCount,
+      customerName: customerName ?? order.customerName,
+      delivery: order.delivery,
+      charges: charges,
+    );
+  }
+
   factory RestaurantBill.fromJson(Map<String, dynamic> j) => RestaurantBill(
         orderUid: asStrOr(j['orderUid']),
         orderNumber: asStrOr(j['orderNumber']),
@@ -442,6 +541,8 @@ class RestaurantBill {
         grossTotal: asNumOr(j['grossTotal']),
         unsentLineCount: asIntOr(j['unsentLineCount']),
         customerName: asStr(j['customerName']),
+        delivery: _deliveryOf(j),
+        charges: BillCharges.parse(j),
       );
 }
 
@@ -608,16 +709,21 @@ class RestaurantQuote {
     required this.undiscountedTotal,
     required this.discountTotal,
     required this.grossTotal,
+    this.charges,
   });
 
   final double undiscountedTotal;
   final double discountTotal;
   final double grossTotal;
 
+  /// Service charge, delivery fee and deposit; null from an older server.
+  final BillCharges? charges;
+
   factory RestaurantQuote.fromJson(Map<String, dynamic> j) => RestaurantQuote(
         undiscountedTotal: asNumOr(j['undiscountedTotal']),
         discountTotal: asNumOr(j['discountTotal']),
         grossTotal: asNumOr(j['grossTotal']),
+        charges: BillCharges.parse(j),
       );
 }
 

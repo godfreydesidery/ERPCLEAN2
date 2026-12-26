@@ -143,6 +143,7 @@ String tenderPrintName(TenderType type, AppLocalizations t) => switch (type) {
       TenderType.cheque => t.prtTenderCheque,
       TenderType.card => t.prtTenderCard,
       TenderType.complimentary => t.prtTenderComplimentary,
+      TenderType.deposit => t.prtTenderDeposit,
     };
 
 /// A VAT rate as a percentage label. The API has sent both 18 and 0.18.

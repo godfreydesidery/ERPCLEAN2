@@ -65,11 +65,14 @@ String buildXReadText({
   lines.add(rule(width));
   _row(lines, t.prtSalesAllTenders, formatAmount(x.totalSalesAmount), width);
   _tenderBreakdown(lines, x.tenderSubtotals, width, t);
+  _tips(lines, x.tips, x.tipsTotal, width, t);
 
   lines.add(rule(width));
   _row(lines, t.prtOpeningFloat, formatAmount(x.openingFloatAmount), width);
   _floatAdded(lines, x.topUpTotal, width, t);
   _row(lines, t.prtCashSales, formatAmount(x.cashTenderAmount), width);
+  _addedCash(lines, t.prtTipsCash, x.cashTips, width);
+  _addedCash(lines, t.prtDepositsCash, x.depositCashTaken, width);
   _payouts(lines, x.otherPayoutsAmount, x.otherPayoutSubtotals, width, t);
   _safeDrops(lines, x.safeDropTotal, width, t);
   lines.add(rule(width));
@@ -117,11 +120,14 @@ String buildZReadText({
   lines.add(rule(width));
   _row(lines, t.prtSalesAllTenders, formatAmount(z.totalSalesAmount), width);
   _tenderBreakdown(lines, z.tenderSubtotals, width, t);
+  _tips(lines, z.tips, z.tipsTotal, width, t);
 
   lines.add(rule(width));
   _row(lines, t.prtOpeningFloat, formatAmount(z.openingFloatAmount), width);
   _floatAdded(lines, z.topUpTotal, width, t);
   _row(lines, t.prtCashSales, formatAmount(z.cashTenderAmount), width);
+  _addedCash(lines, t.prtTipsCash, z.cashTips, width);
+  _addedCash(lines, t.prtDepositsCash, z.depositCashTaken, width);
   _payouts(lines, z.otherPayoutsAmount, z.otherPayoutSubtotals, width, t);
   _safeDrops(lines, z.safeDropTotal, width, t);
   lines.add(rule(width));
@@ -332,6 +338,20 @@ void _payouts(List<String> lines, double totalNet,
 void _floatAdded(List<String> lines, double amount, int width, AppLocalizations t) {
   if (amount == 0) return;
   _row(lines, t.prtFloatAdded, '+${formatAmount(amount)}', width);
+}
+
+/// Tips and booking deposits taken in cash: in the drawer, but not sales.
+void _addedCash(List<String> lines, String label, double amount, int width) {
+  if (amount == 0) return;
+  _row(lines, label, '+${formatAmount(amount)}', width);
+}
+
+/// The waiters' tips by payment type, which the sales above leave out.
+void _tips(List<String> lines, List<TenderSubtotal> tips, double total, int width,
+    AppLocalizations t) {
+  if (total == 0) return;
+  _row(lines, t.prtTipsNotSales, formatAmount(total), width);
+  _tenderBreakdown(lines, tips, width, t);
 }
 
 /// Cash moved from the drawer to the safe. Printed here only; the payouts above

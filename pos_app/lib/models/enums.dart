@@ -12,13 +12,20 @@ enum TenderType {
   card('CARD', 'Card'),
 
   /// Given away (V110): needs a manager's discount approval; no money moves.
-  complimentary('COMPLIMENTARY', 'Complimentary');
+  complimentary('COMPLIMENTARY', 'Complimentary'),
+
+  /// A booking deposit used on a bill (ERP ADR-0085 C-2). Put on the sale by the
+  /// server only: it is read and printed here, never offered or sent.
+  deposit('DEPOSIT', 'Deposit');
 
   const TenderType(this.wire, this.label);
   final String wire;
 
   /// English name — printed documents and English-only callers.
   final String label;
+
+  /// The types a cashier can choose at payment.
+  static const List<TenderType> selectable = [cash, mobileMoney, cheque, card, complimentary];
 
   /// The name in the strings [t] (on screen: `context.l10n` / `L10n.ui`).
   String labelIn(AppLocalizations t) => switch (this) {
@@ -27,6 +34,7 @@ enum TenderType {
         cheque => t.enumLabelTenderCheque,
         card => t.enumLabelTenderCard,
         complimentary => t.enumLabelTenderComplimentary,
+        deposit => t.enumLabelTenderDeposit,
       };
 
   static TenderType fromWire(String? w) =>
@@ -42,7 +50,13 @@ enum PosPayoutType {
   expense('EXPENSE', 'Expense'),
 
   /// Cash moved from the drawer to the till's safe (ERP ADR-0084 A-2).
-  safeDrop('SAFE_DROP', 'Safe drop');
+  safeDrop('SAFE_DROP', 'Safe drop'),
+
+  /// Tips given to a waiter from the drawer (ERP ADR-0085 A-5).
+  tipPayout('TIP_PAYOUT', 'Tips paid to waiters'),
+
+  /// A booking deposit given back in cash (ERP ADR-0085 C-2).
+  depositRefund('DEPOSIT_REFUND', 'Deposits given back');
 
   const PosPayoutType(this.wire, this.label);
   final String wire;
@@ -56,6 +70,8 @@ enum PosPayoutType {
         paidOut => t.enumLabelPayoutPaidOut,
         expense => t.enumLabelPayoutExpense,
         safeDrop => t.enumLabelPayoutSafeDrop,
+        tipPayout => t.enumLabelPayoutTips,
+        depositRefund => t.enumLabelPayoutDepositRefund,
       };
 
   /// Unknown types fall back to PAID_OUT: a payout the client cannot name is
@@ -88,8 +104,17 @@ bool refusalOffersDiscountApproval({
 }) =>
     status == PosSaleFlowStatus.rejected &&
     errorCode != kNotOnBranchMenu &&
+    !isSoldOutRefusal(errorCode) &&
     !isCreditRefusal(errorCode) &&
     hasUnapprovedDiscount;
+
+/// The item is on today's sold-out list, or fewer are left than were asked for
+/// (ERP ADR-0085 A-1). The message names the item and how many are left.
+const String kSoldOut = 'SOLD_OUT';
+const String kOnlyNLeft = 'ONLY_N_LEFT';
+
+bool isSoldOutRefusal(String? errorCode) =>
+    errorCode == kSoldOut || errorCode == kOnlyNLeft;
 
 // G-44: the refusing rules of a sale put on the customer's account.
 

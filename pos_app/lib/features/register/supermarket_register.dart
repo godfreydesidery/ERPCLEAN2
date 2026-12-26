@@ -32,6 +32,7 @@ import '../payment/payment_sheet.dart';
 import 'pickers.dart';
 import 'batch_entry.dart';
 import 'serial_entry.dart';
+import '../restaurant/sold_out.dart';
 import 'variant_picker.dart';
 
 enum _NumTarget { qty, amount, disc }
@@ -221,6 +222,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       showToast(context, context.l10n.serialNotOffline(p.name));
       return;
     }
+    if (stoppedBySoldOut(context, ref, p)) return;
     final app = ref.read(appControllerProvider);
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));
@@ -1323,7 +1325,11 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                       if (group)
                         Text(context.l10n.regVariantChoose,
                             style: const TextStyle(fontSize: 11, color: AppColors.ink3))
-                      else ...[_priceTag(p), _stockTag(p.id)],
+                      else ...[
+                        SoldOutBadge(p.uid, padding: const EdgeInsets.symmetric(horizontal: 8)),
+                        _priceTag(p),
+                        _stockTag(p.id),
+                      ],
                       if (p.restrictedKind.isRestricted)
                         Padding(
                           padding: const EdgeInsets.only(left: 8),

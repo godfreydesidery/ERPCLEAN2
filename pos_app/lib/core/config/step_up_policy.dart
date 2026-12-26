@@ -112,6 +112,21 @@ enum GatedAction {
   /// Switch the till to offline selling while the server still answers
   /// (ERP ADR-0068 D-1). Only a manager's PASSWORD — never the 4-digit PIN.
   offlineSwitch,
+
+  /// Taking the service charge off an order, or putting it back (ERP ADR-0085).
+  serviceCharge,
+
+  /// Tips paid to a waiter from the drawer (ERP ADR-0085 A-5).
+  tipPayout,
+
+  /// A booking deposit given back (ERP ADR-0085 C-2).
+  depositRefund,
+
+  /// The deposit of guests who did not come, kept (ERP ADR-0085 C-2).
+  depositKeep,
+
+  /// Giving up on a tip, deposit or rider entry that got no answer.
+  abandonMoneyEntry,
 }
 
 /// How one [GatedAction] is treated.
@@ -155,6 +170,11 @@ class StepUpRule {
         GatedAction.restaurantTransfer => t.stepUpRestaurantTransferTitle,
         GatedAction.offlineSwitch => t.stepUpOfflineSwitchTitle,
         GatedAction.abandonUnfinishedSale => t.stepUpAbandonSaleTitle,
+        GatedAction.serviceCharge => t.stepUpServiceChargeTitle,
+        GatedAction.tipPayout => t.stepUpTipPayoutTitle,
+        GatedAction.depositRefund => t.stepUpDepositRefundTitle,
+        GatedAction.depositKeep => t.stepUpDepositKeepTitle,
+        GatedAction.abandonMoneyEntry => t.stepUpAbandonMoneyTitle,
       };
 
   /// What the manager is approving, in the strings [t].
@@ -175,6 +195,11 @@ class StepUpRule {
         GatedAction.restaurantTransfer => t.stepUpRestaurantTransferPurpose,
         GatedAction.offlineSwitch => t.stepUpOfflineSwitchPurpose,
         GatedAction.abandonUnfinishedSale => t.stepUpAbandonSalePurpose,
+        GatedAction.serviceCharge => t.stepUpServiceChargePurpose,
+        GatedAction.tipPayout => t.stepUpTipPayoutPurpose,
+        GatedAction.depositRefund => t.stepUpDepositRefundPurpose,
+        GatedAction.depositKeep => t.stepUpDepositKeepPurpose,
+        GatedAction.abandonMoneyEntry => t.stepUpAbandonMoneyPurpose,
       };
 }
 
@@ -320,6 +345,32 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
     action: GatedAction.abandonUnfinishedSale,
     requiresApproval: true,
     permissionCode: 'SALES.INVOICE.VOID',
+  ),
+  // ADR-0085: "void authority" for the charge and the deposits, the payout code for tips.
+  GatedAction.serviceCharge: StepUpRule(
+    action: GatedAction.serviceCharge,
+    requiresApproval: true,
+    permissionCode: 'RESTAURANT.ORDER.VOID',
+  ),
+  GatedAction.tipPayout: StepUpRule(
+    action: GatedAction.tipPayout,
+    requiresApproval: true,
+    permissionCode: 'POS.SESSION.RECONCILE',
+  ),
+  GatedAction.depositRefund: StepUpRule(
+    action: GatedAction.depositRefund,
+    requiresApproval: true,
+    permissionCode: 'RESTAURANT.ORDER.VOID',
+  ),
+  GatedAction.depositKeep: StepUpRule(
+    action: GatedAction.depositKeep,
+    requiresApproval: true,
+    permissionCode: 'RESTAURANT.ORDER.VOID',
+  ),
+  GatedAction.abandonMoneyEntry: StepUpRule(
+    action: GatedAction.abandonMoneyEntry,
+    requiresApproval: true,
+    permissionCode: 'POS.SESSION.RECONCILE',
   ),
 };
 

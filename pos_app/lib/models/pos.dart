@@ -369,6 +369,25 @@ List<PayoutSubtotal> _withoutSafeDrops(List<PayoutSubtotal> all) => [
         if (s.payoutType != PosPayoutType.safeDrop) s
     ];
 
+/// Booking deposits taken in cash (ERP ADR-0085): what the expected cash holds
+/// beyond the float, the top-ups, the sales, the cash tips and the payouts. Only
+/// from a server that sends its tips: an older one takes no deposits either.
+double _depositCash(Map<String, dynamic> j) {
+  final expected = asNum(j['expectedCashAmount']);
+  if (expected == null || j['tips'] is! List) return 0;
+  final explained = asNumOr(j['openingFloatAmount']) +
+      asNumOr(j['topUpTotal']) +
+      asNumOr(j['cashTenderAmount']) +
+      _cashOf(asList(j['tips'], TenderSubtotal.fromJson)) -
+      asNumOr(j['totalPayoutsNetAmount']);
+  final rest = ((expected - explained) * 100).round() / 100;
+  return rest > 0 ? rest : 0;
+}
+
+double _cashOf(List<TenderSubtotal> all) => all
+    .where((s) => s.tenderType == TenderType.cash)
+    .fold(0, (sum, s) => sum + s.amount);
+
 /// `safeDropTotal`, or the SAFE_DROP payout subtotal if only that was sent.
 double _safeDropTotal(Map<String, dynamic> j) =>
     asNum(j['safeDropTotal']) ??
@@ -437,6 +456,8 @@ class XRead {
     this.payoutSubtotals = const [],
     this.safeDropTotal = 0,
     this.topUpTotal = 0,
+    this.tips = const [],
+    this.depositCashTaken = 0,
     this.counts = const [],
   });
 
@@ -470,6 +491,16 @@ class XRead {
   double get otherPayoutsAmount => _otherPayouts(totalPayoutsNetAmount, payoutSubtotals, safeDropTotal);
   List<PayoutSubtotal> get otherPayoutSubtotals => _withoutSafeDrops(payoutSubtotals);
 
+  /// Tips by payment type (ERP ADR-0085 A-5): in no sales figure, but the cash
+  /// ones are in the expected cash. Empty against an older server.
+  final List<TenderSubtotal> tips;
+  double get tipsTotal => tips.fold(0, (sum, s) => sum + s.amount);
+  double get cashTips => _cashOf(tips);
+
+  /// Booking deposits taken in cash: in the expected cash, not a sale. 0 when
+  /// there were none, or the expected cash was withheld.
+  final double depositCashTaken;
+
   factory XRead.fromJson(Map<String, dynamic> j) => XRead(
         sessionUid: asStrOr(j['sessionUid']),
         openedAt: asDate(j['openedAt']),
@@ -483,6 +514,8 @@ class XRead {
         payoutSubtotals: asList(j['payoutSubtotals'], PayoutSubtotal.fromJson),
         safeDropTotal: _safeDropTotal(j),
         topUpTotal: asNumOr(j['topUpTotal']),
+        tips: asList(j['tips'], TenderSubtotal.fromJson),
+        depositCashTaken: _depositCash(j),
         counts: SessionCount.listFrom(j['counts']),
       );
 }
@@ -511,6 +544,8 @@ class ZRead {
     this.payoutSubtotals = const [],
     this.safeDropTotal = 0,
     this.topUpTotal = 0,
+    this.tips = const [],
+    this.depositCashTaken = 0,
     this.counts = const [],
     this.breakdown,
   });
@@ -549,6 +584,16 @@ class ZRead {
   double get otherPayoutsAmount => _otherPayouts(totalPayoutsNetAmount, payoutSubtotals, safeDropTotal);
   List<PayoutSubtotal> get otherPayoutSubtotals => _withoutSafeDrops(payoutSubtotals);
 
+  /// Tips by payment type (ERP ADR-0085 A-5): in no sales figure, but the cash
+  /// ones are in the expected cash. Empty against an older server.
+  final List<TenderSubtotal> tips;
+  double get tipsTotal => tips.fold(0, (sum, s) => sum + s.amount);
+  double get cashTips => _cashOf(tips);
+
+  /// Booking deposits taken in cash: in the expected cash, not a sale. 0 when
+  /// there were none, or the expected cash was withheld.
+  final double depositCashTaken;
+
   factory ZRead.fromJson(Map<String, dynamic> j) => ZRead(
         sessionUid: asStrOr(j['sessionUid']),
         openedAt: asDate(j['openedAt']),
@@ -566,6 +611,8 @@ class ZRead {
         payoutSubtotals: asList(j['payoutSubtotals'], PayoutSubtotal.fromJson),
         safeDropTotal: _safeDropTotal(j),
         topUpTotal: asNumOr(j['topUpTotal']),
+        tips: asList(j['tips'], TenderSubtotal.fromJson),
+        depositCashTaken: _depositCash(j),
         counts: SessionCount.listFrom(j['counts']),
         breakdown: j['breakdown'] is Map
             ? ZReadBreakdown.fromJson(asMap(j['breakdown']))

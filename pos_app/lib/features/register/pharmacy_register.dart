@@ -24,6 +24,7 @@ import 'pickers.dart';
 import 'batch_entry.dart';
 import 'serial_entry.dart';
 import '../../state/price_cache.dart';
+import '../restaurant/sold_out.dart';
 import 'variant_picker.dart';
 
 /// Pharmacy register: a dispensing line table with an Rx/patient header. Shares
@@ -115,6 +116,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       showToast(context, context.l10n.serialNotOffline(p.name));
       return;
     }
+    if (stoppedBySoldOut(context, ref, p)) return;
     final app = ref.read(appControllerProvider);
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));

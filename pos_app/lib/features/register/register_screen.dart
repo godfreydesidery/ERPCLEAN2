@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,9 +9,11 @@ import '../../models/enums.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
 import '../../state/cart_controller.dart';
+import '../../state/sold_out_store.dart';
 import '../../widgets/ui.dart';
 import '../offline/offline_widgets.dart';
 import '../payment/pending_sale_recovery.dart';
+import '../restaurant/money_entry.dart';
 import '../session/session_menu.dart';
 import 'pharmacy_register.dart';
 import 'restaurant_register.dart';
@@ -22,9 +26,31 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  /// Keeps the sold-out badges current on the ordinary registers. The restaurant
+  /// floor asks with its own refresh.
+  Timer? _soldOutTicker;
+
+  void _refreshSoldOut() {
+    if (!mounted || ref.read(appControllerProvider).mode == BusinessMode.restaurant) return;
+    unawaited(ref.read(soldOutProvider.notifier).refresh());
+  }
+
+  /// A sale, tip or deposit that never got its answer is settled first.
+  Future<void> _settleUnanswered() async {
+    await resolvePendingSale(context, ref);
+    if (mounted) await resolvePendingMoney(context, ref);
+  }
+
+  @override
+  void dispose() {
+    _soldOutTicker?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _soldOutTicker = Timer.periodic(const Duration(minutes: 1), (_) => _refreshSoldOut());
     // Seed the basket with the resolved defaults for this shift.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final app = ref.read(appControllerProvider);
@@ -36,8 +62,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       // rather than waiting until the cashier next reaches the payment sheet.
       // Offline it cannot be checked; the offline payment sheet warns instead.
       if (mounted && !ref.read(offlineControllerProvider).offline) {
-        resolvePendingSale(context, ref);
+        _settleUnanswered();
       }
+      _refreshSoldOut();
     });
   }
 
