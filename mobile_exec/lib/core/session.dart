@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'api/api_client.dart';
 import 'api/api_exception.dart';
 import '../models/auth.dart';
+import '../models/subscription.dart';
 import 'api/token_manager.dart';
 import 'config/hq_config.dart';
 import 'json.dart';
@@ -63,6 +64,9 @@ class Session extends ChangeNotifier {
   /// An administrator set a temporary password: the user must choose their
   /// own before using the app (HQ-G24). From `/auth/me`.
   bool mustChangePassword = false;
+
+  /// The company's subscription, for the banner (#455). From `/auth/me`.
+  SubscriptionSummary? subscription;
 
   List<BranchRef> branches = const [];
   BranchRef? activeBranch;
@@ -199,6 +203,7 @@ class Session extends ChangeNotifier {
     displayName = asStr(me['displayName']);
     isRoot = asBool(me['isRoot']);
     mustChangePassword = asBool(me['mustChangePassword']);
+    subscription = SubscriptionSummary.fromJson(me['subscription']);
     companyUid = asStr(me['activeCompanyUid']);
     permissions = (me['permissions'] as List?)
             ?.map((e) => e.toString())
@@ -404,6 +409,7 @@ class Session extends ChangeNotifier {
     companyId = null;
     permissions = const [];
     mustChangePassword = false;
+    subscription = null;
     branches = const [];
     activeBranch = null;
     allBranches = false;

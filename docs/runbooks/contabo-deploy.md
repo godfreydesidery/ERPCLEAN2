@@ -317,9 +317,8 @@ To be planned per client. The order is:
 
 ## 9. Not done yet
 
-- **Backups:** the owner will set a custom backup plan (schedule, retention, off-server copies).
-  Until then the nightly backup timer keeps 14 days on this server only. The pre-deploy backup is
-  part of every deploy, separate from that plan.
+- **Off-server backups:** the scripts are ready but nothing is uploaded until `orbix-offsite setup`
+  is run (last section). Until then the nightly backup timer keeps 14 days on this server only.
 - **Uptime alerts** per site, and an alert when a nightly backup is missing.
 
 ## Off-server backup copies (Backblaze B2)
