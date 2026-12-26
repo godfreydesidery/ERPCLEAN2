@@ -2,6 +2,7 @@ package com.erp.api;
 
 import com.erp.modules.sales.domain.dto.CreatePosTillRequest;
 import com.erp.modules.sales.domain.dto.PosTillDto;
+import com.erp.modules.sales.domain.dto.RestaurantOfflineMainRequest;
 import com.erp.modules.sales.domain.dto.SetTillOfflineRequest;
 import com.erp.modules.sales.domain.dto.UpdatePosTillRequest;
 import com.erp.modules.sales.service.PosTillService;
@@ -75,6 +76,14 @@ public class PosTillController {
     public PosTillDto setOffline(@PathVariable String uid,
                                  @Valid @RequestBody SetTillOfflineRequest request) {
         return tillService.setOfflineAllowed(uid, request.offlineAllowed());
+    }
+
+    /** ADR-0085 D-1: the branch's main till for restaurant orders without internet. */
+    @PutMapping("/uid/{uid}/restaurant-offline")
+    @PreAuthorize("@perm.scoped(#uid,'postill','POS.TILL.MANAGE')")
+    public PosTillDto setRestaurantOffline(@PathVariable String uid,
+                                           @Valid @RequestBody RestaurantOfflineMainRequest request) {
+        return tillService.setRestaurantOfflineMain(uid, request.main());
     }
 
     @PostMapping("/uid/{uid}/reactivate")

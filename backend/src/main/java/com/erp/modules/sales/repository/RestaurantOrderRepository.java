@@ -28,6 +28,10 @@ public interface RestaurantOrderRepository extends JpaRepository<RestaurantOrder
     Optional<RestaurantOrder> findByCompanyIdAndUidForUpdate(@Param("companyId") Long companyId,
                                                              @Param("uid") String uid);
 
+    /** The order a till opened without internet under its own key (V141, ADR-0085 D-3). */
+    Optional<RestaurantOrder> findByCompanyIdAndOfflineClientKey(Long companyId,
+                                                                 String offlineClientKey);
+
     /** Company-scoped batch lookup (kitchen tickets). */
     List<RestaurantOrder> findByCompanyIdAndIdIn(Long companyId, Collection<Long> ids);
 

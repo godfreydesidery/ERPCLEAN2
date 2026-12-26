@@ -221,6 +221,24 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         this.deposits = deposits;
     }
 
+    /** Payments taken without internet and still held (ADR-0085 D-7); setter as above. */
+    private RestaurantHeldPayments heldPayments;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setHeldPayments(RestaurantHeldPayments heldPayments) {
+        this.heldPayments = heldPayments;
+    }
+
+    private Set<Long> paymentHeld(List<RestaurantOrder> list) {
+        return heldPayments == null ? Set.of() : heldPayments.heldAmong(list);
+    }
+
+    private void refuseWhilePaymentHeld(RestaurantOrder order) {
+        if (!paymentHeld(List.of(order)).isEmpty()) {
+            throw PosSaleFlowException.rejected(RestaurantHeldPayments.WAITING, "PAYMENT_HELD");
+        }
+    }
+
     // -------------------------------------------------------------------------
     // Reads
     // -------------------------------------------------------------------------
@@ -653,7 +671,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         }
 
         short round = (short) (lines.findMaxFireRound(order.getId()) + 1);
-        Router router = router(order.getCompanyId(), order.getBranchId());
+        var router = RestaurantStationRouter.load(stations, routes,
+                order.getCompanyId(), order.getBranchId());
         Map<Long, Product> productCache = new HashMap<>();
         Map<Long, RestaurantOrderLine> byId = all.stream()
                 .collect(Collectors.toMap(RestaurantOrderLine::getId, Function.identity()));
@@ -756,6 +775,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             // Sent in the window: a FIRE slip per round (even if voided since — the void follows).
             Map<Integer, List<RestaurantOrderLine>> fired = e.getValue().stream()
                     .filter(l -> l.getSentAt() != null && l.getSentAt().isAfter(from)
+                            && !l.wasSentOffline()
                             && !l.getSentAt().isAfter(until))
                     .collect(Collectors.groupingBy(l -> (int) l.getFireRound(), LinkedHashMap::new,
                             Collectors.toList()));
@@ -846,6 +866,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     @Override
     public RestaurantVoidResultDto cancel(String uid, CancelRestaurantOrderRequest req) {
         var order = lockLive(uid);
+        refuseWhilePaymentHeld(order);
         var sent = lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId()).stream()
                 .filter(RestaurantOrderLine::isSent)
                 .toList();
@@ -910,6 +931,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     @Override
     public RestaurantSplitResultDto split(String uid, SplitRestaurantOrderRequest req) {
         var source = lockLive(uid);
+        refuseWhilePaymentHeld(source);
         if (source.getOrderType() == RestaurantOrderType.DELIVERY) {
             throw new IllegalArgumentException("A delivery goes out as one order. It cannot be split.");
         }
@@ -1011,6 +1033,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 || target.getOrderType() == RestaurantOrderType.DELIVERY) {
             throw new IllegalArgumentException("A delivery cannot be merged with another order.");
         }
+        refuseWhilePaymentHeld(source);
 
         Long actor = scope.actorId();
         Instant now = Instant.now();
@@ -1278,6 +1301,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         if (order.getStatus() == RestaurantOrderStatus.CANCELLED) {
             throw PosSaleFlowException.rejected("This order was cancelled.", "ORDER_CANCELLED");
         }
+        refuseWhilePaymentHeld(order);
 
         var session = sessions.findByUid(req.sessionUid())
                 .orElseThrow(() -> NotFoundException.of("PosSession", req.sessionUid()));
@@ -1534,34 +1558,6 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     // Routing and slips
     // -------------------------------------------------------------------------
 
-    /** Category → station for one branch, with the catch-all; null station = no stations at all. */
-    private record Router(Map<String, Long> byCategory, Long fallback) {
-        Long stationFor(String category) {
-            String key = PrepStationCategory.key(category);
-            Long routed = key == null ? null : byCategory.get(key);
-            return routed != null ? routed : fallback;
-        }
-    }
-
-    private Router router(Long companyId, Long branchId) {
-        var active = stations.findByCompanyIdAndBranchIdAndStatus(companyId, branchId, MasterStatus.ACTIVE);
-        Set<Long> activeIds = active.stream().map(PrepStation::getId).collect(Collectors.toSet());
-        Map<String, Long> byCategory = new HashMap<>();
-        for (var r : routes.findByCompanyIdAndBranchIdOrderByCategoryAsc(companyId, branchId)) {
-            if (activeIds.contains(r.getPrepStationId())) {
-                byCategory.put(PrepStationCategory.key(r.getCategory()), r.getPrepStationId());
-            }
-        }
-        // The default station; if none is marked (e.g. it was deactivated), the first active one,
-        // so an unrouted item is never silently left without a slip.
-        Long fallback = active.stream().filter(PrepStation::isDefaultStation)
-                .map(PrepStation::getId).findFirst()
-                .orElseGet(() -> active.stream()
-                        .min(Comparator.comparing(PrepStation::getName, String.CASE_INSENSITIVE_ORDER))
-                        .map(PrepStation::getId).orElse(null));
-        return new Router(byCategory, fallback);
-    }
-
     /**
      * Slip order: by course, items in line order, each followed by its own add-ons. An add-on whose
      * item is not on this slip (it went to another station) closes the list.
@@ -1797,6 +1793,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             return List.of();
         }
         Long companyId = list.get(0).getCompanyId();
+        Set<Long> held = paymentHeld(list);
         var orderIds = list.stream().map(RestaurantOrder::getId).toList();
         Map<Long, List<RestaurantOrderLine>> linesByOrder = lines
                 .findByRestaurantOrderIdInOrderByLineNoAsc(orderIds).stream()
@@ -1878,7 +1875,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                     o.isServiceChargeRemoved(),
                     delivery == null ? BigDecimal.ZERO : delivery.feeAmount(),
                     depositByOrder.getOrDefault(o.getId(), BigDecimal.ZERO),
-                    amountDue(o, depositByOrder.getOrDefault(o.getId(), BigDecimal.ZERO)), delivery));
+                    amountDue(o, depositByOrder.getOrDefault(o.getId(), BigDecimal.ZERO)), delivery,
+                    o.isOpenedOffline(), o.isOpenedOffline() ? o.offlineNumber() : null,
+                    held.contains(o.getId())));
         }
         return out;
     }

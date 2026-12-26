@@ -137,6 +137,21 @@ public class RestaurantOrderLine extends UidEntity {
         this.createdBy         = createdBy;
     }
 
+    /**
+     * A NEW line made on a till without internet: the till's own uid, and when it was added there.
+     * A line the till had already sent gets its send time, which is how the kitchen feed knows its
+     * slip is already printed ({@code createdAt = sentAt}).
+     */
+    public void recordOffline(String tillUid, Instant addedAt) {
+        setUid(tillUid);
+        this.createdAt = addedAt;
+    }
+
+    /** True when the till had sent it to the kitchen itself, without internet. */
+    public boolean wasSentOffline() {
+        return sentAt != null && sentAt.equals(createdAt);
+    }
+
     public boolean isPending() {
         return status == RestaurantOrderLineStatus.PENDING;
     }
@@ -229,6 +244,9 @@ public class RestaurantOrderLine extends UidEntity {
         voided.readyAt           = readyAt;
         voided.readyBy           = readyBy;
         voided.createdBy         = by;
+        if (wasSentOffline()) {
+            voided.createdAt     = createdAt;
+        }
         voided.markVoided(reason, by, authorisedBy, at);
         this.quantity  = quantity.subtract(voidQty);
         this.updatedBy = by;

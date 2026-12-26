@@ -55,5 +55,10 @@ public record RestaurantOrderDto(
         /** The printed bill less the deposit; null while no bill stands, 0 once closed. */
         BigDecimal amountDue,
         /** Where a DELIVERY order goes and how far it is (ADR-0085); null for any other order. */
-        RestaurantDeliveryDto delivery
+        RestaurantDeliveryDto delivery,
+        /** ADR-0085 D: opened on a till without internet, and the number that till printed. */
+        boolean openedOffline,
+        String offlineNumber,
+        /** A payment taken without internet is waiting for a manager; pay and cancel are refused. */
+        boolean offlinePaymentHeld
 ) {}

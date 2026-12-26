@@ -21,6 +21,12 @@ public interface PosOfflineReviewRepository extends JpaRepository<PosOfflineRevi
 
     List<PosOfflineReview> findBySalesInvoiceId(Long salesInvoiceId);
 
+    /** The branch's items of one kind still waiting (ADR-0085 D-7: held restaurant payments). */
+    List<PosOfflineReview> findByCompanyIdAndBranchIdAndKindAndStatus(
+            Long companyId, Long branchId,
+            com.erp.modules.sales.domain.enums.OfflineReviewKind kind,
+            com.erp.modules.sales.domain.enums.OfflineReviewStatus status);
+
     /** A HELD sale is kept once per offline number, so a repeated sync does not list it twice. */
     boolean existsByCompanyIdAndOfflineNumberAndKind(Long companyId, String offlineNumber,
                                                      OfflineReviewKind kind);

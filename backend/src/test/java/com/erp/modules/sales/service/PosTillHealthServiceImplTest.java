@@ -47,7 +47,7 @@ class PosTillHealthServiceImplTest {
     private static PosTillDto till(long id, Instant openedAt) {
         return new PosTillDto(id, "T-" + id, CO, BR, "T" + id, "Till " + id, 1L, MasterStatus.ACTIVE,
                 openedAt != null, openedAt == null ? null : "S-" + id, openedAt == null ? null : 9L,
-                openedAt == null ? null : "Asha", openedAt, true, null, null, null);
+                openedAt == null ? null : "Asha", openedAt, true, null, null, null, false);
     }
 
     @Test

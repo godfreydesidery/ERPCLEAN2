@@ -26,6 +26,10 @@ public interface PosTillRepository extends JpaRepository<PosTill, Long> {
 
     List<PosTill> findByCompanyId(Long companyId);
 
+    /** At most one per branch (V141 partial unique index). */
+    List<PosTill> findByCompanyIdAndBranchIdAndRestaurantOfflineMainTrue(Long companyId,
+                                                                         Long branchId);
+
     /**
      * Company-scoped batch id lookup — used to label a page of POS sessions with their till NAMES in
      * one query instead of one read per row (UAT, 2026-08).

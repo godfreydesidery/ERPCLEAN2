@@ -25,4 +25,7 @@ public interface PosTillService {
 
     /** ADR-0068 D-1: allow or stop offline selling on this till. */
     PosTillDto setOfflineAllowed(String uid, boolean offlineAllowed);
+
+    /** ADR-0085 D-1: makes this till the branch's one restaurant main till, or stops it being it. */
+    PosTillDto setRestaurantOfflineMain(String uid, boolean main);
 }

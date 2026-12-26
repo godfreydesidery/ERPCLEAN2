@@ -76,6 +76,13 @@ public class PosTill extends UidEntity {
     @Setter
     private boolean offlineAllowed = false;
 
+    /**
+     * V141 (ADR-0085 D-1): the one till of its branch that takes restaurant orders without internet.
+     */
+    @Column(name = "restaurant_offline_main", nullable = false)
+    @Setter
+    private boolean restaurantOfflineMain = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
