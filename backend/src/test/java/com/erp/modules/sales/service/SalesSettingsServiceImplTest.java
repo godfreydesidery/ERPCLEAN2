@@ -354,6 +354,37 @@ class SalesSettingsServiceImplTest {
                 .isEqualTo(PosSessionLimitMode.NO_LIMIT);
     }
 
+    // ---- days a till may take items back (V128, ADR-0080)
+
+    @Test
+    void update_returnDays_absentLeavesThem_zeroSwitchesOff() {
+        SalesSettings existing = existingRow();
+
+        assertThat(service.update(returnDays(365)).posReturnDays()).isEqualTo(365);
+        assertThat(service.update(returnDays(null)).posReturnDays()).isEqualTo(365);
+        assertThat(service.update(returnDays(0)).posReturnDays()).isZero();
+        assertThat(existing.getPosReturnDays()).isZero();
+    }
+
+    @Test
+    void update_returnDaysOutOfRange_isRefusedWithoutSaving() {
+        Company company = company(COMPANY_ID);
+        when(companies.findByUid(COMPANY_UID)).thenReturn(Optional.of(company));
+
+        for (Integer bad : new Integer[] {-1, 366}) {
+            assertThatThrownBy(() -> service.update(returnDays(bad)))
+                    .as("days=%s", bad)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage(UpdateSalesSettingsRequest.RETURN_DAYS_MESSAGE);
+        }
+        verify(settings, org.mockito.Mockito.never()).save(org.mockito.ArgumentMatchers.any());
+    }
+
+    private static UpdateSalesSettingsRequest returnDays(Integer days) {
+        return new UpdateSalesSettingsRequest(
+                COMPANY_UID, false, null, "TZS", false, null, null, null, null, null, days);
+    }
+
     private static UpdateSalesSettingsRequest session(PosSessionLimitMode mode, Integer hours) {
         return new UpdateSalesSettingsRequest(
                 COMPANY_UID, false, null, "TZS", false, null, null, null, mode, hours);

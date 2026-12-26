@@ -143,6 +143,23 @@ public class LocationResolver {
     }
 
     /**
+     * The branch's quarantine location, where damaged returns go (ADR-0080): the first ACTIVE,
+     * non-default QUARANTINE location by code.
+     */
+    @Transactional(readOnly = true)
+    public Optional<Long> findQuarantineLocationId(Long companyId, Long branchId) {
+        return pickQuarantine(locations.findByCompanyIdAndBranchIdAndStatusOrderByCodeAsc(
+                companyId, branchId, MasterStatus.ACTIVE)).map(StockLocation::getId);
+    }
+
+    /** Picks the quarantine location out of a branch's ACTIVE locations (ordered by code). */
+    static Optional<StockLocation> pickQuarantine(List<StockLocation> activeLocations) {
+        return activeLocations.stream()
+                .filter(l -> !l.isDefault() && l.getLocationType() == LocationType.QUARANTINE)
+                .findFirst();
+    }
+
+    /**
      * Returns whether a location (looked up by its PK id) permits negative on-hand stock.
      * Used by transfer guards where the location id is already known from the transfer entity
      * (scope was validated on create; no re-check needed here).

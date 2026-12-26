@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -58,13 +59,18 @@ public class PosSaleReturnController {
     /**
      * The sale's returns plus, per sold line, sold / returned / remaining quantity — what the
      * "Return items" screen and the receipt need. Whoever may ring or reverse a sale may read this.
+     *
+     * <p>{@code sessionUid} is the caller's own open session (ADR-0080): with it, a sale of an earlier
+     * shift reads as returnable when the company allows that. Tills that do not send it keep getting
+     * the same-shift answer.
      */
     @GetMapping("/sales/uid/{uid}/returns")
     @PreAuthorize("@perm.scoped(#uid,'invoice','POS.SALE.CREATE')"
             + " or @perm.scoped(#uid,'invoice','POS.SALE.VOID')"
             + " or @perm.scoped(#uid,'invoice','SALES.INVOICE.VOID')")
-    public PosSaleReturnsDto listForSale(@PathVariable String uid) {
-        return returnService.listForSale(uid);
+    public PosSaleReturnsDto listForSale(@PathVariable String uid,
+                                         @RequestParam(required = false) String sessionUid) {
+        return returnService.listForSale(uid, sessionUid);
     }
 
     /**

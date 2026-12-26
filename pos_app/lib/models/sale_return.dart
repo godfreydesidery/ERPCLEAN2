@@ -20,6 +20,7 @@ class PosSaleReturnLine {
     required this.discountAmount,
     required this.vatAmount,
     required this.grossAmount,
+    this.damaged = false,
   });
 
   final int lineNo;
@@ -33,6 +34,10 @@ class PosSaleReturnLine {
   final double vatAmount;
   final double grossAmount;
 
+  /// ERP ADR-0080: came back damaged, so it went to the branch's quarantine
+  /// location instead of back on sale.
+  final bool damaged;
+
   factory PosSaleReturnLine.fromJson(Map<String, dynamic> j) => PosSaleReturnLine(
         lineNo: asIntOr(j['lineNo']),
         invoiceLineUid: asStrOr(j['invoiceLineUid']),
@@ -44,6 +49,7 @@ class PosSaleReturnLine {
         discountAmount: asNumOr(j['discountAmount']),
         vatAmount: asNumOr(j['vatAmount']),
         grossAmount: asNumOr(j['grossAmount']),
+        damaged: asStr(j['disposition']) == kReturnDamaged,
       );
 }
 
@@ -67,6 +73,7 @@ class PosSaleReturn {
     required this.lines,
     this.payoutUid,
     this.sessionUid,
+    this.exchangeInvoiceUid,
   });
 
   final String uid;
@@ -96,6 +103,12 @@ class PosSaleReturn {
   final String? payoutUid;
   final String? sessionUid;
 
+  /// ERP ADR-0080: the new sale this return was exchanged for; null for a plain
+  /// return.
+  final String? exchangeInvoiceUid;
+
+  bool get isExchange => (exchangeInvoiceUid ?? '').isNotEmpty;
+
   factory PosSaleReturn.fromJson(Map<String, dynamic> j) => PosSaleReturn(
         uid: asStrOr(j['uid']),
         returnNo: asStrOr(j['returnNo']),
@@ -114,6 +127,7 @@ class PosSaleReturn {
         lines: asList(j['lines'], PosSaleReturnLine.fromJson),
         payoutUid: asStr(j['payoutUid']),
         sessionUid: asStr(j['sessionUid']),
+        exchangeInvoiceUid: asStr(j['exchangeInvoiceUid']),
       );
 }
 
@@ -183,6 +197,8 @@ class PosSaleReturns {
     required this.returnBlockedReason,
     required this.lines,
     required this.returns,
+    this.damagedAllowed,
+    this.refundSessionUid,
   });
 
   final String invoiceUid;
@@ -198,6 +214,13 @@ class PosSaleReturns {
   final List<ReturnableLine> lines;
   final List<PosSaleReturn> returns;
 
+  /// Whether the branch has somewhere to put damaged goods. Null from a server
+  /// older than ERP ADR-0080, which knows nothing of damaged goods.
+  final bool? damagedAllowed;
+
+  /// The till session a refund would be paid from. Null from an older server.
+  final String? refundSessionUid;
+
   factory PosSaleReturns.fromJson(Map<String, dynamic> j) => PosSaleReturns(
         invoiceUid: asStrOr(j['invoiceUid']),
         invoiceNumber: asStrOr(j['invoiceNumber']),
@@ -207,8 +230,13 @@ class PosSaleReturns {
         returnBlockedReason: asStr(j['returnBlockedReason']),
         lines: asList(j['lines'], ReturnableLine.fromJson),
         returns: asList(j['returns'], PosSaleReturn.fromJson),
+        damagedAllowed: j['damagedAllowed'] == null ? null : asBool(j['damagedAllowed']),
+        refundSessionUid: asStr(j['refundSessionUid']),
       );
 }
+
+/// `PosReturnDisposition` on a returned line; a line without one is sellable.
+const String kReturnDamaged = 'DAMAGED';
 
 /// The quantity step the till rounds a typed return quantity to: three places,
 /// as the receipt prints them (the server accepts up to six).
@@ -260,20 +288,31 @@ double estimateSelectionGross(
 /// The `PosSaleReturnRequest` body: only lines with a positive quantity, in the
 /// sale's line order, each once. `authorisedByUid` is left out when a
 /// supervisor acts on their own authority.
+///
+/// ERP ADR-0080: [sessionUid] names the till's own shift when the sale was rung
+/// on another one, and [damaged] holds the invoice-line uids that came back
+/// damaged. Both are left out when they do not apply.
 Map<String, dynamic> buildReturnRequest({
   required String reason,
   required String? authorisedByUid,
   required List<ReturnableLine> lines,
   required Map<String, double> selected,
+  String? sessionUid,
+  Set<String> damaged = const {},
 }) {
   final uid = authorisedByUid?.trim();
   return {
     'reason': reason.trim(),
     if (uid != null && uid.isNotEmpty) 'authorisedByUid': uid,
+    'sessionUid': ?sessionUid,
     'lines': [
       for (final l in lines)
         if ((selected[l.invoiceLineUid] ?? 0) > 0)
-          {'invoiceLineUid': l.invoiceLineUid, 'qty': selected[l.invoiceLineUid]},
+          {
+            'invoiceLineUid': l.invoiceLineUid,
+            'qty': selected[l.invoiceLineUid],
+            if (damaged.contains(l.invoiceLineUid)) 'disposition': kReturnDamaged,
+          },
     ],
   };
 }

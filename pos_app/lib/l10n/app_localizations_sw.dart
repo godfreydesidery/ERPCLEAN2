@@ -1655,6 +1655,21 @@ class AppLocalizationsSw extends AppLocalizations {
   String get prtRefundedIn => 'IMEREJESHWA KWA:';
 
   @override
+  String get prtDamaged => '(Imeharibika)';
+
+  @override
+  String get prtExchange => 'Mabadilishano';
+
+  @override
+  String get prtNewReceipt => 'RISITI MPYA:';
+
+  @override
+  String get prtNewTotal => 'JUMLA MPYA:';
+
+  @override
+  String get prtCashGiven => 'TASLIMU ALIYOPEWA:';
+
+  @override
   String get prtReasonLabel => 'SABABU:';
 
   @override
@@ -3372,6 +3387,18 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String get sessionEarlierSales => 'Mauzo ya siku zilizopita';
+
+  @override
+  String get sessionEarlierHint =>
+      'Andika namba ya risiti au jina la mteja, kisha bonyeza Enter.';
+
+  @override
+  String sessionEarlierNone(String query) {
+    return 'Hakuna mauzo ya tawi hili yanayolingana na \"$query\".';
+  }
+
+  @override
   String get sessionSalesSearchHint => 'Namba ya risiti au mteja';
 
   @override
@@ -4264,6 +4291,79 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get returnOneMore => 'Ongeza moja';
+
+  @override
+  String get returnDamaged => 'Imeharibika';
+
+  @override
+  String get returnDamagedNoPlace =>
+      'Tawi hili halina sehemu ya kutengea bidhaa zilizoharibika. Mwombe msimamizi aongeze moja, au rejesha bidhaa kama kawaida.';
+
+  @override
+  String get returnExchange => 'Badilisha na bidhaa za kikapu';
+
+  @override
+  String get returnExchangeEmptyBasket =>
+      'Weka kwanza bidhaa mpya kwenye kikapu. Kisha fungua risiti hii tena na ubonyeze Badilisha.';
+
+  @override
+  String get returnExchangeNoPrice =>
+      'Kuna bidhaa kwenye kikapu isiyo na bei. Rekebisha bei kwanza, kisha ujaribu kubadilisha tena.';
+
+  @override
+  String get returnExchangeCurrency =>
+      'Kikapu lazima kiwe kwa sarafu ileile ya risiti.';
+
+  @override
+  String get returnExchangeTitle => 'Kubadilisha bidhaa';
+
+  @override
+  String get returnExchangeBack => 'Bidhaa zinazorudishwa';
+
+  @override
+  String get returnExchangeNew => 'Bidhaa mpya';
+
+  @override
+  String get returnExchangePays => 'Mteja analipa';
+
+  @override
+  String get returnExchangeReceives => 'Mteja anapokea';
+
+  @override
+  String get returnExchangeEven =>
+      'Thamani ni sawa. Hakuna pesa ya kulipa au kurudisha.';
+
+  @override
+  String get returnExchangeCashReceived => 'Taslimu iliyopokelewa';
+
+  @override
+  String get returnExchangeShort =>
+      'Taslimu iliyopokelewa ni pungufu ya kiasi anachotakiwa kulipa mteja.';
+
+  @override
+  String get returnExchangeEstimate =>
+      'Kiasi hiki ni makadirio. ERP itakokotoa kiasi kamili utakapothibitisha.';
+
+  @override
+  String get returnExchangeConfirm => 'Thibitisha';
+
+  @override
+  String get returnExchangeDone => 'Bidhaa zimebadilishwa';
+
+  @override
+  String get returnExchangePaid => 'Mteja amelipa tofauti';
+
+  @override
+  String get returnExchangeReceipt => 'Risiti mpya';
+
+  @override
+  String get returnExchangePending =>
+      'ERP haikujibu, kwa hiyo hatujui kama mabadilishano yamehifadhiwa. Usitoe pesa yoyote, na usiuze kikapu hiki tena.\n\nBonyeza Jaribu tena: ombi lilelile litatumwa tena, na ERP haitahifadhi mara mbili.';
+
+  @override
+  String returnExchangeApproval(String number, String amount, String total) {
+    return 'Risiti $number: badilisha bidhaa za takriban $amount na bidhaa mpya za $total';
+  }
 
   @override
   String get returnPendingBody =>

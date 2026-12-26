@@ -1,5 +1,6 @@
 package com.erp.modules.sales.domain.dto;
 
+import com.erp.modules.sales.domain.enums.PosReturnDisposition;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -33,7 +34,9 @@ public record PosSaleReturnDto(
         /** Display name of the user who rang the return (the cashier, for a reprint). */
         String createdByName,
         String createdAt,
-        List<LineDto> lines
+        List<LineDto> lines,
+        /** The new sale when this return was one half of an exchange (ADR-0080); else null. */
+        String exchangeInvoiceUid
 ) {
 
     /** One returned line, with the sold line's snapshot so the slip needs no second lookup. */
@@ -51,7 +54,9 @@ public record PosSaleReturnDto(
             BigDecimal netAmount,
             BigDecimal discountAmount,
             BigDecimal vatAmount,
-            BigDecimal grossAmount
+            BigDecimal grossAmount,
+            /** {@code SELLABLE} or {@code DAMAGED}. */
+            PosReturnDisposition disposition
     ) {
     }
 }

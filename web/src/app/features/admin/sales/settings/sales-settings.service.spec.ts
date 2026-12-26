@@ -53,6 +53,7 @@ describe('SalesSettingsService', () => {
       // V113: the session-limit mode and its hours are one policy too.
       posSessionLimitMode: 'SERVER_SETTING' as const,
       posSessionMaxOpenHours: null,
+      posReturnDays: 7,
     };
     let result: unknown;
     service.update(body).subscribe((r) => (result = r));
