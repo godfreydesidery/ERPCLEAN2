@@ -410,7 +410,11 @@ public class PosSaleServiceImpl implements PosSaleService {
             }
             if (tenders != null && !tenders.isEmpty()) {
                 authoriseComplimentary(companyId, reloaded, tenders);
+                payWithRewards(reloaded, tenders, toPay, req.currency());
                 for (var t : tenders) {
+                    if (isReward(t)) {
+                        continue;
+                    }
                     invoiceService.addPayment(invoiceUid, new AddPaymentRequest(
                             t.tenderType(), t.amount(), req.currency(), t.reference(),
                             tenderAccounts.accountFor(companyId, session.getBranchId(),
@@ -782,6 +786,63 @@ public class PosSaleServiceImpl implements PosSaleService {
     }
 
     /** V110: approval, amount and expense account for COMPLIMENTARY, before any payment is added. */
+    private static boolean isReward(PosSaleRequest.PosTender t) {
+        return t.tenderType() == TenderType.VOUCHER || t.tenderType() == TenderType.POINTS;
+    }
+
+    /**
+     * ADR-0086: takes the vouchers and points a sale is paid with and writes their payment rows.
+     * Vouchers first, in one fixed order, then the points as one payment, so two tills cannot wait
+     * on each other.
+     */
+    private void payWithRewards(SalesInvoice invoice, List<PosSaleRequest.PosTender> tenders,
+                                BigDecimal toPay, String currency) {
+        List<PosSaleRequest.PosTender> used = tenders.stream()
+                .filter(PosSaleServiceImpl::isReward).toList();
+        if (used.isEmpty()) {
+            return;
+        }
+        BigDecimal total = used.stream().map(PosSaleRequest.PosTender::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // What a voucher or points cover is never handed back as change.
+        if (total.compareTo(toPay) > 0) {
+            throw PosSaleFlowException.rejected("Vouchers and points cannot pay more than the "
+                    + toPay.stripTrailingZeros().toPlainString() + " left to pay.",
+                    "VOUCHER_BALANCE_TOO_LOW");
+        }
+        if (currency != null && !currency.equals(invoice.getCurrency().value())) {
+            throw PosSaleFlowException.rejected("The payment currency does not match the sale.");
+        }
+        RewardsLedger.Sale sale = new RewardsLedger.Sale(invoice.getCompanyId(),
+                invoice.getBranchId(), invoice.getId(), invoice.getCustomerId(),
+                invoice.getCurrency().value());
+        var vouchers = used.stream()
+                .filter(t -> t.tenderType() == TenderType.VOUCHER)
+                .sorted(java.util.Comparator.comparing(
+                        (PosSaleRequest.PosTender t) -> VoucherCodes.hash(t.voucherCode())))
+                .toList();
+        for (var t : vouchers) {
+            String last4 = rewards.redeemVoucher(sale, t.voucherCode(), t.amount());
+            invoiceService.addRewardPayment(invoice.getUid(), TenderType.VOUCHER, t.amount(), last4);
+        }
+        BigDecimal points = used.stream()
+                .filter(t -> t.tenderType() == TenderType.POINTS)
+                .map(PosSaleRequest.PosTender::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (points.signum() > 0) {
+            rewards.usePoints(sale, points);
+            invoiceService.addRewardPayment(invoice.getUid(), TenderType.POINTS, points, null);
+        }
+    }
+
+    /** A setter so hand-built services keep compiling. */
+    private RewardsLedger rewards;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRewards(RewardsLedger rewards) {
+        this.rewards = rewards;
+    }
+
     private void authoriseComplimentary(Long companyId, SalesInvoice invoice,
                                         List<PosSaleRequest.PosTender> tenders) {
         BigDecimal complimentary = BigDecimal.ZERO;

@@ -305,6 +305,23 @@ public class GLPostingSafeInvoker {
                                                  LocalDate postingDate, Long costCentreValueId,
                                                  Long departmentValueId, Long projectId,
                                                  Long projectTaskId, BigDecimal serviceChargeNet) {
+        return postSaleReturnInNewTx(companyId, branchId, returnUid, returnNumber, currency, gross,
+                net, vat, postingDate, costCentreValueId, departmentValueId, projectId,
+                projectTaskId, serviceChargeNet, null, null);
+    }
+
+    /**
+     * As above, for a refund part of which went to a voucher or back to points (ADR-0086): those
+     * parts credit what the shop owes and only the rest leaves the cash account.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public JournalEntryDto postSaleReturnInNewTx(Long companyId, Long branchId, String returnUid,
+                                                 String returnNumber, String currency,
+                                                 BigDecimal gross, BigDecimal net, BigDecimal vat,
+                                                 LocalDate postingDate, Long costCentreValueId,
+                                                 Long departmentValueId, Long projectId,
+                                                 Long projectTaskId, BigDecimal serviceChargeNet,
+                                                 BigDecimal toVoucher, BigDecimal toPoints) {
         try {
             JournalEntryDto existing =
                     alreadyPosted(companyId, JournalSourceType.SALES_REVERSAL, returnUid);
@@ -346,8 +363,27 @@ public class GLPostingSafeInvoker {
                 lines.add(new LineDraft(vatPayableAcct.getId(), baseVat, BigDecimal.ZERO,
                         baseCurrency, "Sales return VAT — " + label));
             }
-            lines.add(new LineDraft(cashAcct.getId(), BigDecimal.ZERO, baseNet.add(baseVat),
-                    baseCurrency, "Cash refunded — " + label));
+            BigDecimal cashBack = baseNet.add(baseVat);
+            if (isCharged(toVoucher)) {
+                BigDecimal owed = fxConverter.toBase(toVoucher, currency, companyId, postingDate)
+                        .baseAmount();
+                cashBack = cashBack.subtract(owed);
+                lines.add(new LineDraft(configResolver.resolve(companyId,
+                        GlConfigKey.VOUCHERS_PAYABLE).getId(), BigDecimal.ZERO, owed, baseCurrency,
+                        "Refunded to voucher — " + label));
+            }
+            if (isCharged(toPoints)) {
+                BigDecimal owed = fxConverter.toBase(toPoints, currency, companyId, postingDate)
+                        .baseAmount();
+                cashBack = cashBack.subtract(owed);
+                lines.add(new LineDraft(configResolver.resolve(companyId,
+                        GlConfigKey.POINTS_PAYABLE).getId(), BigDecimal.ZERO, owed, baseCurrency,
+                        "Refunded as points — " + label));
+            }
+            if (cashBack.signum() > 0) {
+                lines.add(new LineDraft(cashAcct.getId(), BigDecimal.ZERO, cashBack,
+                        baseCurrency, "Cash refunded — " + label));
+            }
 
             return postingService.post(new JournalEntryDraft(
                     companyId, branchId, postingDate, "Item return " + label,
@@ -372,6 +408,12 @@ public class GLPostingSafeInvoker {
                         .arg("departmentValueId", departmentValueId)
                         .arg("projectId", projectId)
                         .arg("projectTaskId", projectTaskId);
+                if (isCharged(toVoucher)) {
+                    failure = failure.arg("toVoucher", toVoucher);
+                }
+                if (isCharged(toPoints)) {
+                    failure = failure.arg("toPoints", toPoints);
+                }
                 failures.record(isCharged(serviceChargeNet)
                         ? failure.arg(SERVICE_CHARGE_NET, serviceChargeNet) : failure, ex);
             }
@@ -558,6 +600,13 @@ public class GLPostingSafeInvoker {
         // V142: a deposit was already received; using it settles what we owe the guest.
         if ("DEPOSIT".equals(tender.tenderType())) {
             return configResolver.resolve(companyId, GlConfigKey.CUSTOMER_DEPOSITS).getId();
+        }
+        // ADR-0086: spending points or a voucher settles what the shop owes; no money comes in.
+        if ("VOUCHER".equals(tender.tenderType())) {
+            return configResolver.resolve(companyId, GlConfigKey.VOUCHERS_PAYABLE).getId();
+        }
+        if ("POINTS".equals(tender.tenderType())) {
+            return configResolver.resolve(companyId, GlConfigKey.POINTS_PAYABLE).getId();
         }
         if (cashBankAccounts == null || tender.cashBankAccountId() == null) {
             return cashAcct.getId();

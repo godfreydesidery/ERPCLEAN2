@@ -226,7 +226,16 @@ company currency, sales and margin without VAT, saving with VAT. Cost and margin
 - Returns: request `refundAsVoucher?`; response adds `cashRefundAmount`, `voucherRefundAmount`,
   `pointsRefundAmount`, `pointsTakenBack`, `voucherCode?`, `voucherExpiresOn?`.
   `voucherRefundAmount` is all the money of this return that is on vouchers afterwards: what went back
-  on the voucher that paid, plus any new refund voucher.
+  on the voucher that paid, plus any new refund voucher. A return sent again with the same key
+  follows the rule for selling: same refund voucher, a new code, and the earlier code stops working.
+- Restaurant bills take `VOUCHER`, and `POINTS` when the bill names a customer, with the till's
+  checks. Tips cannot be paid with either.
+- `customerId` is optional on `GET /pos/rewards`.
+- Voucher and points money never comes back as cash. It goes back where it came from, including when
+  that voucher has since expired or been cancelled: the voucher opens again.
+- A sale paid with a voucher or points cannot be exchanged; return the items and ring a new sale.
+- X and Z reads carry `vouchers`: `sold[{tenderType, amount}]` (money taken, not sales),
+  `cancelledCash`, `used`, `pointsUsed`.
 - Error codes: `POINTS_NOT_ENABLED`, `POINTS_CUSTOMER_REQUIRED`, `NOT_ENOUGH_POINTS`,
   `VOUCHERS_NOT_ENABLED`, `VOUCHER_NOT_FOUND`, `VOUCHER_EXPIRED`, `VOUCHER_CANCELLED`,
   `VOUCHER_BALANCE_TOO_LOW`.

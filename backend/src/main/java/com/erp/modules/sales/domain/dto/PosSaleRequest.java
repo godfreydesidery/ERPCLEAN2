@@ -139,6 +139,14 @@ public record PosSaleRequest(
                 billDiscount, orderedAt);
     }
 
+    /** The same sale, paid with exactly these tenders; everything else the till sent is kept. */
+    public PosSaleRequest withTenders(List<PosTender> paid) {
+        return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, paid,
+                tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
+                creditAuthorisedByUid, billExtras, depositAmount, dispensing, offersVersion,
+                expectedTotal, pricedAt, billDiscount, orderedAt);
+    }
+
     /** The same sale priced for offers as of the time each line was ordered (restaurant). */
     public PosSaleRequest withOrderTimes(List<java.time.Instant> times) {
         return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
@@ -274,7 +282,9 @@ public record PosSaleRequest(
             String mobileMoneyRef,
             String cardRef,
             /** COMPLIMENTARY only: the manager's step-up {@code authoriserUid}. */
-            @jakarta.validation.constraints.Size(max = 26) String authorisedByUid
+            @jakarta.validation.constraints.Size(max = 26) String authorisedByUid,
+            /** VOUCHER only: the code the customer holds (ADR-0086). Never stored or logged. */
+            @jakarta.validation.constraints.Size(max = 40) String voucherCode
     ) {
 
         /** Back-compat: a tender with no complimentary approval. */
@@ -282,7 +292,21 @@ public record PosSaleRequest(
                          Long cashBankAccountId, Long chequeId, String mobileMoneyRef,
                          String cardRef) {
             this(tenderType, amount, reference, cashBankAccountId, chequeId, mobileMoneyRef,
-                    cardRef, null);
+                    cardRef, null, null);
+        }
+
+        /** Back-compat: a tender that is not a voucher. */
+        public PosTender(TenderType tenderType, BigDecimal amount, String reference,
+                         Long cashBankAccountId, Long chequeId, String mobileMoneyRef,
+                         String cardRef, String authorisedByUid) {
+            this(tenderType, amount, reference, cashBankAccountId, chequeId, mobileMoneyRef,
+                    cardRef, authorisedByUid, null);
+        }
+
+        /** A voucher code is as good as cash, so it never reaches a log. */
+        @Override
+        public String toString() {
+            return "PosTender[tenderType=" + tenderType + ", amount=" + amount + "]";
         }
     }
 }

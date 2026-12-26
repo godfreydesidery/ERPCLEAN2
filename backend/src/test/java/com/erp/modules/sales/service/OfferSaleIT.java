@@ -51,6 +51,8 @@ import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
 import com.erp.modules.sales.domain.dto.OffersReportDto;
 import com.erp.modules.sales.domain.dto.OfflineSyncRequest;
 import com.erp.modules.sales.domain.dto.OpenSessionRequest;
+import com.erp.modules.sales.domain.dto.PosExchangeDto;
+import com.erp.modules.sales.domain.dto.PosExchangeRequest;
 import com.erp.modules.sales.domain.dto.PosQuoteDto;
 import com.erp.modules.sales.domain.dto.PosQuoteRequest;
 import com.erp.modules.sales.domain.dto.PosSaleRequest;
@@ -126,6 +128,7 @@ class OfferSaleIT extends PostgresIntegrationTest {
     @Autowired private PosSaleService saleService;
     @Autowired private PosQuoteService quoteService;
     @Autowired private PosSaleReturnService returnService;
+    @Autowired private PosExchangeService exchangeService;
     @Autowired private SalesInvoiceService invoiceService;
     @Autowired private SalesSettingsService salesSettingsService;
     @Autowired private DomainEventRepository domainEventRepo;
@@ -518,6 +521,28 @@ class OfferSaleIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void anExchange_chargesTheOfferPriceTheTillShowed() {
+        ProductDto soap = stocked("Soap", "1000", "500");
+        ProductDto rice = stocked("Rice", "1000", "500");
+        offer("TEN", rice, PromotionEffect.PERCENT_DISCOUNT, "10", null, null, null, false);
+        asCashier();
+        SalesInvoiceDto first = saleService.processSale(null, sale(List.of(line(soap, "1")), 1,
+                null, null));
+        String lineUid = invoiceService.listLines(first.uid()).get(0).uid();
+
+        asRoot();
+        PosExchangeDto swapped = exchangeService.exchange(first.uid(), "swap-1",
+                new PosExchangeRequest(new PosSaleReturnRequest("wrong item", null,
+                        List.of(new PosSaleReturnRequest.LineDto(lineUid, BigDecimal.ONE))),
+                        sale(List.of(line(rice, "1")), 1, new BigDecimal("1062"), null)));
+
+        SalesInvoiceDto sold = swapped.sale();
+        assertThat(sold.grossTotalAmount()).isEqualByComparingTo("1062");
+        assertThat(swapped.cashToHand()).isEqualByComparingTo("118");
+        assertThat(sold.offerSavingAmount()).isEqualByComparingTo("118");
+    }
+
+    @Test
     void anotherCompanysIds_areRefused() {
         Organisation other = organisations.save(new Organisation("Other Org"));
         Company theirs = companies.save(new Company(other, "OTHER", "Other Co"));
@@ -528,6 +553,28 @@ class OfferSaleIT extends PostgresIntegrationTest {
         LocalDate today = LocalDate.now();
         assertThatThrownBy(() -> offersReport.report(theirs.getId(), today, today, null, true))
                 .isInstanceOf(RuntimeException.class);
+    }
+
+    @Test
+    void anOfferOnGoodsSoldByAmount_stillRespectsTheMaximumSaleWeight() {
+        var kg = unitService.create(new CreateUnitOfMeasureRequest(company.getUid(), "KG",
+                "Kilogram", "kg", com.erp.modules.products.domain.enums.DimensionType.WEIGHT,
+                (short) 3, true));
+        unitId = kg.id();
+        unitUid = kg.uid();
+        ProductDto rice = stocked("Rice", "1000", "500");
+        jdbc.update("UPDATE products SET is_weighed = true, max_sale_weight = 1.5 WHERE id = ?",
+                rice.id());
+        offer("HALF", rice, PromotionEffect.PERCENT_DISCOUNT, "50", null, null, null, false);
+        List<PosSaleRequest.LineItem> lines = List.of(new PosSaleRequest.LineItem(rice.id(),
+                unitId, BigDecimal.ONE, null, null, null, new BigDecimal("1180")));
+        asCashier();
+
+        assertThatThrownBy(() -> saleService.processSale(null, sale(lines, 1, null, null)))
+                .isInstanceOf(PosSaleFlowException.class)
+                .hasMessageContaining("maximum sale weight");
+        assertThat(saleService.processSale(null, sale(lines, null, null, null)).grossTotalAmount())
+                .isEqualByComparingTo("1180");
     }
 
     // ---- helpers ----------------------------------------------------------------

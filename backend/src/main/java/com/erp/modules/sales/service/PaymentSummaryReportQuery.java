@@ -275,7 +275,8 @@ public class PaymentSummaryReportQuery {
                 case "CARD" -> card = card.add(a);
                 case "CHEQUE" -> cheque = cheque.add(a);
                 // V142: counted when the deposit was taken, so it is not money received now.
-                case "DEPOSIT" -> {
+                // ADR-0086: a voucher was counted when it was sold, and points are no money at all.
+                case "DEPOSIT", "VOUCHER", "POINTS" -> {
                     return;
                 }
                 // The column CHECK admits only the types above; anything else would be a schema

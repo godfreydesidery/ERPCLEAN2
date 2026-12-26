@@ -198,6 +198,10 @@ public class TillCashStore {
                 throw new IllegalArgumentException("Deposits used on bills are not counted at close:"
                         + " that money was counted on the day it was taken.");
             }
+            if (c.tenderType() == TenderType.VOUCHER || c.tenderType() == TenderType.POINTS) {
+                throw new IllegalArgumentException("Vouchers and points are not money in the till,"
+                        + " so they are not counted at close.");
+            }
             if (seen.put(c.tenderType(), true) != null) {
                 throw new IllegalArgumentException(label + " was counted twice. Enter it once.");
             }

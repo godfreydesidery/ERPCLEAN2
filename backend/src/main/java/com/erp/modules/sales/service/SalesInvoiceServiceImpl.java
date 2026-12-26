@@ -327,10 +327,16 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     public SalesInvoiceDto getByUid(String uid) {
         SalesInvoice inv = requireInvoice(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
-        int scale = minorUnits.of(inv.getCurrency());
-        return toDto(inv).withOfferSaving(lines.findByInvoiceIdOrderByLineNo(inv.getId()).stream()
-                .map(l -> SaleOfferApplier.offerSaving(l, scale))
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        SalesInvoiceDto dto = toDto(inv)
+                .withOfferSaving(lines.findByInvoiceIdOrderByLineNo(inv.getId()).stream()
+                        .map(l -> SaleOfferApplier.offerSaving(l, minorUnits.of(inv.getCurrency())))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+        if (rewards == null) {
+            return dto;
+        }
+        int earned = rewards.earnedOn(inv.getCompanyId(), inv.getId());
+        return dto.withPoints(earned == 0 ? null : earned,
+                rewards.balance(inv.getCompanyId(), inv.getCustomerId()));
     }
 
     @Override
@@ -443,6 +449,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         if (repricedForOffers(inv)) {
             BigDecimal shown = inv.getGrossTotalAmount();
             offerApplier.apply(inv, lineList, Instant.now(), null);
+            requireOfferedWeights(inv, lineList);
             totalsCalc.recompute(inv, lineList);
             if (inv.getGrossTotalAmount().compareTo(shown) != 0) {
                 throw new com.erp.platform.common.api.ConflictException(
@@ -613,6 +620,12 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         } else {
             // Cash customer: full paid-in-full invariant applies (ADR-0008 D-8, BR-SALES-07).
             assertPaidInFull(inv, paymentList);
+        }
+
+        // ADR-0086: points for the money paid at the till. Before the status changes, so this sale
+        // does not itself keep points alive that had already run out.
+        if (rewards != null && inv.getOrigin() == DocumentOrigin.POS) {
+            rewards.earn(rewardSale(inv), moneyPaid(inv, lineList, paymentList));
         }
 
         // Assign invoice number (ADR-0008 D-7, FR-SALES-23)
@@ -837,12 +850,17 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 }
                 // A deposit used on the sale is held for its booking again, not handed back here.
                 refunded = settled.subtract(payments.findByInvoiceId(inv.getId()).stream()
-                        .filter(p -> p.getTenderType() == TenderType.DEPOSIT)
+                        .filter(p -> p.getTenderType() == TenderType.DEPOSIT
+                                || p.getTenderType() == TenderType.VOUCHER
+                                || p.getTenderType() == TenderType.POINTS)
                         .map(SalesInvoicePayment::getAmount)
                         .reduce(BigDecimal.ZERO, BigDecimal::add));
             }
         }
         offerUsage.release(inv);
+        if (rewards != null) {
+            rewards.onVoided(rewardSale(inv));
+        }
         inv.setStatus(InvoiceStatus.VOID);
         inv.setVoidedAt(Instant.now());
         inv.setVoidedBy(actorId());
@@ -1516,6 +1534,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         SalesInvoice inv = requireInvoice(invoiceUid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
         assertDraft(inv, "add a payment to");
+        // ADR-0086: a voucher or points payment moves a balance, so only the till sale writes one.
+        if (req.tenderType() == TenderType.VOUCHER || req.tenderType() == TenderType.POINTS) {
+            throw new IllegalArgumentException(
+                    "Vouchers and points can only be used when ringing a sale at the till.");
+        }
         // ADR-0085 C-2: only the server puts a booking's deposit on a sale, never a request.
         if (req.tenderType() == TenderType.DEPOSIT) {
             throw new IllegalArgumentException("A deposit can only be used on the bill of its own"
@@ -1544,6 +1567,55 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         "amount", req.amount().toPlainString())));
 
         return SalesInvoicePaymentDto.from(saved);
+    }
+
+    @Override
+    public SalesInvoicePaymentDto addRewardPayment(String invoiceUid, TenderType tenderType,
+                                                   BigDecimal amount, String reference) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "add a payment to");
+        SalesInvoicePayment saved = payments.save(new SalesInvoicePayment(
+                inv, tenderType, amount, reference, actorId(), actorId()));
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_PAYMENT_ADD, "sales_invoice_payments",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of(
+                        "tenderType", tenderType.name(),
+                        "amount", amount.toPlainString())));
+        return SalesInvoicePaymentDto.from(saved);
+    }
+
+    /** ADR-0086; a setter so hand-built services keep compiling. */
+    private RewardsLedger rewards;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRewards(RewardsLedger rewards) {
+        this.rewards = rewards;
+    }
+
+    private static RewardsLedger.Sale rewardSale(SalesInvoice inv) {
+        return new RewardsLedger.Sale(inv.getCompanyId(), inv.getBranchId(), inv.getId(),
+                inv.getCustomerId(), inv.getCurrency().value());
+    }
+
+    /**
+     * Money actually paid for goods: what points are earned on. Points, vouchers, credit and the
+     * service charge or delivery fee earn nothing.
+     */
+    private static BigDecimal moneyPaid(SalesInvoice inv, List<SalesInvoiceLine> lineList,
+                                        List<SalesInvoicePayment> paymentList) {
+        BigDecimal paid = paymentList.stream()
+                .filter(p -> p.getTenderType() != TenderType.VOUCHER
+                        && p.getTenderType() != TenderType.POINTS
+                        && p.getTenderType() != TenderType.COMPLIMENTARY)
+                .map(p -> p.getChangeAmount() != null
+                        ? p.getAmount().subtract(p.getChangeAmount()) : p.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal goods = inv.getGrossTotalAmount().subtract(lineList.stream()
+                .filter(l -> l.getPriceSource() != null && l.getPriceSource().isBillExtra())
+                .map(SalesInvoiceLine::getGrossAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        return paid.min(goods).max(BigDecimal.ZERO);
     }
 
     @Override
@@ -2206,6 +2278,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                        boolean sale) {
         if (pricing.offers()) {
             offerApplier.apply(inv, lineList, pricing.at(), orderedAt(lineList, pricing));
+            requireOfferedWeights(inv, lineList);
         }
         totalsCalc.recompute(inv, lineList);
         var bill = pricing.billDiscount();
@@ -2415,10 +2488,32 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
     }
 
+    /**
+     * An offer on goods sold by amount gives more of them for the same money, and that larger
+     * quantity still has to respect the item's maximum sale weight.
+     */
+    private void requireOfferedWeights(SalesInvoice inv, List<SalesInvoiceLine> lineList) {
+        for (SalesInvoiceLine line : lineList) {
+            if (line.getPromotionName() == null || line.getRequestedQuantity() != null) {
+                continue;
+            }
+            BigDecimal max = products.findByCompanyIdAndId(inv.getCompanyId(), line.getProductId())
+                    .map(Product::getMaxSaleWeight).orElse(null);
+            if (max != null && line.getQuantity().compareTo(max) > 0) {
+                throw new IllegalStateException(line.getProductName() + ": with the offer this "
+                        + "amount comes to " + line.getQuantity().stripTrailingZeros().toPlainString()
+                        + " " + line.getUnitName() + ", above the maximum sale weight of "
+                        + max.stripTrailingZeros().toPlainString() + " " + line.getUnitName()
+                        + ". Please ask for a smaller amount.");
+            }
+        }
+    }
+
     private void recomputeTotals(SalesInvoice inv) {
         List<SalesInvoiceLine> lineList = lines.findByInvoiceIdOrderByLineNo(inv.getId());
         if (repricedForOffers(inv)) {
             offerApplier.apply(inv, lineList, Instant.now(), null);
+            requireOfferedWeights(inv, lineList);
         }
         totalsCalc.recompute(inv, lineList);
         inv.setUpdatedAt(Instant.now());

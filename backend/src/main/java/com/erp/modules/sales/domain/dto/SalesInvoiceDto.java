@@ -123,6 +123,19 @@ public record SalesInvoiceDto(
     }
 
     /** ADR-0086: this DTO with what offers saved on the sale (VAT included). */
+    public SalesInvoiceDto withPoints(Integer earned, Integer balance) {
+        return new SalesInvoiceDto(id, uid, companyId, branchId, documentType, invoiceNumber, status,
+                postedGlEntryUid, customerId, customerName, agentId, agentName, currency,
+                customerPoNumber, paymentTermsId, docDiscountAmount, docDiscountPercent,
+                netTotalAmount, vatTotalAmount, grossTotalAmount, taxSummary, finalisedAt,
+                finalisedBy, voidedAt, voidedBy, voidReason, notes, shipToAddressId, billToAddressId,
+                shipToAddressText, billToAddressText, routeId, routeUid, routeCode, routeName,
+                posSessionId, createdByName, version, createdAt, createdBy, updatedAt, updatedBy,
+                customerUid, soldOffline, offlineNumber, hasReturns, returnedGross, finalisedByName,
+                buyerName, buyerTin, buyerVrn, buyerAddress, vatReliefKind, vatReliefRef,
+                billDiscountAmount, billDiscountReason, offerSavingAmount, earned, balance);
+    }
+
     public SalesInvoiceDto withOfferSaving(BigDecimal saving) {
         return new SalesInvoiceDto(id, uid, companyId, branchId, documentType, invoiceNumber, status,
                 postedGlEntryUid, customerId, customerName, agentId, agentName, currency,
