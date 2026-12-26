@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
 import '../core/api/api_exception.dart';
@@ -415,11 +418,11 @@ class OfflineRestaurantDesk {
 
   /// The options chosen, in the order the menu shows them: priced add-ons as
   /// items of their own, the rest as words on the item's note.
-  ({List<({Product product, Unit unit})> addOns, List<String> words}) _choice(
+  ({List<({String option, Product product, Unit unit})> addOns, List<String> words}) _choice(
       Product product, List<String> optionUids) {
     if (optionUids.isEmpty) return (addOns: const [], words: const []);
     final wanted = optionUids.toSet();
-    final addOns = <({Product product, Unit unit})>[];
+    final addOns = <({String option, Product product, Unit unit})>[];
     final words = <String>[];
     var found = 0;
     for (final uid in modifierLinks()[product.uid] ?? const <String>[]) {
@@ -444,13 +447,193 @@ class OfflineRestaurantDesk {
           _orderable(p, label);
           final unit = _baseUnitOf(p!);
           if (unit == null) _refuse(L10n.ui.offCtlNoSavedPrice(label));
-          addOns.add((product: p, unit: unit));
+          addOns.add((option: asStrOr(o['uid']), product: p, unit: unit));
         }
       }
     }
     if (found < wanted.length) _refuse(L10n.ui.restOffChoiceNotHere);
     return (addOns: addOns, words: words);
   }
+
+  Unit? _unitById(String unitId) {
+    Unit? unit;
+    for (final u in [...context().unitsByUid.values, ...catalog.snapshot.units.values]) {
+      if (u.id == unitId) unit = u;
+    }
+    return unit;
+  }
+
+  /// The words on an item: its choices without a price, then what was typed.
+  static String? _words(List<String> chosen, String? note) {
+    final typed = note?.trim() ?? '';
+    final parts = [
+      if (chosen.isNotEmpty) chosen.join(', '),
+      if (typed.isNotEmpty) typed,
+    ];
+    return parts.isEmpty ? null : parts.join(' — ');
+  }
+
+  // ---------------------------------------------------------------- adding online
+
+  /// The adds on their way to the server now.
+  final Set<String> _underWay = {};
+
+  /// Makes the uids of an item about to be added online and keeps them, sealed,
+  /// before it is sent. The same tap again after a lost answer gets the same
+  /// uids. When it cannot be kept the item still goes, as it always did.
+  Future<UnansweredAdd> beginAdd(
+    String orderUid, {
+    required String branchUid,
+    required String productId,
+    required String unitId,
+    double? quantity,
+    String? note,
+    List<String> optionUids = const [],
+    int? course,
+    bool held = false,
+  }) async {
+    final now = clock().toUtc();
+    final uid = newUlid(at: now);
+    final qty = quantity ?? 1;
+    var addOnUids = <String, String>{};
+    var lines = <OfflineOrderLine>[];
+    try {
+      final p = _productById(productId);
+      final unit = _unitById(unitId);
+      if (p != null && unit != null) {
+        final choice = _choice(p, optionUids);
+        OfflineOrderLine line(String uid, Product item, Unit u, {String? parent, String? note}) =>
+            OfflineOrderLine(
+              uid: uid,
+              parentUid: parent,
+              productId: item.id,
+              productUid: item.uid,
+              productName: item.name,
+              unitId: u.id,
+              unitName: u.name,
+              quantity: qty,
+              note: note,
+              course: course ?? 1,
+              held: held,
+              addedAt: now,
+              offered: true, // the server may have it: it may not change here
+            );
+        addOnUids = {for (final a in choice.addOns) a.option: newUlid(at: now)};
+        lines = [
+          line(uid, p, unit, note: _words(choice.words, note)),
+          for (final a in choice.addOns)
+            line(addOnUids[a.option]!, a.product, a.unit, parent: uid),
+        ];
+      }
+    } on ApiException catch (_) {
+      // Not saved well enough to show without internet; a retry is still safe.
+    }
+    var add = UnansweredAdd(
+      uid: uid,
+      orderUid: orderUid,
+      branchUid: branchUid,
+      asked: jsonEncode([
+        productId, unitId, qty, note?.trim() ?? '', [...optionUids]..sort(), course ?? 1, held, //
+      ]),
+      addOnUids: addOnUids,
+      lines: lines,
+      at: now,
+    );
+    try {
+      add = await queue.rememberAdd(add, underWay: _underWay);
+    } catch (e) {
+      debugPrint('POS could not keep an item before sending it: $e');
+    }
+    _underWay.add(add.uid);
+    return add;
+  }
+
+  /// The end of [beginAdd]: [answer] is the server's order; without one,
+  /// [refused] says the server said no, so the item is not on the order.
+  Future<void> endAdd(UnansweredAdd add, {RestaurantOrder? answer, bool refused = false}) async {
+    _underWay.remove(add.uid);
+    if (answer == null && !refused) return;
+    try {
+      await queue.forgetAdds((a) => a.uid == add.uid,
+          keepsLineUids: answer?.lines.any((l) => l.uid == add.uid));
+    } catch (e) {
+      debugPrint('POS could not clear an answered item: $e');
+    }
+  }
+
+  /// The server answered with an order: the items on it are not in doubt.
+  Future<void> sawOrder(Map<String, dynamic> order) async {
+    if (queue.snapshot.adds.isEmpty) return;
+    final uids = _lineUids(order);
+    try {
+      await queue.forgetAdds((a) => !_underWay.contains(a.uid) && uids.contains(a.uid));
+    } catch (_) {/* the next read of the floor clears it */}
+  }
+
+  static Set<String> _lineUids(Map<String, dynamic> order) =>
+      {for (final l in asList(order['lines'], (l) => l)) asStrOr(l['uid'])};
+
+  /// The unanswered adds a read of the floor that starts now can settle.
+  Set<String> get openAdds => {
+        for (final a in queue.snapshot.adds)
+          if (!_underWay.contains(a.uid)) a.uid,
+      };
+
+  /// The floor was read after the adds [asked] had failed.
+  Future<void> settleAdds(Set<String> asked) async {
+    if (asked.isEmpty) return;
+    final orders = floor.snapshot.orders;
+    try {
+      await queue.settleAdds(asked,
+          orderUids: {for (final o in orders) asStrOr(o['uid'])},
+          lineUids: {for (final o in orders) ..._lineUids(o)});
+    } catch (_) {/* the next read tries again */}
+  }
+
+  /// The till goes offline: an item whose answer never came goes onto its order
+  /// here, under the uid the server may already know. Only with a server that
+  /// keeps that uid; with an older one the item would be there twice, so there
+  /// it is keyed in again, as before.
+  ///
+  /// It runs just before the till is offline, so it does not tell [changed]: an
+  /// order waiting while online would lock the floor and close the one on screen.
+  Future<void> takeUpUnanswered() async {
+    final all = queue.snapshot.adds;
+    if (all.isEmpty) return;
+    final branch = context().branchUid;
+    if (queue.snapshot.keepsLineUids) {
+      final byOrder = <String, List<UnansweredAdd>>{};
+      for (final a in all) {
+        if (a.branchUid == branch && !a.settled && a.lines.isNotEmpty) {
+          byOrder.putIfAbsent(a.orderUid, () => []).add(a);
+        }
+      }
+      for (final e in byOrder.entries) {
+        try {
+          final had = _draft(e.key);
+          final known = {...had.serverLineUids, for (final l in had.lines) l.uid};
+          final add = [
+            for (final a in e.value)
+              if (!known.contains(a.uid)) ...a.lines,
+          ];
+          if (add.isEmpty) continue;
+          if (had.orderType == 'DELIVERY') continue; // waits for the internet
+          await queue.editOrder(
+            e.key,
+            create: queue.order(e.key) == null
+                ? _adopt(e.key)
+                : (_, _) => _refuse(L10n.ui.restOffOrderNotHere),
+            change: (o) => o.withLines([...o.lines, ...add]),
+          );
+        } on ApiException catch (_) {
+          // Its order is gone or already paid: nothing to add it to.
+        }
+      }
+    }
+    await queue.forgetAdds((a) => a.branchUid == branch);
+  }
+
+  // ---------------------------------------------------------------- adding offline
 
   Future<RestaurantOrder> addItem(
     String uid, {
@@ -466,22 +649,14 @@ class OfflineRestaurantDesk {
     final product = _productById(productId);
     _orderable(product, product?.name ?? '');
     final p = product!;
-    Unit? unit;
-    for (final u in [...context().unitsByUid.values, ...catalog.snapshot.units.values]) {
-      if (u.id == unitId) unit = u;
-    }
+    final unit = _unitById(unitId);
     if (unit == null || catalog.price(p.uid, unitUid: unit.uid) == null) {
       _refuse(L10n.ui.offCtlNoSavedPrice(p.name));
     }
     final u = unit;
     final qty = quantity ?? 1;
     final choice = _choice(p, optionUids);
-    final typed = note?.trim() ?? '';
-    final parts = [
-      if (choice.words.isNotEmpty) choice.words.join(', '),
-      if (typed.isNotEmpty) typed,
-    ];
-    final words = parts.isEmpty ? null : parts.join(' — ');
+    final words = _words(choice.words, note);
     if (words != null && words.length > 200) _refuse(L10n.ui.restOffNoteTooLong);
 
     final wanted = <String, ({String name, double quantity})>{

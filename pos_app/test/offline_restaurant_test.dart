@@ -418,6 +418,193 @@ void main() {
     });
   });
 
+  group('an item added online whose answer never came', () {
+    late DeskBench b;
+    late LineServer server;
+    var offline = false;
+    OfflineAwareRestaurantService svc() => OfflineAwareRestaurantService(b.server,
+        desk: b.desk,
+        isOffline: () => offline,
+        keepsFloorFor: () => offline ? null : 'BR1',
+        waiterName: (_) async => '');
+    Future<RestaurantOrder> tap(String id, {List<String> options = const []}) =>
+        svc().addItem('O1', productId: id, unitId: '11', optionUids: options);
+    final noAnswer = throwsA(isA<ApiException>().having((e) => e.isAmbiguous, 'no answer', isTrue));
+
+    Future<void> setUpWith({required bool keepsUids}) async {
+      offline = false;
+      b = await DeskBench().start();
+      server = LineServer(b.server, keepsUids: keepsUids);
+      // The till has added an item here before, and knows this server.
+      await tap('103');
+      server.lines.removeLast();
+      await b.floor.noteOrder(server.order, branchUid: 'BR1');
+      expect(b.queue.snapshot.adds, isEmpty);
+      expect(b.queue.snapshot.keepsLineUids, keepsUids);
+    }
+
+    Future<void> goOffline() async {
+      await b.desk.takeUpUnanswered();
+      offline = true;
+    }
+
+    Future<void> sync() async {
+      final batch = b.queue.nextBatch(branchUid: 'BR1')!;
+      await b.queue.markOffered(batch);
+      await b.queue.applyAnswer(
+          batch, SyncAnswer.fromJson(await b.server.onSync(b.wire())));
+      offline = false;
+    }
+
+    test('the same tap again is the same item, and a later tap a new one', () async {
+      await setUpWith(keepsUids: true);
+      server.loseAnswer = true;
+      await expectLater(tap('102'), noAnswer);
+      final kept = b.queue.snapshot.adds.single.uid;
+      await b.restart();
+      server.loseAnswer = false;
+      final o = await tap('102');
+      expect(server.of('102'), [(kept, 'PENDING', 1)]);
+      expect(o.lines, hasLength(2));
+      expect(b.queue.snapshot.adds, isEmpty);
+      await tap('102');
+      expect(server.of('102'), hasLength(2));
+    });
+
+    test('another item in between is not taken for the retry', () async {
+      await setUpWith(keepsUids: true);
+      server.loseRequest = true;
+      await expectLater(tap('102'), noAnswer);
+      server.loseRequest = false;
+      await tap('101');
+      expect(server.of('102'), isEmpty);
+      await tap('102');
+      expect(server.of('102'), hasLength(1));
+    });
+
+    for (final arrived in [true, false]) {
+      test('offline: on the order once, sent, billed, paid and synced '
+          '(${arrived ? 'the server had it' : 'it never arrived'})', () async {
+        await setUpWith(keepsUids: true);
+        server
+          ..loseAnswer = arrived
+          ..loseRequest = !arrived;
+        await expectLater(tap('102'), noAnswer);
+        final uid = b.queue.snapshot.adds.single.uid;
+        await b.restart(); // the till stops before anything else
+        await goOffline();
+        await b.restart();
+        expect(b.queue.snapshot.adds, isEmpty);
+        expect((await svc().listLiveOrders()).single.lines, hasLength(2));
+        expect((await svc().get('O1')).pendingLineCount, 1);
+        await expectLater(svc().removeItem('O1', uid), refusal(L10n.ui.restOffItemLater));
+
+        final sent = await svc().send('O1');
+        expect(sent.slips.single.lineUids, [uid]);
+        expect((await svc().bill('O1', currency: 'TZS')).grossTotal, 23364);
+        final sale = await b.desk.pay('O1', tendered: [cash(23364)]);
+        expect(sale.restaurant!.lines, contains((uid: uid, quantity: 1.0)));
+        await b.restart();
+        await sync();
+        expect(server.of('102'), [(uid, 'SENT', 1)]);
+        expect(b.queue.snapshot.orders, isEmpty);
+        expect(b.queue.snapshot.sales, isEmpty);
+      });
+    }
+
+    test('nothing done with it offline: still one line afterwards', () async {
+      await setUpWith(keepsUids: true);
+      server.loseRequest = true;
+      await expectLater(tap('102'), noAnswer);
+      await goOffline();
+      await sync();
+      expect(server.of('102'), hasLength(1));
+      expect(server.of('102').single.$2, 'PENDING');
+    });
+
+    test('add-ons keep their uids too', () async {
+      await setUpWith(keepsUids: true);
+      server.loseAnswer = true;
+      await expectLater(tap('101', options: ['O-HOT', 'O-SAUCE']), noAnswer);
+      final body = b.server.calls.last.body;
+      expect((body['addOnUids'] as Map).keys, ['O-SAUCE']);
+      await goOffline();
+      final slip = (await svc().send('O1')).slips.single;
+      expect(slip.lines.map((l) => l.productName), ['Pilau', 'Extra sauce']);
+      expect(slip.lines.first.note, 'Hot');
+      expect(slip.lineUids, [body['uid'], body['addOnUids']['O-SAUCE']]);
+      await sync();
+      expect(server.of('103'), hasLength(1));
+      expect(server.of('101'), hasLength(2), reason: 'the one of before and this one');
+    });
+
+    test('an older server makes its own uid: not put on the order offline', () async {
+      await setUpWith(keepsUids: false);
+      server.loseAnswer = true;
+      await expectLater(tap('102'), noAnswer);
+      await goOffline();
+      expect((await svc().get('O1')).lines, hasLength(1));
+      expect(b.queue.snapshot.adds, isEmpty);
+      expect(b.queue.snapshot.orders, isEmpty);
+    });
+
+    test('an older server that answers: the item is there under the server uid', () async {
+      await setUpWith(keepsUids: false);
+      final o = await tap('102');
+      expect(o.lines.last.uid, startsWith('SRV-'));
+      await goOffline();
+      final sent = await svc().send('O1');
+      expect(sent.slips.single.lineUids, [o.lines.last.uid]);
+      expect(sent.order.lines, hasLength(2));
+    });
+
+    test('the server shows the order without it: gone, but a retry keeps its uid', () async {
+      await setUpWith(keepsUids: true);
+      server.loseRequest = true;
+      await expectLater(tap('102'), noAnswer);
+      final uid = b.queue.snapshot.adds.single.uid;
+      final asked = b.desk.openAdds;
+      await b.floor.refresh(b.server, branchUid: 'BR1', now: b.now);
+      await b.desk.settleAdds(asked);
+      expect(b.queue.snapshot.adds.single.settled, isTrue);
+      server.loseRequest = false;
+      await tap('102');
+      expect(server.of('102').single.$1, uid);
+      expect(b.queue.snapshot.adds, isEmpty);
+    });
+
+    test('the server shows it on the order: the next tap is a new one', () async {
+      await setUpWith(keepsUids: true);
+      server.loseAnswer = true;
+      await expectLater(tap('102'), noAnswer);
+      server.loseAnswer = false;
+      final asked = b.desk.openAdds;
+      await b.floor.refresh(b.server, branchUid: 'BR1', now: b.now);
+      await b.desk.settleAdds(asked);
+      expect(b.queue.snapshot.adds, isEmpty);
+      await tap('102');
+      expect(server.of('102'), hasLength(2));
+    });
+
+    test('a refusal is an answer: nothing is kept', () async {
+      await setUpWith(keepsUids: true);
+      b.server.onPost = (_, _) => ApiException(statusCode: 409, message: 'Sold out.');
+      await expectLater(tap('102'), refusal('Sold out.'));
+      expect(b.queue.snapshot.adds, isEmpty);
+    });
+
+    test('a device that is not the main till sends no uid', () async {
+      await setUpWith(keepsUids: true);
+      final other = OfflineAwareRestaurantService(b.server,
+          desk: b.desk,
+          isOffline: () => false,
+          keepsFloorFor: () => null,
+          waiterName: (_) async => '');
+      await other.addItem('O1', productId: '102', unitId: '11');
+      expect(b.server.calls.last.body.keys, ['productId', 'unitId']);
+    });
+  });
+
   group('refused (D-2)', () {
     late DeskBench b;
     late OfflineAwareRestaurantService svc;

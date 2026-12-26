@@ -289,6 +289,77 @@ class FloorServer extends ApiClient {
   }
 }
 
+/// Order O1 on a server that adds items (ADR-0085 D): one that keeps the till's
+/// line uids, or an older one that ignores them and makes its own.
+class LineServer {
+  LineServer(this.api, {this.keepsUids = true}) {
+    api.onPost = _add;
+    api.onSync = _sync;
+    _publish();
+  }
+
+  final FloorServer api;
+  final bool keepsUids;
+
+  /// The item is saved, but the till never hears of it.
+  bool loseAnswer = false;
+
+  /// The request never arrives.
+  bool loseRequest = false;
+  final List<Map<String, dynamic>> lines = [...serverOrder()['lines'] as List];
+  int _made = 0;
+
+  Map<String, dynamic> get order => serverOrder(lines: [for (final l in lines) {...l}]);
+
+  /// The items of [productId], as (uid, status, quantity).
+  List<(String, String, num)> of(String productId) => [
+        for (final l in lines)
+          if (l['productId'] == productId)
+            (l['uid'] as String, l['status'] as String, l['quantity'] as num),
+      ];
+
+  void _publish() => api.answers['/restaurant/orders'] = [order];
+
+  String _name(String productId) => menu.firstWhere((p) => p.id == productId).name;
+
+  dynamic _add(String path, Map<String, dynamic> b) {
+    if (path != '/restaurant/orders/uid/O1/lines') return null;
+    if (loseRequest) return FloorServer.lost();
+    final sent = keepsUids ? b['uid'] as String? : null;
+    if (sent == null || !lines.any((l) => l['uid'] == sent)) {
+      final id = b['productId'] as String;
+      final uid = sent ?? 'SRV-L${++_made}';
+      lines.add(unsentLine(uid, id, _name(id), quantity: (b['quantity'] as num? ?? 1).toDouble()));
+      for (final o in (b['modifierOptionUids'] as List? ?? const [])) {
+        if (o != 'O-SAUCE') continue;
+        final uids = b['addOnUids'] as Map? ?? const {};
+        final own = keepsUids ? uids[o] as String? : null;
+        lines.add(unsentLine(own ?? 'SRV-L${++_made}', '103', 'Extra sauce',
+            more: {'parentLineUid': uid}));
+      }
+    }
+    _publish();
+    return loseAnswer ? FloorServer.lost() : order;
+  }
+
+  Future<Map<String, dynamic>> _sync(Map<String, dynamic> b) async {
+    for (final o in (b['restaurantOrders'] as List? ?? const [])) {
+      for (final l in o['lines'] as List) {
+        final known = lines.where((x) => x['uid'] == l['uid']).firstOrNull;
+        if (known == null) {
+          lines.add(unsentLine(l['uid'], l['productId'], _name(l['productId']),
+              quantity: (l['quantity'] as num).toDouble(),
+              more: {'status': l['sentAt'] == null ? 'PENDING' : 'SENT', 'parentLineUid': l['parentUid']}));
+        } else if (known['status'] == 'PENDING' && l['sentAt'] != null) {
+          known['status'] = 'SENT';
+        }
+      }
+    }
+    _publish();
+    return FloorServer.takeAll(b);
+  }
+}
+
 /// The desk over stores that outlive it: [restart] is the till starting again.
 class DeskBench {
   DeskBench({BlobStore? queueStore, BlobStore? floorStore})

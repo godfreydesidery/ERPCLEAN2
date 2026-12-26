@@ -431,9 +431,23 @@ class OfflineController extends Notifier<OfflineState> {
     final app = ref.read(appControllerProvider);
     final ctx = app.context;
     if (ctx == null || !app.modes.contains(BusinessMode.restaurant)) return;
-    await ref
+    final desk = ref.read(offlineRestaurantProvider);
+    final asked = desk.openAdds;
+    final read = await ref
         .read(restaurantFloorProvider)
         .refresh(ref.read(apiClientProvider), branchUid: ctx.branchUid, now: clock());
+    if (read) await desk.settleAdds(asked);
+  }
+
+  /// Items sent just before the line dropped, whose answer never came, go onto
+  /// their orders before the restaurant opens offline.
+  Future<void> _takeUpUnanswered() async {
+    if (state.restaurantMain != true) return;
+    try {
+      await ref.read(offlineRestaurantProvider).takeUpUnanswered();
+    } catch (e) {
+      debugPrint('POS could not take up unanswered items: $e');
+    }
   }
 
   // ---------------------------------------------------------------- catalogue
@@ -633,6 +647,7 @@ class OfflineController extends Notifier<OfflineState> {
     ));
     _syncTimer?.cancel();
     _graceTimer?.cancel();
+    await _takeUpUnanswered();
     state = state.copyWith(
       offline: true,
       reason: reason,
@@ -781,6 +796,7 @@ class OfflineController extends Notifier<OfflineState> {
         .toList();
     if (open.isNotEmpty) {
       final p = open.last;
+      await _takeUpUnanswered();
       state = state.copyWith(
         offline: true,
         reason: p.reason,

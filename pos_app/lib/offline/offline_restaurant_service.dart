@@ -1,3 +1,4 @@
+import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../l10n/l10n.dart';
 import '../models/restaurant.dart';
@@ -41,7 +42,10 @@ class OfflineAwareRestaurantService extends RestaurantService {
   @override
   RestaurantOrder readOrder(dynamic data) {
     final branch = _keepsFloorFor();
-    if (branch != null) _desk.floor.noteOrder(asMap(data), branchUid: branch);
+    if (branch != null) {
+      _desk.floor.noteOrder(asMap(data), branchUid: branch);
+      _desk.sawOrder(asMap(data));
+    }
     return super.readOrder(data);
   }
 
@@ -144,32 +148,65 @@ class OfflineAwareRestaurantService extends RestaurantService {
   Future<RestaurantOrder> moveTo(String uid, String tableUid) async =>
       _offline() ? _notPossible() : super.moveTo(uid, tableUid);
 
+  /// On the main till an item gets its uid before it goes to the server, kept
+  /// sealed, so a lost answer neither loses nor doubles it. Every other device
+  /// sends none, and the server puts equal items on one line as it always did.
   @override
   Future<RestaurantOrder> addItem(String uid,
-          {required String productId,
-          required String unitId,
-          double? quantity,
-          String? note,
-          List<String> optionUids = const [],
-          int? course,
-          bool held = false}) async =>
-      _offline()
-          ? _desk.addItem(uid,
-              productId: productId,
-              unitId: unitId,
-              quantity: quantity,
-              note: note,
-              optionUids: optionUids,
-              course: course,
-              held: held)
-          : super.addItem(uid,
-              productId: productId,
-              unitId: unitId,
-              quantity: quantity,
-              note: note,
-              optionUids: optionUids,
-              course: course,
-              held: held);
+      {required String productId,
+      required String unitId,
+      double? quantity,
+      String? note,
+      List<String> optionUids = const [],
+      int? course,
+      bool held = false,
+      String? lineUid,
+      Map<String, String> addOnUids = const {}}) async {
+    if (_offline()) {
+      return _desk.addItem(uid,
+          productId: productId,
+          unitId: unitId,
+          quantity: quantity,
+          note: note,
+          optionUids: optionUids,
+          course: course,
+          held: held);
+    }
+    Future<RestaurantOrder> post(String? lineUid, Map<String, String> addOnUids) =>
+        super.addItem(uid,
+            productId: productId,
+            unitId: unitId,
+            quantity: quantity,
+            note: note,
+            optionUids: optionUids,
+            course: course,
+            held: held,
+            lineUid: lineUid,
+            addOnUids: addOnUids);
+    final branch = _keepsFloorFor();
+    if (branch == null) return post(lineUid, addOnUids);
+    final add = await _desk.beginAdd(uid,
+        branchUid: branch,
+        productId: productId,
+        unitId: unitId,
+        quantity: quantity,
+        note: note,
+        optionUids: optionUids,
+        course: course,
+        held: held);
+    try {
+      final order = await post(add.uid, add.addOnUids);
+      await _desk.endAdd(add, answer: order);
+      // Switched offline while it was on its way: the order goes on here.
+      return _offline() ? _desk.get(uid) : order;
+    } on ApiException catch (e) {
+      await _desk.endAdd(add, refused: !e.isAmbiguous && (e.statusCode ?? 0) < 500);
+      rethrow;
+    } catch (_) {
+      await _desk.endAdd(add);
+      rethrow;
+    }
+  }
 
   @override
   Future<RestaurantOrder> changeItem(String uid, String lineUid,

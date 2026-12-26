@@ -60,6 +60,8 @@ class QueueSnapshot {
     this.held = const [],
     this.orders = const [],
     this.paymentKeys = const {},
+    this.adds = const [],
+    this.keepsLineUids = false,
     this.lastSyncAt,
     this.lastSyncError,
   });
@@ -81,6 +83,14 @@ class QueueSnapshot {
   /// Server order uid → the key of an online payment that got no answer. Paid
   /// again without internet, the sale carries the same key.
   final Map<String, String> paymentKeys;
+
+  /// Items added online whose answer has not come.
+  final List<UnansweredAdd> adds;
+
+  /// This server keeps the line uid the till makes: its last answer to an add
+  /// showed it. Never assumed: with an older server an unanswered item would
+  /// otherwise be on the order twice.
+  final bool keepsLineUids;
   final DateTime? lastSyncAt;
   final String? lastSyncError;
 
@@ -117,6 +127,8 @@ class QueueSnapshot {
     List<HeldSale>? held,
     List<OfflineOrder>? orders,
     Map<String, String>? paymentKeys,
+    List<UnansweredAdd>? adds,
+    bool? keepsLineUids,
     DateTime? lastSyncAt,
     String? lastSyncError,
     bool clearSyncError = false,
@@ -130,6 +142,8 @@ class QueueSnapshot {
         held: held ?? this.held,
         orders: orders ?? this.orders,
         paymentKeys: paymentKeys ?? this.paymentKeys,
+        adds: adds ?? this.adds,
+        keepsLineUids: keepsLineUids ?? this.keepsLineUids,
         lastSyncAt: lastSyncAt ?? this.lastSyncAt,
         lastSyncError: clearSyncError ? null : (lastSyncError ?? this.lastSyncError),
       );
@@ -144,6 +158,8 @@ class QueueSnapshot {
         'held': [for (final h in held) h.toJson()],
         if (orders.isNotEmpty) 'orders': [for (final o in orders) o.toJson()],
         if (paymentKeys.isNotEmpty) 'paymentKeys': paymentKeys,
+        if (adds.isNotEmpty) 'adds': [for (final a in adds) a.toJson()],
+        if (keepsLineUids) 'keepsLineUids': true,
         'lastSyncAt': lastSyncAt?.toUtc().toIso8601String(),
         'lastSyncError': lastSyncError,
       };
@@ -161,6 +177,8 @@ class QueueSnapshot {
         paymentKeys: {
           for (final e in asMap(j['paymentKeys']).entries) e.key: asStrOr(e.value),
         },
+        adds: asList(j['adds'], UnansweredAdd.fromJson),
+        keepsLineUids: asBool(j['keepsLineUids']),
         lastSyncAt: asDate(j['lastSyncAt'])?.toUtc(),
         lastSyncError: asStr(j['lastSyncError']),
       );
@@ -399,7 +417,12 @@ class OfflineQueue {
         await _ensureLoaded();
         final (snap, found) = _found(viewUid, create);
         final next = change == null ? found : change(found);
-        await _persist(snap.copyWith(orders: _put(snap.orders, next)));
+        // An unanswered item that came onto the order here waits no longer.
+        final here = {for (final l in next.lines) l.uid};
+        await _persist(snap.copyWith(
+          orders: _put(snap.orders, next),
+          adds: [for (final a in snap.adds) if (!here.contains(a.uid)) a],
+        ));
         return next;
       });
 
@@ -445,6 +468,52 @@ class OfflineQueue {
           next.remove(next.keys.first);
         }
         await _persist(_snap.copyWith(paymentKeys: next));
+      });
+
+  /// Keeps an item BEFORE it is sent online, and returns what to send: the same
+  /// tap again on the same order, still unanswered, is the same item.
+  Future<UnansweredAdd> rememberAdd(UnansweredAdd add, {Set<String> underWay = const {}}) =>
+      _serial(() async {
+        await _ensureLoaded();
+        for (final a in _snap.adds) {
+          if (a.orderUid == add.orderUid && a.asked == add.asked && !underWay.contains(a.uid)) {
+            return a;
+          }
+        }
+        final next = [..._snap.adds, add];
+        await _persist(
+            _snap.copyWith(adds: next.length > 50 ? next.sublist(next.length - 50) : next));
+        return add;
+      });
+
+  /// Drops the adds [done] says are settled one way or the other, and learns
+  /// whether the server keeps the till's line uids.
+  Future<void> forgetAdds(bool Function(UnansweredAdd a) done, {bool? keepsLineUids}) =>
+      _serial(() async {
+        await _ensureLoaded();
+        final left = [for (final a in _snap.adds) if (!done(a)) a];
+        final keeps = keepsLineUids ?? _snap.keepsLineUids;
+        if (left.length == _snap.adds.length && keeps == _snap.keepsLineUids) return;
+        await _persist(_snap.copyWith(adds: left, keepsLineUids: keeps));
+      });
+
+  /// The server showed the floor after the adds [asked] had failed: one that is
+  /// on its order is done; one that is not waits only for a retry.
+  Future<void> settleAdds(Set<String> asked,
+          {required Set<String> orderUids, required Set<String> lineUids}) =>
+      _serial(() async {
+        await _ensureLoaded();
+        if (!_snap.adds.any((a) => asked.contains(a.uid) && !a.settled) &&
+            !_snap.adds.any((a) => lineUids.contains(a.uid) || !orderUids.contains(a.orderUid))) {
+          return;
+        }
+        await _persist(_snap.copyWith(adds: [
+          for (final a in _snap.adds)
+            if (!asked.contains(a.uid))
+              a
+            else if (!lineUids.contains(a.uid) && orderUids.contains(a.orderUid))
+              a.asSettled,
+        ]));
       });
 
   /// Staff have read why an order was refused.

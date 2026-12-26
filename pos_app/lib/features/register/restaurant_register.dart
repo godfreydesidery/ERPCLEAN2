@@ -942,17 +942,28 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   }
 
   /// Hold an unsent item back, or release it (ADR-0066 D-5).
-  Future<void> _toggleHold(RestaurantOrderLine l) => _plan(l, held: !l.held);
+  Future<void> _toggleHold(List<RestaurantOrderLine> row) =>
+      _plan(row, held: !row.first.held);
 
   /// Moves an unsent item to the next course (1 → 2 → 3 → 1).
-  Future<void> _nextCourse(RestaurantOrderLine l) => _plan(l, course: l.course % 3 + 1);
+  Future<void> _nextCourse(List<RestaurantOrderLine> row) =>
+      _plan(row, course: row.first.course % 3 + 1);
 
-  Future<void> _plan(RestaurantOrderLine l, {int? course, bool? held}) async {
+  Future<void> _plan(List<RestaurantOrderLine> row, {int? course, bool? held}) => _eachOf(
+      row,
+      (order, l) => _svc.changeItem(order, l.uid,
+          quantity: l.quantity, note: l.note, course: course, held: held));
+
+  /// Does the same to every line behind one row; stops at the first refusal.
+  Future<void> _eachOf(List<RestaurantOrderLine> row,
+      Future<RestaurantOrder> Function(String orderUid, RestaurantOrderLine l) action) async {
     final order = _order;
     if (order == null) return;
-    final updated = await _run(() => _svc.changeItem(order.uid, l.uid,
-        quantity: l.quantity, note: l.note, course: course, held: held));
-    if (updated != null) _showOrder(updated);
+    for (final l in row) {
+      final updated = await _run(() => action(order.uid, l));
+      if (updated == null || !mounted) return;
+      _showOrder(updated);
+    }
   }
 
   /// Fires held items: the one course waiting, or the one the waiter picks.
@@ -987,12 +998,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (updated != null) _showOrder(updated);
   }
 
-  Future<void> _remove(RestaurantOrderLine l) async {
-    final order = _order;
-    if (order == null) return;
-    final updated = await _run(() => _svc.removeItem(order.uid, l.uid));
-    if (updated != null) _showOrder(updated);
-  }
+  Future<void> _remove(List<RestaurantOrderLine> row) =>
+      _eachOf(row, (order, l) => _svc.removeItem(order, l.uid));
 
   Future<void> _send({bool quiet = false}) => _doingWhile('send', () => _sendNow(quiet: quiet));
 
@@ -2130,8 +2137,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   Widget _ticket(RestaurantOrder order) {
     final pending = _withAddOns(order.lines.where((l) => l.isPending).toList(), byCourse: true);
     final sent = _withAddOns(order.lines.where((l) => !l.isPending).toList(), byCourse: false);
-    final toSend = pending.where((l) => !l.held && !l.isAddOn).length;
-    final heldCount = pending.where((l) => l.held && !l.isAddOn).length;
+    final rows = _rows(pending);
+    final toSend = rows.where((r) => !r.first.held && !r.first.isAddOn).length;
+    final heldCount = rows.where((r) => r.first.held && !r.first.isAddOn).length;
     final billed = order.status == OrderStatus.billed && order.billedTotal != null;
     final food = billed ? null : _estimate(order);
     final charges = order.charges;
@@ -2280,7 +2288,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                     children: [
                       if (pending.isNotEmpty) ...[
                         _groupLabel(context.l10n.restRegNewNotSent, AppColors.warn),
-                        for (final l in pending) l.isAddOn ? _addOnRow(l) : _pendingRow(l),
+                        for (final r in rows) r.first.isAddOn ? _addOnRow(r.first) : _pendingRow(r),
                       ],
                       if (sent.isNotEmpty) ...[
                         _groupLabel(context.l10n.restRegSentGroup, AppColors.ink3),
@@ -2438,6 +2446,30 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     return out;
   }
 
+  /// Unsent items as rows: equal plain items (no note, no add-ons) are one row
+  /// with their total. The main till puts every tap on a line of its own, so a
+  /// lost answer can be told apart (ADR-0085 D); a row's − and + work on its
+  /// last line.
+  static List<List<RestaurantOrderLine>> _rows(List<RestaurantOrderLine> pending) {
+    final parents = {for (final l in pending) ?l.parentLineUid};
+    final rows = <List<RestaurantOrderLine>>[];
+    final plain = <Object, List<RestaurantOrderLine>>{};
+    for (final l in pending) {
+      if (l.isAddOn || l.note != null || parents.contains(l.uid)) {
+        rows.add([l]);
+        continue;
+      }
+      final key = (l.productId, l.unitId, l.course, l.held);
+      final row = plain[key];
+      if (row != null) {
+        row.add(l);
+      } else {
+        rows.add(plain[key] = [l]);
+      }
+    }
+    return rows;
+  }
+
   /// An add-on, under its item: changed, sent and voided with it, never alone.
   Widget _addOnRow(RestaurantOrderLine l) {
     return Padding(
@@ -2476,7 +2508,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         ),
       );
 
-  Widget _pendingRow(RestaurantOrderLine l) {
+  Widget _pendingRow(List<RestaurantOrderLine> row) {
+    final l = row.first;
+    final quantity = row.fold(0.0, (sum, x) => sum + x.quantity);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
@@ -2495,13 +2529,13 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                     children: [
                       _chip(context.l10n.restRegCourseChip(l.course), AppColors.brand,
                           tooltip: context.l10n.restRegNextCourseTip,
-                          onTap: _busy || _ro ? null : () => _nextCourse(l)),
+                          onTap: _busy || _ro ? null : () => _nextCourse(row)),
                       _chip(l.held ? context.l10n.restRegHeld : context.l10n.restRegHold,
                           l.held ? AppColors.warn : AppColors.ink3,
                           tooltip: l.held
                               ? context.l10n.restRegReleaseTip
                               : context.l10n.restRegHoldTip,
-                          onTap: _busy || _ro ? null : () => _toggleHold(l)),
+                          onTap: _busy || _ro ? null : () => _toggleHold(row)),
                     ],
                   ),
                 ),
@@ -2510,14 +2544,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                       style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
                 Row(
                   children: [
-                    _qbtn(Icons.remove, _busy || _ro ? null : () => _changeQty(l, -1)),
+                    _qbtn(Icons.remove, _busy || _ro ? null : () => _changeQty(row.last, -1)),
                     SizedBox(
                       width: 34,
-                      child: Text(formatAmount(l.quantity, decimals: 0),
+                      child: Text(formatAmount(quantity, decimals: 0),
                           textAlign: TextAlign.center,
                           style: numStyle(weight: FontWeight.w700)),
                     ),
-                    _qbtn(Icons.add, _busy || _ro ? null : () => _changeQty(l, 1)),
+                    _qbtn(Icons.add, _busy || _ro ? null : () => _changeQty(row.last, 1)),
                   ],
                 ),
               ],
@@ -2525,7 +2559,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           ),
           IconButton(
               tooltip: context.l10n.commonRemove,
-              onPressed: _busy || _ro ? null : () => _remove(l),
+              onPressed: _busy || _ro ? null : () => _remove(row),
               icon: const Icon(Icons.close, size: 16, color: AppColors.ink3)),
         ],
       ),

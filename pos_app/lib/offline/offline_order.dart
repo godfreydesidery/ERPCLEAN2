@@ -197,6 +197,74 @@ class OfflineOrderLine {
       };
 }
 
+/// An item sent to the server online, kept until the answer comes. Without an
+/// answer nobody knows whether the server has it, so it goes again, or comes
+/// onto the order without internet, under the same uids (ERP ADR-0085 D).
+class UnansweredAdd {
+  const UnansweredAdd({
+    required this.uid,
+    required this.orderUid,
+    required this.branchUid,
+    required this.asked,
+    this.addOnUids = const {},
+    this.lines = const [],
+    this.settled = false,
+    required this.at,
+  });
+
+  /// The item's line uid.
+  final String uid;
+  final String orderUid;
+  final String branchUid;
+
+  /// What was tapped: the same tap again is the same add.
+  final String asked;
+
+  /// Choice → line uid, for the choices with a price.
+  final Map<String, String> addOnUids;
+
+  /// The item and its add-ons as an order without internet shows them; empty
+  /// when this till has no saved price for one of them.
+  final List<OfflineOrderLine> lines;
+
+  /// The server has since shown the order without it. It is kept only for a
+  /// retry, and no longer comes onto the order by itself.
+  final bool settled;
+  final DateTime at;
+
+  UnansweredAdd get asSettled => UnansweredAdd(
+      uid: uid,
+      orderUid: orderUid,
+      branchUid: branchUid,
+      asked: asked,
+      addOnUids: addOnUids,
+      lines: lines,
+      settled: true,
+      at: at);
+
+  Map<String, dynamic> toJson() => {
+        'uid': uid,
+        'orderUid': orderUid,
+        'branchUid': branchUid,
+        'asked': asked,
+        'addOnUids': addOnUids,
+        'lines': [for (final l in lines) l.toJson()],
+        'settled': settled,
+        'at': at.toUtc().toIso8601String(),
+      };
+
+  factory UnansweredAdd.fromJson(Map<String, dynamic> j) => UnansweredAdd(
+        uid: asStrOr(j['uid']),
+        orderUid: asStrOr(j['orderUid']),
+        branchUid: asStrOr(j['branchUid']),
+        asked: asStrOr(j['asked']),
+        addOnUids: {for (final e in asMap(j['addOnUids']).entries) e.key: asStrOr(e.value)},
+        lines: asList(j['lines'], OfflineOrderLine.fromJson),
+        settled: asBool(j['settled']),
+        at: (asDate(j['at']) ?? DateTime.now()).toUtc(),
+      );
+}
+
 /// An order opened, added to, billed or paid on this till without internet.
 class OfflineOrder {
   const OfflineOrder({

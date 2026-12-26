@@ -119,6 +119,9 @@ class RestaurantService {
       readOrder(
           await _api.patch('$_orders/uid/$uid', body: {'tableUid': tableUid}));
 
+  /// Adds an item. [lineUid] and [addOnUids] (choice → uid, for the choices with
+  /// a price) are made by the till, so the same add sent twice is one line; an
+  /// older server ignores them.
   Future<RestaurantOrder> addItem(String uid,
           {required String productId,
           required String unitId,
@@ -126,8 +129,12 @@ class RestaurantService {
           String? note,
           List<String> optionUids = const [],
           int? course,
-          bool held = false}) async =>
+          bool held = false,
+          String? lineUid,
+          Map<String, String> addOnUids = const {}}) async =>
       readOrder(await _api.post('$_orders/uid/$uid/lines', body: {
+        'uid': ?lineUid,
+        if (addOnUids.isNotEmpty) 'addOnUids': addOnUids,
         'productId': productId,
         'unitId': unitId,
         'quantity': ?quantity,

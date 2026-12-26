@@ -295,6 +295,55 @@ void main() {
     });
   }
 
+  testWidgets('no answer to an add, the till goes offline: the item is there, sent and synced once',
+      (t) async {
+    final b = _Bench();
+    final server = LineServer(b.server);
+    await _pump(t, b);
+    await _tap(t, find.text('Table 2').first);
+    final svc = b.box.read(restaurantServiceProvider);
+    await svc.addItem('O1', productId: '101', unitId: '11');
+    server.loseAnswer = true;
+    await expectLater(svc.addItem('O1', productId: '102', unitId: '11'), throwsA(anything));
+    await b.cutOff();
+    await _settle(t);
+    final s = L10n.ui;
+    await _tap(t, find.text(s.restRegSendCount(2)));
+    await _toastsGone(t);
+    b.lineBack();
+    await b.ctrl.probe();
+    await _tap(t, find.text(s.restRegFloor).first);
+    await _settle(t, 30);
+    expect(b.queue.snapshot.orders, isEmpty);
+    expect(server.of('102').single.$2, 'SENT');
+    expect(server.of('101').map((l) => l.$2), ['SENT', 'SENT']);
+    await _end(t);
+  });
+
+  testWidgets('equal unsent items are one row; minus lowers the last line', (t) async {
+    final b = _Bench();
+    b.server.answers['/restaurant/orders'] = [
+      orderWithUnsent([
+        unsentLine('L11', '102', 'Juice'),
+        unsentLine('L12', '102', 'Juice', quantity: 2),
+        unsentLine('L13', '102', 'Juice', more: {'note': 'Cold'}),
+      ])
+    ];
+    await _pump(t, b);
+    await b.cutOff();
+    await _settle(t);
+    await _tap(t, find.text('Table 2').first);
+    expect(find.text(L10n.ui.restRegSendCount(2)), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    // Added here: on the same row, and the one that can go again.
+    await _tap(t, find.text('Juice').first);
+    expect(find.text('4'), findsOneWidget);
+    await _tap(t, find.byIcon(Icons.remove).first);
+    expect(find.text('3'), findsOneWidget);
+    expect(b.desk.get('O1').lines.map((l) => l.uid), ['L10', 'L11', 'L12', 'L13']);
+    await _end(t);
+  });
+
   testWidgets('refused before any question is asked', (t) async {
     final b = _Bench();
     await _pump(t, b);
