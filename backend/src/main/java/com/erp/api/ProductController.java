@@ -88,8 +88,8 @@ public class ProductController {
                 ? productService.listAlso(companyId, q, category, soldHere, generic, pageable)
                 : soldHere ? productService.listSoldHere(companyId, q, category, pageable)
                 : productService.list(companyId, q, category, pageable);
-        return ApiResponse.ok(medicines.withMedicine(companyId,
-                variants.withVariants(companyId, page.getContent())), PageMeta.from(page));
+        return ApiResponse.ok(variants.withVariants(companyId, page.getContent()),
+                PageMeta.from(page));
     }
 
     /** The product categories (departments) in use, for the till's category buttons. */

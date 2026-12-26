@@ -17,6 +17,7 @@ import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.MasterStatus;
+import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.util.List;
@@ -39,6 +40,7 @@ public class StockLocationServiceImpl implements StockLocationService {
     private final ScopeGuard              scopeGuard;
     private final AuditService            audit;
     private final LocationResolver        locationResolver;
+    private final PermissionResolver      permissions;
 
     public StockLocationServiceImpl(StockLocationRepository locations,
                                      BranchRepository branches,
@@ -46,7 +48,8 @@ public class StockLocationServiceImpl implements StockLocationService {
                                      AgentService agentService,
                                      ScopeGuard scopeGuard,
                                      AuditService audit,
-                                     LocationResolver locationResolver) {
+                                     LocationResolver locationResolver,
+                                     PermissionResolver permissions) {
         this.locations        = locations;
         this.branches         = branches;
         this.userBranches     = userBranches;
@@ -54,6 +57,7 @@ public class StockLocationServiceImpl implements StockLocationService {
         this.scopeGuard       = scopeGuard;
         this.audit            = audit;
         this.locationResolver = locationResolver;
+        this.permissions      = permissions;
     }
 
     @Override
@@ -266,6 +270,10 @@ public class StockLocationServiceImpl implements StockLocationService {
      * the caller's company, and a non-root caller must have an active {@code user_branch} assignment
      * to it. Any defect fails closed (403).
      */
+    private boolean holds(RequestContext.Principal principal, String permission) {
+        return permissions.hasPermission(principal, permission, System.currentTimeMillis());
+    }
+
     private Long resolveAccessibleBranchId(String branchUid, RequestContext.Principal principal) {
         Branch branch = branches.findByUid(branchUid)
                 .orElseThrow(() -> NotFoundException.of("Branch", branchUid));
@@ -293,6 +301,11 @@ public class StockLocationServiceImpl implements StockLocationService {
         var branch = branches.findByUid(branchUid)
                 .orElseThrow(() -> NotFoundException.of("Branch", branchUid));
         scopeGuard.assertCanActIn(principal, branch.getCompany().getId());
+        // A caller let in only for the controlled-medicine shelf count sees their own branches.
+        if (!principal.root() && !holds(principal, "STOCK.LOCATION.VIEW")
+                && !holds(principal, "STOCK.VAN_RECON.MANAGE")) {
+            resolveAccessibleBranchId(branchUid, principal);
+        }
 
         // STK-23: this list feeds pickers (stock count, van reconciliation). The in-transit location
         // is filled and emptied only by transfer dispatch/receive — counting it, or choosing it by

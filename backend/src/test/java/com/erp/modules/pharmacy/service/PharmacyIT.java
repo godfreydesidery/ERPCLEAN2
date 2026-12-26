@@ -5,6 +5,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.erp.api.ControlledRegisterController;
 import com.erp.api.PatientController;
+import com.erp.api.ProductController;
+import com.erp.modules.products.domain.dto.CreateProductAttributeRequest;
+import com.erp.modules.products.domain.dto.CreateVariantGroupRequest;
+import com.erp.modules.products.domain.dto.GenerateVariantsRequest;
+import com.erp.modules.products.domain.dto.SetProductCategoryRequest;
+import com.erp.modules.products.domain.dto.SetProductWeighingRequest;
+import com.erp.modules.products.domain.dto.UpdateProductRequest;
+import com.erp.modules.products.service.PosLookupService;
+import com.erp.modules.products.service.ProductAttributeService;
+import com.erp.modules.products.service.ProductVariantService;
+import com.erp.api.StockLocationController;
 import com.erp.modules.cashbank.domain.dto.CreateCashBankAccountRequest;
 import com.erp.modules.cashbank.domain.enums.CashBankAccountType;
 import com.erp.modules.cashbank.service.CashBankAccountService;
@@ -170,6 +181,11 @@ class PharmacyIT extends PostgresIntegrationTest {
     @Autowired private PrescriptionService prescriptionService;
     @Autowired private ControlledRegisterService registerService;
     @Autowired private PatientController patientController;
+    @Autowired private ProductController productController;
+    @Autowired private PosLookupService posLookupService;
+    @Autowired private ProductAttributeService attributeService;
+    @Autowired private ProductVariantService variantService;
+    @Autowired private StockLocationController locationController;
     @Autowired private ControlledRegisterController registerController;
     @Autowired private DomainEventRepository domainEventRepo;
     @Autowired private DomainEventDispatcher dispatcher;
@@ -530,7 +546,73 @@ class PharmacyIT extends PostgresIntegrationTest {
                         AccessDeniedException.class);
     }
 
+    // ------------------------------------------------------------------ product answers
+
+    @Test
+    void everyProductAnswerATillReadsCarriesTheMedicineDetails() {
+        ProductDto amox = medicine("Brandox", "amoxicillin", MedicineClass.PRESCRIPTION);
+        receive(amox, "A1", "5");
+        asRoot();
+        String barcode = productController.generateBarcode(amox.uid()).barcode();
+        Long companyId = company.getId();
+        var page = PageRequest.of(0, 20);
+        as(dispenser);
+
+        List<ProductDto> answers = new ArrayList<>();
+        answers.add(productController.get(amox.uid()));
+        answers.add(productService.getById(amox.id()));
+        answers.addAll(productController.list(companyId, null, null, false, false, page).data());
+        answers.addAll(productController.list(companyId, "Brand", null, true, false, page).data());
+        answers.addAll(productController.list(companyId, "amoxi", null, true, true, page).data());
+        answers.add(posLookupService.scan(companyId, barcode, null, "TZS").product());
+        answers.add(posLookupService.scan(companyId, amox.code(), null, "TZS").product());
+        answers.add(posLookupService.cataloguePage(companyId, 0, 50).getContent().get(0).product());
+
+        asRoot();
+        answers.add(productController.setCategory(amox.uid(),
+                new SetProductCategoryRequest("Antibiotics")));
+        answers.add(productService.setWeighing(amox.uid(),
+                new SetProductWeighingRequest(false, null, null, null)));
+        answers.add(productController.update(amox.uid(), new UpdateProductRequest(
+                "Brandox", null, ProductType.GOODS, true, true, pcsUid, null, VatStatus.STANDARD,
+                null, null, null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null)));
+
+        var shade = attributeService.create(new CreateProductAttributeRequest(company.getUid(),
+                "Pack", List.of("Small")));
+        var group = variantService.create(new CreateVariantGroupRequest(company.getUid(),
+                "Amoxil", List.of(shade.uid())));
+        String variantUid = variantService.generate(group.uid(), new GenerateVariantsRequest(null,
+                new GenerateVariantsRequest.Settings(pcsUid, null, null, null, null, null),
+                priceListUid, null, List.of(new GenerateVariantsRequest.Row(
+                        List.of(shade.values().get(0).uid()), null, null,
+                        new BigDecimal("500"), null)))).variants().get(0).productUid();
+        medicineService.save(variantUid, new SaveMedicineRequestDto("amoxicillin", "10mg",
+                "tablet", MedicineClass.PRESCRIPTION));
+        as(dispenser);
+        answers.addAll(variantService.sellableHere(group.uid()));
+
+        assertThat(answers).hasSize(12).allSatisfy(p -> {
+            assertThat(p.medicine()).isNotNull();
+            assertThat(p.medicine().medicineClass()).isEqualTo(MedicineClass.PRESCRIPTION);
+            assertThat(p.medicine().genericName()).isEqualTo("amoxicillin");
+        });
+    }
+
     // ------------------------------------------------------------------ register
+
+    @Test
+    void thePharmacistMayListPlacesForAShelfCount_atTheirOwnBranchOnly() {
+        as(pharmacist);
+        assertThat(locationController.activeForBranch(branch.getUid())).isNotEmpty();
+        assertThatThrownBy(() -> locationController.activeForBranch(other.getUid()))
+                .isInstanceOf(com.erp.platform.common.api.ForbiddenException.class);
+        for (AppUser refused : List.of(cashier, dispenser)) {
+            as(refused);
+            assertThatThrownBy(() -> locationController.activeForBranch(branch.getUid()))
+                    .isInstanceOf(AccessDeniedException.class);
+        }
+    }
 
     @Test
     void aControlledReceiptNeedsABatchNumber() {
