@@ -108,10 +108,12 @@ public class StockLocationController {
         return ApiResponse.ok(page.getContent(), PageMeta.from(page));
     }
 
-    // LRB-02: van reconciliation (STOCK.VAN_RECON.MANAGE) picks its van from this list. The service
-    // asserts the branch belongs to the caller's company.
+    // LRB-02: van reconciliation (STOCK.VAN_RECON.MANAGE) picks its van from this list, and the
+    // controlled-medicine shelf count (ADR-0087) its place. The service asserts the branch belongs
+    // to the caller's company, and for the shelf count alone that the caller is assigned to it.
     @GetMapping("/active")
-    @PreAuthorize("@perm.has('STOCK.LOCATION.VIEW') or @perm.has('STOCK.VAN_RECON.MANAGE')")
+    @PreAuthorize("@perm.has('STOCK.LOCATION.VIEW') or @perm.has('STOCK.VAN_RECON.MANAGE') "
+            + "or @perm.has('PHARMACY.CONTROLLED.VIEW')")
     public List<StockLocationDto> activeForBranch(String branchUid) {
         return locationService.activeForBranch(branchUid);
     }

@@ -8,8 +8,6 @@ import com.erp.modules.pharmacy.domain.dto.SaveMedicineRequestDto;
 import com.erp.modules.pharmacy.domain.entity.ProductMedicine;
 import com.erp.modules.pharmacy.domain.enums.MedicineClass;
 import com.erp.modules.pharmacy.repository.ProductMedicineRepository;
-import com.erp.modules.products.domain.dto.ProductDto;
-import com.erp.modules.products.domain.dto.ProductMedicineInfoDto;
 import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.products.service.ProductService;
@@ -151,27 +149,6 @@ public class MedicineServiceImpl implements MedicineService {
             return List.of();
         }
         return medicines.findProductIdsByCompanyIdAndGenericName(companyId, q.strip());
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<ProductDto> withMedicine(Long companyId, List<ProductDto> list) {
-        if (list.isEmpty()) {
-            return list;
-        }
-        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
-        Map<Long, ProductMedicine> byId = medicines
-                .findByCompanyIdAndProductIdIn(companyId, list.stream().map(ProductDto::id).toList())
-                .stream()
-                .collect(Collectors.toMap(ProductMedicine::getProductId, Function.identity()));
-        if (byId.isEmpty()) {
-            return list;
-        }
-        return list.stream().map(p -> {
-            ProductMedicine m = byId.get(p.id());
-            return m == null ? p : p.withMedicine(new ProductMedicineInfoDto(m.getGenericName(),
-                    m.getStrength(), m.getDosageForm(), m.getMedicineClass()));
-        }).toList();
     }
 
     static boolean sameStrengthAndForm(ProductMedicine a, ProductMedicine b) {
