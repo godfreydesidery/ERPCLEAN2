@@ -80,9 +80,36 @@ void main() {
       expect(changeFor(total: 2500, tendered: 2000), 0);
     });
 
-    test('price-embedded label becomes a quantity', () {
-      expect(quantityForAmount(2500, 2000), 1.25);
-      expect(quantityForAmount(2500, 0), isNull);
+    test('a price label rings exactly its price, and the server is told it', () {
+      final l = line(price: 12000)..saleAmount = 7450;
+      l.applySaleAmount();
+      expect(l.quantity, 0.620833);
+      expect(l.gross, 7450);
+      expect(l.toJson()['saleAmount'], 7450);
+      // Another customer pays another price: the label still rules.
+      l.price = const QsPrice(amount: 14900, vatInclusive: true);
+      l.applySaleAmount();
+      expect(l.quantity, 0.5);
+      expect(l.gross, 7450);
+      expect(line().toJson().containsKey('saleAmount'), isFalse);
+    });
+
+    test('a price without VAT is grossed up before the label is divided', () {
+      final l = line(price: 10000, inclusive: false)..saleAmount = 11800;
+      l.applySaleAmount();
+      expect(l.quantity, 1);
+      expect(l.gross, 11800);
+      const free = QsPrice(amount: 0, vatInclusive: true);
+      expect(quantityForAmount(2500, free, 0), isNull);
+    });
+
+    test('only weight, volume and length sell by amount', () {
+      QsUnit unit(String? dimension, bool fractional) => QsUnit.fromJson(
+          {'id': '1', 'uid': 'U', 'code': 'X', 'fractional': fractional, 'dimensionType': dimension});
+      expect(unit('WEIGHT', true).sellsByAmount, isTrue);
+      expect(unit('COUNT', true).sellsByAmount, isFalse);
+      expect(unit('WEIGHT', false).sellsByAmount, isFalse);
+      expect(unit(null, true).sellsByAmount, isFalse);
     });
 
     test('currency minor units', () {

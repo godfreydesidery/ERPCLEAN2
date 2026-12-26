@@ -137,17 +137,29 @@ class QsProduct {
 
 /// A unit of measure, with the numeric id a sale line needs.
 class QsUnit {
-  const QsUnit({required this.id, required this.uid, required this.code});
+  const QsUnit({
+    required this.id,
+    required this.uid,
+    required this.code,
+    this.sellsByAmount = false,
+  });
 
   factory QsUnit.fromJson(Map<String, dynamic> j) => QsUnit(
         id: asStrOr(j['id']),
         uid: asStrOr(j['uid']),
         code: asStrOr(j['code']),
+        sellsByAmount: asBool(j['fractional']) &&
+            asStr(j['dimensionType']) != null &&
+            asStr(j['dimensionType']) != 'COUNT',
       );
 
   final String id;
   final String uid;
   final String code;
+
+  /// Can be sold by money amount: weight, volume or length, never pieces. The
+  /// server applies the same rule.
+  final bool sellsByAmount;
 }
 
 /// A customer the sale can be booked to.
@@ -223,6 +235,7 @@ class QsLine {
     required this.vatFraction,
     required this.minorUnits,
     this.quantity = 1,
+    this.saleAmount,
   });
 
   final QsProduct product;
@@ -234,6 +247,18 @@ class QsLine {
   int minorUnits;
   double quantity;
   double discount = 0;
+
+  /// What a price label says to pay, VAT included; null for a line sold by
+  /// quantity. The server works the quantity out from it, as the phone does
+  /// for the screen, so the line totals the label.
+  double? saleAmount;
+
+  /// Works [quantity] out again after [price] changed.
+  void applySaleAmount() {
+    final amount = saleAmount;
+    if (amount == null) return;
+    quantity = quantityForAmount(amount, price, vatFraction) ?? quantity;
+  }
 
   /// The IMEI / serial number of each unit; empty for an untracked item.
   List<String> serials = const [];
@@ -279,6 +304,7 @@ class QsLine {
         'productId': product.id,
         'unitId': unitId,
         'quantity': quantity,
+        'saleAmount': ?saleAmount,
         if (discount > 0) 'lineDiscountAmount': discount,
         if (discount > 0 && discountAuthorisedByUid != null)
           'discountAuthorisedByUid': discountAuthorisedByUid,
@@ -333,10 +359,13 @@ double changeFor({required double total, required double tendered}) {
 }
 
 /// The quantity a price-embedded label stands for: the label's amount divided
-/// by the unit price, to three decimals. Null when the item has no price.
-double? quantityForAmount(double amount, double unitPrice) {
-  if (unitPrice <= 0 || amount <= 0) return null;
-  return (amount / unitPrice * 1000).round() / 1000;
+/// by the unit price with VAT, to the six decimals the server keeps. Null when
+/// the item has no price or the amount is too small to sell.
+double? quantityForAmount(double amount, QsPrice price, double vatFraction) {
+  final unit = price.vatInclusive ? price.amount : price.amount * (1 + vatFraction);
+  if (unit <= 0 || amount <= 0) return null;
+  final q = roundMinor(amount / unit, 6);
+  return q > 0 ? q : null;
 }
 
 /// What came back from a completed sale, plus what the phone knew, for the
