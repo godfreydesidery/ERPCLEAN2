@@ -80,6 +80,7 @@ class RestaurantUnsentLineAuditTest {
                 mock(UserLookupService.class), audit, mock(ModifierGroupRepository.class),
                 mock(ModifierOptionRepository.class), mock(ProductModifierGroupRepository.class),
                 mock(CompanyCalendar.class), mock(BranchMenuService.class),
+                mock(RestaurantCharges.class),
                 mock(RestaurantDeliveryStore.class), mock(RestaurantReservationRepository.class));
 
         order = new RestaurantOrder(COMPANY, BRANCH, "RO-0007", RestaurantOrderType.TAKEAWAY, null, 5L);

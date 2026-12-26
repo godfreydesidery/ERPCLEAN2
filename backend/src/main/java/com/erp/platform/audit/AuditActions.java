@@ -722,6 +722,12 @@ public final class AuditActions {
     public static final String RESTAURANT_ORDER_LINE_REMOVE = "RESTAURANT.ORDER.LINE_REMOVE";
     /** An unsent item's quantity was cut (no approval needed; RST-G19 trace). */
     public static final String RESTAURANT_ORDER_LINE_REDUCE = "RESTAURANT.ORDER.LINE_REDUCE";
+    // ADR-0085 part A
+    public static final String RESTAURANT_SETTINGS_UPDATE = "RESTAURANT.SETTINGS.UPDATE";
+    public static final String RESTAURANT_SERVICE_CHARGE_REMOVE = "RESTAURANT.SERVICE_CHARGE.REMOVE";
+    public static final String RESTAURANT_SERVICE_CHARGE_RESTORE =
+            "RESTAURANT.SERVICE_CHARGE.RESTORE";
+
     public static final String RESTAURANT_KITCHEN_READY  = "RESTAURANT.KITCHEN.READY";
     public static final String RESTAURANT_KITCHEN_RECALL = "RESTAURANT.KITCHEN.RECALL";
     /** Table bookings (ADR-0085 C-1). */

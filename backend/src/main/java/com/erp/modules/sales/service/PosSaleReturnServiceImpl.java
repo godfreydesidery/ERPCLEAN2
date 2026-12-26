@@ -5,6 +5,7 @@ import com.erp.modules.iam.service.StepUpAuthService;
 import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.repository.ProductRepository;
+import com.erp.modules.products.domain.enums.PriceSource;
 import com.erp.modules.sales.domain.dto.PosReturnedLineTotalsDto;
 import com.erp.modules.sales.domain.dto.PosSaleReturnDto;
 import com.erp.modules.sales.domain.dto.PosSaleReturnRequest;
@@ -284,7 +285,11 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         BigDecimal net = BigDecimal.ZERO;
         BigDecimal discount = BigDecimal.ZERO;
         BigDecimal vat = BigDecimal.ZERO;
+        BigDecimal chargeNet = BigDecimal.ZERO;   // ADR-0085 A-4: goes back to its own account
         for (Picked p : picked) {
+            if (p.sold().getPriceSource() == PriceSource.SERVICE_CHARGE) {
+                chargeNet = chargeNet.add(p.slice().net());
+            }
             net = net.add(p.slice().net());
             discount = discount.add(p.slice().discount());
             vat = vat.add(p.slice().vat());
@@ -328,7 +333,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                 ret.getId(), ret.getUid(), companyId, inv.getBranchId(),
                 new PosSaleReturnedPayload(ret.getUid(), ret.getReturnNo(), inv.getUid(),
                         inv.getInvoiceNumber(), companyId, inv.getBranchId(),
-                        inv.getCurrency().value(), Instant.now(), net, vat, gross, eventLines));
+                        inv.getCurrency().value(), Instant.now(), net, vat, gross, eventLines,
+                        chargeNet.signum() == 0 ? null : chargeNet));
 
         audit.record(AuditEvent.of(AuditActions.POS_SALE_RETURN, "pos_sale_returns",
                         ret.getId(), ret.getUid())

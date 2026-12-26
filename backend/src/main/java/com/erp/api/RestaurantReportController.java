@@ -112,18 +112,35 @@ public class RestaurantReportController {
                 dto.currency(), query.itemFilterLines(companyId, items));
         List<List<String>> rows = new ArrayList<>();
         for (WaiterSalesRowDto r : dto.rows()) {
-            rows.add(List.of(text(r.waiterName()), String.valueOf(r.bills()),
-                    String.valueOf(r.guests()), amt(r.averageBill()), amt(r.amount())));
+            rows.add(new ArrayList<>(List.of(text(r.waiterName()), String.valueOf(r.bills()),
+                    String.valueOf(r.guests()), amt(r.averageBill()), amt(r.amount()))));
         }
         WaiterSalesRowDto t = dto.totals();
+        List<Column> columns = new ArrayList<>(List.of(new Column("Waiter", Align.LEFT),
+                new Column("Bills", Align.RIGHT), new Column("Guests", Align.RIGHT),
+                new Column("Average bill", Align.RIGHT), new Column("Amount", Align.RIGHT)));
+        List<String> totals = new ArrayList<>(List.of("TOTAL", String.valueOf(t.bills()),
+                String.valueOf(t.guests()), amt(t.averageBill()), amt(t.amount())));
+        addCharge("Service charge", columns, rows, totals,
+                dto.rows().stream().map(WaiterSalesRowDto::serviceCharge).toList(),
+                t.serviceCharge());
+        addCharge("Delivery fee", columns, rows, totals,
+                dto.rows().stream().map(WaiterSalesRowDto::deliveryFee).toList(), t.deliveryFee());
         return download(exporter.export(new TabularRenderModel("Sales by Waiter", header,
-                dto.generatedAt(),
-                List.of(new Column("Waiter", Align.LEFT), new Column("Bills", Align.RIGHT),
-                        new Column("Guests", Align.RIGHT), new Column("Average bill", Align.RIGHT),
-                        new Column("Amount", Align.RIGHT)),
-                rows,
-                List.of("TOTAL", String.valueOf(t.bills()), String.valueOf(t.guests()),
-                        amt(t.averageBill()), amt(t.amount()))), format));
+                dto.generatedAt(), columns, rows, totals), format));
+    }
+
+    /** A column for a bill charge (ADR-0085), only when some bill in the report carried one. */
+    private static void addCharge(String name, List<Column> columns, List<List<String>> rows,
+                                  List<String> totals, List<BigDecimal> values, BigDecimal total) {
+        if (values.stream().allMatch(v -> v.signum() == 0)) {
+            return;
+        }
+        columns.add(new Column(name, Align.RIGHT));
+        for (int i = 0; i < rows.size(); i++) {
+            rows.get(i).add(amt(values.get(i)));
+        }
+        totals.add(amt(total));
     }
 
     // ---------------------------------------------------------------- bills
@@ -376,8 +393,15 @@ public class RestaurantReportController {
         for (RestaurantBillsSummaryDto.Row r : dto.rows()) {
             rows.add(billsSummaryRow(r));
         }
+        List<String> totals = billsSummaryRow(dto.totals());
+        addCharge("Service charge", columns, rows, totals, dto.rows().stream()
+                .map(RestaurantBillsSummaryDto.Row::serviceCharge).toList(),
+                dto.totals().serviceCharge());
+        addCharge("Delivery fee", columns, rows, totals, dto.rows().stream()
+                .map(RestaurantBillsSummaryDto.Row::deliveryFee).toList(),
+                dto.totals().deliveryFee());
         return download(exporter.export(new TabularRenderModel("Bills Paid - Summary", header,
-                dto.generatedAt(), columns, rows, billsSummaryRow(dto.totals())), format));
+                dto.generatedAt(), columns, rows, totals), format));
     }
 
     private static List<String> billsSummaryRow(RestaurantBillsSummaryDto.Row r) {
@@ -474,6 +498,14 @@ public class RestaurantReportController {
         RestaurantDashboardDto.Kpis p = d.previous();
         List<List<String>> rows = new ArrayList<>();
         rows.add(kpi("Sales", amt(c.sales()), amt(p.sales()), c.sales(), p.sales()));
+        if (c.serviceCharge().signum() != 0 || p.serviceCharge().signum() != 0) {
+            rows.add(kpi("Service charge", amt(c.serviceCharge()), amt(p.serviceCharge()),
+                    c.serviceCharge(), p.serviceCharge()));
+        }
+        if (c.deliveryFee().signum() != 0 || p.deliveryFee().signum() != 0) {
+            rows.add(kpi("Delivery fees", amt(c.deliveryFee()), amt(p.deliveryFee()),
+                    c.deliveryFee(), p.deliveryFee()));
+        }
         rows.add(kpi("Receipts", count(c.receipts()), count(p.receipts()),
                 BigDecimal.valueOf(c.receipts()), BigDecimal.valueOf(p.receipts())));
         rows.add(kpi("Average receipt", amt(c.averageReceipt()), amt(p.averageReceipt()),

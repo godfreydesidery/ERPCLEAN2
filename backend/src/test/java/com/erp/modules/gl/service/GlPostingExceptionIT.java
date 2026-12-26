@@ -152,6 +152,35 @@ class GlPostingExceptionIT extends PostgresIntegrationTest {
         assertThat(tieOut.vatDifference()).isEqualByComparingTo("-18.00");
     }
 
+    /** ADR-0085 A-4: a sale and a return that failed keep their service charge for the re-post. */
+    @Test
+    void serviceCharge_survivesTheRetryStore_onASaleAndOnAReturn() {
+        String invoiceUid = Ulid.next();
+        String returnUid = Ulid.next();
+        attempt(() -> invoker.postSaleWithTendersInNewTx(company.getId(), branch.getId(),
+                invoiceUid, "TZS", new BigDecimal("129.80"), new BigDecimal("110.00"),
+                new BigDecimal("19.80"), true, List.of(), closedDate, null, null, null, null,
+                new BigDecimal("10.00")));
+        attempt(() -> invoker.postSaleReturnInNewTx(company.getId(), branch.getId(), returnUid,
+                "RET-1", "TZS", new BigDecimal("129.80"), new BigDecimal("110.00"),
+                new BigDecimal("19.80"), closedDate, null, null, null, null,
+                new BigDecimal("10.00")));
+        fiscalCalendarService.reopenPeriod(period1.uid());
+
+        for (GlPostingExceptionDto ex : listOpen()) {
+            var result = exceptions.repost(company.getId(), ex.uid(), null);
+            var entry = entryRepo.findByCompanyIdAndUid(company.getId(), result.journalEntryUid())
+                    .orElseThrow();
+            boolean sale = ex.kind().equals("SALE");
+            assertThat(lineRepo.findByEntryIdOrderByLineNo(entry.getId()))
+                    .filteredOn(l -> l.getAccountId().equals(account("4110"))).singleElement()
+                    .satisfies(l -> assertThat(sale ? l.getCreditAmount() : l.getDebitAmount())
+                            .isEqualByComparingTo("10.00"));
+            assertThat(entry.getTotalDebit()).isEqualByComparingTo("129.80");
+        }
+        assertThat(listOpen()).isEmpty();
+    }
+
     /** A re-post goes through the tender-split poster: same journal shape as a live sale. */
     @Test
     void tenderSplitSale_isRepostedWithItsTenderLegs() {

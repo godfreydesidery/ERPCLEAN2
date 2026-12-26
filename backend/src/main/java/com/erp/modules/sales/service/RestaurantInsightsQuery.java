@@ -1,5 +1,6 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.products.domain.enums.PriceSource;
 import com.erp.modules.sales.domain.dto.RestaurantDashboardDto;
 import com.erp.modules.sales.domain.dto.RestaurantDashboardDto.Comp;
 import com.erp.modules.sales.domain.dto.RestaurantDashboardDto.Day;
@@ -70,6 +71,9 @@ import org.springframework.transaction.annotation.Transactional;
  * sales and tenders are net, refunds are the cash that went out. The waiters are netted in
  * {@link RestaurantReportQuery#waiterLineSales} on the same basis, so they still add up to the sales.
  *
+ * <p>Sales are the food: the service charge and delivery fee of a receipt (ADR-0085) are KPIs of their
+ * own, while payments by type hold them, being what the guest handed over.
+ *
  * <p>The optional waiter filter (2026-11-21): the waiter is whoever holds the restaurant order, as
  * in {@link RestaurantReportQuery}. Receipts count through the order they paid, refunds through
  * the receipt they refunded, orders and their items directly ({@link RestaurantReportQuery#waiterSql}).
@@ -139,7 +143,7 @@ public class RestaurantInsightsQuery {
             waiters.add(new WaiterSalesRowDto(null, "Counter sales (no table order)",
                     counterReceipts, 0, counterSales,
                     counterSales.divide(BigDecimal.valueOf(counterReceipts), 2,
-                            RoundingMode.HALF_EVEN)));
+                            RoundingMode.HALF_EVEN), BigDecimal.ZERO, BigDecimal.ZERO));
         }
 
         return new RestaurantDashboardDto(w.header().dto(), fromDate.toString(), toDate.toString(),
@@ -198,8 +202,8 @@ public class RestaurantInsightsQuery {
                   AND o.status = 'PAID'
                   AND o.guest_count > 0
                   AND rt.created_at >= ? AND rt.created_at < ?
-                """ + fo.sql() + items.lineSql("l", "p"), BigDecimal.class,
-                args(companyId, from, to, plus(fo.params(), items)));
+                """ + fo.sql() + items.lineSql("l", "p") + BillExtraSql.foodOnly("l"),
+                BigDecimal.class, args(companyId, from, to, plus(fo.params(), items)));
         BigDecimal seatedSales = ((BigDecimal) orders.get("seated_sales"))
                 .subtract(seatedReturned == null ? BigDecimal.ZERO : seatedReturned);
 
@@ -264,7 +268,36 @@ public class RestaurantInsightsQuery {
                 ((Number) orders.get("orders")).longValue(), guests,
                 divide(seatedSales, guests), discounts, complimentary,
                 refunds, ((Number) receipts.get("voided")).longValue(),
-                cancelled == null ? 0 : cancelled, voidedItems);
+                cancelled == null ? 0 : cancelled, voidedItems,
+                charged(companyId, w, from, to, PriceSource.SERVICE_CHARGE),
+                charged(companyId, w, from, to, PriceSource.DELIVERY_FEE));
+    }
+
+    /**
+     * The service charge or delivery fee on the receipts of [from, to), less what returns gave back
+     * in it (ADR-0085). It belongs to no item, so an item or department filter shows none.
+     */
+    private BigDecimal charged(Long companyId, Window w, OffsetDateTime from, OffsetDateTime to,
+                               PriceSource kind) {
+        if (!w.charges() || w.items().active()) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal sold = jdbc.queryForObject("""
+                SELECT COALESCE(SUM(""" + lineGross(w) + """
+                ), 0)
+                FROM sales_invoice_lines l
+                JOIN sales_invoices i ON i.id = l.invoice_id
+                WHERE i.company_id = ?
+                  AND i.status = 'FINALISED'
+                  AND i.finalised_at >= ? AND i.finalised_at < ?
+                  AND l.price_source = '""" + kind.name() + "' " + w.filterSql(), BigDecimal.class,
+                args(companyId, from, to, w.params()));
+        BigDecimal back = jdbc.queryForObject("SELECT COALESCE(SUM("
+                + PosReturnSql.gross(w.baseScale()) + "), 0) " + PosReturnSql.RETURNED_FROM
+                + " WHERE rt.company_id = ? AND rt.created_at >= ? AND rt.created_at < ?"
+                + " AND l.price_source = '" + kind.name() + "' " + w.filterSql(), BigDecimal.class,
+                args(companyId, from, to, w.params()));
+        return sold.subtract(back);
     }
 
     private Live live(Long companyId, Filter fo, ItemScope items) {
@@ -430,7 +463,7 @@ public class RestaurantInsightsQuery {
                 WHERE i.company_id = ?
                   AND i.status = 'FINALISED'
                   AND i.finalised_at >= ? AND i.finalised_at < ?
-                """ + w.filterSql() + w.items().lineSql("l", "p") + """
+                """ + w.filterSql() + w.items().lineSql("l", "p") + BillExtraSql.foodOnly("l") + """
 
                 GROUP BY 1, l.product_id, p.code, p.name, u.symbol, u.code
                 ORDER BY sales DESC, name
@@ -620,7 +653,7 @@ public class RestaurantInsightsQuery {
                 WHERE i.company_id = ?
                   AND i.status = 'FINALISED'
                   AND i.finalised_at >= ? AND i.finalised_at < ?
-                """ + w.filterSql() + w.items().lineSql("l", "p") + """
+                """ + w.filterSql() + w.items().lineSql("l", "p") + BillExtraSql.foodOnly("l") + """
 
                 GROUP BY 1, 2, 3
                 """,
@@ -907,7 +940,8 @@ public class RestaurantInsightsQuery {
         return "SELECT " + select + " " + PosReturnSql.RETURNED_FROM
                 + " LEFT JOIN products p ON p.id = l.product_id"
                 + " WHERE rt.company_id = ? AND rt.created_at >= ? AND rt.created_at < ? "
-                + w.filterSql() + w.items().lineSql("l", "p") + " " + tail;
+                + w.filterSql() + w.items().lineSql("l", "p") + BillExtraSql.foodOnly("l") + " "
+                + tail;
     }
 
     private static Object[] returnedArgs(Window w, Long companyId, OffsetDateTime from,
@@ -944,10 +978,18 @@ public class RestaurantInsightsQuery {
         return BaseCurrencySql.toBase("i.gross_total_amount", "i.fx_rate", w.baseScale());
     }
 
-    /** A receipt's sales: its gross, or with an item filter only its matching lines. */
+    /**
+     * A receipt's sales: its gross without the service charge and delivery fee (ADR-0085), or with
+     * an item filter only its matching lines.
+     */
     private static String receiptSales(Window w) {
         // Parenthesised like receiptGross: the SQL splices it straight after THEN / SUM(.
-        return w.items().active() ? "(COALESCE(m.gross, 0))" : receiptGross(w);
+        if (w.items().active()) {
+            return "(COALESCE(m.gross, 0))";
+        }
+        return !w.charges() ? receiptGross(w) : "(" + receiptGross(w) + " - "
+                + BillExtraSql.onReceipt(w.baseScale(), PriceSource.SERVICE_CHARGE,
+                        PriceSource.DELIVERY_FEE) + ")";
     }
 
     /** The lateral join behind {@link #receiptSales} when filtered; nothing otherwise. */
