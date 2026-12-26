@@ -73,8 +73,17 @@ public record OfflineSyncRequest(
             @NotNull Long unitId,
             @NotNull @DecimalMin("0.0001") BigDecimal quantity,
             @NotNull @DecimalMin("0.0001") BigDecimal unitPrice,
-            @NotNull Boolean priceInclusive
-    ) {}
+            @NotNull Boolean priceInclusive,
+            /** Optional (#487): the money asked for, VAT included, when the line was sold by amount. */
+            BigDecimal saleAmount
+    ) {
+
+        /** Back-compat: a line sold by quantity. */
+        public Line(Long productId, Long unitId, BigDecimal quantity, BigDecimal unitPrice,
+                    Boolean priceInclusive) {
+            this(productId, unitId, quantity, unitPrice, priceInclusive, null);
+        }
+    }
 
     /** Cash, mobile money or card only (D-3); mobile money and card need their reference. */
     public record Tender(

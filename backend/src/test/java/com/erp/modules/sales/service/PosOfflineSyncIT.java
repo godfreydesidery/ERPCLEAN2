@@ -216,6 +216,25 @@ class PosOfflineSyncIT extends PostgresIntegrationTest {
         assertThat(invoiceRepo.findAll()).hasSize(1);
     }
 
+    /** #487: an offline line sold by amount posts at exactly the money the customer paid. */
+    @Test
+    void offlineSaleByAmount_postsAtTheAmountPaid() {
+        ProductDto sugar = stocked("Loose sugar", "2542", "20");
+        var kiloAt3000 = new OfflineSyncRequest.Line(sugar.id(), unitService.getByUid(pcsUid).id(),
+                new BigDecimal("0.166667"), new BigDecimal("3000"), true, new BigDecimal("500"));
+        var sale = new OfflineSyncRequest.OfflineSale(UUID.randomUUID().toString(), "OFF-T1-000009",
+                Instant.now().minusSeconds(600), sessionUid, null, customerId, "TZS",
+                List.of(kiloAt3000),
+                List.of(new OfflineSyncRequest.Tender(TenderType.CASH, new BigDecimal("500"), null)),
+                new BigDecimal("500"), null, null);
+
+        var r = offlineService.sync(batch(List.of(), List.of(sale))).sales().get(0);
+
+        assertThat(r.status()).isEqualTo("POSTED");
+        assertThat(invoiceRepo.findByUid(r.invoiceUid()).orElseThrow().getGrossTotalAmount())
+                .isEqualByComparingTo("500");
+    }
+
     @Test
     void pricePaidStands_andTheDifferenceIsFlagged() {
         ProductDto milk = stocked("Milk", "1000", "20");

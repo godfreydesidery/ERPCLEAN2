@@ -19,6 +19,7 @@ class ParkedLine {
     required this.unitFactor,
     required this.quantity,
     required this.lineDiscountAmount,
+    this.saleAmount,
   });
 
   final Product product;
@@ -27,12 +28,16 @@ class ParkedLine {
   final double quantity;
   final double lineDiscountAmount;
 
+  /// #487 — set when the line was sold by amount.
+  final double? saleAmount;
+
   Map<String, dynamic> toJson() => {
         'product': product.toJson(),
         'unitUid': unitUid,
         'unitFactor': unitFactor,
         'quantity': quantity,
         'lineDiscountAmount': lineDiscountAmount,
+        'saleAmount': ?saleAmount,
       };
 
   factory ParkedLine.fromJson(Map<String, dynamic> j) => ParkedLine(
@@ -41,6 +46,7 @@ class ParkedLine {
         unitFactor: (j['unitFactor'] as num?)?.toDouble() ?? 1,
         quantity: (j['quantity'] as num?)?.toDouble() ?? 1,
         lineDiscountAmount: (j['lineDiscountAmount'] as num?)?.toDouble() ?? 0,
+        saleAmount: (j['saleAmount'] as num?)?.toDouble(),
       );
 }
 
@@ -126,6 +132,7 @@ class ParkedSale {
               unitFactor: l.unitFactor,
               quantity: l.quantity,
               lineDiscountAmount: l.lineDiscountAmount,
+              saleAmount: l.saleAmount,
             ),
         ],
         customer: cart.customer,

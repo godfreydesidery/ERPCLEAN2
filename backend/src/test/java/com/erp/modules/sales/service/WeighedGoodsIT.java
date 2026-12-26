@@ -425,4 +425,31 @@ class WeighedGoodsIT extends PostgresIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("greater than zero");
     }
+
+    /** #487: sold by amount skips the scale step, so the customer pays what they asked to spend. */
+    @Test
+    void saleByAmount_derivesTheQuantity_andSkipsTheScaleStep() {
+        productService.setWeighing(riceUid, new SetProductWeighingRequest(
+                true, null, new BigDecimal("0.005"), new BigDecimal("50")));
+        String inv = salesInvoiceService.create(new CreateSalesInvoiceRequest(
+                company.getUid(), customerUid, agentUid, "TZS", null, null)).uid();
+
+        // 2,000 a kilo before 18% VAT = 2,360 paid; 500 buys 0.211864 kg.
+        SalesInvoiceLineDto line = salesInvoiceService.addLine(inv, byAmount(riceUid, kgUid, "500"));
+        assertThat(line.quantity()).isEqualByComparingTo("0.211864");
+        assertThat(line.qtyInBase()).isEqualByComparingTo("0.211864");
+        assertThat(salesInvoiceService.getByUid(inv).grossTotalAmount()).isEqualByComparingTo("500");
+
+        // The maximum sale weight still applies to the quantity that amount buys (84.7 kg).
+        assertThatThrownBy(() -> salesInvoiceService.addLine(inv, byAmount(riceUid, kgUid, "200000")))
+                .hasMessageContaining("maximum sale weight");
+        assertThatThrownBy(() -> salesInvoiceService.addLine(inv, new AddInvoiceLineRequest(
+                riceUid, kgUid, BigDecimal.ONE, BigDecimal.TEN, null, null, null,
+                new BigDecimal("500")))).hasMessageContaining("cannot also have a discount");
+    }
+
+    private static AddInvoiceLineRequest byAmount(String product, String unit, String amount) {
+        return new AddInvoiceLineRequest(product, unit, BigDecimal.ONE, null, null, null, null,
+                new BigDecimal(amount));
+    }
 }

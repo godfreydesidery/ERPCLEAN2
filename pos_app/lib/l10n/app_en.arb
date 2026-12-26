@@ -677,6 +677,13 @@
   "@appCtlQtyTooLarge": {
     "description": "where: Register: quantity refused"
   },
+  "appCtlAmountZero": "Enter an amount greater than zero.",
+  "appCtlAmountNoPrice": "{name} has no price yet, so it cannot be sold by amount.",
+  "@appCtlAmountNoPrice": {"placeholders": {"name": {"type": "String"}}},
+  "appCtlAmountTooSmall": "{name}: that amount is too small to sell.",
+  "@appCtlAmountTooSmall": {"placeholders": {"name": {"type": "String"}}},
+  "regAmountToggle": "= Amount",
+  "regSetAmount": "Set amount",
   "appCtlWholeNumbersOnly": "{unit} is sold in whole numbers only.",
   "@appCtlWholeNumbersOnly": {
     "description": "where: Register: quantity refused; unit = unit name",

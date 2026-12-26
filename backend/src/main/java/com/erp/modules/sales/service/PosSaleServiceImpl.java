@@ -329,7 +329,7 @@ public class PosSaleServiceImpl implements PosSaleService {
                 var lineReq = new AddInvoiceLineRequest(
                         product.getUid(), unit.getUid(),
                         line.quantity(), line.lineDiscountAmount(), null,
-                        line.discountAuthorisedByUid());
+                        line.discountAuthorisedByUid(), null, line.saleAmount());
                 invoiceService.addLine(invoiceUid, lineReq);
             }
 

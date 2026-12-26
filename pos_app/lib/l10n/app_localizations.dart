@@ -1034,6 +1034,36 @@ abstract class AppLocalizations {
   /// **'That quantity is too large — a line can hold at most 9,999. Check the number and key it again.'**
   String get appCtlQtyTooLarge;
 
+  /// No description provided for @appCtlAmountZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero.'**
+  String get appCtlAmountZero;
+
+  /// No description provided for @appCtlAmountNoPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has no price yet, so it cannot be sold by amount.'**
+  String appCtlAmountNoPrice(String name);
+
+  /// No description provided for @appCtlAmountTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: that amount is too small to sell.'**
+  String appCtlAmountTooSmall(String name);
+
+  /// No description provided for @regAmountToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'= Amount'**
+  String get regAmountToggle;
+
+  /// No description provided for @regSetAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Set amount'**
+  String get regSetAmount;
+
   /// where: Register: quantity refused; unit = unit name
   ///
   /// In en, this message translates to:

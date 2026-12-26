@@ -154,8 +154,20 @@ public record PosSaleRequest(
              * line's discount exceeds the ceiling; the server re-verifies the named user's authority.
              * Existing clients omit it and are unaffected — the policy ships OFF.
              */
-            @Size(max = 26) String discountAuthorisedByUid
+            @Size(max = 26) String discountAuthorisedByUid,
+            /**
+             * Optional (#487). The money the customer asked to spend on this line, VAT included; the
+             * server works out the quantity from its own price. Older tills omit it.
+             */
+            BigDecimal saleAmount
     ) {
+
+        /** Back-compat: a till line sold by quantity (pre-#487 callers). */
+        public LineItem(Long productId, Long unitId, BigDecimal quantity, BigDecimal unitPrice,
+                        BigDecimal lineDiscountAmount, String discountAuthorisedByUid) {
+            this(productId, unitId, quantity, unitPrice, lineDiscountAmount,
+                    discountAuthorisedByUid, null);
+        }
 
         /** Back-compat: a till line with no manager authorisation attached. */
         public LineItem(Long productId, Long unitId, BigDecimal quantity,

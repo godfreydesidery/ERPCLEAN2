@@ -889,7 +889,18 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         // Weighed goods (ADR-0044 D-1b): require a WEIGHT unit and normalise to the scale division.
         // Runs before price resolution so a weighed product rung on a by-count unit gets the clear
         // "sold by weight" message rather than the generic "unit not valid for this product".
-        BigDecimal quantity = applyWeighedGoodsRules(product, unit, req.quantity());
+        // Sold by amount (#487): the scale division is skipped, so the total stays what was asked for;
+        // the quantity itself is worked out below, once the price is known.
+        boolean byAmount = req.saleAmount() != null;
+        if (byAmount && (req.lineDiscountAmount() != null || req.lineDiscountPercent() != null)) {
+            throw new IllegalArgumentException(
+                    "A line sold by amount cannot also have a discount. Remove one of them.");
+        }
+        if (byAmount && !unit.isFractional()) {
+            throw new IllegalArgumentException(product.getName() + " is sold in whole "
+                    + unit.getName() + " only, so it cannot be sold by amount.");
+        }
+        BigDecimal quantity = applyWeighedGoodsRules(product, unit, req.quantity(), !byAmount);
 
         // Snapshot price from price list (BR-SALES-03) — carries the VAT-inclusive stance of the
         // originating list (ADR-0056), threaded onto the line below. When the catalogue cannot price
@@ -927,6 +938,13 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
 
         // Snapshot VAT rate from tax_rates (ADR-0008 D-5b)
         BigDecimal vatRate = resolveVatRate(inv.getCompanyId(), product);
+
+        if (byAmount) {
+            quantity = SaleByAmount.quantityFor(product.getName(), req.saleAmount(), appliedPrice,
+                    offline ? offlineInclusive : resolvedPrice.vatInclusive(), vatRate);
+            // The maximum sale weight still applies to the quantity actually sold.
+            quantity = applyWeighedGoodsRules(product, unit, quantity, false);
+        }
 
         // Compute qty_in_base: qty × factor_to_base if bulk pack unit, else qty (base unit)
         BigDecimal qtyInBase = computeQtyInBase(product, unit, quantity);
@@ -987,6 +1005,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         Map<String, Object> lineDetail = new LinkedHashMap<>();
         lineDetail.put("productUid", req.productUid());
         lineDetail.put("quantity", quantity.toPlainString());
+        if (byAmount) {
+            lineDetail.put("saleAmount", req.saleAmount().toPlainString());
+        }
         lineDetail.put("unitPrice", appliedPrice.toPlainString());
         lineDetail.put("listPrice", listPrice.toPlainString());
         lineDetail.put("priceOverridden", String.valueOf(overridesListPrice));
@@ -1059,7 +1080,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         .map(p -> p.getUid())
                         .orElseThrow(() -> new NotFoundException("Product not found.")));
         // Weighed goods (ADR-0044 D-1b): require a WEIGHT unit and normalise to the scale division.
-        BigDecimal quantity = applyWeighedGoodsRules(product, unit, req.quantity());
+        BigDecimal quantity = applyWeighedGoodsRules(product, unit, req.quantity(), true);
         BigDecimal qtyInBase = computeQtyInBase(product, unit, quantity);
 
         DiscountValidator.validateLineDiscount(req.lineDiscountAmount(), req.lineDiscountPercent());
@@ -1729,7 +1750,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
      * rounded to the nearest multiple (HALF_UP). Returns the effective sale quantity; a no-op (the
      * caller's quantity, unchanged) for a normal by-count product.
      */
-    private BigDecimal applyWeighedGoodsRules(Product product, UnitOfMeasure unit, BigDecimal qty) {
+    private BigDecimal applyWeighedGoodsRules(Product product, UnitOfMeasure unit, BigDecimal qty,
+                                              boolean roundToScale) {
         if (!product.isWeighed()) {
             return qty;
         }
@@ -1740,7 +1762,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
         BigDecimal effective = qty;
         BigDecimal step = product.getScaleStep();
-        if (step != null && step.signum() > 0) {
+        if (roundToScale && step != null && step.signum() > 0) {
             // Round the net weight to the nearest whole number of scale divisions.
             effective = qty.divide(step, 0, RoundingMode.HALF_UP).multiply(step);
             // A weight that rounds down to zero would otherwise hit the raw quantity>0 DB check with
