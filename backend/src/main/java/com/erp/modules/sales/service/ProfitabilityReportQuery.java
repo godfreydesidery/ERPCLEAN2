@@ -149,7 +149,28 @@ public class ProfitabilityReportQuery {
 
     /** Both views of the same figures, built from one pass over the data. */
     record Views(List<ProfitabilityRowDto> products,
-                 List<ProfitabilityDepartmentRowDto> departments) {}
+                 List<ProfitabilityDepartmentRowDto> departments,
+                 List<ProductCost> costs) {}
+
+    /**
+     * One product's net sales and cost, for the food-cost report (ADR-0085 B-5).
+     *
+     * @param cost null when it is not known: some of it left stock before it had a cost, or nothing
+     *             left stock for it at all (a dish without a recipe), which is not a cost of zero
+     */
+    public record ProductCost(Long productId, String name, String department, BigDecimal quantity,
+                              BigDecimal net, BigDecimal cost) {}
+
+    /**
+     * The figures of this report for till sales only, net of returns. Public so that the call reaches
+     * the bean behind its transactional proxy; the caller has checked access and gives the branch
+     * filter on {@code i.branch_id}.
+     */
+    public List<ProductCost> tillProductCosts(Long companyId, OffsetDateTime from, OffsetDateTime to,
+                                              String branchFilter, List<Object> filterParams) {
+        return queryRows(companyId, from, to, branchFilter + " AND i.origin = 'POS'", filterParams)
+                .costs();
+    }
 
     private Views queryRows(Long companyId, OffsetDateTime from,
                             OffsetDateTime to, String filterSql,
@@ -266,6 +287,7 @@ public class ProfitabilityReportQuery {
         raw.addAll(costOnlyRows(companyId, leftover));
 
         List<ProfitabilityRowDto> rows = new ArrayList<>(raw.size());
+        List<ProductCost> costs = new ArrayList<>(raw.size());
         Map<String, DeptAcc> dept = new java.util.LinkedHashMap<>();
         for (Object[] r : raw) {
             Long       productId = (Long) r[0];
@@ -293,9 +315,12 @@ public class ProfitabilityReportQuery {
                     profit,
                     (String) r[12]));
 
+            costs.add(new ProductCost(productId, (String) r[2], (String) r[7],
+                    zeroIfNull((BigDecimal) r[3]), netAmount, cogsRow == null ? null : costOfSales));
+
             dept.computeIfAbsent((String) r[7], DeptAcc::new).add(r, costOfSales);
         }
-        return new Views(rows, dept.values().stream().map(DeptAcc::toRow).toList());
+        return new Views(rows, dept.values().stream().map(DeptAcc::toRow).toList(), costs);
     }
 
     /**
