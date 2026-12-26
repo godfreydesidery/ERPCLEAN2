@@ -149,6 +149,9 @@ public class PosSessionReportController {
         if (cashTips.signum() != 0) {
             rows.add(row("Tips in cash", cashTips, null, ""));
         }
+        if (z.deposits() != null && z.deposits().takenBy(TenderType.CASH).signum() != 0) {
+            rows.add(row("Booking deposits in cash", z.deposits().takenBy(TenderType.CASH), null, ""));
+        }
         rows.add(row("Paid out of the drawer", z.totalPayoutsNetAmount(), null, ""));
         rows.add(row("Expected in the drawer", z.expectedCashAmount(), null, ""));
         rows.add(List.of("Counted", ExportLetterhead.fmtAmt(z.countedCashAmount()), "",

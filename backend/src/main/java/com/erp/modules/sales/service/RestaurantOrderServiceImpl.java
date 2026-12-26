@@ -37,6 +37,7 @@ import com.erp.modules.sales.domain.dto.RestaurantPaymentDto;
 import com.erp.modules.sales.domain.dto.RestaurantSendResultDto;
 import com.erp.modules.sales.domain.dto.RestaurantVoidResultDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
+import com.erp.modules.sales.domain.dto.SalesInvoicePaymentDto;
 import com.erp.modules.sales.domain.dto.ServiceChargeChangeRequest;
 import com.erp.modules.sales.domain.dto.UpdateRestaurantOrderLineRequest;
 import com.erp.modules.sales.domain.dto.UpdateRestaurantOrderRequest;
@@ -54,6 +55,7 @@ import com.erp.modules.sales.domain.enums.PosSaleLookupVerdict;
 import com.erp.modules.sales.domain.enums.PrepSlipKind;
 import com.erp.modules.sales.domain.enums.RestaurantOrderStatus;
 import com.erp.modules.sales.domain.enums.RestaurantOrderType;
+import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.repository.ModifierGroupRepository;
 import com.erp.modules.sales.repository.ModifierOptionRepository;
@@ -209,6 +211,14 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     @org.springframework.beans.factory.annotation.Autowired
     void setTips(RestaurantTipService tips) {
         this.tips = tips;
+    }
+
+    /** Deposits held for the bookings seated on an order (ADR-0085 C-2). */
+    private RestaurantDepositLedger deposits;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDeposits(RestaurantDepositLedger deposits) {
+        this.deposits = deposits;
     }
 
     // -------------------------------------------------------------------------
@@ -1194,6 +1204,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         order.markBilled(priced.gross(), now);
         touch(order);
         int unsent = (int) active.stream().filter(RestaurantOrderLine::isPending).count();
+        BigDecimal deposit = depositHeld(order);
 
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_ORDER_BILL, "restaurant_orders",
                 order.getId(), order.getUid())
@@ -1210,7 +1221,16 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 priced.net(), priced.vat(), priced.gross(), unsent, order.getCustomerName(),
                 servicePercent(order), billed.amountOf(PriceSource.SERVICE_CHARGE),
                 order.isServiceChargeRemoved(), billed.amountOf(PriceSource.DELIVERY_FEE),
-                BigDecimal.ZERO, priced.gross());
+                deposit, leftToPay(priced.gross(), deposit));
+    }
+
+    private BigDecimal depositHeld(RestaurantOrder order) {
+        return deposits.heldByOrder(order.getCompanyId(), List.of(order.getId()))
+                .getOrDefault(order.getId(), BigDecimal.ZERO);
+    }
+
+    private static BigDecimal leftToPay(BigDecimal total, BigDecimal deposit) {
+        return total.subtract(deposit).max(BigDecimal.ZERO);
     }
 
     // -------------------------------------------------------------------------
@@ -1272,6 +1292,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             throw priceChanged();
         }
 
+        var shares = depositShares(order, req, priced.gross());
+        BigDecimal deposit = shares.stream().map(RestaurantDepositLedger.Share::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
         var sale = new PosSaleRequest(req.sessionUid(), customerId, null, req.currency(),
                 items.stream()
                         .map(i -> {
@@ -1284,7 +1307,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                         .toList(),
                 req.tenders(), req.tenderedAmount(), saleNote(order), req.ageVerified(),
                 req.belowCostApproved(), null, req.onAccount(), req.creditAuthorisedByUid(),
-                discounted.extras().isEmpty() ? null : discounted.extras());
+                discounted.extras().isEmpty() ? null : discounted.extras(),
+                deposit.signum() > 0 ? deposit : null);
         SalesInvoiceDto invoice = posSales.processSale(idempotencyKey, sale);
 
         // Belt and braces: the posted sale must be the figure the customer was shown. Throwing here
@@ -1293,10 +1317,15 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             throw priceChanged();
         }
         // A reused idempotency key would hand back ANOTHER order's sale.
-        if (orders.existsBySalesInvoiceIdAndIdNot(invoice.id(), order.getId())) {
+        if (orders.existsBySalesInvoiceIdAndIdNot(invoice.id(), order.getId())
+                || depositOn(invoice, deposit).compareTo(deposit) != 0) {
             throw PosSaleFlowException.rejected(
                     "This payment was already used for another order. Please try again.",
                     "DUPLICATE_PAYMENT");
+        }
+
+        if (!shares.isEmpty()) {
+            deposits.use(shares, session.getId(), invoice.id(), req.currency(), scope.actorId());
         }
 
         order.setCustomerId(customerId);
@@ -1311,8 +1340,35 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 order.getId(), order.getUid())
                 .detail(Map.of("invoiceUid", invoice.uid(),
                         "grossTotal", invoice.grossTotalAmount().toPlainString(),
+                        "deposit", deposit.toPlainString(),
                         "discount", discounted.discount().toPlainString())));
         return new RestaurantPaymentDto(toDto(order), invoice);
+    }
+
+    /** What the bookings on this order pay of the bill, when the payment asks for it. */
+    private List<RestaurantDepositLedger.Share> depositShares(RestaurantOrder order,
+                                                              PayRestaurantOrderRequest req,
+                                                              BigDecimal gross) {
+        if (!Boolean.TRUE.equals(req.useDeposit()) || gross.signum() <= 0) {
+            return List.of();
+        }
+        var shares = deposits.shares(order.getCompanyId(), order.getId(), gross);
+        if (shares.isEmpty()) {
+            throw PosSaleFlowException.rejected("No deposit is held for this order any more. Take the"
+                    + " full payment instead.", "NO_DEPOSIT");
+        }
+        if (!deposits.heldIn(shares, req.currency())) {
+            throw PosSaleFlowException.rejected("The deposit is in another currency, so it cannot be"
+                    + " used on this bill. Give it back and take the full payment.", "NO_DEPOSIT");
+        }
+        return shares;
+    }
+
+    /** The deposit on the sale; a new sale without one is not read again. */
+    private BigDecimal depositOn(SalesInvoiceDto invoice, BigDecimal expected) {
+        return expected.signum() == 0 ? expected : invoices.listPayments(invoice.uid()).stream()
+                .filter(p -> p.tenderType() == TenderType.DEPOSIT)
+                .map(SalesInvoicePaymentDto::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     /**
@@ -1406,12 +1462,13 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         }
         var d = priceWithDiscount(order, active, customerId, req.currency(),
                 req.discountPercent(), req.discountAmount());
+        BigDecimal deposit = depositHeld(order);
         return new RestaurantQuoteDto(order.getUid(),
                 req.currency(), d.undiscounted(), d.discount(), d.priced().net(),
                 d.priced().vat(), d.priced().gross(),
                 servicePercent(order), d.amountOf(PriceSource.SERVICE_CHARGE),
                 order.isServiceChargeRemoved(), d.amountOf(PriceSource.DELIVERY_FEE),
-                BigDecimal.ZERO, d.priced().gross());
+                deposit, leftToPay(d.priced().gross(), deposit));
     }
 
     @Override
@@ -1532,6 +1589,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 .collect(Collectors.toMap(PrepStation::getId, Function.identity()));
         Map<Long, UnitOfMeasure> unitCache = new HashMap<>();
         String tableName = tableName(order);
+        RestaurantDeliveryDto delivery = order.getOrderType() == RestaurantOrderType.DELIVERY
+                ? deliveries.byOrder(order.getCompanyId(), List.of(order.getId())).get(order.getId())
+                : null;
         List<PrepSlipDto> slips = new ArrayList<>();
         for (var e : byStation.entrySet()) {
             PrepStation s = stationById.get(e.getKey());
@@ -1550,7 +1610,10 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             slips.add(new PrepSlipDto(kind, s.getUid(), s.getName(), s.getPrinterHost(),
                     s.getPrinterPort(), order.getOrderNumber(), order.getOrderType(), tableName,
                     order.getGuestCount(), round, reprint, byName, at, slipLines,
-                    ordered.stream().map(RestaurantOrderLine::getUid).toList()));
+                    ordered.stream().map(RestaurantOrderLine::getUid).toList(),
+                    delivery == null ? null : order.getCustomerName(),
+                    delivery == null ? null
+                            : new PrepSlipDto.Delivery(delivery.phone(), delivery.address())));
         }
         return slips;
     }
@@ -1623,11 +1686,11 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         return new ArrayList<>(byKey.values());
     }
 
-    /** The standing printed bill; null while none stands, 0 once the order is closed. */
-    private static BigDecimal amountDue(RestaurantOrder order) {
+    /** The printed bill less the deposit held; null while none stands, 0 once the order is closed. */
+    private static BigDecimal amountDue(RestaurantOrder order, BigDecimal deposit) {
         return switch (order.getStatus()) {
             case OPEN -> null;
-            case BILLED -> order.getBilledTotalAmount();
+            case BILLED -> leftToPay(order.getBilledTotalAmount(), deposit);
             case PAID, CANCELLED -> BigDecimal.ZERO;
         };
     }
@@ -1742,6 +1805,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 .filter(o -> o.getOrderType() == RestaurantOrderType.DELIVERY)
                 .map(RestaurantOrder::getId).toList());
 
+        Map<Long, BigDecimal> depositByOrder = deposits.heldByOrder(companyId, list.stream()
+                .filter(o -> o.getStatus().isLive()).map(RestaurantOrder::getId).toList());
+
         // One read per branch on the page; an empty Optional means that branch has no settings.
         Map<Long, Optional<RestaurantSettings>> settingsByBranch = new HashMap<>();
 
@@ -1790,7 +1856,8 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                             ? BigDecimal.ZERO : o.getServiceChargeAmount(),
                     o.isServiceChargeRemoved(),
                     delivery == null ? BigDecimal.ZERO : delivery.feeAmount(),
-                    BigDecimal.ZERO, amountDue(o), delivery));
+                    depositByOrder.getOrDefault(o.getId(), BigDecimal.ZERO),
+                    amountDue(o, depositByOrder.getOrDefault(o.getId(), BigDecimal.ZERO)), delivery));
         }
         return out;
     }

@@ -1,9 +1,13 @@
 package com.erp.modules.sales.service;
 
 import com.erp.modules.sales.domain.dto.RestaurantDepositDto;
+import com.erp.modules.sales.domain.dto.SessionDepositsDto;
+import com.erp.modules.sales.domain.entity.PosSession;
 import com.erp.modules.sales.domain.entity.RestaurantDeposit;
+import com.erp.modules.sales.domain.entity.RestaurantReservation;
 import com.erp.modules.sales.domain.enums.RestaurantDepositEntryType;
 import com.erp.modules.sales.repository.RestaurantDepositRepository;
+import com.erp.modules.sales.repository.RestaurantReservationRepository;
 import com.erp.modules.iam.service.UserLookupService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -28,12 +32,75 @@ class RestaurantDepositLedger {
         static final Account EMPTY = new Account(BigDecimal.ZERO, List.of());
     }
 
+    /** What one booking puts towards a bill. */
+    record Share(RestaurantReservation booking, BigDecimal amount) {}
+
     private final RestaurantDepositRepository deposits;
+    private final RestaurantReservationRepository reservations;
     private final UserLookupService userLookup;
 
-    RestaurantDepositLedger(RestaurantDepositRepository deposits, UserLookupService userLookup) {
-        this.deposits   = deposits;
-        this.userLookup = userLookup;
+    RestaurantDepositLedger(RestaurantDepositRepository deposits,
+                            RestaurantReservationRepository reservations,
+                            UserLookupService userLookup) {
+        this.deposits     = deposits;
+        this.reservations = reservations;
+        this.userLookup   = userLookup;
+    }
+
+    /** Held for each order through the bookings seated on it; an order without any is absent. */
+    Map<Long, BigDecimal> heldByOrder(Long companyId, Collection<Long> orderIds) {
+        if (orderIds.isEmpty()) {
+            return Map.of();
+        }
+        var seated = reservations.findByCompanyIdAndRestaurantOrderIdInOrderByIdAsc(companyId, orderIds);
+        Map<Long, Account> held = accounts(companyId,
+                seated.stream().map(RestaurantReservation::getId).toList());
+        Map<Long, BigDecimal> out = new HashMap<>();
+        for (RestaurantReservation r : seated) {
+            BigDecimal amount = held.getOrDefault(r.getId(), Account.EMPTY).held();
+            if (amount.signum() > 0) {
+                out.merge(r.getRestaurantOrderId(), amount, BigDecimal::add);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * What the order's bookings put towards {@code bill}, oldest booking first; empty when nothing is
+     * held. Locks the bookings, so call it before the shift is locked and in the paying transaction.
+     */
+    List<Share> shares(Long companyId, Long orderId, BigDecimal bill) {
+        List<Share> out = new ArrayList<>();
+        BigDecimal rest = bill;
+        for (RestaurantReservation r
+                : reservations.findByCompanyIdAndOrderIdForUpdate(companyId, orderId)) {
+            BigDecimal amount = held(companyId, r.getId()).min(rest);
+            if (amount.signum() > 0) {
+                out.add(new Share(r, amount));
+                rest = rest.subtract(amount);
+            }
+        }
+        return out;
+    }
+
+    /** True when all the money behind these shares is in this currency. */
+    boolean heldIn(List<Share> shares, String currency) {
+        return accounts(shares.get(0).booking().getCompanyId(),
+                shares.stream().map(s -> s.booking().getId()).toList()).values().stream()
+                .flatMap(a -> a.entries().stream()).allMatch(e -> e.currency().equals(currency));
+    }
+
+    void use(List<Share> shares, Long sessionId, Long invoiceId, String currency, Long actorId) {
+        shares.forEach(s -> deposits.save(RestaurantDeposit.used(s.booking(), sessionId, invoiceId,
+                s.amount(), currency, actorId)));
+    }
+
+    /** What the shift took and used. */
+    SessionDepositsDto ofSession(PosSession session) {
+        BigDecimal used = deposits.sumUsedInSession(session.getCompanyId(), session.getId());
+        return new SessionDepositsDto(
+                deposits.sumTakenInSession(session.getCompanyId(), session.getId()),
+                used == null ? BigDecimal.ZERO : used);
     }
 
     BigDecimal held(Long companyId, Long reservationId) {

@@ -30,8 +30,10 @@ import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
 import com.erp.modules.sales.domain.dto.TipBalanceDto;
 import com.erp.modules.sales.domain.dto.TipPayoutRequest;
 import com.erp.modules.sales.domain.dto.SessionReportDto;
+import com.erp.modules.sales.domain.dto.SessionDepositsDto;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
+import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.domain.entity.PosExpenseIdempotency;
 import com.erp.modules.sales.domain.entity.PosSession;
 import com.erp.modules.sales.domain.entity.PosSessionPayout;
@@ -284,6 +286,14 @@ public class PosSessionServiceImpl implements PosSessionService {
     @org.springframework.beans.factory.annotation.Autowired
     void setTips(RestaurantTipStore tips) {
         this.tips = tips;
+    }
+
+    /** ADR-0085 C-2: booking deposits taken and used on a shift. */
+    private RestaurantDepositLedger deposits;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDeposits(RestaurantDepositLedger deposits) {
+        this.deposits = deposits;
     }
 
     /**
@@ -627,29 +637,36 @@ public class PosSessionServiceImpl implements PosSessionService {
                     : "This waiter has only " + unpaid.stripTrailingZeros().toPlainString()
                             + " in unpaid tips.");
         }
-        BigDecimal inDrawer = expectedCash(session, computeCashTenderTotal(session),
-                payouts.totalPayoutsForSession(session.getId()));
-        if (req.amount().compareTo(inDrawer) > 0) {
-            // Says no figure: a cashier must not learn what the drawer should hold (POS-04).
-            throw new ConflictException("There is not enough cash in this till to pay these tips."
-                    + " Add cash to the till first, or pay from another till.");
-        }
+        requireInDrawer(session, req.amount(), "There is not enough cash in this till to pay these"
+                + " tips. Add cash to the till first, or pay from another till.");
 
         PosSessionPayout payout = payouts.save(PosSessionPayout.tips(companyId,
                 session.getBranchId(), session.getId(), req.amount(), "Tips", waiterId, actorId()));
-        postTipPayout(session, payout);
+        postCashOwed(session, payout, GlConfigKey.TIPS_PAYABLE,
+                "Tips paid " + session.getSessionNumber(),
+                "These tips could not be recorded in the accounts, so no cash was taken out. Ask your"
+                        + " accountant to check the cash and tips account setup, then try again.");
         auditPayout(payout, approval);
         expenseIdempotency.stampPayoutUid(companyId, key, payout.getUid());
         return toDto(payout);
     }
 
-    /** DR tips owed / CR cash, dated today, in this transaction; and the cash book is told. */
-    private void postTipPayout(PosSession session, PosSessionPayout payout) {
+    /** Refuses more than the drawer should hold, without saying what that is (POS-04). */
+    private void requireInDrawer(PosSession session, BigDecimal amount, String message) {
+        BigDecimal inDrawer = expectedCash(session, computeCashTenderTotal(session),
+                payouts.totalPayoutsForSession(session.getId()));
+        if (amount.compareTo(inDrawer) > 0) {
+            throw new ConflictException(message);
+        }
+    }
+
+    /** DR what was owed / CR cash, dated today, in this transaction; and the cash book is told. */
+    private void postCashOwed(PosSession session, PosSessionPayout payout, GlConfigKey owedKey,
+                              String what, String refusal) {
         Long companyId = session.getCompanyId();
-        String what = "Tips paid " + session.getSessionNumber();
         String journalUid;
         try {
-            Long owed = glConfig.resolve(companyId, GlConfigKey.TIPS_PAYABLE).getId();
+            Long owed = glConfig.resolve(companyId, owedKey).getId();
             Long cash = glConfig.resolve(companyId, GlConfigKey.CASH).getId();
             String currency = companies.findScopedById(companyId)
                     .map(c -> c.getBaseCurrency()).orElse("TZS");
@@ -662,12 +679,42 @@ public class PosSessionServiceImpl implements PosSessionService {
             payout.markPostedToGl(owed, journalUid);
         } catch (RuntimeException ex) {
             log.warn("{} GL posting failed for company={}: {}", what, companyId, ex.toString());
-            throw new ConflictException("These tips could not be recorded in the accounts, so no cash"
-                    + " was taken out. Ask your accountant to check the cash and tips account setup,"
-                    + " then try again.");
+            throw new ConflictException(refusal);
         }
         publishCashMoved(session, payout.getId(), payout.getUid(),
                 com.erp.modules.sales.domain.dto.PosCashMovedPayload.KIND_PAYOUT, journalUid, what);
+    }
+
+    // ---- Booking deposits (ADR-0085 C-2) ----------------------------------------------
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public PosPayoutDto payDepositBack(String sessionUid, BigDecimal amount, String reason,
+                                       String approverUid) {
+        var session = requireSession(sessionUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
+        requireOpen(session, tillCash.lock(session));
+        requireInDrawer(session, amount, "There is not enough cash in this till to give this deposit"
+                + " back. Add cash to the till first, or use another till.");
+        PosSessionPayout payout = payouts.save(new PosSessionPayout(session.getCompanyId(),
+                session.getBranchId(), session.getId(), PosPayoutType.DEPOSIT_REFUND, amount,
+                shorten(reason), actorId()));
+        postCashOwed(session, payout, GlConfigKey.CUSTOMER_DEPOSITS,
+                "Deposit given back " + session.getSessionNumber(),
+                "This deposit could not be recorded in the accounts, so no cash was taken out. Ask"
+                        + " your accountant to check the cash and customer deposits account setup,"
+                        + " then try again.");
+        auditPayout(payout, approverUid == null ? new PayoutApproval(PAYOUT_AUTH_SELF, null, null)
+                : new PayoutApproval(PAYOUT_AUTH_APPROVED, null, approverUid));
+        return toDto(payout);
+    }
+
+    private static String shorten(String reason) {
+        return reason.length() <= 255 ? reason : reason.substring(0, 255);
+    }
+
+    private SessionDepositsDto depositsOf(PosSession session) {
+        return deposits == null ? SessionDepositsDto.NONE : deposits.ofSession(session);
     }
 
     /** What the shift took in tips, by payment type; none for a shift that took none. */
@@ -721,7 +768,7 @@ public class PosSessionServiceImpl implements PosSessionService {
     }
 
     private static ConflictException moveInFlight() {
-        return new ConflictException("This cash movement is still being recorded. Wait a moment,"
+        return PosSaleFlowException.inFlight("This cash movement is still being recorded. Wait a moment,"
                 + " then check the till before entering it again.");
     }
 
@@ -798,7 +845,7 @@ public class PosSessionServiceImpl implements PosSessionService {
 
     /** The one message for "an earlier attempt at this same expense has not finished yet". */
     private static ConflictException expenseInFlight() {
-        return new ConflictException(
+        return PosSaleFlowException.inFlight(
                 "This expense is still being recorded. Wait a moment, then check the till's"
                 + " payout list before entering it again — the cash has not been taken twice.");
     }
@@ -860,7 +907,8 @@ public class PosSessionServiceImpl implements PosSessionService {
         // Only CASH tenders enter the physical drawer — card/mobile-money/cheque never do — so
         // the expected-cash formula must use the net CASH tender total, not invoice gross (busy-day
         // simulation bugfix: previously all tenders inflated "expected cash").
-        // Cash tips are in the drawer until they are paid out (ADR-0085 A-5).
+        // Cash tips are in the drawer until they are paid out (ADR-0085 A-5); so are cash deposits
+        // taken for bookings, until they are given back (C-2).
         // All payouts (safe drops included) are outflows — subtract the total from expected.
         BigDecimal expected = expectedCash(session, computeCashTenderTotal(session),
                 payouts.totalPayoutsForSession(session.getId()));
@@ -878,6 +926,8 @@ public class PosSessionServiceImpl implements PosSessionService {
             computeTenderSubtotals(session).forEach(t -> system.put(t.tenderType(), t.amount()));
             // Money received besides the sales: a tip by card is on the card machine's total too.
             tipsOf(session).forEach((tender, amount) -> system.merge(tender, amount, BigDecimal::add));
+            depositsOf(session).taken()
+                    .forEach(t -> system.merge(t.tenderType(), t.amount(), BigDecimal::add));
             system.put(TenderType.CASH, expected);
             tillCash.saveCounts(session, req.counts(), system, actorId());
         }
@@ -1206,12 +1256,13 @@ public class PosSessionServiceImpl implements PosSessionService {
                 grossTurnover, cashTenderTotal, totalPayouts, expected, invoiceCount,
                 computeTenderSubtotals(session), computePayoutSubtotals(session),
                 safeDropTotal(session), topUpTotal(session), countsOf(session),
-                tipSubtotals(session));
+                tipSubtotals(session), depositsOf(session));
     }
 
     private BigDecimal expectedCash(PosSession session, BigDecimal cashTaken, BigDecimal paidOut) {
         return session.getOpeningFloatAmount().add(topUpTotal(session)).add(cashTaken)
                 .add(tipsOf(session).getOrDefault(TenderType.CASH, BigDecimal.ZERO))
+                .add(depositsOf(session).takenBy(TenderType.CASH))
                 .subtract(paidOut);
     }
 
@@ -1271,7 +1322,7 @@ public class PosSessionServiceImpl implements PosSessionService {
                 zReadBreakdown == null ? null
                         : zReadBreakdown.forSession(session.getCompanyId(), session.getId()),
                 safeDropTotal(session), topUpTotal(session), countsOf(session),
-                tipSubtotals(session));
+                tipSubtotals(session), depositsOf(session));
     }
 
     /**

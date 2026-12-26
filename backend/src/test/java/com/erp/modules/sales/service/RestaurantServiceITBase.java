@@ -325,8 +325,16 @@ abstract class RestaurantServiceITBase extends PostgresIntegrationTest {
 
     protected Reply http(AppUser user, HttpMethod method, String url, Object payload)
             throws Exception {
+        return http(user, method, url, payload, null);
+    }
+
+    protected Reply http(AppUser user, HttpMethod method, String url, Object payload,
+                         String idempotencyKey) throws Exception {
         var token = jwtService.issueAccessToken(user, company.getId(), branch.getId()).value();
         var rb = MockMvcRequestBuilders.request(method, url).header("Authorization", "Bearer " + token);
+        if (idempotencyKey != null) {
+            rb.header("Idempotency-Key", idempotencyKey);
+        }
         if (payload != null) {
             rb.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(payload));
         }
@@ -334,6 +342,53 @@ abstract class RestaurantServiceITBase extends PostgresIntegrationTest {
         String raw = res.getContentAsString(StandardCharsets.UTF_8);
         JsonNode body = raw.startsWith("{") ? json.readTree(raw) : json.createObjectNode();
         return new Reply(res.getStatus(), body, raw);
+    }
+
+    /** Dispatches every waiting event, so the ledger and the cash book are up to date. */
+    protected void dispatchAll() {
+        for (int round = 0; round < 5; round++) {
+            var waiting = domainEventRepo.findAll().stream()
+                    .filter(e -> DomainEventStatus.PENDING == e.getStatus())
+                    .map(DomainEvent::getId).sorted().toList();
+            if (waiting.isEmpty()) {
+                return;
+            }
+            waiting.forEach(dispatcher::dispatchOne);
+        }
+    }
+
+    /** {@code account code -> debit minus credit} of the journal of one source. */
+    protected Map<String, BigDecimal> journal(String sourceType, String sourceRef) {
+        Map<String, BigDecimal> out = new TreeMap<>();
+        jdbc.query("SELECT a.account_code, SUM(l.debit_amount - l.credit_amount)"
+                        + " FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id"
+                        + " JOIN chart_of_accounts a ON a.id = l.account_id"
+                        + " WHERE e.company_id = ? AND e.source_type = ? AND e.source_ref = ?"
+                        + " GROUP BY a.account_code",
+                rs -> {
+                    out.put(rs.getString(1), rs.getBigDecimal(2).stripTrailingZeros());
+                }, company.getId(), sourceType, sourceRef);
+        return out;
+    }
+
+    /** The account code a ledger key points at. */
+    protected String account(String configKey) {
+        return jdbc.queryForObject("SELECT a.account_code FROM gl_configs c"
+                + " JOIN chart_of_accounts a ON a.id = c.account_id"
+                + " WHERE c.company_id = ? AND c.config_key = ?", String.class, company.getId(),
+                configKey);
+    }
+
+    /** What the cash book has for one source, as "IN 5000 Till Cash". */
+    protected List<String> cashBook(String sourceUid) {
+        return jdbc.queryForList("SELECT t.direction || ' ' || trim_scale(t.amount) || ' ' || a.name"
+                + " FROM cash_transactions t JOIN cash_bank_accounts a ON a.id = t.cash_bank_account_id"
+                + " WHERE t.company_id = ? AND t.source_ref = ?", String.class, company.getId(),
+                sourceUid);
+    }
+
+    protected static BigDecimal money(String amount) {
+        return new BigDecimal(amount).stripTrailingZeros();
     }
 
     /** Net movement per ledger account since the start, debit positive, zero accounts left out. */

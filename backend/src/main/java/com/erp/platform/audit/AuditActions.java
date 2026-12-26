@@ -742,6 +742,10 @@ public final class AuditActions {
     public static final String RESTAURANT_RESERVATION_SEAT    = "RESTAURANT.RESERVATION.SEAT";
     public static final String RESTAURANT_RESERVATION_CANCEL  = "RESTAURANT.RESERVATION.CANCEL";
     public static final String RESTAURANT_RESERVATION_NO_SHOW = "RESTAURANT.RESERVATION.NO_SHOW";
+    /** Deposits on bookings (ADR-0085 C-2). */
+    public static final String RESTAURANT_DEPOSIT_TAKE   = "RESTAURANT.DEPOSIT.TAKE";
+    public static final String RESTAURANT_DEPOSIT_REFUND = "RESTAURANT.DEPOSIT.REFUND";
+    public static final String RESTAURANT_DEPOSIT_KEEP   = "RESTAURANT.DEPOSIT.KEEP";
     /** Riders and deliveries (ADR-0085 C-3, C-4). */
     public static final String RESTAURANT_RIDER_CREATE       = "RESTAURANT.RIDER.CREATE";
     public static final String RESTAURANT_RIDER_UPDATE       = "RESTAURANT.RIDER.UPDATE";

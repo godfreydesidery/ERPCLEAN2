@@ -113,6 +113,13 @@ public interface SalesInvoiceService {
      */
     SalesInvoiceLineDto addBillExtraLine(String invoiceUid, BillExtra extra);
 
+    /**
+     * ADR-0085 C-2: puts a booking's deposit on a till draft as its DEPOSIT payment. The caller has
+     * locked the booking and knows the money is held. Only for the restaurant payment; not exposed
+     * through any controller, and {@link #addPayment} refuses the type.
+     */
+    SalesInvoicePaymentDto addDepositPayment(String invoiceUid, java.math.BigDecimal amount);
+
     SalesInvoiceLineDto updateLine(String invoiceUid, String lineUid, UpdateInvoiceLineRequest req);
 
     /** ADR-0078: replaces the IMEI / serial numbers on a draft line; an empty list clears them. */

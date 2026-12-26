@@ -6,6 +6,7 @@ import com.erp.modules.sales.domain.dto.OpenSessionRequest;
 import com.erp.modules.sales.domain.dto.PosExpenseRequest;
 import com.erp.modules.sales.domain.dto.PosPayoutDto;
 import com.erp.modules.sales.domain.dto.PosPayoutRequest;
+import com.erp.modules.sales.domain.dto.PosSaleConflictDto;
 import com.erp.modules.sales.domain.dto.PosSessionDto;
 import com.erp.modules.sales.domain.dto.PosTopUpDto;
 import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
@@ -16,6 +17,7 @@ import com.erp.modules.sales.domain.dto.TipPayoutRequest;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
 import com.erp.modules.sales.domain.enums.PosSessionStatus;
+import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.service.PosSessionService;
 import com.erp.platform.common.api.ApiResponse;
 import com.erp.platform.common.api.PageMeta;
@@ -26,7 +28,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -289,5 +293,11 @@ public class PosSessionController {
                                      @Valid @RequestBody(required = false)
                                      AuthorisedReadRequest request) {
         return sessionService.zReadAuthorised(uid, request);
+    }
+
+    /** A retry that met its own first attempt still running: 409 with {@code data.errorCode}. */
+    @ExceptionHandler(PosSaleFlowException.class)
+    public ResponseEntity<ApiResponse<PosSaleConflictDto>> handlePosSaleFlow(PosSaleFlowException ex) {
+        return RestaurantOrderController.posSaleFlow(ex);
     }
 }

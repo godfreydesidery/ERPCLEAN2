@@ -264,6 +264,29 @@ class RestaurantDeliveryIT extends RestaurantServiceITBase {
     }
 
     @Test
+    void kitchenSlips_sayWhereADeliveryGoes_andNothingNewOnOtherOrders() {
+        orders.stationSlips(kitchen.uid(), null);
+        java.time.Instant before = java.time.Instant.now().minusSeconds(1);
+        RestaurantOrderDto out = delivery(juma, tacos);
+        var sent = orders.send(out.uid());
+        assertThat(sent.slips()).singleElement().satisfies(s -> {
+            assertThat(s.customerName()).isEqualTo("Mama Salma");
+            assertThat(s.delivery().phone()).isEqualTo("0755 111");
+            assertThat(s.delivery().address()).isEqualTo("House 5, Mbezi");
+        });
+        RestaurantOrderDto eatIn = orders.open(new CreateRestaurantOrderRequest(null, table1.uid(), null, null));
+        orders.addLine(eatIn.uid(), item(tacos));
+        orders.send(eatIn.uid());
+        assertThat(orders.slips(out.uid(), null, null)).singleElement()
+                .satisfies(s -> assertThat(s.delivery().address()).isEqualTo("House 5, Mbezi"));
+        assertThat(orders.stationSlips(kitchen.uid(), before).slips()).hasSize(2).allSatisfy(s -> {
+            boolean goesOut = s.orderType() == RestaurantOrderType.DELIVERY;
+            assertThat(s.customerName()).isEqualTo(goesOut ? "Mama Salma" : null);
+            assertThat(s.delivery() != null).isEqualTo(goesOut);
+        });
+    }
+
+    @Test
     void aDepositTender_isRefusedOnEverySalePath() {
         stock(tacos);
         setCashierCtx();
