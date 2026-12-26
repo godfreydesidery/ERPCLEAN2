@@ -1761,38 +1761,50 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
 
   // --------------------------------------------------------------- numpad panel
 
-  Widget _numpadPanel() {
+  static final _tightButton = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: const Size(0, 36),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap);
+
+  /// On a small till screen (1366x768 at 125% leaves about 550) everything above
+  /// and below the keys is drawn tighter, so the keys stay big enough to press.
+  Widget _numpadPanel() => LayoutBuilder(
+      builder: (context, box) => _numpadColumn(short: box.maxHeight < 700));
+
+  Widget _numpadColumn({required bool short}) {
     final cart = ref.watch(cartProvider);
+    final gap = short ? 5.0 : 8.0;
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.panel,
         border: Border(left: BorderSide(color: AppColors.line)),
       ),
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: short ? 8 : 14),
       child: Column(
         children: [
-          _totalCard(cart),
-          const SizedBox(height: 11),
-          _customerChip(cart),
-          const SizedBox(height: 11),
-          _targetToggle(),
+          _totalCard(cart, short: short),
+          SizedBox(height: short ? 5 : 11),
+          _customerChip(cart, short: short),
+          SizedBox(height: short ? 5 : 11),
+          _targetToggle(short: short),
           _discountApprovalBar(cart),
-          const SizedBox(height: 8),
-          _numDisplay(),
-          const SizedBox(height: 8),
+          SizedBox(height: gap),
+          _numDisplay(short: short),
+          SizedBox(height: gap),
           // Keys fill a short screen and stop growing on a tall one.
           Expanded(
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 380), child: _keys()),
+                  constraints: const BoxConstraints(maxHeight: 380), child: _keys(gap: gap)),
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: short ? 5 : 10),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
+                  style: short ? _tightButton : null,
                   onPressed: cart.isEmpty ? null : _hold,
                   icon: const Icon(Icons.pause_circle_outline, size: 18),
                   label: _withKey(Text(context.l10n.regHold), 'F9'),
@@ -1801,6 +1813,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
+                  style: short ? _tightButton : null,
                   onPressed: _recall,
                   icon: const Icon(Icons.restore, size: 18),
                   label: _withKey(
@@ -1812,7 +1825,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: gap),
           SizedBox(
             width: double.infinity,
             child: PayButton(
@@ -1826,7 +1839,47 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
-  Widget _totalCard(CartState cart) {
+  Widget _totalCard(CartState cart, {bool short = false}) {
+    const small = TextStyle(
+        color: Color(0xFFCBD5E1), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .6);
+    final lines = context.l10n.regLinesItems(cart.lineCount,
+        formatAmount(cart.itemCount, decimals: cart.itemCount % 1 == 0 ? 0 : 3));
+    if (short) {
+      // The same facts on two rows instead of four.
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppRadii.brLg),
+        child: Column(children: [
+          Row(children: [
+            Text(context.l10n.regTotalCaps(cart.currency), style: small),
+            const SizedBox(width: 10),
+            Expanded(
+              child: NumText(formatAmount(cart.previewSubtotal),
+                  alignment: Alignment.centerRight,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                      fontFeatures: kTabular)),
+            ),
+          ]),
+          Row(children: [
+            Expanded(
+              child: Text(context.l10n.regPreviewNote,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+            ),
+            const SizedBox(width: 8),
+            Text(lines,
+                style: const TextStyle(
+                    color: Color(0xFFCBD5E1), fontSize: 11, fontFeatures: kTabular)),
+          ]),
+        ]),
+      );
+    }
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1836,11 +1889,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(context.l10n.regTotalCaps(cart.currency),
-              style: const TextStyle(
-                  color: Color(0xFFCBD5E1),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .6)),
+              style: small),
           const SizedBox(height: 2),
           NumText(formatAmount(cart.previewSubtotal),
               style: const TextStyle(
@@ -1850,7 +1899,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                   height: 1.1,
                   fontFeatures: kTabular)),
           const SizedBox(height: 6),
-          Text(context.l10n.regLinesItems(cart.lineCount, formatAmount(cart.itemCount, decimals: cart.itemCount % 1 == 0 ? 0 : 3)),
+          Text(lines,
               style: const TextStyle(
                   color: Color(0xFFCBD5E1),
                   fontSize: 12,
@@ -1866,23 +1915,23 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   }
 
   /// The customer chip, and under it a named customer's balance (G-44).
-  Widget _customerChip(CartState cart) {
+  Widget _customerChip(CartState cart, {bool short = false}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _customerChipButton(cart),
+        _customerChipButton(cart, short: short),
         CustomerAccountStrip(customer: cart.customer),
       ],
     );
   }
 
-  Widget _customerChipButton(CartState cart) {
+  Widget _customerChipButton(CartState cart, {bool short = false}) {
     return InkWell(
       borderRadius: AppRadii.brSm,
       onTap: () => showCustomerPicker(context, ref),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: short ? 2 : 8),
         decoration: BoxDecoration(
           color: AppColors.panel2,
           borderRadius: AppRadii.brSm,
@@ -1930,7 +1979,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         ])
       : label;
 
-  Widget _targetToggle() {
+  Widget _targetToggle({bool short = false}) {
     Widget seg(String label, _NumTarget t) {
       final active = _target == t;
       return Expanded(
@@ -1942,7 +1991,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           },
           child: Container(
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(vertical: 9),
+            padding: EdgeInsets.symmetric(vertical: short ? 5 : 9),
             decoration: BoxDecoration(
               color: active ? AppColors.panel : Colors.transparent,
               borderRadius: AppRadii.brSm,
@@ -2029,10 +2078,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
-  Widget _numDisplay() {
+  Widget _numDisplay({bool short = false}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: short ? 0 : 5),
       decoration: BoxDecoration(
         color: AppColors.panel2,
         borderRadius: AppRadii.brSm,
@@ -2049,14 +2098,14 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         inputFormatters: [decimalInputFormatter],
         onSubmitted: (_) => _applyNumpad(),
         style: numStyle(size: 26, weight: FontWeight.w800),
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           // Same inherited `filled: true` from the global theme. The text here is dark, so this is
           // cosmetic - a wrong-coloured box, not a value you cannot read - but it is the same defect
           // and it is fixed the same way.
           filled: false,
           fillColor: Colors.transparent,
           isDense: true,
-          contentPadding: EdgeInsets.symmetric(vertical: 6),
+          contentPadding: EdgeInsets.symmetric(vertical: short ? 3 : 6),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
@@ -2066,7 +2115,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
-  Widget _keys() {
+  Widget _keys({double gap = 8}) {
     const rows = [
       ['7', '8', '9'],
       ['4', '5', '6'],
@@ -2078,7 +2127,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     return Column(
       children: [
         for (var r = 0; r < rows.length; r++) ...[
-          if (r > 0) const SizedBox(height: 8),
+          if (r > 0) SizedBox(height: gap),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2091,7 +2140,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             ),
           ),
         ],
-        const SizedBox(height: 8),
+        SizedBox(height: gap),
         Row(
           children: [
             Expanded(
@@ -2129,9 +2178,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           ),
           child: k == '<'
               ? const Icon(Icons.backspace_outlined, size: 18)
-              : Text(k,
-                  style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w700)),
+              // On a very short key the digit gets smaller; it is never cut.
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(k,
+                      style: const TextStyle(
+                          fontSize: 22, height: 1.15, fontWeight: FontWeight.w700))),
         ),
       ),
     );
