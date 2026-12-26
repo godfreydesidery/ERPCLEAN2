@@ -17,6 +17,9 @@ public class CreditLimitException extends IllegalStateException {
     /** Over the limit; a manager who holds {@code SALES.CREDIT.OVERRIDE} may approve it. */
     public static final String LIMIT_EXCEEDED = "CREDIT_LIMIT_EXCEEDED";
 
+    /** The account is on hold (ADR-0084 C-3); the same approval lifts it. */
+    public static final String ON_HOLD = "CREDIT_ON_HOLD";
+
     /** An approval was sent but did not check out (wrong person, no authority, inactive). */
     public static final String APPROVAL_REFUSED = "CREDIT_APPROVAL_REFUSED";
 
