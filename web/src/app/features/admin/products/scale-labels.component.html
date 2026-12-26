@@ -181,7 +181,7 @@
                 {{ f.kind === 'WEIGHT' ? 'Weight' : 'Price' }}: <strong class="mono">{{ r.value }}</strong>{{ f.kind === 'WEIGHT' ? ' kg' : '' }}
               </p>
               <p class="form-text mb-0">
-                The till sells the item that has <span class="mono">{{ r.itemCode }}</span> as a barcode{{ f.kind === 'WEIGHT' ? '. Its base unit must be the kilogram.' : '.' }}
+                The till sells the item that has <span class="mono">{{ r.itemCode }}</span> as its barcode or product code. Its base unit must be the kilogram.{{ f.kind === 'PRICE' ? ' The customer pays the price on the label; the weight is worked out from today\'s price.' : '' }}
               </p>
             } @else {
               <p class="text-danger small mb-0">{{ r.reason }}</p>

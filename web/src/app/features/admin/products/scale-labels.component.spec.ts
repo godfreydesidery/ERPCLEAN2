@@ -139,12 +139,12 @@ describe('ScaleLabelsComponent', () => {
     expect(service.create).not.toHaveBeenCalled();
   });
 
-  it('warns about price labels, shared first digits and in-house barcodes', () => {
+  it('warns about shared first digits and in-house barcodes', () => {
     const { c } = setup();
     c.add();
     expect(c.warnings().join()).toContain('"Meat scale" already reads');
     c.useUsual('PRICE');
-    expect(c.warnings().join()).toContain('does not sell from price labels');
+    expect(c.warnings()).toEqual([]);
     c.setKind('WEIGHT');
     c.set('prefix', '29');
     expect(c.warnings().join()).toContain('start with 29');

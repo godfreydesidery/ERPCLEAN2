@@ -515,9 +515,9 @@ The till must first be told where these are on your labels. Do this once for eac
 
 With the usual label, `2101234015009` reads as item code `01234` and weight `1.500` kg.
 
-**Prepare the item.** Add the item code from the label (here `01234`, with its zeros) as a barcode of the product. Its base unit must be the kilogram, and it should be set up as *Weighed goods*.
+**Prepare the item.** Add the item code from the label (here `01234`, with its zeros) as a barcode of the product, or use it as the product's own code. Its base unit must be the kilogram, and it should be set up as *Weighed goods*.
 
-**Price labels.** You can choose **Price** under **The label carries**, and the barcode lookup reads the price. The till does not sell from price labels yet: it tells the cashier to add the item by hand. If you can, set the scale to print the weight.
+**Price labels.** Choose **Price** under **The label carries**. At the till the customer pays exactly the price on the label, and stock goes down by the weight that price buys at today's price. If you change the price after the labels are printed, the old labels still charge what they say, so weigh and label again. The tills need the version released with this screen, or a newer one.
 
 **Two labels with the same first digits.** Only one of them reads a label: the one with the lower **Order**. The screen warns you.
 

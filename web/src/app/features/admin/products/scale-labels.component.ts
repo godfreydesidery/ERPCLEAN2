@@ -86,9 +86,6 @@ export class ScaleLabelsComponent {
     const l = this.layout();
     if (!f || !l || this.problem()) return [];
     const out: string[] = [];
-    if (f.kind === 'PRICE') {
-      out.push('The till does not sell from price labels yet: it recognises the item and asks the cashier to add it by weight. If you can, set the scale to print the weight.');
-    }
     const clash = this.rows().find((r) => r.uid !== this.editing()?.uid
       && (r.prefix.startsWith(l.prefix) || l.prefix.startsWith(r.prefix)));
     if (clash) {

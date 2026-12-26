@@ -857,7 +857,7 @@ Stock goes down by the quantity worked out, and the amount is recorded in the au
 
 #### Scale labels (embedded weight or price barcodes)
 
-Deli, butchery and produce items are often weighed on a scale that prints a **scale label** — a barcode carrying the item plus its weight or price. When a weight label is scanned on the till, the system identifies the product and fills in the weight automatically. The till does not sell from price labels yet; the cashier adds the item by hand. The labels are set up once under **Products › Scale Labels** (see *Master Data*, *Scale labels*). On the web checkout you type the quantity yourself.
+Deli, butchery and produce items are often weighed on a scale that prints a **scale label** — a barcode carrying the item plus its weight or price. When a weight label is scanned on the till, the system identifies the product and fills in the weight automatically. When a price label is scanned, the line totals exactly the price on the label. The labels are set up once under **Products › Scale Labels** (see *Master Data*, *Scale labels*). On the web checkout you type the quantity yourself.
 
 #### Reversing a sale, and returning some items
 
