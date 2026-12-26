@@ -682,7 +682,8 @@ class OfflineController extends Notifier<OfflineState> {
 
   /// A restaurant order came on screen, or left it.
   void orderOnScreen(bool open) {
-    if (_orderOpen == open) return;
+    // The register says so a frame after it closed; the app may be gone by then.
+    if (!ref.mounted || _orderOpen == open) return;
     _orderOpen = open;
     if (!open) basketDone();
   }

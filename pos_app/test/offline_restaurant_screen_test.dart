@@ -10,6 +10,7 @@ import 'package:pos_app/features/payment/payment_sheet.dart';
 import 'package:pos_app/features/register/register_screen.dart';
 import 'package:pos_app/features/register/restaurant_register.dart';
 import 'package:pos_app/features/offline/sync_sheet.dart';
+import 'package:pos_app/features/session/session_menu.dart';
 import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/auth.dart';
 import 'package:pos_app/models/context.dart';
@@ -424,6 +425,27 @@ void main() {
       expect(b.state.ordersWaiting, 1);
       expect(b.state.lastSyncError, 'Pay the subscription.');
       expect(find.text('Table 1'), findsWidgets);
+
+      // Signing out with it still here says so first, also when online.
+      expect(b.state.offline, isFalse);
+      bool? out;
+      await t.pumpWidget(UncontrolledProviderScope(
+        container: b.box,
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Consumer(
+            builder: (context, ref, _) => TextButton(
+                onPressed: () async => out = await confirmSignOutWhileOffline(context, ref),
+                child: const Text('leave')),
+          ),
+        ),
+      ));
+      await _settle(t);
+      await _tap(t, find.text('leave'));
+      expect(find.text('1 order waiting to be sent'), findsOneWidget);
+      await _tap(t, find.text('Back'));
+      expect(out, isFalse);
       await _end(t);
     });
   });

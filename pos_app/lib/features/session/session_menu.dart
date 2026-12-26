@@ -206,6 +206,7 @@ class _SessionDrawer extends ConsumerWidget {
     final needsServer = t.sessionNeedsServer;
     if (!app.isWaiter &&
         (off.tillAllowed || off.offline || off.waiting > 0 || off.held.isNotEmpty ||
+            off.ordersWaiting > 0 || off.refusedOrders.isNotEmpty ||
             !off.queueReadable)) {
       out.add(_action(
           off.offline ? Icons.cloud_off : Icons.cloud_upload_outlined,
@@ -214,7 +215,9 @@ class _SessionDrawer extends ConsumerWidget {
               ? t.sessionOfflineWaiting(off.waiting)
               : off.waiting > 0
                   ? t.sessionWaitingToSync(off.waiting)
-                  : t.sessionOfflineSalesSubtitle,
+                  : off.ordersWaiting > 0
+                      ? t.restOffOrdersWaiting(off.ordersWaiting)
+                      : t.sessionOfflineSalesSubtitle,
           enabled: true, onTap: () {
         Navigator.pop(context);
         showOfflineSyncSheet(context);
@@ -2332,15 +2335,19 @@ Future<bool> checkShiftSynced(BuildContext context, WidgetRef ref, PosSession? s
 /// but the cashier is told what it means first: signing in needs the server.
 Future<bool> confirmSignOutWhileOffline(BuildContext context, WidgetRef ref) async {
   final off = ref.read(offlineControllerProvider);
-  if (!off.offline && off.waiting == 0) return true;
+  if (!off.offline && off.waiting == 0 && off.ordersWaiting == 0) return true;
   final go = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
       title: Text(dialogContext.l10n.sessionSignOutQuestion),
-      content: Text(off.offline
-          ? dialogContext.l10n.sessionSignOutOfflineBody(off.waiting)
-          : dialogContext.l10n.sessionSignOutWaitingBody(off.waiting)),
+      content: Text([
+        if (off.offline)
+          dialogContext.l10n.sessionSignOutOfflineBody(off.waiting)
+        else if (off.waiting > 0)
+          dialogContext.l10n.sessionSignOutWaitingBody(off.waiting),
+        if (off.ordersWaiting > 0) dialogContext.l10n.restOffOrdersWaiting(off.ordersWaiting),
+      ].join('\n\n')),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(dialogContext, false), child: Text(dialogContext.l10n.commonBack)),
