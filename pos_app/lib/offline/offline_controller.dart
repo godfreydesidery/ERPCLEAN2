@@ -8,6 +8,7 @@ import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../l10n/l10n.dart';
 import '../models/enums.dart';
+import '../models/offers.dart';
 import '../models/pharmacy.dart';
 import '../models/pos.dart';
 import '../models/restaurant.dart';
@@ -505,7 +506,16 @@ class OfflineController extends Notifier<OfflineState> {
           rule = await ref.read(pharmacyServiceProvider).policy(ctx.companyId);
         } catch (_) {/* keep the last one read */}
       }
-      await _catalog.save(snap.copyWith(till: till, pharmacyPolicy: rule));
+      final previous = _catalog.snapshot;
+      // Another branch's offers are never kept; the last read ones of this branch are.
+      final kept = previous.companyId == ctx.companyId && previous.branchUid == ctx.branchUid
+          ? previous.offers
+          : null;
+      var offers = kept ?? const TillOffers();
+      try {
+        offers = await ref.read(offerServiceProvider).offers(ctx.companyId) ?? const TillOffers();
+      } catch (_) {/* keep the last ones */}
+      await _catalog.save(snap.copyWith(till: till, pharmacyPolicy: rule, offers: offers));
       state = state.copyWith(
         refreshing: false,
         pricesAsOf: snap.pricesAsOf,

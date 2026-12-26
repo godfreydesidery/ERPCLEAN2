@@ -8,6 +8,7 @@ import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
+import '../../state/basket_offers.dart';
 import '../../state/cart_controller.dart';
 import '../../state/sold_out_store.dart';
 import '../../widgets/ui.dart';
@@ -33,6 +34,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   void _refreshSoldOut() {
     if (!mounted || ref.read(appControllerProvider).mode == BusinessMode.restaurant) return;
     unawaited(ref.read(soldOutProvider.notifier).refresh());
+    unawaited(ref.read(basketOffersProvider.notifier).refresh());
   }
 
   /// A sale, tip or deposit that never got its answer is settled first.

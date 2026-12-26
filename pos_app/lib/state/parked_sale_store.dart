@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
+import '../models/offers.dart';
 import '../models/pharmacy.dart';
 import '../models/stock_batch.dart';
 import 'cart_controller.dart';
@@ -86,6 +87,7 @@ class ParkedSale {
     this.customer,
     this.notes,
     this.prescriptions = const {},
+    this.billDiscount,
   });
 
   final String id;
@@ -98,6 +100,9 @@ class ParkedSale {
   /// Product id → prescription, by uid only (ERP ADR-0087): no patient names,
   /// reasons or approvals wait on the till.
   final Map<String, PrescriptionLink> prescriptions;
+
+  /// Kept without its approval, which was for that moment only.
+  final BillDiscount? billDiscount;
 
   /// The on-screen total when parked — a label for the Recall list only.
   final double previewTotal;
@@ -121,6 +126,7 @@ class ParkedSale {
         'currency': currency,
         if (prescriptions.isNotEmpty)
           'prescriptions': {for (final e in prescriptions.entries) e.key: e.value.toJson()},
+        'billDiscount': ?billDiscount?.toJson(),
       };
 
   factory ParkedSale.fromJson(Map<String, dynamic> j) => ParkedSale(
@@ -142,6 +148,7 @@ class ParkedSale {
           for (final e in ((j['prescriptions'] as Map?) ?? const {}).entries)
             e.key.toString(): PrescriptionLink.fromJson((e.value as Map).cast<String, dynamic>()),
         },
+        billDiscount: BillDiscount.fromJson(j['billDiscount']),
       );
 
   /// Snapshot of the active (non-voided) lines of [cart].
@@ -171,6 +178,7 @@ class ParkedSale {
         previewTotal: cart.previewSubtotal,
         currency: cart.currency,
         prescriptions: cart.dispensing.links,
+        billDiscount: cart.billDiscount,
       );
 }
 

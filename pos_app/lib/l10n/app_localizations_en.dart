@@ -5911,4 +5911,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pharmTotalChanged => 'The total changed. Take the payment again.';
+
+  @override
+  String get offerPriceNotReady => 'The price could not be checked. Try again.';
+
+  @override
+  String offerNewTotal(String amount) {
+    return 'The price changed. The new total is $amount. Take the payment again.';
+  }
+
+  @override
+  String get offerYouSaved => 'You saved';
+
+  @override
+  String get offerBuyMany => 'Price for buying many';
+
+  @override
+  String get offerChecking => 'Checking the price…';
+
+  @override
+  String get offerSimpleOnly =>
+      'Without internet only simple price offers apply.';
+
+  @override
+  String get billDiscTitle => 'Bill discount';
+
+  @override
+  String get billDiscReason => 'Reason';
+
+  @override
+  String get billDiscDamaged => 'Damaged goods';
+
+  @override
+  String get billDiscLoyal => 'Loyal customer';
+
+  @override
+  String get billDiscBulk => 'Buying many';
+
+  @override
+  String get billDiscMatch => 'Matching another shop\'s price';
+
+  @override
+  String get billDiscRounding => 'Rounding';
+
+  @override
+  String get billDiscOther => 'Other';
+
+  @override
+  String billDiscApproval(String amount, String reason) {
+    return 'Bill discount $amount ($reason)';
+  }
+
+  @override
+  String get billDiscNotOffline =>
+      'Remove the bill discount: it needs internet.';
+
+  @override
+  String get prtYouSaved => 'YOU SAVED:';
+
+  @override
+  String get prtBillDiscount => 'INCL. BILL DISCOUNT:';
+
+  @override
+  String get pharmQtyNeeded => 'Enter a quantity greater than zero.';
 }

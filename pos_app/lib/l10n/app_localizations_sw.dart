@@ -5931,4 +5931,67 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get pharmTotalChanged => 'Jumla imebadilika. Chukua malipo tena.';
+
+  @override
+  String get offerPriceNotReady => 'Bei haikuweza kuhakikiwa. Jaribu tena.';
+
+  @override
+  String offerNewTotal(String amount) {
+    return 'Bei imebadilika. Jumla mpya ni $amount. Chukua malipo tena.';
+  }
+
+  @override
+  String get offerYouSaved => 'Umeokoa';
+
+  @override
+  String get offerBuyMany => 'Bei ya kununua nyingi';
+
+  @override
+  String get offerChecking => 'Inahakiki bei…';
+
+  @override
+  String get offerSimpleOnly =>
+      'Bila intaneti, ofa rahisi za bei tu ndizo zinatumika.';
+
+  @override
+  String get billDiscTitle => 'Punguzo la bili';
+
+  @override
+  String get billDiscReason => 'Sababu';
+
+  @override
+  String get billDiscDamaged => 'Bidhaa zimeharibika';
+
+  @override
+  String get billDiscLoyal => 'Mteja wa kudumu';
+
+  @override
+  String get billDiscBulk => 'Ananunua nyingi';
+
+  @override
+  String get billDiscMatch => 'Kulingana na bei ya duka lingine';
+
+  @override
+  String get billDiscRounding => 'Kukamilisha hesabu';
+
+  @override
+  String get billDiscOther => 'Nyingine';
+
+  @override
+  String billDiscApproval(String amount, String reason) {
+    return 'Punguzo la bili $amount ($reason)';
+  }
+
+  @override
+  String get billDiscNotOffline =>
+      'Ondoa punguzo la bili: linahitaji intaneti.';
+
+  @override
+  String get prtYouSaved => 'UMEOKOA:';
+
+  @override
+  String get prtBillDiscount => 'PAMOJA NA PUNGUZO LA BILI:';
+
+  @override
+  String get pharmQtyNeeded => 'Weka idadi zaidi ya sifuri.';
 }

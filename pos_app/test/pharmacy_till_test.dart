@@ -11,6 +11,7 @@ import 'package:pos_app/features/pharmacy/dispensing.dart';
 import 'package:pos_app/features/pharmacy/medicine_widgets.dart';
 import 'package:pos_app/features/pharmacy/prescription_dialog.dart';
 import 'package:pos_app/features/register/pharmacy_register.dart';
+import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/catalog.dart';
 import 'package:pos_app/models/enums.dart';
 import 'package:pos_app/models/pharmacy.dart';
@@ -104,12 +105,17 @@ void main() {
   }
 
   Future<void> show(WidgetTester t, OfflineFixture f, Widget child,
-      {Size size = const Size(1024, 768)}) async {
+      {Size size = const Size(1024, 768), Locale? locale}) async {
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(UncontrolledProviderScope(
-        container: f.container, child: MaterialApp(home: Scaffold(body: child))));
+        container: f.container,
+        child: MaterialApp(
+            locale: locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(body: child))));
     await t.pumpAndSettle();
   }
 
@@ -167,6 +173,79 @@ void main() {
         'authorisedByUid': 'PH1',
       });
       expect(jsonEncode(state(f).buildRequest('S')), isNot(contains('RX-0001')));
+    });
+
+    for (final sw in [false, true]) {
+      for (final size in const [Size(360, 700), Size(1024, 768)]) {
+        testWidgets('the quantity is typed, ${size.width.toInt()} ${sw ? 'sw' : 'en'}', (t) async {
+          final f = fixture();
+          ring(f, amoxB);
+          final id = state(f).lines.single.localId;
+          cartOf(f).setDispensing(Dispensing(
+              reason: 'x',
+              override: DispensingApproval(
+                  uid: 'PH1', name: '', covers: CartState.coverageOf(state(f).lines))));
+          expect(dispensing(f)!['authorisedByUid'], 'PH1');
+          await show(t, f, const PharmacyRegister(), size: size, locale: Locale(sw ? 'sw' : 'en'));
+          final cancel = sw ? 'Ghairi' : 'Cancel';
+          await tapKey(t, 'qty-$id');
+          expect(find.text(cancel), findsOneWidget);
+          // A fraction, nothing, zero and a barcode are refused; the box stays.
+          for (final bad in ['1.5', '', '0', '-2', '1,5', '6001234567']) {
+            await t.enterText(find.byKey(const Key('qty-box')), bad);
+            await t.testTextInput.receiveAction(TextInputAction.done);
+            await t.pumpAndSettle();
+            expect(t.takeException(), isNull);
+            expect(find.byType(AlertDialog), findsOneWidget, reason: bad);
+            expect(state(f).lines.single.quantity, 1, reason: bad);
+          }
+          expect(dispensing(f)!['authorisedByUid'], 'PH1');
+          await t.enterText(find.byKey(const Key('qty-box')), '21');
+          await t.testTextInput.receiveAction(TextInputAction.done);
+          await t.pumpAndSettle();
+          expect(find.byType(AlertDialog), findsNothing);
+          expect(state(f).lines.single.quantity, 21);
+          expect(dispensing(f)!.containsKey('authorisedByUid'), isFalse,
+              reason: 'the approval was for one');
+          await t.tap(find.byIcon(Icons.add).last);
+          await t.pumpAndSettle();
+          expect(state(f).lines.single.quantity, 22);
+          await tapKey(t, 'qty-$id');
+          await t.tap(find.text(cancel));
+          await t.pumpAndSettle();
+          expect(state(f).lines.single.quantity, 22);
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('a fractional unit takes a fraction; a tracked item asks for its numbers',
+        (t) async {
+      final f = fixture();
+      cartOf(f).addProduct(amoxB, Unit(
+          id: '9', uid: 'U-L', code: 'L', name: 'Litre', symbol: null, decimalPlaces: 3,
+          fractional: true));
+      cartOf(f).setLinePrice(state(f).selectedId!, 1000);
+      ring(f, Product.fromJson(const {
+        'id': '30', 'uid': 'P30', 'code': 'M30', 'name': 'Glucose meter',
+        'baseUnitUid': 'U-PCS', 'baseUnitName': 'Piece', 'serialTracked': true, 'stockable': true,
+      }));
+      final [liquid, meter] = [for (final l in state(f).lines) l.localId];
+      expect(state(f).lines.last.product.needsSerials, isTrue);
+      await show(t, f, const PharmacyRegister(), size: const Size(360, 700));
+      await tapKey(t, 'qty-$liquid');
+      await t.enterText(find.byKey(const Key('qty-box')), '0.25');
+      await t.tap(find.text('Apply'));
+      await t.pumpAndSettle();
+      expect(state(f).lines.first.quantity, 0.25);
+      await tapKey(t, 'qty-$meter');
+      await t.enterText(find.byKey(const Key('qty-box')), '2');
+      await t.tap(find.text('Apply'));
+      await t.pumpAndSettle();
+      expect(state(f).lines.last.quantity, 2);
+      expect(find.byKey(const Key('qty-box')), findsNothing);
+      expect(find.byType(Dialog), findsOneWidget, reason: 'the serial numbers');
+      expect(t.takeException(), isNull);
     });
 
     test('an approval ends when the medicines change', () {

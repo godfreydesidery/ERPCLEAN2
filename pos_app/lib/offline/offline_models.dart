@@ -55,6 +55,9 @@ class OfflineLine {
     required this.vatFraction,
     required this.vatStatus,
     this.saleAmount,
+    this.offerUid,
+    this.offerName,
+    this.offerDiscount = 0,
   });
 
   final String productId;
@@ -78,16 +81,27 @@ class OfflineLine {
   /// #487 — the money asked for when the line was sold by amount, else null.
   final double? saleAmount;
 
+  /// The price-off the till applied (ERP ADR-0086) and what it took off, in
+  /// [unitPrice]'s VAT basis. [unitPrice] stays the list price.
+  final String? offerUid;
+  final String? offerName;
+  final double offerDiscount;
+
+  /// The offer's saving, VAT included.
+  double offerSaving(int minorUnits) => priceInclusive
+      ? offerDiscount
+      : offerDiscount + roundMinor(offerDiscount * vatFraction, minorUnits);
+
   /// Net, VAT and gross of the line, rounded per line as the server does
   /// (`InvoiceTotalsCalculator`): a NET price adds VAT on top, a GROSS price
   /// takes it out. For the printed receipt; the server derives its own.
   ({double net, double vat, double gross}) amounts(int minorUnits) {
     if (priceInclusive) {
-      final gross = roundMinor(quantity * unitPrice, minorUnits);
+      final gross = roundMinor(quantity * unitPrice - offerDiscount, minorUnits);
       final net = roundMinor(gross / (1 + vatFraction), minorUnits);
       return (net: net, vat: roundMinor(gross - net, minorUnits), gross: gross);
     }
-    final net = roundMinor(quantity * unitPrice, minorUnits);
+    final net = roundMinor(quantity * unitPrice - offerDiscount, minorUnits);
     final vat = roundMinor(net * vatFraction, minorUnits);
     return (net: net, vat: vat, gross: net + vat);
   }
@@ -99,6 +113,7 @@ class OfflineLine {
         'unitPrice': unitPrice,
         'priceInclusive': priceInclusive,
         'saleAmount': ?saleAmount,
+        if (offerUid != null) ...{'offerUid': offerUid, 'offerDiscount': offerDiscount},
       };
 
   Map<String, dynamic> toJson() => {
@@ -114,6 +129,11 @@ class OfflineLine {
         'vatFraction': vatFraction,
         'vatStatus': vatStatus,
         'saleAmount': ?saleAmount,
+        if (offerUid != null) ...{
+          'offerUid': offerUid,
+          'offerName': offerName,
+          'offerDiscount': offerDiscount,
+        },
       };
 
   factory OfflineLine.fromJson(Map<String, dynamic> j) => OfflineLine(
@@ -129,6 +149,9 @@ class OfflineLine {
         vatFraction: asNumOr(j['vatFraction']),
         vatStatus: asStrOr(j['vatStatus'], 'STANDARD'),
         saleAmount: (j['saleAmount'] as num?)?.toDouble(),
+        offerUid: asStr(j['offerUid']),
+        offerName: asStr(j['offerName']),
+        offerDiscount: asNumOr(j['offerDiscount']),
       );
 }
 

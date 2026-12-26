@@ -341,9 +341,16 @@ String buildReceiptText({
         if (l.quantity != 1) {
           lines.add('  @ ${formatAmount(l.unitPriceAmount)}');
         }
-        if (l.lineDiscountAmount > 0) {
-          lines.add(t.prtLessDiscount(formatAmount(l.lineDiscountAmount)));
+        if (l.offerDiscount > 0) {
+          final off = '-${formatAmount(l.offerDiscount)}';
+          final named = wrapText(l.offerName ?? '', _max(8, width - off.length - 3));
+          for (final part in named.take(named.length - 1)) {
+            lines.add('  $part');
+          }
+          lines.add(leftRight('  ${named.last}', off, width));
         }
+        final rest = l.lineDiscountAmount - l.offerDiscount;
+        if (rest > 0.0001) lines.add(t.prtLessDiscount(formatAmount(rest)));
       }
       lines.addAll(serialLines(l, width, t));
       lines.addAll(batchLines(l, width, t));
@@ -373,6 +380,12 @@ String buildReceiptText({
         labelValue(t.prtTotalTax, formatAmount(inv.vatTotalAmount), width));
     lines.addAll(labelValue(t.prtTotalInclTax,
         '${inv.currency} ${formatAmount(inv.grossTotalAmount)}', width));
+    if (inv.billDiscount > 0) {
+      lines.addAll(labelValue(t.prtBillDiscount, formatAmount(inv.billDiscount), width));
+    }
+    if (inv.offerSaving > 0) {
+      lines.addAll(labelValue(t.prtYouSaved, formatAmount(inv.offerSaving), width));
+    }
     lines.add(doubleRule(width));
     for (final p in receipt.payments) {
       if (p.goodsReturned > 0) {

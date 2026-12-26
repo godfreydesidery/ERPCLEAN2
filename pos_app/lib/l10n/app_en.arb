@@ -8104,5 +8104,41 @@
   "pharmOffSkip": "Sell without the details",
   "pharmOffNeedNames": "Enter the patient and the prescriber.",
   "pharmPendingTitle": "Details needed to finish the sale",
-  "pharmTotalChanged": "The total changed. Take the payment again."
+  "pharmTotalChanged": "The total changed. Take the payment again.",
+  "offerPriceNotReady": "The price could not be checked. Try again.",
+  "offerNewTotal": "The price changed. The new total is {amount}. Take the payment again.",
+  "@offerNewTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "offerYouSaved": "You saved",
+  "offerBuyMany": "Price for buying many",
+  "offerChecking": "Checking the price…",
+  "offerSimpleOnly": "Without internet only simple price offers apply.",
+  "billDiscTitle": "Bill discount",
+  "billDiscReason": "Reason",
+  "billDiscDamaged": "Damaged goods",
+  "billDiscLoyal": "Loyal customer",
+  "billDiscBulk": "Buying many",
+  "billDiscMatch": "Matching another shop's price",
+  "billDiscRounding": "Rounding",
+  "billDiscOther": "Other",
+  "billDiscApproval": "Bill discount {amount} ({reason})",
+  "@billDiscApproval": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "billDiscNotOffline": "Remove the bill discount: it needs internet.",
+  "prtYouSaved": "YOU SAVED:",
+  "prtBillDiscount": "INCL. BILL DISCOUNT:",
+  "pharmQtyNeeded": "Enter a quantity greater than zero."
 }

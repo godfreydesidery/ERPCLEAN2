@@ -16,6 +16,7 @@ import '../../offline/offline_restaurant.dart';
 import '../../offline/offline_sale.dart';
 import '../../offline/secret_cipher.dart';
 import '../../services/customer_display/customer_display.dart';
+import '../../state/basket_offers.dart';
 import '../../state/basket_pricer.dart';
 import '../../state/cart_controller.dart';
 import '../../state/pending_sale_store.dart';
@@ -41,6 +42,9 @@ import '../restaurant/tips.dart';
 Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
     {String? reuseKey}) async {
   final ctrl = ref.read(offlineControllerProvider.notifier);
+  // The offers running right now, by the till's clock (ERP ADR-0086).
+  await ref.read(basketOffersProvider.notifier).ensure();
+  if (!context.mounted) return;
   final cart = ref.read(cartProvider);
   final problem = ctrl.sellingProblem() ?? offlineBasketProblem(cart);
   if (problem != null) {
@@ -488,6 +492,13 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                 const Divider(),
                 ..._chargeRows(),
                 _sum(context.l10n.payTotal, due, bold: true),
+                if (_resto == null && ref.watch(basketOffersProvider).enabled) ...[
+                  if ((cart.quote?.offerSaving ?? 0) > 0)
+                    _sum(context.l10n.offerYouSaved, cart.quote!.offerSaving,
+                        color: AppColors.payD),
+                  Text(context.l10n.offerSimpleOnly,
+                      style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+                ],
                 _sum(context.l10n.payPaid, _paid + (_boxTender()?.amount ?? 0)),
                 if (change > 0) _sum(context.l10n.payChangeCash, change, color: AppColors.payD),
                 ..._tipRows(change),

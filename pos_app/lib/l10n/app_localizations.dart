@@ -9758,6 +9758,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The total changed. Take the payment again.'**
   String get pharmTotalChanged;
+
+  /// No description provided for @offerPriceNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The price could not be checked. Try again.'**
+  String get offerPriceNotReady;
+
+  /// No description provided for @offerNewTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'The price changed. The new total is {amount}. Take the payment again.'**
+  String offerNewTotal(String amount);
+
+  /// No description provided for @offerYouSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'You saved'**
+  String get offerYouSaved;
+
+  /// No description provided for @offerBuyMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Price for buying many'**
+  String get offerBuyMany;
+
+  /// No description provided for @offerChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the price…'**
+  String get offerChecking;
+
+  /// No description provided for @offerSimpleOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Without internet only simple price offers apply.'**
+  String get offerSimpleOnly;
+
+  /// No description provided for @billDiscTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill discount'**
+  String get billDiscTitle;
+
+  /// No description provided for @billDiscReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get billDiscReason;
+
+  /// No description provided for @billDiscDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged goods'**
+  String get billDiscDamaged;
+
+  /// No description provided for @billDiscLoyal.
+  ///
+  /// In en, this message translates to:
+  /// **'Loyal customer'**
+  String get billDiscLoyal;
+
+  /// No description provided for @billDiscBulk.
+  ///
+  /// In en, this message translates to:
+  /// **'Buying many'**
+  String get billDiscBulk;
+
+  /// No description provided for @billDiscMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching another shop\'s price'**
+  String get billDiscMatch;
+
+  /// No description provided for @billDiscRounding.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounding'**
+  String get billDiscRounding;
+
+  /// No description provided for @billDiscOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get billDiscOther;
+
+  /// No description provided for @billDiscApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill discount {amount} ({reason})'**
+  String billDiscApproval(String amount, String reason);
+
+  /// No description provided for @billDiscNotOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the bill discount: it needs internet.'**
+  String get billDiscNotOffline;
+
+  /// No description provided for @prtYouSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'YOU SAVED:'**
+  String get prtYouSaved;
+
+  /// No description provided for @prtBillDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'INCL. BILL DISCOUNT:'**
+  String get prtBillDiscount;
+
+  /// No description provided for @pharmQtyNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a quantity greater than zero.'**
+  String get pharmQtyNeeded;
 }
 
 class _AppLocalizationsDelegate

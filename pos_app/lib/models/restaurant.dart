@@ -490,7 +490,11 @@ class RestaurantBill {
     this.customerName,
     this.delivery,
     this.charges,
+    this.offerSaving = 0,
   });
+
+  /// What offers took off, VAT included (ERP ADR-0086).
+  final double offerSaving;
 
   final String orderUid;
   final String orderNumber;
@@ -537,6 +541,7 @@ class RestaurantBill {
       customerName: customerName ?? order.customerName,
       delivery: order.delivery,
       charges: charges,
+      offerSaving: offerSaving,
     );
   }
 
@@ -558,6 +563,7 @@ class RestaurantBill {
         customerName: asStr(j['customerName']),
         delivery: _deliveryOf(j),
         charges: BillCharges.parse(j),
+        offerSaving: asNumOr(j['offerSaving']),
       );
 }
 
@@ -567,6 +573,8 @@ class BillLine {
     required this.quantity,
     required this.unitPrice,
     required this.amount,
+    this.offerName,
+    this.offerSaving = 0,
   });
 
   final String productName;
@@ -574,11 +582,17 @@ class BillLine {
   final double unitPrice;
   final double amount;
 
+  /// The offer already taken off [unitPrice] and [amount].
+  final String? offerName;
+  final double offerSaving;
+
   factory BillLine.fromJson(Map<String, dynamic> j) => BillLine(
         productName: asStrOr(j['productName'], 'Item'),
         quantity: asNumOr(j['quantity']),
         unitPrice: asNumOr(j['unitPrice']),
         amount: asNumOr(j['amount']),
+        offerName: asStr(j['offerName']),
+        offerSaving: asNumOr(j['offerSaving']),
       );
 }
 

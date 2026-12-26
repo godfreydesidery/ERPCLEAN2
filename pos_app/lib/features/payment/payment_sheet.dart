@@ -16,6 +16,7 @@ import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/customer_account.dart';
 import '../../models/enums.dart';
+import '../../models/offers.dart';
 import '../../models/parties.dart';
 import '../../models/pharmacy.dart';
 import '../../models/restaurant.dart';
@@ -24,6 +25,7 @@ import '../../offline/offline_controller.dart';
 import '../../offline/offline_providers.dart';
 import '../../services/customer_display/customer_display.dart';
 import '../../state/app_controller.dart';
+import '../../state/basket_offers.dart';
 import '../../state/cart_controller.dart';
 import '../../state/price_cache.dart';
 import '../../state/pending_sale_store.dart';
@@ -36,6 +38,7 @@ import '../customer_account/customer_account.dart';
 import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
 import '../pharmacy/dispensing.dart';
+import '../register/offer_widgets.dart';
 import '../receipt/receipt_view.dart';
 import '../register/batch_entry.dart';
 import '../register/serial_entry.dart';
@@ -75,6 +78,8 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
     await showCustomerPicker(context, ref);
     if (!context.mounted || ref.read(cartProvider).customer == null) return;
   }
+  // ERP ADR-0086: the total the customer is told is the server's own.
+  if (!await basketPriced(context, ref) || !context.mounted) return;
   _offlineHandoffKey = null;
   final receipt = await showDialog<Receipt>(
     context: context,
@@ -476,7 +481,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // manager approval) before reaching the request, and _busy is false across
     // those gaps — so two taps could otherwise queue two runs of this method.
     if (_busy) return;
-    final cart = ref.read(cartProvider);
+    var cart = ref.read(cartProvider);
     final app = ref.read(appControllerProvider);
     final session = app.shift;
     if (session == null) return;
@@ -489,6 +494,11 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         _amountCtrl.clear();
       });
     }
+
+    // A quote does not live for ever. A retry of an unanswered sale goes as it was.
+    if (_resto == null && !_ambiguous && !await _reprice()) return;
+    if (!mounted) return;
+    cart = ref.read(cartProvider);
 
     final hasUnpriced = _hasUnpriced;
     final knownGross = !hasUnpriced && _gross > 0;
@@ -780,6 +790,31 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     }
   }
 
+  /// Prices the basket again when its price is gone or old. False when there is
+  /// no price, or the total moved: the payment taken was for another total.
+  Future<bool> _reprice() async {
+    final before = _gross;
+    setState(() => _busy = true);
+    final problem = await ref.read(basketOffersProvider.notifier).ensure();
+    if (!mounted) return false;
+    setState(() => _busy = false);
+    if (problem != null) {
+      showToast(context, problem);
+      return false;
+    }
+    if ((_gross - before).abs() < 0.0001) return true;
+    _dropPayment();
+    showToast(context, context.l10n.offerNewTotal(formatAmount(_gross)));
+    return false;
+  }
+
+  void _dropPayment() => setState(() {
+        _tenders.clear();
+        _amountCtrl.clear();
+        _refAnswers.clear();
+        _onAccountConfirmed = null;
+      });
+
   /// Decides what the refusal means for the till.
   ///
   /// **This is the K11 defect.** The old rule was "409 = undecided, keep the
@@ -838,7 +873,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       status: status,
       errorCode: e.errorCode,
       hasUnapprovedDiscount: _resto == null
-          ? ref.read(cartProvider).linesNeedingDiscountApproval.isNotEmpty
+          ? ref.read(cartProvider).linesNeedingDiscountApproval.isNotEmpty ||
+              ref.read(cartProvider).billDiscountUnapproved
           : (_quote?.discountTotal ?? 0) > 0 && _discAuthoriserUid == null,
     );
     // A refused complimentary approval is asked for again on the next attempt.
@@ -860,10 +896,26 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       if (uid != null) ref.invalidate(customerAccountProvider(uid));
     }
 
+    // ERP ADR-0086: an offer began, ended or ran out since the price was shown.
+    // Nothing was written: show the new total and take the payment again.
+    String? moved;
+    if (_resto == null && !undecided && (code == kPriceChanged || code == kOffersOff)) {
+      final offers = ref.read(basketOffersProvider.notifier);
+      if (code == kOffersOff) {
+        ref.read(cartProvider.notifier).setBillDiscount(null);
+        await offers.refresh(force: true);
+      }
+      offers.priceChanged();
+      final problem = await offers.ensure();
+      if (!mounted) return;
+      _dropPayment();
+      moved = problem ?? context.l10n.offerNewTotal(formatAmount(_gross));
+    }
+
     setState(() {
       _busy = false;
       _ambiguous = undecided;
-      _rejection = undecided ? null : e.message;
+      _rejection = undecided ? null : moved ?? e.message;
       // Keep the server's own words either way. When the outcome is undecided the
       // banner above still leads with "press Retry"; this only preserves the
       // explanation that used to be dropped on the floor.
@@ -882,7 +934,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       showToast(context, context.l10n.payBasketTooOld);
       return;
     }
-    if (!e.isAmbiguousWrite) showToast(context, e.message);
+    if (!e.isAmbiguousWrite) showToast(context, moved ?? e.message);
   }
 
   /// Asks a manager to authorise the discounts the server would not take on the
@@ -920,12 +972,17 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       await _complete();
       return;
     }
-    final lines = ref.read(cartProvider).linesNeedingDiscountApproval;
-    if (lines.isEmpty) return;
-    final detail = lines
-        .map((l) =>
-            context.l10n.payDiscountLineDetail(l.product.name, formatAmount(l.lineDiscountAmount)))
-        .join('\n');
+    final cart = ref.read(cartProvider);
+    final lines = cart.linesNeedingDiscountApproval;
+    final bill = cart.billDiscountUnapproved ? cart.billDiscount : null;
+    if (lines.isEmpty && bill == null) return;
+    final detail = [
+      for (final l in lines)
+        context.l10n.payDiscountLineDetail(l.product.name, formatAmount(l.lineDiscountAmount)),
+      if (bill != null)
+        context.l10n.billDiscApproval(formatAmount(cart.quote?.billDiscountAmount ?? 0),
+            bill.reason.labelIn(context.l10n)),
+    ].join('\n');
     final approval = await showManagerApproval(
       context,
       ref,
@@ -946,6 +1003,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     for (final l in lines) {
       ctrl.setDiscountAuthorisation(l.localId, uid, approval.approverLabel);
     }
+    if (bill != null) ctrl.approveBillDiscount(uid);
     setState(() {
       _rejection = null;
       _serverDetail = null;
@@ -1190,6 +1248,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       final crowded = _rejection != null ||
           _ambiguous ||
           _hasExtras ||
+          (_resto == null && ref.read(basketOffersProvider).enabled) ||
           (customer != null && !customer.isWalkIn);
       body = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1306,6 +1365,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           const Divider(),
           ..._chargeRows(),
           _summaryRow(context.l10n.payTotal, _billTotal, bold: true),
+          if (_resto == null && (cart.quote?.offerSaving ?? 0) > 0)
+            _summaryRow(context.l10n.offerYouSaved, cart.quote!.offerSaving, accent: true),
           ..._depositRows(),
           _summaryRow(context.l10n.payPaid, _paid),
           if (_onAccount && _onAccountPreview > 0)
@@ -1785,7 +1846,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          if (_resto != null) ...[
+          if (_resto != null || ref.watch(basketOffersProvider).enabled) ...[
             _discountRow(),
             const SizedBox(height: 4),
           ],
@@ -1838,34 +1899,82 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// Restaurant order discount: a percent or an amount, priced exactly by the
   /// server (quote) before anything is paid.
   Widget _discountRow() {
-    final off = _quote?.discountTotal ?? 0;
+    final basket = _resto == null ? ref.watch(cartProvider) : null;
+    final off = basket != null
+        ? basket.quote?.billDiscountAmount ?? 0
+        : _quote?.discountTotal ?? 0;
+    final percent = basket != null ? basket.billDiscount?.percent : _discPercent;
     return Row(
       children: [
-        Text(context.l10n.payDiscount,
-            style: const TextStyle(color: AppColors.ink2, fontSize: 12.5)),
-        const SizedBox(width: 8),
         Expanded(
-          child: off > 0
-              ? Text(
-                  '− ${formatAmount(off)}${_discPercent != null ? ' (${formatAmount(_discPercent!, decimals: 0)}%)' : ''}',
-                  overflow: TextOverflow.ellipsis,
-                  style: numStyle(size: 13, weight: FontWeight.w700, color: AppColors.payD))
-              : const SizedBox.shrink(),
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(basket != null ? context.l10n.billDiscTitle : context.l10n.payDiscount,
+                  style: const TextStyle(color: AppColors.ink2, fontSize: 12.5)),
+              if (off > 0)
+                Text(
+                    '− ${formatAmount(off)}${percent != null ? ' (${formatAmount(percent, decimals: 0)}%)' : ''}',
+                    overflow: TextOverflow.ellipsis,
+                    style: numStyle(size: 13, weight: FontWeight.w700, color: AppColors.payD)),
+            ],
+          ),
         ),
         if (off > 0)
           IconButton(
             tooltip: context.l10n.payRemoveDiscount,
             visualDensity: VisualDensity.compact,
-            onPressed: _busy ? null : _clearDiscount,
+            onPressed: _busy || _ambiguous
+                ? null
+                : basket != null
+                    ? () => _setBillDiscount(null)
+                    : _clearDiscount,
             icon: const Icon(Icons.close, size: 18),
           ),
         TextButton.icon(
-          onPressed: _busy ? null : _askDiscount,
+          key: const Key('pay-bill-discount'),
+          onPressed: _busy || _ambiguous
+              ? null
+              : basket != null
+                  ? _askBillDiscount
+                  : _askDiscount,
           icon: const Icon(Icons.percent, size: 16),
           label: Text(off > 0 ? context.l10n.payDiscountChange : context.l10n.commonAdd),
         ),
       ],
     );
+  }
+
+  Future<void> _askBillDiscount() async {
+    final answer =
+        await askBillDiscount(context, currency: ref.read(cartProvider).currency);
+    if (answer != null && mounted) await _setBillDiscount(answer);
+  }
+
+  /// Puts [discount] on the bill, or takes it off, and shows the new total. A
+  /// discount the server will not price is not kept.
+  Future<void> _setBillDiscount(BillDiscount? discount) async {
+    final cart = ref.read(cartProvider.notifier);
+    final before = ref.read(cartProvider).billDiscount;
+    cart.setBillDiscount(discount);
+    setState(() => _busy = true);
+    final offers = ref.read(basketOffersProvider.notifier);
+    final problem = await offers.ensure();
+    if (!mounted) return;
+    if (problem != null) {
+      cart.setBillDiscount(before);
+      await offers.ensure();
+      if (!mounted) return;
+    }
+    setState(() {
+      _busy = false;
+      _rejection = null;
+      _offerDiscountApproval = false;
+    });
+    _dropPayment();
+    showToast(context, problem ?? context.l10n.payDiscountApplied(formatAmount(_gross)),
+        ok: problem == null);
   }
 
   void _clearDiscount() => setState(() {
@@ -2103,18 +2212,34 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
 
 /// The order discount a cashier keys: a percent or an amount, never both.
 Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext context,
-    {required String currency}) {
+    {required String currency}) async {
+  final a = await _askDiscountOf(context, currency: currency, forBill: false);
+  return a == null ? null : (percent: a.percent, amount: a.amount);
+}
+
+/// The discount on a shop's bill, which also says why (ERP ADR-0086).
+Future<BillDiscount?> askBillDiscount(BuildContext context, {required String currency}) async {
+  final a = await _askDiscountOf(context, currency: currency, forBill: true);
+  return a == null ? null : BillDiscount(percent: a.percent, amount: a.amount, reason: a.reason!);
+}
+
+Future<({double? percent, double? amount, BillDiscountReason? reason})?> _askDiscountOf(
+    BuildContext context,
+    {required String currency, required bool forBill}) {
   final ctrl = TextEditingController();
+  BillDiscountReason? reason;
   var byPercent = true;
-  return showDialog<({double? percent, double? amount})>(
+  return showDialog<({double? percent, double? amount, BillDiscountReason? reason})>(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
         final value = double.tryParse(ctrl.text.trim()) ?? 0;
-        final valid = value > 0 && (!byPercent || value <= 100);
+        final valid =
+            value > 0 && (!byPercent || value <= 100) && (!forBill || reason != null);
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: Text(context.l10n.payDiscount),
+          title: Text(forBill ? context.l10n.billDiscTitle : context.l10n.payDiscount),
+          scrollable: true,
           content: SizedBox(
             width: 360,
             child: Column(
@@ -2150,6 +2275,25 @@ Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext conte
                     child: Text(context.l10n.payMax100,
                         style: const TextStyle(color: AppColors.danger, fontSize: 12)),
                   ),
+                if (forBill) ...[
+                  const SizedBox(height: 14),
+                  Text(context.l10n.billDiscReason,
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.ink2)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final r in BillDiscountReason.values)
+                        ChoiceChip(
+                          key: ValueKey('bill-reason-${r.wire}'),
+                          label: Text(r.labelIn(context.l10n)),
+                          selected: reason == r,
+                          onSelected: (_) => setState(() => reason = r),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -2161,7 +2305,12 @@ Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext conte
               label: context.l10n.commonApply,
               onPressed: valid
                   ? () => Navigator.pop(
-                      context, (percent: byPercent ? value : null, amount: byPercent ? null : value))
+                      context,
+                      (
+                        percent: byPercent ? value : null,
+                        amount: byPercent ? null : value,
+                        reason: reason,
+                      ))
                   : null,
             ),
           ],

@@ -16,9 +16,11 @@ import '../../models/auth.dart';
 import '../../models/sale.dart';
 import '../../models/sale_exchange.dart';
 import '../../models/pharmacy.dart';
+import '../../models/offers.dart';
 import '../../models/sale_return.dart';
 import '../../services/receipt_printer.dart';
 import '../../state/app_controller.dart';
+import '../../state/basket_offers.dart';
 import '../../state/cart_controller.dart';
 import '../../state/pending_sale_store.dart';
 import '../../state/price_cache.dart';
@@ -559,6 +561,10 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
           ? await linesNeedingExpiredApproval(ref, message)
           : const <CartLine>[];
       if (!mounted) return;
+      // ERP ADR-0086: the next try asks for the new total first.
+      if (exchange && e.errorCode == kPriceChanged) {
+        ref.read(basketOffersProvider.notifier).priceChanged();
+      }
       setState(() {
         _busy = false;
         _dispensingCode = exchange && isDispensingRefusal(e.errorCode) ? e.errorCode : null;

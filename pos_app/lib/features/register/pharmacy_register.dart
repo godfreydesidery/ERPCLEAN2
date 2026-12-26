@@ -27,6 +27,8 @@ import '../pharmacy/medicine_widgets.dart';
 import '../pharmacy/prescription_dialog.dart';
 import 'pickers.dart';
 import 'batch_entry.dart';
+import 'offer_widgets.dart';
+import 'quantity_dialog.dart';
 import 'serial_entry.dart';
 import '../../state/price_cache.dart';
 import '../restaurant/sold_out.dart';
@@ -701,19 +703,20 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      // The tags go under the name when there is no room beside it.
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Flexible(
-                            child: Text(l.product.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w600)),
-                          ),
-                          if (l.product.restrictedKind.isRestricted) ...[
-                            const SizedBox(width: 6),
-                            const Icon(Icons.warning_amber,
-                                size: 14, color: AppColors.warn),
-                          ],
+                          Text(l.product.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w600)),
+                          if (l.product.restrictedKind.isRestricted)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(Icons.warning_amber,
+                                  size: 14, color: AppColors.warn),
+                            ),
                           if (!l.voided) _shortStockTag(l), if (!l.voided) SerialTag(l),
                         ],
                       ),
@@ -769,15 +772,34 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     return Row(
       children: [
         _qbtn(Icons.remove, () => ctrl.addQuantity(l.localId, -1)),
-        SizedBox(
-          width: 34,
-          child: Text(formatAmount(l.quantity, decimals: l.unit.fractional ? 2 : 0),
-              textAlign: TextAlign.center,
-              style: numStyle(weight: FontWeight.w700)),
+        // The number itself opens a box: 21 tablets is not 20 taps.
+        InkWell(
+          key: Key('qty-${l.localId}'),
+          borderRadius: AppRadii.brSm,
+          onTap: l.voided ? null : () => _editQuantity(l),
+          child: Container(
+            width: 40,
+            height: 36,
+            alignment: Alignment.center,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(formatAmount(l.shownQuantity, decimals: l.unit.fractional ? 2 : 0),
+                  style: numStyle(weight: FontWeight.w700)
+                      .copyWith(decoration: l.voided ? null : TextDecoration.underline)),
+            ),
+          ),
         ),
         _qbtn(Icons.add, () => ctrl.addQuantity(l.localId, 1)),
       ],
     );
+  }
+
+  Future<void> _editQuantity(CartLine l) async {
+    final set = await editLineQuantity(context, l);
+    if (!mounted) return;
+    // A tracked item then needs a number for each unit.
+    if (set && l.product.needsSerials) return _askSerials(l.localId, null);
+    _refocusSearch();
   }
 
   Widget _qbtn(IconData i, VoidCallback onTap) => InkWell(
@@ -837,6 +859,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                 Text(context.l10n.regPreviewNote,
                     style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
                 const SizedBox(height: 14),
+                const OfferSummary(),
                 SizedBox(
                   width: double.infinity,
                   child: PayButton(

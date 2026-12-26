@@ -102,6 +102,10 @@ class SalesInvoice {
     this.hasReturns = false,
     this.returnedGross = 0,
     this.branchId,
+    this.offerSaving = 0,
+    this.billDiscount = 0,
+    this.pointsEarned = 0,
+    this.pointsBalance,
   });
 
   final String id;
@@ -151,6 +155,14 @@ class SalesInvoice {
   /// The branch that made the sale. Null on a receipt kept by an older till.
   final String? branchId;
 
+  /// What offers and the bill discount took off, VAT included (ERP ADR-0086).
+  final double offerSaving;
+  final double billDiscount;
+
+  /// Customer points; the balance is null when the shop has no points.
+  final double pointsEarned;
+  final double? pointsBalance;
+
   factory SalesInvoice.fromJson(Map<String, dynamic> j) => SalesInvoice(
         id: asStrOr(j['id']),
         uid: asStrOr(j['uid']),
@@ -173,6 +185,10 @@ class SalesInvoice {
         hasReturns: asBool(j['hasReturns']),
         returnedGross: asNumOr(j['returnedGross']),
         branchId: asStr(j['branchId']),
+        offerSaving: asNumOr(j['offerSavingAmount']),
+        billDiscount: asNumOr(j['billDiscountAmount']),
+        pointsEarned: asNumOr(j['pointsEarned']),
+        pointsBalance: asNum(j['pointsBalance']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -196,6 +212,10 @@ class SalesInvoice {
         'offlineNumber': offlineNumber,
         'hasReturns': hasReturns,
         'returnedGross': returnedGross,
+        if (offerSaving > 0) 'offerSavingAmount': offerSaving,
+        if (billDiscount > 0) 'billDiscountAmount': billDiscount,
+        if (pointsEarned > 0) 'pointsEarned': pointsEarned,
+        'pointsBalance': ?pointsBalance,
       };
 }
 
@@ -217,6 +237,8 @@ class InvoiceLine {
     this.qtyReturned = 0,
     this.serials = const [],
     this.batches = const [],
+    this.offerName,
+    this.offerDiscount = 0,
   });
 
   final int lineNo;
@@ -241,6 +263,10 @@ class InvoiceLine {
   /// ERP ADR-0083: the batches this line was sold from.
   final List<SoldBatch> batches;
 
+  /// The offer on this line and its part of [lineDiscountAmount] (ERP ADR-0086).
+  final String? offerName;
+  final double offerDiscount;
+
   factory InvoiceLine.fromJson(Map<String, dynamic> j) => InvoiceLine(
         lineNo: asIntOr(j['lineNo']),
         productCode: asStrOr(j['productCode']),
@@ -257,6 +283,8 @@ class InvoiceLine {
         qtyReturned: asNumOr(j['qtyReturned']),
         serials: asList(j['serials'], SoldSerial.fromJson),
         batches: asList(j['batches'], SoldBatch.fromJson),
+        offerName: asStr(j['promotionName']),
+        offerDiscount: asNumOr(j['promotionDiscountAmount']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -275,6 +303,8 @@ class InvoiceLine {
         'qtyReturned': qtyReturned,
         if (serials.isNotEmpty) 'serials': [for (final s in serials) s.toJson()],
         if (batches.isNotEmpty) 'batches': [for (final b in batches) b.toJson()],
+        'promotionName': ?offerName,
+        if (offerDiscount > 0) 'promotionDiscountAmount': offerDiscount,
       };
 }
 

@@ -6,6 +6,7 @@ import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../models/catalog.dart';
 import '../models/enums.dart';
+import '../models/offers.dart';
 import '../models/parties.dart';
 import '../models/pharmacy.dart';
 import '../models/pos.dart';
@@ -71,6 +72,7 @@ class CatalogSnapshot {
     this.pricesAsOf,
     this.sweptAt,
     this.pharmacyPolicy,
+    this.offers,
   });
 
   final String companyId;
@@ -105,6 +107,9 @@ class CatalogSnapshot {
   /// The company's prescription rule (ERP ADR-0087); null when never read.
   final PharmacyPolicy? pharmacyPolicy;
 
+  /// The price-offs this branch's till may apply itself (ERP ADR-0086).
+  final TillOffers? offers;
+
   bool get isEmpty => products.isEmpty;
 
   static String priceKey(String productUid, String? unitUid) => '$productUid|${unitUid ?? ''}';
@@ -126,6 +131,7 @@ class CatalogSnapshot {
     DateTime? pricesAsOf,
     DateTime? sweptAt,
     PharmacyPolicy? pharmacyPolicy,
+    TillOffers? offers,
   }) =>
       CatalogSnapshot(
         companyId: companyId ?? this.companyId,
@@ -144,6 +150,7 @@ class CatalogSnapshot {
         pricesAsOf: pricesAsOf ?? this.pricesAsOf,
         sweptAt: sweptAt ?? this.sweptAt,
         pharmacyPolicy: pharmacyPolicy ?? this.pharmacyPolicy,
+        offers: offers ?? this.offers,
       );
 
   Map<String, dynamic> toJson() => {
@@ -166,6 +173,7 @@ class CatalogSnapshot {
         'pricesAsOf': pricesAsOf?.toUtc().toIso8601String(),
         'sweptAt': sweptAt?.toUtc().toIso8601String(),
         'pharmacyPolicy': ?pharmacyPolicy?.toJson(),
+        'offers': ?offers?.toJson(),
       };
 
   factory CatalogSnapshot.fromJson(Map<String, dynamic> j) {
@@ -200,6 +208,7 @@ class CatalogSnapshot {
       pharmacyPolicy: j['pharmacyPolicy'] is Map
           ? PharmacyPolicy.fromJson(asMap(j['pharmacyPolicy']))
           : null,
+      offers: j['offers'] is Map ? TillOffers.fromJson(asMap(j['offers'])) : null,
     );
   }
 }
