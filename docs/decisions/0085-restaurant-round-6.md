@@ -86,6 +86,13 @@ Refused when an ingredient is short, and on reverse when some of the batch was u
 Row: `{uid, number, guestName, guestPhone, partySize, reservedFrom, reservedUntil, tables:[{uid, name}], note, status, orderUid, depositHeld, currency, deposits[]}`.
 Two bookings may not hold one table at overlapping times (409; tables are locked in id order). The table list gains `nextReservation {uid, guestName, partySize, reservedFrom}`
 when one starts within 60 minutes or is running and not seated. The till shows RESERVED and warns; it never refuses to seat. Cancelling is refused while a deposit is held.
+Details:
+- `from`, `to` on the list are days (`2026-12-26`) in the company's calendar and go by the day a booking is for: no `from` = today, no `to` = that one day. `status` may repeat.
+- `tableUids` may be empty; then `seat` needs `tableUid`. Otherwise `seat` takes the first booked table in floor order. `PUT` sends every field again; the branch never changes.
+- `reservedFrom`, `reservedUntil` are instants. Only a BOOKED booking can be changed, seated, cancelled or marked no-show, and a no-show only once its time has come.
+- A seated booking holds its tables until its order is paid or cancelled. When its order is merged into another, the booking and its deposit follow the guests.
+- `currency` is the company's. `deposits[]` = `{uid, entryType, tenderType, amount, currency, reference, reason, createdAt, createdByName, returned}`; `returned` = the sale it paid was voided.
+  The row also carries `cancelReason`.
 
 **C-2. Deposits.** `POST .../reservations/uid/{uid}/deposits` `{sessionUid, tenderType, amount, cashBankAccountId?, reference?, idempotencyKey}`: DR the tender's account / CR
 `CUSTOMER_DEPOSITS`; raises the shift's expected money like a tip.
@@ -95,15 +102,24 @@ Pay takes `useDeposit` (default false). True puts the held deposit, up to the bi
 held for refund. A `DEPOSIT` tender sent by any client is refused. Balance = TAKEN - USED - REFUNDED - KEPT, under a lock on the booking. Voiding a sale that used a deposit puts it back.
 
 **C-3. Riders.** `GET/POST /api/v1/restaurant/riders`, `PUT /uid/{uid}` `{name, phone?, status}`; write `RESTAURANT.SETUP.MANAGE`.
+Row `{uid, name, phone, status}`. `GET` takes `branchUid?` and `POST` a `branchUid` in the body; read also with `RESTAURANT.ORDER.MANAGE`. No `status` on `POST` = ACTIVE.
 
 **C-4. Delivery.** An order of type `DELIVERY` is opened with a customer name and `delivery {phone, address, feeAmount?, riderUid?}`. The fee is one line on the sale, like the charge.
 `PUT .../orders/uid/{uid}/delivery` changes it while live; `POST .../delivery/out` `{riderUid?}`, `.../delivery/delivered`, `.../delivery/returned` `{reason}`.
 The order DTO gains `delivery {phone, address, feeAmount, riderUid, riderName, status, sentOutAt, deliveredAt, returnedAt, returnReason}`.
 The order stays unpaid under the rider until it is paid. A returned order is then cancelled in the ordinary way.
-`GET /api/v1/restaurant/deliveries?branchUid&status&riderUid&from&to`; `GET /api/v1/restaurant/riders/owing?branchUid` -> `[{riderUid, riderName, orders, amount}]`.
+All four answer with the order. On `PUT` a field left out stays as it is and an empty `riderUid` takes the rider off. PREPARING -> OUT (needs a rider and an item) -> DELIVERED;
+RETURNED from OUT or DELIVERED. An order paid in advance can still go out. A delivery is never split, merged or moved to a table.
+`GET /api/v1/restaurant/deliveries?branchUid&status&riderUid&from&to` -> orders, by the day they were opened; no dates = every unpaid delivery and today's; `status` is the delivery's. `GET /api/v1/restaurant/riders/owing?branchUid` -> `[{riderUid, riderName, orders, amount}]`.
 `POST /api/v1/restaurant/riders/uid/{uid}/settle` `{sessionUid, orderUids[], tenderType, cashBankAccountId?, customerId, currency, idempotencyKey}` pays each order in full, all or none.
+Also `reference?` and `ageVerified?`; the key is at most 50 characters. An order that names its own customer is sold to that customer. CASH, MOBILE_MONEY or CARD. Owing counts the unpaid orders
+that are OUT or DELIVERED: the printed bill's total, else today's price. Answer `{riderUid, riderName, total, currency, payments:[{order, invoice}]}`; a refusal reads like `pay`'s.
 
 **C-5. Reports**: `deliveries` (orders, fees and average minutes by rider) and `reservations` (booked, seated, no-show, cancelled; deposits taken, used, refunded, kept), with `/export`.
+Both `?from&to&branchUid?`, permission of the other restaurant reports, and carry `company, fromDate, toDate, branchName, currency, rows, totals, generatedAt`.
+`deliveries` rows by rider, of the orders sent out in the period: `{riderUid, riderName, orders, delivered, returned, fees, averageMinutes}`; fees leave out returned and cancelled orders,
+minutes run from sent out to delivered. `reservations` rows by day: `{date, booked, seated, noShow, cancelled, guests, depositsTaken, depositsUsed, depositsRefunded, depositsKept}`;
+`booked` is every booking for that day, deposits count on the day the money moved, and one used on a voided sale is not counted as used.
 
 ## D. Without internet
 
