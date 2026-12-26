@@ -60,7 +60,13 @@ public class SalesDepthNumberGenerator {
     /** Allocates the next table booking number: {@code RSV-0001} (ADR-0085 C-1). */
     @Transactional(propagation = Propagation.REQUIRED)
     public String nextRestaurantReservation(Long companyId) {
-        return format("RSV", allocate(companyId, KIND_RESTAURANT_RESERVATION));
+        // Named in full rather than through allocate(), so the check that every kind is seeded for a
+        // new company sees this one.
+        CodeSequence seq = sequences
+                .findByCompanyIdAndEntityKindForUpdate(companyId, KIND_RESTAURANT_RESERVATION)
+                .orElseGet(() -> sequences.saveAndFlush(
+                        new CodeSequence(companyId, KIND_RESTAURANT_RESERVATION)));
+        return format("RSV", seq.consumeNext());
     }
 
     private long allocate(Long companyId, String kind) {
