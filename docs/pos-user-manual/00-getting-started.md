@@ -195,9 +195,45 @@ Then check it:
 
 Restaurant kitchen and bar printers are not set here; they are chosen in the restaurant's **Settings** on the floor (see the *Selling — Pharmacy and Restaurant* chapter, Chapter 4).
 
+### Setting up a customer display
+
+**What it is.** A small display that faces the customer and shows the amounts as you sell. OrbixPOS can use one on a **Windows** till, connected by a serial (COM) cable or a USB cable that Windows shows as a COM port. On Android and the web version this section does not appear. It is off until you switch it on, and it is set for each till separately.
+
+> **New: test it first.** OrbixPOS uses the commands published for common displays, but not every make and model has been tried. Always use **Test display** before opening the till with it. A display wired *through the receipt printer* is not supported: it needs its own cable to the till.
+
+**Before you start.** Plug the display in. If it has a USB cable and came with a driver, install the driver first. To see its port, open Windows **Device Manager → Ports (COM & LPT)**.
+
+1. In **Setup & diagnostics**, under **Customer display**, tick **A customer display is connected to this till**.
+2. Choose the settings:
+
+| Setting | What to choose |
+|---|---|
+| **Display type** | **Numbers only (LED)** if it can show digits but no letters. **Two lines of text** if it shows words. |
+| **Command set** (text only) | Start with **CD5220**. If the display's manual says ESC/POS or Epson, choose **ESC/POS**. **Plain text** is for a display that understands neither. |
+| **COM port** | The port the display is on, for example **COM3**. |
+| **Speed (baud)** | Usually **2400** for numbers only and **9600** for text. The display's manual or a label underneath gives the right one. |
+| **Use the TOTAL and CHANGE lights** (numbers only) | Leave it ticked. Untick it if the display has no such lights and shows odd digits. |
+| **Text between sales** (text only) | What to show when nobody is being served. Leave it empty for the shop's name. |
+
+3. Tap **Test display** and **look at the display**. A numbers display should read **12345.67**. A text display should show **TEST 1234567890** and **12,345.67** below it.
+4. If it is blank or shows rubbish, change the speed and test again, then the port, then (for text) the command set.
+
+"Sent to COM3" means the port took the message. Only the display itself can tell you that it is right.
+
+What the customer sees:
+
+| Moment | Two lines of text | Numbers only |
+|---|---|---|
+| Nobody being served | The shop's name and WELCOME | 0 |
+| You add or change an item | The item, quantity, price and line total | The total so far |
+| Payment screen open | TOTAL | The total |
+| Sale completed | PAID and CHANGE | The change |
+
+The change stays for a few seconds, or until you scan the next item. The words are in the till's screen language. The display never shows customer names, debts or the cashier's name.
+
 ### Saving
 
-Tap **Save**. The dialog closes and the host and printer settings are stored on this device together. Tap **Cancel** instead to leave everything unchanged.
+Tap **Save**. The dialog closes and the host, printer and customer display settings are stored on this device together. Tap **Cancel** instead to leave everything unchanged.
 
 > **Save does not check the connection.** The dialog lets you save an address that failed its test. Always get a green **Reachable — ERP is UP.** before you save.
 

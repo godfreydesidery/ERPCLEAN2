@@ -4462,4 +4462,83 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get prtWarrantyUntil => 'Dhamana hadi';
+
+  @override
+  String get displaySection => 'Skrini ya mteja';
+
+  @override
+  String get displayEnable => 'Skrini ya mteja imeunganishwa kwenye till hii';
+
+  @override
+  String get displayKind => 'Aina ya skrini';
+
+  @override
+  String get displayKindNumbers => 'Namba tu (LED)';
+
+  @override
+  String get displayKindText => 'Mistari miwili ya maandishi';
+
+  @override
+  String get displayCommands => 'Aina ya amri';
+
+  @override
+  String get displayCommandsPlain => 'Maandishi ya kawaida';
+
+  @override
+  String get displayPort => 'Mlango wa COM';
+
+  @override
+  String get displayPortNone => '— chagua —';
+
+  @override
+  String get displayNoPorts =>
+      'Hakuna mlango wa COM uliopatikana. Chomeka skrini, sakinisha programu yake ya USB kama ipo, kisha fungua ukurasa huu tena.';
+
+  @override
+  String get displayBaud => 'Kasi (baud)';
+
+  @override
+  String get displayLights => 'Tumia taa za JUMLA na CHENJI';
+
+  @override
+  String get displayIdleText => 'Maandishi kati ya mauzo';
+
+  @override
+  String get displayIdleHint => 'Tupu = jina la duka';
+
+  @override
+  String get displayTest => 'Jaribu skrini';
+
+  @override
+  String displayTestSentNumbers(String port) {
+    return 'Imetumwa kwa $port. Skrini inapaswa kuonyesha 12345.67. Kama sivyo, jaribu kasi au mlango mwingine.';
+  }
+
+  @override
+  String displayTestSentText(String port) {
+    return 'Imetumwa kwa $port. Skrini inapaswa kuonyesha TEST na 12,345.67. Kama sivyo, jaribu kasi, mlango au aina nyingine ya amri.';
+  }
+
+  @override
+  String displayTestFailed(String port) {
+    return 'Imeshindikana kufikia skrini kwenye $port. Angalia waya, na kwamba hakuna programu nyingine inayotumia mlango huo.';
+  }
+
+  @override
+  String get displayChoosePort => 'Chagua mlango wa COM wa skrini ya mteja.';
+
+  @override
+  String get poleWelcome => 'KARIBU';
+
+  @override
+  String get poleTotal => 'JUMLA';
+
+  @override
+  String get polePaid => 'UMELIPA';
+
+  @override
+  String get poleChange => 'CHENJI';
+
+  @override
+  String get poleThanks => 'ASANTE';
 }

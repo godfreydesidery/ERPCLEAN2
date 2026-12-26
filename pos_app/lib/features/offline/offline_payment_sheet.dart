@@ -11,6 +11,7 @@ import '../../offline/offline_controller.dart';
 import '../../offline/offline_models.dart';
 import '../../offline/offline_sale.dart';
 import '../../offline/secret_cipher.dart';
+import '../../services/customer_display/customer_display.dart';
 import '../../state/basket_pricer.dart';
 import '../../state/cart_controller.dart';
 import '../../state/pending_sale_store.dart';
@@ -100,7 +101,10 @@ Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
     receipt = await showDialog<Receipt>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _OfflinePaymentSheet(reuseKey: reuseKey),
+      builder: (_) => CustomerDisplayTotal(
+          amount: offlineGross(offlineLinesFrom(cart), minorUnitsFor(cart.currency)),
+          currency: cart.currency,
+          child: _OfflinePaymentSheet(reuseKey: reuseKey)),
     );
     if (receipt != null) {
       ref.read(cartProvider.notifier).clearLines();
@@ -115,7 +119,10 @@ Future<void> openOfflinePaymentSheet(BuildContext context, WidgetRef ref,
   } finally {
     ctrl.paymentClosed();
   }
-  if (receipt != null && context.mounted) await showReceiptSheet(context, ref, receipt);
+  if (receipt == null || !context.mounted) return;
+  final display = ref.read(customerDisplayProvider)..paid(receipt);
+  await showReceiptSheet(context, ref, receipt);
+  display.saleEnded();
 }
 
 class _OfflinePaymentSheet extends ConsumerStatefulWidget {

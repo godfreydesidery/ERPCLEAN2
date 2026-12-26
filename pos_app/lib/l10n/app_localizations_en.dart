@@ -4441,4 +4441,84 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prtWarrantyUntil => 'Warranty until';
+
+  @override
+  String get displaySection => 'Customer display';
+
+  @override
+  String get displayEnable => 'A customer display is connected to this till';
+
+  @override
+  String get displayKind => 'Display type';
+
+  @override
+  String get displayKindNumbers => 'Numbers only (LED)';
+
+  @override
+  String get displayKindText => 'Two lines of text';
+
+  @override
+  String get displayCommands => 'Command set';
+
+  @override
+  String get displayCommandsPlain => 'Plain text';
+
+  @override
+  String get displayPort => 'COM port';
+
+  @override
+  String get displayPortNone => '— choose —';
+
+  @override
+  String get displayNoPorts =>
+      'No COM ports found. Plug the display in, install its USB driver if it has one, then open this screen again.';
+
+  @override
+  String get displayBaud => 'Speed (baud)';
+
+  @override
+  String get displayLights => 'Use the TOTAL and CHANGE lights';
+
+  @override
+  String get displayIdleText => 'Text between sales';
+
+  @override
+  String get displayIdleHint => 'Empty = the shop\'s name';
+
+  @override
+  String get displayTest => 'Test display';
+
+  @override
+  String displayTestSentNumbers(String port) {
+    return 'Sent to $port. The display should read 12345.67. If not, try another speed or port.';
+  }
+
+  @override
+  String displayTestSentText(String port) {
+    return 'Sent to $port. The display should show TEST and 12,345.67. If not, try another speed, port or command set.';
+  }
+
+  @override
+  String displayTestFailed(String port) {
+    return 'Could not reach the display on $port. Check the cable and that no other program uses the port.';
+  }
+
+  @override
+  String get displayChoosePort =>
+      'Choose the COM port of the customer display.';
+
+  @override
+  String get poleWelcome => 'WELCOME';
+
+  @override
+  String get poleTotal => 'TOTAL';
+
+  @override
+  String get polePaid => 'PAID';
+
+  @override
+  String get poleChange => 'CHANGE';
+
+  @override
+  String get poleThanks => 'THANK YOU';
 }

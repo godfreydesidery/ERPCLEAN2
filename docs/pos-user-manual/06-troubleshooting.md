@@ -312,6 +312,24 @@ Printing works on the **Windows** till only. The printer, paper width, print mod
 
 ---
 
+## Customer display problems
+
+A customer display works on the **Windows** till only and is set in **Setup & diagnostics** (see Chapter 1). To change it mid-shift, sign out (your shift stays open), change it, **Save**, and sign in again.
+
+| What you see | Cause | What to do |
+|---|---|---|
+| The display is blank, or stops during the day | It has no power, its cable is loose, or it was switched on after the till. | Check the power and cable, then add an item. OrbixPOS tries again by itself every few seconds; there is no need to restart it. |
+| **Could not reach the display on COM….** (on **Test display**) | The port is wrong, unplugged, or used by another program. | Check the cable and the port in Windows **Device Manager**. Close the display maker's own test program and any old till program. |
+| The test is sent but the display stays blank | Wrong port, speed or command set. | Try **2400** and **9600** first, then the other speeds, then the other ports. On a text display also try the other **Command set** choices. |
+| The display shows rubbish or odd digits | Wrong speed or type. | Change **Speed (baud)**. On a numbers display, untick **Use the TOTAL and CHANGE lights** and test again. |
+| **No COM ports found…** | Windows does not see the display. | Plug it in, install its USB driver, then open Setup again. |
+| The port changed after moving the USB cable | Windows gives each USB socket its own COM number. | Choose the new port in Setup, or put the cable back in the old socket. |
+| A numbers display goes blank during a sale | An item has no price yet, or the amount is too long for 8 digits. | Read the total from the till's screen. The display never shows part of an amount. |
+
+> A display problem never affects the sale. The till does not wait for the display, so keep selling and fix it when the queue is gone. The amounts on the till's screen are the ones to go by.
+
+---
+
 ## Reprinting a receipt (and why it never makes a new sale)
 
 **What it is.** You can reprint any receipt without creating a new sale. There are two sources, both in the **Session** menu (the **☰** icon in the top bar):
@@ -396,6 +414,7 @@ If a message stops you, read it and match it to a table in this chapter. If it i
 | **Cannot open printer "…"** / **did not accept the job** | Printer off, offline, out of paper, renamed. | Check power, paper, cable; reselect it in Setup. |
 | Receipt prints rubbish or symbols | Thermal mode on a non-thermal printer. | **Print mode → Plain text**, or use a proper receipt printer. |
 | Lines wrap or look squashed | Wrong paper width. | Match **Paper width** to the roll. |
+| Customer display blank or showing rubbish | Cable, port, speed or type. | Keep selling; later **Server setup → Customer display → Test display**. |
 | Cash drawer does not open after a sale | Option off, plain mode, cable, or no print. | Tick the drawer option in thermal mode; check the cable; press **Print**. |
 | Cash drawer does not open on a reprint or gift receipt | By design — it opens only on the first print of a sale's own receipt. | Nothing to fix; use the drawer key if needed. |
 | **Refund / reverse** missing on a colleague's sale | A cashier can reverse only sales from their own open shift. | Ask a supervisor to reverse it. |

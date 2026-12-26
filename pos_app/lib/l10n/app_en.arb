@@ -679,9 +679,21 @@
   },
   "appCtlAmountZero": "Enter an amount greater than zero.",
   "appCtlAmountNoPrice": "{name} has no price yet, so it cannot be sold by amount.",
-  "@appCtlAmountNoPrice": {"placeholders": {"name": {"type": "String"}}},
+  "@appCtlAmountNoPrice": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "appCtlAmountTooSmall": "{name}: that amount is too small to sell.",
-  "@appCtlAmountTooSmall": {"placeholders": {"name": {"type": "String"}}},
+  "@appCtlAmountTooSmall": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "regAmountToggle": "= Amount",
   "regSetAmount": "Set amount",
   "appCtlWholeNumbersOnly": "{unit} is sold in whole numbers only.",
@@ -6158,28 +6170,208 @@
   },
   "serialTitle": "IMEI / serial number",
   "serialTag": "IMEI {done}/{needed}",
-  "@serialTag": {"placeholders": {"done": {"type": "int"}, "needed": {"type": "int"}}},
+  "@serialTag": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "needed": {
+        "type": "int"
+      }
+    }
+  },
   "serialPrompt": "Scan or type the number of each {name}. {done} of {needed} entered.",
-  "@serialPrompt": {"placeholders": {"name": {"type": "String"}, "done": {"type": "int"}, "needed": {"type": "int"}}},
+  "@serialPrompt": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "done": {
+        "type": "int"
+      },
+      "needed": {
+        "type": "int"
+      }
+    }
+  },
   "serialAdd": "Add number",
   "serialRemove": "Remove {number}",
-  "@serialRemove": {"placeholders": {"number": {"type": "String"}}},
+  "@serialRemove": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "serialMissing": "Enter the IMEI / serial number of each {name} before payment.",
-  "@serialMissing": {"placeholders": {"name": {"type": "String"}}},
+  "@serialMissing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "serialNotInStock": "{number} is not in stock. It has already been sold or taken out.",
-  "@serialNotInStock": {"placeholders": {"number": {"type": "String"}}},
+  "@serialNotInStock": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "serialAlreadyInBasket": "{number} is already in this sale.",
-  "@serialAlreadyInBasket": {"placeholders": {"number": {"type": "String"}}},
+  "@serialAlreadyInBasket": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "serialTooLong": "That number is too long.",
   "serialEnough": "All {needed} numbers are entered. Remove one to change it.",
-  "@serialEnough": {"placeholders": {"needed": {"type": "int"}}},
+  "@serialEnough": {
+    "placeholders": {
+      "needed": {
+        "type": "int"
+      }
+    }
+  },
   "serialNoAmount": "{name} is sold by IMEI / serial number, not by amount.",
-  "@serialNoAmount": {"placeholders": {"name": {"type": "String"}}},
+  "@serialNoAmount": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "serialWholeOnly": "{name} is sold by IMEI / serial number, so the quantity must be a whole number.",
-  "@serialWholeOnly": {"placeholders": {"name": {"type": "String"}}},
+  "@serialWholeOnly": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "serialNotOffline": "{name} needs its IMEI / serial number checked, so it cannot be sold offline.",
-  "@serialNotOffline": {"placeholders": {"name": {"type": "String"}}},
+  "@serialNotOffline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "serialReturnTick": "Tick each unit that came back.",
   "prtSerial": "IMEI/SN",
-  "prtWarrantyUntil": "Warranty until"
+  "prtWarrantyUntil": "Warranty until",
+  "displaySection": "Customer display",
+  "@displaySection": {
+    "description": "where: Setup & diagnostics, customer display. Section heading"
+  },
+  "displayEnable": "A customer display is connected to this till",
+  "@displayEnable": {
+    "description": "where: Setup & diagnostics, customer display. Checkbox"
+  },
+  "displayKind": "Display type",
+  "@displayKind": {
+    "description": "where: Setup & diagnostics, customer display. Dropdown label"
+  },
+  "displayKindNumbers": "Numbers only (LED)",
+  "@displayKindNumbers": {
+    "description": "where: Setup & diagnostics, customer display. Option"
+  },
+  "displayKindText": "Two lines of text",
+  "@displayKindText": {
+    "description": "where: Setup & diagnostics, customer display. Option"
+  },
+  "displayCommands": "Command set",
+  "@displayCommands": {
+    "description": "where: Setup & diagnostics, customer display. Dropdown label, text displays"
+  },
+  "displayCommandsPlain": "Plain text",
+  "@displayCommandsPlain": {
+    "description": "where: Setup & diagnostics, customer display. Option; the other two are product names"
+  },
+  "displayPort": "COM port",
+  "@displayPort": {
+    "description": "where: Setup & diagnostics, customer display. Dropdown label"
+  },
+  "displayPortNone": "— choose —",
+  "@displayPortNone": {
+    "description": "where: Setup & diagnostics, customer display. Option"
+  },
+  "displayNoPorts": "No COM ports found. Plug the display in, install its USB driver if it has one, then open this screen again.",
+  "@displayNoPorts": {
+    "description": "where: Setup & diagnostics, customer display. Hint"
+  },
+  "displayBaud": "Speed (baud)",
+  "@displayBaud": {
+    "description": "where: Setup & diagnostics, customer display. Dropdown label"
+  },
+  "displayLights": "Use the TOTAL and CHANGE lights",
+  "@displayLights": {
+    "description": "where: Setup & diagnostics, customer display. Checkbox, numbers display"
+  },
+  "displayIdleText": "Text between sales",
+  "@displayIdleText": {
+    "description": "where: Setup & diagnostics, customer display. Field label, text displays"
+  },
+  "displayIdleHint": "Empty = the shop's name",
+  "@displayIdleHint": {
+    "description": "where: Setup & diagnostics, customer display. Field hint"
+  },
+  "displayTest": "Test display",
+  "@displayTest": {
+    "description": "where: Setup & diagnostics, customer display. Button"
+  },
+  "displayTestSentNumbers": "Sent to {port}. The display should read 12345.67. If not, try another speed or port.",
+  "@displayTestSentNumbers": {
+    "description": "where: Setup & diagnostics, customer display. Test result",
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "displayTestSentText": "Sent to {port}. The display should show TEST and 12,345.67. If not, try another speed, port or command set.",
+  "@displayTestSentText": {
+    "description": "where: Setup & diagnostics, customer display. Test result",
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "displayTestFailed": "Could not reach the display on {port}. Check the cable and that no other program uses the port.",
+  "@displayTestFailed": {
+    "description": "where: Setup & diagnostics, customer display. Test result",
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "displayChoosePort": "Choose the COM port of the customer display.",
+  "@displayChoosePort": {
+    "description": "where: Setup & diagnostics, customer display. Message"
+  },
+  "poleWelcome": "WELCOME",
+  "@poleWelcome": {
+    "description": "ON THE DISPLAY: 20 characters at most, plain ASCII"
+  },
+  "poleTotal": "TOTAL",
+  "@poleTotal": {
+    "description": "ON THE DISPLAY: keep short, plain ASCII"
+  },
+  "polePaid": "PAID",
+  "@polePaid": {
+    "description": "ON THE DISPLAY: keep short, plain ASCII"
+  },
+  "poleChange": "CHANGE",
+  "@poleChange": {
+    "description": "ON THE DISPLAY: keep short, plain ASCII"
+  },
+  "poleThanks": "THANK YOU",
+  "@poleThanks": {
+    "description": "ON THE DISPLAY: 20 characters at most, plain ASCII"
+  }
 }
