@@ -39,6 +39,8 @@
   }
 
   @if (selectedCompanyId()) {
+    <app-takings-accounts [companyId]="selectedCompanyId()" [companyUid]="selectedCompanyUid()" />
+
     <!-- Branch selector -->
     @if (branches().length > 0) {
       <div class="mb-3" style="max-width:320px">

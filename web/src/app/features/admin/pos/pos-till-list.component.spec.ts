@@ -31,6 +31,7 @@ function setup(canManage: boolean, tills: object[] = [TILL]) {
   const fixture = TestBed.createComponent(PosTillListComponent);
   fixture.detectChanges();
   http.expectOne((r) => r.url.endsWith('/pos/tills') && r.method === 'GET').flush(tills);
+  http.expectOne((r) => r.url.endsWith('/pos/tender-accounts') && r.method === 'GET').flush([]);
   fixture.detectChanges();
   return { http, fixture, el: fixture.nativeElement as HTMLElement };
 }
