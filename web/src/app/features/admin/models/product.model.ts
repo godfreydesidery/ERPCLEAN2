@@ -415,6 +415,8 @@ export interface PriceListDto {
   companyId: string;
   code: string;
   name: string;
+  /** The currency its prices are in; null = the company currency. */
+  currency?: string | null;
   /**
    * ADR-0056: whether prices stored under this list already include VAT (the customer-facing
    * gross) vs net/exclusive. New lists default to true on the backend when the create request

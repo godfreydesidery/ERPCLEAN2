@@ -1086,7 +1086,7 @@ export class ProductMasterComponent implements OnInit {
     anchor$.subscribe({
       next: (saved) => {
         this.savedUid.set(saved.uid);
-        this.product.set(saved);
+        this.product.set(this.keepGroup(saved));
         this.setSection(0, 'done');
         this.runSubSteps(saved.uid);
       },
@@ -1457,7 +1457,7 @@ export class ProductMasterComponent implements OnInit {
     return new Promise((resolve) => {
       this.productService.setWeighing(productUid, req).subscribe({
         next: (updated) => {
-          this.product.set(updated);
+          this.product.set(this.keepGroup(updated));
           this.setSection(6, 'done');
           resolve();
         },
@@ -1532,6 +1532,14 @@ export class ProductMasterComponent implements OnInit {
 
   private todayIso(): string {
     return todayLocal();
+  }
+
+  /** Saving answers without the variant group; it has not changed. */
+  private keepGroup(saved: ProductModel): ProductModel {
+    const before = this.product();
+    return before && before.uid === saved.uid
+      ? { ...saved, variantGroupUid: before.variantGroupUid, variantGroupName: before.variantGroupName }
+      : saved;
   }
 
   private messageFrom(err: unknown, fallback: string): string {

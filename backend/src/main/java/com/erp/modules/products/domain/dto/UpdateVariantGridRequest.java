@@ -12,7 +12,7 @@ import java.util.List;
 public record UpdateVariantGridRequest(
         String priceListUid,
         @Size(max = 3) String currency,
-        @NotEmpty @Size(max = 200) List<@Valid Row> rows
+        @NotEmpty @Size(max = 1000) List<@Valid Row> rows
 ) {
 
     /**

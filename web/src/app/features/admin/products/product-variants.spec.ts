@@ -173,6 +173,21 @@ describe('VariantGroupDetailComponent', () => {
     expect(c.changed()).toBe(0);
   });
 
+  it('shows the currency, and refuses one price for variants in different currencies', () => {
+    const usd = variant('64GB', 'Blue', '200');
+    usd.prices[0].price.currency = 'USD';
+    const { c, fixture } = setup(VariantGroupDetailComponent, {
+      group: group(variant('64GB', 'Black', '100'), usd),
+    });
+    fixture.detectChanges();
+    expect(c.variants().map((v) => c.currencyOf(v))).toEqual(['TZS', 'USD']);
+    expect(fixture.nativeElement.textContent).toContain('USD');
+    c.bulkPrice.set('300');
+    c.applyPriceToAll();
+    expect(c.changed()).toBe(0);
+    expect(c.problem()).toContain('different currencies');
+  });
+
   it('drops a price typed for one list when another is picked', () => {
     const { c } = setup(VariantGroupDetailComponent);
     c.edit(c.variants()[0], { price: '999' });

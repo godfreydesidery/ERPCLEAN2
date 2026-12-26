@@ -35,6 +35,7 @@ interface Edit {
 }
 
 const MAX_NEW = 200;
+const MAX_SAVE = 1000;
 
 const keyOf = (valueUids: string[]) => [...valueUids].sort().join('-');
 
@@ -145,6 +146,12 @@ export class VariantGroupDetailComponent {
     return v.prices.find((p) => p.priceListUid === this.priceListUid())?.price.amount ?? '';
   }
 
+  /** What this variant's price is in: its own currency, then the list's. Blank = the company's. */
+  currencyOf(v?: Variant): string {
+    const saved = v?.prices.find((p) => p.priceListUid === this.priceListUid())?.price.currency;
+    return saved ?? this.priceLists().find((l) => l.uid === this.priceListUid())?.currency ?? '';
+  }
+
   priceOf(v: Variant): string {
     return this.edits()[v.productUid]?.price ?? this.currentPrice(v);
   }
@@ -173,6 +180,11 @@ export class VariantGroupDetailComponent {
       this.problem.set('Enter a price above zero.');
       return;
     }
+    const saved = this.variants().filter((v) => this.currentPrice(v)).map((v) => this.currencyOf(v));
+    if (new Set(saved).size > 1) {
+      this.problem.set('These variants are priced in different currencies. Change them one by one.');
+      return;
+    }
     this.problem.set('');
     for (const v of this.variants()) this.edit(v, { price });
   }
@@ -197,6 +209,10 @@ export class VariantGroupDetailComponent {
     const rows = this.gridRows();
     if (rows.some((r) => r.price !== undefined && !(Number(r.price) > 0))) {
       this.problem.set('Every price must be above zero.');
+      return;
+    }
+    if (rows.length > MAX_SAVE) {
+      this.problem.set(`Save at most ${MAX_SAVE} changed variants at a time.`);
       return;
     }
     this.run(this.service.saveGrid(this.uid(), this.priceListUid() || undefined, rows), () => {

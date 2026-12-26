@@ -16,16 +16,19 @@ import com.erp.modules.products.domain.dto.UpdateVariantGroupRequest;
 import com.erp.modules.products.domain.dto.VariantAttributeDto;
 import com.erp.modules.products.domain.dto.VariantGroupDto;
 import com.erp.modules.products.domain.dto.VariantLabelRow;
+import com.erp.modules.products.domain.entity.PriceList;
 import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.domain.entity.ProductAttribute;
 import com.erp.modules.products.domain.entity.ProductAttributeValue;
 import com.erp.modules.products.domain.entity.ProductBarcode;
 import com.erp.modules.products.domain.entity.ProductBranch;
+import com.erp.modules.products.domain.entity.ProductBulkPack;
 import com.erp.modules.products.domain.entity.ProductVariant;
 import com.erp.modules.products.domain.entity.ProductVariantGroup;
 import com.erp.modules.products.domain.entity.ProductVariantGroupAttribute;
 import com.erp.modules.products.domain.entity.ProductVariantValue;
 import com.erp.modules.products.domain.enums.ProductType;
+import com.erp.modules.products.repository.PriceListRepository;
 import com.erp.modules.products.repository.ProductAttributeRepository;
 import com.erp.modules.products.repository.ProductAttributeValueRepository;
 import com.erp.modules.products.repository.ProductBarcodeRepository;
@@ -85,6 +88,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
     private final ProductBulkPackRepository bulkPacks;
     private final ProductBarcodeRepository barcodes;
     private final ProductPriceRepository prices;
+    private final PriceListRepository priceLists;
     private final ProductAttributeRepository attributes;
     private final ProductAttributeValueRepository values;
     private final ProductVariantGroupRepository groups;
@@ -100,6 +104,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
                                      ProductBulkPackRepository bulkPacks,
                                      ProductBarcodeRepository barcodes,
                                      ProductPriceRepository prices,
+                                     PriceListRepository priceLists,
                                      ProductAttributeRepository attributes,
                                      ProductAttributeValueRepository values,
                                      ProductVariantGroupRepository groups,
@@ -114,6 +119,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         this.bulkPacks = bulkPacks;
         this.barcodes = barcodes;
         this.prices = prices;
+        this.priceLists = priceLists;
         this.attributes = attributes;
         this.values = values;
         this.groups = groups;
@@ -229,7 +235,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
                 copyDetails(source, p);
             }
             record(g, p.id(), chosen);
-            setPrice(p.uid(), req.priceListUid(), row.price(), currency);
+            setPrice(company, p.id(), p.uid(), req.priceListUid(), row.price(), req.currency());
             if (!blank(row.barcode())) {
                 addBarcode(g.getCompanyId(), p.uid(), p.name(), List.of(), row.barcode());
             }
@@ -273,7 +279,6 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         ProductVariantGroup g = require(uid);
         Company company = companies.findScopedById(g.getCompanyId())
                 .orElseThrow(() -> new NotFoundException("Company not found."));
-        String currency = currency(req.currency(), company);
         Map<String, Product> inGroup = variants.findProductsOfGroup(g.getCompanyId(), g.getId())
                 .stream().collect(Collectors.toMap(Product::getUid, p -> p));
         Map<Long, List<ProductBarcode>> codes = barcodesOf(g.getCompanyId(), inGroup.values());
@@ -282,7 +287,8 @@ public class ProductVariantServiceImpl implements ProductVariantService {
             if (p == null) {
                 throw new NotFoundException("One of the products is no longer in this group.");
             }
-            setPrice(p.getUid(), req.priceListUid(), row.price(), currency);
+            setPrice(company, p.getId(), p.getUid(), req.priceListUid(), row.price(),
+                    req.currency());
             if (!blank(row.barcode())) {
                 List<ProductBarcode> existing = codes.getOrDefault(p.getId(), List.of());
                 if (ownBarcode(p, existing) != null) {
@@ -358,9 +364,13 @@ public class ProductVariantServiceImpl implements ProductVariantService {
             productService.setWeighing(created.uid(), new SetProductWeighingRequest(true,
                     source.getTareWeight(), source.getScaleStep(), source.getMaxSaleWeight()));
         }
-        bulkPacks.findByProductId(source.getId()).forEach(pack -> productService.addBulkPack(
-                created.uid(),
-                new CreateBulkPackRequest(pack.getUnit().getUid(), pack.getFactorToBase())));
+        for (ProductBulkPack pack : bulkPacks.findByProductId(source.getId())) {
+            // Left behind when the base unit was changed to what used to be a pack.
+            if (!pack.getUnit().getId().equals(source.getBaseUnit().getId())) {
+                productService.addBulkPack(created.uid(), new CreateBulkPackRequest(
+                        pack.getUnit().getUid(), pack.getFactorToBase()));
+            }
+        }
         List<ProductBranch> menu = productBranches.findByProductId(source.getId());
         if (!menu.isEmpty()) {
             Product p = products.findByCompanyIdAndId(source.getCompanyId(), created.id())
@@ -385,12 +395,23 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         }
     }
 
-    private void setPrice(String productUid, String priceListUid, BigDecimal price, String currency) {
+    /** Without a currency of its own, a price keeps the one it had, then takes the list's. */
+    private void setPrice(Company company, Long productId, String productUid, String priceListUid,
+                          BigDecimal price, String asked) {
         if (price == null) {
             return;
         }
         if (blank(priceListUid)) {
             throw new IllegalArgumentException("Choose the price list the prices are for.");
+        }
+        String currency = asked;
+        if (blank(asked)) {
+            PriceList list = priceLists.findByCompanyIdAndUid(company.getId(), priceListUid)
+                    .orElseThrow(() -> new NotFoundException("Price list not found."));
+            currency = prices.findByProductIdAndPriceListIdAndUnitIdIsNull(productId, list.getId())
+                    .map(row -> MoneyDto.from(row.getPrice())).map(MoneyDto::currency)
+                    .orElseGet(() -> list.getCurrency() == null ? company.getBaseCurrency()
+                            : list.getCurrency().value());
         }
         productService.setPrice(productUid, new SetProductPriceRequest(priceListUid,
                 new MoneyDto(price.toPlainString(), currency)));
