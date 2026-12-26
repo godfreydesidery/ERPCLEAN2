@@ -92,7 +92,20 @@ public record PosSaleRequest(
         /** ADR-0085 C-2: the booking deposit used on this bill; set by the server, never by a request. */
         @JsonIgnore BigDecimal depositAmount,
         /** ADR-0087: what the dispenser says about the medicines; null for every other sale. */
-        @Valid SaleDispensingDto dispensing
+        @Valid SaleDispensingDto dispensing,
+        /**
+         * ADR-0086: a client that shows offers sends the version it understands (1). Absent = today's
+         * prices: no offers and no quantity prices.
+         */
+        Integer offersVersion,
+        /** ADR-0086: the total the client showed; a different total is refused PRICE_CHANGED. */
+        BigDecimal expectedTotal,
+        /** ADR-0086: {@code pricedAt} of the quote; honoured for 15 minutes. */
+        java.time.Instant pricedAt,
+        /** ADR-0086: a discount off the whole bill. */
+        @Valid BillDiscountRequest billDiscount,
+        /** ADR-0086: when each line was ordered; set by the server for a restaurant bill only. */
+        @JsonIgnore List<java.time.Instant> orderedAt
 ) {
 
     /** Every field a client may send. */
@@ -103,11 +116,10 @@ public record PosSaleRequest(
                           Boolean onAccount, String creditAuthorisedByUid) {
         this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
                 ageVerified, belowCostApproved, capturedAt, onAccount, creditAuthorisedByUid, null,
-                null, null);
+                null);
     }
 
-    /** The same sale with exactly these server-only parts, which only the restaurant payment has. */
-    /** A request with the parts the server itself fills and no dispensing details. */
+    /** Every field up to the restaurant's server-only parts. */
     public PosSaleRequest(String sessionUid, Long customerId, Long agentId, String currency,
                           List<LineItem> lines, List<PosTender> tenders,
                           BigDecimal tenderedAmount, String notes, Boolean ageVerified,
@@ -116,13 +128,23 @@ public record PosSaleRequest(
                           List<BillExtra> billExtras, BigDecimal depositAmount) {
         this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
                 ageVerified, belowCostApproved, capturedAt, onAccount, creditAuthorisedByUid,
-                billExtras, depositAmount, null);
+                billExtras, depositAmount, null, null, null, null, null, null);
     }
 
+    /** The same sale with exactly these server-only parts, which only the restaurant payment has. */
     public PosSaleRequest withServerParts(List<BillExtra> extras, BigDecimal deposit) {
         return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
                 tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
-                creditAuthorisedByUid, extras, deposit, dispensing);
+                creditAuthorisedByUid, extras, deposit, dispensing, offersVersion, expectedTotal, pricedAt,
+                billDiscount, orderedAt);
+    }
+
+    /** The same sale priced for offers as of the time each line was ordered (restaurant). */
+    public PosSaleRequest withOrderTimes(List<java.time.Instant> times) {
+        return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
+                tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
+                creditAuthorisedByUid, billExtras, depositAmount, dispensing, 1, expectedTotal, pricedAt,
+                billDiscount, times);
     }
 
     /** Back-compat: every field up to {@code capturedAt}, no sale on account (pre-G-44 callers). */

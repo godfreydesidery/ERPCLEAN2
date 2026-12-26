@@ -67,6 +67,10 @@ class _FakeCatalog implements CatalogService {
       ];
 
   @override
+  Future<List<Product>> searchMedicines(String companyId, {required String q, int size = 50}) =>
+      searchProducts(companyId, q: q, size: size);
+
+  @override
   Future<List<Product>> variantsOfGroup(String companyId, String groupUid) async {
     groupReads.add(groupUid);
     if (noneSold) return const [];

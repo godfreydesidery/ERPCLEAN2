@@ -2962,10 +2962,6 @@
   "@pharmPrescriber": {
     "description": "where: Pharmacy register > prescriber field hint"
   },
-  "pharmRxNo": "Rx #",
-  "@pharmRxNo": {
-    "description": "where: Pharmacy register > prescription number field hint (narrow)"
-  },
   "pharmEmpty": "Scan or search to dispense",
   "@pharmEmpty": {
     "description": "where: Pharmacy register > empty basket"
@@ -7912,5 +7908,385 @@
   "restOffPaymentHeld": "Payment for this order is waiting for a manager.",
   "@restOffPaymentHeld": {
     "description": "where: Restaurant order > paid without internet and held by the server"
-  }
+  },
+  "stepUpPrescriptionTitle": "Pharmacist approval",
+  "stepUpPrescriptionPurpose": "Sell this medicine without a prescription.",
+  "stepUpWitnessTitle": "Second person",
+  "stepUpWitnessPurpose": "Confirm that this controlled medicine is sold correctly.",
+  "pharmControlledNotOffline": "{name} is a controlled medicine. It cannot be sold without internet.",
+  "@pharmControlledNotOffline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmClassPrescription": "Needs prescription",
+  "pharmClassControlled": "Controlled",
+  "pharmChooseTitle": "Medicines for \"{query}\"",
+  "@pharmChooseTitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmChooseHint": "Choose what to sell. Check the name, strength and stock.",
+  "pharmEqualTitle": "Equal medicines",
+  "pharmEqualHint": "Same medicine, strength and form: {medicine}",
+  "@pharmEqualHint": {
+    "placeholders": {
+      "medicine": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmEqualNone": "No equal medicine found.",
+  "pharmEqualSwapped": "Changed to {name}.",
+  "@pharmEqualSwapped": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmEqualLinkDropped": "The prescription does not allow another brand. Choose the prescription again.",
+  "pharmStockUnknown": "Stock not known",
+  "pharmCustomer": "Customer",
+  "pharmPrescription": "Prescription",
+  "pharmPrescriptions": "Find a prescription",
+  "pharmRxSearchHint": "Number or patient name",
+  "pharmRxNone": "No prescription found.",
+  "pharmRxNew": "Record a new prescription",
+  "pharmRxPaper": "Paper no. {number}",
+  "@pharmRxPaper": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxCancelled": "Cancelled",
+  "pharmRxValidUntil": "Valid until {date}",
+  "@pharmRxValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxQty": "Allowed {allowed} · Given {given} · Left {left}",
+  "@pharmRxQty": {
+    "placeholders": {
+      "allowed": {
+        "type": "String"
+      },
+      "given": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxNow": "Can give now: {quantity}",
+  "@pharmRxNow": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxNext": "Next supply from {date}",
+  "@pharmRxNext": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxGive": "Give",
+  "pharmRxInBasket": "In the basket: {medicine}",
+  "@pharmRxInBasket": {
+    "placeholders": {
+      "medicine": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxTooMuch": "Only {quantity} can be given now.",
+  "@pharmRxTooMuch": {
+    "placeholders": {
+      "quantity": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxNeedQty": "Enter the quantity.",
+  "pharmRxUse": "Use this prescription",
+  "pharmRxLinked": "Prescription {number}",
+  "@pharmRxLinked": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxNewTitle": "New prescription",
+  "pharmPatientFind": "Find the patient",
+  "pharmPatientNew": "New patient",
+  "pharmPatientSearchHint": "Name or phone",
+  "pharmPatientName": "Patient name",
+  "pharmPatientPhone": "Phone (optional)",
+  "pharmPatientNone": "No patient found.",
+  "pharmPatientUnknownOutcome": "No answer from the server. Search for the patient before adding again.",
+  "pharmRegNo": "Registration number (optional)",
+  "pharmFacility": "Hospital or clinic (optional)",
+  "pharmPaperNo": "Number on the paper (optional)",
+  "pharmRxDate": "Date written",
+  "pharmRxValid": "Valid until (optional)",
+  "pharmRxRepeats": "Repeats",
+  "pharmRxInterval": "Days between repeats (optional)",
+  "pharmRxMedicines": "Medicines",
+  "pharmRxAddMedicine": "Add a medicine",
+  "pharmMedicineSearchHint": "Medicine name or code",
+  "pharmRxQtyUnit": "Quantity ({unit})",
+  "@pharmRxQtyUnit": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmRxDirections": "Directions (optional)",
+  "pharmRxAllowEqual": "Another brand is allowed",
+  "pharmRxNeedPatient": "Choose or add the patient.",
+  "pharmRxNeedPrescriber": "Enter the prescriber's name.",
+  "pharmRxNeedLines": "Add the medicines, each with a quantity.",
+  "pharmRxUnknownOutcome": "No answer from the server. Search for the prescription before saving again.",
+  "pharmDispTitle": "Medicines in this sale",
+  "pharmNoReason": "Without a prescription",
+  "pharmReasonLabel": "Reason",
+  "pharmReasonHint": "Why is it sold without a prescription?",
+  "pharmPharmacistApprove": "Pharmacist approval",
+  "pharmSecondPerson": "Second person",
+  "pharmSecondPersonNeeded": "A second person must confirm the controlled medicine.",
+  "pharmControlledNeedsRx": "{name} is a controlled medicine. It needs a prescription.",
+  "@pharmControlledNeedsRx": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmNeedsRx": "{name} needs a prescription, or a reason that a pharmacist accepts.",
+  "@pharmNeedsRx": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pharmNeedsPharmacist": "A pharmacist must accept the reason.",
+  "pharmCollectedBy": "Collected by (optional)",
+  "pharmCollectedId": "Their ID number (optional)",
+  "pharmNoRxAccess": "You cannot open prescriptions. Ask a pharmacist.",
+  "pharmCheckMedicines": "Check the medicines",
+  "pharmHintRequired": "Choose the prescription, or give a reason that a pharmacist accepts.",
+  "pharmHintControlled": "Choose the prescription. A controlled medicine is never sold without one.",
+  "pharmHintOverride": "Ask a pharmacist to accept the reason.",
+  "pharmHintWitness": "Ask a second person to confirm.",
+  "pharmHintQuantity": "Give a smaller quantity, or choose another prescription.",
+  "pharmHintTooSoon": "The next supply is not due yet. Take the medicine out or choose another prescription.",
+  "pharmHintNotValid": "Check the prescription or choose another one.",
+  "pharmOffTitle": "Prescription details",
+  "pharmOffBody": "There is no internet. Type what is on the paper. It is kept locked on this till until it is sent.",
+  "pharmOffSkip": "Sell without the details",
+  "pharmOffNeedNames": "Enter the patient and the prescriber.",
+  "pharmPendingTitle": "Details needed to finish the sale",
+  "pharmTotalChanged": "The total changed. Take the payment again.",
+  "offerPriceNotReady": "The price could not be checked. Try again.",
+  "offerNewTotal": "The price changed. The new total is {amount}. Take the payment again.",
+  "@offerNewTotal": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "offerYouSaved": "You saved",
+  "offerBuyMany": "Price for buying many",
+  "offerChecking": "Checking the price…",
+  "offerSimpleOnly": "Without internet only simple price offers apply.",
+  "billDiscTitle": "Bill discount",
+  "billDiscReason": "Reason",
+  "billDiscDamaged": "Damaged goods",
+  "billDiscLoyal": "Loyal customer",
+  "billDiscBulk": "Buying many",
+  "billDiscMatch": "Matching another shop's price",
+  "billDiscRounding": "Rounding",
+  "billDiscOther": "Other",
+  "billDiscApproval": "Bill discount {amount} ({reason})",
+  "@billDiscApproval": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "billDiscNotOffline": "Remove the bill discount: it needs internet.",
+  "prtYouSaved": "YOU SAVED:",
+  "prtBillDiscount": "INCL. BILL DISCOUNT:",
+  "pharmQtyNeeded": "Enter a quantity greater than zero.",
+  "enumLabelTenderVoucher": "Voucher",
+  "enumLabelTenderPoints": "Points",
+  "prtTenderVoucher": "VOUCHER",
+  "prtTenderPoints": "POINTS",
+  "prtVoucherLeft": "VOUCHER {last4} LEFT:",
+  "@prtVoucherLeft": {
+    "placeholders": {
+      "last4": {
+        "type": "String"
+      }
+    }
+  },
+  "prtPointsEarned": "POINTS EARNED:",
+  "prtPointsBalance": "POINTS BALANCE:",
+  "prtVoucher": "GIFT VOUCHER",
+  "prtVoucherCode": "Voucher code:",
+  "prtVoucherAmount": "Amount:",
+  "prtVoucherUntil": "Valid until:",
+  "prtVoucherPaidBy": "Paid by:",
+  "prtRefundVoucher": "TO VOUCHER:",
+  "prtRefundPoints": "GIVEN BACK AS POINTS:",
+  "prtPointsTakenBack": "POINTS TAKEN BACK:",
+  "rwdOnlineOnly": "Points and vouchers need internet.",
+  "rwdReturnNote": "Money that was paid by voucher or points goes back there first, not in cash.",
+  "vchPayTitle": "Pay with a voucher",
+  "vchCode": "Voucher code",
+  "vchUse": "Use voucher",
+  "vchAlreadyUsed": "This voucher is already on this payment.",
+  "vchExpired": "This voucher ended on {date}.",
+  "@vchExpired": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "vchCancelled": "This voucher was cancelled.",
+  "vchEmpty": "Nothing is left on this voucher.",
+  "vchOtherCurrency": "This voucher is in {currency}.",
+  "@vchOtherCurrency": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "vchNoAnswer": "The voucher could not be checked. Try again.",
+  "vchAdded": "{amount} paid by voucher. {left} is left on it.",
+  "@vchAdded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "vchSellTitle": "Sell a gift voucher",
+  "vchSellSubtitle": "Take money now, to be spent here later",
+  "vchSellHint": "The customer pays now and spends it later. It is not a sale and has no VAT.",
+  "vchSellAction": "Sell voucher",
+  "vchFor": "For {name}",
+  "@vchFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "vchNewTitle": "New voucher",
+  "vchValidUntil": "Valid until {date}",
+  "@vchValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "vchShownOnce": "The code is shown only now. Print it or write it down for the customer.",
+  "vchPrintAgain": "Print again",
+  "vchGiven": "Customer has it",
+  "vchReturnAs": "Give the refund as a voucher",
+  "vchReturnConfirm": "Take back {count} item(s) and give a voucher for {amount}?",
+  "@vchReturnConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "vchReturned": "Put on a voucher",
+  "ptsPayTitle": "Pay with points",
+  "ptsToUse": "Points to use",
+  "ptsUse": "Use points",
+  "ptsHas": "Customer has {points} points, worth {amount}.",
+  "@ptsHas": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ptsHasTooFew": "Customer has {points} points. The least that can be used is {min}.",
+  "@ptsHasTooFew": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "ptsNeedCustomer": "Choose the customer to use points.",
+  "ptsWorth": "Worth {amount}",
+  "@ptsWorth": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "ptsEnter": "Enter how many points.",
+  "ptsTooMany": "No more than {points} points can be used here.",
+  "@ptsTooMany": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "ptsAtLeast": "Use at least {points} points.",
+  "@ptsAtLeast": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "ptsReturned": "Given back as points",
+  "ptsTakenBack": "Points taken back"
 }

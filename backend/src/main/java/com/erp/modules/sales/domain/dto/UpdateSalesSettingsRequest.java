@@ -85,10 +85,11 @@ public record UpdateSalesSettingsRequest(
         Boolean posAllowSelfReconcile,
         /** ADR-0087: absent = leave alone, as for the next one. */
         com.erp.modules.sales.domain.enums.PrescriptionAction prescriptionAction,
-        Boolean controlledSecondPerson
+        Boolean controlledSecondPerson,
+        /** ADR-0086: absent = leave alone. */
+        Boolean offersEnabled
 ) {
-
-    /** Back-compatible form predating the pharmacy rules, which are left unchanged. */
+    /** Back-compatible form predating the pharmacy rules and offers, which are left unchanged. */
     public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,
                                       BigDecimal soApprovalThresholdAmount, String currency,
                                       boolean allowNegativeStock, BelowCostAction belowCostAction,
@@ -105,7 +106,7 @@ public record UpdateSalesSettingsRequest(
                 allowNegativeStock, belowCostAction, discountApprovalAction, maxDiscountPercent,
                 posSessionLimitMode, posSessionMaxOpenHours, posReturnDays, expiredStockAction,
                 allowBatchChoice, nearExpiryDays, posCountByDenomination, posVarianceTolerance,
-                posAllowSelfReconcile, null, null);
+                posAllowSelfReconcile, null, null, null);
     }
 
     public static final String VARIANCE_TOLERANCE_MESSAGE =

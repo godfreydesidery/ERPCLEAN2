@@ -13,6 +13,7 @@ import '../../core/config/step_up_policy.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/catalog.dart';
+import '../../models/pharmacy.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
 import '../../state/basket_pricer.dart';
@@ -31,6 +32,7 @@ import '../customer_account/customer_account.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
 import 'batch_entry.dart';
+import 'offer_widgets.dart';
 import 'serial_entry.dart';
 import '../restaurant/sold_out.dart';
 import 'variant_picker.dart';
@@ -755,6 +757,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       }
       if (id != null && l.batch != null) cart.setBatch(id, l.batch);
     }
+    if (pick.billDiscount != null) cart.setBillDiscount(pick.billDiscount);
+    if (pick.prescriptions.isNotEmpty) {
+      cart.setDispensing(Dispensing(links: pick.prescriptions));
+    }
     await store.remove(pick.id);
     await ref.read(basketPricerProvider).price();
     if (!mounted) return;
@@ -991,6 +997,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           ),
           ],
           const SizedBox(height: 8),
+          const OfferSummary(),
           SizedBox(
             width: double.infinity,
             child: PayButton(
@@ -1092,6 +1099,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                     Text(line.product.code,
                         style: const TextStyle(
                             fontFamily: 'Consolas', fontSize: 11.5, color: Color(0xFF5F6368))),
+                    OfferNote(line),
                     BatchBar(line),
                     const SizedBox(height: 6),
                     Wrap(
@@ -1101,7 +1109,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                       children: [
                         chip(
                             NumText(
-                                '× ${formatAmount(line.quantity, decimals: line.unit.fractional ? 3 : 0)}',
+                                '× ${formatAmount(line.shownQuantity, decimals: line.unit.fractional ? 3 : 0)}',
                                 style: numStyle(size: 13.5, color: muted)),
                             hi: qtyHi,
                             onTap: voided ? null : () => edit(_NumTarget.qty)),
@@ -1124,9 +1132,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                                     _pickUnit(line);
                                   }),
                         NumText(
-                            line.unitPricePreview == null
+                            line.shownUnitPrice == null
                                 ? '@ —'
-                                : '@ ${formatAmount(line.unitPricePreview!)}',
+                                : '@ ${formatAmount(line.shownUnitPrice!)}',
                             style: numStyle(
                                 size: 12.5, weight: FontWeight.w400, color: const Color(0xFF5F6368))),
                         chip(
@@ -1565,7 +1573,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                     }),
           cell(
               NumText(
-                  formatAmount(line.quantity,
+                  formatAmount(line.shownQuantity,
                       decimals: line.unit.fractional ? 3 : 0),
                   style: numStyle(size: 13.5, color: muted)),
               width: c.qty,
@@ -1574,9 +1582,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               onTap: selectQty),
           cell(
               NumText(
-                  line.unitPricePreview == null
+                  line.shownUnitPrice == null
                       ? '—'
-                      : formatAmount(line.unitPricePreview!),
+                      : formatAmount(line.shownUnitPrice!),
                   style: numStyle(
                       size: 13.5, weight: FontWeight.w400, color: const Color(0xFF5F6368))),
               width: c.price,
@@ -1874,6 +1882,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             ],
           ),
           SizedBox(height: gap),
+          const OfferSummary(),
           SizedBox(
             width: double.infinity,
             child: PayButton(

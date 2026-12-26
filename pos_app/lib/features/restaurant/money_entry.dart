@@ -18,6 +18,7 @@ import '../../state/pending_money_store.dart';
 import '../../state/providers.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
+import '../rewards/rewards.dart' show handOverSoldVoucher;
 import '../receipt/receipt_view.dart' show companyReceiptLines;
 import '../receipt/report_text.dart';
 import 'money_slip_text.dart';
@@ -53,7 +54,8 @@ Future<MoneyResult> sendMoneyEntry(WidgetRef ref, PendingMoney entry) async {
   }
   try {
     final reply = await svc.sendMoney(entry);
-    await store.remove(entry.key);
+    // A sold voucher stays until its code is in the customer's hands.
+    if (entry.kind != MoneyKind.voucher) await store.remove(entry.key);
     return (outcome: MoneyOutcome.done, message: null, reply: reply);
   } on ApiException catch (e) {
     if (!_refused(e)) return (outcome: MoneyOutcome.unanswered, message: null, reply: null);
@@ -104,6 +106,7 @@ String moneyKindName(MoneyKind kind, AppLocalizations t) => switch (kind) {
       MoneyKind.depositRefund => t.bookGiveBack,
       MoneyKind.depositKeep => t.bookKeepDeposit,
       MoneyKind.riderSettle => t.dlvMoneyFromRider,
+      MoneyKind.voucher => t.vchSellTitle,
     };
 
 /// Entries that never got an answer, one by one. With [path], only those on the
@@ -147,6 +150,11 @@ class _PendingMoneyDialogState extends ConsumerState<_PendingMoneyDialog> {
     final r = await sendMoneyEntry(ref, widget.entry);
     if (!mounted) return;
     if (r.outcome == MoneyOutcome.done) {
+      if (widget.entry.kind == MoneyKind.voucher) {
+        setState(() => _busy = false);
+        await handOverSoldVoucher(context, ref, widget.entry, r.reply);
+        if (!mounted) return;
+      }
       Navigator.pop(context, true);
       showToast(context, context.l10n.moneyNowRecorded, ok: true);
       return;
@@ -363,8 +371,9 @@ ReportContext reportContextOf(AppData app) {
 }
 
 /// Prints a money slip on the receipt printer, in the receipt language. A slip
-/// that does not print never undoes the money: the cashier is told.
-Future<void> printMoneySlip(
+/// that does not print never undoes the money: the cashier is told. True when
+/// it reached the printer.
+Future<bool> printMoneySlip(
   BuildContext context,
   WidgetRef ref, {
   required String Function(AppLocalizations t) title,
@@ -396,4 +405,5 @@ Future<void> printMoneySlip(
     }
   }
   if (error != null && context.mounted) showToast(context, error);
+  return error == null;
 }

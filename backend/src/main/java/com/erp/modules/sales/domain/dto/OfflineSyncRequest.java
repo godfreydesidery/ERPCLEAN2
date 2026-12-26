@@ -189,8 +189,21 @@ public record OfflineSyncRequest(
              * never send them: a tracked item cannot be sold offline.
              */
             @JsonInclude(JsonInclude.Include.NON_EMPTY)
-            @Size(max = 500) List<String> serialNumbers
+            @Size(max = 500) List<String> serialNumbers,
+            /** ADR-0086: the single-item offer the till applied; {@code unitPrice} stays the list price. */
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @Size(max = 26) String offerUid,
+            /** ADR-0086: what that offer took off this line, in the price's VAT basis. */
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            @PositiveOrZero BigDecimal offerDiscount
     ) {
+
+        /** Back-compat: a line with no offer. */
+        public Line(Long productId, Long unitId, BigDecimal quantity, BigDecimal unitPrice,
+                    Boolean priceInclusive, BigDecimal saleAmount, List<String> serialNumbers) {
+            this(productId, unitId, quantity, unitPrice, priceInclusive, saleAmount, serialNumbers,
+                    null, null);
+        }
 
         /** Back-compat: a line as every till sends it. */
         public Line(Long productId, Long unitId, BigDecimal quantity, BigDecimal unitPrice,
@@ -201,7 +214,7 @@ public record OfflineSyncRequest(
         /** This line with the numbers a manager entered. */
         public Line withSerialNumbers(List<String> numbers) {
             return new Line(productId, unitId, quantity, unitPrice, priceInclusive, saleAmount,
-                    numbers);
+                    numbers, offerUid, offerDiscount);
         }
 
         /** Back-compat: a line sold by quantity. */

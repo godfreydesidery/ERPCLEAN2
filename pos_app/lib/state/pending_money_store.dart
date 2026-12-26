@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Money booked at the till outside a sale (ERP ADR-0085).
-enum MoneyKind { tip, tipPayout, deposit, depositRefund, depositKeep, riderSettle }
+/// Money booked at the till outside a sale (ERP ADR-0085, a voucher ADR-0086).
+enum MoneyKind { tip, tipPayout, deposit, depositRefund, depositKeep, riderSettle, voucher }
 
 /// One money entry that was sent to the ERP and has no answer yet.
 ///

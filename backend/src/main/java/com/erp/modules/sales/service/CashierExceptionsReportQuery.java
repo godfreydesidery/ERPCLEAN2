@@ -131,7 +131,7 @@ public class CashierExceptionsReportQuery {
             LEFT JOIN products pr ON pr.id = rol.product_id
             WHERE rol.company_id = ? AND rol.status = 'VOIDED'
               AND rol.voided_at >= ? AND rol.voided_at < ?
-            """.formatted(BaseCurrencySql.lineDiscountFace());
+            """.formatted(BaseCurrencySql.manualDiscountFace());
 
     static final int EVENT_PARTS = 7;
 

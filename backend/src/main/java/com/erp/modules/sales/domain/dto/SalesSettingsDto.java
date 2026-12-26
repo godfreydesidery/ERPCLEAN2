@@ -59,7 +59,9 @@ public record SalesSettingsDto(
         boolean posAllowSelfReconcile,
         /** ADR-0087. */
         com.erp.modules.sales.domain.enums.PrescriptionAction prescriptionAction,
-        boolean controlledSecondPerson
+        boolean controlledSecondPerson,
+        /** ADR-0086: offers, quantity prices and bill discount. */
+        boolean offersEnabled
 ) {
     /**
      * @param effectiveSessionHours the enforced session limit, from
@@ -84,7 +86,8 @@ public record SalesSettingsDto(
                 s.getExpiredStockAction(), s.isAllowBatchChoice(), s.getNearExpiryDays(),
                 s.isPosCountByDenomination(), s.getPosVarianceTolerance(),
                 s.isPosAllowSelfReconcile(),
-                s.getPrescriptionAction(), s.isControlledSecondPerson());
+                s.getPrescriptionAction(), s.isControlledSecondPerson(),
+                s.isOffersEnabled());
     }
 
     /** V113 storage: NULL = server setting, 0 = no limit, anything else = own hours. */

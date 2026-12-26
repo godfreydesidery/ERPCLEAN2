@@ -96,3 +96,135 @@ The server builder records exact field names in the last section in its FIRST co
 - **Stacking offers:** hard to explain, easy to get wrong.
 
 ## Exact fields (server builder, first commit)
+
+Money fields are JSON numbers; ids are JSON strings; times are company time (`"17:00"` accepted,
+`"17:00:00"` returned); instants are ISO-8601 UTC. Every response is inside `ApiResponse`.
+Worked baskets: [0086-offer-samples.json](0086-offer-samples.json) (a server test runs them).
+
+### Switch
+`GET/PUT /api/v1/sales-settings`: `offersEnabled` (boolean; absent on PUT = leave alone). It covers
+offers, quantity prices and the whole-bill discount. `offersVersion` is `1` everywhere.
+
+### Offers (`/api/v1/pricing-rules/promotions`)
+`POST` create, `PUT /uid/{uid}` change (send every field; no `companyUid`, `code`), `DELETE /uid/{uid}`
+stop, `GET`, `GET /uid/{uid}`.
+
+Request: `companyUid`, `code`(30), `name`(120), `target`, `targetProductUid`, `targetProductUids[]`,
+`targetCategory`, `effect`, `effectValue`, `effectiveFrom`, `effectiveTo`, `priority`,
+`targetCustomerUid`, `targetBranchUid`, `targetSegment`, `minThreshold`, `usageLimit`, `couponCode`,
+`combinable`, `runDays`, `startTime`, `endTime`, `unitUid`, `buyQty`, `getQty`, `allowBelowCost`.
+
+Response adds: `runDays`, `startTime`, `endTime`, `targetSegment`, `unitId`, `unitUid`, `buyQty`,
+`getQty`, `targetProducts[{id,uid,name}]`, `targetCustomerUid`, `targetBranchUid`,
+`belowCostAllowed`, `belowCostItems[{productId,productUid,productName,unitName,offerUnitPrice}]`
+(create, change, get one; at most 50), `timesUsed`.
+
+| Enum | Values |
+|---|---|
+| `target` | `PRODUCT`, `PRODUCTS`, `CATEGORY`, `ALL` |
+| `effect` | `PERCENT_DISCOUNT`, `AMOUNT_DISCOUNT`, `OVERRIDE_PRICE`, `BUY_X_GET_Y`, `N_FOR_PRICE` |
+| `targetSegment` | `RETAIL`, `WHOLESALE`, `GOVERNMENT`, `OTHER` |
+| `runDays` | bits: 1 Monday, 2 Tuesday, 4 Wednesday, 8 Thursday, 16 Friday, 32 Saturday, 64 Sunday |
+
+- `effectValue`: percent for `PERCENT_DISCOUNT` and `BUY_X_GET_Y` (100 = free); money per unit for
+  `AMOUNT_DISCOUNT` and `OVERRIDE_PRICE`; the price of `buyQty` units for `N_FOR_PRICE`.
+- `unitUid` absent = the base unit; for `PERCENT_DISCOUNT` absent = any unit.
+- `minThreshold` is allowed with `PERCENT_DISCOUNT` only.
+- Hours: `startTime` is included, `endTime` is not. End before start runs past midnight and belongs to
+  the start day (dates and `runDays`).
+- Money-based offers (and `minThreshold`) apply only to sales in the company currency.
+- Errors: 400 with the reason in `errors[]`; 403 when `allowBelowCost` needs
+  `SALES.BELOW_COST.OVERRIDE`; 409 for a code already used.
+
+Quantity prices: `POST /api/v1/pricing-rules/tiers` also takes `maxQty` (base units).
+
+### Pricing rules every client relies on
+- One offer per line. A contract price, a customer's own price list or a changed price gets none.
+- A quantity price replaces `unitPrice` (`priceSource` = `TIER`); an offer never does: `unitPrice`
+  stays the list price and the saving is `offerDiscount`, part of `lineDiscountAmount`.
+- A multi-buy replaces the best per-line prices only when it saves strictly more; its saving is spread
+  by value over every matching line.
+- Savings round half-up to the currency; the last line with value takes the remainder.
+- Order: offer, then the line discount typed by the cashier, then the bill discount.
+
+### Till
+`POST /api/v1/pos/sales/quote` (`POS.SALE.CREATE`), records nothing.
+Request: `sessionUid`, `customerId`, `currency`, `lines[]` (exactly the sale's lines),
+`billDiscount?`.
+Response: `offersEnabled`, `offersVersion`, `pricedAt`, `currency`,
+`lines[{lineNo, productId, unitId, productName, unitName, quantity, unitPrice, priceInclusive,
+priceSource, offerId, offerName, offerDiscount, lineDiscount, net, vat, gross}]`, `offerSaving`,
+`billDiscountAmount`, `net`, `vat`, `gross`. `offerSaving` and `billDiscountAmount` include VAT;
+`unitPrice`, `offerDiscount`, `lineDiscount` are in the price's own VAT basis.
+
+`POST /api/v1/pos/sales` also takes `offersVersion`, `expectedTotal` (the quote's `gross`),
+`pricedAt` (honoured for 15 minutes), `billDiscount`.
+`billDiscount`: `{percent? | amount?, reason, authorisedByUid?}`; `amount` includes VAT; `reason` is
+`DAMAGED`, `LOYAL_CUSTOMER`, `BULK_BUY`, `PRICE_MATCH`, `ROUNDING` or `OTHER`.
+Without `offersVersion` there are no offers, no quantity prices, and `billDiscount` is refused.
+
+Refusals use the sale's existing 422 body; `data.errorCode`:
+
+| Code | Meaning |
+|---|---|
+| `PRICE_CHANGED` | The total differs from `expectedTotal`, or an offer just reached its limit. Quote again. |
+| `DISCOUNT_APPROVAL_REQUIRED`, `DISCOUNT_APPROVAL_NOT_ACCEPTED`, `DISCOUNT_ABOVE_CEILING` | As for a line discount; also judged for the bill discount |
+| `OFFERS_OFF` | `billDiscount` sent while the company switch is off |
+
+Sale and invoice responses add `billDiscountAmount`, `billDiscountReason`, `offerSavingAmount`
+(both amounts include VAT), `pointsEarned`, `pointsBalance`. Invoice lines add `promotionId`,
+`promotionName`, `promotionDiscountAmount`.
+
+### Web invoices
+Offers and quantity prices recompute on every line change. `POST
+/api/v1/sales-invoices/uid/{uid}/refresh-offers` (same permission as changing a line) reprices a draft.
+Finalise refuses with 409 when the total would change. Orders and quotations: quantity prices only.
+
+### Offline
+`GET /api/v1/pos/offers?companyId=` (`POS.SALE.CREATE`): `offersEnabled`, `offersVersion`, `timeZone`,
+`currency`, `offers[{id, uid, name, effect, effectValue, priority, allProducts, productIds[], unitId,
+anyUnit, effectiveFrom, effectiveTo, runDays, startTime, endTime}]`. Only single-item offers without
+threshold, limit, coupon, customer or group, for the caller's branch; categories already resolved.
+Sync lines (`POST /api/v1/pos/offline-sync`) add `offerUid` and `offerDiscount`; `unitPrice` stays the
+list price. A wrong offer is posted as sold and flagged `PRICE_DIFFERENCE`.
+
+### Restaurant
+Bill and quote add `offerSaving`; bill lines add `offerName`, `offerSaving`. `unitPrice` and `amount`
+are already less the offer.
+
+### Offers report
+`GET /api/v1/reports/offers?companyId=&fromDate=&toDate=&branchUid=` (`SALES.INVOICE.VIEW`):
+`currency`, `rows[{offerId, offerUid, code, name, timesUsed, quantity, savingAmount, salesAmount,
+costAmount, marginAmount}]`, `totalSaving`, `totalSales`, `totalCost`, `totalMargin`. Net of returns,
+company currency, sales and margin without VAT, saving with VAT. Cost and margin are null without
+`INVENTORY.VALUATION.VIEW`.
+
+### Points and vouchers (second part)
+- `GET/PUT /api/v1/customer-rewards/settings` (`?companyUid=`; `CUSTOMER.POINTS.MANAGE`):
+  `companyUid`, `pointsEnabled`, `spendPerPoint`, `pointValue`, `minPointsToUse`,
+  `pointsExpiryMonths`, `vouchersEnabled`, `voucherExpiryMonths`, `refundToVoucher`.
+- `GET /api/v1/pos/rewards?companyId=&customerId=` (`POS.SALE.CREATE`): `pointsEnabled`,
+  `vouchersEnabled`, `refundToVoucher`, `spendPerPoint`, `pointValue`, `minPointsToUse`, `points`,
+  `pointsValue`.
+- `GET /api/v1/customer-rewards/customers/uid/{customerUid}/points` (`CUSTOMER.VIEW`): `customerUid`,
+  `points`, `pointsValue`, `entries[{uid, entryType, points, amount, currency, invoiceUid, reason,
+  createdAt}]` (latest 100). `entryType`: `EARNED`, `USED`, `TAKEN_BACK`, `GIVEN_BACK`, `EXPIRED`,
+  `ADJUSTED`. `POST` on the same path (`CUSTOMER.POINTS.MANAGE`): `points` (+/-), `reason`.
+- `POST /api/v1/pos/vouchers` (`POS.VOUCHER.SELL`, header `Idempotency-Key`): `sessionUid`, `amount`,
+  `tenderType` (`CASH`, `MOBILE_MONEY`, `CARD`), `reference?`, `customerId?`. Returns `uid`, `code`
+  (shown only here), `last4`, `amount`, `balance`, `currency`, `expiresOn`, `status`. Sending the same
+  key again returns the same voucher with a new code; the earlier code stops working.
+- `POST /api/v1/pos/vouchers/check` (`POS.SALE.CREATE`): `{code}` returns `last4`, `balance`,
+  `currency`, `expiresOn`, `status` (`ACTIVE`, `EXPIRED`, `CANCELLED`).
+- `GET /api/v1/sales-vouchers?companyId=&status=&q=` paged and
+  `POST /api/v1/sales-vouchers/uid/{uid}/cancel` `{reason}` (`SALES.VOUCHER.MANAGE`). Rows: `uid`,
+  `last4`, `kind` (`GIFT`, `REFUND`), `customerName`, `initialAmount`, `balance`, `currency`,
+  `expiresOn`, `status`, `createdAt`. Cancel returns the row plus `cashRefundAmount` (money to hand
+  back; only for an unused voucher sold in a shift still open).
+- Paying: sale tenders `VOUCHER` (with `voucherCode`) and `POINTS`; `amount` is money. Points must be
+  whole (`amount` a multiple of `pointValue`) and the sale must name the customer.
+- Returns: request `refundAsVoucher?`; response adds `cashRefundAmount`, `voucherRefundAmount`,
+  `pointsRefundAmount`, `pointsTakenBack`, `voucherCode?`, `voucherExpiresOn?`.
+- Error codes: `POINTS_NOT_ENABLED`, `POINTS_CUSTOMER_REQUIRED`, `NOT_ENOUGH_POINTS`,
+  `VOUCHERS_NOT_ENABLED`, `VOUCHER_NOT_FOUND`, `VOUCHER_EXPIRED`, `VOUCHER_CANCELLED`,
+  `VOUCHER_BALANCE_TOO_LOW`.

@@ -739,7 +739,7 @@ class PharmacyIT extends PostgresIntegrationTest {
         asRoot();
         salesSettingsService.update(new UpdateSalesSettingsRequest(company.getUid(), false, null,
                 "TZS", false, null, null, null, null, null, null, null, null, null, null, null,
-                null, action, secondPerson));
+                null, action, secondPerson, null));
     }
 
     private ProductDto medicine(String name, String generic, MedicineClass medicineClass) {
@@ -812,7 +812,7 @@ class PharmacyIT extends PostgresIntegrationTest {
         var request = new PosSaleRequest(session, customerId, null, "TZS",
                 List.of(new PosSaleRequest.LineItem(p.id(), pcsId, new BigDecimal(qty), null, null)),
                 null, new BigDecimal("100000"), null, null, null, null, null, null, null, null,
-                dispensing);
+                dispensing, null, null, null, null, null);
         return saleService.processSale(key, request);
     }
 

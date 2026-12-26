@@ -74,6 +74,12 @@ class PosSaleReturn {
     this.payoutUid,
     this.sessionUid,
     this.exchangeInvoiceUid,
+    this.cashRefundAmount,
+    this.voucherRefund = 0,
+    this.pointsRefund = 0,
+    this.pointsTakenBack = 0,
+    this.voucherCode,
+    this.voucherExpiresOn,
   });
 
   final String uid;
@@ -87,7 +93,8 @@ class PosSaleReturn {
   final double discountAmount;
   final double vatAmount;
 
-  /// **The cash handed back to the customer.**
+  /// What the returned items were worth. All of it is cash unless part went
+  /// back to a voucher or to points, see [cashRefund].
   final double grossAmount;
   final String currency;
 
@@ -106,6 +113,27 @@ class PosSaleReturn {
   /// ERP ADR-0080: the new sale this return was exchanged for; null for a plain
   /// return.
   final String? exchangeInvoiceUid;
+
+  /// ERP ADR-0086: money paid by voucher or points goes back there, and the
+  /// company may give the rest as a voucher. Null from a server without them.
+  final double? cashRefundAmount;
+  final double voucherRefund;
+
+  /// Money given back as points.
+  final double pointsRefund;
+
+  /// Points the sale had earned, taken back.
+  final double pointsTakenBack;
+
+  /// Only in the answer to the return itself, when a new voucher was made.
+  final String? voucherCode;
+  final String? voucherExpiresOn;
+
+  /// **The cash handed back to the customer.**
+  double get cashRefund => cashRefundAmount ?? grossAmount - voucherRefund - pointsRefund;
+
+  /// Not all of it was cash.
+  bool get splitRefund => voucherRefund > 0 || pointsRefund > 0;
 
   bool get isExchange => (exchangeInvoiceUid ?? '').isNotEmpty;
 
@@ -128,6 +156,12 @@ class PosSaleReturn {
         payoutUid: asStr(j['payoutUid']),
         sessionUid: asStr(j['sessionUid']),
         exchangeInvoiceUid: asStr(j['exchangeInvoiceUid']),
+        cashRefundAmount: asNum(j['cashRefundAmount']),
+        voucherRefund: asNumOr(j['voucherRefundAmount']),
+        pointsRefund: asNumOr(j['pointsRefundAmount']),
+        pointsTakenBack: asNumOr(j['pointsTakenBack']),
+        voucherCode: asStr(j['voucherCode']),
+        voucherExpiresOn: asStr(j['voucherExpiresOn']),
       );
 }
 
@@ -313,12 +347,14 @@ Map<String, dynamic> buildReturnRequest({
   String? sessionUid,
   Set<String> damaged = const {},
   Map<String, Set<String>> serials = const {},
+  bool asVoucher = false,
 }) {
   final uid = authorisedByUid?.trim();
   return {
     'reason': reason.trim(),
     if (uid != null && uid.isNotEmpty) 'authorisedByUid': uid,
     'sessionUid': ?sessionUid,
+    if (asVoucher) 'refundAsVoucher': true,
     'lines': [
       for (final l in lines)
         if ((selected[l.invoiceLineUid] ?? 0) > 0)

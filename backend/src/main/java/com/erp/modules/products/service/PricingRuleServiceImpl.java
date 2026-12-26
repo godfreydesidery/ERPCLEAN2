@@ -28,6 +28,13 @@ import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
+import com.erp.modules.products.domain.dto.BelowCostItemDto;
+import com.erp.modules.products.domain.dto.OfferProductDto;
+import com.erp.modules.products.domain.dto.UpdatePromotionRequest;
+import com.erp.modules.products.repository.UnitOfMeasureRepository;
+import com.erp.platform.common.api.ForbiddenException;
+import com.erp.platform.security.PermissionResolver;
+import java.math.BigDecimal;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.MasterStatus;
 import com.erp.platform.common.money.CurrencyCode;
@@ -48,6 +55,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class PricingRuleServiceImpl implements PricingRuleService {
 
+    private static final int EVERY_DAY = 127;
+
     private final PriceTierRepository      tiers;
     private final CustomerPriceRepository  customerPrices;
     private final PromotionRepository      promotions;
@@ -59,6 +68,9 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     private final ProductBranchGuard       branchGuard;
     private final ScopeGuard               scopeGuard;
     private final AuditService             audit;
+    private final UnitOfMeasureRepository  units;
+    private final PermissionResolver       permissions;
+    private final OfferBelowCostCheck      belowCostCheck;
 
     public PricingRuleServiceImpl(PriceTierRepository tiers,
                                    CustomerPriceRepository customerPrices,
@@ -70,7 +82,10 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                                    CompanyRepository companies,
                                    ProductBranchGuard branchGuard,
                                    ScopeGuard scopeGuard,
-                                   AuditService audit) {
+                                   AuditService audit,
+                                   UnitOfMeasureRepository units,
+                                   PermissionResolver permissions,
+                                   OfferBelowCostCheck belowCostCheck) {
         this.tiers           = tiers;
         this.customerPrices  = customerPrices;
         this.promotions      = promotions;
@@ -82,6 +97,9 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         this.branchGuard     = branchGuard;
         this.scopeGuard      = scopeGuard;
         this.audit           = audit;
+        this.units           = units;
+        this.permissions     = permissions;
+        this.belowCostCheck  = belowCostCheck;
     }
 
     // ---- Price Tiers -----------------------------------------------------------
@@ -101,6 +119,13 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 product.getCompanyId(), product.getId(), pl.getId(),
                 req.minQty(), req.unitPriceAmount(), req.currency(),
                 actorId());
+        if (req.maxQty() != null) {
+            if (req.maxQty().compareTo(req.minQty()) < 0) {
+                throw new IllegalArgumentException(
+                        "The largest quantity cannot be below the smallest quantity.");
+            }
+            tier.limitTo(req.maxQty());
+        }
         tier = tiers.save(tier);
 
         audit.record(AuditEvent.of(AuditActions.PRICING_TIER_CREATE, "price_tiers", tier.getId(), tier.getUid())
@@ -142,7 +167,8 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     public CustomerPriceDto createCustomerPrice(CreateCustomerPriceRequest req) {
         Product product = requireProductByUid(req.productUid());
         scopeGuard.assertCanActIn(RequestContext.get(), product.getCompanyId());
-        var customer = customers.findByUid(req.customerUid())
+        // Scoped to the product's company: another company's customer is "not found".
+        var customer = customers.findByCompanyIdAndUid(product.getCompanyId(), req.customerUid())
                 .orElseThrow(() -> NotFoundException.of("Customer", req.customerUid()));
 
         CustomerPrice cp = new CustomerPrice(
@@ -190,51 +216,54 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     public PromotionDto createPromotion(CreatePromotionRequest req) {
         var company = requireCompanyId(req.companyUid());
         scopeGuard.assertCanActIn(RequestContext.get(), company);
-
-        Long targetProductId = null;
-        if (req.target() == PromotionTarget.PRODUCT) {
-            if (req.targetProductUid() == null || req.targetProductUid().isBlank()) {
-                throw new IllegalArgumentException("targetProductUid required when target=PRODUCT");
-            }
-            // Security: resolve via the promotion's own company so a caller cannot reference a
-            // foreign-company product (existence oracle + dangling cross-tenant FK).  404 mirrors
-            // how sibling createTier/createCustomerPrice guard their product lookups.
-            Product targetProduct = products.findByCompanyIdAndUid(company, req.targetProductUid())
-                    .orElseThrow(() -> NotFoundException.of("Product", req.targetProductUid()));
-            targetProductId = targetProduct.getId();
+        if (promotions.existsByCompanyIdAndCode(company, req.code())) {
+            throw new ConflictException("An offer with this code already exists.");
         }
-
-        validatePromoEffect(req.effect(), req.effectValue());
+        validateOffer(req);
 
         Promotion promo = new Promotion(
                 company, req.code(), req.name(),
-                req.target(), targetProductId, req.targetCategory(),
+                req.target(), null, null,
                 req.effect(), req.effectValue(),
                 req.effectiveFrom(), req.effectiveTo(),
                 req.priority(), actorId());
-
-        // P2 D5 targeting + guardrails (all optional)
-        if (req.targetCustomerUid() != null && !req.targetCustomerUid().isBlank()) {
-            // Security: customer must belong to the same company as the promotion.
-            var customer = customers.findByCompanyIdAndUid(company, req.targetCustomerUid())
-                    .orElseThrow(() -> NotFoundException.of("Customer", req.targetCustomerUid()));
-            promo.setTargetCustomerId(customer.getId());
-        }
-        if (req.targetBranchUid() != null && !req.targetBranchUid().isBlank()) {
-            promo.setTargetBranchId(branchGuard.resolveAndAssertSameCompany(company, req.targetBranchUid()));
-        }
-        promo.setMinThreshold(req.minThreshold());
-        promo.setUsageLimit(req.usageLimit());
-        promo.setCouponCode(req.couponCode());
-        if (req.combinable() != null) {
-            promo.setCombinable(req.combinable());
-        }
-
+        applyRule(promo, req);
         promo = promotions.save(promo);
 
         audit.record(AuditEvent.of(AuditActions.PROMOTION_CREATE, "promotions", promo.getId(), promo.getUid())
-                .detail(Map.of("code", req.code(), "effect", req.effect().name())));
-        return toDto(promo);
+                .detail(offerDetail(promo)));
+        return detailDto(promo);
+    }
+
+    @Override
+    public PromotionDto updatePromotion(String uid, UpdatePromotionRequest req) {
+        Promotion promo = requirePromotionByUid(uid);
+        scopeGuard.assertCanActIn(RequestContext.get(), promo.getCompanyId());
+        if (promo.getStatus() != MasterStatus.ACTIVE) {
+            throw new ConflictException("This offer has been stopped and cannot be changed.");
+        }
+        CreatePromotionRequest rule = new CreatePromotionRequest(
+                null, promo.getCode(), req.name(), req.target(), req.targetProductUid(),
+                req.targetCategory(), req.effect(), req.effectValue(), req.effectiveFrom(),
+                req.effectiveTo(), req.priority(), req.targetCustomerUid(), req.targetBranchUid(),
+                req.minThreshold(), req.usageLimit(), req.couponCode(), req.combinable(),
+                req.runDays(), req.startTime(), req.endTime(), req.targetSegment(), req.unitUid(),
+                req.buyQty(), req.getQty(), req.targetProductUids(), req.allowBelowCost());
+        validateOffer(rule);
+        promo.setName(req.name());
+        promo.setTarget(req.target());
+        promo.setEffect(req.effect());
+        promo.setEffectValue(req.effectValue());
+        promo.setEffectiveFrom(req.effectiveFrom());
+        promo.setEffectiveTo(req.effectiveTo());
+        promo.setPriority(req.priority());
+        applyRule(promo, rule);
+        promo.setUpdatedAt(Instant.now());
+        promo.setUpdatedBy(actorId());
+
+        audit.record(AuditEvent.of(AuditActions.PROMOTION_CREATE, "promotions", promo.getId(), promo.getUid())
+                .detail(offerDetail(promo)));
+        return detailDto(promo);
     }
 
     @Override
@@ -242,7 +271,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     public PromotionDto getPromotionByUid(String uid) {
         Promotion promo = requirePromotionByUid(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), promo.getCompanyId());
-        return toDto(promo);
+        return detailDto(promo);
     }
 
     @Override
@@ -262,6 +291,128 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         audit.record(AuditEvent.of(AuditActions.PROMOTION_DEACTIVATE, "promotions", promo.getId(), promo.getUid()));
     }
 
+    /** Sets everything an offer can be changed to; every uid is looked up in the offer's company. */
+    private void applyRule(Promotion promo, CreatePromotionRequest req) {
+        Long company = promo.getCompanyId();
+        PromotionTarget target = req.target();
+        promo.setTargetProductId(target == PromotionTarget.PRODUCT
+                ? productIdIn(company, req.targetProductUid()) : null);
+        promo.replaceProductIds(target == PromotionTarget.PRODUCTS
+                ? req.targetProductUids().stream().map(u -> productIdIn(company, u)).distinct().toList()
+                : List.of());
+        promo.setTargetCategory(target == PromotionTarget.CATEGORY ? req.targetCategory() : null);
+        promo.setTargetCustomerId(isBlank(req.targetCustomerUid()) ? null
+                : customers.findByCompanyIdAndUid(company, req.targetCustomerUid())
+                        .orElseThrow(() -> NotFoundException.of("Customer", req.targetCustomerUid()))
+                        .getId());
+        promo.setTargetBranchId(isBlank(req.targetBranchUid()) ? null
+                : branchGuard.resolveAndAssertSameCompany(company, req.targetBranchUid()));
+        promo.setTargetSegment(req.targetSegment());
+        promo.setMinThreshold(req.minThreshold());
+        promo.setUsageLimit(req.usageLimit());
+        promo.setCouponCode(isBlank(req.couponCode()) ? null : req.couponCode());
+        promo.setCombinable(Boolean.TRUE.equals(req.combinable()));
+        promo.setRunDays((short) (req.runDays() == null ? EVERY_DAY : req.runDays()));
+        promo.setStartTime(req.startTime());
+        promo.setEndTime(req.endTime());
+        promo.setUnitId(isBlank(req.unitUid()) ? null
+                : units.findByCompanyIdAndUid(company, req.unitUid())
+                        .orElseThrow(() -> NotFoundException.of("Unit", req.unitUid()))
+                        .getId());
+        boolean multiBuy = isMultiBuy(req.effect());
+        promo.setBuyQty(multiBuy ? req.buyQty() : null);
+        promo.setGetQty(req.effect() == PromotionEffect.BUY_X_GET_Y ? req.getQty() : null);
+        promo.setBelowCostAllowedBy(Boolean.TRUE.equals(req.allowBelowCost())
+                ? belowCostApprover() : null);
+    }
+
+    private Long productIdIn(Long companyId, String productUid) {
+        return products.findByCompanyIdAndUid(companyId, productUid)
+                .orElseThrow(() -> NotFoundException.of("Product", productUid))
+                .getId();
+    }
+
+    private Long belowCostApprover() {
+        var principal = RequestContext.get();
+        if (principal == null || !permissions.hasPermission(
+                principal, "SALES.BELOW_COST.OVERRIDE", System.currentTimeMillis())) {
+            throw new ForbiddenException(
+                    "You do not have permission to allow an offer that sells below cost.");
+        }
+        return principal.userId();
+    }
+
+    private static void validateOffer(CreatePromotionRequest req) {
+        require(!req.effectiveTo().isBefore(req.effectiveFrom()),
+                "The end date cannot be before the start date.");
+        require(req.target() != PromotionTarget.PRODUCT || !isBlank(req.targetProductUid()),
+                "Choose the item this offer is for.");
+        require(req.target() != PromotionTarget.PRODUCTS
+                        || (req.targetProductUids() != null && !req.targetProductUids().isEmpty()),
+                "Choose the items this offer is for.");
+        require(req.target() != PromotionTarget.CATEGORY || !isBlank(req.targetCategory()),
+                "Choose the category this offer is for.");
+        require((req.startTime() == null) == (req.endTime() == null),
+                "Give both a start time and an end time, or neither.");
+        require(req.startTime() == null || !req.startTime().equals(req.endTime()),
+                "The start time and end time cannot be the same.");
+        require(req.runDays() == null || (req.runDays() >= 1 && req.runDays() <= EVERY_DAY),
+                "Choose at least one day of the week.");
+        require(req.usageLimit() == null || req.usageLimit() > 0,
+                "The number of uses must be above zero.");
+        require(req.minThreshold() == null || (req.effect() == PromotionEffect.PERCENT_DISCOUNT
+                        && req.minThreshold().signum() > 0),
+                "A spending level can only be used with a percentage off, and must be above zero.");
+        validateEffect(req);
+    }
+
+    private static void validateEffect(CreatePromotionRequest req) {
+        BigDecimal value = req.effectValue();
+        boolean withinPercent = value.signum() >= 0 && value.compareTo(BigDecimal.valueOf(100)) <= 0;
+        switch (req.effect()) {
+            case PERCENT_DISCOUNT -> require(withinPercent, "The percentage must be between 0 and 100.");
+            case BUY_X_GET_Y -> {
+                require(isWholeAtLeast(req.buyQty(), 1) && isWholeAtLeast(req.getQty(), 1),
+                        "Give whole quantities for what is bought and what is given.");
+                require(withinPercent && value.signum() > 0,
+                        "The percentage off must be above 0 and at most 100.");
+            }
+            case N_FOR_PRICE -> {
+                require(isWholeAtLeast(req.buyQty(), 2), "Give a whole quantity of two or more.");
+                require(value.signum() > 0, "The price must be above zero.");
+            }
+            case AMOUNT_DISCOUNT, OVERRIDE_PRICE -> require(value.signum() >= 0,
+                    "The amount cannot be negative.");
+        }
+    }
+
+    private static boolean isWholeAtLeast(BigDecimal quantity, int smallest) {
+        return quantity != null && quantity.stripTrailingZeros().scale() <= 0
+                && quantity.compareTo(BigDecimal.valueOf(smallest)) >= 0
+                && quantity.compareTo(BigDecimal.valueOf(1000)) <= 0;
+    }
+
+    private static boolean isMultiBuy(PromotionEffect effect) {
+        return effect == PromotionEffect.BUY_X_GET_Y || effect == PromotionEffect.N_FOR_PRICE;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new IllegalArgumentException(message);
+        }
+    }
+
+    private static boolean isBlank(String text) {
+        return text == null || text.isBlank();
+    }
+
+    private static Map<String, Object> offerDetail(Promotion promo) {
+        return Map.of("code", promo.getCode(),
+                "effect", promo.getEffect().name(),
+                "effectValue", promo.getEffectValue().toPlainString(),
+                "belowCostAllowed", promo.getBelowCostAllowedBy() != null);
+    }
+
     /**
      * Records a single redemption of a promotion and enforces its {@code usage_limit} (P2 D5,
      * ADR-0041 D5). Exposed so the sales side can call this when it applies a promotion to a
@@ -278,14 +429,15 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         scopeGuard.assertCanActIn(RequestContext.get(), promo.getCompanyId());
 
         Integer limit = promo.getUsageLimit();
-        if (limit != null && promotionUsages.countByPromotionId(promo.getId()) >= limit) {
+        if (limit != null && promotionUsages.countByCompanyIdAndPromotionIdAndReversedAtIsNull(
+                promo.getCompanyId(), promo.getId()) >= limit) {
             throw new ConflictException(
                     "Promotion " + promo.getCode() + " has reached its usage limit of " + limit + ".");
         }
 
         Long customerId = null;
         if (req.customerUid() != null && !req.customerUid().isBlank()) {
-            customerId = customers.findByUid(req.customerUid())
+            customerId = customers.findByCompanyIdAndUid(promo.getCompanyId(), req.customerUid())
                     .orElseThrow(() -> NotFoundException.of("Customer", req.customerUid()))
                     .getId();
         }
@@ -298,15 +450,6 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     }
 
     // ---- helpers ---------------------------------------------------------------
-
-    private void validatePromoEffect(PromotionEffect effect, java.math.BigDecimal value) {
-        if (effect == PromotionEffect.PERCENT_DISCOUNT) {
-            if (value.compareTo(java.math.BigDecimal.ZERO) < 0 ||
-                    value.compareTo(java.math.BigDecimal.valueOf(100)) > 0) {
-                throw new IllegalArgumentException("effect_value must be 0–100 for PERCENT_DISCOUNT");
-            }
-        }
-    }
 
     private PriceTier requireTierByUid(String uid) {
         return tiers.findByUid(uid).orElseThrow(() -> NotFoundException.of("PriceTier", uid));
@@ -325,7 +468,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     }
 
     private PriceList requirePriceListByUid(String uid, Long companyId) {
-        return priceLists.findByUid(uid).orElseThrow(() -> NotFoundException.of("PriceList", uid));
+        return priceLists.findByCompanyIdAndUid(companyId, uid).orElseThrow(() -> NotFoundException.of("PriceList", uid));
     }
 
     private Long requireCompanyId(String companyUid) {
@@ -352,7 +495,36 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 cp.getEffectiveFrom(), cp.getEffectiveTo(), cp.getStatus());
     }
 
+    /** One offer in full, with the items it would sell at or below cost. */
+    private PromotionDto detailDto(Promotion p) {
+        Long branchId = p.getTargetBranchId();
+        if (branchId == null && RequestContext.get() != null
+                && p.getCompanyId().equals(RequestContext.get().companyId())) {
+            branchId = RequestContext.get().branchId();
+        }
+        return toDto(p, belowCostCheck.itemsBelowCost(p, branchId));
+    }
+
     private PromotionDto toDto(Promotion p) {
+        return toDto(p, List.of());
+    }
+
+    private PromotionDto toDto(Promotion p, List<BelowCostItemDto> belowCostItems) {
+        Long company = p.getCompanyId();
+        List<Long> targetIds = p.getTargetProductId() != null
+                ? List.of(p.getTargetProductId()) : List.copyOf(p.getProductIds());
+        List<OfferProductDto> targets = targetIds.stream()
+                .flatMap(id -> products.findByCompanyIdAndId(company, id).stream())
+                .map(x -> new OfferProductDto(x.getId(), x.getUid(), x.getName()))
+                .toList();
+        String unitUid = p.getUnitId() == null ? null : units
+                .findByCompanyIdAndId(company, p.getUnitId())
+                .map(u -> u.getUid()).orElse(null);
+        String customerUid = p.getTargetCustomerId() == null ? null : customers
+                .findByCompanyIdAndId(company, p.getTargetCustomerId())
+                .map(c -> c.getUid()).orElse(null);
+        String branchUid = p.getTargetBranchId() == null ? null
+                : branchGuard.uidOf(company, p.getTargetBranchId());
         return new PromotionDto(p.getId(), p.getUid(), p.getCompanyId(),
                 p.getCode(), p.getName(), p.getTarget(),
                 p.getTargetProductId(), p.getTargetCategory(),
@@ -362,6 +534,12 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 p.getTargetCustomerId(), p.getTargetBranchId(),
                 p.getMinThreshold(), p.getUsageLimit(),
                 p.getCouponCode(), p.isCombinable(),
-                p.getStatus());
+                p.getStatus(),
+                p.getRunDays(), p.getStartTime(), p.getEndTime(), p.getTargetSegment(),
+                p.getUnitId(), unitUid, p.getBuyQty(), p.getGetQty(),
+                targets, customerUid, branchUid,
+                p.getBelowCostAllowedBy() != null, belowCostItems,
+                promotionUsages
+                        .countByCompanyIdAndPromotionIdAndReversedAtIsNull(company, p.getId()));
     }
 }

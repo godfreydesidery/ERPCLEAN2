@@ -48,6 +48,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Optional<Product> findByCompanyIdAndCode(Long companyId, String code);
 
+    @Query("SELECT p.id FROM Product p WHERE p.companyId = :companyId "
+            + "AND LOWER(p.category) = LOWER(:category)")
+    java.util.List<Long> findIdsByCategory(@Param("companyId") Long companyId,
+                                           @Param("category") String category);
+
     boolean existsByCompanyIdAndCode(Long companyId, String code);
 
     /**

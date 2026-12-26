@@ -2104,9 +2104,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pharmPrescriber => 'Prescriber';
 
   @override
-  String get pharmRxNo => 'Rx #';
-
-  @override
   String get pharmEmpty => 'Scan or search to dispense';
 
   @override
@@ -5615,4 +5612,549 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restOffPaymentHeld =>
       'Payment for this order is waiting for a manager.';
+
+  @override
+  String get stepUpPrescriptionTitle => 'Pharmacist approval';
+
+  @override
+  String get stepUpPrescriptionPurpose =>
+      'Sell this medicine without a prescription.';
+
+  @override
+  String get stepUpWitnessTitle => 'Second person';
+
+  @override
+  String get stepUpWitnessPurpose =>
+      'Confirm that this controlled medicine is sold correctly.';
+
+  @override
+  String pharmControlledNotOffline(String name) {
+    return '$name is a controlled medicine. It cannot be sold without internet.';
+  }
+
+  @override
+  String get pharmClassPrescription => 'Needs prescription';
+
+  @override
+  String get pharmClassControlled => 'Controlled';
+
+  @override
+  String pharmChooseTitle(String query) {
+    return 'Medicines for \"$query\"';
+  }
+
+  @override
+  String get pharmChooseHint =>
+      'Choose what to sell. Check the name, strength and stock.';
+
+  @override
+  String get pharmEqualTitle => 'Equal medicines';
+
+  @override
+  String pharmEqualHint(String medicine) {
+    return 'Same medicine, strength and form: $medicine';
+  }
+
+  @override
+  String get pharmEqualNone => 'No equal medicine found.';
+
+  @override
+  String pharmEqualSwapped(String name) {
+    return 'Changed to $name.';
+  }
+
+  @override
+  String get pharmEqualLinkDropped =>
+      'The prescription does not allow another brand. Choose the prescription again.';
+
+  @override
+  String get pharmStockUnknown => 'Stock not known';
+
+  @override
+  String get pharmCustomer => 'Customer';
+
+  @override
+  String get pharmPrescription => 'Prescription';
+
+  @override
+  String get pharmPrescriptions => 'Find a prescription';
+
+  @override
+  String get pharmRxSearchHint => 'Number or patient name';
+
+  @override
+  String get pharmRxNone => 'No prescription found.';
+
+  @override
+  String get pharmRxNew => 'Record a new prescription';
+
+  @override
+  String pharmRxPaper(String number) {
+    return 'Paper no. $number';
+  }
+
+  @override
+  String get pharmRxCancelled => 'Cancelled';
+
+  @override
+  String pharmRxValidUntil(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String pharmRxQty(String allowed, String given, String left) {
+    return 'Allowed $allowed · Given $given · Left $left';
+  }
+
+  @override
+  String pharmRxNow(String quantity) {
+    return 'Can give now: $quantity';
+  }
+
+  @override
+  String pharmRxNext(String date) {
+    return 'Next supply from $date';
+  }
+
+  @override
+  String get pharmRxGive => 'Give';
+
+  @override
+  String pharmRxInBasket(String medicine) {
+    return 'In the basket: $medicine';
+  }
+
+  @override
+  String pharmRxTooMuch(String quantity) {
+    return 'Only $quantity can be given now.';
+  }
+
+  @override
+  String get pharmRxNeedQty => 'Enter the quantity.';
+
+  @override
+  String get pharmRxUse => 'Use this prescription';
+
+  @override
+  String pharmRxLinked(String number) {
+    return 'Prescription $number';
+  }
+
+  @override
+  String get pharmRxNewTitle => 'New prescription';
+
+  @override
+  String get pharmPatientFind => 'Find the patient';
+
+  @override
+  String get pharmPatientNew => 'New patient';
+
+  @override
+  String get pharmPatientSearchHint => 'Name or phone';
+
+  @override
+  String get pharmPatientName => 'Patient name';
+
+  @override
+  String get pharmPatientPhone => 'Phone (optional)';
+
+  @override
+  String get pharmPatientNone => 'No patient found.';
+
+  @override
+  String get pharmPatientUnknownOutcome =>
+      'No answer from the server. Search for the patient before adding again.';
+
+  @override
+  String get pharmRegNo => 'Registration number (optional)';
+
+  @override
+  String get pharmFacility => 'Hospital or clinic (optional)';
+
+  @override
+  String get pharmPaperNo => 'Number on the paper (optional)';
+
+  @override
+  String get pharmRxDate => 'Date written';
+
+  @override
+  String get pharmRxValid => 'Valid until (optional)';
+
+  @override
+  String get pharmRxRepeats => 'Repeats';
+
+  @override
+  String get pharmRxInterval => 'Days between repeats (optional)';
+
+  @override
+  String get pharmRxMedicines => 'Medicines';
+
+  @override
+  String get pharmRxAddMedicine => 'Add a medicine';
+
+  @override
+  String get pharmMedicineSearchHint => 'Medicine name or code';
+
+  @override
+  String pharmRxQtyUnit(String unit) {
+    return 'Quantity ($unit)';
+  }
+
+  @override
+  String get pharmRxDirections => 'Directions (optional)';
+
+  @override
+  String get pharmRxAllowEqual => 'Another brand is allowed';
+
+  @override
+  String get pharmRxNeedPatient => 'Choose or add the patient.';
+
+  @override
+  String get pharmRxNeedPrescriber => 'Enter the prescriber\'s name.';
+
+  @override
+  String get pharmRxNeedLines => 'Add the medicines, each with a quantity.';
+
+  @override
+  String get pharmRxUnknownOutcome =>
+      'No answer from the server. Search for the prescription before saving again.';
+
+  @override
+  String get pharmDispTitle => 'Medicines in this sale';
+
+  @override
+  String get pharmNoReason => 'Without a prescription';
+
+  @override
+  String get pharmReasonLabel => 'Reason';
+
+  @override
+  String get pharmReasonHint => 'Why is it sold without a prescription?';
+
+  @override
+  String get pharmPharmacistApprove => 'Pharmacist approval';
+
+  @override
+  String get pharmSecondPerson => 'Second person';
+
+  @override
+  String get pharmSecondPersonNeeded =>
+      'A second person must confirm the controlled medicine.';
+
+  @override
+  String pharmControlledNeedsRx(String name) {
+    return '$name is a controlled medicine. It needs a prescription.';
+  }
+
+  @override
+  String pharmNeedsRx(String name) {
+    return '$name needs a prescription, or a reason that a pharmacist accepts.';
+  }
+
+  @override
+  String get pharmNeedsPharmacist => 'A pharmacist must accept the reason.';
+
+  @override
+  String get pharmCollectedBy => 'Collected by (optional)';
+
+  @override
+  String get pharmCollectedId => 'Their ID number (optional)';
+
+  @override
+  String get pharmNoRxAccess =>
+      'You cannot open prescriptions. Ask a pharmacist.';
+
+  @override
+  String get pharmCheckMedicines => 'Check the medicines';
+
+  @override
+  String get pharmHintRequired =>
+      'Choose the prescription, or give a reason that a pharmacist accepts.';
+
+  @override
+  String get pharmHintControlled =>
+      'Choose the prescription. A controlled medicine is never sold without one.';
+
+  @override
+  String get pharmHintOverride => 'Ask a pharmacist to accept the reason.';
+
+  @override
+  String get pharmHintWitness => 'Ask a second person to confirm.';
+
+  @override
+  String get pharmHintQuantity =>
+      'Give a smaller quantity, or choose another prescription.';
+
+  @override
+  String get pharmHintTooSoon =>
+      'The next supply is not due yet. Take the medicine out or choose another prescription.';
+
+  @override
+  String get pharmHintNotValid =>
+      'Check the prescription or choose another one.';
+
+  @override
+  String get pharmOffTitle => 'Prescription details';
+
+  @override
+  String get pharmOffBody =>
+      'There is no internet. Type what is on the paper. It is kept locked on this till until it is sent.';
+
+  @override
+  String get pharmOffSkip => 'Sell without the details';
+
+  @override
+  String get pharmOffNeedNames => 'Enter the patient and the prescriber.';
+
+  @override
+  String get pharmPendingTitle => 'Details needed to finish the sale';
+
+  @override
+  String get pharmTotalChanged => 'The total changed. Take the payment again.';
+
+  @override
+  String get offerPriceNotReady => 'The price could not be checked. Try again.';
+
+  @override
+  String offerNewTotal(String amount) {
+    return 'The price changed. The new total is $amount. Take the payment again.';
+  }
+
+  @override
+  String get offerYouSaved => 'You saved';
+
+  @override
+  String get offerBuyMany => 'Price for buying many';
+
+  @override
+  String get offerChecking => 'Checking the price…';
+
+  @override
+  String get offerSimpleOnly =>
+      'Without internet only simple price offers apply.';
+
+  @override
+  String get billDiscTitle => 'Bill discount';
+
+  @override
+  String get billDiscReason => 'Reason';
+
+  @override
+  String get billDiscDamaged => 'Damaged goods';
+
+  @override
+  String get billDiscLoyal => 'Loyal customer';
+
+  @override
+  String get billDiscBulk => 'Buying many';
+
+  @override
+  String get billDiscMatch => 'Matching another shop\'s price';
+
+  @override
+  String get billDiscRounding => 'Rounding';
+
+  @override
+  String get billDiscOther => 'Other';
+
+  @override
+  String billDiscApproval(String amount, String reason) {
+    return 'Bill discount $amount ($reason)';
+  }
+
+  @override
+  String get billDiscNotOffline =>
+      'Remove the bill discount: it needs internet.';
+
+  @override
+  String get prtYouSaved => 'YOU SAVED:';
+
+  @override
+  String get prtBillDiscount => 'INCL. BILL DISCOUNT:';
+
+  @override
+  String get pharmQtyNeeded => 'Enter a quantity greater than zero.';
+
+  @override
+  String get enumLabelTenderVoucher => 'Voucher';
+
+  @override
+  String get enumLabelTenderPoints => 'Points';
+
+  @override
+  String get prtTenderVoucher => 'VOUCHER';
+
+  @override
+  String get prtTenderPoints => 'POINTS';
+
+  @override
+  String prtVoucherLeft(String last4) {
+    return 'VOUCHER $last4 LEFT:';
+  }
+
+  @override
+  String get prtPointsEarned => 'POINTS EARNED:';
+
+  @override
+  String get prtPointsBalance => 'POINTS BALANCE:';
+
+  @override
+  String get prtVoucher => 'GIFT VOUCHER';
+
+  @override
+  String get prtVoucherCode => 'Voucher code:';
+
+  @override
+  String get prtVoucherAmount => 'Amount:';
+
+  @override
+  String get prtVoucherUntil => 'Valid until:';
+
+  @override
+  String get prtVoucherPaidBy => 'Paid by:';
+
+  @override
+  String get prtRefundVoucher => 'TO VOUCHER:';
+
+  @override
+  String get prtRefundPoints => 'GIVEN BACK AS POINTS:';
+
+  @override
+  String get prtPointsTakenBack => 'POINTS TAKEN BACK:';
+
+  @override
+  String get rwdOnlineOnly => 'Points and vouchers need internet.';
+
+  @override
+  String get rwdReturnNote =>
+      'Money that was paid by voucher or points goes back there first, not in cash.';
+
+  @override
+  String get vchPayTitle => 'Pay with a voucher';
+
+  @override
+  String get vchCode => 'Voucher code';
+
+  @override
+  String get vchUse => 'Use voucher';
+
+  @override
+  String get vchAlreadyUsed => 'This voucher is already on this payment.';
+
+  @override
+  String vchExpired(String date) {
+    return 'This voucher ended on $date.';
+  }
+
+  @override
+  String get vchCancelled => 'This voucher was cancelled.';
+
+  @override
+  String get vchEmpty => 'Nothing is left on this voucher.';
+
+  @override
+  String vchOtherCurrency(String currency) {
+    return 'This voucher is in $currency.';
+  }
+
+  @override
+  String get vchNoAnswer => 'The voucher could not be checked. Try again.';
+
+  @override
+  String vchAdded(String amount, String left) {
+    return '$amount paid by voucher. $left is left on it.';
+  }
+
+  @override
+  String get vchSellTitle => 'Sell a gift voucher';
+
+  @override
+  String get vchSellSubtitle => 'Take money now, to be spent here later';
+
+  @override
+  String get vchSellHint =>
+      'The customer pays now and spends it later. It is not a sale and has no VAT.';
+
+  @override
+  String get vchSellAction => 'Sell voucher';
+
+  @override
+  String vchFor(String name) {
+    return 'For $name';
+  }
+
+  @override
+  String get vchNewTitle => 'New voucher';
+
+  @override
+  String vchValidUntil(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String get vchShownOnce =>
+      'The code is shown only now. Print it or write it down for the customer.';
+
+  @override
+  String get vchPrintAgain => 'Print again';
+
+  @override
+  String get vchGiven => 'Customer has it';
+
+  @override
+  String get vchReturnAs => 'Give the refund as a voucher';
+
+  @override
+  String vchReturnConfirm(String count, String amount) {
+    return 'Take back $count item(s) and give a voucher for $amount?';
+  }
+
+  @override
+  String get vchReturned => 'Put on a voucher';
+
+  @override
+  String get ptsPayTitle => 'Pay with points';
+
+  @override
+  String get ptsToUse => 'Points to use';
+
+  @override
+  String get ptsUse => 'Use points';
+
+  @override
+  String ptsHas(String points, String amount) {
+    return 'Customer has $points points, worth $amount.';
+  }
+
+  @override
+  String ptsHasTooFew(String points, String min) {
+    return 'Customer has $points points. The least that can be used is $min.';
+  }
+
+  @override
+  String get ptsNeedCustomer => 'Choose the customer to use points.';
+
+  @override
+  String ptsWorth(String amount) {
+    return 'Worth $amount';
+  }
+
+  @override
+  String get ptsEnter => 'Enter how many points.';
+
+  @override
+  String ptsTooMany(String points) {
+    return 'No more than $points points can be used here.';
+  }
+
+  @override
+  String ptsAtLeast(String points) {
+    return 'Use at least $points points.';
+  }
+
+  @override
+  String get ptsReturned => 'Given back as points';
+
+  @override
+  String get ptsTakenBack => 'Points taken back';
 }

@@ -23,5 +23,7 @@ public record RestaurantQuoteDto(
         /** A booking deposit that could still be used on this bill; 0 when there is none. */
         BigDecimal depositAvailable,
         /** {@code grossTotal} less {@code depositAvailable}, never below zero. */
-        BigDecimal amountDue
+        BigDecimal amountDue,
+        /** ADR-0086: what offers take off, VAT included, already out of {@code undiscountedTotal}. */
+        BigDecimal offerSaving
 ) {}

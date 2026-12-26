@@ -8,6 +8,8 @@ import 'dart:math' as math;
 import '../core/money.dart';
 import '../l10n/l10n.dart';
 import '../models/enums.dart';
+import '../models/offers.dart';
+import '../models/pharmacy.dart';
 import '../models/sale.dart';
 import '../state/cart_controller.dart';
 import 'offline_models.dart';
@@ -31,9 +33,13 @@ String? offlineBasketProblem(CartState cart) {
     if (l.product.needsSerials) {
       return t.serialNotOffline(l.product.name);
     }
+    if (l.product.medicineClass == MedicineClass.controlled) {
+      return t.pharmControlledNotOffline(l.product.name);
+    }
     if (l.lineDiscountAmount > 0) {
       return t.offCtlNoDiscount(l.product.name);
     }
+    if (cart.billDiscount != null) return t.billDiscNotOffline;
     if (l.unitPricePreview == null) {
       return t.offCtlNoSavedPrice(l.product.name);
     }
@@ -120,14 +126,20 @@ List<OfflineLine> offlineLinesFrom(CartState cart) => [
           productName: l.product.name,
           unitId: l.unit.id,
           unitName: l.unit.name,
-          quantity: l.quantity,
+          quantity: _tillOffer(l)?.quantity ?? l.quantity,
           unitPrice: l.unitNetPrice ?? l.unitPricePreview!,
           priceInclusive: l.unitNetPrice == null,
           vatFraction: l.vatFraction,
           vatStatus: l.product.vatStatus,
           saleAmount: l.saleAmount,
+          offerUid: _tillOffer(l)?.offerUid,
+          offerName: _tillOffer(l)?.offerName,
+          offerDiscount: _tillOffer(l)?.offerDiscount ?? 0,
         ),
     ];
+
+/// The price-off this till put on [l] itself; a server's quote names no uid.
+QuotedLine? _tillOffer(CartLine l) => l.quoted?.offerUid == null ? null : l.quoted;
 
 /// The total the customer is shown for [lines], rounded per line.
 double offlineGross(List<OfflineLine> lines, int minorUnits) =>
@@ -158,7 +170,9 @@ Receipt offlineReceipt(
       unitPriceAmount: l.priceInclusive
           ? l.unitPrice
           : roundMinor(l.unitPrice * (1 + l.vatFraction), minorUnits),
-      lineDiscountAmount: 0,
+      lineDiscountAmount: l.offerDiscount,
+      offerName: l.offerName,
+      offerDiscount: l.offerDiscount,
       netAmount: a.net,
       vatAmount: a.vat,
       grossAmount: a.gross,
@@ -221,6 +235,7 @@ Receipt offlineReceipt(
       createdByName: sale.cashierName,
       soldOffline: true,
       offlineNumber: sale.offlineNumber,
+      offerSaving: sale.lines.fold(0.0, (s, l) => s + l.offerSaving(minorUnits)),
     ),
     lines: lines,
     payments: payments,

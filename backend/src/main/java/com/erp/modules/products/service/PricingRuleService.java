@@ -40,6 +40,10 @@ public interface PricingRuleService {
 
     PromotionDto getPromotionByUid(String uid);
 
+    /** Replaces the whole rule of a running offer; the company and code never change. */
+    PromotionDto updatePromotion(String uid,
+                                 com.erp.modules.products.domain.dto.UpdatePromotionRequest request);
+
     Page<PromotionDto> listPromotions(Long companyId, Pageable pageable);
 
     void deactivatePromotion(String uid);

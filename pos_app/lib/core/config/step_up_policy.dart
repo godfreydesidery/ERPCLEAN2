@@ -127,6 +127,12 @@ enum GatedAction {
 
   /// Giving up on a tip, deposit or rider entry that got no answer.
   abandonMoneyEntry,
+
+  /// A pharmacist allows a prescription medicine without one (ERP ADR-0087).
+  prescriptionOverride,
+
+  /// The second person at the sale of a controlled medicine (ERP ADR-0087).
+  controlledWitness,
 }
 
 /// How one [GatedAction] is treated.
@@ -175,6 +181,8 @@ class StepUpRule {
         GatedAction.depositRefund => t.stepUpDepositRefundTitle,
         GatedAction.depositKeep => t.stepUpDepositKeepTitle,
         GatedAction.abandonMoneyEntry => t.stepUpAbandonMoneyTitle,
+        GatedAction.prescriptionOverride => t.stepUpPrescriptionTitle,
+        GatedAction.controlledWitness => t.stepUpWitnessTitle,
       };
 
   /// What the manager is approving, in the strings [t].
@@ -200,6 +208,8 @@ class StepUpRule {
         GatedAction.depositRefund => t.stepUpDepositRefundPurpose,
         GatedAction.depositKeep => t.stepUpDepositKeepPurpose,
         GatedAction.abandonMoneyEntry => t.stepUpAbandonMoneyPurpose,
+        GatedAction.prescriptionOverride => t.stepUpPrescriptionPurpose,
+        GatedAction.controlledWitness => t.stepUpWitnessPurpose,
       };
 }
 
@@ -293,6 +303,16 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
     requiresApproval: true,
     // The server re-checks this code for the line's expiredAuthorisedByUid.
     permissionCode: 'SALES.EXPIRED.OVERRIDE',
+  ),
+  GatedAction.prescriptionOverride: StepUpRule(
+    action: GatedAction.prescriptionOverride,
+    requiresApproval: true,
+    permissionCode: 'PHARMACY.PRESCRIPTION.OVERRIDE',
+  ),
+  GatedAction.controlledWitness: StepUpRule(
+    action: GatedAction.controlledWitness,
+    requiresApproval: true,
+    permissionCode: 'PHARMACY.CONTROLLED.WITNESS',
   ),
   GatedAction.payout: StepUpRule(
     action: GatedAction.payout,

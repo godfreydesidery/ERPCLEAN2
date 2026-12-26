@@ -125,6 +125,10 @@ public class SalesSettingsServiceImpl implements SalesSettingsService {
         if (req.controlledSecondPerson() != null) {
             s.setControlledSecondPerson(req.controlledSecondPerson());
         }
+        // V144: absent = leave alone.
+        if (req.offersEnabled() != null) {
+            s.setOffersEnabled(req.offersEnabled());
+        }
         if (req.currency() != null && !req.currency().isBlank()) {
             s.setCurrency(CurrencyCode.ofNullable(req.currency()));
         }
