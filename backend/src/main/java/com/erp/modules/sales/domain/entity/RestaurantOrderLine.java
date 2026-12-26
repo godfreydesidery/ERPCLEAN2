@@ -83,6 +83,11 @@ public class RestaurantOrderLine extends UidEntity {
     @Column(name = "void_reason", length = 255)
     private String voidReason;
 
+    /** Whether a voided item had been made (V140, ADR-0085 B-2); null = nobody was asked. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "void_outcome", length = 10)
+    private com.erp.modules.sales.domain.enums.RestaurantVoidOutcome voidOutcome;
+
     /**
      * Set on a priced add-on (ADR-0066 D-4): the item line this one was chosen on. A child follows
      * its parent everywhere — sent, voided, split, merged and re-quantified with it.
@@ -237,6 +242,14 @@ public class RestaurantOrderLine extends UidEntity {
             throw new IllegalStateException("Only a sent item can be voided.");
         }
         markVoided(reason, by, authorisedBy, at);
+    }
+
+    /** Records whether this voided item had been made. */
+    public void recordVoidOutcome(com.erp.modules.sales.domain.enums.RestaurantVoidOutcome outcome) {
+        if (!isVoided()) {
+            throw new IllegalStateException("Only a voided item has an outcome.");
+        }
+        this.voidOutcome = outcome;
     }
 
     /**

@@ -31,6 +31,7 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
     private static final Set<GlPostingFailureKind> KINDS = EnumSet.of(
             GlPostingFailureKind.STOCK_RECEIPT,
             GlPostingFailureKind.SALE_COGS,
+            GlPostingFailureKind.FOOD_WASTE,
             GlPostingFailureKind.UNCOSTED_ISSUE,
             GlPostingFailureKind.UNVALUED_INCREASE,
             GlPostingFailureKind.TRACKING_WRITE,
@@ -84,6 +85,9 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
                     : poster.postCogsInNewTx(r.companyId(), r.branchId(),
                             r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
                             list(a, CogsLeg.class));
+            case FOOD_WASTE -> poster.postFoodWasteInNewTx(r.companyId(), r.branchId(),
+                    r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
+                    list(a, CogsLeg.class));
             case UNCOSTED_ISSUE -> repostUncosted(r, currency);
             case UNVALUED_INCREASE -> valuation.valueUnvaluedIncrease(r.companyId(),
                     text(a, "stockOnHandUid"), decimal(a, "qty"),

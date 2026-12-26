@@ -705,6 +705,65 @@ public class InventoryGlPoster {
         return directPosting.post(draft);
     }
 
+    /** Setter-injected so hand-built posters keep compiling. */
+    private com.erp.modules.gl.service.RestaurantGlAccounts restaurantAccounts;
+
+    @Autowired(required = false)
+    void setRestaurantAccounts(com.erp.modules.gl.service.RestaurantGlAccounts restaurantAccounts) {
+        this.restaurantAccounts = restaurantAccounts;
+    }
+
+    /**
+     * Post DR FOOD_WASTE / CR INVENTORY for food voided after it was made (ADR-0085 B-2), one pair
+     * per ingredient. REQUIRES_NEW: the void has already happened, so a failure is recorded as a
+     * posting exception and null is returned.
+     *
+     * @param eventUid    source ref; one journal per void
+     * @param orderNumber the restaurant order, for the memo
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String postFoodWasteInNewTx(Long companyId, Long branchId, LocalDate postingDate,
+                                       String eventUid, String orderNumber, String currency,
+                                       List<CogsLeg> legs) {
+        if (legs.isEmpty()) return null;
+        String docLabel = orderNumber != null ? orderNumber : "restaurant order";
+        try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.STOCK_ADJUSTMENT,
+                    eventUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
+            if (restaurantAccounts != null) {
+                // False is not acted on here: resolve then fails with the reason and is recorded.
+                restaurantAccounts.ensure(companyId, GlConfigKey.FOOD_WASTE);
+            }
+            ChartOfAccount wasteAcct     = configResolver.resolve(companyId, GlConfigKey.FOOD_WASTE);
+            ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
+
+            List<LineDraft> lines = new ArrayList<>();
+            for (CogsLeg leg : legs) {
+                lines.add(new LineDraft(wasteAcct.getId(), leg.value(), BigDecimal.ZERO,
+                        currency, "Food waste " + leg.productCode() + " — " + docLabel));
+                lines.add(new LineDraft(inventoryAcct.getId(), BigDecimal.ZERO, leg.value(),
+                        currency, "Inventory out " + leg.productCode() + " — " + docLabel));
+            }
+            JournalEntryDto result = directPosting.post(new JournalEntryDraft(
+                    companyId, branchId, postingDate, "Food waste — voided on " + docLabel,
+                    JournalSourceType.STOCK_ADJUSTMENT, eventUid, null, null, lines));
+            return result != null ? result.uid() : null;
+        } catch (Exception ex) {
+            rollBackQuietly();
+            log.warn("InventoryGlPoster: food waste GL post failed for company={} order={} — {}",
+                    companyId, docLabel, ex.getMessage());
+            recordFailure(GlPostingFailure.of(GlPostingFailureKind.FOOD_WASTE, companyId, branchId,
+                            JournalSourceType.STOCK_ADJUSTMENT, eventUid, orderNumber, postingDate)
+                    .amount(legs.stream().map(CogsLeg::value).reduce(BigDecimal.ZERO, BigDecimal::add))
+                    .arg("currency", currency)
+                    .arg("legs", legs), ex);
+            return null;
+        }
+    }
+
     /** The other side of a stock adjustment: kitchen waste and staff meals have their own accounts. */
     private static GlConfigKey adjustmentKey(String reasonCode) {
         if (AdjustmentReason.OPENING_STOCK.name().equals(reasonCode)) {
