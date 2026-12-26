@@ -22,6 +22,7 @@ import {
   PosTillDto,
   PosTillHealthDto,
   PosTopUpDto,
+  TipBalanceDto,
   ReconcileSessionRequest,
   SetPosTenderAccountRequest,
   UpdatePosTillRequest,
@@ -220,6 +221,11 @@ export class PosService {
   }
 
   /** Mid-shift snapshot. Server accepts it while OPEN or CLOSED, and 409s once RECONCILED. */
+  /** Tips the branch still owes each waiter (ADR-0085 A-5); they are paid at the till. */
+  tipBalances(sessionUid: string): Observable<TipBalanceDto[]> {
+    return this.http.get<TipBalanceDto[]>(`${this.sessionBase}/uid/${sessionUid}/tips/balances`);
+  }
+
   xRead(sessionUid: string): Observable<XReadDto> {
     return this.http.get<XReadDto>(`${this.sessionBase}/uid/${sessionUid}/x-read`);
   }

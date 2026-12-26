@@ -8,11 +8,13 @@ import { SessionStore } from '../../../core/auth/session.store';
 import {
   CloseCountRequest,
   CloseSessionRequest,
+  NAMED_PAYOUTS,
   PosDenominationDto,
   PosPayoutRequest,
   PosSessionDto,
   PosTenderType,
   ReconcileSessionRequest,
+  TipBalanceDto,
   XReadDto,
   ZReadDto,
 } from './models/pos.model';
@@ -68,6 +70,11 @@ export class PosSessionDetailComponent {
    * presenting a stale snapshot as live.
    */
   readonly showShiftReport = computed(() => this.entity()?.status !== 'CLOSED');
+
+  // ── Tips not paid out yet (ADR-0085 A-5) ───────────────────────────────────
+  readonly tips = signal<TipBalanceDto[]>([]);
+  readonly tipsTotal = computed(() => this.tips().reduce((sum, t) => sum + +t.unpaid, 0));
+  readonly tipsFailed = signal(false);
 
   // ── Payout form ────────────────────────────────────────────────────────────
   readonly showPayoutForm = signal(false);
@@ -139,6 +146,8 @@ export class PosSessionDetailComponent {
         this.entity.set(s);
         this.state.set('idle');
         this.loadReport(uid);
+        if (s.status === 'OPEN') this.loadTips(uid);
+        else this.tips.set([]);
       },
       error: (err: unknown) =>
         this.state.set(err instanceof HttpErrorResponse && err.status === 403 ? 'forbidden' : 'error'),
@@ -159,6 +168,19 @@ export class PosSessionDetailComponent {
     this.posService.xRead(uid).subscribe({
       next: (x) => { this.xRead.set(x); this.reportState.set('idle'); },
       error: () => this.reportState.set('error'),
+    });
+  }
+
+  /** A shop without a restaurant has no tips: refused or unknown to the server shows nothing. */
+  private loadTips(uid: string): void {
+    this.tipsFailed.set(false);
+    this.posService.tipBalances(uid).subscribe({
+      next: (rows) => this.tips.set(rows.filter((t) => +t.unpaid !== 0)),
+      error: (err: unknown) => {
+        this.tips.set([]);
+        const absent = err instanceof HttpErrorResponse && (err.status === 403 || err.status === 404);
+        this.tipsFailed.set(!absent);
+      },
     });
   }
 
@@ -315,6 +337,13 @@ export class PosSessionDetailComponent {
   /** Payouts without the safe drops, which have their own line; together they are the cash paid out. */
   otherPayouts(read: XReadDto | ZReadDto): number {
     return +read.totalPayoutsNetAmount - +(read.safeDropTotal ?? 0);
+  }
+
+  /** The payouts with a plain name of their own; they are part of the payouts total. */
+  namedPayouts(read: XReadDto | ZReadDto): { label: string; amount: number }[] {
+    return (read.payoutSubtotals ?? [])
+      .filter((p) => NAMED_PAYOUTS[p.payoutType] && +p.amount !== 0)
+      .map((p) => ({ label: NAMED_PAYOUTS[p.payoutType], amount: +p.amount }));
   }
 
   private messageFrom(err: unknown, fallback: string): string {
