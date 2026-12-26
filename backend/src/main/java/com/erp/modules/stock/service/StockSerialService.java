@@ -1,6 +1,7 @@
 package com.erp.modules.stock.service;
 
 import com.erp.modules.stock.domain.dto.RegisterSerialsRequest;
+import com.erp.modules.stock.domain.dto.RetireSerialsRequest;
 import com.erp.modules.stock.domain.dto.SerialStockStatusDto;
 import com.erp.modules.stock.domain.dto.StockSerialDto;
 import com.erp.modules.stock.domain.enums.SerialStatus;
@@ -133,11 +134,25 @@ public interface StockSerialService {
     void assertStillAtBranch(Long companyId, Long branchId, Long productId, String productName,
                              List<String> serialNumbers);
 
-    /** Units with and without a number at the active branch's default location. */
-    SerialStockStatusDto stockStatus(String productUid);
+    /**
+     * Units with and without a number at one location of the active branch.
+     *
+     * @param locationUid null = the branch's default location
+     */
+    SerialStockStatusDto stockStatus(String productUid, String locationUid);
 
-    /** Gives numbers to units already on the shelf of the active branch; never beyond stock on hand. */
+    /**
+     * Gives numbers to units already on the shelf of the active branch; never beyond stock on hand.
+     * A number still on file at another place is moved here only when that place has more numbers
+     * than stock, which proves its unit left without being recorded.
+     */
     SerialStockStatusDto register(RegisterSerialsRequest request);
+
+    /**
+     * Takes numbers off file at the active branch because their units are no longer here. No quantity
+     * moves and nothing is posted. Refused for a unit on a sale, a delivery or a draft.
+     */
+    SerialStockStatusDto retire(RetireSerialsRequest request);
 
     /**
      * Look up a serial by uid.

@@ -88,6 +88,7 @@ import com.erp.modules.sales.repository.SalesInvoiceRepository;
 import com.erp.modules.stock.domain.dto.AdjustStockRequest;
 import com.erp.modules.stock.domain.dto.CreateStockTransferRequest;
 import com.erp.modules.stock.domain.dto.RegisterSerialsRequest;
+import com.erp.modules.stock.domain.dto.RetireSerialsRequest;
 import com.erp.modules.stock.domain.dto.SerialSearchDto;
 import com.erp.modules.stock.domain.dto.StockTransferDto;
 import com.erp.modules.stock.domain.dto.TransferSerialsRequest;
@@ -760,6 +761,247 @@ class SerialTrackedSaleIT extends PostgresIntegrationTest {
         assertRefused(() -> sell(bread, "1", A), "not tracked");
     }
 
+    // ------------------------------------------------------------------- numbers from before ADR-0078
+
+    @Test
+    void anOldNumberInLowerCase_isFound_sold_searched_andBoughtBack() {
+        receive(phone, "SN-ABC1", B);
+        keyedInLowerCase("SN-ABC1");
+        SalesInvoiceDto sale = sell(phone, "1", "sn-abc1");
+        assertRefused(() -> sell(phone, "1", "SN-ABC1"), "already on another sale");
+        drainOutbox();
+        assertThat(statusOf("sn-abc1")).isEqualTo("ISSUED");
+        setRootCtx();
+        assertThat(serialSearch.search("SN-abc1")).singleElement().satisfies(u -> {
+            assertThat(u.status()).isEqualTo("SOLD");
+            assertThat(u.sales()).extracting(SerialSearchDto.Sale::documentUid)
+                    .containsExactly(sale.uid());
+        });
+        receive(phone, "SN-ABC1");
+        assertThat(statusOf("sn-abc1")).isEqualTo("IN_STOCK");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM stock_serials", Long.class)).isEqualTo(2L);
+        sell(phone, "1", "SN-ABC1");
+        drainOutbox();
+        assertThat(statusOf("sn-abc1")).isEqualTo("ISSUED");
+    }
+
+    @Test
+    void anOldNumberInLowerCase_cannotBeReceivedTwice() {
+        receive(phone, "SN-ABC1");
+        keyedInLowerCase("SN-ABC1");
+        assertRefused(() -> receiveQty(phone, "1", List.of("SN-ABC1")), "already in stock");
+    }
+
+    @Test
+    void aNumberLeftBehindAtAnotherBranch_isRegisteredWhereTheUnitIs_onlyWhenItsPlaceHasTooMany() {
+        receiveAt(other, phone, A, B);
+        receive(phone, C);
+        jdbc.update("DELETE FROM stock_serials WHERE serial_number = ?", C);
+        setRootCtx();
+        RegisterSerialsRequest ask = new RegisterSerialsRequest(phone.uid(), List.of(A));
+        assertRefused(() -> stockSerials.register(ask), "already in stock");
+        assertThat(branchOf(A)).isEqualTo(other.getId());
+
+        // One of the two left the other shop before units were tracked one by one.
+        jdbc.update("UPDATE stock_on_hand SET quantity = 1 WHERE branch_id = ?", other.getId());
+        assertThat(stockSerials.register(ask).registered()).isEqualTo(1);
+        assertThat(branchOf(A)).isEqualTo(branch.getId());
+        assertThat(branchOf(B)).isEqualTo(other.getId());
+        sell(phone, "1", A);
+    }
+
+    @Test
+    void theRefusalNamesTheDraftThatHoldsAUnit_andTheSaleThatHasIt() {
+        receive(phone, A, B);
+        String draft = draft();
+        invoiceService.addLine(draft, line(phone, "1", A));
+        assertRefused(() -> sell(phone, "1", A), "draft invoice for Walk-In");
+        SalesInvoiceDto sale = sell(phone, "1", B);
+        assertRefused(() -> sell(phone, "1", B), sale.invoiceNumber());
+    }
+
+    // ------------------------------------------------------------------- numbers whose unit is gone
+
+    @Test
+    void aNumberWhoseUnitIsGone_isTakenOffFile_withoutMovingStockOrPosting() {
+        receive(phone, A, B);
+        // Sold while tracking was off: the stock went down and the number stayed.
+        jdbc.update("UPDATE stock_on_hand SET quantity = 1");
+        setRootCtx();
+        assertThat(stockSerials.stockStatus(phone.uid(), null).surplus()).isEqualByComparingTo("1");
+        long moves = count("stock_movements");
+        long journals = count("journal_entries");
+        long events = count("domain_events");
+
+        assertRefused(() -> stockSerials.retire(retire("  ", A)), "reason");
+        var status = stockSerials.retire(retire("Sold before numbers were asked for", A));
+
+        assertThat(status.surplus()).isEqualByComparingTo("0");
+        assertThat(status.registered()).isEqualTo(1);
+        assertThat(statusOf(A)).isEqualTo("ISSUED");
+        assertThat(onHand(phone, branch)).isEqualByComparingTo("1");
+        assertThat(count("stock_movements")).isEqualTo(moves);
+        assertThat(count("journal_entries")).isEqualTo(journals);
+        assertThat(count("domain_events")).isEqualTo(events);
+        assertThat(jdbc.queryForList("SELECT detail::text FROM audit_logs WHERE action = 'STOCK.ADJUST'",
+                String.class)).anyMatch(d -> d.contains("RETIRE_SERIALS") && d.contains(A)
+                        && d.contains("Sold before numbers were asked for"));
+        assertThat(serialSearch.search(A)).extracting(SerialSearchDto::status).containsExactly("OUT");
+        assertRefused(() -> stockSerials.retire(retire("again", A)), "not in stock");
+        assertRefused(() -> sell(phone, "1", A), "not in stock");
+
+        receive(phone, A);   // the customer sells it back
+        sell(phone, "1", A);
+        drainOutbox();
+        assertThat(statusOf(A)).isEqualTo("ISSUED");
+    }
+
+    @Test
+    void aNumberOnASaleOrADraft_orAtAnotherBranch_orOnItsWay_isNotTakenOffFile() {
+        receive(phone, A, B, C);
+        receiveAt(other, phone, "D4");
+        sell(phone, "1", A);                       // the outbox has not run
+        String draft = draft();
+        invoiceService.addLine(draft, line(phone, "1", B));
+        assertRefused(() -> stockSerials.retire(retire("gone", A)), "on a sale or draft");
+        assertRefused(() -> stockSerials.retire(retire("gone", C, B)), "on a sale or draft");
+        assertThat(statusOf(C)).as("all or nothing").isEqualTo("IN_STOCK");
+        assertRefused(() -> stockSerials.retire(retire("gone", "D4")), "another branch");
+        assertRefused(() -> stockSerials.retire(retire("gone", "999")), "not on file");
+        drainOutbox();
+        setRootCtx();
+        assertRefused(() -> stockSerials.retire(retire("gone", A)), "not in stock");
+
+        StockTransferDto t = transferService.create(new CreateStockTransferRequest(
+                shelf(branch).getUid(), shelf(other).getUid(), LocalDate.now(), "IN_TRANSIT", null,
+                List.of(new CreateStockTransferRequest.LineRequest(phone.uid(), BigDecimal.ONE, null,
+                        null))));
+        transferService.dispatch(t.uid(), new TransferSerialsRequest(List.of(
+                new TransferSerialsRequest.LineSerials(t.lines().get(0).uid(), List.of(C)))));
+        drainOutbox();
+        setCtx(root.getId(), "ser_root", true, other);
+        assertRefused(() -> stockSerials.retire(retire("gone", C)), "Receive the transfer first");
+        // Nor can another shop claim a unit a transfer names, whatever the counts say.
+        setRootCtx();
+        jdbc.update("UPDATE stock_on_hand SET quantity = 0 WHERE branch_id = ?", other.getId());
+        jdbc.update("UPDATE stock_on_hand SET quantity = 9 WHERE branch_id = ?", branch.getId());
+        assertRefused(() -> stockSerials.register(
+                new RegisterSerialsRequest(phone.uid(), List.of(C))), "already in stock");
+    }
+
+    @Test
+    void theSearchShowsTheDraftThatHoldsAUnit() {
+        receive(phone, A);
+        String draft = draft();
+        invoiceService.addLine(draft, line(phone, "1", A));
+        assertThat(serialSearch.search(A)).singleElement().satisfies(u -> {
+            assertThat(u.status()).isEqualTo("IN_STOCK");
+            assertThat(u.sales()).isEmpty();
+            assertThat(u.draft().invoiceUid()).isEqualTo(draft);
+            assertThat(u.draft().customerName()).isEqualTo("Walk-In");
+            assertThat(u.draft().startedOn()).isNotNull();
+        });
+        payAndFinalise(draft);
+        assertThat(serialSearch.search(A)).singleElement().satisfies(u -> {
+            assertThat(u.status()).isEqualTo("SOLD");
+            assertThat(u.draft()).isNull();
+        });
+    }
+
+    @Test
+    void stockInAnotherLocationOfTheBranch_isRegisteredThere_andOnlyThisBranchs() {
+        receive(phone, A, B);
+        StockLocation back = locations.save(new StockLocation(company.getId(), branch.getId(), "BACK",
+                "Back store", com.erp.modules.stock.domain.enums.LocationType.WAREHOUSE, false, null));
+        jdbc.update("DELETE FROM stock_serials");
+        jdbc.update("UPDATE stock_on_hand SET location_id = ? WHERE branch_id = ?", back.getId(),
+                branch.getId());
+        setRootCtx();
+        assertThat(stockSerials.stockStatus(phone.uid(), null).unregistered()).isEqualByComparingTo("0");
+        assertThat(stockSerials.stockStatus(phone.uid(), back.getUid()).unregistered())
+                .isEqualByComparingTo("2");
+        assertThat(stockSerials.register(new RegisterSerialsRequest(phone.uid(), List.of(A),
+                back.getUid())).registered()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT location_id FROM stock_serials", Long.class))
+                .isEqualTo(back.getId());
+
+        assertThatThrownBy(() -> stockSerials.stockStatus(phone.uid(), shelf(other).getUid()))
+                .hasMessageContaining("does not belong to this branch");
+        String onItsWay = jdbc.queryForObject("""
+                SELECT uid FROM stock_locations WHERE branch_id = ? AND code LIKE 'TRANSIT-%'""",
+                String.class, branch.getId());
+        assertRefused(() -> stockSerials.register(new RegisterSerialsRequest(phone.uid(), List.of(B),
+                onItsWay)), "Receive the transfer first");
+    }
+
+    @Test
+    void takingANumberOffFile_needsStockAdjust() throws Exception {
+        receive(phone, A);
+        String body = "{\"productUid\":\"" + phone.uid() + "\",\"serialNumbers\":[\"" + A
+                + "\"],\"reason\":\"gone\"}";
+        mockMvc.perform(post("/api/v1/stock-serials/retire")
+                        .header("Authorization", "Bearer " + tokenWith("ser_viewer", "STOCK.VIEW"))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        String keeper = tokenWith("ser_keeper", "STOCK.ADJUST");
+        mockMvc.perform(post("/api/v1/stock-serials/retire").header("Authorization", "Bearer " + keeper)
+                        .contentType(MediaType.APPLICATION_JSON).content(body.replace("gone", "")))
+                .andExpect(status().isBadRequest());
+        assertThat(statusOf(A)).isEqualTo("IN_STOCK");
+        mockMvc.perform(post("/api/v1/stock-serials/retire").header("Authorization", "Bearer " + keeper)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.registered").value(0));
+        assertThat(statusOf(A)).isEqualTo("ISSUED");
+    }
+
+    // ------------------------------------------------------------------- packs returned by the piece
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(ints = {3, 6, 7, 12})
+    void aPackIsReturnedUnitByUnit_andTheRefundsAddUpToThePrice(int size) {
+        var box = unitService.create(new CreateUnitOfMeasureRequest(company.getUid(), "BOX", "Box"));
+        productService.addBulkPack(phone.uid(), new com.erp.modules.products.domain.dto
+                .CreateBulkPackRequest(box.uid(), BigDecimal.valueOf(size)));
+        productService.setPrice(phone.uid(), new SetProductPriceRequest(priceListUid,
+                new MoneyDto("10000", "TZS"), box.uid()));
+        List<String> numbers = java.util.stream.IntStream.range(0, size).mapToObj(i -> "BX" + i).toList();
+        receive(phone, numbers.toArray(String[]::new));
+        setCashierCtx();
+        SalesInvoiceDto sale = saleService.processSale(null, request(new PosSaleRequest.LineItem(
+                phone.id(), box.id(), BigDecimal.ONE, null, null, null, null, numbers)));
+        drainOutbox();
+        setRootCtx();
+        String lineUid = invoiceService.listLines(sale.uid()).get(0).uid();
+        // What a till works out in floating point, and what it is left with after rounding.
+        BigDecimal asSent = new BigDecimal(Double.toString(1.0 / size));
+        BigDecimal refunded = BigDecimal.ZERO;
+        for (String n : numbers) {
+            refunded = refunded.add(returnService.returnItems(sale.uid(), null,
+                    new PosSaleReturnRequest("faulty item", null, List.of(
+                            new PosSaleReturnRequest.LineDto(lineUid, asSent, List.of(n)))))
+                    .grossAmount());
+        }
+        drainOutbox();
+        assertThat(refunded).isEqualByComparingTo(sale.grossTotalAmount());
+        assertThat(onHand(phone, branch)).isEqualByComparingTo(String.valueOf(size));
+        assertThat(jdbc.queryForObject("SELECT SUM(qty_returned) FROM pos_sale_return_lines",
+                BigDecimal.class)).isEqualByComparingTo("1");
+        assertThat(statusOf(numbers.get(size - 1))).isEqualTo("IN_STOCK");
+    }
+
+    @Test
+    void aReturnWhoseQuantityAndNumbersDisagree_isRefused() {
+        receive(phone, A, B, C);
+        SalesInvoiceDto sale = sell(phone, "3", A, B, C);
+        drainOutbox();
+        setRootCtx();
+        String lineUid = invoiceService.listLines(sale.uid()).get(0).uid();
+        assertRefused(() -> returnService.returnItems(sale.uid(), null, new PosSaleReturnRequest(
+                "faulty item", null, List.of(new PosSaleReturnRequest.LineDto(lineUid,
+                new BigDecimal("2"), List.of(A))))), "2 needed, 1 entered");
+    }
+
     // ------------------------------------------------------------------- helpers
 
     private void assertRefused(Callable<?> action, String message) {
@@ -892,6 +1134,25 @@ class SerialTrackedSaleIT extends PostgresIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    /** As it was typed before numbers had one spelling. */
+    private void keyedInLowerCase(String number) {
+        jdbc.update("UPDATE stock_serials SET serial_number = LOWER(serial_number) WHERE serial_number = ?",
+                number);
+    }
+
+    private RetireSerialsRequest retire(String reason, String... numbers) {
+        return new RetireSerialsRequest(phone.uid(), List.of(numbers), reason, null);
+    }
+
+    private long count(String table) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Long.class);
+    }
+
+    private Long branchOf(String number) {
+        return jdbc.queryForObject("SELECT branch_id FROM stock_serials WHERE serial_number = ?",
+                Long.class, number);
     }
 
     private String statusOf(String number) {

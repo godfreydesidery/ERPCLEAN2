@@ -275,7 +275,8 @@ public class SoldSerialServiceImpl implements SoldSerialService {
                        List<String> numbers) {
         Map<String, StockSerialDto> stock = stockSerials.lockForSale(companyId, branchId,
                         product.getId(), productName, numbers).stream()
-                .collect(Collectors.toMap(StockSerialDto::serialNumber, Function.identity()));
+                .collect(Collectors.toMap(s -> SerialNumbers.normalise(s.serialNumber()),
+                        Function.identity()));
         for (String number : numbers) {
             SoldSerial live = sold.lockLive(companyId, product.getId(), number).orElse(null);
             if (live == null) {
@@ -286,7 +287,7 @@ public class SoldSerialServiceImpl implements SoldSerialService {
             boolean boughtBack = lastLeftOn != null && lastLeftOn.equals(
                     sold.findDocumentUid(companyId, live.getId()).orElse(null));
             if (!boughtBack) {
-                throw onAnotherSale(number, productName);
+                throw onAnotherSale(live, productName);
             }
             live.release(SoldSerial.RELEASED_BY_RETURN, unit.receivedDocumentUid(), actorId());
             sold.saveAndFlush(live);   // before the insert: one live row per unit (unique index)
@@ -303,9 +304,14 @@ public class SoldSerialServiceImpl implements SoldSerialService {
         }
     }
 
-    private static ConflictException onAnotherSale(String number, String productName) {
-        return new ConflictException("IMEI / serial number " + number + " (" + productName
-                + ") is already on another sale or draft invoice.");
+    /** Says which sale: a draft has no number of its own, so it is named by its customer. */
+    private ConflictException onAnotherSale(SoldSerial live, String productName) {
+        String where = sold.findDocumentLabel(live.getCompanyId(), live.getId()).stream().findFirst()
+                .map(d -> d[0] != null ? ": " + d[0]
+                        : ": draft invoice for " + (d[1] == null ? "a customer" : d[1]))
+                .orElse("");
+        return new ConflictException("IMEI / serial number " + live.getSerialNumber() + " ("
+                + productName + ") is already on another sale or draft invoice" + where + ".");
     }
 
     // -------------------------------------------------------------------------
