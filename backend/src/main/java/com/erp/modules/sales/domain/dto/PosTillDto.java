@@ -45,5 +45,7 @@ public record PosTillDto(
         Long mobileUserId,
         /** ADR-0084 A-1: the safe this till drops cash into; null = no safe. */
         String safeAccountUid,
-        String safeAccountName
+        String safeAccountName,
+        /** ADR-0085 D-1: the branch's main till for restaurant orders without internet. */
+        boolean restaurantOfflineMain
 ) {}

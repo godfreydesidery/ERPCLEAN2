@@ -48,6 +48,7 @@ public class RestaurantKitchenSpeedQuery {
                   AND l.sent_at >= ? AND l.sent_at < ?
                   AND l.status <> 'VOIDED'
                   AND l.parent_line_id IS NULL
+                  AND l.sent_at <> l.created_at
                 """.formatted(NO_STATION) + w.filterSql();
 
         List<Row> stations = group(lines, "station", w, companyId);

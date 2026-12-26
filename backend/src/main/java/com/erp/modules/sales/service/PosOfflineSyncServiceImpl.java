@@ -6,6 +6,7 @@ import com.erp.modules.sales.domain.dto.AcknowledgeOfflineReviewRequest;
 import com.erp.modules.sales.domain.dto.OfflineSyncRequest;
 import com.erp.modules.sales.domain.dto.OfflineSyncRequest.OfflineSale;
 import com.erp.modules.sales.domain.dto.OfflineSyncResultDto;
+import com.erp.modules.sales.domain.dto.OfflineSyncResultDto.RestaurantOrderResult;
 import com.erp.modules.sales.domain.dto.OfflineSyncResultDto.SaleResult;
 import com.erp.modules.sales.domain.dto.OfflineSyncResultDto.SessionResult;
 import com.erp.modules.sales.domain.dto.PosOfflinePeriodDto;
@@ -84,8 +85,16 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
     private final LateOfflineSaleCashReclass cashReclass;
     private final com.erp.modules.products.repository.ProductRepository products;
 
+    /** ADR-0085 D: orders taken without internet. */
+    private final RestaurantOfflineOrders restaurantOrders;
+    private final com.erp.platform.security.PermissionResolver permissions;
+
+    static final String ORDERS_NEED_PERMISSION = "Sign in as someone who may take restaurant orders "
+            + "to send this order. It stays on this till until then.";
+
     /** ADR-0075 D-8: the status of a sale the till keeps until the subscription is paid. */
     static final String DEFERRED = "DEFERRED";
+    static final String REFUSED = "REFUSED";
     static final String SOLD_WHILE_READ_ONLY = "Sold after the system became read-only for an "
             + "overdue subscription. It stays on this till and is sent again once the "
             + "subscription is paid.";
@@ -98,7 +107,11 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
                                      AuditService audit, ObjectMapper json,
                                      com.erp.modules.subscription.service.SubscriptionGate subscriptionGate,
                                      LateOfflineSaleCashReclass cashReclass,
-                                     com.erp.modules.products.repository.ProductRepository products) {
+                                     com.erp.modules.products.repository.ProductRepository products,
+                                     RestaurantOfflineOrders restaurantOrders,
+                                     com.erp.platform.security.PermissionResolver permissions) {
+        this.restaurantOrders = restaurantOrders;
+        this.permissions = permissions;
         this.products = products;
         this.subscriptionGate = subscriptionGate;
         this.cashReclass = cashReclass;
@@ -154,6 +167,12 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
         // them again on every sync, so they post by themselves once the subscription is paid.
         java.time.Instant readOnlySince = principal == null ? null
                 : subscriptionGate.readOnlySince(principal.organisationId());
+
+        // 1b — Restaurant orders, before the sales that pay them.
+        Map<String, RestaurantOrderResult> orderResults = new LinkedHashMap<>();
+        java.util.Set<String> unanswered = new java.util.HashSet<>();
+        sendOrders(till, req, principal, readOnlySince, actorId, orderResults, unanswered);
+
         List<SaleResult> saleResults = new ArrayList<>();
         for (OfflineSale sale : nullSafe(req.sales())) {
             Long sessionId = resolveSessionId(till, sale.sessionUid(), sale.sessionClientKey(),
@@ -163,8 +182,27 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
                         DEFERRED, null, null, List.of(), SOLD_WHILE_READ_ONLY));
                 continue;
             }
+            var order = sale.restaurant() == null ? null
+                    : orderResults.get(sale.restaurant().clientKey());
+            if (sale.restaurant() != null && unanswered.contains(sale.restaurant().clientKey())) {
+                continue;   // Its order could not be saved just now; both are sent again.
+            }
+            if (order != null && DEFERRED.equals(order.status())) {
+                saleResults.add(new SaleResult(sale.offlineNumber(), sale.idempotencyKey(),
+                        DEFERRED, null, null, List.of(), order.message()));
+                continue;
+            }
+            if (order != null && REFUSED.equals(order.status())) {
+                saleResults.add(ingestor.hold(till, sale, sessionId,
+                        "Not posted: its order could not be saved. " + order.message(),
+                        asJson(sale), actorId));
+                continue;
+            }
             try {
                 var outcome = ingestor.ingest(till, sale, sessionId);
+                if (outcome.followOnOrderUid() != null) {
+                    addFollowOn(orderResults, sale, outcome.followOnOrderUid());
+                }
                 saleResults.add(outcome.result() != null ? outcome.result()
                         : ingestor.hold(till, sale, outcome.sessionId(), outcome.holdReason(),
                                 asJson(sale), actorId));
@@ -196,7 +234,60 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
                         p.clientKey(), till.getUid(), ex.getMessage());
             }
         }
-        return new OfflineSyncResultDto(sessionResults, saleResults, recorded);
+        return new OfflineSyncResultDto(sessionResults, saleResults, recorded,
+                List.copyOf(orderResults.values()));
+    }
+
+    private void sendOrders(PosTill till, OfflineSyncRequest req, RequestContext.Principal principal,
+                            java.time.Instant readOnlySince, Long actorId,
+                            Map<String, RestaurantOrderResult> results,
+                            java.util.Set<String> unanswered) {
+        var list = nullSafe(req.restaurantOrders());
+        if (list.isEmpty()) {
+            return;
+        }
+        boolean mayTakeOrders = principal != null && permissions.hasPermission(principal,
+                "RESTAURANT.ORDER.MANAGE", System.currentTimeMillis());
+        java.util.Set<String> paid = nullSafe(req.sales()).stream()
+                .filter(s -> s.restaurant() != null)
+                .map(s -> s.restaurant().clientKey())
+                .collect(Collectors.toSet());
+        for (var o : list) {
+            boolean afterReadOnly = readOnlySince != null && (!o.openedAt().isBefore(readOnlySince)
+                    || nullSafe(o.lines()).stream()
+                            .anyMatch(l -> !l.addedAt().isBefore(readOnlySince)));
+            if (afterReadOnly || !mayTakeOrders) {
+                results.put(o.clientKey(), new RestaurantOrderResult(o.clientKey(), o.orderUid(),
+                        null, DEFERRED, null,
+                        afterReadOnly ? SOLD_WHILE_READ_ONLY : ORDERS_NEED_PERMISSION));
+                continue;
+            }
+            try {
+                results.put(o.clientKey(), restaurantOrders.save(till, o,
+                        paid.contains(o.clientKey()), actorId));
+            } catch (RuntimeException ex) {
+                if (isBusinessRefusal(ex)) {
+                    results.put(o.clientKey(), new RestaurantOrderResult(o.clientKey(), o.orderUid(),
+                            null, REFUSED, null, ex.getMessage()));
+                } else {
+                    unanswered.add(o.clientKey());
+                    log.error("Offline restaurant order {} of till {} could not be saved",
+                            o.offlineNumber(), till.getUid(), ex);
+                }
+            }
+        }
+    }
+
+    /** Reports the order made for what a paid order had beyond its bill. */
+    private static void addFollowOn(Map<String, RestaurantOrderResult> results, OfflineSale sale,
+                                    String followOnOrderUid) {
+        String key = sale.restaurant().clientKey();
+        var known = results.get(key);
+        results.put(key, known == null
+                ? new RestaurantOrderResult(key, sale.restaurant().orderUid(), null, "SAVED",
+                        followOnOrderUid, null)
+                : new RestaurantOrderResult(key, known.orderUid(), known.orderNumber(),
+                        known.status(), followOnOrderUid, known.message()));
     }
 
     // -------------------------------------------------------------------------
@@ -529,7 +620,13 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
         }
         BigDecimal change = sale.grossTotal() == null ? BigDecimal.ZERO
                 : tendered.subtract(sale.grossTotal()).max(BigDecimal.ZERO);
-        return cash.subtract(change).max(BigDecimal.ZERO);
+        BigDecimal tips = sale.restaurant() == null || sale.restaurant().tips() == null
+                ? BigDecimal.ZERO
+                : sale.restaurant().tips().stream()
+                        .filter(t -> t.tenderType() == TenderType.CASH && t.amount() != null)
+                        .map(OfflineSyncRequest.OfflineTip::amount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return cash.subtract(change).max(BigDecimal.ZERO).add(tips);
     }
 
     private BigDecimal heldCash(String heldRequest) {

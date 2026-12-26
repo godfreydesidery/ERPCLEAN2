@@ -124,6 +124,14 @@ public class RestaurantOrder extends UidEntity {
     @Setter
     private String notes;
 
+    /** Opened on the main till without internet (V141, ADR-0085 D). */
+    @Column(name = "opened_offline", nullable = false, updatable = false)
+    private boolean openedOffline;
+
+    /** The till's own key for this order; the printed offline number, "|", and a random part. */
+    @Column(name = "offline_client_key", length = 64, updatable = false)
+    private String offlineClientKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -152,6 +160,22 @@ public class RestaurantOrder extends UidEntity {
         this.restaurantTableId = orderType == RestaurantOrderType.DINE_IN ? restaurantTableId : null;
         this.openedBy          = openedBy;
         this.createdBy         = openedBy;
+    }
+
+    /** Marks a NEW order as one a till opened without internet, at the till's time. */
+    public void recordOffline(String clientKey, Instant at) {
+        this.openedOffline    = true;
+        this.offlineClientKey = clientKey;
+        this.openedAt         = at;
+    }
+
+    /** The number the till printed while it had no internet; null for any other order. */
+    public String offlineNumber() {
+        if (offlineClientKey == null) {
+            return null;
+        }
+        int bar = offlineClientKey.indexOf('|');
+        return bar < 0 ? offlineClientKey : offlineClientKey.substring(0, bar);
     }
 
     /** Moves a dine-in order to another table. A takeaway has no table to move. */

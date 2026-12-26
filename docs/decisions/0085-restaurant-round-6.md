@@ -191,7 +191,11 @@ the internet is back."); split, merge, transfer, move table ("Not possible witho
 **D-3. Numbers and keys.** An order prints as `R-{device}-{000012}`; the server gives its ordinary number at sync. `clientKey` = that number + `|` + a UUID, at most 64 characters, stored in
 `offline_client_key`. The till makes the ULID of each line. Receipts keep `OFF-` numbers, say OFFLINE and carry no fiscal block.
 
-**D-4. The till only adds, it never overwrites.** The server skips a line uid it already has on that order and refuses one that belongs to another. Lines a phone or the web added meanwhile stay.
+**D-4. The till only adds, it never overwrites.** The server does not add again a line uid it already has on that order, and refuses one that belongs to another. One case changes a known line: it is on this
+order, still unsent on the server (not sent, not voided), and the request has `sentAt` (its slip was printed offline; the add's answer was lost, or it was added online just before the outage). It is then
+recorded as sent, with that time, round, sender and station; quantity, price and note stay as the server has them, and a different quantity is named in the order result's `message`. A line already sent or
+voided is untouched (first one wins, no error), as is every line of a cancelled or paid order. Such a line's `created_at` is moved to its `sent_at`, so the mark below covers it without a migration;
+"only N left" then counts it from when it was sent. Its held flag is cleared. Lines a phone or the web added meanwhile stay.
 A paid order with lines or quantities the guest was not billed for: these move to a new open order on the same table (`followOnOrderUid`). A billed line voided meanwhile: the sale posts as charged
 and is flagged; when it was voided as MADE the flag says its stock left twice. After reconnecting, the floor stays locked ("Sending orders") until the sync has answered.
 Lines sent offline are stored with `created_at` = `sent_at`; the station feed and kitchen display leave them out, so no slip prints twice. Their station is kept, the Z-read needs it.
@@ -202,7 +206,13 @@ refuses for it, and synced lines count from the time they were sent. Tips commit
 
 **D-6. Contract.** `POST /api/v1/pos/offline-sync`, all additions optional so older tills are unchanged:
 - `restaurantOrders[]` (at most 200; handled after shifts and before sales): `{clientKey, orderUid?, offlineNumber, orderType, tableUid?, guestCount?, customerName?, notes?, openedAt, waiterUid?,
-  waiterUnconfirmed?, billedAt?, billedTotal?, lines[{uid, parentUid?, productId, unitId, quantity, note?, course, held, addedAt, sentAt?, round?, sentByUid?}]}`.
+  waiterUnconfirmed?, billedAt?, billedTotal?, lines[{uid, parentUid?, productId, unitId, quantity, note?, course, held, addedAt, sentAt?, round?, sentByUid?}]}`. A line the server gave
+  the till is sent the same way, with its `uid`, `productId`, `unitId` and `quantity` as the server had them, plus `sentAt`, `round`, `sentByUid`. `message` can be set on a `SAVED` order (quantity differs).
+- `POST /api/v1/restaurant/orders/uid/{uid}/lines` (the only request that adds lines online; opening an order takes none) takes two optional fields, so an add whose answer was lost can be repeated, or
+  synced offline, without a second line: `uid` (ULID made by the till) and `addOnUids` (map of modifierOptionUid to line uid, for priced options). A line with a `uid` is never merged into an unsent one.
+  A `uid` already on this order returns the order unchanged, add-ons included, even when the line was changed, sent or voided since, or the order paid; on another order, or not a ULID, it is refused.
+  An option not chosen or not priced is ignored. Without the fields, adding behaves as before. A line removed before sending is gone, so repeating its add puts it back.
+  Two lines of 1 give the same quantities, sold-out count and stock as one line of 2; and the bill groups them into one row with the same VAT. Only the kitchen slip and the order screen show two rows of 1.
 - `sales[].restaurant`: `{clientKey, orderUid?, lines[{uid, quantity}], serviceChargePercent, serviceChargeAmount, tips[{tenderType, amount, reference?}]}`. `sales[].lines` holds the food only;
   `grossTotal` includes the charge; tips are outside `tenders`.
 - The answer gains `restaurantOrders[]`: `{clientKey, orderUid, orderNumber, status: SAVED|REFUSED|DEFERRED, followOnOrderUid?, message?}`. An order missing from the answer is sent again.
@@ -228,3 +238,26 @@ V114 limits the review kinds, so a bill that differs uses `PRICE_DIFFERENCE` wit
 
 **D-8. Kept simple for now.** Splitting a bill needs the internet; mixed payment types on one bill do not. Waiters cannot be checked offline, so the cashier picks the waiter's name without a PIN and
 the order records it as unconfirmed (`waiterUnconfirmed`, kept in the audit entry).
+
+**D-9. As built on the server.** Where this differs from the text above, this is what happens. Samples: `0085-offline-samples.json`.
+
+*The batch*
+- `restaurantOrders` in the answer is always present (empty for a shop till). `orderNumber` is null for `REFUSED` and `DEFERRED`, and `orderUid` then repeats what was sent.
+- An order is `DEFERRED` when the tenant is read-only for its subscription, or the signed-in user may not take restaurant orders (`RESTAURANT.ORDER.MANAGE`). Its sale is `DEFERRED` with it.
+- A `REFUSED` order's sale is `HELD`. If saving an order fails unexpectedly, the order and its sale are both left out of the answer and sent again.
+- Sync needs the till to be allowed offline, not to be the main till still: the choice may have moved since the outage. Turning offline selling off, or deactivating the till, clears the choice.
+- A line uid already on another order is skipped when it is the same item in the same branch (a split, merge or payment moved it) and refused otherwise.
+- An order made because the one named was cancelled or paid has the key `{clientKey}~2` (`~3`, ...).
+- `followOnOrderUid` can come from the sale (unbilled items). It is then reported under the order's `clientKey`, also when the order was not in the batch (`orderNumber` null). It is not repeated on `ALREADY_POSTED`.
+- A `waiterUid` or `sentByUid` that does not name a user who may take orders falls back to the signed-in user; the order is not refused.
+- `billedAt`/`billedTotal` keep the order `BILLED` only when nothing was added to it after `billedAt`.
+- A `DINE_IN` order is accepted on a table that has been switched off meanwhile.
+
+*Money*
+- The service charge is booked as the till charged it. Above 30% (percent, or amount against the food plus one smallest unit) the sale is `HELD`. A percent that differs from the server's, and a gross that differs, are flagged.
+- Tips are dated when paid, or today when that day's accounting period is closed.
+- "Post sale" moves the late cash tips out of over/short by a journal of their own, so voiding the sale later does not undo the tip's move.
+- While a sale is held, the order's `offlinePaymentHeld` is true and pay, settle, cancel, split and merging it into another order are refused (`errorCode` `PAYMENT_HELD`). Acknowledging the review item also lifts this.
+
+*Kitchen*
+- Lines sent offline are left out of the station feed and kitchen display, and of the kitchen speed report. Voiding one later still prints its void slip and shows on the display.

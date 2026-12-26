@@ -21,6 +21,14 @@ public interface RestaurantTipService {
      */
     void recordWithPayment(RestaurantOrder order, PosSession session, List<RestaurantTipRequest> tips);
 
+    /**
+     * The tips of a sale taken without internet, in that sale's transaction (ADR-0085 D-5): dated
+     * when paid. {@code intoClosedShift} is the manager's "Post sale" of a held one.
+     */
+    void recordWithOfflineSale(RestaurantOrder order, PosSession session,
+                               java.util.List<com.erp.modules.sales.domain.dto.RestaurantTipRequest> tips,
+                               java.time.Instant takenAt, boolean intoClosedShift);
+
     /** Adds one tip while the shift is open. A repeated {@code idempotencyKey} answers the first. */
     RestaurantTipDto add(String orderUid, String idempotencyKey, AddRestaurantTipRequest request);
 
