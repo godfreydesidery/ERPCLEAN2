@@ -501,9 +501,27 @@ If the company has a scale label rule for barcodes starting with the same digits
 
 #### Scale labels (weight and price barcodes)
 
-Supermarket scales print their own labels for loose goods sold by weight — for example, a label on a tray of meat that carries the item plus the weighed amount or the calculated price inside the barcode itself. The system can read these labels: when such a label is scanned in the product barcode lookup or at the till, it identifies the product and reads the embedded weight or price out of the barcode automatically, so the cashier does not have to key in the amount.
+Some scales print their own label for goods sold by weight, for example a tray of meat. The barcode on it carries the item code and the weight. When it is scanned at the till, or in the product barcode lookup, the system finds the item and reads the weight, so the cashier does not type it.
 
-How a particular store's labels are laid out is set up once by an administrator as a set of **barcode symbology rules** for the company (this requires the `PRODUCT.SYMBOLOGY.MANAGE` permission). These rules are configured in the back office rather than on a screen in the main application; once they are in place, the product **Barcode** lookup and the till accept scale labels with no further setup. If your business does not sell weighed goods, you can ignore this — ordinary EAN-13 and UPC barcodes work without any rules.
+The till must first be told where these are on your labels. Do this once for each kind of label on **Products › Scale Labels** (`/admin/products/scale-labels`). Seeing the screen requires `PRODUCT.VIEW`; adding, changing and archiving require `PRODUCT.SYMBOLOGY.MANAGE`. If your scale does not print barcodes, you do not need this screen.
+
+**Add a scale label**
+
+1. Click **New Scale Label**. The form opens with the usual 13-digit weight label already filled in: 2 first digits, a 5-digit item code, a 5-digit weight in grams, and a check digit.
+2. In **Label starts with**, enter the first digits set in your scale, for example `21`.
+3. If your label is different, change where the item code and the weight start and how many digits each has. Count from 1, from the left. **Decimal places** is 3 when the scale prints grams (`01500` is 1.500 kg).
+4. Under **Try a label**, scan or type a real label from your scale. The screen shows the item code and the weight it reads. Nothing is sold or saved.
+5. When both are right, click **Save**.
+
+With the usual label, `2101234015009` reads as item code `01234` and weight `1.500` kg.
+
+**Prepare the item.** Add the item code from the label (here `01234`, with its zeros) as a barcode of the product. Its base unit must be the kilogram, and it should be set up as *Weighed goods*.
+
+**Price labels.** You can choose **Price** under **The label carries**, and the barcode lookup reads the price. The till does not sell from price labels yet: it tells the cashier to add the item by hand. If you can, set the scale to print the weight.
+
+**Two labels with the same first digits.** Only one of them reads a label: the one with the lower **Order**. The screen warns you.
+
+**Archive.** Click **Archive** on the row and confirm. The till stops reading those labels. To use them again, add the scale label again.
 
 ### Print shelf and barcode labels
 
@@ -518,6 +536,10 @@ Navigate to **Products › Print Labels** (`/admin/products/labels`). Requires `
 5. Click **Print N label(s)**. A file named `labels.pdf` downloads. Open it and print at **100% size** ("Actual size"), not "Fit to page", or the labels will not line up with the stickers.
 
 **The price on the label** is the price a walk-in customer pays for one base unit at the branch you are working in, **VAT included**. If branches have their own prices, switch to the right branch first. An item with no price prints *No price set*. Labels do not change by themselves: print new ones after a price change.
+
+**After a price change.** Pick the date under **Price changed since** and click **Add changed prices**. The list gets the items whose price at your branch changed on or after that day: single price changes, imports, mass price changes, and this branch's own prices. A change that does not alter what a walk-in customer pays at your branch, such as a wholesale price, is not listed. Neither are items not sold at your branch. If there are more than fit in the list, print, click **Clear list**, then click **Add next changed prices**.
+
+> **Note.** The date does not find a changed VAT rate, or changes made on the form of the price list itself, such as *VAT included*. After one of those, add the items by category and print them all.
 
 **The barcode on the label** is one that rings the base unit; a barcode set to ring a pack is not used.
 

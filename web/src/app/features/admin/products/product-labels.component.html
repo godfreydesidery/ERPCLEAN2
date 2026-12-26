@@ -44,6 +44,16 @@
       </div>
       <button type="submit" class="btn btn-outline-secondary" [disabled]="busy() || !category()">Add category</button>
     </form>
+    <form class="d-flex gap-2 align-items-end" (ngSubmit)="addChanged()">
+      <div>
+        <label class="form-label small text-muted mb-1" for="labelSince">Price changed since</label>
+        <input id="labelSince" name="labelSince" type="date" class="form-control" [max]="today"
+               [ngModel]="since()" (ngModelChange)="setSince($event)" />
+      </div>
+      <button type="submit" class="btn btn-outline-secondary" [disabled]="busy() || !since()">
+        {{ changedAfter() ? 'Add next changed prices' : 'Add changed prices' }}
+      </button>
+    </form>
   </div>
 
   @if (message()) {
@@ -112,6 +122,6 @@
       </table>
     </div>
   } @else if (!busy()) {
-    <p class="text-muted">Add products by name or category. To label what you received, open the goods receipt and choose Print labels.</p>
+    <p class="text-muted">Add products by name, by category, or by when their price changed. To label what you received, open the goods receipt and choose Print labels.</p>
   }
 </section>

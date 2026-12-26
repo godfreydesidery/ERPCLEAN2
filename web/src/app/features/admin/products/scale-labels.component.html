@@ -1,0 +1,209 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-upc-scan me-2" aria-hidden="true"></i>Scale Labels</h1>
+      <p class="subtitle">
+        For shops with a scale that prints its own barcode. Tell the till where the item code and the weight are on the label.
+      </p>
+    </div>
+    @if (canManage() && companyId()) {
+      <div class="erp-page-head__actions">
+        <button type="button" class="btn btn-primary" aria-haspopup="dialog" (click)="add()">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New Scale Label
+        </button>
+      </div>
+    }
+  </div>
+
+  @if (companies().length > 1) {
+    <div class="mb-3" style="max-width:320px">
+      <label class="form-label small text-muted mb-1" for="scaleCompany">Company</label>
+      <select id="scaleCompany" name="scaleCompany" class="form-select"
+              [ngModel]="companyId()" (ngModelChange)="pickCompany($event)">
+        @for (c of companies(); track c.uid) {
+          <option [value]="c.id">{{ c.name }}</option>
+        }
+      </select>
+    </div>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="text-muted d-flex align-items-center gap-2 py-3" aria-live="polite">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading scale labels…
+      </p>
+    }
+    @case ('error') {
+      <p class="text-danger py-3" role="alert">Could not load scale labels. Please try again.</p>
+    }
+    @case ('forbidden') {
+      <p class="text-muted py-3" role="alert">You don't have permission to view scale labels.</p>
+    }
+    @default {
+      @if (rows().length === 0) {
+        <div class="erp-empty">
+          <i class="bi bi-upc-scan" aria-hidden="true"></i>
+          No scale labels yet. You only need one if your scale prints barcodes for weighed items.
+        </div>
+      } @else {
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="sr-only">Scale labels in this company</caption>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Starts with</th>
+                <th scope="col">Item code</th>
+                <th scope="col">Weight or price</th>
+                <th scope="col" class="num">Decimal places</th>
+                <th scope="col" class="num">Order</th>
+                @if (canManage()) {
+                  <th scope="col"><span class="sr-only">Actions</span></th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.uid) {
+                <tr>
+                  <td>{{ r.name }}</td>
+                  <td class="mono">{{ r.prefix }}</td>
+                  <td>{{ digits(r.itemCodeStart, r.itemCodeLength) }}</td>
+                  <td>{{ r.valueKind === 'WEIGHT' ? 'Weight' : 'Price' }}, {{ digits(r.valueStart, r.valueLength) }}</td>
+                  <td class="num">{{ r.valueDecimals }}</td>
+                  <td class="num">{{ r.priority }}</td>
+                  @if (canManage()) {
+                    <td>
+                      <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" aria-haspopup="dialog"
+                                [disabled]="rowBusyUid() !== null" [attr.aria-label]="'Edit ' + r.name" (click)="edit(r)">
+                          <i class="bi bi-pencil" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary"
+                                [disabled]="rowBusyUid() !== null" [attr.aria-label]="'Archive ' + r.name" (click)="archive(r)">
+                          Archive
+                        </button>
+                      </div>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+
+  @if (form(); as f) {
+    <app-modal [title]="editing() ? 'Edit scale label' : 'New scale label'" size="md" [busy]="saving()" (closed)="close()">
+      @if (!editing()) {
+        <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+          <span class="small text-muted">Start from the usual 13-digit label:</span>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="useUsual('WEIGHT')">Weight label</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="useUsual('PRICE')">Price label</button>
+        </div>
+      }
+      <form id="scaleForm" (ngSubmit)="save()" aria-label="Scale label">
+        <div class="row g-3">
+          <div class="col-sm-8">
+            <label class="form-label small text-muted mb-1" for="scaleName">Name</label>
+            <input id="scaleName" name="scaleName" type="text" class="form-control" maxlength="120" autocomplete="off"
+                   [ngModel]="f.name" (ngModelChange)="set('name', $event)" />
+          </div>
+          <div class="col-sm-4">
+            <label class="form-label small text-muted mb-1" for="scaleKind">The label carries</label>
+            <select id="scaleKind" name="scaleKind" class="form-select" [ngModel]="f.kind" (ngModelChange)="setKind($event)">
+              <option value="WEIGHT">Weight</option>
+              <option value="PRICE">Price</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted mb-1" for="scalePrefix">Label starts with</label>
+            <input id="scalePrefix" name="scalePrefix" type="text" inputmode="numeric" maxlength="8" class="form-control mono"
+                   autocomplete="off" aria-describedby="scalePrefixHelp"
+                   [ngModel]="f.prefix" (ngModelChange)="set('prefix', $event)" />
+            <div id="scalePrefixHelp" class="form-text">The first digits set in your scale.</div>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted mb-1" for="scaleLength">Digits on the label</label>
+            <input id="scaleLength" name="scaleLength" type="number" min="1" max="64" class="form-control"
+                   [ngModel]="f.labelLength" (ngModelChange)="set('labelLength', $event)" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted mb-1" for="scaleItemStart">Item code starts at digit</label>
+            <input id="scaleItemStart" name="scaleItemStart" type="number" min="1" class="form-control"
+                   [ngModel]="f.itemStart" (ngModelChange)="set('itemStart', $event)" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted mb-1" for="scaleItemLength">Digits in the item code</label>
+            <input id="scaleItemLength" name="scaleItemLength" type="number" min="1" class="form-control"
+                   [ngModel]="f.itemLength" (ngModelChange)="set('itemLength', $event)" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted mb-1" for="scaleValueStart">{{ f.kind === 'WEIGHT' ? 'Weight' : 'Price' }} starts at digit</label>
+            <input id="scaleValueStart" name="scaleValueStart" type="number" min="1" class="form-control"
+                   [ngModel]="f.valueStart" (ngModelChange)="set('valueStart', $event)" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted mb-1" for="scaleValueLength">Digits in the {{ f.kind === 'WEIGHT' ? 'weight' : 'price' }}</label>
+            <input id="scaleValueLength" name="scaleValueLength" type="number" min="1" class="form-control"
+                   [ngModel]="f.valueLength" (ngModelChange)="set('valueLength', $event)" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted mb-1" for="scaleDecimals">Decimal places</label>
+            <input id="scaleDecimals" name="scaleDecimals" type="number" min="0" class="form-control" aria-describedby="scaleDecimalsHelp"
+                   [ngModel]="f.decimals" (ngModelChange)="set('decimals', $event)" />
+            <div id="scaleDecimalsHelp" class="form-text">
+              {{ f.kind === 'WEIGHT' ? '3 when the scale prints grams: 01500 is 1.500 kg.' : '0 for whole shillings; 2 when the scale prints cents.' }}
+            </div>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-muted mb-1" for="scaleOrder">Order</label>
+            <input id="scaleOrder" name="scaleOrder" type="number" min="1" class="form-control" aria-describedby="scaleOrderHelp"
+                   [ngModel]="f.priority" (ngModelChange)="set('priority', $event)" />
+            <div id="scaleOrderHelp" class="form-text">The lowest is tried first. Leave it at 100 if you have one label.</div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Outside the form: a scanner presses Enter after the digits, which must not save. -->
+      <div class="erp-card p-3 mt-3">
+        <label class="form-label fw-semibold mb-1" for="scaleTry">Try a label</label>
+        <input id="scaleTry" name="scaleTry" type="text" class="form-control mono" autocomplete="off"
+               placeholder="Scan or type a label from your scale" [ngModel]="tryLabel()" (ngModelChange)="tryLabel.set($event)" />
+        <div class="mt-2" aria-live="polite">
+          @if (problem()) {
+            <p class="text-danger small mb-0">{{ problem() }}</p>
+          } @else if (reading(); as r) {
+            @if (r.ok) {
+              <p class="mb-1">Item code: <strong class="mono">{{ r.itemCode }}</strong></p>
+              <p class="mb-1">
+                {{ f.kind === 'WEIGHT' ? 'Weight' : 'Price' }}: <strong class="mono">{{ r.value }}</strong>{{ f.kind === 'WEIGHT' ? ' kg' : '' }}
+              </p>
+              <p class="form-text mb-0">
+                The till sells the item that has <span class="mono">{{ r.itemCode }}</span> as a barcode{{ f.kind === 'WEIGHT' ? '. Its base unit must be the kilogram.' : '.' }}
+              </p>
+            } @else {
+              <p class="text-danger small mb-0">{{ r.reason }}</p>
+            }
+          } @else {
+            <p class="form-text mb-0">You will see the item code and the {{ f.kind === 'WEIGHT' ? 'weight' : 'price' }} here. Nothing is sold or saved.</p>
+          }
+        </div>
+      </div>
+
+      @for (w of warnings(); track w) {
+        <p class="text-warning-emphasis small mt-2 mb-0" role="status">{{ w }}</p>
+      }
+      @if (saveError()) {
+        <p class="text-danger small mt-2 mb-0" role="alert">{{ saveError() }}</p>
+      }
+      <div class="app-modal__actions">
+        <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="close()">Cancel</button>
+        <button type="submit" form="scaleForm" class="btn btn-primary" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save' }}
+        </button>
+      </div>
+    </app-modal>
+  }
+</section>
