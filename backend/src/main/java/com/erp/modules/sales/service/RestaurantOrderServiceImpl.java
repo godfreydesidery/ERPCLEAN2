@@ -381,6 +381,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             }
         }
         var order = lockLive(uid);
+        refuseWhilePaymentHeld(order);
         Product product = requireSellable(order.getCompanyId(), req.productId());
         // ADR-0073 D-3: only what this branch sells. Add-ons below are not checked — they come with
         // the item's choices.
@@ -597,6 +598,9 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     public RestaurantOrderDto updateLine(String uid, String lineUid, UpdateRestaurantOrderLineRequest req) {
         var order = lockLive(uid);
         var line = requireLine(order, lineUid);
+        if (req.quantity() != null && req.quantity().compareTo(line.getQuantity()) != 0) {
+            refuseWhilePaymentHeld(order);
+        }
         if (line.isChild()) {
             throw new IllegalStateException("Change the item this add-on belongs to.");
         }
@@ -642,6 +646,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     @Override
     public RestaurantOrderDto deleteLine(String uid, String lineUid) {
         var order = lockLive(uid);
+        refuseWhilePaymentHeld(order);
         var line = requireLine(order, lineUid);
         if (line.isChild()) {
             throw new IllegalStateException("Remove the item this add-on belongs to.");
@@ -875,6 +880,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     @Override
     public RestaurantVoidResultDto voidLine(String uid, String lineUid, VoidRestaurantOrderLineRequest req) {
         var order = lockLive(uid);
+        refuseWhilePaymentHeld(order);
         var line = requireLine(order, lineUid);
         if (line.isChild()) {
             throw new IllegalStateException("Void the item this add-on belongs to.");
@@ -1102,6 +1108,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             throw new IllegalArgumentException("A delivery cannot be merged with another order.");
         }
         refuseWhilePaymentHeld(source);
+        refuseWhilePaymentHeld(target);
 
         Long actor = scope.actorId();
         Instant now = Instant.now();
@@ -1245,6 +1252,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     @Override
     public RestaurantOrderDto removeServiceCharge(String uid, ServiceChargeChangeRequest req) {
         var order = lockLive(uid);
+        refuseWhilePaymentHeld(order);
         String reason = blankToNull(req.reason());
         if (reason == null) {
             throw new IllegalArgumentException("Say why the service charge is being taken off.");
@@ -1266,6 +1274,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
     @Override
     public RestaurantOrderDto restoreServiceCharge(String uid, ServiceChargeChangeRequest req) {
         var order = lockLive(uid);
+        refuseWhilePaymentHeld(order);
         if (!order.isServiceChargeRemoved()) {
             return toDto(order);
         }

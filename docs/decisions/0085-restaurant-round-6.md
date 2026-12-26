@@ -261,3 +261,7 @@ the order records it as unconfirmed (`waiterUnconfirmed`, kept in the audit entr
 
 *Kitchen*
 - Lines sent offline are left out of the station feed and kitchen display, and of the kitchen speed report. Voiding one later still prints its void slip and shows on the display.
+- While a payment is held, everything that changes what the order owes answers `PAYMENT_HELD`: pay, cancel, add, remove, void or re-quantify an item, split, merge either way, the service charge and the
+  delivery fee. Moving the table, notes and sending to the kitchen stay allowed.
+- A `DEFERRED` order's `message` says whether the plan or the user's permission is the cause.
+- An offline line uid already used on an unrelated order or in another company, or longer than 26, answers `REFUSED`.

@@ -66,6 +66,7 @@ class RestaurantOfflineOrders {
     private record Unsent(RestaurantOrderLine line, OfflineOrderLine sent) {}
 
     private static final int MAX_KEY = 64;
+    private static final int MAX_UID = 26;
 
     private final RestaurantOrderRepository orders;
     private final RestaurantOrderLineRepository lines;
@@ -228,6 +229,10 @@ class RestaurantOfflineOrders {
         }
         Set<String> uids = new HashSet<>();
         for (var l : wanted) {
+            if (l.uid() == null || l.uid().isBlank() || l.uid().length() > MAX_UID) {
+                throw new IllegalArgumentException(
+                        "The item reference sent by the till is not valid.");
+            }
             if (!uids.add(l.uid())) {
                 throw new IllegalArgumentException("The same item is listed twice on this order.");
             }

@@ -50,6 +50,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -95,6 +96,11 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
     /** ADR-0075 D-8: the status of a sale the till keeps until the subscription is paid. */
     static final String DEFERRED = "DEFERRED";
     static final String REFUSED = "REFUSED";
+    static final String ORDERS_NOT_IN_PLAN = "Restaurant orders are not part of your subscription "
+            + "plan. This order stays on this till until the plan includes them.";
+
+    private static final String LINE_UID_CONSTRAINT = "uq_restaurant_order_line_uid";
+
     static final String SOLD_WHILE_READ_ONLY = "Sold after the system became read-only for an "
             + "overdue subscription. It stays on this till and is sent again once the "
             + "subscription is paid.";
@@ -248,6 +254,8 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
         }
         boolean mayTakeOrders = principal != null && permissions.hasPermission(principal,
                 "RESTAURANT.ORDER.MANAGE", System.currentTimeMillis());
+        String ordersRefusedBecause = permissions.isInPlan(principal, "RESTAURANT.ORDER.MANAGE")
+                ? ORDERS_NEED_PERMISSION : ORDERS_NOT_IN_PLAN;
         java.util.Set<String> paid = nullSafe(req.sales()).stream()
                 .filter(s -> s.restaurant() != null)
                 .map(s -> s.restaurant().clientKey())
@@ -259,16 +267,22 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
             if (afterReadOnly || !mayTakeOrders) {
                 results.put(o.clientKey(), new RestaurantOrderResult(o.clientKey(), o.orderUid(),
                         null, DEFERRED, null,
-                        afterReadOnly ? SOLD_WHILE_READ_ONLY : ORDERS_NEED_PERMISSION));
+                        afterReadOnly ? SOLD_WHILE_READ_ONLY : ordersRefusedBecause));
                 continue;
             }
             try {
                 results.put(o.clientKey(), restaurantOrders.save(till, o,
                         paid.contains(o.clientKey()), actorId));
             } catch (RuntimeException ex) {
-                if (isBusinessRefusal(ex)) {
+                // A line uid another tenant holds is only seen by the database, and will be on
+                // every retry. Nothing of that tenant is read.
+                boolean uidTaken = ex instanceof DataIntegrityViolationException
+                        && String.valueOf(ex.getMessage()).contains(LINE_UID_CONSTRAINT);
+                if (isBusinessRefusal(ex) || uidTaken) {
                     results.put(o.clientKey(), new RestaurantOrderResult(o.clientKey(), o.orderUid(),
-                            null, REFUSED, null, ex.getMessage()));
+                            null, REFUSED, null, uidTaken
+                                    ? "An item of this order is already on another order."
+                                    : ex.getMessage()));
                 } else {
                     unanswered.add(o.clientKey());
                     log.error("Offline restaurant order {} of till {} could not be saved",

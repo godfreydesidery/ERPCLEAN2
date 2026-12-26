@@ -41,6 +41,13 @@ import com.erp.platform.security.RequestContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.erp.platform.common.domain.Ulid;
+import com.erp.modules.sales.domain.dto.MergeRestaurantOrderRequest;
+import com.erp.modules.sales.domain.dto.SplitRestaurantOrderRequest;
+import com.erp.modules.sales.domain.dto.ServiceChargeChangeRequest;
+import com.erp.modules.sales.domain.dto.UpdateRestaurantOrderLineRequest;
+import com.erp.modules.sales.domain.dto.UpdateRestaurantOrderRequest;
+import com.erp.modules.subscription.service.SubscriptionGate;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -63,6 +70,7 @@ class RestaurantOfflineIT extends RestaurantItSupport {
     @Autowired PosOfflineSyncService offline;
     @Autowired RestaurantSettingsService settings;
     @Autowired SoldOutService soldOut;
+    @Autowired SubscriptionGate subscriptionGate;
     @Autowired ZReadBreakdownQuery zread;
     @Autowired ObjectMapper mapper;
     @Autowired SalesInvoiceService salesInvoices;
@@ -243,6 +251,28 @@ class RestaurantOfflineIT extends RestaurantItSupport {
         assertThatThrownBy(() -> orders.cancel(orderUid,
                 new CancelRestaurantOrderRequest("Left", null, null)))
                 .isInstanceOf(PosSaleFlowException.class);
+
+        String lineUid = orders.get(orderUid).lines().get(0).uid();
+        String other = openWith(tacos).uid();
+        List<ThrowingCallable> changes = List.of(
+                () -> orders.addLine(orderUid, item(tacos)),
+                () -> orders.updateLine(orderUid, lineUid,
+                        new UpdateRestaurantOrderLineRequest(new BigDecimal("2"), null, null, null)),
+                () -> orders.deleteLine(orderUid, lineUid),
+                () -> orders.voidLine(orderUid, lineUid,
+                        new VoidRestaurantOrderLineRequest("Changed", null, null, null)),
+                () -> orders.merge(orderUid, new MergeRestaurantOrderRequest(other)),
+                () -> orders.merge(other, new MergeRestaurantOrderRequest(orderUid)),
+                () -> orders.split(orderUid, new SplitRestaurantOrderRequest(
+                        List.of(new SplitRestaurantOrderRequest.Item(lineUid, null)))),
+                () -> orders.removeServiceCharge(orderUid, new ServiceChargeChangeRequest(null, null)),
+                () -> orders.restoreServiceCharge(orderUid,
+                        new ServiceChargeChangeRequest(null, null)));
+        changes.forEach(change -> assertThatThrownBy(change)
+                .isInstanceOf(PosSaleFlowException.class)
+                .hasMessage("Payment for this order is waiting for a manager."));
+        // Moving the guests changes nothing they owe.
+        orders.update(orderUid, new UpdateRestaurantOrderRequest(null, (short) 3, null, null));
 
         var review = offline.listReviews(OfflineReviewStatus.OPEN, 0, 20).getContent().get(0);
         assertThat(review.heldCashAmount()).isEqualByComparingTo("16576");
@@ -721,6 +751,50 @@ class RestaurantOfflineIT extends RestaurantItSupport {
 
         assertThat(result.sales().get(0).status()).isEqualTo("POSTED");
         assertThat(expectedCash().subtract(before)).isEqualByComparingTo("15576");
+    }
+
+    @Test
+    void aPlanWithoutRestaurant_saysSoWhenOrdersWait() {
+        jdbc.update("INSERT INTO organisation_subscriptions (uid, organisation_id, plan_code,"
+                + " paid_until) VALUES (?, ?, 'BASIC', CURRENT_DATE + 30)", Ulid.next(), orgId);
+        subscriptionGate.evict(orgId);
+        try {
+            var t = new Till();
+            var result = offline.sync(t.batch(List.of(t.order(t.line(tacos, "1", true))), List.of()));
+
+            assertThat(result.restaurantOrders().get(0).status()).isEqualTo("DEFERRED");
+            assertThat(result.restaurantOrders().get(0).message()).contains("subscription plan");
+        } finally {
+            jdbc.update("DELETE FROM organisation_subscriptions WHERE organisation_id = ?", orgId);
+            subscriptionGate.evict(orgId);
+        }
+    }
+
+    @Test
+    void aLineUidUsedElsewhere_isRefused_notRetried() {
+        RestaurantOrderDto other = openWith(tacos);
+        String used = other.lines().get(0).uid();
+        var t = new Till();
+        var line = new OfflineOrderLine(used, null, latte.id(), pcsId, BigDecimal.ONE, null,
+                (short) 1, false, t.openedAt, null, null, null);
+
+        var onAnotherOrder = offline.sync(t.batch(List.of(t.order(line)), List.of()));
+
+        assertThat(onAnotherOrder.restaurantOrders().get(0).status()).isEqualTo("REFUSED");
+        assertThat(onAnotherOrder.restaurantOrders().get(0).message())
+                .contains("already on another order");
+
+        // As if it belonged to another company: unknown here, but the uid is taken.
+        setRootCtx();
+        Company elsewhere = companies.save(new Company(company.getOrganisation(), "ELSE", "Else Co"));
+        setCashierCtx();
+        jdbc.update("UPDATE restaurant_order_lines SET company_id = ? WHERE uid = ?",
+                elsewhere.getId(), used);
+        var onAnotherCompany = offline.sync(t.batch(List.of(t.order(line)), List.of()));
+
+        assertThat(onAnotherCompany.restaurantOrders().get(0).status()).isEqualTo("REFUSED");
+        assertThat(onAnotherCompany.restaurantOrders().get(0).message())
+                .contains("already on another order");
     }
 
     @Test
