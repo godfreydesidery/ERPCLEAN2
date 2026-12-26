@@ -24,6 +24,15 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
 
     boolean existsByCompanyIdAndCode(Long companyId, String code);
 
+    /** Mirrors the DB index {@code uq_promotion_company_name_ci}; {@code exceptId} 0 = none. */
+    @Query("""
+            SELECT COUNT(p) > 0 FROM Promotion p
+            WHERE p.companyId = :companyId AND LOWER(TRIM(p.name)) = LOWER(TRIM(:name))
+              AND p.id <> :exceptId
+            """)
+    boolean nameTaken(@Param("companyId") Long companyId, @Param("name") String name,
+                      @Param("exceptId") Long exceptId);
+
     Optional<Promotion> findByCompanyIdAndUid(Long companyId, String uid);
 
     Optional<Promotion> findByCompanyIdAndId(Long companyId, Long id);

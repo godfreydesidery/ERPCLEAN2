@@ -220,6 +220,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
             throw new ConflictException("An offer with this code already exists.");
         }
         validateOffer(req);
+        requireFreeName(company, req.name(), 0L);
 
         Promotion promo = new Promotion(
                 company, req.code(), req.name(),
@@ -250,6 +251,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 req.runDays(), req.startTime(), req.endTime(), req.targetSegment(), req.unitUid(),
                 req.buyQty(), req.getQty(), req.targetProductUids(), req.allowBelowCost());
         validateOffer(rule);
+        requireFreeName(promo.getCompanyId(), req.name(), promo.getId());
         promo.setName(req.name());
         promo.setTarget(req.target());
         promo.setEffect(req.effect());
@@ -289,6 +291,14 @@ public class PricingRuleServiceImpl implements PricingRuleService {
         promo.setUpdatedAt(Instant.now());
         promo.setUpdatedBy(actorId());
         audit.record(AuditEvent.of(AuditActions.PROMOTION_DEACTIVATE, "promotions", promo.getId(), promo.getUid()));
+    }
+
+    /** Stopped offers keep their names, so past receipts and reports stay clear. */
+    private void requireFreeName(Long companyId, String name, Long exceptId) {
+        if (promotions.nameTaken(companyId, name, exceptId)) {
+            throw new ConflictException("An offer with this name already exists (stopped offers count too). "
+                    + "Use another name, for example with the month or year.");
+        }
     }
 
     /** Sets everything an offer can be changed to; every uid is looked up in the offer's company. */

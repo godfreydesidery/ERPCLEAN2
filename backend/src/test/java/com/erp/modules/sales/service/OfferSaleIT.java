@@ -369,6 +369,17 @@ class OfferSaleIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void aNameUsedByAStoppedOffer_isRefusedWithAClearMessage() {
+        ProductDto soap = stocked("Soap", "1180", "900");
+        pricingRules.deactivatePromotion(offer("Soap Week", soap,
+                PromotionEffect.PERCENT_DISCOUNT, "10", null, null, null, false).uid());
+
+        assertThatThrownBy(() -> offer("SOAP week", soap, PromotionEffect.PERCENT_DISCOUNT, "10",
+                null, null, null, false))
+                .hasMessageContaining("name already exists");
+    }
+
+    @Test
     void theBelowCostWarning_isGiven_whenTheOwnerWorksInAnotherBranch() {
         ProductDto soap = stocked("Soap", "1180", "900");
         ProductDto rice = stocked("Rice", "1180", "100");
