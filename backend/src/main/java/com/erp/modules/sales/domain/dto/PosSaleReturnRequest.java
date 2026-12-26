@@ -29,12 +29,20 @@ public record PosSaleReturnRequest(
         @NotBlank @Size(min = 3, max = 255) String reason,
         @Size(max = 26) String authorisedByUid,
         @NotEmpty @Valid List<LineDto> lines,
-        @Size(max = 26) String sessionUid
+        @Size(max = 26) String sessionUid,
+        /** ADR-0086: give the money part back as a new voucher instead of cash. */
+        Boolean refundAsVoucher
 ) {
+
+    /** Back-compat: the money part comes back in cash. */
+    public PosSaleReturnRequest(String reason, String authorisedByUid, List<LineDto> lines,
+                                String sessionUid) {
+        this(reason, authorisedByUid, lines, sessionUid, null);
+    }
 
     /** Back-compat: a same-shift return (tills that predate ADR-0080). */
     public PosSaleReturnRequest(String reason, String authorisedByUid, List<LineDto> lines) {
-        this(reason, authorisedByUid, lines, null);
+        this(reason, authorisedByUid, lines, null, null);
     }
 
     /**

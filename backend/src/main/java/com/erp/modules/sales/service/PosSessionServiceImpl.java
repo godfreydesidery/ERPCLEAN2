@@ -31,6 +31,7 @@ import com.erp.modules.sales.domain.dto.TipBalanceDto;
 import com.erp.modules.sales.domain.dto.TipPayoutRequest;
 import com.erp.modules.sales.domain.dto.SessionReportDto;
 import com.erp.modules.sales.domain.dto.SessionDepositsDto;
+import com.erp.modules.sales.domain.dto.SessionVouchersDto;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
 import com.erp.modules.sales.domain.exception.PosSaleFlowException;
@@ -717,6 +718,49 @@ public class PosSessionServiceImpl implements PosSessionService {
         return deposits == null ? SessionDepositsDto.NONE : deposits.ofSession(session);
     }
 
+    /** A setter so hand-built services keep compiling. */
+    private RewardsStore rewards;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRewards(RewardsStore rewards) {
+        this.rewards = rewards;
+    }
+
+    /** ADR-0086: voucher money, by how it was paid, less what was handed back. */
+    private Map<TenderType, BigDecimal> voucherMoneyOf(PosSession session) {
+        Map<TenderType, BigDecimal> money = new EnumMap<>(TenderType.class);
+        if (rewards != null) {
+            for (var m : rewards.voucherMoneyOfShift(session.getCompanyId(), session.getId())) {
+                money.merge(TenderType.valueOf(m.tenderType()),
+                        "SOLD".equals(m.type()) ? m.amount() : m.amount().negate(),
+                        BigDecimal::add);
+            }
+        }
+        return money;
+    }
+
+    private SessionVouchersDto vouchersOf(PosSession session, List<TenderSubtotalDto> tendered) {
+        if (rewards == null) {
+            return SessionVouchersDto.NONE;
+        }
+        List<TenderSubtotalDto> sold = new java.util.ArrayList<>();
+        BigDecimal cancelledCash = BigDecimal.ZERO;
+        for (var m : rewards.voucherMoneyOfShift(session.getCompanyId(), session.getId())) {
+            if ("SOLD".equals(m.type())) {
+                sold.add(new TenderSubtotalDto(TenderType.valueOf(m.tenderType()), m.amount()));
+            } else if (TenderType.CASH.name().equals(m.tenderType())) {
+                cancelledCash = cancelledCash.add(m.amount());
+            }
+        }
+        return new SessionVouchersDto(sold, cancelledCash,
+                subtotal(tendered, TenderType.VOUCHER), subtotal(tendered, TenderType.POINTS));
+    }
+
+    private static BigDecimal subtotal(List<TenderSubtotalDto> tendered, TenderType tender) {
+        return tendered.stream().filter(t -> t.tenderType() == tender)
+                .map(TenderSubtotalDto::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     /** What the shift took in tips, by payment type; none for a shift that took none. */
     private Map<TenderType, BigDecimal> tipsOf(PosSession session) {
         return tips == null ? Map.of() : tips.ofSession(session);
@@ -928,6 +972,8 @@ public class PosSessionServiceImpl implements PosSessionService {
             tipsOf(session).forEach((tender, amount) -> system.merge(tender, amount, BigDecimal::add));
             depositsOf(session).taken()
                     .forEach(t -> system.merge(t.tenderType(), t.amount(), BigDecimal::add));
+            voucherMoneyOf(session).forEach(
+                    (tender, amount) -> system.merge(tender, amount, BigDecimal::add));
             system.put(TenderType.CASH, expected);
             tillCash.saveCounts(session, req.counts(), system, actorId());
         }
@@ -1256,13 +1302,15 @@ public class PosSessionServiceImpl implements PosSessionService {
                 grossTurnover, cashTenderTotal, totalPayouts, expected, invoiceCount,
                 computeTenderSubtotals(session), computePayoutSubtotals(session),
                 safeDropTotal(session), topUpTotal(session), countsOf(session),
-                tipSubtotals(session), depositsOf(session));
+                tipSubtotals(session), depositsOf(session),
+                vouchersOf(session, computeTenderSubtotals(session)));
     }
 
     private BigDecimal expectedCash(PosSession session, BigDecimal cashTaken, BigDecimal paidOut) {
         return session.getOpeningFloatAmount().add(topUpTotal(session)).add(cashTaken)
                 .add(tipsOf(session).getOrDefault(TenderType.CASH, BigDecimal.ZERO))
                 .add(depositsOf(session).takenBy(TenderType.CASH))
+                .add(voucherMoneyOf(session).getOrDefault(TenderType.CASH, BigDecimal.ZERO))
                 .subtract(paidOut);
     }
 
@@ -1322,7 +1370,8 @@ public class PosSessionServiceImpl implements PosSessionService {
                 zReadBreakdown == null ? null
                         : zReadBreakdown.forSession(session.getCompanyId(), session.getId()),
                 safeDropTotal(session), topUpTotal(session), countsOf(session),
-                tipSubtotals(session), depositsOf(session));
+                tipSubtotals(session), depositsOf(session),
+                vouchersOf(session, computeTenderSubtotals(session)));
     }
 
     /**

@@ -50,6 +50,11 @@ public enum GlConfigKey {
     SERVICE_CHARGE_REVENUE,
     FOOD_WASTE,
     STAFF_MEALS,
+    // --- Customer points and gift vouchers (ADR-0086, V145) ---
+    POINTS_PAYABLE,
+    LOYALTY_EXPENSE,
+    VOUCHERS_PAYABLE,
+    EXPIRED_VOUCHER_INCOME,
     // --- Fixed Assets increment (ADR-0030 D-3) ---
     FIXED_ASSETS,
     FIXED_ASSET_CLEARING,

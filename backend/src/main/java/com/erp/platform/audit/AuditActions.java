@@ -746,6 +746,14 @@ public final class AuditActions {
     public static final String RESTAURANT_RESERVATION_CANCEL  = "RESTAURANT.RESERVATION.CANCEL";
     public static final String RESTAURANT_RESERVATION_NO_SHOW = "RESTAURANT.RESERVATION.NO_SHOW";
     /** Deposits on bookings (ADR-0085 C-2). */
+    // Customer points and gift vouchers (ADR-0086)
+    public static final String REWARDS_SETTINGS_SAVE     = "REWARDS.SETTINGS.SAVE";
+    public static final String CUSTOMER_POINTS_ADJUST    = "CUSTOMER.POINTS.ADJUST";
+    public static final String VOUCHER_SELL              = "VOUCHER.SELL";
+    public static final String VOUCHER_CODE_REISSUE      = "VOUCHER.CODE_REISSUE";
+    public static final String VOUCHER_CANCEL            = "VOUCHER.CANCEL";
+    public static final String VOUCHER_FORFEIT           = "VOUCHER.FORFEIT";
+
     public static final String RESTAURANT_DEPOSIT_TAKE   = "RESTAURANT.DEPOSIT.TAKE";
     public static final String RESTAURANT_DEPOSIT_REFUND = "RESTAURANT.DEPOSIT.REFUND";
     public static final String RESTAURANT_DEPOSIT_KEEP   = "RESTAURANT.DEPOSIT.KEEP";

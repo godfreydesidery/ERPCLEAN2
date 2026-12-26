@@ -274,7 +274,9 @@ public record PosSaleRequest(
             String mobileMoneyRef,
             String cardRef,
             /** COMPLIMENTARY only: the manager's step-up {@code authoriserUid}. */
-            @jakarta.validation.constraints.Size(max = 26) String authorisedByUid
+            @jakarta.validation.constraints.Size(max = 26) String authorisedByUid,
+            /** VOUCHER only: the code the customer holds (ADR-0086). Never stored or logged. */
+            @jakarta.validation.constraints.Size(max = 40) String voucherCode
     ) {
 
         /** Back-compat: a tender with no complimentary approval. */
@@ -282,7 +284,21 @@ public record PosSaleRequest(
                          Long cashBankAccountId, Long chequeId, String mobileMoneyRef,
                          String cardRef) {
             this(tenderType, amount, reference, cashBankAccountId, chequeId, mobileMoneyRef,
-                    cardRef, null);
+                    cardRef, null, null);
+        }
+
+        /** Back-compat: a tender that is not a voucher. */
+        public PosTender(TenderType tenderType, BigDecimal amount, String reference,
+                         Long cashBankAccountId, Long chequeId, String mobileMoneyRef,
+                         String cardRef, String authorisedByUid) {
+            this(tenderType, amount, reference, cashBankAccountId, chequeId, mobileMoneyRef,
+                    cardRef, authorisedByUid, null);
+        }
+
+        /** A voucher code is as good as cash, so it never reaches a log. */
+        @Override
+        public String toString() {
+            return "PosTender[tenderType=" + tenderType + ", amount=" + amount + "]";
         }
     }
 }

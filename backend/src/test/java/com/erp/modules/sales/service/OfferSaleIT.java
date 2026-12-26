@@ -503,6 +503,28 @@ class OfferSaleIT extends PostgresIntegrationTest {
                 .isInstanceOf(RuntimeException.class);
     }
 
+    @Test
+    void anOfferOnGoodsSoldByAmount_stillRespectsTheMaximumSaleWeight() {
+        var kg = unitService.create(new CreateUnitOfMeasureRequest(company.getUid(), "KG",
+                "Kilogram", "kg", com.erp.modules.products.domain.enums.DimensionType.WEIGHT,
+                (short) 3, true));
+        unitId = kg.id();
+        unitUid = kg.uid();
+        ProductDto rice = stocked("Rice", "1000", "500");
+        jdbc.update("UPDATE products SET is_weighed = true, max_sale_weight = 1.5 WHERE id = ?",
+                rice.id());
+        offer("HALF", rice, PromotionEffect.PERCENT_DISCOUNT, "50", null, null, null, false);
+        List<PosSaleRequest.LineItem> lines = List.of(new PosSaleRequest.LineItem(rice.id(),
+                unitId, BigDecimal.ONE, null, null, null, new BigDecimal("1180")));
+        asCashier();
+
+        assertThatThrownBy(() -> saleService.processSale(null, sale(lines, 1, null, null)))
+                .isInstanceOf(PosSaleFlowException.class)
+                .hasMessageContaining("maximum sale weight");
+        assertThat(saleService.processSale(null, sale(lines, null, null, null)).grossTotalAmount())
+                .isEqualByComparingTo("1180");
+    }
+
     // ---- helpers ----------------------------------------------------------------
 
     private void settings(BelowCostAction belowCost, DiscountApprovalAction discount,

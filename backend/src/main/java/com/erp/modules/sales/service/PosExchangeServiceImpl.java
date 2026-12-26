@@ -93,6 +93,12 @@ public class PosExchangeServiceImpl implements PosExchangeService {
         PosSaleRequest sale = request.sale();
         requireNoCreditOrGift(sale);
 
+        // ADR-0086: what a voucher or points paid cannot come back as cash against new goods.
+        if (tenders.findByInvoiceId(original.getId()).stream().anyMatch(p ->
+                p.getTenderType() == TenderType.VOUCHER || p.getTenderType() == TenderType.POINTS)) {
+            throw new ConflictException("This sale was paid with a voucher or points, so it cannot "
+                    + "be exchanged. Return the items and ring the new sale separately.");
+        }
         PosSaleReturnDto back = returnService.returnItems(invoiceUid, null, request.items());
         if (!sale.sessionUid().equals(back.sessionUid())) {
             throw new ConflictException(

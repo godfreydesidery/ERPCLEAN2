@@ -63,7 +63,9 @@ public record ZReadDto(
         /** ADR-0085 A-5: tips by payment type, not in any figure above except the expected cash. */
         List<TenderSubtotalDto> tips,
         /** ADR-0085 C-2: booking deposits; like tips, those taken are only in the expected cash. */
-        SessionDepositsDto deposits
+        SessionDepositsDto deposits,
+        /** ADR-0086: vouchers sold (not sales) and what vouchers and points paid. */
+        SessionVouchersDto vouchers
 ) {
 
     /** The same report with what the drawer should have held withheld. */
@@ -73,7 +75,7 @@ public record ZReadDto(
                 cashTenderAmount, totalPayoutsNetAmount, null, countedCashAmount, null,
                 varianceJournalId, invoiceCount, tenderSubtotals, payoutSubtotals, breakdown,
                 safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts), tips,
-                deposits);
+                deposits, vouchers);
     }
 
     /** The shape before the safe and the counts. */
@@ -91,7 +93,7 @@ public record ZReadDto(
                 cashTenderAmount, totalPayoutsNetAmount, expectedCashAmount, countedCashAmount,
                 varianceAmount, varianceJournalId, invoiceCount, tenderSubtotals, payoutSubtotals,
                 breakdown, BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of(),
-                SessionDepositsDto.NONE);
+                SessionDepositsDto.NONE, SessionVouchersDto.NONE);
     }
 
     /** The shape before {@code breakdown}. */
