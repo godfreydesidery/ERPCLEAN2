@@ -96,6 +96,10 @@ export interface AdjustStockRequest {
   unitUid?: string;
   /** ADR-0078: the units coming in or going out, for a product tracked by IMEI / serial number. */
   serialNumbers?: string[];
+  /** ADR-0083: lot-tracked products only. */
+  lotNumber?: string;
+  manufactureDate?: string;
+  expiryDate?: string;
 }
 
 export interface OpeningBalanceRequest {
@@ -107,6 +111,9 @@ export interface OpeningBalanceRequest {
   unitUid?: string;
   /** PRD-07: cost of one `unitUid` (needs INVENTORY.OPENING.SET). Omitted = the product cost. */
   unitCost?: string;
+  lotNumber?: string;
+  manufactureDate?: string;
+  expiryDate?: string;
 }
 
 export interface SetReorderLevelRequest {

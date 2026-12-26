@@ -1,0 +1,89 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <a class="small text-muted d-print-none" routerLink="/admin/stock/batches">Back to batches</a>
+      <h1>Batch Trace</h1>
+    </div>
+    <div class="erp-page-head__actions d-print-none">
+      @if (trace()) {
+        <button type="button" class="btn btn-outline-secondary" (click)="print()">
+          <i class="bi bi-printer me-1" aria-hidden="true"></i>Print
+        </button>
+      }
+    </div>
+  </div>
+
+  <form class="erp-toolbar mb-3 d-print-none" (ngSubmit)="search()" aria-label="Find a batch">
+    <div>
+      <label class="form-label mb-1" for="traceProduct">Product</label>
+      <app-uid-picker id="traceProduct" name="traceProduct" ariaLabel="Product" placeholder="Search product"
+                      [ngModel]="fProductUid()" (ngModelChange)="fProductUid.set($event)"
+                      [options]="productSeed()" [search]="searchProducts" />
+    </div>
+    <div>
+      <label class="form-label mb-1" for="traceLot">Batch number</label>
+      <input id="traceLot" name="traceLot" class="form-control form-control-sm mono" autocomplete="off"
+             [ngModel]="fLotNumber()" (ngModelChange)="fLotNumber.set($event)" />
+    </div>
+    <div class="align-self-end">
+      <button type="submit" class="btn btn-sm btn-primary" [disabled]="busy()">Trace</button>
+    </div>
+  </form>
+
+  @if (error(); as msg) {
+    <div class="erp-empty" role="alert">{{ msg }}</div>
+  }
+  @if (busy()) {
+    <div class="erp-empty" aria-live="polite">Loading batch…</div>
+  }
+
+  @if (trace(); as t) {
+    <h2 class="h5">
+      {{ productName() }}, batch <span class="mono">{{ t.lotNumber ?? 'none' }}</span>
+    </h2>
+    <p class="mb-2">
+      @if (t.expiryDate) {
+        Expires {{ t.expiryDate | appDate }}.
+      }
+      In stock: <strong>{{ t.onHand }}</strong>. Received: <strong>{{ t.received }}</strong>.
+      Sold: <strong>{{ t.sold }}</strong>.
+    </p>
+
+    @if (t.movements.length === 0) {
+      <div class="erp-empty">No movements for this batch.</div>
+    } @else {
+      <div class="erp-table-wrap">
+        <table class="erp-table">
+          <caption class="visually-hidden">Movements of this batch</caption>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">What happened</th>
+              <th scope="col">Document</th>
+              <th scope="col">Customer / supplier</th>
+              <th scope="col">Phone</th>
+              <th scope="col">Branch / location</th>
+              <th scope="col" class="num">Quantity</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (m of t.movements; track $index) {
+              <tr>
+                <td>{{ m.occurredAt | appDate: 'datetime' }}</td>
+                <td>{{ m.type | enumLabel }}</td>
+                <td>
+                  {{ (m.documentType | enumLabel) || '—' }}
+                  <span class="mono">{{ m.documentNumber }}</span>
+                </td>
+                <td>{{ m.partyName ?? '—' }}</td>
+                <td>{{ m.partyPhone ?? '—' }}</td>
+                <td>{{ m.branchName }} <span class="small text-muted">{{ m.locationName }}</span></td>
+                <td class="num">{{ m.quantity }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  }
+</section>

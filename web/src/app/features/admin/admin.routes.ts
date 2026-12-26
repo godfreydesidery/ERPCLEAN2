@@ -379,11 +379,42 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'stock/batches',
-    canActivate: [requirePermission('STOCK.VIEW')],
+    canActivate: [requirePermission('INVENTORY.EXPIRY.VIEW')],
     loadComponent: () =>
       import('./stock/batches/stock-batch-list.component').then(
         (m) => m.StockBatchListComponent,
       ),
+  },
+  {
+    path: 'stock/batches/trace',
+    canActivate: [requirePermission('INVENTORY.BATCH.VIEW')],
+    loadComponent: () =>
+      import('./stock/batches/batch-trace.component').then((m) => m.BatchTraceComponent),
+  },
+  // Stock write-offs (ADR-0083)
+  {
+    path: 'stock/write-offs',
+    canActivate: [requirePermission('INVENTORY.EXPIRY.VIEW')],
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-list.component').then((m) => m.WriteOffListComponent),
+  },
+  {
+    path: 'stock/write-offs/create',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-edit.component').then((m) => m.WriteOffEditComponent),
+  },
+  {
+    path: 'stock/write-offs/uid/:uid',
+    canActivate: [requirePermission('INVENTORY.EXPIRY.VIEW')],
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-detail.component').then((m) => m.WriteOffDetailComponent),
+  },
+  {
+    path: 'stock/write-offs/uid/:uid/edit',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-edit.component').then((m) => m.WriteOffEditComponent),
   },
   {
     path: 'stock/serials',

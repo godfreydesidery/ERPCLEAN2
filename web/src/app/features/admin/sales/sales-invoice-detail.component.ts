@@ -40,6 +40,18 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { BranchStockComponent } from '../stock/branch-stock.component';
+import { BatchContextService } from '../stock/batches/batch-context.service';
+import { LineBatchTagsComponent } from '../stock/batches/line-batch-tags.component';
+import { LineBatchesComponent } from '../stock/batches/line-batches.component';
+import { BatchPick } from '../stock/batches/stock-batch.model';
+import { StockBatchService } from '../stock/batches/stock-batch.service';
+import {
+  EXPIRED_OVERRIDE_PERMISSION,
+  ExpiredPrompt,
+  expiredRefusal,
+  linesNamedIn,
+} from './expired-approval';
+import { concat, last } from 'rxjs';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -60,7 +72,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-invoice-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent, BranchStockComponent, SerialNumbersComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent, BranchStockComponent, SerialNumbersComponent, LineBatchTagsComponent, LineBatchesComponent],
   templateUrl: './sales-invoice-detail.component.html',
   styleUrl: './sales-invoice-detail.component.scss',
 })
@@ -70,6 +82,8 @@ export class SalesInvoiceDetailComponent {
   private readonly productService = inject(ProductService);
   private readonly documentsService = inject(DocumentsService);
   private readonly discountPolicy = inject(DiscountPolicyService);
+  private readonly batchService = inject(StockBatchService);
+  private readonly batchContext = inject(BatchContextService);
   private readonly alerts = inject(AlertService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -359,6 +373,7 @@ export class SalesInvoiceDetailComponent {
       next: (rows) => {
         this.lines.set(rows);
         this.linesState.set('idle');
+        this.probeBatchRules();
       },
       error: () => this.linesState.set('error'),
     });
@@ -459,7 +474,7 @@ export class SalesInvoiceDetailComponent {
     }
   }
 
-  addLine(): void {
+  addLine(expiredAuthorisedByUid?: string): void {
     const selected = this.selectedProduct();
     const unitUid = this.newLineUnitUid();
     const qty = this.newLineQty().trim();
@@ -513,6 +528,7 @@ export class SalesInvoiceDetailComponent {
       // re-resolves the uid and requires that user to be active and to genuinely hold the override
       // in this invoice's company, so sending it is a pointer to an approval, never the approval.
       discountAuthorisedByUid: this.discountAuthorisedByUid() ?? undefined,
+      expiredAuthorisedByUid,
     };
 
     this.salesService.addLine(this.uid(), request).subscribe({
@@ -537,6 +553,10 @@ export class SalesInvoiceDetailComponent {
       },
       error: (err) => {
         this.lineFormError.set(this.messageFrom(err, 'Could not add line.'));
+        if (this.askExpiredApproval(err, (by) => this.addLine(by))) {
+          this.addingLine.set(false);
+          return;
+        }
         // Offer the step-up when the server's refusal is one a supervisor could sign off. Decided on
         // the refusal's machine-readable code where the endpoint sends one, and otherwise on the
         // HTTP status — never on the message text, which is written for the human and gets reworded.
@@ -599,7 +619,7 @@ export class SalesInvoiceDetailComponent {
     this.editLineError.set(null);
   }
 
-  saveEditLine(line: SalesInvoiceLineDto): void {
+  saveEditLine(line: SalesInvoiceLineDto, expiredAuthorisedByUid?: string): void {
     if (this.editLineSaving()) return;
     const qty = this.editQty().trim().replace(/,/g, '');
     if (!qty || !(Number(qty) > 0)) {
@@ -620,6 +640,7 @@ export class SalesInvoiceDetailComponent {
         else request.lineDiscountAmount = value;
       }
     }
+    if (expiredAuthorisedByUid) request.expiredAuthorisedByUid = expiredAuthorisedByUid;
     this.editLineSaving.set(true);
     this.editLineError.set(null);
     this.salesService.updateLine(this.uid(), line.uid, request).subscribe({
@@ -633,8 +654,122 @@ export class SalesInvoiceDetailComponent {
       error: (err) => {
         this.editLineSaving.set(false);
         this.editLineError.set(this.messageFrom(err, 'Could not update the line.'));
+        this.askExpiredApproval(err, (by) => this.saveEditLine(line, by));
       },
     });
+  }
+
+  // ── Batches and expired stock (ADR-0083) ───────────────────────────────────
+
+  private readonly expiredAction = signal<'APPROVE' | 'BLOCK' | null>(null);
+  readonly allowBatchChoice = signal(false);
+  private batchRulesAsked = false;
+  readonly batchLine = signal<{ uid: string; productUid: string } | null>(null);
+  readonly batchSaving = signal(false);
+  readonly batchError = signal<string | null>(null);
+  readonly expiredPrompt = signal<ExpiredPrompt | null>(null);
+  protected readonly expiredPermission = EXPIRED_OVERRIDE_PERMISSION;
+
+  /** The company rules travel with the choices of any product, so ask once with the first line. */
+  private probeBatchRules(): void {
+    const line = this.lines()[0];
+    if (this.batchRulesAsked || !line || !this.isDraft() || !this.canCreate()) return;
+    this.batchRulesAsked = true;
+    this.productUidOf(line, (productUid) =>
+      this.batchService.choices(productUid).subscribe({
+        next: (c) => {
+          this.allowBatchChoice.set(c.allowChoice);
+          this.expiredAction.set(c.expiredAction);
+        },
+        error: () => undefined,
+      }),
+    );
+  }
+
+  private productUidOf(line: SalesInvoiceLineDto, then: (productUid: string) => void): void {
+    const companyId = this.invoice()?.companyId;
+    if (!companyId) {
+      this.batchRulesAsked = false;
+      return;
+    }
+    this.batchContext.productUid(companyId, line.productCode, line.productId).subscribe({
+      next: (uid) => {
+        if (uid) then(uid);
+      },
+      error: () => undefined,
+    });
+  }
+
+  startBatches(line: SalesInvoiceLineDto): void {
+    this.batchError.set(null);
+    this.productUidOf(line, (productUid) => this.batchLine.set({ uid: line.uid, productUid }));
+  }
+
+  cancelBatches(): void {
+    this.batchLine.set(null);
+    this.batchError.set(null);
+  }
+
+  saveBatches(line: SalesInvoiceLineDto, batches: BatchPick[], expiredAuthorisedByUid?: string): void {
+    if (this.batchSaving()) return;
+    this.batchSaving.set(true);
+    this.batchError.set(null);
+    this.salesService
+      .setLineBatches(this.uid(), line.uid, { batches, expiredAuthorisedByUid })
+      .subscribe({
+        next: () => {
+          this.batchSaving.set(false);
+          this.batchLine.set(null);
+          this.alerts.success('Batches saved');
+          this.loadLines();
+          this.refetchInvoice();
+        },
+        error: (err) => {
+          this.batchSaving.set(false);
+          this.batchError.set(this.messageFrom(err, 'Could not save the batches.'));
+          this.askExpiredApproval(err, (by) => this.saveBatches(line, batches, by));
+        },
+      });
+  }
+
+  private askExpiredApproval(err: unknown, retry: (authoriserUid: string) => void): boolean {
+    const message = expiredRefusal(err);
+    if (message === null || this.expiredAction() === 'BLOCK') return false;
+    this.expiredPrompt.set({ message, retry });
+    return true;
+  }
+
+  onExpiredApproved(approval: ManagerApproval): void {
+    const prompt = this.expiredPrompt();
+    this.expiredPrompt.set(null);
+    prompt?.retry(approval.authoriserUid);
+  }
+
+  /** Finalise takes no body: the approval goes on the refused lines, then finalise is sent again. */
+  private finaliseApproved(message: string, authoriserUid: string): void {
+    const updates = linesNamedIn(message, this.lines()).map((line) =>
+      this.salesService.setLineBatches(this.uid(), line.uid, {
+        batches: this.allowBatchChoice()
+          ? (line.batches ?? []).map((b) => ({ lotNumber: b.lotNumber, quantity: String(b.quantity) }))
+          : [],
+        expiredAuthorisedByUid: authoriserUid,
+      }),
+    );
+    this.finalising.set(true);
+    this.finaliseError.set(null);
+    concat(...updates)
+      .pipe(last())
+      .subscribe({
+        next: () => {
+          this.finalising.set(false);
+          this.loadLines();
+          this.sendFinalise(false);
+        },
+        error: (err) => {
+          this.finalising.set(false);
+          this.finaliseError.set(this.messageFrom(err, 'Could not finalise invoice.'));
+        },
+      });
   }
 
   // ── IMEI / serial numbers of a draft line (ADR-0078) ───────────────────────
@@ -856,6 +991,10 @@ export class SalesInvoiceDetailComponent {
       tone: 'danger',
     });
     if (!ok) return;
+    this.sendFinalise(true);
+  }
+
+  private sendFinalise(mayAskApproval: boolean): void {
     if (this.finalising()) return;
     this.finalising.set(true);
     this.finaliseError.set(null);
@@ -868,6 +1007,10 @@ export class SalesInvoiceDetailComponent {
       error: (err) => {
         this.finaliseError.set(this.messageFrom(err, 'Could not finalise invoice.'));
         this.finalising.set(false);
+        if (mayAskApproval) {
+          const message = expiredRefusal(err) ?? '';
+          this.askExpiredApproval(err, (by) => this.finaliseApproved(message, by));
+        }
       },
     });
   }

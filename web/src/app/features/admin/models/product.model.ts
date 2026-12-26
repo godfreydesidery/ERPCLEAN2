@@ -22,7 +22,8 @@ export type ClearableProductField =
   | 'maxStock'
   | 'leadTimeDays'
   | 'preferredSupplierId'
-  | 'warrantyMonths';
+  | 'warrantyMonths'
+  | 'nearExpiryDays';
 /**
  * Physical dimension family of a unit (P2 D5, ADR-0041 D5). Groups units for conversion
  * semantics — e.g. weighed goods (ADR-0044 D-1b) require the product's base unit to be WEIGHT.
@@ -103,6 +104,8 @@ export interface ProductModel {
   /** ADR-0078: months of warranty given at sale; null = none. Items tracked by serial number only. */
   warrantyMonths?: number | null;
   expiryTracked?: boolean;
+  /** ADR-0083: days before expiry to warn; null = the company setting. */
+  nearExpiryDays?: number | null;
   reorderLevel?: string | null;
   reorderQty?: string | null;
   safetyStock?: string | null;
@@ -175,6 +178,7 @@ export interface CreateProductRequest {
   warrantyMonths?: number;
   /** Whether expiry dates are tracked. Default false. */
   expiryTracked?: boolean;
+  nearExpiryDays?: number;
   /** Product-level default reorder point (units). */
   reorderLevel?: string;
   /** Product-level default replenishment quantity (units). */
@@ -216,6 +220,7 @@ export interface UpdateProductRequest {
   /** Omitted = unchanged; name it in `clearFields` to remove it. */
   warrantyMonths?: number;
   expiryTracked?: boolean;
+  nearExpiryDays?: number;
   reorderLevel?: string;
   reorderQty?: string;
   safetyStock?: string;

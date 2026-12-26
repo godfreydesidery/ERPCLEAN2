@@ -331,6 +331,24 @@
                               }
                             </span>
                           }
+                          <app-line-batch-tags [batches]="line.batches ?? []" />
+                          @if (isDraft() && canCreate() && allowBatchChoice()) {
+                            @if (batchLine()?.uid === line.uid) {
+                              <app-line-batches [fieldId]="'batch-' + line.uid" [product]="line.productName"
+                                                [productUid]="batchLine()!.productUid" [quantity]="unitsOn(line)"
+                                                [current]="line.batches ?? []" [busy]="batchSaving()"
+                                                (picked)="saveBatches(line, $event)" (cancelled)="cancelBatches()" />
+                              @if (batchError(); as msg) {
+                                <p class="text-danger small mb-1" role="alert">{{ msg }}</p>
+                              }
+                            } @else {
+                              <button type="button" class="btn btn-sm btn-outline-secondary mt-1 d-block"
+                                      (click)="startBatches(line)"
+                                      [attr.aria-label]="'Choose batch for ' + line.productName">
+                                Choose batch
+                              </button>
+                            }
+                          }
                           @if (line.serialTracked && isDraft() && canCreate()) {
                             @if (serialsLineUid() === line.uid) {
                               <div class="mt-2">
@@ -509,7 +527,7 @@
                 <label class="form-label small text-muted mb-1" for="lineProductSearch">
                   Product <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="lineProductSearch" name="lineProductSearch" type="search"
+                <input id="lineProductSearch" name="lineProductSearch" type="search" role="combobox"
                        class="form-control form-control-sm"
                        placeholder="Search product…"
                        [ngModel]="productSearchQ()"
@@ -670,6 +688,14 @@
             Manager step-up prompt (K7). Rendered outside the add-line form so its own submit button
             cannot trip that form's, and only while an approval is actually being asked for.
           -->
+          @if (expiredPrompt(); as prompt) {
+            <app-manager-approval-dialog
+              [permissionCode]="expiredPermission"
+              [reason]="prompt.message"
+              title="Supervisor approval for expired stock"
+              (approved)="onExpiredApproved($event)"
+              (cancelled)="expiredPrompt.set(null)" />
+          }
           @if (approvalPromptOpen()) {
             <app-manager-approval-dialog
               [permissionCode]="discountOverridePermission"
