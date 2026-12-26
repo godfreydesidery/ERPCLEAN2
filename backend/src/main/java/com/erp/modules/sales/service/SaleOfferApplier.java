@@ -230,14 +230,17 @@ public class SaleOfferApplier {
         }
     }
 
-    /** What the offer on a line saves the customer, VAT included. */
-    static BigDecimal offerSaving(SalesInvoiceLine line) {
+    /**
+     * What the offer on a line saves the customer, VAT included, to the currency's decimals
+     * ({@code scale}) like the rest of the sale.
+     */
+    static BigDecimal offerSaving(SalesInvoiceLine line, int scale) {
         BigDecimal saving = line.getPromotionDiscountAmount();
         if (saving == null) {
             return BigDecimal.ZERO;
         }
         return line.isPriceInclusive() ? saving : saving.add(
-                saving.multiply(line.getVatRate()).setScale(0, RoundingMode.HALF_UP));
+                saving.multiply(line.getVatRate()).setScale(scale, RoundingMode.HALF_UP));
     }
 
     /** Service charges, delivery fees, changed prices and a customer's agreed price never do. */

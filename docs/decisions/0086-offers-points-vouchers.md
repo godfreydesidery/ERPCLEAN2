@@ -225,6 +225,8 @@ company currency, sales and margin without VAT, saving with VAT. Cost and margin
   whole (`amount` a multiple of `pointValue`) and the sale must name the customer.
 - Returns: request `refundAsVoucher?`; response adds `cashRefundAmount`, `voucherRefundAmount`,
   `pointsRefundAmount`, `pointsTakenBack`, `voucherCode?`, `voucherExpiresOn?`.
+  `voucherRefundAmount` is all the money of this return that is on vouchers afterwards: what went back
+  on the voucher that paid, plus any new refund voucher.
 - Error codes: `POINTS_NOT_ENABLED`, `POINTS_CUSTOMER_REQUIRED`, `NOT_ENOUGH_POINTS`,
   `VOUCHERS_NOT_ENABLED`, `VOUCHER_NOT_FOUND`, `VOUCHER_EXPIRED`, `VOUCHER_CANCELLED`,
   `VOUCHER_BALANCE_TOO_LOW`.
