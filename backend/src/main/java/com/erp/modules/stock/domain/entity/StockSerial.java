@@ -28,7 +28,8 @@ public class StockSerial extends UidEntity {
     @Column(name = "company_id", nullable = false, updatable = false)
     private Long companyId;
 
-    @Column(name = "branch_id", nullable = false, updatable = false)
+    /** Where the unit is, or was last. Moves with a transfer and with a buy-back (ADR-0078). */
+    @Column(name = "branch_id", nullable = false)
     private Long branchId;
 
     /** Current location; NULL when ISSUED. */
@@ -118,6 +119,28 @@ public class StockSerial extends UidEntity {
         this.locationId = newLocationId;
         this.updatedAt  = Instant.now();
         this.updatedBy  = actorId;
+    }
+
+    /** Moves the unit to a location of another (or the same) branch (transfer, ADR-0078). */
+    public void moveTo(Long newBranchId, Long newLocationId, Long actorId) {
+        this.branchId = newBranchId;
+        moveLocation(newLocationId, actorId);
+    }
+
+    /** A sold unit comes back to the shelf: voided sale or customer return (ADR-0078). */
+    public void backInStock(Long newBranchId, Long newLocationId, Long actorId) {
+        this.branchId = newBranchId;
+        restock(newLocationId, actorId);
+    }
+
+    /**
+     * A unit that had left comes in again on a new document: a phone bought back, or one put back
+     * by an adjustment (ADR-0078). The document it last left on is kept, so a reversal of this
+     * receipt can send it back to where it was.
+     */
+    public void receiveAgain(Long newBranchId, Long newLocationId, String documentUid, Long actorId) {
+        this.receivedDocumentUid = documentUid;
+        backInStock(newBranchId, newLocationId, actorId);
     }
 
     // -------------------------------------------------------------------------

@@ -39,6 +39,7 @@ class SalesVatWindowTimeZoneTest {
     @Spy CompanyCalendar calendar = CompanyCalendar.fixed(BusinessZone.DEFAULT, Clock.systemUTC());
     // ADR-0072: doVoidInvoice asks whether the sale has item returns; null would NPE every void.
     @Mock com.erp.modules.sales.repository.PosSaleReturnRepository posReturns;
+    @Mock private SoldSerialService soldSerials;
     @InjectMocks SalesInvoiceServiceImpl service;
 
     @Test

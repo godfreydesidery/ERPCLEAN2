@@ -5,6 +5,7 @@ import com.erp.modules.sales.domain.dto.OfflineSyncRequest;
 import com.erp.modules.sales.domain.dto.OfflineSyncResultDto;
 import com.erp.modules.sales.domain.dto.PosOfflinePeriodDto;
 import com.erp.modules.sales.domain.dto.PosOfflineReviewDto;
+import com.erp.modules.sales.domain.dto.PostHeldSaleRequest;
 import com.erp.modules.sales.domain.dto.PostedHeldSaleDto;
 import com.erp.modules.sales.domain.enums.OfflineReviewStatus;
 import com.erp.modules.sales.service.PosOfflineSyncService;
@@ -70,12 +71,15 @@ public class PosOfflineController {
     /**
      * ADR-0076: a manager books a held sale whose shift was already closed into that shift, and its
      * cash out of the shift's cash over/short. Same permission as the review list (no new code);
-     * scoped to the item's company and branch in the service, like acknowledge.
+     * scoped to the item's company and branch in the service, like acknowledge. The body is needed
+     * only when the sale has items tracked by IMEI / serial number (ADR-0078).
      */
     @PostMapping("/offline-reviews/uid/{uid}/post")
     @PreAuthorize("@perm.has('POS.OFFLINE.REVIEW')")
-    public PostedHeldSaleDto postHeldSale(@PathVariable String uid) {
-        return offline.postHeldSale(uid);
+    public PostedHeldSaleDto postHeldSale(@PathVariable String uid,
+                                          @Valid @RequestBody(required = false)
+                                          PostHeldSaleRequest request) {
+        return offline.postHeldSale(uid, request);
     }
 
     /** Offline periods of the active branch: who switched, why, how long, how many sales. */

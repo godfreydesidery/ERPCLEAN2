@@ -23,6 +23,7 @@ import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.common.domain.SerialNumbers;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
@@ -71,6 +72,8 @@ public class StockServiceImpl implements StockService {
     private final StockUnitResolver        unitResolver;
     private final PermissionResolver       permissionResolver;
     private final CompanyCalendar calendar;
+    /** ADR-0078: the IMEI / serial numbers of tracked items. */
+    private final StockSerialService       serialService;
 
     /** Gates the opening VALUE leg (it posts to the GL) — same rule as the bulk stock sheet. */
     private static final String PERM_OPENING_SET = "INVENTORY.OPENING.SET";
@@ -88,7 +91,9 @@ public class StockServiceImpl implements StockService {
                             AdjustTargetResolver adjustTargets,
                             StockUnitResolver unitResolver,
                             PermissionResolver permissionResolver,
-                            CompanyCalendar calendar) {
+                            CompanyCalendar calendar,
+                            StockSerialService serialService) {
+        this.serialService     = serialService;
         this.onHands           = onHands;
         this.movements         = movements;
         this.posting           = posting;
@@ -150,6 +155,16 @@ public class StockServiceImpl implements StockService {
             }
         }
 
+        // ADR-0078: a tracked item names the units (null for every other product).
+        List<String> serialNumbers = product.serialTracked()
+                ? serialsForAdjustment(product, qty, target, request.serialNumbers())
+                : List.of();
+        if (!product.serialTracked() && request.serialNumbers() != null
+                && !SerialNumbers.clean(request.serialNumbers()).isEmpty()) {
+            throw new IllegalArgumentException(product.name()
+                    + " is not tracked by IMEI / serial number. Remove the numbers.");
+        }
+
         // FIX C (adversarial review): resolve avg_cost BEFORE posting so the movement row
         // carries unit_cost_amount + value_amount immediately (columns are immutable/updatable=false
         // on the entity — they cannot be patched after the fact). If avg_cost is null (no cost
@@ -193,6 +208,16 @@ public class StockServiceImpl implements StockService {
                 principal.userId(),
                 avgCostNow, movementValue,   // FIX C: carry cost on the movement row
                 dimTag.costCentreValueId(), dimTag.departmentValueId());
+
+        if (!serialNumbers.isEmpty()) {
+            if (qty.signum() < 0) {
+                serialService.removeUnits(product.companyId(), product.id(), product.name(),
+                        serialNumbers, locationId, movementUid, principal.userId());
+            } else {
+                serialService.addUnits(product.companyId(), principal.branchId(), locationId,
+                        product.id(), serialNumbers, movementUid, principal.userId());
+            }
+        }
 
         // Audit the manual op (D-12).
         StockMovement movement = movements.findByUid(movementUid).orElseThrow();
@@ -501,6 +526,32 @@ public class StockServiceImpl implements StockService {
                 .collect(Collectors.toMap(
                         StockLocation::getId,
                         Function.identity()));
+    }
+
+    /**
+     * The units an adjustment of a serial-tracked item names (ADR-0078). A decrease must name every
+     * unit it takes out, unless it only removes units that never had a number. An increase may name
+     * them or leave them to be registered later. Numbers and quantity must agree.
+     */
+    private List<String> serialsForAdjustment(ProductDto product, BigDecimal qty,
+                                              AdjustTargetResolver.Target target,
+                                              List<String> requested) {
+        List<String> numbers = SerialNumbers.clean(requested);
+        if (numbers.isEmpty()) {
+            if (qty.stripTrailingZeros().scale() > 0) {
+                throw new IllegalArgumentException(product.name() + " is tracked by IMEI / serial "
+                        + "number, so its quantity must be a whole number.");
+            }
+            BigDecimal onHand = target.onHand() != null && target.onHand().getQuantity() != null
+                    ? target.onHand().getQuantity() : BigDecimal.ZERO;
+            BigDecimal withNumber = BigDecimal.valueOf(serialService.countInStock(
+                    product.companyId(), target.locationId(), product.id()));
+            if (qty.signum() > 0 || onHand.add(qty).compareTo(withNumber) >= 0) {
+                return numbers;
+            }
+        }
+        SerialNumbers.requireOnePerUnit(product.name(), qty.abs(), numbers);
+        return numbers;
     }
 
     /**

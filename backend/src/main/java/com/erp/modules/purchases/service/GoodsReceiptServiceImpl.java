@@ -24,10 +24,12 @@ import com.erp.modules.purchases.repository.GoodsReceiptRepository;
 import com.erp.modules.purchases.repository.PurchaseOrderLineRepository;
 import com.erp.modules.purchases.repository.PurchaseSettingsRepository;
 import com.erp.modules.purchases.repository.PurchaseOrderRepository;
+import com.erp.modules.stock.service.StockSerialService;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.common.domain.SerialNumbers;
 import com.erp.platform.common.money.CurrencyCode;
 import com.erp.platform.common.money.FxDocumentConverter;
 import com.erp.platform.common.repository.Lookups;
@@ -99,6 +101,8 @@ public class GoodsReceiptServiceImpl implements GoodsReceiptService {
     /** PUR-07 / ACC-08: converts a foreign-currency receipt's cost to base before it is valued. */
     private final FxDocumentConverter              fxConverter;
     private final CompanyCalendar calendar;
+    /** ADR-0078: IMEI / serial numbers of tracked items. */
+    private final StockSerialService               stockSerials;
 
     public GoodsReceiptServiceImpl(GoodsReceiptRepository receipts,
                                    GoodsReceiptLineRepository grLines,
@@ -118,7 +122,9 @@ public class GoodsReceiptServiceImpl implements GoodsReceiptService {
                                    com.erp.modules.purchases.domain.dto.ReceiptBillingReader
                                            billingReader,
                                    FxDocumentConverter fxConverter,
-                                   CompanyCalendar calendar) {
+                                   CompanyCalendar calendar,
+                                   StockSerialService stockSerials) {
+        this.stockSerials  = stockSerials;
         this.receipts      = receipts;
         this.grLines       = grLines;
         this.grLineSerials = grLineSerials;
@@ -172,8 +178,10 @@ public class GoodsReceiptServiceImpl implements GoodsReceiptService {
             throw new IllegalArgumentException(
                     "A goods receipt must have at least one line.");
         }
+        java.util.Map<Long, Set<String>> trackedNumbers = new java.util.HashMap<>();
         for (GoodsReceiptLineRequest lineReq : req.lines()) {
             GoodsReceiptLine grLine = buildGrLine(saved, po, lineReq);
+            requireSerials(grLine, lineReq, trackedNumbers);
             GoodsReceiptLine persisted = grLines.save(grLine);
             persistSerials(persisted, lineReq);
             savedLines.add(persisted);
@@ -315,6 +323,16 @@ public class GoodsReceiptServiceImpl implements GoodsReceiptService {
         // OPN-13 (owner ruling 2026-10-10): refuse once the receipt's stock has partly been sold or
         // used — the reversal would drive the branch negative and distort the moving average.
         voidStockGuard.assertStockStillOnHand(gr, lineList);
+
+        // ADR-0078: enough stock is not enough for a tracked item - these exact units must be here.
+        for (GoodsReceiptLine l : lineList) {
+            if (isSerialTracked(l)) {
+                stockSerials.assertStillAtBranch(gr.getCompanyId(), gr.getBranchId(),
+                        l.getProductId(), l.getProductName(),
+                        SerialNumbers.clean(grLineSerials.findByGoodsReceiptLineId(l.getId())
+                                .stream().map(GoodsReceiptLineSerial::getSerialNumber).toList()));
+            }
+        }
 
         // 1. Transition to VOID
         gr.setStatus(GoodsReceiptStatus.VOID);
@@ -490,8 +508,36 @@ public class GoodsReceiptServiceImpl implements GoodsReceiptService {
     }
 
     /**
+     * A tracked item is received with one IMEI / serial number per base unit, none repeated on this
+     * receipt or already in stock (ADR-0078). Other products keep the optional numbers of V76.
+     */
+    private void requireSerials(GoodsReceiptLine line, GoodsReceiptLineRequest req,
+                                java.util.Map<Long, Set<String>> seenByProduct) {
+        if (!isSerialTracked(line)) {
+            return;
+        }
+        List<String> numbers = SerialNumbers.clean(req.serialNumbers());
+        SerialNumbers.requireOnePerUnit(line.getProductName(), line.getQtyInBase(), numbers);
+        Set<String> seen = seenByProduct.computeIfAbsent(line.getProductId(),
+                id -> new LinkedHashSet<>());
+        for (String number : numbers) {
+            if (!seen.add(number)) {
+                throw new IllegalArgumentException(
+                        "IMEI / serial number " + number + " is entered more than once.");
+            }
+        }
+        stockSerials.assertReceivable(line.getCompanyId(), line.getProductId(), numbers);
+    }
+
+    private boolean isSerialTracked(GoodsReceiptLine line) {
+        return products.findByCompanyIdAndId(line.getCompanyId(), line.getProductId())
+                .map(p -> p.isSerialTracked() && p.isStockable())
+                .orElse(false);
+    }
+
+    /**
      * Persist serial child rows for a saved GR line (V76).
-     * Trims, skips blanks, deduplicates while preserving insertion order.
+     * Trims, upper-cases (ADR-0078), skips blanks, deduplicates while preserving insertion order.
      * All soft — if serialNumbers is null/empty, this is a no-op.
      */
     private void persistSerials(GoodsReceiptLine line, GoodsReceiptLineRequest req) {
@@ -500,9 +546,8 @@ public class GoodsReceiptServiceImpl implements GoodsReceiptService {
         }
         Set<String> seen = new LinkedHashSet<>();
         for (String raw : req.serialNumbers()) {
-            if (raw == null) continue;
-            String s = raw.trim();
-            if (s.isEmpty()) continue;
+            String s = SerialNumbers.normalise(raw);
+            if (s == null) continue;
             seen.add(s);
         }
         for (String serial : seen) {

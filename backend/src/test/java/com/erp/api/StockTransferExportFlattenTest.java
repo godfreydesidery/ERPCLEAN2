@@ -103,7 +103,8 @@ class StockTransferExportFlattenTest {
         return new StockTransferLineDto(1L, "STLUID0000000000000000001", (short) 1,
                 5L, code, "Konyagi 500ml", "Carton",
                 new BigDecimal(qty), new BigDecimal(qty),
-                dec(unitCost), dec(value), "TZS", dec(entered), dec(enteredValue));
+                dec(unitCost), dec(value), "TZS", dec(entered), dec(enteredValue),
+                false, List.of());
     }
 
     private static BigDecimal dec(String s) {

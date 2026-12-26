@@ -586,14 +586,23 @@ class ProductServiceImplTest {
     }
 
     @Test
-    void update_turnSerialTrackingOnWithStock_isRefused() {
+    void update_turnLotTrackingOnWithStock_isRefused() {
         when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
         when(stock.hasStockOnHand(COMPANY_ID, product.getId())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.updateByUid(product.getUid(), withTracking(null, true, null)))
+        assertThatThrownBy(() -> service.updateByUid(product.getUid(), withTracking(true, null, null)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("stock on hand");
-        assertThat(product.isSerialTracked()).isFalse();
+        assertThat(product.isLotTracked()).isFalse();
+    }
+
+    @Test
+    void update_turnSerialTrackingOnWithStock_isAllowed_soTheShelfCanBeRegistered() {
+        when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
+
+        service.updateByUid(product.getUid(), withTracking(null, true, null));
+
+        assertThat(product.isSerialTracked()).isTrue();
     }
 
     @Test

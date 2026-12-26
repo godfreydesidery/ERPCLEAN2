@@ -73,7 +73,9 @@ public record ProductDto(
         // PRD-03: department/category label, image and notes (columns pre-existed; additive)
         String category,
         String imageUrl,
-        String notes
+        String notes,
+        // #488: warranty given with each unit sold, in months; null = none
+        Integer warrantyMonths
 ) {
 
     /**
@@ -96,7 +98,7 @@ public record ProductDto(
                 vatStatus, status, brand, manufacturer, weight, volume, dimensions, hsCode, version,
                 createdAt, createdBy, updatedAt, updatedBy, reorderLevel, reorderQty, safetyStock,
                 minStock, maxStock, leadTimeDays, purchasable, preferredSupplierId, restrictedKind,
-                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null);
+                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null, null);
     }
 
     /** Same product, with soft advisories attached (write paths only). */
@@ -110,7 +112,8 @@ public record ProductDto(
                 dimensions, hsCode, version, createdAt, createdBy, updatedAt, updatedBy,
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
-                maxSaleWeight, List.copyOf(warnings), category, imageUrl, notes);
+                maxSaleWeight, List.copyOf(warnings), category, imageUrl, notes,
+                warrantyMonths);
     }
 
     public static ProductDto from(Product p) {
@@ -163,7 +166,8 @@ public record ProductDto(
                 List.of(),
                 p.getCategory(),
                 p.getImageUrl(),
-                p.getNotes()
+                p.getNotes(),
+                p.getWarrantyMonths() == null ? null : p.getWarrantyMonths().intValue()
         );
     }
 }

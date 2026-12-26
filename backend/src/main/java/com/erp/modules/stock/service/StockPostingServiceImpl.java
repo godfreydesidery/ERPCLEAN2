@@ -5,6 +5,7 @@ import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.repository.StockMovementRepository;
 import com.erp.modules.stock.repository.StockOnHandRepository;
+import com.erp.platform.common.api.ConflictException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -105,6 +106,16 @@ public class StockPostingServiceImpl implements StockPostingService {
                     .map(StockMovement::getUid)
                     .findFirst()
                     .orElse(null);
+        }
+
+        // ADR-0078: material issues cannot name an IMEI / serial number yet, so a tracked item may
+        // not leave that way - its numbers would stay "in stock" with nothing on the shelf.
+        if ((movementType == MovementType.ISSUE_TO_PROJECT
+                || movementType == MovementType.PRODUCTION_ISSUE)
+                && onHands.isSerialTracked(companyId, productId)) {
+            throw new ConflictException("An item tracked by IMEI / serial number cannot be issued to "
+                    + "a project or a work order. Take it out with a stock adjustment that names the "
+                    + "unit instead.");
         }
 
         // ADR-0028 D-3: legacy callers pass null; resolve the branch default transparently.

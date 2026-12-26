@@ -34,7 +34,9 @@ public record PosSaleReturnsDto(
             BigDecimal qtyReturned,
             BigDecimal qtyRemaining,
             BigDecimal grossAmount,
-            BigDecimal grossReturned
+            BigDecimal grossReturned,
+            /** ADR-0078: the units still with the customer; empty when sold without numbers. */
+            List<String> serialNumbers
     ) {
     }
 }
