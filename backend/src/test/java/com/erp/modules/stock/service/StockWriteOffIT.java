@@ -91,7 +91,7 @@ class StockWriteOffIT extends ReportQueryTestBase {
     void approvingTakesTheNamedBatchAndTheStockWithNone_andBooksABalancedJournal() {
         StockWriteOffDto doc = submitted(line("OLD", "4"), line(null, "2"));
         assertThat(doc.number()).startsWith("WRO-");
-        assertThat(doc.totalValue()).isNull();
+        assertThat(doc.totalValue()).isEqualByComparingTo("600");
         assertThat(doc.submittedByMe()).isTrue();
 
         asApprover();
