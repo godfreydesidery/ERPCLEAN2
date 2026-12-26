@@ -266,6 +266,10 @@
   "@enumLabelPayoutExpense": {
     "description": "where: Cash payout type (drawer report, payout lists)"
   },
+  "enumLabelPayoutSafeDrop": "Safe drop",
+  "@enumLabelPayoutSafeDrop": {
+    "description": "where: Cash payout type (drawer report, payout lists)"
+  },
   "enumLabelModeSupermarket": "Supermarket",
   "@enumLabelModeSupermarket": {
     "description": "where: Register mode name (mode menu, open shift)"
@@ -360,6 +364,22 @@
   },
   "stepUpExpensePurpose": "Pay a business expense out of the drawer.",
   "@stepUpExpensePurpose": {
+    "description": "where: Manager approval dialog > what is being approved"
+  },
+  "stepUpSafeDropTitle": "Manager approval — safe drop",
+  "@stepUpSafeDropTitle": {
+    "description": "where: Manager approval dialog > title (safe drop)"
+  },
+  "stepUpSafeDropPurpose": "Move cash from the drawer to the safe.",
+  "@stepUpSafeDropPurpose": {
+    "description": "where: Manager approval dialog > what is being approved"
+  },
+  "stepUpTopUpTitle": "Manager approval — add float",
+  "@stepUpTopUpTitle": {
+    "description": "where: Manager approval dialog > title (add float)"
+  },
+  "stepUpTopUpPurpose": "Move cash from the safe to the drawer.",
+  "@stepUpTopUpPurpose": {
     "description": "where: Manager approval dialog > what is being approved"
   },
   "stepUpRestaurantVoidTitle": "Manager approval — void",
@@ -2072,6 +2092,30 @@
   "prtPayouts": "Payouts",
   "@prtPayouts": {
     "description": "Printed X/Z-read"
+  },
+  "prtFloatAdded": "Float added",
+  "@prtFloatAdded": {
+    "description": "Printed X/Z-read: cash moved from the safe to the drawer"
+  },
+  "prtSafeDrops": "Safe drops",
+  "@prtSafeDrops": {
+    "description": "Printed X/Z-read: cash moved from the drawer to the safe"
+  },
+  "prtCountedSystem": "COUNTED AND SYSTEM",
+  "@prtCountedSystem": {
+    "description": "Printed X/Z-read: heading, 32 characters at most"
+  },
+  "prtCounted": "Counted",
+  "@prtCounted": {
+    "description": "Printed X/Z-read, under a payment type"
+  },
+  "prtSystem": "System",
+  "@prtSystem": {
+    "description": "Printed X/Z-read, under a payment type"
+  },
+  "prtDifference": "Difference",
+  "@prtDifference": {
+    "description": "Printed X/Z-read, under a payment type"
   },
   "prtSlipTakeaway": "TAKEAWAY",
   "@prtSlipTakeaway": {
@@ -4918,6 +4962,213 @@
   "sessionReconcileButton": "Reconcile",
   "@sessionReconcileButton": {
     "description": "where: Reconcile dialog > confirm button"
+  },
+  "sessionSafeDropTitle": "Safe drop",
+  "@sessionSafeDropTitle": {
+    "description": "where: Session menu > row title; Safe drop dialog title"
+  },
+  "sessionSafeDropSubtitle": "Move cash from the drawer to {safe} — manager approves",
+  "@sessionSafeDropSubtitle": {
+    "description": "where: Session menu > Safe drop row subtitle",
+    "placeholders": {
+      "safe": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionTopUpTitle": "Add float",
+  "@sessionTopUpTitle": {
+    "description": "where: Session menu > row title; Add float dialog title"
+  },
+  "sessionTopUpSubtitle": "Move cash from {safe} to the drawer — manager approves",
+  "@sessionTopUpSubtitle": {
+    "description": "where: Session menu > Add float row subtitle",
+    "placeholders": {
+      "safe": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionSafeDropHint": "Count the cash, put it in {safe}, then record it here.",
+  "@sessionSafeDropHint": {
+    "description": "where: Safe drop dialog",
+    "placeholders": {
+      "safe": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionTopUpHint": "Take the cash from {safe}, put it in the drawer, then record it here.",
+  "@sessionTopUpHint": {
+    "description": "where: Add float dialog",
+    "placeholders": {
+      "safe": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionNoteOptional": "Note (optional)",
+  "@sessionNoteOptional": {
+    "description": "where: Safe drop / Add float > note field"
+  },
+  "sessionSafeDropDetail": "{amount} to {safe}",
+  "@sessionSafeDropDetail": {
+    "description": "where: Manager approval dialog > detail",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "safe": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionTopUpDetail": "{amount} from {safe}",
+  "@sessionTopUpDetail": {
+    "description": "where: Manager approval dialog > detail",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "safe": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionSafeDropRecorded": "Safe drop recorded: {amount}.",
+  "@sessionSafeDropRecorded": {
+    "description": "where: message after a safe drop",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionTopUpRecorded": "Float added: {amount}.",
+  "@sessionTopUpRecorded": {
+    "description": "where: message after adding float",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionFloatAdded": "Float added",
+  "@sessionFloatAdded": {
+    "description": "where: X-read / Z-read on screen"
+  },
+  "sessionSafeDrops": "Safe drops",
+  "@sessionSafeDrops": {
+    "description": "where: X-read / Z-read on screen"
+  },
+  "sessionCountNotesPrompt": "Count the notes and coins in the drawer. Enter how many of each.",
+  "@sessionCountNotesPrompt": {
+    "description": "where: Close session dialog, counting by note and coin"
+  },
+  "sessionCountNotes": "Notes",
+  "@sessionCountNotes": {
+    "description": "where: Close session dialog > heading"
+  },
+  "sessionCountCoins": "Coins",
+  "@sessionCountCoins": {
+    "description": "where: Close session dialog > heading"
+  },
+  "sessionCountNoteOrCoin": "{value} (note or coin)",
+  "@sessionCountNoteOrCoin": {
+    "description": "where: Close session dialog > row label",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionCountHowMany": "How many of {value}",
+  "@sessionCountHowMany": {
+    "description": "Screen reader label of a note or coin count",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionCountCashTotal": "Cash counted",
+  "@sessionCountCashTotal": {
+    "description": "where: Close session dialog > running total"
+  },
+  "sessionCountMobileLabel": "Mobile money total ({currency}), optional",
+  "@sessionCountMobileLabel": {
+    "description": "where: Close session dialog > field label",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionCountCardLabel": "Card total ({currency}), optional",
+  "@sessionCountCardLabel": {
+    "description": "where: Close session dialog > field label",
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionCountedSystem": "Counted and system",
+  "@sessionCountedSystem": {
+    "description": "where: Close result, X-read, Z-read > heading"
+  },
+  "sessionCountLine": "Counted {counted}",
+  "@sessionCountLine": {
+    "description": "where: Close result, X-read, Z-read; a payment type's count",
+    "placeholders": {
+      "counted": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionCountSystemLine": "Counted {counted}, system {system}, difference {difference}",
+  "@sessionCountSystemLine": {
+    "description": "where: Close result, X-read, Z-read; a payment type's count",
+    "placeholders": {
+      "counted": {
+        "type": "String"
+      },
+      "system": {
+        "type": "String"
+      },
+      "difference": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionExpectedFormulaSafe": "Expected = float + float added + cash sales − payouts − safe drops (cash tenders only; card & mobile money settle separately).",
+  "@sessionExpectedFormulaSafe": {
+    "description": "where: Close result of a till with a safe"
+  },
+  "sessionReconcileDifference": "Cash difference: {amount}",
+  "@sessionReconcileDifference": {
+    "description": "where: Reconcile dialog",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionVarianceReasonRequired": "Reason for the difference (required)",
+  "@sessionVarianceReasonRequired": {
+    "description": "where: Reconcile dialog > field label"
+  },
+  "sessionVarianceReasonOptional": "Reason for the difference (optional)",
+  "@sessionVarianceReasonOptional": {
+    "description": "where: Reconcile dialog > field label"
+  },
+  "sessionVarianceReasonMissing": "Give the reason for the cash difference (at least 3 letters).",
+  "@sessionVarianceReasonMissing": {
+    "description": "where: Reconcile dialog > message"
+  },
+  "sessionOwnShiftRefused": "You cannot confirm your own shift. Ask a supervisor to confirm it.",
+  "@sessionOwnShiftRefused": {
+    "description": "where: Reconcile dialog > the server refused the shift's own cashier"
   },
   "sessionSyncBeforeClosingTitle": "Sync before closing",
   "@sessionSyncBeforeClosingTitle": {

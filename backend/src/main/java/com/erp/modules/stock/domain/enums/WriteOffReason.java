@@ -5,12 +5,14 @@ public enum WriteOffReason {
     EXPIRY,
     DAMAGE,
     RECALL,
+    SHRINKAGE,
     OTHER;
 
     public AdjustmentReason adjustmentReason() {
         return switch (this) {
             case EXPIRY -> AdjustmentReason.EXPIRY;
             case DAMAGE -> AdjustmentReason.DAMAGE;
+            case SHRINKAGE -> AdjustmentReason.SHRINKAGE;
             case RECALL, OTHER -> AdjustmentReason.OTHER;
         };
     }

@@ -3,6 +3,7 @@ package com.erp.api;
 import com.erp.modules.sales.domain.dto.CreatePosTillRequest;
 import com.erp.modules.sales.domain.dto.PosTillDto;
 import com.erp.modules.sales.domain.dto.SetTillOfflineRequest;
+import com.erp.modules.sales.domain.dto.UpdatePosTillRequest;
 import com.erp.modules.sales.service.PosTillService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -51,6 +52,14 @@ public class PosTillController {
     public List<PosTillDto> listByBranch(@RequestParam Long companyId,
                                           @RequestParam Long branchId) {
         return tillService.listTillsByBranch(companyId, branchId);
+    }
+
+    /** ADR-0084 A-1: rename a till, set or clear its safe ({@code safeAccountUid} null = no safe). */
+    @PutMapping("/uid/{uid}")
+    @PreAuthorize("@perm.scoped(#uid,'postill','POS.TILL.MANAGE')")
+    public PosTillDto update(@PathVariable String uid,
+                             @Valid @RequestBody UpdatePosTillRequest request) {
+        return tillService.updateTill(uid, request);
     }
 
     @DeleteMapping("/uid/{uid}")

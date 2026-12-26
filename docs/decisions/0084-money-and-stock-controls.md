@@ -38,6 +38,9 @@ is not zero, and never top-ups: older tills print every entry there as cash out.
 `countedCashAmount`, and denominations must add up to their amount. The system amount per tender is stored beside it.
 COMPLIMENTARY is not counted. A non-cash difference is shown, not posted. The server does not refuse a close without
 counts, since older tills cannot send them; the new till asks for denominations when the setting is on.
+The session DTO always carries `safeAccountName`, `counts` and `countByDenomination` (from the company's setting, as a
+cashier cannot read the settings), even when null: the till recognises a new server by them. `systemAmount` in `counts`
+is null for a caller who may not reconcile.
 
 **A-6. Reconcile** accepts `varianceReason`. When the difference is above the tolerance a reason is required; `notes`
 counts as one, for older tills. The cashier of the shift is refused unless the setting allows it (root too).
@@ -95,7 +98,7 @@ a fixed list of conflicting permissions: `{userUid, username, displayName, confl
 
 **C-1. Adjustments.** For web, phone and import alike: a decrease with reason DAMAGE, EXPIRY, SHRINKAGE or OTHER is
 refused and points to Write-offs. Serial-tracked products are exempt (write-offs do not take serials yet) but need `STOCK.COUNT.POST`.
-COUNT_CORRECTION and RECEIPT_CORRECTION need `STOCK.COUNT.POST`. OPENING_STOCK cannot decrease and posts to opening balance
+Every other correction, up or down, needs `STOCK.COUNT.POST`. OPENING_STOCK cannot decrease and posts to opening balance
 equity. `GET /api/v1/stock/adjustments/reasons` -> `[{code, allowIncrease, allowDecrease}]` for the caller.
 
 **C-2. Write-offs** accept SHRINKAGE.

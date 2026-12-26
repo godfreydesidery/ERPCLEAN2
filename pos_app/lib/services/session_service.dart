@@ -150,23 +150,77 @@ class SessionService {
     return PosPayout.fromJson(asMap(data));
   }
 
+  /// Moves cash from the drawer to the till's safe (ERP ADR-0084 A-2).
+  ///
+  /// [entryId] is the Idempotency-Key: one per entry, the SAME on every retry,
+  /// exactly as for [recordExpense].
+  Future<SafeTransfer> safeDrop(
+    String uid, {
+    required double amount,
+    required String entryId,
+    String? note,
+    String? authorisedByUid,
+  }) =>
+      _safeTransfer('/pos/sessions/uid/$uid/safe-drops',
+          amount: amount, entryId: entryId, note: note, authorisedByUid: authorisedByUid);
+
+  /// Moves cash from the safe to the drawer (ERP ADR-0084 A-3). The operator or
+  /// [authorisedByUid] must hold `POS.SESSION.RECONCILE`. See [safeDrop] for
+  /// [entryId].
+  Future<SafeTransfer> topUp(
+    String uid, {
+    required double amount,
+    required String entryId,
+    String? note,
+    String? authorisedByUid,
+  }) =>
+      _safeTransfer('/pos/sessions/uid/$uid/top-ups',
+          amount: amount, entryId: entryId, note: note, authorisedByUid: authorisedByUid);
+
+  Future<SafeTransfer> _safeTransfer(
+    String path, {
+    required double amount,
+    required String entryId,
+    String? note,
+    String? authorisedByUid,
+  }) async {
+    final data = await _api.post(
+      path,
+      body: {
+        'amount': amount,
+        'note': ?note,
+        'authorisedByUid': ?authorisedByUid,
+      },
+      idempotencyKey: entryId,
+      xRequestId: entryId,
+    );
+    return SafeTransfer.fromJson(asMap(data));
+  }
+
   /// The individual payouts of a session, oldest first (K8).
   Future<List<PosPayout>> listPayouts(String uid) async => asList(
       await _api.get('/pos/sessions/uid/$uid/payouts'), PosPayout.fromJson);
 
+  /// [counts] (ERP ADR-0084 A-5) is left out when null: an older server gets
+  /// the request it always had. Its CASH amount must equal [countedCash].
   Future<PosSession> close(
     String uid,
     double countedCash, {
     String? notes,
+    List<SessionCount>? counts,
   }) async {
-    final data = await _api.post('/pos/sessions/uid/$uid/close',
-        body: {'countedCashAmount': countedCash, 'notes': notes});
+    final data = await _api.post('/pos/sessions/uid/$uid/close', body: {
+      'countedCashAmount': countedCash,
+      'notes': notes,
+      'counts': ?counts?.map((c) => c.toJson()).toList(),
+    });
     return PosSession.fromJson(asMap(data));
   }
 
-  Future<ZRead> reconcile(String uid, {String? notes}) async {
-    final data = await _api
-        .post('/pos/sessions/uid/$uid/reconcile', body: {'notes': notes});
+  /// [varianceReason] (ERP ADR-0084 A-6) is left out when null.
+  Future<ZRead> reconcile(String uid, {String? notes, String? varianceReason}) async {
+    final data = await _api.post('/pos/sessions/uid/$uid/reconcile',
+        body: {'notes': notes, 'varianceReason': ?varianceReason});
     return ZRead.fromJson(asMap(data));
   }
 

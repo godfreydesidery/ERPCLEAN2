@@ -19,6 +19,7 @@ public class CashBankNumberGenerator {
     private static final String KIND_TXN             = "CASH_TXN";
     private static final String KIND_RECONCILIATION  = "BANK_RECONCILIATION";
     private static final String KIND_CASH_COUNT      = "CASH_COUNT";
+    private static final String KIND_BANK_DEPOSIT    = "BANK_DEPOSIT";
     private static final String KIND_PETTY_CASH_FUND = "PETTY_CASH_FUND";
     private static final String KIND_PETTY_CASH_TXN  = "PETTY_CASH_TXN";
 
@@ -67,6 +68,15 @@ public class CashBankNumberGenerator {
                 .findByCompanyIdAndEntityKindForUpdate(companyId, KIND_CASH_COUNT)
                 .orElseGet(() -> sequences.saveAndFlush(new CodeSequence(companyId, KIND_CASH_COUNT)));
         return "CC-" + String.format("%04d", seq.consumeNext());
+    }
+
+    /** ADR-0084 A-10: per-company bank-deposit numbering (BDP-####). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String nextBankDeposit(Long companyId) {
+        CodeSequence seq = sequences
+                .findByCompanyIdAndEntityKindForUpdate(companyId, KIND_BANK_DEPOSIT)
+                .orElseGet(() -> sequences.saveAndFlush(new CodeSequence(companyId, KIND_BANK_DEPOSIT)));
+        return "BDP-" + String.format("%04d", seq.consumeNext());
     }
 
     /** ADR-0050 D-7 PR-B: per-company petty-cash fund numbering (PCF-####). */

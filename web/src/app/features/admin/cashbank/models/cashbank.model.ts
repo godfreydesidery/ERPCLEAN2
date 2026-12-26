@@ -480,3 +480,43 @@ export interface RecordPettyCashTransactionRequest {
   /** REPLENISHMENT: the cash/bank account the top-up came from (absent = company default). */
   sourceCashBankAccountUid?: string;
 }
+
+// ── Bank deposit (ADR-0084 A-10) ─────────────────────────────────────────────
+
+/** A closed shift not yet in any deposit. */
+export interface OpenDepositSessionDto {
+  uid: string;
+  sessionNumber: string | null;
+  tillName: string | null;
+  cashierName: string | null;
+  closedAt: string | null;
+  countedCashAmount: number | string | null;
+  safeDropTotal: number | string | null;
+}
+
+export interface BankDepositDto {
+  uid: string;
+  depositNumber: string;
+  depositDate: string;
+  slipNumber: string;
+  fromAccountUid?: string | null;
+  fromAccountName: string | null;
+  bankAccountUid?: string | null;
+  bankAccountName: string | null;
+  amount: number | string;
+  currency: string;
+  note?: string | null;
+  createdByName?: string | null;
+  createdAt?: string | null;
+  sessions?: OpenDepositSessionDto[] | null;
+}
+
+export interface RecordBankDepositRequest {
+  depositDate: string;
+  slipNumber: string;
+  fromAccountUid: string;
+  bankAccountUid: string;
+  amount: string;
+  note?: string;
+  sessionUids?: string[];
+}

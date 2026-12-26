@@ -120,6 +120,10 @@ public class VatPriorPeriodQuery {
             // No earlier return, or it is still a DRAFT: that one carries them first.
             return Carried.NONE;
         }
+        if (filledInLate(r)) {
+            // A skipped month opened afterwards: the return after the gap already carried them.
+            return Carried.NONE;
+        }
         Timestamp after = Timestamp.from(q.filedAt().plusSeconds(SKEW));
         Timestamp upTo  = upperBound(r);
         List<Line> lines = lines(r.getCompanyId(), FIRST_DAY,
@@ -190,6 +194,17 @@ public class VatPriorPeriodQuery {
         Previous q = found.get(0);
         return q.status() == VatReturnStatus.FILED && marked(q.id())
                 ? new Previous(q.id(), q.status(), q.filedAt(), true) : q;
+    }
+
+    /** Whether a later month was filed before r (or r is still a DRAFT and one is filed). */
+    private boolean filledInLate(VatReturn r) {
+        Instant filedAt = r.getStatus() == VatReturnStatus.FILED ? r.getFiledAt() : null;
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM vat_returns
+                WHERE company_id = ? AND (period_year * 12 + period_month) > ?
+                  AND status = 'FILED' AND filed_at < ?)
+                """, Boolean.class, r.getCompanyId(), r.getPeriodYear() * 12 + r.getPeriodMonth(),
+                filedAt != null ? Timestamp.from(filedAt) : NEVER_AFTER));
     }
 
     /** True when the return's filing audit entry carries the prior-period marker. */

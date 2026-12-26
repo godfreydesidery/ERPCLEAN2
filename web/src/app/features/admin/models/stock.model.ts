@@ -22,7 +22,15 @@ export type AdjustmentReason =
   | 'SHRINKAGE'
   | 'EXPIRY'
   | 'RECEIPT_CORRECTION'
+  | 'OPENING_STOCK'
   | 'OTHER';
+
+/** A reason this user may use, and in which direction (ADR-0084 C-1). */
+export interface AdjustmentReasonDto {
+  code: AdjustmentReason;
+  allowIncrease: boolean;
+  allowDecrease: boolean;
+}
 
 // ── StockOnHandDto ──────────────────────────────────────────────────────────────
 

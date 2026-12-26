@@ -6,10 +6,8 @@
  * `SalesDepthNumberGenerator`, the stock-event `DOC_TYPE` constants, `ApBillNumberGenerator`,
  * `ApPaymentKind`) — to a friendly label and the real business-document screen.
  *
- * As of this fix only `PURCHASE_ORDER` is actually wired end-to-end (`PoApprovalGate`
- * is the sole `submitForApproval` caller); the rest are forward-mapped so the UI is
- * correct the moment another module's approval integration lands, rather than lagging
- * behind it. Anything not in the map (e.g. `AR_INVOICE` — no detail route exists yet)
+ * Only the types in {@link APPROVABLE_DOCUMENT_TYPES} are ever sent for approval; the rest are
+ * forward-mapped so the UI is correct the moment another module's approval integration lands. Anything not in the map (e.g. `AR_INVOICE` — no detail route exists yet)
  * degrades to the raw code with no link, never to the wrong page.
  */
 export interface DocumentTypeInfo {
@@ -32,10 +30,25 @@ const DOCUMENT_TYPES: Record<string, DocumentTypeInfo> = {
   BLANKET_ORDER:         { label: 'Blanket Order',          route: ['/admin/blanket-orders/uid'] },
   STANDING_ORDER:        { label: 'Standing Order',         route: ['/admin/standing-orders/uid'] },
   AP_BILL:               { label: 'Supplier Bill',          route: ['/admin/ap/supplier-bills/uid'] },
-  PAYMENT_RUN:           { label: 'Payment Run',            route: ['/admin/ap/payments/uid'] },
+  // ADR-0084: these wait as a pending operation, so the document uid is that row, not a payment.
+  SUPPLIER_PAYMENT:      { label: 'Single Supplier Payment', route: ['/admin/approvals/waiting/uid'] },
+  PAYMENT_RUN:           { label: 'Supplier Payment Run',   route: ['/admin/approvals/waiting/uid'] },
+  MANUAL_JOURNAL:        { label: 'Manual Journal',         route: ['/admin/approvals/waiting/uid'] },
   // No AR invoice detail screen exists yet (list-only route) — label only, no link.
   AR_INVOICE:            { label: 'AR Invoice',             route: null },
 };
+
+/** The types the server really sends for approval — the only ones a policy can act on. */
+export const APPROVABLE_DOCUMENT_TYPES = [
+  'PURCHASE_ORDER', 'SALES_ORDER', 'PAYMENT_RUN', 'SUPPLIER_PAYMENT', 'MANUAL_JOURNAL',
+] as const;
+
+/** Choices for a policy's document type. A stored type outside the list stays selectable. */
+export function documentTypeOptions(current = ''): { value: string; label: string }[] {
+  const codes: string[] = [...APPROVABLE_DOCUMENT_TYPES];
+  if (current && !codes.includes(current)) codes.push(current);
+  return codes.map((value) => ({ value, label: documentTypeLabel(value) }));
+}
 
 /** Friendly label for a documentType code; falls back to the raw code if unmapped. */
 export function documentTypeLabel(documentType: string): string {

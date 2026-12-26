@@ -482,6 +482,12 @@ abstract class AppLocalizations {
   /// **'Expense'**
   String get enumLabelPayoutExpense;
 
+  /// where: Cash payout type (drawer report, payout lists)
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drop'**
+  String get enumLabelPayoutSafeDrop;
+
   /// where: Register mode name (mode menu, open shift)
   ///
   /// In en, this message translates to:
@@ -625,6 +631,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pay a business expense out of the drawer.'**
   String get stepUpExpensePurpose;
+
+  /// where: Manager approval dialog > title (safe drop)
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — safe drop'**
+  String get stepUpSafeDropTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Move cash from the drawer to the safe.'**
+  String get stepUpSafeDropPurpose;
+
+  /// where: Manager approval dialog > title (add float)
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — add float'**
+  String get stepUpTopUpTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Move cash from the safe to the drawer.'**
+  String get stepUpTopUpPurpose;
 
   /// where: Manager approval dialog > title (void sent food/drinks)
   ///
@@ -2615,6 +2645,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Payouts'**
   String get prtPayouts;
+
+  /// Printed X/Z-read: cash moved from the safe to the drawer
+  ///
+  /// In en, this message translates to:
+  /// **'Float added'**
+  String get prtFloatAdded;
+
+  /// Printed X/Z-read: cash moved from the drawer to the safe
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drops'**
+  String get prtSafeDrops;
+
+  /// Printed X/Z-read: heading, 32 characters at most
+  ///
+  /// In en, this message translates to:
+  /// **'COUNTED AND SYSTEM'**
+  String get prtCountedSystem;
+
+  /// Printed X/Z-read, under a payment type
+  ///
+  /// In en, this message translates to:
+  /// **'Counted'**
+  String get prtCounted;
+
+  /// Printed X/Z-read, under a payment type
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get prtSystem;
+
+  /// Printed X/Z-read, under a payment type
+  ///
+  /// In en, this message translates to:
+  /// **'Difference'**
+  String get prtDifference;
 
   /// Printed kitchen/bar slip (large)
   ///
@@ -5789,6 +5855,190 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Reconcile'**
   String get sessionReconcileButton;
+
+  /// where: Session menu > row title; Safe drop dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drop'**
+  String get sessionSafeDropTitle;
+
+  /// where: Session menu > Safe drop row subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Move cash from the drawer to {safe} — manager approves'**
+  String sessionSafeDropSubtitle(String safe);
+
+  /// where: Session menu > row title; Add float dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Add float'**
+  String get sessionTopUpTitle;
+
+  /// where: Session menu > Add float row subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Move cash from {safe} to the drawer — manager approves'**
+  String sessionTopUpSubtitle(String safe);
+
+  /// where: Safe drop dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Count the cash, put it in {safe}, then record it here.'**
+  String sessionSafeDropHint(String safe);
+
+  /// where: Add float dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Take the cash from {safe}, put it in the drawer, then record it here.'**
+  String sessionTopUpHint(String safe);
+
+  /// where: Safe drop / Add float > note field
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get sessionNoteOptional;
+
+  /// where: Manager approval dialog > detail
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} to {safe}'**
+  String sessionSafeDropDetail(String amount, String safe);
+
+  /// where: Manager approval dialog > detail
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} from {safe}'**
+  String sessionTopUpDetail(String amount, String safe);
+
+  /// where: message after a safe drop
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drop recorded: {amount}.'**
+  String sessionSafeDropRecorded(String amount);
+
+  /// where: message after adding float
+  ///
+  /// In en, this message translates to:
+  /// **'Float added: {amount}.'**
+  String sessionTopUpRecorded(String amount);
+
+  /// where: X-read / Z-read on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Float added'**
+  String get sessionFloatAdded;
+
+  /// where: X-read / Z-read on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drops'**
+  String get sessionSafeDrops;
+
+  /// where: Close session dialog, counting by note and coin
+  ///
+  /// In en, this message translates to:
+  /// **'Count the notes and coins in the drawer. Enter how many of each.'**
+  String get sessionCountNotesPrompt;
+
+  /// where: Close session dialog > heading
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get sessionCountNotes;
+
+  /// where: Close session dialog > heading
+  ///
+  /// In en, this message translates to:
+  /// **'Coins'**
+  String get sessionCountCoins;
+
+  /// where: Close session dialog > row label
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (note or coin)'**
+  String sessionCountNoteOrCoin(String value);
+
+  /// Screen reader label of a note or coin count
+  ///
+  /// In en, this message translates to:
+  /// **'How many of {value}'**
+  String sessionCountHowMany(String value);
+
+  /// where: Close session dialog > running total
+  ///
+  /// In en, this message translates to:
+  /// **'Cash counted'**
+  String get sessionCountCashTotal;
+
+  /// where: Close session dialog > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile money total ({currency}), optional'**
+  String sessionCountMobileLabel(String currency);
+
+  /// where: Close session dialog > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Card total ({currency}), optional'**
+  String sessionCountCardLabel(String currency);
+
+  /// where: Close result, X-read, Z-read > heading
+  ///
+  /// In en, this message translates to:
+  /// **'Counted and system'**
+  String get sessionCountedSystem;
+
+  /// where: Close result, X-read, Z-read; a payment type's count
+  ///
+  /// In en, this message translates to:
+  /// **'Counted {counted}'**
+  String sessionCountLine(String counted);
+
+  /// where: Close result, X-read, Z-read; a payment type's count
+  ///
+  /// In en, this message translates to:
+  /// **'Counted {counted}, system {system}, difference {difference}'**
+  String sessionCountSystemLine(
+    String counted,
+    String system,
+    String difference,
+  );
+
+  /// where: Close result of a till with a safe
+  ///
+  /// In en, this message translates to:
+  /// **'Expected = float + float added + cash sales − payouts − safe drops (cash tenders only; card & mobile money settle separately).'**
+  String get sessionExpectedFormulaSafe;
+
+  /// where: Reconcile dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Cash difference: {amount}'**
+  String sessionReconcileDifference(String amount);
+
+  /// where: Reconcile dialog > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for the difference (required)'**
+  String get sessionVarianceReasonRequired;
+
+  /// where: Reconcile dialog > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for the difference (optional)'**
+  String get sessionVarianceReasonOptional;
+
+  /// where: Reconcile dialog > message
+  ///
+  /// In en, this message translates to:
+  /// **'Give the reason for the cash difference (at least 3 letters).'**
+  String get sessionVarianceReasonMissing;
+
+  /// where: Reconcile dialog > the server refused the shift's own cashier
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot confirm your own shift. Ask a supervisor to confirm it.'**
+  String get sessionOwnShiftRefused;
 
   /// where: Close session > offline sales not synced > title
   ///

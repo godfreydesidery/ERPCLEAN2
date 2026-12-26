@@ -43,5 +43,15 @@ public record PosSessionDto(
          * ADR-0076 D-6: late synced sales posted into this (closed) shift, and the over/short once
          * their cash is explained. Derived; null on list rows, for an open shift, and when none.
          */
-        LateSyncedSalesDto lateSyncedSales
+        LateSyncedSalesDto lateSyncedSales,
+        /** ADR-0084: the till's safe; null = none, so drops and top-ups are not offered. */
+        String safeAccountName,
+        String varianceReason,
+        String reconciledByName,
+        /** What was counted at close; null on list rows. */
+        java.util.List<PosSessionCountDto> counts,
+        /** Whether reconciling needs a reason; null for a caller who may not reconcile. */
+        Boolean needsVarianceReason,
+        /** Whether cash is counted note by note at close; here because a cashier cannot read settings. */
+        boolean countByDenomination
 ) {}

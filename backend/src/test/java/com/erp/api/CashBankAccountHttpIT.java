@@ -6,6 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.erp.modules.cashbank.domain.dto.CreateCashBankAccountRequest;
+import com.erp.modules.cashbank.domain.enums.CashBankAccountType;
+import com.erp.modules.cashbank.service.CashBankAccountService;
+import com.erp.modules.gl.domain.dto.CreateAccountRequest;
+import com.erp.modules.gl.domain.enums.AccountType;
 import com.erp.modules.gl.service.ChartOfAccountService;
 import com.erp.modules.gl.service.FiscalCalendarService;
 import com.erp.modules.gl.service.GlConfigService;
@@ -36,6 +41,8 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
@@ -72,6 +79,7 @@ class CashBankAccountHttpIT extends PostgresIntegrationTest {
     @Autowired private JwtService             jwtService;
     @Autowired private PasswordEncoder        passwordEncoder;
     @Autowired private ChartOfAccountService  chartOfAccountService;
+    @Autowired private CashBankAccountService accountService;
     @Autowired private FiscalCalendarService  fiscalCalendarService;
     @Autowired private GlConfigService        glConfigService;
 
@@ -165,6 +173,41 @@ class CashBankAccountHttpIT extends PostgresIntegrationTest {
         mockMvc.perform(get("/api/v1/cash/accounts")
                         .header("Authorization", "Bearer " + rootToken))
                 .andExpect(status().isBadRequest());
+    }
+
+    /** ADR-0084: the till's safe picker and the deposit's two account pickers. */
+    @ParameterizedTest
+    @ValueSource(strings = {"POS.TILL.MANAGE", "CASH.DEPOSIT.RECORD"})
+    void accountOptions_forAUserWithOnlyThatPermission_areLabelsOfTheirOwnCompany(String permission)
+            throws Exception {
+        Company other = companies.save(new Company(company.getOrganisation(), "CBHTTP2", "CB Other Co"));
+        RequestContext.set(new RequestContext.Principal(rootUser.getId(), rootUser.getUsername(), true,
+                company.getId(), branch.getId(), null));
+        String glUid = chartOfAccountService.create(new CreateAccountRequest(
+                company.getUid(), "1140", "Shop safe", AccountType.ASSET)).uid();
+        accountService.create(new CreateCashBankAccountRequest(company.getUid(), null, "Shop safe",
+                CashBankAccountType.CASH, null, null, null, glUid, false));
+        RequestContext.clear();
+        var request = get("/api/v1/cash/accounts/options").header("Authorization", "Bearer " + plainToken);
+        mockMvc.perform(request.param("companyId", company.getId().toString()))
+                .andExpect(status().isForbidden());
+
+        grantRoleAsRoot(plainUser, buildRole("PICKER", permission));
+
+        mockMvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("Shop safe"))
+                .andExpect(jsonPath("$.data[0].accountType").value("CASH"))
+                .andExpect(jsonPath("$.data[0].currency").value("TZS"))
+                .andExpect(jsonPath("$.data[0].isDefault").value(false))
+                .andExpect(jsonPath("$.data[0].minimumBalance").doesNotExist())
+                .andExpect(jsonPath("$.data[0].bankAccountNo").doesNotExist())
+                .andExpect(jsonPath("$.data[0].glAccountId").doesNotExist());
+        mockMvc.perform(get("/api/v1/cash/accounts/options")
+                        .param("companyId", other.getId().toString())
+                        .header("Authorization", "Bearer " + plainToken))
+                .andExpect(status().isForbidden());
     }
 
     // =========================================================================

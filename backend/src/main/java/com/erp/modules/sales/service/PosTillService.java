@@ -15,6 +15,9 @@ public interface PosTillService {
 
     List<PosTillDto> listTillsByBranch(Long companyId, Long branchId);
 
+    /** ADR-0084 A-1: rename a till, set or clear its safe. */
+    PosTillDto updateTill(String uid, com.erp.modules.sales.domain.dto.UpdatePosTillRequest request);
+
     void deactivateTill(String uid);
 
     /** Brings a deactivated till back into use; refused for an active or archived one. */

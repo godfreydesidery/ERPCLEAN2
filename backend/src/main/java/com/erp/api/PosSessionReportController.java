@@ -140,6 +140,9 @@ public class PosSessionReportController {
 
         section(rows, "CASH", false);
         rows.add(row("Opening float", z.openingFloatAmount(), null, ""));
+        if (z.topUpTotal() != null && z.topUpTotal().signum() != 0) {
+            rows.add(row("Added from the safe", z.topUpTotal(), null, ""));
+        }
         rows.add(row("Cash taken", z.cashTenderAmount(), null, ""));
         rows.add(row("Paid out of the drawer", z.totalPayoutsNetAmount(), null, ""));
         rows.add(row("Expected in the drawer", z.expectedCashAmount(), null, ""));

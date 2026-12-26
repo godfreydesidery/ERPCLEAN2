@@ -566,75 +566,13 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             // the customer pays in full adds no exposure, so it is never a credit-limit question —
             // it used to be refused as "no permission to override the credit limit" whenever the
             // customer's existing balance was over the limit.
-            com.erp.platform.common.money.Money creditLimit = customer.getCreditLimit();
+            //
+            // ADR-0084 C-3: a hold is checked on the same condition, with the same override.
             BigDecimal unpaidOnThisInvoice = unpaidAfterCounterPayments(
                     inv.getGrossTotalAmount(), paymentList);
-            if (creditLimit != null && creditLimit.isPresent()
-                    && creditLimit.getAmount().compareTo(BigDecimal.ZERO) > 0
-                    && unpaidOnThisInvoice.signum() > 0) {
-                CreditExposureCalculator.Assessment exposure = creditExposure.assess(
-                        inv.getCompanyId(), inv.getCustomerId(), unpaidOnThisInvoice,
-                        com.erp.platform.common.money.CurrencyCode.value(inv.getCurrency()),
-                        creditLimit, calendar.today(inv.getCompanyId()));
-                if (exposure.breached()) {
-                    boolean hasOverride = permissionResolver.hasPermission(
-                            RequestContext.get(), "SALES.CREDIT.OVERRIDE", System.currentTimeMillis());
-                    // G-44: a cashier without the authority may still go over the limit when a
-                    // manager approved it at the till. The approval is re-resolved here, never
-                    // trusted: a real, active, different user who holds SALES.CREDIT.OVERRIDE in
-                    // THIS invoice's company.
-                    String approvedBy = null;
-                    String approverUid = safeReq.creditOverrideAuthorisedByUid();
-                    if (!hasOverride && approverUid != null && !approverUid.isBlank()) {
-                        var verdict = stepUpAuth.verifyAuthoriserUid(
-                                approverUid.strip(), "SALES.CREDIT.OVERRIDE", inv.getCompanyId());
-                        if (!verdict.authorised()) {
-                            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
-                                    com.erp.modules.sales.domain.exception.CreditLimitException
-                                            .APPROVAL_REFUSED,
-                                    "The approval to go over this customer's credit limit could not"
-                                            + " be confirmed. Ask a manager who can approve credit to"
-                                            + " approve it, then try again.");
-                        }
-                        approvedBy = verdict.authoriserUsername();
-                        hasOverride = true;
-                    }
-                    if (!hasOverride) {
-                        // ADR-0014 D-9 / SALES.CREDIT.OVERRIDE permission required for override
-                        if (exposure.rateMissing()) {
-                            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
-                                    com.erp.modules.sales.domain.exception.CreditLimitException
-                                            .LIMIT_EXCEEDED,
-                                    CreditExposureCalculator.missingRateSentence(
-                                            exposure.missingRateCurrencies())
-                                            + " You do not have permission to override the credit limit.");
-                        }
-                        // ARC-21: name the limit, the exposure and the shortfall so the counter can
-                        // tell the customer exactly how much to pay to continue.
-                        throw new com.erp.modules.sales.domain.exception.CreditLimitException(
-                                com.erp.modules.sales.domain.exception.CreditLimitException
-                                        .LIMIT_EXCEEDED,
-                                CreditExposureCalculator.breachSentence(exposure)
-                                        + " You do not have permission to override the credit limit.");
-                    }
-                    Map<String, Object> detail = new java.util.LinkedHashMap<>();
-                    if (approvedBy != null) {
-                        detail.put("authorisedBy", approvedBy);
-                        detail.put("authorisedByUid", approverUid.strip());
-                    }
-                    detail.put("customerUid", customer.getUid());
-                    detail.put("creditLimit", creditLimit.getAmount().toPlainString());
-                    detail.put("creditLimitCurrency", creditLimit.getCurrency().value());
-                    detail.put("projectedBalance", exposure.exposure().toPlainString());
-                    detail.put("projectedBalanceCurrency", exposure.baseCurrency());
-                    if (exposure.rateMissing()) {
-                        detail.put("rateMissingCurrencies",
-                                String.join(",", exposure.missingRateCurrencies()));
-                    }
-                    audit.record(AuditEvent.of(AuditActions.SALES_CREDIT_OVERRIDE, "sales_invoices",
-                                    inv.getId(), inv.getUid())
-                            .detail(detail));
-                }
+            if (unpaidOnThisInvoice.signum() > 0) {
+                assertCreditAllowed(inv, customer, unpaidOnThisInvoice,
+                        safeReq.creditOverrideAuthorisedByUid());
             }
         } else {
             // Cash customer: full paid-in-full invariant applies (ADR-0008 D-8, BR-SALES-07).
@@ -693,6 +631,91 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         "invoiceNumber", number,
                         "grossTotal", inv.getGrossTotalAmount().toPlainString(),
                         "vatTotal", inv.getVatTotalAmount().toPlainString())));
+    }
+
+    /** The hold and the credit limit, for the part of the invoice left unpaid. */
+    private void assertCreditAllowed(SalesInvoice inv, Customer customer, BigDecimal unpaid,
+                                     String approverUid) {
+        boolean onHold = customer.isOnCreditHold();
+        com.erp.platform.common.money.Money creditLimit = customer.getCreditLimit();
+        CreditExposureCalculator.Assessment exposure = null;
+        if (creditLimit != null && creditLimit.isPresent()
+                && creditLimit.getAmount().compareTo(BigDecimal.ZERO) > 0) {
+            exposure = creditExposure.assess(
+                    inv.getCompanyId(), inv.getCustomerId(), unpaid,
+                    com.erp.platform.common.money.CurrencyCode.value(inv.getCurrency()),
+                    creditLimit, calendar.today(inv.getCompanyId()), null, inv.getId());
+        }
+        boolean overLimit = exposure != null && exposure.breached();
+        if (!onHold && !overLimit) {
+            return;
+        }
+
+        boolean hasOverride = permissionResolver.hasPermission(
+                RequestContext.get(), "SALES.CREDIT.OVERRIDE", System.currentTimeMillis());
+        // G-44: a cashier without the authority may still go ahead when a manager approved it at
+        // the till. The approval is re-resolved here, never trusted: a real, active, different user
+        // who holds SALES.CREDIT.OVERRIDE in THIS invoice's company.
+        String approvedBy = null;
+        if (!hasOverride && approverUid != null && !approverUid.isBlank()) {
+            var verdict = stepUpAuth.verifyAuthoriserUid(
+                    approverUid.strip(), "SALES.CREDIT.OVERRIDE", inv.getCompanyId());
+            if (!verdict.authorised()) {
+                throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                        com.erp.modules.sales.domain.exception.CreditLimitException.APPROVAL_REFUSED,
+                        (onHold ? "The approval to sell on credit to a customer on hold could not"
+                                : "The approval to go over this customer's credit limit could not")
+                                + " be confirmed. Ask a manager who can approve credit to"
+                                + " approve it, then try again.");
+            }
+            approvedBy = verdict.authoriserUsername();
+            hasOverride = true;
+        }
+        if (!hasOverride) {
+            // ADR-0014 D-9 / SALES.CREDIT.OVERRIDE permission required for override
+            if (onHold) {
+                String reason = customer.getCreditHoldReason();
+                throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                        com.erp.modules.sales.domain.exception.CreditLimitException.ON_HOLD,
+                        "This customer's account is on hold"
+                                + (reason != null && !reason.isBlank() ? " (" + reason + ")" : "")
+                                + ", so nothing more can be sold to them on credit. Take full payment,"
+                                + " or ask someone allowed to override the credit hold.");
+            }
+            // ARC-21: name the limit, the exposure and the shortfall so the counter can tell the
+            // customer exactly how much to pay to continue.
+            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                    com.erp.modules.sales.domain.exception.CreditLimitException.LIMIT_EXCEEDED,
+                    (exposure.rateMissing()
+                            ? CreditExposureCalculator.missingRateSentence(
+                                    exposure.missingRateCurrencies())
+                            : CreditExposureCalculator.breachSentence(exposure))
+                            + " You do not have permission to override the credit limit.");
+        }
+
+        Map<String, Object> detail = new java.util.LinkedHashMap<>();
+        if (approvedBy != null) {
+            detail.put("authorisedBy", approvedBy);
+            detail.put("authorisedByUid", approverUid.strip());
+        }
+        detail.put("customerUid", customer.getUid());
+        if (onHold) {
+            detail.put("onHold", "true");
+            detail.put("creditStatus", String.valueOf(customer.getCreditStatus()));
+        }
+        if (overLimit) {
+            detail.put("creditLimit", creditLimit.getAmount().toPlainString());
+            detail.put("creditLimitCurrency", creditLimit.getCurrency().value());
+            detail.put("projectedBalance", exposure.exposure().toPlainString());
+            detail.put("projectedBalanceCurrency", exposure.baseCurrency());
+            if (exposure.rateMissing()) {
+                detail.put("rateMissingCurrencies",
+                        String.join(",", exposure.missingRateCurrencies()));
+            }
+        }
+        audit.record(AuditEvent.of(AuditActions.SALES_CREDIT_OVERRIDE, "sales_invoices",
+                        inv.getId(), inv.getUid())
+                .detail(detail));
     }
 
     @Override

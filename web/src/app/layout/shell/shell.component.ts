@@ -172,6 +172,7 @@ export class ShellComponent {
           permission: 'ROLE.VIEW',
         },
         { label: 'Audit', route: '/admin/audit', icon: 'bi-clipboard-data', available: true, permission: 'AUDIT.VIEW' },
+        { label: 'Conflicting Duties', route: '/admin/reports/duty-conflicts', icon: 'bi-people', available: true, permission: 'AUDIT.VIEW', keywords: ['who can do what', 'separation of duties', 'access review', 'fraud'] },
         {
           label: 'My subscription',
           route: '/admin/my-subscription',
@@ -413,6 +414,7 @@ export class ShellComponent {
         { label: 'Cheques', route: '/admin/cash/cheques', icon: 'bi-card-checklist', available: true, permission: 'CHEQUE.MANAGE' },
         { label: 'Bank Reconciliation', route: '/admin/cash/reconciliations', icon: 'bi-bank', available: true, permission: 'CASH.RECONCILE' },
         { label: 'Cash Statement', route: '/admin/cash/statement', icon: 'bi-file-earmark-bar-graph', available: true, permission: 'CASH.VIEW' },
+        { label: 'Bank Deposits', route: '/admin/cash/deposits', icon: 'bi-bank', available: true, anyPermission: ['CASH.VIEW', 'CASH.DEPOSIT.RECORD'], keywords: ['banking', 'deposit slip', 'cash to bank', 'safe', 'kuweka benki'] },
         { label: 'Cash Counts', route: '/admin/cash/counts', icon: 'bi-cash-coin', available: true, permission: 'CASH.COUNT.VIEW' },
         { label: 'Petty Cash', route: '/admin/petty-cash/funds', icon: 'bi-piggy-bank', available: true, permission: 'PETTY_CASH.VIEW' },
         { label: 'VAT Returns', route: '/admin/tax/vat-returns', icon: 'bi-file-earmark-ruled', available: true, permission: 'VAT.VIEW' },
@@ -486,6 +488,7 @@ export class ShellComponent {
       items: [
         { label: 'My Inbox', route: '/admin/approvals/inbox', icon: 'bi-inbox', available: true, permission: 'APPROVALS.DECIDE' },
         { label: 'All Requests', route: '/admin/approvals/requests', icon: 'bi-clipboard-check', available: true, permission: 'APPROVALS.REQUEST.VIEW' },
+        { label: 'Waiting to Post', route: '/admin/approvals/waiting', icon: 'bi-hourglass-split', available: true, anyPermission: ['AP.PAYMENT.RUN', 'GL.POST'], keywords: ['pending payments', 'pending journals', 'approved payments', 'send for approval'] },
         { label: 'Approval Policies', route: '/admin/approvals/policies', icon: 'bi-shield-check', available: true, permission: 'APPROVALS.POLICY.VIEW' },
       ],
     },

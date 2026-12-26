@@ -6,7 +6,10 @@
 // ── Enums ──────────────────────────────────────────────────────────────────────
 
 export type PosSessionStatus = 'OPEN' | 'CLOSED' | 'RECONCILED';
-export type PosPayoutType = 'REFUND' | 'PAID_OUT';
+/** ADR-0084 A-8: a manual REFUND is refused; refunds go through a sales return. */
+export type PosPayoutType = 'PAID_OUT';
+/** What a customer paid with, as counted at close. */
+export type PosTenderType = 'CASH' | 'CARD' | 'MOBILE_MONEY' | 'CHEQUE' | 'COMPLIMENTARY';
 export type MasterStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 
 // ── Takings accounts (ADR-0077) ───────────────────────────────────────────────
@@ -59,6 +62,9 @@ export interface PosTillDto {
    * counter till. Only that user may open or sell on it, so session pickers leave it out.
    */
   mobileUserId?: string | null;
+  /** ADR-0084 A-1: the cash account this till's cash is dropped into. Null = no safe. */
+  safeAccountUid?: string | null;
+  safeAccountName?: string | null;
 }
 
 // ── PosTillHealthDto (G-54, POS-G32) ──────────────────────────────────────────
@@ -197,6 +203,39 @@ export interface PosSessionDto {
   notes: string | null;
   /** ADR-0076 D-6: late synced sales of a closed shift; absent/null when none. */
   lateSyncedSales?: LateSyncedSalesDto | null;
+  /** ADR-0084 A-1: the till's safe; null = this till has none, so no safe drop or added float. */
+  safeAccountName?: string | null;
+  /** The company counts the drawer by note and coin at close. */
+  countByDenomination?: boolean;
+  /** What was counted at close, per payment type. */
+  counts?: PosSessionCountDto[] | null;
+  varianceReason?: string | null;
+  reconciledByName?: string | null;
+  /** The cash difference is above the company's limit. Sent only to someone who may reconcile. */
+  needsVarianceReason?: boolean | null;
+}
+
+/** ADR-0084 A-5: one payment type's count. `systemAmount` is null when withheld (blind count). */
+export interface PosSessionCountDto {
+  tenderType: PosTenderType;
+  amount: number | string;
+  systemAmount?: number | string | null;
+  denominations?: PosDenominationDto[] | null;
+}
+
+export interface PosDenominationDto {
+  value: number;
+  quantity: number;
+}
+
+/** ADR-0084 A-3: cash added to the drawer from the safe. */
+export interface PosTopUpDto {
+  uid: string;
+  amount: number | string;
+  note?: string | null;
+  recordedAt?: string | null;
+  recordedByName?: string | null;
+  approvedByName?: string | null;
 }
 
 // ── XReadDto ──────────────────────────────────────────────────────────────────
@@ -216,6 +255,10 @@ export interface XReadDto {
   /** Null when withheld from a reader who may not settle the till (POS-04). */
   expectedCashAmount: string | null;
   invoiceCount: number;
+  /** ADR-0084 A-4: cash moved to the safe (part of the payouts total) and cash added from it. */
+  safeDropTotal?: number | string | null;
+  topUpTotal?: number | string | null;
+  counts?: PosSessionCountDto[] | null;
 }
 
 // ── ZReadDto ──────────────────────────────────────────────────────────────────
@@ -240,6 +283,9 @@ export interface ZReadDto {
   varianceJournalId: string | null;
   invoiceCount: number;
   notes: string | null;
+  safeDropTotal?: number | string | null;
+  topUpTotal?: number | string | null;
+  counts?: PosSessionCountDto[] | null;
 }
 
 // ── Request types ─────────────────────────────────────────────────────────────
@@ -248,6 +294,13 @@ export interface CreatePosTillRequest {
   companyUid: string;
   branchId: string;
   name: string;
+  safeAccountUid?: string | null;
+}
+
+/** `safeAccountUid: null` takes the safe off the till. */
+export interface UpdatePosTillRequest {
+  name: string;
+  safeAccountUid: string | null;
 }
 
 export interface OpenSessionRequest {
@@ -261,13 +314,30 @@ export interface PosPayoutRequest {
   reason: string;
 }
 
+/** Body of a safe drop and of an added float (ADR-0084 A-2 / A-3). */
+export interface PosSafeMoveRequest {
+  amount: string;
+  note?: string;
+  /** The supervisor who approved it; adding float needs one unless the caller may reconcile. */
+  authorisedByUid?: string;
+}
+
+export interface CloseCountRequest {
+  tenderType: PosTenderType;
+  amount: string;
+  denominations?: PosDenominationDto[];
+}
+
 export interface CloseSessionRequest {
   countedCashAmount: string;
   notes?: string;
+  /** The CASH entry must equal `countedCashAmount`. */
+  counts?: CloseCountRequest[];
 }
 
 export interface ReconcileSessionRequest {
   notes?: string;
+  varianceReason?: string;
 }
 
 export interface PosSaleLineRequest {

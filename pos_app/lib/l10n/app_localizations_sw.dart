@@ -218,6 +218,9 @@ class AppLocalizationsSw extends AppLocalizations {
   String get enumLabelPayoutExpense => 'Matumizi';
 
   @override
+  String get enumLabelPayoutSafeDrop => 'Pesa iliyowekwa sefuni';
+
+  @override
   String get enumLabelModeSupermarket => 'Supamaketi';
 
   @override
@@ -297,6 +300,20 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get stepUpExpensePurpose => 'Lipa matumizi ya biashara kutoka droo.';
+
+  @override
+  String get stepUpSafeDropTitle => 'Idhini ya meneja — kuweka pesa sefuni';
+
+  @override
+  String get stepUpSafeDropPurpose =>
+      'Hamisha pesa taslimu kutoka droo kwenda sefuni.';
+
+  @override
+  String get stepUpTopUpTitle => 'Idhini ya meneja — kuongeza pesa droo';
+
+  @override
+  String get stepUpTopUpPurpose =>
+      'Hamisha pesa taslimu kutoka sefuni kwenda droo.';
 
   @override
   String get stepUpRestaurantVoidTitle => 'Idhini ya meneja — futa';
@@ -1519,6 +1536,24 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get prtPayouts => 'Pesa iliyotolewa droo';
+
+  @override
+  String get prtFloatAdded => 'Pesa iliyoongezwa droo';
+
+  @override
+  String get prtSafeDrops => 'Pesa iliyowekwa sefuni';
+
+  @override
+  String get prtCountedSystem => 'ILIYOHESABIWA NA YA MFUMO';
+
+  @override
+  String get prtCounted => 'Iliyohesabiwa';
+
+  @override
+  String get prtSystem => 'Kwenye mfumo';
+
+  @override
+  String get prtDifference => 'Tofauti';
 
   @override
   String get prtSlipTakeaway => 'YA KUBEBA';
@@ -3460,6 +3495,134 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get sessionReconcileButton => 'Funga hesabu';
+
+  @override
+  String get sessionSafeDropTitle => 'Weka pesa sefuni';
+
+  @override
+  String sessionSafeDropSubtitle(String safe) {
+    return 'Hamisha pesa kutoka droo kwenda $safe — meneja anaidhinisha';
+  }
+
+  @override
+  String get sessionTopUpTitle => 'Ongeza pesa droo';
+
+  @override
+  String sessionTopUpSubtitle(String safe) {
+    return 'Hamisha pesa kutoka $safe kwenda droo — meneja anaidhinisha';
+  }
+
+  @override
+  String sessionSafeDropHint(String safe) {
+    return 'Hesabu pesa, iweke kwenye $safe, kisha irekodi hapa.';
+  }
+
+  @override
+  String sessionTopUpHint(String safe) {
+    return 'Chukua pesa kutoka $safe, iweke kwenye droo, kisha irekodi hapa.';
+  }
+
+  @override
+  String get sessionNoteOptional => 'Maelezo (si lazima)';
+
+  @override
+  String sessionSafeDropDetail(String amount, String safe) {
+    return '$amount kwenda $safe';
+  }
+
+  @override
+  String sessionTopUpDetail(String amount, String safe) {
+    return '$amount kutoka $safe';
+  }
+
+  @override
+  String sessionSafeDropRecorded(String amount) {
+    return 'Pesa iliyowekwa sefuni imerekodiwa: $amount.';
+  }
+
+  @override
+  String sessionTopUpRecorded(String amount) {
+    return 'Pesa iliyoongezwa droo imerekodiwa: $amount.';
+  }
+
+  @override
+  String get sessionFloatAdded => 'Pesa iliyoongezwa droo';
+
+  @override
+  String get sessionSafeDrops => 'Pesa iliyowekwa sefuni';
+
+  @override
+  String get sessionCountNotesPrompt =>
+      'Hesabu noti na sarafu zilizo kwenye droo. Weka idadi ya kila moja.';
+
+  @override
+  String get sessionCountNotes => 'Noti';
+
+  @override
+  String get sessionCountCoins => 'Sarafu';
+
+  @override
+  String sessionCountNoteOrCoin(String value) {
+    return '$value (noti au sarafu)';
+  }
+
+  @override
+  String sessionCountHowMany(String value) {
+    return 'Idadi ya $value';
+  }
+
+  @override
+  String get sessionCountCashTotal => 'Pesa taslimu iliyohesabiwa';
+
+  @override
+  String sessionCountMobileLabel(String currency) {
+    return 'Jumla ya pesa kwa simu ($currency), si lazima';
+  }
+
+  @override
+  String sessionCountCardLabel(String currency) {
+    return 'Jumla ya malipo ya kadi ($currency), si lazima';
+  }
+
+  @override
+  String get sessionCountedSystem => 'Iliyohesabiwa na ya mfumo';
+
+  @override
+  String sessionCountLine(String counted) {
+    return 'Iliyohesabiwa $counted';
+  }
+
+  @override
+  String sessionCountSystemLine(
+    String counted,
+    String system,
+    String difference,
+  ) {
+    return 'Iliyohesabiwa $counted, mfumo $system, tofauti $difference';
+  }
+
+  @override
+  String get sessionExpectedFormulaSafe =>
+      'Inayotarajiwa = pesa ya kuanzia + pesa iliyoongezwa + mauzo ya taslimu − pesa iliyotolewa droo − pesa iliyowekwa sefuni (taslimu tu; kadi na pesa kwa simu hulipwa kando).';
+
+  @override
+  String sessionReconcileDifference(String amount) {
+    return 'Tofauti ya pesa taslimu: $amount';
+  }
+
+  @override
+  String get sessionVarianceReasonRequired => 'Sababu ya tofauti (lazima)';
+
+  @override
+  String get sessionVarianceReasonOptional => 'Sababu ya tofauti (si lazima)';
+
+  @override
+  String get sessionVarianceReasonMissing =>
+      'Andika sababu ya tofauti ya pesa (angalau herufi 3).';
+
+  @override
+  String get sessionOwnShiftRefused =>
+      'Huwezi kufunga hesabu ya zamu yako mwenyewe. Mwombe msimamizi aifunge.';
 
   @override
   String get sessionSyncBeforeClosingTitle => 'Sawazisha kabla ya kufunga';

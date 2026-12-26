@@ -871,7 +871,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                 && creditLimit.getAmount().compareTo(BigDecimal.ZERO) > 0) {
             exposure = creditExposure.assess(order.getCompanyId(), order.getCustomerId(),
                     order.getGrossTotalAmount(), CurrencyCode.value(order.getCurrency()),
-                    creditLimit, calendar.today(order.getCompanyId()));
+                    creditLimit, calendar.today(order.getCompanyId()), order.getId(), null);
             projectedBalance = exposure.exposure();
             limitBreached = exposure.breached();
         }

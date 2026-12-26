@@ -10,21 +10,23 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { BranchService } from '../branch/branch.service';
 import { Branch } from '../models/branch.model';
-import { CreatePosTillRequest, PosTillDto } from './models/pos.model';
+import { CreatePosTillRequest, PosTillDto, UpdatePosTillRequest } from './models/pos.model';
 import { PosService } from './pos.service';
 import { TakingsAccountsComponent } from './takings-accounts.component';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
+import { CashbankService } from '../cashbank/cashbank.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /**
  * POS Till management screen.
  * Lists tills for the selected company + branch.
- * Inline create: name + branch picker. Deactivate, and Activate for a deactivated till.
+ * Create and edit in a pop-up: name, branch (new till only) and the safe (ADR-0084 A-1). Deactivate, and Activate for a deactivated till.
  * Gated: POS.TILL.VIEW / POS.TILL.MANAGE.
  */
 @Component({
   selector: 'app-pos-till-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, UidPickerComponent, TakingsAccountsComponent],
+  imports: [EnumLabelPipe, LookupNoticeComponent, ModalComponent, FormsModule, UidPickerComponent, TakingsAccountsComponent],
   templateUrl: './pos-till-list.component.html',
   styleUrl: './pos-till-list.component.scss',
 })
@@ -33,6 +35,7 @@ export class PosTillListComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly branchService = inject(BranchService);
+  private readonly cashbankService = inject(CashbankService);
   private readonly alerts = inject(AlertService);
   private readonly confirmDialog = inject(ConfirmService);
   protected readonly session = inject(SessionStore);
@@ -59,8 +62,13 @@ export class PosTillListComponent {
 
   // ── Create form ────────────────────────────────────────────────────────────
   readonly showCreateForm = signal(false);
+  /** The till being edited; null while the form makes a new one. */
+  readonly editing = signal<PosTillDto | null>(null);
   readonly newName = signal('');
   readonly newBranchUid = signal('');
+  readonly newSafeUid = signal('');
+  readonly safeOptions = signal<UidOption[]>([]);
+  readonly safeState = signal<'idle' | LookupFailure>('idle');
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
 
@@ -140,12 +148,77 @@ export class PosTillListComponent {
   toggleCreateForm(): void {
     this.showCreateForm.update((v) => !v);
     this.formError.set(null);
-    if (!this.showCreateForm()) this.resetCreateForm();
+    if (this.showCreateForm()) this.loadSafeOptions();
+    else this.resetCreateForm();
+  }
+
+  openEditForm(till: PosTillDto): void {
+    this.editing.set(till);
+    this.newName.set(till.name);
+    this.newSafeUid.set(till.safeAccountUid ?? '');
+    this.formError.set(null);
+    this.showCreateForm.set(true);
+    this.loadSafeOptions();
+  }
+
+  submitForm(): void {
+    if (this.editing()) this.update();
+    else this.create();
+  }
+
+  /** Cash accounts only: a bank or mobile money account cannot be a safe. */
+  private loadSafeOptions(): void {
+    const companyId = this.selectedCompanyId();
+    this.safeState.set('idle');
+    this.safeOptions.set(this.currentSafeOption());
+    this.cashbankService.listAccountOptions(companyId).subscribe({
+      next: (accounts) => {
+        const cash = accounts
+          .filter((a) => a.accountType === 'CASH')
+          .map((a) => ({ uid: a.uid, label: a.name, hint: a.code }));
+        const current = this.currentSafeOption().filter((c) => !cash.some((a) => a.uid === c.uid));
+        this.safeOptions.set([...current, ...cash]);
+      },
+      error: (err: unknown) => this.safeState.set(lookupFailure(err)),
+    });
+  }
+
+  /** The till's own safe, so it stays shown when the account list leaves it out or cannot load. */
+  private currentSafeOption(): UidOption[] {
+    const till = this.editing();
+    return till?.safeAccountUid
+      ? [{ uid: till.safeAccountUid, label: till.safeAccountName ?? 'Current safe' }]
+      : [];
+  }
+
+  private update(): void {
+    const till = this.editing();
+    const name = this.newName().trim();
+    if (!till || this.saving()) return;
+    if (!name) { this.formError.set('Till name is required.'); return; }
+
+    const request: UpdatePosTillRequest = { name, safeAccountUid: this.newSafeUid() || null };
+    this.saving.set(true);
+    this.formError.set(null);
+    this.posService.updateTill(till.uid, request).subscribe({
+      next: (updated) => {
+        this.saving.set(false);
+        this.toggleCreateForm();
+        this.alerts.success('Till saved', updated.name);
+        this.load();
+      },
+      error: (err: unknown) => {
+        this.formError.set(this.messageFrom(err, 'Could not save till.'));
+        this.saving.set(false);
+      },
+    });
   }
 
   private resetCreateForm(): void {
     this.newName.set('');
     this.newBranchUid.set('');
+    this.newSafeUid.set('');
+    this.editing.set(null);
   }
 
   create(): void {
@@ -168,6 +241,7 @@ export class PosTillListComponent {
       companyUid: company.uid,
       branchId: branch.id,
       name,
+      ...(this.newSafeUid() ? { safeAccountUid: this.newSafeUid() } : {}),
     };
 
     this.posService.createTill(request).subscribe({

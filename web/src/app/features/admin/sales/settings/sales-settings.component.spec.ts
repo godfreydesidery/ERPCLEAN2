@@ -135,6 +135,9 @@ describe('SalesSettingsComponent', () => {
       expiredStockAction: 'APPROVE',
       allowBatchChoice: false,
       nearExpiryDays: 90,
+      posCountByDenomination: false,
+      posVarianceTolerance: 1000,
+      posAllowSelfReconcile: false,
     });
 
     putReq.flush({ ...STUB_SETTINGS, soApprovalEnabled: true, soApprovalThresholdAmount: 7500 });

@@ -704,6 +704,25 @@ export const ADMIN_ROUTES: Routes = [
       import('./cashbank/cash-account-statement.component').then((m) => m.CashAccountStatementComponent),
   },
   // ── Cash Counts (ADR-0050 D-7 PR-A — end-of-day till count) ──────────────
+  // Bank deposits (ADR-0084 A-10).
+  {
+    path: 'cash/deposits',
+    canActivate: [requireAnyPermission('CASH.VIEW', 'CASH.DEPOSIT.RECORD')],
+    loadComponent: () =>
+      import('./cashbank/bank-deposit-list.component').then((m) => m.BankDepositListComponent),
+  },
+  {
+    path: 'cash/deposits/new',
+    canActivate: [requirePermission('CASH.DEPOSIT.RECORD')],
+    loadComponent: () =>
+      import('./cashbank/record-deposit.component').then((m) => m.RecordDepositComponent),
+  },
+  {
+    path: 'cash/deposits/uid/:uid',
+    canActivate: [requireAnyPermission('CASH.VIEW', 'CASH.DEPOSIT.RECORD')],
+    loadComponent: () =>
+      import('./cashbank/bank-deposit-detail.component').then((m) => m.BankDepositDetailComponent),
+  },
   {
     path: 'cash/counts',
     canActivate: [requireAnyPermission('CASH.COUNT.VIEW', 'CASH.COUNT.MANAGE')],
@@ -877,6 +896,13 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.SalesSummaryReportComponent,
       ),
   },
+  // Conflicting duties (ADR-0084 B-4).
+  {
+    path: 'reports/duty-conflicts',
+    canActivate: [requirePermission('AUDIT.VIEW')],
+    loadComponent: () =>
+      import('./reporting/duty-conflicts-report.component').then((m) => m.DutyConflictsReportComponent),
+  },
   // G-29 Cashier exceptions — same code as GET /reports/cashier-exceptions and the nav entry
   // (POS.CASHUP.VIEW, managers: it shows every cashier's till).
   {
@@ -997,6 +1023,19 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('APPROVALS.REQUEST.VIEW')],
     loadComponent: () =>
       import('./approvals/approval-request-detail.component').then((m) => m.ApprovalRequestDetailComponent),
+  },
+  // Payments and journals sent for approval, posted from here once approved (ADR-0084 B-2).
+  {
+    path: 'approvals/waiting',
+    canActivate: [requireAnyPermission('AP.PAYMENT.RUN', 'GL.POST')],
+    loadComponent: () =>
+      import('./approvals/pending-operation-list.component').then((m) => m.PendingOperationListComponent),
+  },
+  {
+    path: 'approvals/waiting/uid/:uid',
+    canActivate: [requireAnyPermission('AP.PAYMENT.RUN', 'GL.POST', 'APPROVALS.DECIDE')],
+    loadComponent: () =>
+      import('./approvals/pending-operation-detail.component').then((m) => m.PendingOperationDetailComponent),
   },
   // ── Documents & PDF ───────────────────────────────────────────────────────
   {
