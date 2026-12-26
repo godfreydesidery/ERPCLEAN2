@@ -22,6 +22,8 @@ import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
 import 'serial_entry.dart';
+import '../../state/price_cache.dart';
+import 'variant_picker.dart';
 
 /// Pharmacy register: a dispensing line table with an Rx/patient header. Shares
 /// the payment/receipt/session spine; the Rx context rides on the sale notes.
@@ -105,7 +107,8 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   /// Add a line. [saleUnit] overrides the product's base unit — used when a
   /// scanned pack barcode names its own unit (a box rather than a strip).
   void _add(Product p,
-      {double? fixedQty, double? overridePrice, SaleUnit? saleUnit, ScanHit? scanned,
+      {double? fixedQty, double? overridePrice, double? labelAmount, SaleUnit? saleUnit,
+      ScanHit? scanned,
       String? serial}) {
     if (p.needsSerials && ref.read(offlineControllerProvider).offline) {
       showToast(context, context.l10n.serialNotOffline(p.name));
@@ -118,11 +121,19 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       showToast(context, context.l10n.pharmNoUsableUnit(p.name));
       return;
     }
+    if (labelAmount != null) {
+      final problem = priceLabelProblem(p, chosen.unit, labelAmount);
+      if (problem != null) {
+        showToast(context, problem);
+        return;
+      }
+    }
     final cart = ref.read(cartProvider.notifier);
     cart.addProduct(p, chosen.unit,
         unitFactor: chosen.factor,
         fixedQuantity: fixedQty,
-        overridePrice: overridePrice);
+        overridePrice: overridePrice,
+        saleAmount: labelAmount);
     final id = ref.read(cartProvider).selectedId;
     // A one-trip scan (G-54) already carries the price and the stock.
     final quick = ref.read(scanLookupProvider);
@@ -185,8 +196,8 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   /// Resolves [v] through the barcode lookup and adds what it names (fetched
   /// fresh by uid — no local catalogue).
   ///
-  /// `handled` is true when the input was dealt with here: added, refused as a
-  /// price label, or the till could not reach the server (POS-17: never fall
+  /// `handled` is true when the input was dealt with here: added, refused with
+  /// a message, or the till could not reach the server (POS-17: never fall
   /// through to "No match" when offline). On a 404 `refusal` carries the
   /// server's own words when it gave any ("not sold at this branch", ERP
   /// ADR-0073), for when the branch-menu search finds nothing either.
@@ -197,13 +208,17 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   Future<({bool handled, String? refusal})> _addByBarcode(String v) async {
     try {
       // One round trip when the server offers it (G-54); null = the calls
-      // below. A refused price label also goes below, to its existing message.
+      // below.
       final quick = await ref.read(scanLookupProvider).lookup(_companyId, v);
       if (!mounted) return (handled: true, refusal: null);
       final hit = quick?.hit;
       if (quick != null && hit == null) return (handled: false, refusal: quick.refusal);
-      if (hit != null && !hit.priceLabel) {
-        _add(hit.product, fixedQty: hit.derivedQuantity, saleUnit: hit.unit, scanned: hit);
+      if (hit != null) {
+        _add(hit.product,
+            fixedQty: hit.derivedQuantity,
+            labelAmount: hit.labelAmount,
+            saleUnit: hit.unit,
+            scanned: hit);
         _scanCarriedStock = hit.stock != null;
         _reset();
         return (handled: true, refusal: null);
@@ -213,14 +228,6 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       final p = await _cache.productByUid(bc.productUid);
       if (!mounted) return (handled: true, refusal: null);
       if (p == null) return (handled: false, refusal: null);
-      // Embedded-PRICE labels carry an amount the server cannot honour — adding
-      // the line would charge the catalogue price. Refuse it (weight is fine).
-      if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
-        showToast(context,
-            context.l10n.regPriceEmbedded(p.name));
-        _reset();
-        return (handled: true, refusal: null);
-      }
       // A barcode may address a pack (a box) rather than the base unit.
       // Honour it when it is a configured unit for this product.
       SaleUnit? scanned;
@@ -230,7 +237,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
             p, uomId, ref.read(appControllerProvider).unitsByUid);
         if (!mounted) return (handled: true, refusal: null);
       }
-      _add(p, fixedQty: bc.derivedQuantity, saleUnit: scanned);
+      _add(p, fixedQty: bc.derivedQuantity, labelAmount: bc.labelAmount, saleUnit: scanned);
       _reset();
       return (handled: true, refusal: null);
     } on ApiException catch (e) {
@@ -298,7 +305,15 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     }
     final pick = exact ?? (hits.isNotEmpty ? hits.first : null);
     if (pick != null) {
-      _add(pick);
+      // Several strengths or sizes of one medicine: ask which, never guess.
+      final group = collapseVariants(hits, v).groups;
+      final chosen = group.contains(pick.uid) ? await _chooseVariant(pick, hits) : pick;
+      if (!mounted) return;
+      if (chosen == null) {
+        _refocusSearch();
+        return;
+      }
+      _add(chosen);
       _reset();
     } else {
       final unit = await findBySerial(ref, v);
@@ -310,6 +325,46 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       }
       showToast(context, unit.message ?? scanRefusal ?? context.l10n.regNoMatch(v));
     }
+  }
+
+  Future<Product?> _chooseVariant(Product p, List<Product> found) {
+    final cart = ref.read(cartProvider);
+    final prices = ref.read(priceCacheProvider);
+    final name = p.variantGroupName ?? p.name;
+    return chooseVariantOf(context, ref.read(catalogServiceProvider),
+        companyId: _companyId,
+        p: p,
+        found: found,
+        load: (all) => Future.wait<void>([
+              _stock.refreshFor(name),
+              prices.refreshFor(all.map((x) => x.uid),
+                  customerUid: cart.customer?.uid, currency: cart.currency),
+            ]),
+        hint: (v) {
+          final price = prices.priceFor(v.uid);
+          final onHand = _stock.levelForProduct(v.id)?.sellable;
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (price != null && price.isResolved)
+                Text(
+                    formatAmount(ref.read(appControllerProvider).grossUnitPrice(
+                        price.amount!, v.vatStatus,
+                        vatInclusive: price.vatInclusive)),
+                    style: numStyle(size: 12.5, weight: FontWeight.w700)),
+              if (onHand != null)
+                Text(
+                    onHand <= 0
+                        ? context.l10n.regOutOfStock
+                        : context.l10n.regQtyInStock(
+                            formatAmount(onHand, decimals: onHand % 1 == 0 ? 0 : 2)),
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: onHand <= 0 ? AppColors.danger : AppColors.ink3)),
+            ],
+          );
+        });
   }
 
   void _reset() {

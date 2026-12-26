@@ -1132,10 +1132,7 @@ public class ProductServiceImpl implements ProductService {
         // We need the ProductBarcode row so the response DTO shape is consistent.
         // BARCODE  → look up product_barcodes by barcode value (the item-code barcode).
         // PRODUCT_CODE → look up products.code, then return its primary (or first) barcode row.
-        com.erp.modules.products.domain.entity.ProductBarcode resolvedBarcode =
-                resolveEmbeddedItemCode(companyId, barcode, decode);
-
-        return ProductBarcodeDto.fromDecode(resolvedBarcode, decode);
+        return resolveEmbeddedItemCode(companyId, barcode, decode);
     }
 
     /**
@@ -1144,21 +1141,22 @@ public class ProductServiceImpl implements ProductService {
      * to PRODUCT_CODE (item code is products.code). Both paths are O(index).
      * The original scanned barcode string is used in 404 messages for diagnostics.
      */
-    private ProductBarcode resolveEmbeddedItemCode(Long companyId, String scannedBarcode,
+    private ProductBarcodeDto resolveEmbeddedItemCode(Long companyId, String scannedBarcode,
                                                    EmbeddedBarcodeDecode decode) {
         // BARCODE path: item code is itself a barcode value stored on a product.
         var byBarcode = barcodes.findByCompanyIdAndBarcode(companyId, decode.itemCode());
         if (byBarcode.isPresent()) {
-            return byBarcode.get();
+            return ProductBarcodeDto.fromDecode(byBarcode.get(), decode);
         }
-        // PRODUCT_CODE path: item code matches products.code; return primary/first barcode row.
+        // PRODUCT_CODE path: item code matches products.code. Weighed goods often have no barcode
+        // of their own, so a product without a barcode row still resolves (#494).
         Product product = products.findByCompanyIdAndCode(companyId, decode.itemCode())
                 .orElseThrow(() -> new NotFoundException(
                         "Product not found for embedded barcode: " + scannedBarcode));
         return barcodes.findByProductId(product.getId()).stream()
                 .min(java.util.Comparator.comparing(b -> b.isPrimary() ? 0 : 1))
-                .orElseThrow(() -> new NotFoundException(
-                        "Product has no barcode row for embedded decode: " + scannedBarcode));
+                .map(b -> ProductBarcodeDto.fromDecode(b, decode))
+                .orElseGet(() -> ProductBarcodeDto.fromDecode(product, scannedBarcode, decode));
     }
 
     // -------------------------------------------------------------------------

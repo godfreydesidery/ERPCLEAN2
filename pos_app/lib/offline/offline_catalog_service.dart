@@ -88,18 +88,20 @@ class OfflineAwareCatalogService extends CatalogService {
   Future<ProductBarcode> lookupBarcode(String companyId, String barcode) async {
     if (_offline()) {
       if (!_cacheFits) throw _noMenuHere();
-      final hit = _cache.byBarcode(barcode) ?? (throw _notFound());
+      final hit = _cache.byBarcode(barcode);
+      final label = hit == null ? _cache.byScaleLabel(barcode) : null;
+      final product = hit?.product ?? label?.product ?? (throw _notFound());
       return ProductBarcode(
         uid: '',
-        productId: hit.product.id,
-        productUid: hit.product.uid,
+        productId: product.id,
+        productUid: product.uid,
         barcode: barcode,
         barcodeType: '',
-        uomId: hit.unitId,
+        uomId: hit?.unitId ?? label?.unitId,
         primary: true,
-        derivedQuantity: null,
-        derivedAmount: null,
-        valueKind: null,
+        derivedQuantity: label?.kind == 'WEIGHT' ? label!.value : null,
+        derivedAmount: label?.kind == 'PRICE' ? label!.value : null,
+        valueKind: label?.kind,
       );
     }
     final bc = await super.lookupBarcode(companyId, barcode);

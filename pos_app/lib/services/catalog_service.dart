@@ -64,6 +64,11 @@ class CatalogService {
     return data is List ? [for (final c in data) if (c is String && c.trim().isNotEmpty) c] : const [];
   }
 
+  /// How this company's scale labels are read (#494), for the offline cache.
+  Future<List<ScaleLabelRule>> listScaleLabelRules(String companyId) async => asList(
+      await _api.get('/products/symbology-rules', query: {'companyId': companyId}),
+      ScaleLabelRule.fromJson);
+
   /// Set once a server answered the one-trip reads with 404/405: it predates
   /// them (ERP G-54), so the till keeps to the separate calls for this run.
   bool _laneReadsUnsupported = false;

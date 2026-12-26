@@ -2015,8 +2015,13 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String regPriceEmbedded(String name) {
-    return 'Lebo zenye bei ndani bado hazitumiki — weka $name kwa mkono.';
+  String regPriceLabelEmpty(String name) {
+    return 'Lebo ya $name haina bei. Pima tena, au weka kwa mkono.';
+  }
+
+  @override
+  String regPriceLabelWholeUnit(String name, String unit) {
+    return '$name inauzwa kwa $unit nzima, hivyo lebo yake ya bei haiwezi kutumika. Weka idadi.';
   }
 
   @override

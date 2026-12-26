@@ -133,23 +133,6 @@ void main() {
       expect(catalog.calls, containsAllInOrder(
           ['scan:1111111111111', 'lookup:1111111111111', 'product:P-A']));
     });
-
-    testWidgets('a price label goes to the existing refusal, never rung', (tester) async {
-      catalog.scans['2100012001234'] = PosScanResult(
-        found: true, matchedBy: 'BARCODE', product: a,
-        barcode: ProductBarcode(uid: 'BC', productId: 'A', productUid: 'P-A',
-            barcode: '2100012001234', barcodeType: 'EMBEDDED_PRICE', uomId: null,
-            primary: false, derivedQuantity: null, derivedAmount: 1200, valueKind: 'PRICE'),
-      );
-      catalog.priceLabels.add('2100012001234');
-      final c = await pumpRegister(tester);
-
-      await scan(tester, '2100012001234');
-
-      expect(c.read(cartProvider).activeLines, isEmpty);
-      expect(find.textContaining("Price-embedded labels aren't supported yet"), findsOneWidget);
-      await tester.pump(const Duration(seconds: 4));
-    });
   });
 
   // ------------------------------------------------------------ service / wire
@@ -300,7 +283,6 @@ class _LaneCatalog implements CatalogService {
   final Product a;
 
   final scans = <String, PosScanResult>{};
-  final priceLabels = <String>{};
   bool scanSupported = true;
   final calls = <String>[];
 
@@ -316,11 +298,6 @@ class _LaneCatalog implements CatalogService {
   @override
   Future<ProductBarcode> lookupBarcode(String companyId, String barcode) async {
     calls.add('lookup:$barcode');
-    if (priceLabels.contains(barcode)) {
-      return ProductBarcode(uid: 'BC', productId: a.id, productUid: a.uid, barcode: barcode,
-          barcodeType: 'EMBEDDED_PRICE', uomId: null, primary: false,
-          derivedQuantity: null, derivedAmount: 1200, valueKind: 'PRICE');
-    }
     if (barcode != '1111111111111') throw ApiException(statusCode: 404, message: 'Not found.');
     return _barcode(barcode, a, null);
   }
