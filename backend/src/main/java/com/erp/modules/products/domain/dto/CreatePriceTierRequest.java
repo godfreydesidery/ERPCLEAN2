@@ -14,6 +14,12 @@ public record CreatePriceTierRequest(
         @NotBlank String priceListUid,
         @NotNull @DecimalMin("0.000001") BigDecimal minQty,
         @NotNull @DecimalMin("0") BigDecimal unitPriceAmount,
-        @NotBlank String currency
+        @NotBlank String currency,
+        /** Optional: the largest quantity, in base units, this price still applies to. */
+        @DecimalMin("0.000001") BigDecimal maxQty
 ) {
+    public CreatePriceTierRequest(String companyUid, String productUid, String priceListUid,
+                                  BigDecimal minQty, BigDecimal unitPriceAmount, String currency) {
+        this(companyUid, productUid, priceListUid, minQty, unitPriceAmount, currency, null);
+    }
 }

@@ -48,6 +48,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     Optional<Product> findByCompanyIdAndCode(Long companyId, String code);
 
+    @Query("SELECT p.id FROM Product p WHERE p.companyId = :companyId "
+            + "AND LOWER(p.category) = LOWER(:category)")
+    java.util.List<Long> findIdsByCategory(@Param("companyId") Long companyId,
+                                           @Param("category") String category);
+
     boolean existsByCompanyIdAndCode(Long companyId, String code);
 
     /**
@@ -169,4 +174,31 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
             + "AND LOWER(TRIM(p.name)) = LOWER(TRIM(:name))")
     java.util.List<Product> findByCompanyIdAndNormalizedName(@Param("companyId") Long companyId,
                                                           @Param("name") String name);
+
+    /**
+     * {@link #searchSoldAt} also matching the ids found by generic name (ADR-0087). A null branch
+     * or category does not filter. Only used when the caller asks for generic matches.
+     */
+    @Query("""
+            SELECT p FROM Product p
+            WHERE p.companyId = :companyId
+              AND (CAST(:category AS String) IS NULL
+                   OR LOWER(TRIM(p.category)) = LOWER(TRIM(CAST(:category AS String))))
+              AND (p.id IN :alsoIds
+                   OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:q AS String), '%'))
+                   OR LOWER(p.code) LIKE LOWER(CONCAT('%', CAST(:q AS String), '%'))
+                   OR EXISTS (SELECT 1 FROM ProductBarcode b
+                              WHERE b.product = p AND b.barcode = CAST(:q AS String)))
+              AND (CAST(:branchId AS Long) IS NULL
+                   OR NOT EXISTS (SELECT 1 FROM ProductBranch anyRow WHERE anyRow.product = p)
+                   OR EXISTS (SELECT 1 FROM ProductBranch here
+                              WHERE here.product = p AND here.branchId = :branchId
+                                AND here.active = true))
+            """)
+    Page<Product> searchAlso(@Param("companyId") Long companyId,
+                             @Param("q") String q,
+                             @Param("category") String category,
+                             @Param("branchId") Long branchId,
+                             @Param("alsoIds") java.util.Collection<Long> alsoIds,
+                             Pageable pageable);
 }

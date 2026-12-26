@@ -42,6 +42,7 @@ class EndpointAuthorizationTest {
         scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
 
         List<String> ungated = new ArrayList<>();
+        List<String> brokenGates = new ArrayList<>();
         for (var bean : scanner.findCandidateComponents("com.erp.api")) {
             Class<?> controller = load(bean.getBeanClassName());
             for (Method method : controller.getDeclaredMethods()) {
@@ -53,12 +54,21 @@ class EndpointAuthorizationTest {
                 if (!gated && !PUBLIC_HANDLERS.contains(id)) {
                     ungated.add(id);
                 }
+                // Spring's own hasPermission(code) takes two arguments, so it refuses everyone, root
+                // included, and only a real HTTP call shows it. The gate here is @perm.
+                if (gated && method.getAnnotation(PreAuthorize.class).value()
+                        .contains("hasPermission(")) {
+                    brokenGates.add(id);
+                }
             }
         }
 
         assertThat(ungated)
                 .as("API handlers missing @PreAuthorize (add a gate, or add to PUBLIC_HANDLERS if "
                         + "intentionally public): %s", ungated)
+                .isEmpty();
+        assertThat(brokenGates)
+                .as("Use @perm.has('CODE'), not hasPermission('CODE')")
                 .isEmpty();
     }
 

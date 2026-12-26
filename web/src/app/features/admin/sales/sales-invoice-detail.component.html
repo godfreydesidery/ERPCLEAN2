@@ -102,6 +102,24 @@
                     <tr><th scope="col">Label</th><th scope="col" class="num">Amount</th></tr>
                   </thead>
                   <tbody>
+                    @if (+(inv.offerSavingAmount ?? 0) > 0) {
+                      <tr>
+                        <td class="text-muted">Saved with offers (incl. VAT)</td>
+                        <td class="num">{{ inv.currency }} {{ inv.offerSavingAmount }}</td>
+                      </tr>
+                    }
+                    @if (+(inv.billDiscountAmount ?? 0) > 0) {
+                      <tr>
+                        <td class="text-muted">Discount on the bill (incl. VAT)</td>
+                        <td class="num">{{ inv.currency }} {{ inv.billDiscountAmount }}</td>
+                      </tr>
+                    }
+                    @if (+(inv.pointsEarned ?? 0) > 0) {
+                      <tr>
+                        <td class="text-muted">Points earned</td>
+                        <td class="num">{{ inv.pointsEarned }}</td>
+                      </tr>
+                    }
                     <tr>
                       <td class="text-muted">Net</td>
                       <td class="num">{{ inv.currency }} {{ inv.netTotalAmount }}</td>
@@ -177,6 +195,16 @@
               }
             }
           </div>
+
+          @if (canRefreshOffers()) {
+            <div class="mt-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="refreshOffers()"
+                      [disabled]="refreshingOffers() || finalising()" aria-describedby="refreshOffersHint">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Update offer prices
+              </button>
+              <span class="hint" id="refreshOffersHint">Prices the lines again with the offers that apply now.</span>
+            </div>
+          }
 
           @if (finaliseError(); as msg) {
             <p class="text-danger small mt-2 mb-0" role="alert">
@@ -321,6 +349,12 @@
                         <td>
                           <strong class="mono">{{ line.productCode }}</strong><br>
                           <span class="text-muted small">{{ line.productName }}</span>
+                          @if (line.promotionName) {
+                            <span class="d-block small text-success">
+                              <i class="bi bi-tag me-1" aria-hidden="true"></i>Offer: {{ line.promotionName }}
+                              (saves {{ line.promotionDiscountAmount }})
+                            </span>
+                          }
                           @for (s of line.serials ?? []; track $index) {
                             <span class="d-block small">
                               <span class="mono">{{ s.serialNumber }}</span>

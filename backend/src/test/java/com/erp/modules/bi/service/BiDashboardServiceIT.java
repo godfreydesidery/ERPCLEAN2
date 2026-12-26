@@ -69,6 +69,7 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,6 +99,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * </ol>
  */
 class BiDashboardServiceIT extends PostgresIntegrationTest {
+
+    /** Sales are dated by the shop's day; the machine's own day differs from it for three hours a night in UTC. */
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Africa/Dar_es_Salaam");
 
     // ── Subjects under test ───────────────────────────────────────────────────
     @Autowired private DashboardService       dashboardService;
@@ -241,8 +245,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         // ── Direct query (the source of truth) ────────────────────────────────
         Map<AccountType, BigDecimal[]> byType =
@@ -285,8 +289,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         BigDecimal expectedRevenue = accountMovement.periodMovementByAccountType(
                         companyA.getId(), from, to)
@@ -302,8 +306,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
 
         // Find the trend point whose window contains today
         var todayPoint = trend.points().stream()
-                .filter(p -> !LocalDate.now().isBefore(p.periodStart())
-                          && !LocalDate.now().isAfter(p.periodEnd()))
+                .filter(p -> !LocalDate.now(SHOP_ZONE).isBefore(p.periodStart())
+                          && !LocalDate.now(SHOP_ZONE).isAfter(p.periodEnd()))
                 .findFirst();
 
         assertThat(todayPoint)
@@ -329,7 +333,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         // Seed AR open item (via ArOpeningBalanceService — creates OPEN ar_invoice + GL posting)
         arObService.setOpeningBalance(new SetOpeningBalanceRequest(
                 companyA.getUid(), customerUid, AR_OB_AMOUNT,
-                TZS, LocalDate.now(), LocalDate.now().plusDays(30), "AR-OB-BI-001"));
+                TZS, LocalDate.now(SHOP_ZONE), LocalDate.now(SHOP_ZONE).plusDays(30), "AR-OB-BI-001"));
 
         // Restore context after potential REQUIRES_NEW in ArOpeningBalanceService
         RequestContext.set(new RequestContext.Principal(
@@ -338,7 +342,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         // Seed AP open item (via ApOpeningBalanceService — creates OPEN supplier_bill + GL posting)
         apObService.setOpeningBalance(new SetApOpeningBalanceRequest(
                 companyA.getUid(), supplierUid, AP_OB_AMOUNT,
-                TZS, LocalDate.now(), LocalDate.now().plusDays(30), "AP-OB-BI-001"));
+                TZS, LocalDate.now(SHOP_ZONE), LocalDate.now(SHOP_ZONE).plusDays(30), "AP-OB-BI-001"));
 
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
@@ -397,8 +401,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         // Must not throw
         DashboardDto dto = dashboardService.dashboard(companyA.getId(), from, to, branchA.getId());
@@ -440,8 +444,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         DashboardDto dto = dashboardService.dashboard(companyA.getId(), from, to, null);
 
@@ -465,7 +469,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
         DashboardDto dto = dashboardService.dashboard(
-                companyA.getId(), LocalDate.now().withDayOfMonth(1), LocalDate.now(),
+                companyA.getId(), LocalDate.now(SHOP_ZONE).withDayOfMonth(1), LocalDate.now(SHOP_ZONE),
                 branchA.getId());
 
         assertThat(dto.header().branchUid()).isEqualTo(branchA.getUid());
@@ -480,7 +484,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
         DashboardDto dto = dashboardService.dashboard(
-                companyA.getId(), LocalDate.now().withDayOfMonth(1), LocalDate.now(), null);
+                companyA.getId(), LocalDate.now(SHOP_ZONE).withDayOfMonth(1), LocalDate.now(SHOP_ZONE), null);
 
         assertThat(dto.header().branchUid()).isNull();
         assertThat(dto.header().branchName()).isNull();
@@ -498,7 +502,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
         DashboardDto dto = dashboardService.dashboard(
-                companyA.getId(), LocalDate.now().withDayOfMonth(1), LocalDate.now(),
+                companyA.getId(), LocalDate.now(SHOP_ZONE).withDayOfMonth(1), LocalDate.now(SHOP_ZONE),
                 branchB.getId());
 
         assertThat(dto.header().branchName())
@@ -525,8 +529,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootAId, "bi_root_a", false /* NOT root — scoped to company A */,
                 companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         assertThatThrownBy(() -> dashboardService.dashboard(companyB.getId(), from, to, null))
                 .as("A non-root principal scoped to company A must be denied company B dashboard")
@@ -556,8 +560,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootBId, "bi_root_b", true, companyB.getId(), branchB.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         FinanceSummaryDto financeB = dashboardService.financeSummary(companyB.getId(), from, to);
 
@@ -585,8 +589,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootBId, "bi_root_b", false /* NOT root */,
                 companyB.getId(), branchB.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         assertThatThrownBy(() -> dashboardService.financeSummary(companyA.getId(), from, to))
                 .as("Non-root principal scoped to company B must be denied finance summary for company A")
@@ -660,8 +664,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         assertThatThrownBy(() -> dashboardService.financeSummary(bogusId, from, to))
                 .as("financeSummary() (exercised by the BI export path) with non-existent companyId "

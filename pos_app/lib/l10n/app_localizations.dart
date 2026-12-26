@@ -3624,12 +3624,6 @@ abstract class AppLocalizations {
   /// **'Prescriber'**
   String get pharmPrescriber;
 
-  /// where: Pharmacy register > prescription number field hint (narrow)
-  ///
-  /// In en, this message translates to:
-  /// **'Rx #'**
-  String get pharmRxNo;
-
   /// where: Pharmacy register > empty basket
   ///
   /// In en, this message translates to:
@@ -9254,6 +9248,960 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Payment for this order is waiting for a manager.'**
   String get restOffPaymentHeld;
+
+  /// No description provided for @stepUpPrescriptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pharmacist approval'**
+  String get stepUpPrescriptionTitle;
+
+  /// No description provided for @stepUpPrescriptionPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell this medicine without a prescription.'**
+  String get stepUpPrescriptionPurpose;
+
+  /// No description provided for @stepUpWitnessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Second person'**
+  String get stepUpWitnessTitle;
+
+  /// No description provided for @stepUpWitnessPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm that this controlled medicine is sold correctly.'**
+  String get stepUpWitnessPurpose;
+
+  /// No description provided for @pharmControlledNotOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is a controlled medicine. It cannot be sold without internet.'**
+  String pharmControlledNotOffline(String name);
+
+  /// No description provided for @pharmClassPrescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs prescription'**
+  String get pharmClassPrescription;
+
+  /// No description provided for @pharmClassControlled.
+  ///
+  /// In en, this message translates to:
+  /// **'Controlled'**
+  String get pharmClassControlled;
+
+  /// No description provided for @pharmChooseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicines for \"{query}\"'**
+  String pharmChooseTitle(String query);
+
+  /// No description provided for @pharmChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to sell. Check the name, strength and stock.'**
+  String get pharmChooseHint;
+
+  /// No description provided for @pharmEqualTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Equal medicines'**
+  String get pharmEqualTitle;
+
+  /// No description provided for @pharmEqualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Same medicine, strength and form: {medicine}'**
+  String pharmEqualHint(String medicine);
+
+  /// No description provided for @pharmEqualNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No equal medicine found.'**
+  String get pharmEqualNone;
+
+  /// No description provided for @pharmEqualSwapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed to {name}.'**
+  String pharmEqualSwapped(String name);
+
+  /// No description provided for @pharmEqualLinkDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'The prescription does not allow another brand. Choose the prescription again.'**
+  String get pharmEqualLinkDropped;
+
+  /// No description provided for @pharmStockUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock not known'**
+  String get pharmStockUnknown;
+
+  /// No description provided for @pharmCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get pharmCustomer;
+
+  /// No description provided for @pharmPrescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Prescription'**
+  String get pharmPrescription;
+
+  /// No description provided for @pharmPrescriptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a prescription'**
+  String get pharmPrescriptions;
+
+  /// No description provided for @pharmRxSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Number or patient name'**
+  String get pharmRxSearchHint;
+
+  /// No description provided for @pharmRxNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No prescription found.'**
+  String get pharmRxNone;
+
+  /// No description provided for @pharmRxNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a new prescription'**
+  String get pharmRxNew;
+
+  /// No description provided for @pharmRxPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper no. {number}'**
+  String pharmRxPaper(String number);
+
+  /// No description provided for @pharmRxCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get pharmRxCancelled;
+
+  /// No description provided for @pharmRxValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String pharmRxValidUntil(String date);
+
+  /// No description provided for @pharmRxQty.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed {allowed} · Given {given} · Left {left}'**
+  String pharmRxQty(String allowed, String given, String left);
+
+  /// No description provided for @pharmRxNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Can give now: {quantity}'**
+  String pharmRxNow(String quantity);
+
+  /// No description provided for @pharmRxNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next supply from {date}'**
+  String pharmRxNext(String date);
+
+  /// No description provided for @pharmRxGive.
+  ///
+  /// In en, this message translates to:
+  /// **'Give'**
+  String get pharmRxGive;
+
+  /// No description provided for @pharmRxInBasket.
+  ///
+  /// In en, this message translates to:
+  /// **'In the basket: {medicine}'**
+  String pharmRxInBasket(String medicine);
+
+  /// No description provided for @pharmRxTooMuch.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {quantity} can be given now.'**
+  String pharmRxTooMuch(String quantity);
+
+  /// No description provided for @pharmRxNeedQty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the quantity.'**
+  String get pharmRxNeedQty;
+
+  /// No description provided for @pharmRxUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this prescription'**
+  String get pharmRxUse;
+
+  /// No description provided for @pharmRxLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Prescription {number}'**
+  String pharmRxLinked(String number);
+
+  /// No description provided for @pharmRxNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New prescription'**
+  String get pharmRxNewTitle;
+
+  /// No description provided for @pharmPatientFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the patient'**
+  String get pharmPatientFind;
+
+  /// No description provided for @pharmPatientNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New patient'**
+  String get pharmPatientNew;
+
+  /// No description provided for @pharmPatientSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or phone'**
+  String get pharmPatientSearchHint;
+
+  /// No description provided for @pharmPatientName.
+  ///
+  /// In en, this message translates to:
+  /// **'Patient name'**
+  String get pharmPatientName;
+
+  /// No description provided for @pharmPatientPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone (optional)'**
+  String get pharmPatientPhone;
+
+  /// No description provided for @pharmPatientNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No patient found.'**
+  String get pharmPatientNone;
+
+  /// No description provided for @pharmPatientUnknownOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the server. Search for the patient before adding again.'**
+  String get pharmPatientUnknownOutcome;
+
+  /// No description provided for @pharmRegNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration number (optional)'**
+  String get pharmRegNo;
+
+  /// No description provided for @pharmFacility.
+  ///
+  /// In en, this message translates to:
+  /// **'Hospital or clinic (optional)'**
+  String get pharmFacility;
+
+  /// No description provided for @pharmPaperNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Number on the paper (optional)'**
+  String get pharmPaperNo;
+
+  /// No description provided for @pharmRxDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date written'**
+  String get pharmRxDate;
+
+  /// No description provided for @pharmRxValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until (optional)'**
+  String get pharmRxValid;
+
+  /// No description provided for @pharmRxRepeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats'**
+  String get pharmRxRepeats;
+
+  /// No description provided for @pharmRxInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Days between repeats (optional)'**
+  String get pharmRxInterval;
+
+  /// No description provided for @pharmRxMedicines.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicines'**
+  String get pharmRxMedicines;
+
+  /// No description provided for @pharmRxAddMedicine.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a medicine'**
+  String get pharmRxAddMedicine;
+
+  /// No description provided for @pharmMedicineSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicine name or code'**
+  String get pharmMedicineSearchHint;
+
+  /// No description provided for @pharmRxQtyUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity ({unit})'**
+  String pharmRxQtyUnit(String unit);
+
+  /// No description provided for @pharmRxDirections.
+  ///
+  /// In en, this message translates to:
+  /// **'Directions (optional)'**
+  String get pharmRxDirections;
+
+  /// No description provided for @pharmRxAllowEqual.
+  ///
+  /// In en, this message translates to:
+  /// **'Another brand is allowed'**
+  String get pharmRxAllowEqual;
+
+  /// No description provided for @pharmRxNeedPatient.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose or add the patient.'**
+  String get pharmRxNeedPatient;
+
+  /// No description provided for @pharmRxNeedPrescriber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the prescriber\'s name.'**
+  String get pharmRxNeedPrescriber;
+
+  /// No description provided for @pharmRxNeedLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the medicines, each with a quantity.'**
+  String get pharmRxNeedLines;
+
+  /// No description provided for @pharmRxUnknownOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the server. Search for the prescription before saving again.'**
+  String get pharmRxUnknownOutcome;
+
+  /// No description provided for @pharmDispTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicines in this sale'**
+  String get pharmDispTitle;
+
+  /// No description provided for @pharmNoReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a prescription'**
+  String get pharmNoReason;
+
+  /// No description provided for @pharmReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get pharmReasonLabel;
+
+  /// No description provided for @pharmReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Why is it sold without a prescription?'**
+  String get pharmReasonHint;
+
+  /// No description provided for @pharmPharmacistApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Pharmacist approval'**
+  String get pharmPharmacistApprove;
+
+  /// No description provided for @pharmSecondPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Second person'**
+  String get pharmSecondPerson;
+
+  /// No description provided for @pharmSecondPersonNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'A second person must confirm the controlled medicine.'**
+  String get pharmSecondPersonNeeded;
+
+  /// No description provided for @pharmControlledNeedsRx.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is a controlled medicine. It needs a prescription.'**
+  String pharmControlledNeedsRx(String name);
+
+  /// No description provided for @pharmNeedsRx.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs a prescription, or a reason that a pharmacist accepts.'**
+  String pharmNeedsRx(String name);
+
+  /// No description provided for @pharmNeedsPharmacist.
+  ///
+  /// In en, this message translates to:
+  /// **'A pharmacist must accept the reason.'**
+  String get pharmNeedsPharmacist;
+
+  /// No description provided for @pharmCollectedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected by (optional)'**
+  String get pharmCollectedBy;
+
+  /// No description provided for @pharmCollectedId.
+  ///
+  /// In en, this message translates to:
+  /// **'Their ID number (optional)'**
+  String get pharmCollectedId;
+
+  /// No description provided for @pharmNoRxAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot open prescriptions. Ask a pharmacist.'**
+  String get pharmNoRxAccess;
+
+  /// No description provided for @pharmCheckMedicines.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the medicines'**
+  String get pharmCheckMedicines;
+
+  /// No description provided for @pharmHintRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the prescription, or give a reason that a pharmacist accepts.'**
+  String get pharmHintRequired;
+
+  /// No description provided for @pharmHintControlled.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the prescription. A controlled medicine is never sold without one.'**
+  String get pharmHintControlled;
+
+  /// No description provided for @pharmHintOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a pharmacist to accept the reason.'**
+  String get pharmHintOverride;
+
+  /// No description provided for @pharmHintWitness.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a second person to confirm.'**
+  String get pharmHintWitness;
+
+  /// No description provided for @pharmHintQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a smaller quantity, or choose another prescription.'**
+  String get pharmHintQuantity;
+
+  /// No description provided for @pharmHintTooSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The next supply is not due yet. Take the medicine out or choose another prescription.'**
+  String get pharmHintTooSoon;
+
+  /// No description provided for @pharmHintNotValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the prescription or choose another one.'**
+  String get pharmHintNotValid;
+
+  /// No description provided for @pharmOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prescription details'**
+  String get pharmOffTitle;
+
+  /// No description provided for @pharmOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no internet. Type what is on the paper. It is kept locked on this till until it is sent.'**
+  String get pharmOffBody;
+
+  /// No description provided for @pharmOffSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell without the details'**
+  String get pharmOffSkip;
+
+  /// No description provided for @pharmOffNeedNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the patient and the prescriber.'**
+  String get pharmOffNeedNames;
+
+  /// No description provided for @pharmPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Details needed to finish the sale'**
+  String get pharmPendingTitle;
+
+  /// No description provided for @pharmTotalChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The total changed. Take the payment again.'**
+  String get pharmTotalChanged;
+
+  /// No description provided for @offerPriceNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The price could not be checked. Try again.'**
+  String get offerPriceNotReady;
+
+  /// No description provided for @offerNewTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'The price changed. The new total is {amount}. Take the payment again.'**
+  String offerNewTotal(String amount);
+
+  /// No description provided for @offerYouSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'You saved'**
+  String get offerYouSaved;
+
+  /// No description provided for @offerBuyMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Price for buying many'**
+  String get offerBuyMany;
+
+  /// No description provided for @offerChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the price…'**
+  String get offerChecking;
+
+  /// No description provided for @offerSimpleOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Without internet only simple price offers apply.'**
+  String get offerSimpleOnly;
+
+  /// No description provided for @billDiscTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill discount'**
+  String get billDiscTitle;
+
+  /// No description provided for @billDiscReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get billDiscReason;
+
+  /// No description provided for @billDiscDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged goods'**
+  String get billDiscDamaged;
+
+  /// No description provided for @billDiscLoyal.
+  ///
+  /// In en, this message translates to:
+  /// **'Loyal customer'**
+  String get billDiscLoyal;
+
+  /// No description provided for @billDiscBulk.
+  ///
+  /// In en, this message translates to:
+  /// **'Buying many'**
+  String get billDiscBulk;
+
+  /// No description provided for @billDiscMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching another shop\'s price'**
+  String get billDiscMatch;
+
+  /// No description provided for @billDiscRounding.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounding'**
+  String get billDiscRounding;
+
+  /// No description provided for @billDiscOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get billDiscOther;
+
+  /// No description provided for @billDiscApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill discount {amount} ({reason})'**
+  String billDiscApproval(String amount, String reason);
+
+  /// No description provided for @billDiscNotOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the bill discount: it needs internet.'**
+  String get billDiscNotOffline;
+
+  /// No description provided for @prtYouSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'YOU SAVED:'**
+  String get prtYouSaved;
+
+  /// No description provided for @prtBillDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'INCL. BILL DISCOUNT:'**
+  String get prtBillDiscount;
+
+  /// No description provided for @pharmQtyNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a quantity greater than zero.'**
+  String get pharmQtyNeeded;
+
+  /// No description provided for @enumLabelTenderVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher'**
+  String get enumLabelTenderVoucher;
+
+  /// No description provided for @enumLabelTenderPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get enumLabelTenderPoints;
+
+  /// No description provided for @prtTenderVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'VOUCHER'**
+  String get prtTenderVoucher;
+
+  /// No description provided for @prtTenderPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS'**
+  String get prtTenderPoints;
+
+  /// No description provided for @prtVoucherLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'VOUCHER {last4} LEFT:'**
+  String prtVoucherLeft(String last4);
+
+  /// No description provided for @prtPointsEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS EARNED:'**
+  String get prtPointsEarned;
+
+  /// No description provided for @prtPointsBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS BALANCE:'**
+  String get prtPointsBalance;
+
+  /// No description provided for @prtVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'GIFT VOUCHER'**
+  String get prtVoucher;
+
+  /// No description provided for @prtVoucherCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher code:'**
+  String get prtVoucherCode;
+
+  /// No description provided for @prtVoucherAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount:'**
+  String get prtVoucherAmount;
+
+  /// No description provided for @prtVoucherUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until:'**
+  String get prtVoucherUntil;
+
+  /// No description provided for @prtVoucherPaidBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by:'**
+  String get prtVoucherPaidBy;
+
+  /// No description provided for @prtRefundVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'TO VOUCHER:'**
+  String get prtRefundVoucher;
+
+  /// No description provided for @prtRefundPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'GIVEN BACK AS POINTS:'**
+  String get prtRefundPoints;
+
+  /// No description provided for @prtPointsTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS TAKEN BACK:'**
+  String get prtPointsTakenBack;
+
+  /// No description provided for @rwdOnlineOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Points and vouchers need internet.'**
+  String get rwdOnlineOnly;
+
+  /// No description provided for @rwdEstimatedRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated refund'**
+  String get rwdEstimatedRefund;
+
+  /// No description provided for @rwdNoCashBack.
+  ///
+  /// In en, this message translates to:
+  /// **'No cash to give back'**
+  String get rwdNoCashBack;
+
+  /// No description provided for @rwdReturnConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back {count} item(s) worth about {amount}?'**
+  String rwdReturnConfirm(String count, String amount);
+
+  /// No description provided for @rwdReturnNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Money that was paid by voucher or points goes back there first, not in cash.'**
+  String get rwdReturnNote;
+
+  /// No description provided for @vchPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay with a voucher'**
+  String get vchPayTitle;
+
+  /// No description provided for @vchCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher code'**
+  String get vchCode;
+
+  /// No description provided for @vchUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use voucher'**
+  String get vchUse;
+
+  /// No description provided for @vchAlreadyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher is already on this payment.'**
+  String get vchAlreadyUsed;
+
+  /// No description provided for @vchExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher ended on {date}.'**
+  String vchExpired(String date);
+
+  /// No description provided for @vchCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher was cancelled.'**
+  String get vchCancelled;
+
+  /// No description provided for @vchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is left on this voucher.'**
+  String get vchEmpty;
+
+  /// No description provided for @vchOtherCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher is in {currency}.'**
+  String vchOtherCurrency(String currency);
+
+  /// No description provided for @vchNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The voucher could not be checked. Try again.'**
+  String get vchNoAnswer;
+
+  /// No description provided for @vchAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} paid by voucher. {left} is left on it.'**
+  String vchAdded(String amount, String left);
+
+  /// No description provided for @vchSellTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell a gift voucher'**
+  String get vchSellTitle;
+
+  /// No description provided for @vchSellSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take money now, to be spent here later'**
+  String get vchSellSubtitle;
+
+  /// No description provided for @vchSellHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer pays now and spends it later. It is not a sale and has no VAT.'**
+  String get vchSellHint;
+
+  /// No description provided for @vchSellAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell voucher'**
+  String get vchSellAction;
+
+  /// No description provided for @vchFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For {name}'**
+  String vchFor(String name);
+
+  /// No description provided for @vchNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New voucher'**
+  String get vchNewTitle;
+
+  /// No description provided for @vchValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String vchValidUntil(String date);
+
+  /// No description provided for @vchShownOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'The code is shown only now. Print it or write it down for the customer.'**
+  String get vchShownOnce;
+
+  /// No description provided for @vchPrintAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Print again'**
+  String get vchPrintAgain;
+
+  /// No description provided for @vchGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has it'**
+  String get vchGiven;
+
+  /// No description provided for @vchReturnAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the refund as a voucher'**
+  String get vchReturnAs;
+
+  /// No description provided for @vchReturnConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back {count} item(s) and give a voucher for {amount}?'**
+  String vchReturnConfirm(String count, String amount);
+
+  /// No description provided for @vchReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Put on a voucher'**
+  String get vchReturned;
+
+  /// No description provided for @ptsPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay with points'**
+  String get ptsPayTitle;
+
+  /// No description provided for @ptsToUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Points to use'**
+  String get ptsToUse;
+
+  /// No description provided for @ptsUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use points'**
+  String get ptsUse;
+
+  /// No description provided for @ptsHas.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has {points} points, worth {amount}.'**
+  String ptsHas(String points, String amount);
+
+  /// No description provided for @ptsHasTooFew.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has {points} points. The least that can be used is {min}.'**
+  String ptsHasTooFew(String points, String min);
+
+  /// No description provided for @ptsNeedCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the customer to use points.'**
+  String get ptsNeedCustomer;
+
+  /// No description provided for @ptsWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Worth {amount}'**
+  String ptsWorth(String amount);
+
+  /// No description provided for @ptsEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter how many points.'**
+  String get ptsEnter;
+
+  /// No description provided for @ptsTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'No more than {points} points can be used here.'**
+  String ptsTooMany(String points);
+
+  /// No description provided for @ptsAtLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least {points} points.'**
+  String ptsAtLeast(String points);
+
+  /// No description provided for @ptsReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Given back as points'**
+  String get ptsReturned;
+
+  /// No description provided for @ptsTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Points taken back'**
+  String get ptsTakenBack;
 }
 
 class _AppLocalizationsDelegate

@@ -1,5 +1,6 @@
 package com.erp.api;
 
+import com.erp.modules.pharmacy.service.MedicineService;
 import com.erp.modules.products.domain.dto.AddBarcodeRequest;
 import com.erp.modules.products.domain.dto.AddComponentRequest;
 import com.erp.modules.products.domain.dto.AssignProductBranchRequest;
@@ -53,9 +54,11 @@ public class ProductController {
     private final ProductService productService;
     private final BomService bomService;
     private final ProductVariantService variants;
+    private final MedicineService medicines;
 
     public ProductController(ProductService productService, BomService bomService,
-                             ProductVariantService variants) {
+                             ProductVariantService variants, MedicineService medicines) {
+        this.medicines = medicines;
         this.variants = variants;
         this.productService = productService;
         this.bomService = bomService;
@@ -76,12 +79,17 @@ public class ProductController {
                                               @RequestParam(required = false) String q,
                                               @RequestParam(required = false) String category,
                                               @RequestParam(defaultValue = "false") boolean soldHere,
+                                              @RequestParam(defaultValue = "false") boolean includeGeneric,
                                               Pageable pageable) {
         // soldHere (ADR-0073): only the items sold at the caller's active branch — the till's view.
-        Page<ProductDto> page = soldHere
-                ? productService.listSoldHere(companyId, q, category, pageable)
+        // includeGeneric (ADR-0087) is opt-in: old pharmacy tills add the first hit on Enter.
+        List<Long> generic = includeGeneric ? medicines.productIdsByGeneric(companyId, q) : List.of();
+        Page<ProductDto> page = !generic.isEmpty()
+                ? productService.listAlso(companyId, q, category, soldHere, generic, pageable)
+                : soldHere ? productService.listSoldHere(companyId, q, category, pageable)
                 : productService.list(companyId, q, category, pageable);
-        return ApiResponse.ok(variants.withVariants(companyId, page.getContent()), PageMeta.from(page));
+        return ApiResponse.ok(variants.withVariants(companyId, page.getContent()),
+                PageMeta.from(page));
     }
 
     /** The product categories (departments) in use, for the till's category buttons. */

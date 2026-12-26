@@ -1,17 +1,25 @@
 package com.erp.modules.products.domain.entity;
 
+import com.erp.modules.parties.domain.enums.CustomerSegment;
 import com.erp.modules.products.domain.enums.PromotionEffect;
 import com.erp.modules.products.domain.enums.PromotionTarget;
 import com.erp.platform.common.domain.MasterStatus;
 import com.erp.platform.common.domain.UidEntity;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -118,6 +126,56 @@ public class Promotion extends UidEntity {
     @Column(name = "status", nullable = false, length = 20)
     @Setter
     private MasterStatus status = MasterStatus.ACTIVE;
+
+    // ---- ADR-0086: hours, days, customer group, multi-buy ----
+
+    /** Days it runs, as bits: 1 = Monday ... 64 = Sunday. */
+    @Column(name = "run_days", nullable = false)
+    @Setter
+    private short runDays = 127;
+
+    /** Company time; both set or neither. An end before the start runs past midnight. */
+    @Column(name = "start_time")
+    @Setter
+    private LocalTime startTime;
+
+    @Column(name = "end_time")
+    @Setter
+    private LocalTime endTime;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "target_segment", length = 20)
+    @Setter
+    private CustomerSegment targetSegment;
+
+    /** Unit the offer is on; null = the base unit (a percent offer then covers any unit). */
+    @Column(name = "unit_id")
+    @Setter
+    private Long unitId;
+
+    @Column(name = "buy_qty", precision = 19, scale = 6)
+    @Setter
+    private BigDecimal buyQty;
+
+    @Column(name = "get_qty", precision = 19, scale = 6)
+    @Setter
+    private BigDecimal getQty;
+
+    /** Who allowed this offer to sell below cost; null = the usual below-cost rule applies. */
+    @Column(name = "below_cost_allowed_by")
+    @Setter
+    private Long belowCostAllowedBy;
+
+    /** The items of a {@code PRODUCTS} offer. */
+    @ElementCollection
+    @CollectionTable(name = "promotion_products", joinColumns = @JoinColumn(name = "promotion_id"))
+    @Column(name = "product_id", nullable = false)
+    private Set<Long> productIds = new LinkedHashSet<>();
+
+    public void replaceProductIds(Collection<Long> ids) {
+        productIds.clear();
+        productIds.addAll(ids);
+    }
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();

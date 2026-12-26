@@ -28,6 +28,11 @@ String _tenderName(String wire, AppLocalizations t) {
   return known.isEmpty ? wire : tenderPrintName(known.first, t);
 }
 
+String _day(String? iso) {
+  final d = DateTime.tryParse(iso ?? '');
+  return d == null ? '' : DateFormat('dd/MM/yyyy').format(d);
+}
+
 String _qty(double q) => formatAmount(q, decimals: q % 1 == 0 ? 0 : 3);
 
 /// Builds the refund slip for [ret] at [width] columns.
@@ -126,10 +131,29 @@ String buildRefundSlipText({
   lines.addAll(labelValue(t.prtTotalTax, formatAmount(ret.vatAmount), width));
   lines.addAll(labelValue(t.prtTotalRefunded,
       '${ret.currency} ${formatAmount(ret.grossAmount)}', width));
-  lines.addAll(labelValue(
-      t.prtRefundedIn,
-      ret.isExchange ? t.prtExchange : _tenderName(ret.refundTender, t),
-      width));
+  if (ret.splitRefund && !ret.isExchange) {
+    // ERP ADR-0086: only this much left the drawer.
+    lines.addAll(labelValue(t.prtCashGiven, formatAmount(ret.cashRefund), width));
+  } else {
+    lines.addAll(labelValue(
+        t.prtRefundedIn,
+        ret.isExchange ? t.prtExchange : _tenderName(ret.refundTender, t),
+        width));
+  }
+  if (ret.voucherRefund > 0) {
+    lines.addAll(labelValue(t.prtRefundVoucher, formatAmount(ret.voucherRefund), width));
+  }
+  if (ret.pointsRefund > 0) {
+    lines.addAll(labelValue(t.prtRefundPoints, formatAmount(ret.pointsRefund), width));
+  }
+  if (ret.pointsTakenBack > 0) {
+    lines.addAll(labelValue(
+        t.prtPointsTakenBack, formatAmount(ret.pointsTakenBack, decimals: 0), width));
+  }
+  if ((ret.voucherCode ?? '').isNotEmpty) {
+    lines.addAll(labelValue(t.prtVoucherCode, ret.voucherCode!, width));
+    lines.addAll(labelValue(t.prtVoucherUntil, _day(ret.voucherExpiresOn), width));
+  }
   if (exchange != null) {
     lines.addAll(labelValue(t.prtNewReceipt, exchange.sale.invoiceNumber, width));
     lines.addAll(labelValue(t.prtNewTotal,

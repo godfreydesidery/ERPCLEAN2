@@ -455,6 +455,10 @@ class _Catalog implements CatalogService {
           {String? q, String? category, int page = 0, int size = 50}) async =>
       const [];
   @override
+  Future<List<Product>> searchMedicines(String companyId, {required String q, int size = 50}) =>
+      searchProducts(companyId, q: q, size: size);
+
+  @override
   Future<Map<String, StockLevel>> stockByProduct({String? q, int page = 0, int size = 200}) async =>
       const {};
   @override

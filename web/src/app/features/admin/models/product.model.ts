@@ -6,6 +6,8 @@
 
 // ── Enums ──────────────────────────────────────────────────────────────────────
 
+import type { ProductMedicineInfo } from '../pharmacy/pharmacy.model';
+
 export type ProductType = 'GOODS' | 'SERVICE';
 export type ProductStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 export type UomStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
@@ -137,6 +139,8 @@ export interface ProductModel {
   /** The variant group this product belongs to (#489); null for a product in none. */
   variantGroupUid?: string | null;
   variantGroupName?: string | null;
+  /** ADR-0087: medicine details; null when not set. */
+  medicine?: ProductMedicineInfo | null;
 }
 
 // ── CreateProductRequest ──────────────────────────────────────────────────────

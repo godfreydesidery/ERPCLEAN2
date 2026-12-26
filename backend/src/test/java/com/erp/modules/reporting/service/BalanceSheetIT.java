@@ -48,6 +48,7 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * </ol>
  */
 class BalanceSheetIT extends PostgresIntegrationTest {
+
+    /** Sales are dated by the shop's day; the machine's own day differs from it for three hours a night in UTC. */
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Africa/Dar_es_Salaam");
 
     @Autowired private ReportingService      reportingService;
     @Autowired private SalesInvoiceService   salesInvoiceService;
@@ -157,7 +161,7 @@ class BalanceSheetIT extends PostgresIntegrationTest {
         finaliseAndDispatch();
 
         BalanceSheetDto bs = reportingService.balanceSheet(
-                company.getId(), LocalDate.now(), null);
+                company.getId(), LocalDate.now(SHOP_ZONE), null);
 
         assertThat(bs.reconciliation().ties())
                 .as("BS self-check: ASSET must equal LIABILITY + EQUITY (BR-REP-02)")
@@ -176,7 +180,7 @@ class BalanceSheetIT extends PostgresIntegrationTest {
         finaliseAndDispatch();
 
         BalanceSheetDto bs = reportingService.balanceSheet(
-                company.getId(), LocalDate.now(), null);
+                company.getId(), LocalDate.now(SHOP_ZONE), null);
 
         var equitySection = bs.sections().stream()
                 .filter(s -> s.sectionKey() == StatementSection.EQUITY)
@@ -207,7 +211,7 @@ class BalanceSheetIT extends PostgresIntegrationTest {
     @Test
     void balanceSheet_multiYear_stillBalancesInYearTwo() {
         // Seed a second fiscal year (next calendar year) so GL accepts postings for it
-        int nextYear = LocalDate.now().getYear() + 1;
+        int nextYear = LocalDate.now(SHOP_ZONE).getYear() + 1;
         fiscalCalendarService.openFiscalYear(new com.erp.modules.gl.domain.dto.OpenFiscalYearRequest(
                 company.getUid(),
                 "FY" + nextYear,
@@ -219,7 +223,7 @@ class BalanceSheetIT extends PostgresIntegrationTest {
 
         // Run BS as-at today (year 1): must balance
         BalanceSheetDto bsYear1 = reportingService.balanceSheet(
-                company.getId(), LocalDate.now(), null);
+                company.getId(), LocalDate.now(SHOP_ZONE), null);
         assertThat(bsYear1.reconciliation().ties())
                 .as("BS must balance as-at year-1 date (BR-REP-02)")
                 .isTrue();

@@ -32,9 +32,11 @@ type LoadState = 'loading' | 'idle' | 'error';
  * Branch Associations panel: mirrors user-detail's Branch Assignments.
  * VRN input is only enabled when vatRegistered is true (server enforces, UI guides).
  */
+import { CustomerPointsComponent } from '../sales/rewards/customer-points.component';
+
 @Component({
   selector: 'app-customer-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, ModalComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, ModalComponent, CustomerPointsComponent],
   templateUrl: './customer-detail.component.html',
   styleUrl: './customer-detail.component.scss',
 })

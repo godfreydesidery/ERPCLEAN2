@@ -225,7 +225,57 @@ public class PriceResolutionServiceImpl implements PriceResolutionService {
             }
         }
         // 2 — List price: customer list > branch price > company default list > legacy lowest-id row.
-        return withoutVat(product, query, listPrice);
+        UnitPriceQuoteResult quoted = withoutVat(product, query, listPrice);
+        return query.quantityPrices() ? withQuantityPrice(query, factor, quoted) : quoted;
+    }
+
+    @Override
+    public Optional<BigDecimal> findQuantityPrice(SellingPriceQuery query, UnitPriceQuoteDto listQuote,
+                                                  BigDecimal totalBaseQuantity) {
+        if (listQuote.source() != PriceSource.LIST_PRICE || listQuote.priceListUid() == null) {
+            return Optional.empty();
+        }
+        Product product = products.findByCompanyIdAndId(query.companyId(), query.productId())
+                .orElseThrow(() -> new NotFoundException("Product not found."));
+        BigDecimal factor = unitFactor(product, query.unitId());
+        Optional<PriceList> list = priceLists.findByCompanyIdAndUid(
+                query.companyId(), listQuote.priceListUid());
+        if (factor == null || list.isEmpty()) {
+            return Optional.empty();
+        }
+        return priceTiers
+                .findByCompanyIdAndProductIdAndPriceListId(
+                        query.companyId(), query.productId(), list.get().getId())
+                .stream()
+                .filter(tier -> covers(tier, listQuote.currency(), totalBaseQuantity))
+                .max(java.util.Comparator.comparing(PriceTier::getMinQty))
+                .map(tier -> withoutVat(product, query, UnitPriceQuoteResult.resolved(
+                        new UnitPriceQuoteDto(tier.getUnitPriceAmount().multiply(factor),
+                                listQuote.currency(), list.get().isPriceIncludesVat(),
+                                PriceSource.TIER, listQuote.priceListUid(),
+                                listQuote.priceListName()))).price().amount())
+                .filter(amount -> amount.compareTo(listQuote.amount()) < 0);
+    }
+
+    private static boolean covers(PriceTier tier, String currency, BigDecimal quantity) {
+        return tier.getStatus() == com.erp.platform.common.domain.MasterStatus.ACTIVE
+                && currency.equalsIgnoreCase(CurrencyCode.value(tier.getCurrency()))
+                && tier.getMinQty().compareTo(quantity) <= 0
+                && (tier.getMaxQty() == null || tier.getMaxQty().compareTo(quantity) >= 0);
+    }
+
+    private UnitPriceQuoteResult withQuantityPrice(SellingPriceQuery query, BigDecimal factor,
+                                                   UnitPriceQuoteResult quoted) {
+        if (!quoted.isResolved() || factor == null) {
+            return quoted;
+        }
+        BigDecimal lineQty = query.quantity() != null ? query.quantity() : BigDecimal.ONE;
+        UnitPriceQuoteDto price = quoted.price();
+        return findQuantityPrice(query, price, lineQty.multiply(factor))
+                .map(amount -> UnitPriceQuoteResult.resolved(new UnitPriceQuoteDto(amount,
+                        price.currency(), price.vatInclusive(), PriceSource.TIER,
+                        price.priceListUid(), price.priceListName())))
+                .orElse(quoted);
     }
 
     /**
@@ -601,6 +651,8 @@ public class PriceResolutionServiceImpl implements PriceResolutionService {
             }
             case AMOUNT_DISCOUNT -> basePrice.subtract(effectValue).max(BigDecimal.ZERO);
             case OVERRIDE_PRICE  -> effectValue;
+            // Multi-buy offers are priced over a whole basket by OfferCalculator, not per item.
+            case BUY_X_GET_Y, N_FOR_PRICE -> basePrice;
         };
 
         BigDecimal discountAmount = null;

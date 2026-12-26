@@ -3,6 +3,8 @@
 // free text.
 
 import '../l10n/l10n.dart';
+import 'offers.dart';
+import 'pharmacy.dart';
 
 /// `TenderType` — CASH / MOBILE_MONEY / CHEQUE / CARD (sales enums).
 enum TenderType {
@@ -16,7 +18,12 @@ enum TenderType {
 
   /// A booking deposit used on a bill (ERP ADR-0085 C-2). Put on the sale by the
   /// server only: it is read and printed here, never offered or sent.
-  deposit('DEPOSIT', 'Deposit');
+  deposit('DEPOSIT', 'Deposit'),
+
+  /// A gift voucher and customer points (ERP ADR-0086): put on the payment by
+  /// their own buttons, never keyed as an amount.
+  voucher('VOUCHER', 'Voucher'),
+  points('POINTS', 'Points');
 
   const TenderType(this.wire, this.label);
   final String wire;
@@ -35,6 +42,8 @@ enum TenderType {
         card => t.enumLabelTenderCard,
         complimentary => t.enumLabelTenderComplimentary,
         deposit => t.enumLabelTenderDeposit,
+        voucher => t.enumLabelTenderVoucher,
+        points => t.enumLabelTenderPoints,
       };
 
   static TenderType fromWire(String? w) =>
@@ -106,6 +115,9 @@ bool refusalOffersDiscountApproval({
     errorCode != kNotOnBranchMenu &&
     !isSoldOutRefusal(errorCode) &&
     !isCreditRefusal(errorCode) &&
+    !isDispensingRefusal(errorCode) &&
+    errorCode != kPriceChanged &&
+    errorCode != kOffersOff &&
     hasUnapprovedDiscount;
 
 /// The item is on today's sold-out list, or fewer are left than were asked for

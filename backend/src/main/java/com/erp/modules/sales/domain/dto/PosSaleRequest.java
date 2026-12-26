@@ -90,7 +90,22 @@ public record PosSaleRequest(
         /** ADR-0085 A-3: set by the server for a restaurant bill; never read from a request body. */
         @JsonIgnore List<BillExtra> billExtras,
         /** ADR-0085 C-2: the booking deposit used on this bill; set by the server, never by a request. */
-        @JsonIgnore BigDecimal depositAmount
+        @JsonIgnore BigDecimal depositAmount,
+        /** ADR-0087: what the dispenser says about the medicines; null for every other sale. */
+        @Valid SaleDispensingDto dispensing,
+        /**
+         * ADR-0086: a client that shows offers sends the version it understands (1). Absent = today's
+         * prices: no offers and no quantity prices.
+         */
+        Integer offersVersion,
+        /** ADR-0086: the total the client showed; a different total is refused PRICE_CHANGED. */
+        BigDecimal expectedTotal,
+        /** ADR-0086: {@code pricedAt} of the quote; honoured for 15 minutes. */
+        java.time.Instant pricedAt,
+        /** ADR-0086: a discount off the whole bill. */
+        @Valid BillDiscountRequest billDiscount,
+        /** ADR-0086: when each line was ordered; set by the server for a restaurant bill only. */
+        @JsonIgnore List<java.time.Instant> orderedAt
 ) {
 
     /** Every field a client may send. */
@@ -104,11 +119,40 @@ public record PosSaleRequest(
                 null);
     }
 
+    /** Every field up to the restaurant's server-only parts. */
+    public PosSaleRequest(String sessionUid, Long customerId, Long agentId, String currency,
+                          List<LineItem> lines, List<PosTender> tenders,
+                          BigDecimal tenderedAmount, String notes, Boolean ageVerified,
+                          Boolean belowCostApproved, java.time.Instant capturedAt,
+                          Boolean onAccount, String creditAuthorisedByUid,
+                          List<BillExtra> billExtras, BigDecimal depositAmount) {
+        this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
+                ageVerified, belowCostApproved, capturedAt, onAccount, creditAuthorisedByUid,
+                billExtras, depositAmount, null, null, null, null, null, null);
+    }
+
     /** The same sale with exactly these server-only parts, which only the restaurant payment has. */
     public PosSaleRequest withServerParts(List<BillExtra> extras, BigDecimal deposit) {
         return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
                 tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
-                creditAuthorisedByUid, extras, deposit);
+                creditAuthorisedByUid, extras, deposit, dispensing, offersVersion, expectedTotal, pricedAt,
+                billDiscount, orderedAt);
+    }
+
+    /** The same sale, paid with exactly these tenders; everything else the till sent is kept. */
+    public PosSaleRequest withTenders(List<PosTender> paid) {
+        return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, paid,
+                tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
+                creditAuthorisedByUid, billExtras, depositAmount, dispensing, offersVersion,
+                expectedTotal, pricedAt, billDiscount, orderedAt);
+    }
+
+    /** The same sale priced for offers as of the time each line was ordered (restaurant). */
+    public PosSaleRequest withOrderTimes(List<java.time.Instant> times) {
+        return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
+                tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
+                creditAuthorisedByUid, billExtras, depositAmount, dispensing, 1, expectedTotal, pricedAt,
+                billDiscount, times);
     }
 
     /** Back-compat: every field up to {@code capturedAt}, no sale on account (pre-G-44 callers). */
@@ -238,7 +282,9 @@ public record PosSaleRequest(
             String mobileMoneyRef,
             String cardRef,
             /** COMPLIMENTARY only: the manager's step-up {@code authoriserUid}. */
-            @jakarta.validation.constraints.Size(max = 26) String authorisedByUid
+            @jakarta.validation.constraints.Size(max = 26) String authorisedByUid,
+            /** VOUCHER only: the code the customer holds (ADR-0086). Never stored or logged. */
+            @jakarta.validation.constraints.Size(max = 40) String voucherCode
     ) {
 
         /** Back-compat: a tender with no complimentary approval. */
@@ -246,7 +292,21 @@ public record PosSaleRequest(
                          Long cashBankAccountId, Long chequeId, String mobileMoneyRef,
                          String cardRef) {
             this(tenderType, amount, reference, cashBankAccountId, chequeId, mobileMoneyRef,
-                    cardRef, null);
+                    cardRef, null, null);
+        }
+
+        /** Back-compat: a tender that is not a voucher. */
+        public PosTender(TenderType tenderType, BigDecimal amount, String reference,
+                         Long cashBankAccountId, Long chequeId, String mobileMoneyRef,
+                         String cardRef, String authorisedByUid) {
+            this(tenderType, amount, reference, cashBankAccountId, chequeId, mobileMoneyRef,
+                    cardRef, authorisedByUid, null);
+        }
+
+        /** A voucher code is as good as cash, so it never reaches a log. */
+        @Override
+        public String toString() {
+            return "PosTender[tenderType=" + tenderType + ", amount=" + amount + "]";
         }
     }
 }

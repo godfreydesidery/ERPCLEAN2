@@ -102,6 +102,14 @@ public class ProductVariantServiceImpl implements ProductVariantService {
     private final AuditService audit;
     private final ProductAttributeService attributeService;
 
+    /** Set by Spring; absent in hand-built unit tests. */
+    private ProductMedicineSource medicines;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setMedicines(ProductMedicineSource medicines) {
+        this.medicines = medicines;
+    }
+
     public ProductVariantServiceImpl(ProductService productService, ProductRepository products,
                                      ProductBranchRepository productBranches,
                                      ProductBulkPackRepository bulkPacks,
@@ -418,6 +426,9 @@ public class ProductVariantServiceImpl implements ProductVariantService {
         List<ProductDto> found = variants.findSellableOfGroupAt(g.getCompanyId(), g.getId(),
                         who == null || who.branchId() == null ? NONE : who.branchId())
                 .stream().map(ProductDto::from).toList();
+        if (medicines != null) {
+            found = medicines.attach(g.getCompanyId(), found);
+        }
         return withVariants(g.getCompanyId(), found).stream()
                 .sorted(Comparator.comparing(
                         p -> p.attributes() == null ? List.of() : p.attributes(), BY_VALUES))

@@ -16,5 +16,9 @@ public enum TenderType {
     CARD,
     COMPLIMENTARY,
     /** A booking deposit used on the bill (V142); debits CUSTOMER_DEPOSITS, never a till account. */
-    DEPOSIT
+    DEPOSIT,
+    /** A gift or refund voucher (ADR-0086, V145); debits what is owed on vouchers. */
+    VOUCHER,
+    /** Customer points (ADR-0086, V145); debits what is owed on points. */
+    POINTS
 }

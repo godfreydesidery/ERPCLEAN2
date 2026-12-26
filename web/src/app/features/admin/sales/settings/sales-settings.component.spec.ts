@@ -572,3 +572,64 @@ describe('SalesSettingsComponent', () => {
     }
   });
 });
+
+describe('SalesSettingsComponent pharmacy settings (ADR-0087)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function load(settings: object) {
+    makeBed();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SalesSettingsComponent);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/by-company/CO1`).flush(settings);
+    fixture.detectChanges();
+    return { http, fixture, comp: fixture.componentInstance };
+  }
+
+  it('shows the two pharmacy settings and saves them', () => {
+    const { http, fixture, comp } = load({ ...STUB_SETTINGS, prescriptionAction: 'OFF', controlledSecondPerson: false });
+    expect(fixture.nativeElement.querySelector('#prescriptionAction')).not.toBeNull();
+    comp.fPrescriptionAction.set('REQUIRE');
+    comp.fControlledSecondPerson.set(true);
+    expect(comp.prescriptionHint()).toContain('cannot sell');
+    comp.save();
+    const put = http.expectOne(BASE);
+    expect(put.request.body.prescriptionAction).toBe('REQUIRE');
+    expect(put.request.body.controlledSecondPerson).toBe(true);
+  });
+
+  it('shows and sends nothing when the server has no such fields', () => {
+    const { http, fixture, comp } = load(STUB_SETTINGS);
+    expect(fixture.nativeElement.querySelector('#prescriptionAction')).toBeNull();
+    comp.save();
+    expect('prescriptionAction' in http.expectOne(BASE).request.body).toBe(false);
+  });
+});
+
+describe('SalesSettingsComponent — offers switch (ADR-0086)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function load() {
+    makeBed();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SalesSettingsComponent);
+    fixture.detectChanges();
+    http.expectOne(`${BASE}/by-company/CO1`).flush({ ...STUB_SETTINGS, offersEnabled: false });
+    fixture.detectChanges();
+    return { http, fixture, comp: fixture.componentInstance };
+  }
+
+  it('lists what becomes live before the switch is saved, then saves it', () => {
+    const { http, fixture, comp } = load();
+    comp.setOffersEnabled(true);
+    http.expectOne((r) => r.url.endsWith('/pricing-rules/promotions')).flush({
+      data: [{ uid: 'OF1', name: 'Friday offer', status: 'ACTIVE', effectiveFrom: '2000-01-01',
+        effectiveTo: '2999-12-31', target: 'ALL', effect: 'PERCENT_DISCOUNT', effectValue: 5, runDays: 16 }],
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('5% off every item, every Friday');
+
+    comp.save();
+    expect(http.expectOne(BASE).request.body.offersEnabled).toBe(true);
+  });
+});

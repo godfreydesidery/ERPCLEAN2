@@ -13,6 +13,7 @@ import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart'
     show askTenderReference, tenderReferenceRequired, withTenderReference;
 import '../payment/pending_sale_recovery.dart';
+import '../register/offer_widgets.dart';
 
 /// What the customer adds on top of the returned items, as keyed at the till.
 class ExchangePayment {
@@ -43,7 +44,8 @@ Future<bool> basketReadyForExchange(
     showToast(context, problem);
     return false;
   }
-  return resolvePendingSale(context, ref);
+  if (!await resolvePendingSale(context, ref) || !context.mounted) return false;
+  return basketPriced(context, ref);
 }
 
 /// Shows what the exchange comes to and takes the difference (ERP ADR-0080).

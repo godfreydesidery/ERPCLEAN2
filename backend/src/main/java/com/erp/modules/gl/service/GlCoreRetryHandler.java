@@ -68,7 +68,8 @@ public class GlCoreRetryHandler implements GlPostingRetryHandler {
                     decimal(a, "gross"), decimal(a, "net"), decimal(a, "vat"), r.postingDate(),
                     longValue(a, "costCentreValueId"), longValue(a, "departmentValueId"),
                     longValue(a, "projectId"), longValue(a, "projectTaskId"),
-                    decimal(a, GLPostingSafeInvoker.SERVICE_CHARGE_NET));
+                    decimal(a, GLPostingSafeInvoker.SERVICE_CHARGE_NET),
+                    decimal(a, "toVoucher"), decimal(a, "toPoints"));
             case JOURNAL_DRAFT -> {
                 JournalEntryDraft d = mapper.convertValue(a.path("draft"), JournalEntryDraft.class);
                 yield invoker.postInNewTx(new JournalEntryDraft(d.companyId(), d.branchId(),

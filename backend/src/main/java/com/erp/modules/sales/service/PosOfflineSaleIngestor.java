@@ -1,5 +1,6 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.sales.domain.dto.DispensedSaleDto;
 import com.erp.modules.gl.domain.dto.FiscalPeriodDto;
 import com.erp.modules.gl.domain.enums.PeriodStatus;
 import com.erp.modules.gl.service.FiscalCalendarService;
@@ -95,6 +96,14 @@ public class PosOfflineSaleIngestor {
     /** ADR-0085 D: the restaurant part of a sale. */
     private final RestaurantOfflineSales restaurant;
 
+    /** ADR-0086; a setter so hand-built services keep compiling. */
+    private OfferUsageRecorder offerUsage;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOfferUsage(OfferUsageRecorder offerUsage) {
+        this.offerUsage = offerUsage;
+    }
+
     public PosOfflineSaleIngestor(PosSessionRepository sessions, SalesInvoiceRepository invoices,
                                   SalesInvoiceService invoiceService, ProductRepository products,
                                   UnitOfMeasureRepository units, CustomerRepository customers,
@@ -127,6 +136,14 @@ public class PosOfflineSaleIngestor {
         this.calendar = calendar;
         this.numberGen = numberGen;
         this.audit = audit;
+    }
+
+    /** ADR-0087; a setter so hand-built ingestors keep compiling. */
+    private DispensingRules dispensing;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDispensing(DispensingRules dispensing) {
+        this.dispensing = dispensing;
     }
 
     // -------------------------------------------------------------------------
@@ -278,6 +295,13 @@ public class PosOfflineSaleIngestor {
                             null, null, null, line.unitPrice(), line.saleAmount(),
                             line.serialNumbers()),
                     Boolean.TRUE.equals(line.priceInclusive()));
+            if (line.offerUid() != null && line.offerDiscount() != null) {
+                String mismatch = invoiceService.applyOfflineOffer(draft.uid(), added.uid(),
+                        line.offerUid(), line.offerDiscount(), line.quantity(), sale.soldAt());
+                if (mismatch != null) {
+                    priceNotes.add(mismatch);
+                }
+            }
             if (added.priceOverridden()) {
                 priceNotes.add(product.getName() + ": sold at " + line.unitPrice().toPlainString()
                         + ", price now " + added.listPriceAmount().toPlainString());
@@ -349,7 +373,8 @@ public class PosOfflineSaleIngestor {
                     OfflineReviewKind.NEGATIVE_STOCK, String.join("; ", shortNotes), actor));
         }
         List<String> belowCost = belowCostGuard.offlineBelowCostDetails(companyId, till.getBranchId(),
-                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId()).stream()
+                offerUsage.judgedForCost(companyId,
+                                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId())).stream()
                         // A charge has no cost to be below.
                         .filter(l -> l.getPriceSource() == null || !l.getPriceSource().isBillExtra())
                         .map(l -> new BelowCostGuard.PricedLine(l.getProductId(), l.getProductName(),
@@ -369,6 +394,20 @@ public class PosOfflineSaleIngestor {
                     OfflineReviewKind.CLOSED_PERIOD,
                     "Sold on " + soldOn + ", in a closed accounting period. The posting waits in the"
                     + " GL posting exceptions until the period is reopened.", actor));
+        }
+
+        // ADR-0087: the sale stands; a missing prescription is only listed, naming no patient.
+        String noRx = dispensing == null ? null : dispensing.offline(new DispensedSaleDto(companyId,
+                till.getBranchId(), invoice.getId(), invoice.getUid(), sale.soldAt(),
+                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId()).stream()
+                        .map(l -> new DispensedSaleDto.Line(l.getId(), l.getProductId(),
+                                l.getProductName(), l.getQtyInBase()))
+                        .toList()), sale.prescription());
+        if (noRx != null) {
+            flags.add(OfflineReviewKind.NO_PRESCRIPTION.name());
+            reviews.save(PosOfflineReview.flagged(companyId, till.getBranchId(), till.getId(),
+                    sessionId, invoice.getId(), sale.offlineNumber(),
+                    OfflineReviewKind.NO_PRESCRIPTION, noRx, actor));
         }
 
         Map<String, Object> detail = new LinkedHashMap<>();

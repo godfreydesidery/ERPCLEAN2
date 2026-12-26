@@ -1350,3 +1350,24 @@ describe('SalesInvoiceDetailComponent — sale without VAT', () => {
     expect(text()).toContain('Export, document EXP-7');
   });
 });
+
+describe('SalesInvoiceDetailComponent — offers (ADR-0086)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('names the offer on the line and reprices the draft on request', async () => {
+    makeBed({ lines: [{ ...STUB_LINE, promotionId: '3', promotionName: 'Friday offer',
+      promotionDiscountAmount: 50 } as typeof STUB_LINE] });
+    const refreshOffers = vi.fn(() => of({}));
+    (TestBed.inject(SalesService) as unknown as Record<string, unknown>)['refreshOffers'] = refreshOffers;
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Friday offer');
+    expect(fixture.componentInstance.canRefreshOffers()).toBe(true);
+    fixture.componentInstance.refreshOffers();
+    expect(refreshOffers).toHaveBeenCalledWith('INV-UID-1');
+  });
+});

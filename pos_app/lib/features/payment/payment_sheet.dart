@@ -16,13 +16,16 @@ import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/customer_account.dart';
 import '../../models/enums.dart';
+import '../../models/offers.dart';
 import '../../models/parties.dart';
+import '../../models/pharmacy.dart';
 import '../../models/restaurant.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
 import '../../offline/offline_providers.dart';
 import '../../services/customer_display/customer_display.dart';
 import '../../state/app_controller.dart';
+import '../../state/basket_offers.dart';
 import '../../state/cart_controller.dart';
 import '../../state/price_cache.dart';
 import '../../state/pending_sale_store.dart';
@@ -34,6 +37,10 @@ import '../auth/approval_dialog.dart';
 import '../customer_account/customer_account.dart';
 import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
+import '../pharmacy/dispensing.dart';
+import '../register/offer_widgets.dart';
+import '../../models/rewards.dart';
+import '../rewards/rewards.dart';
 import '../receipt/receipt_view.dart';
 import '../register/batch_entry.dart';
 import '../register/serial_entry.dart';
@@ -57,6 +64,8 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
   }
   // ERP ADR-0078: a phone is paid for only once its IMEI is known.
   if (!await completeSerials(context, ref) || !context.mounted) return;
+  // ERP ADR-0087: a prescription medicine needs its prescription.
+  if (!await completeDispensing(context, ref) || !context.mounted) return;
   // An earlier attempt whose outcome is still unknown must be settled FIRST.
   // Ringing a new basket on top of one is how the same sale gets charged twice.
   if (!await resolvePendingSale(context, ref)) return;
@@ -71,6 +80,8 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
     await showCustomerPicker(context, ref);
     if (!context.mounted || ref.read(cartProvider).customer == null) return;
   }
+  // ERP ADR-0086: the total the customer is told is the server's own.
+  if (!await basketPriced(context, ref) || !context.mounted) return;
   _offlineHandoffKey = null;
   final receipt = await showDialog<Receipt>(
     context: context,
@@ -319,6 +330,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   bool _offerExpiredBill = false;
   String? _expiredAuthoriserUid;
 
+  /// Set when the server refused the sale over a medicine (ERP ADR-0087).
+  String? _dispensingCode;
+
   /// The on-account amount the cashier last confirmed, so a retry after a
   /// manager's approval does not ask again for the same figure.
   double? _onAccountConfirmed;
@@ -390,6 +404,114 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     _setAmount(left > 0
         ? left.toStringAsFixed(minorUnitsFor(ref.read(cartProvider).currency))
         : '');
+  }
+
+  Rewards? get _rewards =>
+      ref.read(rewardsProvider(rewardsCustomerId(ref.read(cartProvider).customer,
+              ref.read(appControllerProvider).defaultCustomer))).value;
+
+  double _paidBy(TenderType type) =>
+      _tenders.where((t) => t.tenderType == type).fold(0.0, (s, t) => s + t.amount);
+
+  /// Puts a voucher on the payment: what is keyed, else all that is left to
+  /// pay, but never more than either the voucher or the bill. The rest is paid
+  /// another way, and what stays on the voucher is the customer's.
+  Future<void> _addVoucher() async {
+    final v = await askVoucher(context,
+        currency: ref.read(cartProvider).currency,
+        taken: {for (final t in _tenders) ?t.voucherCode});
+    if (v == null || !mounted) return;
+    final due = _remaining;
+    final amount = math.min(v.check.balance, _typed > 0 ? math.min(_typed, due) : due);
+    if (amount <= 0) return;
+    setState(() {
+      _tenders.add(PosTender(
+          tenderType: TenderType.voucher,
+          amount: amount,
+          voucherCode: v.code,
+          voucherLast4: v.check.last4,
+          voucherLeft: v.check.balance - amount));
+      _amountCtrl.clear();
+    });
+    showToast(
+        context,
+        context.l10n
+            .vchAdded(formatAmount(amount), formatAmount(v.check.balance - amount)),
+        ok: true);
+  }
+
+  Future<void> _addPoints(Rewards rewards) async {
+    final points = await askPoints(context,
+        rewards: rewards,
+        due: _remaining + _paidBy(TenderType.points),
+        currency: ref.read(cartProvider).currency);
+    if (points == null || !mounted) return;
+    setState(() {
+      _tenders.removeWhere((t) => t.tenderType == TenderType.points);
+      _tenders.add(PosTender(
+          tenderType: TenderType.points,
+          amount: roundMinor(points * rewards.pointValue,
+              minorUnitsFor(ref.read(cartProvider).currency))));
+      _amountCtrl.clear();
+    });
+  }
+
+  /// Voucher and points (ERP ADR-0086). Nothing where the company has neither.
+  Widget _rewardButtons() {
+    final customer = ref.watch(cartProvider).customer;
+    final counter = ref.watch(appControllerProvider.select((a) => a.defaultCustomer));
+    final r = ref.watch(rewardsProvider(rewardsCustomerId(customer, counter))).value;
+    if (r == null || !r.any) return const SizedBox.shrink();
+    final t = context.l10n;
+    final free = !_busy && !_ambiguous && !_hasUnpriced;
+    final named = rewardsCustomerId(customer, counter).isNotEmpty;
+    final usable = named &&
+        r.canUsePoints &&
+        r.pointsFor(_remaining + _paidBy(TenderType.points)) >= math.max(1, r.minPointsToUse);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(children: [
+            if (r.vouchersEnabled)
+              Expanded(
+                child: OrbixButton(
+                    key: const Key('pay-voucher'),
+                    label: TenderType.voucher.labelIn(t),
+                    icon: tenderIcon(TenderType.voucher),
+                    kind: BtnKind.ghost,
+                    block: true,
+                    onPressed: free && _remaining > 0 ? _addVoucher : null),
+              ),
+            if (r.vouchersEnabled && r.pointsEnabled) const SizedBox(width: 8),
+            if (r.pointsEnabled)
+              Expanded(
+                child: OrbixButton(
+                    key: const Key('pay-points'),
+                    label: TenderType.points.labelIn(t),
+                    icon: tenderIcon(TenderType.points),
+                    kind: BtnKind.ghost,
+                    block: true,
+                    onPressed: free && usable ? () => _addPoints(r) : null),
+              ),
+          ]),
+          if (r.pointsEnabled)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                  !named
+                      ? t.ptsNeedCustomer
+                      : r.points > 0 && r.points < r.minPointsToUse
+                          ? t.ptsHasTooFew(formatAmount(r.points, decimals: 0),
+                              formatAmount(r.minPointsToUse, decimals: 0))
+                          : t.ptsHas(formatAmount(r.points, decimals: 0),
+                              formatAmount(r.points * r.pointValue)),
+                  style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
+            ),
+        ],
+      ),
+    );
   }
 
   void _removeTender(int i) => setState(() => _tenders.removeAt(i));
@@ -469,7 +591,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // manager approval) before reaching the request, and _busy is false across
     // those gaps — so two taps could otherwise queue two runs of this method.
     if (_busy) return;
-    final cart = ref.read(cartProvider);
+    var cart = ref.read(cartProvider);
     final app = ref.read(appControllerProvider);
     final session = app.shift;
     if (session == null) return;
@@ -482,6 +604,19 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         _amountCtrl.clear();
       });
     }
+
+    // Neither ever gives change: the bill got smaller since they were added.
+    if (!_ambiguous &&
+        _paidBy(TenderType.voucher) + _paidBy(TenderType.points) > _gross + 0.0001) {
+      _dropPayment();
+      showToast(context, context.l10n.offerNewTotal(formatAmount(_gross)));
+      return;
+    }
+
+    // A quote does not live for ever. A retry of an unanswered sale goes as it was.
+    if (_resto == null && !_ambiguous && !await _reprice()) return;
+    if (!mounted) return;
+    cart = ref.read(cartProvider);
 
     final hasUnpriced = _hasUnpriced;
     final knownGross = !hasUnpriced && _gross > 0;
@@ -651,6 +786,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _offerDiscountApproval = false;
       _offerCreditApproval = false;
       _expiredLines = const [];
+      _dispensingCode = null;
     });
     final pendingStore = ref.read(pendingSaleStoreProvider);
     try {
@@ -688,6 +824,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             clientTxnId: _txnId,
             tenderedAmount: tendered);
       }
+      receipt = receipt.withVouchers(tenders ?? const []);
       // Hand the receipt back BEFORE releasing the slot. If the sheet was disposed
       // while the POST was in flight there is no route to pop, so the slot is left
       // armed on purpose: the next launch replays under the SAME key, gets the same
@@ -766,11 +903,36 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             tenderedAmount: tendered);
       }
       if (!mounted) return;
-      Navigator.of(context).pop(receipt);
+      Navigator.of(context).pop(receipt.withVouchers(tenders ?? const []));
     } on ApiException catch (e) {
       await _handleRingFailure(e, null);
     }
   }
+
+  /// Prices the basket again when its price is gone or old. False when there is
+  /// no price, or the total moved: the payment taken was for another total.
+  Future<bool> _reprice() async {
+    final before = _gross;
+    setState(() => _busy = true);
+    final problem = await ref.read(basketOffersProvider.notifier).ensure();
+    if (!mounted) return false;
+    setState(() => _busy = false);
+    if (problem != null) {
+      showToast(context, problem);
+      return false;
+    }
+    if ((_gross - before).abs() < 0.0001) return true;
+    _dropPayment();
+    showToast(context, context.l10n.offerNewTotal(formatAmount(_gross)));
+    return false;
+  }
+
+  void _dropPayment() => setState(() {
+        _tenders.clear();
+        _amountCtrl.clear();
+        _refAnswers.clear();
+        _onAccountConfirmed = null;
+      });
 
   /// Decides what the refusal means for the till.
   ///
@@ -830,7 +992,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       status: status,
       errorCode: e.errorCode,
       hasUnapprovedDiscount: _resto == null
-          ? ref.read(cartProvider).linesNeedingDiscountApproval.isNotEmpty
+          ? ref.read(cartProvider).linesNeedingDiscountApproval.isNotEmpty ||
+              ref.read(cartProvider).billDiscountUnapproved
           : (_quote?.discountTotal ?? 0) > 0 && _discAuthoriserUid == null,
     );
     // A refused complimentary approval is asked for again on the next attempt.
@@ -852,10 +1015,36 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       if (uid != null) ref.invalidate(customerAccountProvider(uid));
     }
 
+    // ERP ADR-0086: an offer began, ended or ran out since the price was shown.
+    // Nothing was written: show the new total and take the payment again.
+    String? moved;
+    if (_resto == null && !undecided && (code == kPriceChanged || code == kOffersOff)) {
+      final offers = ref.read(basketOffersProvider.notifier);
+      if (code == kOffersOff) {
+        ref.read(cartProvider.notifier).setBillDiscount(null);
+        await offers.refresh(force: true);
+      }
+      offers.priceChanged();
+      final problem = await offers.ensure();
+      if (!mounted) return;
+      _dropPayment();
+      moved = problem ?? context.l10n.offerNewTotal(formatAmount(_gross));
+    }
+
+    // ERP ADR-0086: a refused voucher or points come off the payment, so the
+    // cashier takes that part another way.
+    if (!undecided && (isVoucherRefusal(code) || isPointsRefusal(code))) {
+      final type = isVoucherRefusal(code) ? TenderType.voucher : TenderType.points;
+      _tenders.removeWhere((t) => t.tenderType == type);
+      ref.invalidate(
+          rewardsProvider(rewardsCustomerId(ref.read(cartProvider).customer,
+              ref.read(appControllerProvider).defaultCustomer)));
+    }
+
     setState(() {
       _busy = false;
       _ambiguous = undecided;
-      _rejection = undecided ? null : e.message;
+      _rejection = undecided ? null : moved ?? e.message;
       // Keep the server's own words either way. When the outcome is undecided the
       // banner above still leads with "press Retry"; this only preserves the
       // explanation that used to be dropped on the floor.
@@ -863,6 +1052,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _offerDiscountApproval = canApprove;
       _offerCreditApproval = canApproveCredit;
       _expiredLines = expiredLines;
+      _dispensingCode = _resto == null && !undecided && isDispensingRefusal(e.errorCode)
+          ? e.errorCode
+          : null;
       _offerExpiredBill = _resto != null &&
           status == PosSaleFlowStatus.rejected &&
           e.errorCode == kExpiredStockApprovalRequired;
@@ -871,7 +1063,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       showToast(context, context.l10n.payBasketTooOld);
       return;
     }
-    if (!e.isAmbiguousWrite) showToast(context, e.message);
+    if (!e.isAmbiguousWrite) showToast(context, moved ?? e.message);
   }
 
   /// Asks a manager to authorise the discounts the server would not take on the
@@ -909,12 +1101,17 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       await _complete();
       return;
     }
-    final lines = ref.read(cartProvider).linesNeedingDiscountApproval;
-    if (lines.isEmpty) return;
-    final detail = lines
-        .map((l) =>
-            context.l10n.payDiscountLineDetail(l.product.name, formatAmount(l.lineDiscountAmount)))
-        .join('\n');
+    final cart = ref.read(cartProvider);
+    final lines = cart.linesNeedingDiscountApproval;
+    final bill = cart.billDiscountUnapproved ? cart.billDiscount : null;
+    if (lines.isEmpty && bill == null) return;
+    final detail = [
+      for (final l in lines)
+        context.l10n.payDiscountLineDetail(l.product.name, formatAmount(l.lineDiscountAmount)),
+      if (bill != null)
+        context.l10n.billDiscApproval(formatAmount(cart.quote?.billDiscountAmount ?? 0),
+            bill.reason.labelIn(context.l10n)),
+    ].join('\n');
     final approval = await showManagerApproval(
       context,
       ref,
@@ -935,6 +1132,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     for (final l in lines) {
       ctrl.setDiscountAuthorisation(l.localId, uid, approval.approverLabel);
     }
+    if (bill != null) ctrl.approveBillDiscount(uid);
     setState(() {
       _rejection = null;
       _serverDetail = null;
@@ -1001,6 +1199,37 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       _serverDetail = null;
     });
     showToast(context, context.l10n.payApprovedBy(approval.approverLabel), ok: true);
+    await _complete();
+  }
+
+  /// Reopens the medicines after the server refused one, then retries under the
+  /// SAME key: nothing was written.
+  Future<void> _fixDispensingAndRetry() async {
+    final code = _dispensingCode;
+    if (_busy || code == null) return;
+    setState(() => _dispensingCode = null);
+    final before = ref.read(cartProvider).previewSubtotal;
+    final again = await fixDispensing(context, ref, code);
+    if (!mounted) return;
+    if (!again) {
+      setState(() => _dispensingCode = code);
+      return;
+    }
+    // A prescription may have added medicines: the payment was for another total.
+    if (ref.read(cartProvider).previewSubtotal != before) {
+      setState(() {
+        _tenders.clear();
+        _amountCtrl.clear();
+        _rejection = null;
+        _serverDetail = null;
+      });
+      showToast(context, context.l10n.pharmTotalChanged);
+      return;
+    }
+    setState(() {
+      _rejection = null;
+      _serverDetail = null;
+    });
     await _complete();
   }
 
@@ -1148,6 +1377,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       final crowded = _rejection != null ||
           _ambiguous ||
           _hasExtras ||
+          (_resto == null && ref.read(basketOffersProvider).enabled) ||
+          (_rewards?.any ?? false) ||
           (customer != null && !customer.isWalkIn);
       body = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1255,6 +1486,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           ),
           const SizedBox(height: 16),
           _tenderTypes(),
+          _rewardButtons(),
           const SizedBox(height: 14),
           if (compact || shrinkList)
             _tenderList(shrink: true)
@@ -1264,6 +1496,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           const Divider(),
           ..._chargeRows(),
           _summaryRow(context.l10n.payTotal, _billTotal, bold: true),
+          if (_resto == null && (cart.quote?.offerSaving ?? 0) > 0)
+            _summaryRow(context.l10n.offerYouSaved, cart.quote!.offerSaving, accent: true),
           ..._depositRows(),
           _summaryRow(context.l10n.payPaid, _paid),
           if (_onAccount && _onAccountPreview > 0)
@@ -1496,7 +1730,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           ),
           child: Row(
             children: [
-              Text(t.tenderType.label,
+              Text(
+                  t.voucherLast4 == null
+                      ? t.tenderType.labelIn(context.l10n)
+                      : '${t.tenderType.labelIn(context.l10n)} ··${t.voucherLast4}',
                   style: const TextStyle(
                       color: AppColors.ink2, fontWeight: FontWeight.w600)),
               const SizedBox(width: 10),
@@ -1641,6 +1878,20 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
           // failure routes to the ambiguous banner, which says to press Retry.
           Text(context.l10n.payNothingCharged,
               style: const TextStyle(color: AppColors.ink2, fontSize: 11.5)),
+          if (_dispensingCode != null) ...[
+            const SizedBox(height: 8),
+            Text(dispensingHint(context.l10n, _dispensingCode!),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 8),
+            OrbixButton(
+              key: const Key('pay-check-medicines'),
+              label: context.l10n.pharmCheckMedicines,
+              icon: Icons.medication_outlined,
+              kind: BtnKind.ghost,
+              block: true,
+              onPressed: _busy ? null : _fixDispensingAndRetry,
+            ),
+          ],
           if (_offerCreditApproval) ...[
             const SizedBox(height: 10),
             OrbixButton(
@@ -1729,7 +1980,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          if (_resto != null) ...[
+          if (_resto != null || ref.watch(basketOffersProvider).enabled) ...[
             _discountRow(),
             const SizedBox(height: 4),
           ],
@@ -1782,34 +2033,82 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// Restaurant order discount: a percent or an amount, priced exactly by the
   /// server (quote) before anything is paid.
   Widget _discountRow() {
-    final off = _quote?.discountTotal ?? 0;
+    final basket = _resto == null ? ref.watch(cartProvider) : null;
+    final off = basket != null
+        ? basket.quote?.billDiscountAmount ?? 0
+        : _quote?.discountTotal ?? 0;
+    final percent = basket != null ? basket.billDiscount?.percent : _discPercent;
     return Row(
       children: [
-        Text(context.l10n.payDiscount,
-            style: const TextStyle(color: AppColors.ink2, fontSize: 12.5)),
-        const SizedBox(width: 8),
         Expanded(
-          child: off > 0
-              ? Text(
-                  '− ${formatAmount(off)}${_discPercent != null ? ' (${formatAmount(_discPercent!, decimals: 0)}%)' : ''}',
-                  overflow: TextOverflow.ellipsis,
-                  style: numStyle(size: 13, weight: FontWeight.w700, color: AppColors.payD))
-              : const SizedBox.shrink(),
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(basket != null ? context.l10n.billDiscTitle : context.l10n.payDiscount,
+                  style: const TextStyle(color: AppColors.ink2, fontSize: 12.5)),
+              if (off > 0)
+                Text(
+                    '− ${formatAmount(off)}${percent != null ? ' (${formatAmount(percent, decimals: 0)}%)' : ''}',
+                    overflow: TextOverflow.ellipsis,
+                    style: numStyle(size: 13, weight: FontWeight.w700, color: AppColors.payD)),
+            ],
+          ),
         ),
         if (off > 0)
           IconButton(
             tooltip: context.l10n.payRemoveDiscount,
             visualDensity: VisualDensity.compact,
-            onPressed: _busy ? null : _clearDiscount,
+            onPressed: _busy || _ambiguous
+                ? null
+                : basket != null
+                    ? () => _setBillDiscount(null)
+                    : _clearDiscount,
             icon: const Icon(Icons.close, size: 18),
           ),
         TextButton.icon(
-          onPressed: _busy ? null : _askDiscount,
+          key: const Key('pay-bill-discount'),
+          onPressed: _busy || _ambiguous
+              ? null
+              : basket != null
+                  ? _askBillDiscount
+                  : _askDiscount,
           icon: const Icon(Icons.percent, size: 16),
           label: Text(off > 0 ? context.l10n.payDiscountChange : context.l10n.commonAdd),
         ),
       ],
     );
+  }
+
+  Future<void> _askBillDiscount() async {
+    final answer =
+        await askBillDiscount(context, currency: ref.read(cartProvider).currency);
+    if (answer != null && mounted) await _setBillDiscount(answer);
+  }
+
+  /// Puts [discount] on the bill, or takes it off, and shows the new total. A
+  /// discount the server will not price is not kept.
+  Future<void> _setBillDiscount(BillDiscount? discount) async {
+    final cart = ref.read(cartProvider.notifier);
+    final before = ref.read(cartProvider).billDiscount;
+    cart.setBillDiscount(discount);
+    setState(() => _busy = true);
+    final offers = ref.read(basketOffersProvider.notifier);
+    final problem = await offers.ensure();
+    if (!mounted) return;
+    if (problem != null) {
+      cart.setBillDiscount(before);
+      await offers.ensure();
+      if (!mounted) return;
+    }
+    setState(() {
+      _busy = false;
+      _rejection = null;
+      _offerDiscountApproval = false;
+    });
+    _dropPayment();
+    showToast(context, problem ?? context.l10n.payDiscountApplied(formatAmount(_gross)),
+        ok: problem == null);
   }
 
   void _clearDiscount() => setState(() {
@@ -1942,7 +2241,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       SizedBox(width: 46, height: 34, child: _quickBtn(label, onTap));
 
   Widget _quickCash() {
-    final presets = _presets(_gross);
+    // What is still to pay: part may be on points, a voucher or another tender.
+    final due = _remaining > 0 ? _remaining : _gross;
+    final presets = _presets(due);
     return GridView.count(
       crossAxisCount: 4,
       shrinkWrap: true,
@@ -1952,7 +2253,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       childAspectRatio: 2,
       children: [
         for (final p in presets)
-          _quickBtn(p == _gross ? context.l10n.payExact : formatAmount(p, decimals: 0),
+          _quickBtn(p == due ? context.l10n.payExact : formatAmount(p, decimals: 0),
               () => _setAmount(p.toStringAsFixed(2))),
       ],
     );
@@ -2047,18 +2348,34 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
 
 /// The order discount a cashier keys: a percent or an amount, never both.
 Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext context,
-    {required String currency}) {
+    {required String currency}) async {
+  final a = await _askDiscountOf(context, currency: currency, forBill: false);
+  return a == null ? null : (percent: a.percent, amount: a.amount);
+}
+
+/// The discount on a shop's bill, which also says why (ERP ADR-0086).
+Future<BillDiscount?> askBillDiscount(BuildContext context, {required String currency}) async {
+  final a = await _askDiscountOf(context, currency: currency, forBill: true);
+  return a == null ? null : BillDiscount(percent: a.percent, amount: a.amount, reason: a.reason!);
+}
+
+Future<({double? percent, double? amount, BillDiscountReason? reason})?> _askDiscountOf(
+    BuildContext context,
+    {required String currency, required bool forBill}) {
   final ctrl = TextEditingController();
+  BillDiscountReason? reason;
   var byPercent = true;
-  return showDialog<({double? percent, double? amount})>(
+  return showDialog<({double? percent, double? amount, BillDiscountReason? reason})>(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
         final value = double.tryParse(ctrl.text.trim()) ?? 0;
-        final valid = value > 0 && (!byPercent || value <= 100);
+        final valid =
+            value > 0 && (!byPercent || value <= 100) && (!forBill || reason != null);
         return AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-          title: Text(context.l10n.payDiscount),
+          title: Text(forBill ? context.l10n.billDiscTitle : context.l10n.payDiscount),
+          scrollable: true,
           content: SizedBox(
             width: 360,
             child: Column(
@@ -2094,6 +2411,25 @@ Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext conte
                     child: Text(context.l10n.payMax100,
                         style: const TextStyle(color: AppColors.danger, fontSize: 12)),
                   ),
+                if (forBill) ...[
+                  const SizedBox(height: 14),
+                  Text(context.l10n.billDiscReason,
+                      style: const TextStyle(fontSize: 12.5, color: AppColors.ink2)),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final r in BillDiscountReason.values)
+                        ChoiceChip(
+                          key: ValueKey('bill-reason-${r.wire}'),
+                          label: Text(r.labelIn(context.l10n)),
+                          selected: reason == r,
+                          onSelected: (_) => setState(() => reason = r),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -2105,7 +2441,12 @@ Future<({double? percent, double? amount})?> askOrderDiscount(BuildContext conte
               label: context.l10n.commonApply,
               onPressed: valid
                   ? () => Navigator.pop(
-                      context, (percent: byPercent ? value : null, amount: byPercent ? null : value))
+                      context,
+                      (
+                        percent: byPercent ? value : null,
+                        amount: byPercent ? null : value,
+                        reason: reason,
+                      ))
                   : null,
             ),
           ],
@@ -2280,6 +2621,8 @@ IconData tenderIcon(TenderType t) => switch (t) {
       TenderType.cheque => Icons.receipt_long_outlined,
       TenderType.complimentary => Icons.card_giftcard,
       TenderType.deposit => Icons.event_available_outlined,
+      TenderType.voucher => Icons.redeem_outlined,
+      TenderType.points => Icons.stars_outlined,
     };
 
 /// What stops a split from completing, or null when it covers the bill. Only

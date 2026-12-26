@@ -466,6 +466,8 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
   color: var(--erp-text-2);
   border-top: 1px solid var(--erp-border);
 }
+/* On a real <tfoot> the totals are table rows; as a flex strip they stretch the first column. */
+tfoot.erp-tfoot { display: table-footer-group; }
 .erp-pager { margin-left: auto; display: flex; gap: 0.25rem; }
 .erp-pager .pg {
   border: 1px solid var(--erp-border);
@@ -1063,4 +1065,14 @@ body.app-modal-open .shell-main { overflow: hidden; }
 .erp-select-panel__empty {
   padding: 0.75rem 0.65rem;
   color: var(--erp-text-3);
+}
+
+/* Print one part of a page: the screen adds body.print-region around window.print(). */
+@media print {
+  body.print-region * { visibility: hidden; }
+  body.print-region .print-area, body.print-region .print-area * { visibility: visible; }
+  body.print-region .print-area { position: absolute; left: 0; top: 0; width: 100%; }
+  body.print-region .no-print { display: none !important; }
+  body.print-region .print-area .erp-table-wrap { overflow: visible; box-shadow: none; }
+  body.print-region .print-area .erp-table th, body.print-region .print-area .erp-table td { white-space: normal; }
 }

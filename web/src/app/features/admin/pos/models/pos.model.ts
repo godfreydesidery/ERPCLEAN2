@@ -122,7 +122,7 @@ export interface PosTillHealthDto {
 
 // ── Offline POS (ADR-0068) ────────────────────────────────────────────────────
 
-export type OfflineReviewKind = 'PRICE_DIFFERENCE' | 'NEGATIVE_STOCK' | 'CLOSED_PERIOD' | 'BELOW_COST' | 'HELD';
+export type OfflineReviewKind = 'PRICE_DIFFERENCE' | 'NEGATIVE_STOCK' | 'CLOSED_PERIOD' | 'BELOW_COST' | 'HELD' | 'NO_PRESCRIPTION';
 export type OfflineReviewStatus = 'OPEN' | 'ACKNOWLEDGED';
 
 export interface OfflineReviewDto {
@@ -397,4 +397,58 @@ export interface PosSaleRequest {
   lines: PosSaleLineRequest[];
   tenderedAmount: string;
   notes?: string;
+  /** ADR-0086: sent when the screen shows offer prices. */
+  offersVersion?: number;
+  expectedTotal?: number;
+  pricedAt?: string;
+  billDiscount?: BillDiscountRequest;
+}
+
+// ── Offers and bill discount at the till (ADR-0086) ─────────────────────────
+
+export type BillDiscountReason =
+  | 'DAMAGED' | 'LOYAL_CUSTOMER' | 'BULK_BUY' | 'PRICE_MATCH' | 'ROUNDING' | 'OTHER';
+
+/** `percent` or `amount` (VAT included), never both. */
+export interface BillDiscountRequest {
+  percent?: number;
+  amount?: number;
+  reason: BillDiscountReason;
+  authorisedByUid?: string;
+}
+
+export interface PosQuoteRequest {
+  sessionUid: string;
+  customerId: string;
+  currency: string;
+  lines: PosSaleLineRequest[];
+  billDiscount?: BillDiscountRequest;
+}
+
+export interface PosQuoteLine {
+  lineNo: number;
+  productId: string;
+  unitId: string;
+  unitPrice: number;
+  priceInclusive: boolean;
+  offerId: string | null;
+  offerName: string | null;
+  offerDiscount: number;
+  lineDiscount: number;
+  net: number;
+  vat: number;
+  gross: number;
+}
+
+export interface PosQuoteDto {
+  offersEnabled: boolean;
+  offersVersion: number;
+  pricedAt: string;
+  currency: string;
+  lines: PosQuoteLine[];
+  offerSaving: number;
+  billDiscountAmount: number;
+  net: number;
+  vat: number;
+  gross: number;
 }

@@ -14,6 +14,9 @@ class PosTender {
     this.mobileMoneyRef,
     this.cardRef,
     this.authorisedByUid,
+    this.voucherCode,
+    this.voucherLast4,
+    this.voucherLeft,
   });
 
   final TenderType tenderType;
@@ -27,6 +30,13 @@ class PosTender {
   /// Complimentary only: the manager who approved it (step-up authoriser uid).
   final String? authorisedByUid;
 
+  /// Voucher only: its code, as good as cash, so never stored or shown again.
+  final String? voucherCode;
+  final String? voucherLast4;
+
+  /// Voucher only: what is left on it after this payment, for the receipt.
+  final double? voucherLeft;
+
   Map<String, dynamic> toJson() => {
         'tenderType': tenderType.wire,
         'amount': amount,
@@ -36,7 +46,20 @@ class PosTender {
         if (mobileMoneyRef != null) 'mobileMoneyRef': mobileMoneyRef,
         if (cardRef != null) 'cardRef': cardRef,
         if (authorisedByUid != null) 'authorisedByUid': authorisedByUid,
+        if (voucherCode != null) 'voucherCode': voucherCode,
       };
+}
+
+/// What is left on a voucher a sale was paid with (ERP ADR-0086).
+class VoucherLeft {
+  const VoucherLeft({required this.last4, required this.balance});
+  final String last4;
+  final double balance;
+
+  factory VoucherLeft.fromJson(Map<String, dynamic> j) =>
+      VoucherLeft(last4: asStrOr(j['last4']), balance: asNumOr(j['balance']));
+
+  Map<String, dynamic> toJson() => {'last4': last4, 'balance': balance};
 }
 
 /// `GET /pos/sales/idempotency/{key}` — the definitive answer to "did the sale
@@ -102,6 +125,10 @@ class SalesInvoice {
     this.hasReturns = false,
     this.returnedGross = 0,
     this.branchId,
+    this.offerSaving = 0,
+    this.billDiscount = 0,
+    this.pointsEarned = 0,
+    this.pointsBalance,
   });
 
   final String id;
@@ -151,6 +178,14 @@ class SalesInvoice {
   /// The branch that made the sale. Null on a receipt kept by an older till.
   final String? branchId;
 
+  /// What offers and the bill discount took off, VAT included (ERP ADR-0086).
+  final double offerSaving;
+  final double billDiscount;
+
+  /// Customer points; the balance is null when the shop has no points.
+  final double pointsEarned;
+  final double? pointsBalance;
+
   factory SalesInvoice.fromJson(Map<String, dynamic> j) => SalesInvoice(
         id: asStrOr(j['id']),
         uid: asStrOr(j['uid']),
@@ -173,6 +208,10 @@ class SalesInvoice {
         hasReturns: asBool(j['hasReturns']),
         returnedGross: asNumOr(j['returnedGross']),
         branchId: asStr(j['branchId']),
+        offerSaving: asNumOr(j['offerSavingAmount']),
+        billDiscount: asNumOr(j['billDiscountAmount']),
+        pointsEarned: asNumOr(j['pointsEarned']),
+        pointsBalance: asNum(j['pointsBalance']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -196,6 +235,10 @@ class SalesInvoice {
         'offlineNumber': offlineNumber,
         'hasReturns': hasReturns,
         'returnedGross': returnedGross,
+        if (offerSaving > 0) 'offerSavingAmount': offerSaving,
+        if (billDiscount > 0) 'billDiscountAmount': billDiscount,
+        if (pointsEarned > 0) 'pointsEarned': pointsEarned,
+        'pointsBalance': ?pointsBalance,
       };
 }
 
@@ -217,6 +260,8 @@ class InvoiceLine {
     this.qtyReturned = 0,
     this.serials = const [],
     this.batches = const [],
+    this.offerName,
+    this.offerDiscount = 0,
   });
 
   final int lineNo;
@@ -241,6 +286,10 @@ class InvoiceLine {
   /// ERP ADR-0083: the batches this line was sold from.
   final List<SoldBatch> batches;
 
+  /// The offer on this line and its part of [lineDiscountAmount] (ERP ADR-0086).
+  final String? offerName;
+  final double offerDiscount;
+
   factory InvoiceLine.fromJson(Map<String, dynamic> j) => InvoiceLine(
         lineNo: asIntOr(j['lineNo']),
         productCode: asStrOr(j['productCode']),
@@ -257,6 +306,8 @@ class InvoiceLine {
         qtyReturned: asNumOr(j['qtyReturned']),
         serials: asList(j['serials'], SoldSerial.fromJson),
         batches: asList(j['batches'], SoldBatch.fromJson),
+        offerName: asStr(j['promotionName']),
+        offerDiscount: asNumOr(j['promotionDiscountAmount']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -275,6 +326,8 @@ class InvoiceLine {
         'qtyReturned': qtyReturned,
         if (serials.isNotEmpty) 'serials': [for (final s in serials) s.toJson()],
         if (batches.isNotEmpty) 'batches': [for (final b in batches) b.toJson()],
+        'promotionName': ?offerName,
+        if (offerDiscount > 0) 'promotionDiscountAmount': offerDiscount,
       };
 }
 
@@ -349,7 +402,22 @@ class Receipt {
     required this.payments,
     required this.clientTxnId,
     required this.tenderedAmount,
+    this.vouchers = const [],
   });
+
+  /// This receipt with what is left on the vouchers among [tenders].
+  Receipt withVouchers(List<PosTender> tenders) => Receipt(
+        invoice: invoice,
+        lines: lines,
+        payments: payments,
+        clientTxnId: clientTxnId,
+        tenderedAmount: tenderedAmount,
+        vouchers: [
+          for (final t in tenders)
+            if (t.voucherLeft != null)
+              VoucherLeft(last4: t.voucherLast4 ?? '', balance: t.voucherLeft!),
+        ],
+      );
 
   final SalesInvoice invoice;
   final List<InvoiceLine> lines;
@@ -357,6 +425,9 @@ class Receipt {
 
   /// The durable client transaction id used as `X-Request-Id` across attempts.
   final String clientTxnId;
+
+  /// Known only to the till that took the payment.
+  final List<VoucherLeft> vouchers;
 
   /// Cash presented (receipt aid; not stored on the invoice).
   final double? tenderedAmount;
@@ -400,6 +471,7 @@ class Receipt {
         'payments': payments.map((p) => p.toJson()).toList(),
         'clientTxnId': clientTxnId,
         'tenderedAmount': tenderedAmount,
+        if (vouchers.isNotEmpty) 'vouchers': [for (final v in vouchers) v.toJson()],
       };
 
   factory Receipt.fromJson(Map<String, dynamic> j) => Receipt(
@@ -408,5 +480,6 @@ class Receipt {
         payments: asList(j['payments'], InvoicePayment.fromJson),
         clientTxnId: asStrOr(j['clientTxnId']),
         tenderedAmount: asNum(j['tenderedAmount']),
+        vouchers: asList(j['vouchers'], VoucherLeft.fromJson),
       );
 }

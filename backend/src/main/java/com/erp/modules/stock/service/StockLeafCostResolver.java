@@ -8,6 +8,7 @@ import java.math.RoundingMode;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -69,6 +70,25 @@ public class StockLeafCostResolver implements LeafCostResolver {
                 result.put(productId, weightedAvg);
             }
         }
+        return result;
+    }
+
+    @Override
+    public Map<Long, Map<Long, BigDecimal>> avgCostsByBranch(Long companyId, List<Long> productIds) {
+        if (productIds == null || productIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Map<Long, List<StockOnHand>>> rows = stockOnHands
+                .findAllByCompanyIdAndProductIdIn(companyId, productIds).stream()
+                .collect(Collectors.groupingBy(StockOnHand::getProductId,
+                        Collectors.groupingBy(StockOnHand::getBranchId)));
+        Map<Long, Map<Long, BigDecimal>> result = new HashMap<>();
+        rows.forEach((productId, byBranch) -> byBranch.forEach((branchId, branchRows) -> {
+            BigDecimal cost = weightedAverageCost(branchRows);
+            if (cost != null) {
+                result.computeIfAbsent(productId, id -> new HashMap<>()).put(branchId, cost);
+            }
+        }));
         return result;
     }
 

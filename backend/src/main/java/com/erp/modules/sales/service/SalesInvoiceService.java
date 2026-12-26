@@ -39,6 +39,29 @@ public interface SalesInvoiceService {
     SalesInvoiceDto getByUid(String uid);
 
     /**
+     * ADR-0086: prices a till or restaurant draft once all its lines are on it: offers, quantity
+     * prices and any discount on the whole bill.
+     */
+    void applyPricing(String invoiceUid, com.erp.modules.sales.domain.dto.SalePricingDto pricing);
+
+    /** ADR-0086: what a till sale of these lines would cost. Records nothing. */
+    com.erp.modules.sales.domain.dto.PosQuoteDto quoteTillSale(
+            Long companyId, Long branchId, Long customerId, String currency,
+            java.util.List<com.erp.modules.sales.domain.dto.AddInvoiceLineRequest> lines,
+            com.erp.modules.sales.domain.dto.SalePricingDto pricing);
+
+    /**
+     * ADR-0086: the offer an offline till gave on a line it synced. Returns what did not match, or
+     * null. The sale is posted as the till made it.
+     */
+    String applyOfflineOffer(String invoiceUid, String lineUid, String offerUid,
+                             java.math.BigDecimal discount, java.math.BigDecimal quantity,
+                             java.time.Instant soldAt);
+
+    /** ADR-0086: re-prices a counter invoice draft for the offers running now. */
+    SalesInvoiceDto refreshOffers(String uid);
+
+    /**
      * Whether the company's invoice with this uid exists and is VOID. Never throws: an unknown
      * uid (e.g. a delivery uid) is simply "no".
      */
@@ -119,6 +142,11 @@ public interface SalesInvoiceService {
      * through any controller, and {@link #addPayment} refuses the type.
      */
     SalesInvoicePaymentDto addDepositPayment(String invoiceUid, java.math.BigDecimal amount);
+
+    /** A voucher or points payment (ADR-0086), written only after the money was taken from them. */
+    SalesInvoicePaymentDto addRewardPayment(String invoiceUid,
+                                            com.erp.modules.sales.domain.enums.TenderType tenderType,
+                                            java.math.BigDecimal amount, String reference);
 
     SalesInvoiceLineDto updateLine(String invoiceUid, String lineUid, UpdateInvoiceLineRequest req);
 

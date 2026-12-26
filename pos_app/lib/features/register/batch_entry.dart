@@ -11,6 +11,7 @@ import '../../state/cart_controller.dart';
 import '../../state/providers.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
+import 'offer_widgets.dart';
 
 // ERP ADR-0083: the batch a basket line is sold from. Inert for a product with
 // no batches, offline, and when the company does not let the cashier choose.
@@ -100,8 +101,8 @@ class BatchBar extends ConsumerWidget {
   }
 }
 
-/// A basket row with its [BatchBar] under it; just the row for a product with
-/// no batches.
+/// A basket row with its offer and [BatchBar] under it; just the row without
+/// either.
 class BatchLine extends StatelessWidget {
   const BatchLine(
       {super.key,
@@ -115,11 +116,15 @@ class BatchLine extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => line.product.batchTracked
+  Widget build(BuildContext context) => line.product.batchTracked || OfferNote.shownFor(line)
       ? Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [child, BatchBar(line, padding: padding, color: color)],
+          children: [
+            child,
+            OfferNote(line, padding: padding, color: color),
+            BatchBar(line, padding: padding, color: color),
+          ],
         )
       : child;
 }

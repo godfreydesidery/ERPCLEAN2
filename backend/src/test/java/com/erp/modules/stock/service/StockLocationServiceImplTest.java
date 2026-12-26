@@ -1,5 +1,7 @@
 package com.erp.modules.stock.service;
 
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,10 +81,12 @@ class StockLocationServiceImplTest {
         agentService = mock(AgentService.class);
         scopeGuard   = mock(ScopeGuard.class);
         audit        = mock(AuditService.class);
+        var permissions = mock(com.erp.platform.security.PermissionResolver.class);
 
         service = new StockLocationServiceImpl(
                 locations, branches, userBranches, agentService, scopeGuard, audit,
-                new LocationResolver(locations));
+                new LocationResolver(locations), permissions);
+        when(permissions.hasPermission(any(), eq("STOCK.LOCATION.VIEW"), anyLong())).thenReturn(true);
 
         RequestContext.set(new RequestContext.Principal(
                 USER_ID, "user@test.com", false, COMPANY_ID, BRANCH_ID, null));

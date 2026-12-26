@@ -1447,6 +1447,43 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./pos/pos-sale.component').then((m) => m.PosSaleComponent),
   },
+  // ── Pharmacy (ADR-0087) — guards equal the endpoint codes ───────────────────
+  {
+    path: 'pharmacy/prescriptions',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/prescription-list.component').then((m) => m.PrescriptionListComponent),
+  },
+  {
+    path: 'pharmacy/prescriptions/uid/:uid',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/prescription-detail.component').then((m) => m.PrescriptionDetailComponent),
+  },
+  {
+    path: 'pharmacy/patients',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/patient-list.component').then((m) => m.PatientListComponent),
+  },
+  {
+    path: 'pharmacy/patients/uid/:uid',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/patient-history.component').then((m) => m.PatientHistoryComponent),
+  },
+  {
+    path: 'pharmacy/sales-to-check',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/sales-to-check.component').then((m) => m.SalesToCheckComponent),
+  },
+  {
+    path: 'pharmacy/controlled-register',
+    canActivate: [requirePermission('PHARMACY.CONTROLLED.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/controlled-register.component').then((m) => m.ControlledRegisterComponent),
+  },
   // ── Restaurant (ADR-0065) — guards equal the endpoint codes ─────────────────
   {
     path: 'restaurant/setup',
@@ -1771,6 +1808,31 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('SALES.PRICING.RULE.VIEW')],
     loadComponent: () =>
       import('./sales/pricing/pricing-rules.component').then((m) => m.PricingRulesComponent),
+  },
+  // ── Offers (ADR-0086) — guards equal the endpoint codes ────────────────────
+  {
+    path: 'offers',
+    canActivate: [requirePermission('SALES.PRICING.RULE.VIEW')],
+    loadComponent: () =>
+      import('./sales/offers/offer-list.component').then((m) => m.OfferListComponent),
+  },
+  {
+    path: 'reports/offers',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./sales/offers/offers-report.component').then((m) => m.OffersReportComponent),
+  },
+  {
+    path: 'customer-rewards',
+    canActivate: [requirePermission('CUSTOMER.POINTS.MANAGE')],
+    loadComponent: () =>
+      import('./sales/rewards/rewards-settings.component').then((m) => m.RewardsSettingsComponent),
+  },
+  {
+    path: 'vouchers',
+    canActivate: [requirePermission('SALES.VOUCHER.MANAGE')],
+    loadComponent: () =>
+      import('./sales/rewards/voucher-list.component').then((m) => m.VoucherListComponent),
   },
   // ── Sales Settings (D-4: SO approval threshold) ───────────────────────────
   {

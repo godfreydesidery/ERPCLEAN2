@@ -84,6 +84,11 @@ export class SalesService {
     return this.http.put<void>(`${this.base}/uid/${uid}/finalize`, request);
   }
 
+  /** ADR-0086: reprice a draft with the offers and quantity prices that apply now. */
+  refreshOffers(uid: string): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/uid/${uid}/refresh-offers`, {});
+  }
+
   void(uid: string, request: VoidInvoiceRequest): Observable<void> {
     return this.http.put<void>(`${this.base}/uid/${uid}/void`, request);
   }

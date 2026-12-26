@@ -9,6 +9,7 @@ import com.erp.modules.products.domain.enums.PriceSource;
 import com.erp.modules.sales.domain.dto.PosReturnedLineTotalsDto;
 import com.erp.modules.sales.domain.dto.PosSaleReturnDto;
 import com.erp.modules.sales.domain.dto.PosSaleReturnRequest;
+import com.erp.modules.sales.domain.dto.ReturnRefundSplitDto;
 import com.erp.modules.sales.domain.dto.PosSaleReturnedPayload;
 import com.erp.modules.sales.domain.dto.PosSaleReturnsDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
@@ -174,6 +175,14 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
     // Return
     // -------------------------------------------------------------------------
 
+    /** ADR-0087; a setter so hand-built services keep compiling. */
+    private DispensingRules dispensing;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDispensing(DispensingRules dispensing) {
+        this.dispensing = dispensing;
+    }
+
     @Override
     public PosSaleReturnDto returnItems(String invoiceUid, String idempotencyKey,
                                         PosSaleReturnRequest request) {
@@ -323,18 +332,35 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                     soldSerials.releaseReturned(p.sold(), s.qtyBase(), p.serials(), ret.getUid())));
         }
 
+        if (dispensing != null) {
+            dispensing.returned(companyId, ret.getUid(), picked.stream()
+                    .map(p -> new com.erp.modules.sales.domain.dto.DispensedSaleDto.Returned(
+                            p.sold().getId(), p.slice().qtyBase()))
+                    .toList());
+        }
+
+        // ADR-0086: what a voucher or points paid goes back there, not out of the drawer.
+        ReturnRefundSplitDto split = split(inv, ret, gross,
+                Boolean.TRUE.equals(request.refundAsVoucher()), actor);
+
         // The cash leaves the drawer: a REFUND payout lowers expected cash at cash-up.
-        PosSessionPayout payout = payouts.save(PosSessionPayout.refundForSale(companyId,
-                inv.getBranchId(), session.getId(), gross, "Item return " + ret.getReturnNo()
-                        + ": " + reason, inv.getUid(), actor));
-        ret.setPayoutId(payout.getId());
+        PosSessionPayout payout = null;
+        if (split.cashAmount().signum() > 0) {
+            payout = payouts.save(PosSessionPayout.refundForSale(companyId,
+                    inv.getBranchId(), session.getId(), split.cashAmount(),
+                    "Item return " + ret.getReturnNo() + ": " + reason, inv.getUid(), actor));
+            ret.setPayoutId(payout.getId());
+        }
+        String payoutUid = payout == null ? null : payout.getUid();
 
         outbox.publish(DomainEventType.POS_SALE_RETURNED, DomainEventType.AGG_POS_SALE_RETURN,
                 ret.getId(), ret.getUid(), companyId, inv.getBranchId(),
                 new PosSaleReturnedPayload(ret.getUid(), ret.getReturnNo(), inv.getUid(),
                         inv.getInvoiceNumber(), companyId, inv.getBranchId(),
                         inv.getCurrency().value(), Instant.now(), net, vat, gross, eventLines,
-                        chargeNet.signum() == 0 ? null : chargeNet));
+                        chargeNet.signum() == 0 ? null : chargeNet,
+                        split.voucherAmount().signum() == 0 ? null : split.voucherAmount(),
+                        split.pointsAmount().signum() == 0 ? null : split.pointsAmount()));
 
         audit.record(AuditEvent.of(AuditActions.POS_SALE_RETURN, "pos_sale_returns",
                         ret.getId(), ret.getUid())
@@ -350,7 +376,10 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                         Map.entry("laterShift", String.valueOf(
                                 !session.getId().equals(inv.getPosSessionId()))),
                         Map.entry("reason", reason),
-                        Map.entry("payoutUid", java.util.Objects.toString(payout.getUid(), "")),
+                        Map.entry("payoutUid", java.util.Objects.toString(payoutUid, "")),
+                        Map.entry("cashRefunded", split.cashAmount().toPlainString()),
+                        Map.entry("toVoucher", split.voucherAmount().toPlainString()),
+                        Map.entry("toPoints", split.pointsAmount().toPlainString()),
                         Map.entry("authorisedBy",
                                 authorisedBy == null ? "" : authorisedBy.toString()),
                         Map.entry("authorisedByUid", request.authorisedByUid() == null
@@ -360,7 +389,37 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         if (key != null) {
             idempotency.stampInvoiceUid(companyId, key, ret.getUid());
         }
-        return toDto(ret, inv, session.getUid(), payout.getUid());
+        return toDto(ret, inv, session.getUid(), payoutUid, split.voucherCode());
+    }
+
+    /** Where the money of this return goes, recorded on the return. */
+    private ReturnRefundSplitDto split(SalesInvoice inv, PosSaleReturn ret, BigDecimal gross,
+                                       boolean asVoucher, Long actor) {
+        if (rewards == null) {
+            return new ReturnRefundSplitDto(gross, BigDecimal.ZERO, BigDecimal.ZERO, 0, null, null);
+        }
+        returns.flush();
+        ReturnRefundSplitDto split = rewards.refund(
+                new RewardsLedger.Sale(inv.getCompanyId(), inv.getBranchId(), inv.getId(),
+                        inv.getCustomerId(), inv.getCurrency().value()),
+                new RewardsLedger.Returned(ret.getId(), ret.getUid(), gross,
+                        rewardsStore.returnedBefore(inv.getCompanyId(), inv.getId(), ret.getId()),
+                        inv.getGrossTotalAmount(), asVoucher, actor));
+        if (split.voucherAmount().signum() > 0 || split.pointsAmount().signum() > 0) {
+            rewardsStore.setReturnSplit(inv.getCompanyId(), ret.getId(), split.voucherAmount(),
+                    split.pointsAmount());
+        }
+        return split;
+    }
+
+    /** Setters so hand-built services keep compiling. */
+    private RewardsLedger rewards;
+    private RewardsStore rewardsStore;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRewards(RewardsLedger rewards, RewardsStore rewardsStore) {
+        this.rewards = rewards;
+        this.rewardsStore = rewardsStore;
     }
 
     // -------------------------------------------------------------------------
@@ -405,7 +464,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                                 made.stream().map(PosSaleReturn::getPosSessionId).distinct().toList())
                         .stream().collect(Collectors.toMap(PosSession::getId, PosSession::getUid));
         for (PosSaleReturn r : made) {
-            returnDtos.add(toDto(r, inv, sessionUids.get(r.getPosSessionId()), null));
+            returnDtos.add(toDto(r, inv, sessionUids.get(r.getPosSessionId()), null, null));
         }
         BigDecimal returnedGross = made.stream().map(PosSaleReturn::getGrossAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -444,7 +503,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         String payoutUid = ret.getPayoutId() == null ? null
                 : payouts.findByCompanyIdAndId(companyId, ret.getPayoutId())
                         .map(PosSessionPayout::getUid).orElse(null);
-        return toDto(ret, inv, sessionUid, payoutUid);
+        return toDto(ret, inv, sessionUid, payoutUid, null);
     }
 
     @Override
@@ -691,7 +750,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         String payoutUid = ret.getPayoutId() == null ? null
                 : payouts.findByCompanyIdAndId(invoice.getCompanyId(), ret.getPayoutId())
                         .map(PosSessionPayout::getUid).orElse(null);
-        return toDto(ret, invoice, sessionUid, payoutUid);
+        String code = rewards == null ? null
+                : rewards.reissueRefundCode(invoice.getCompanyId(), ret.getUid());
+        return toDto(ret, invoice, sessionUid, payoutUid, code);
     }
 
     private static ConflictException inFlight() {
@@ -736,7 +797,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
     }
 
     private PosSaleReturnDto toDto(PosSaleReturn ret, SalesInvoice inv, String sessionUid,
-                                   String payoutUid) {
+                                   String payoutUid, String voucherCode) {
         Long companyId = ret.getCompanyId();
         Map<Long, SalesInvoiceLine> soldById = new HashMap<>();
         for (SalesInvoiceLine l : invoiceLines.findByInvoiceIdOrderByLineNo(inv.getId())) {
@@ -765,6 +826,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
             userIds.add(ret.getCreatedBy());
         }
         Map<Long, String> names = users.displayNamesByIds(userIds);
+        RewardsStore.ReturnSplit split = rewardsStore == null
+                ? new RewardsStore.ReturnSplit(BigDecimal.ZERO, BigDecimal.ZERO, 0, null)
+                : rewardsStore.returnSplit(companyId, ret.getId());
         return new PosSaleReturnDto(ret.getId(), ret.getUid(), ret.getReturnNo(), companyId,
                 ret.getBranchId(), sessionUid, inv.getUid(), inv.getInvoiceNumber(),
                 ret.getReason(), ret.getNetAmount(), ret.getDiscountAmount(), ret.getVatAmount(),
@@ -772,7 +836,12 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                 ret.getAuthorisedBy() == null ? null : names.get(ret.getAuthorisedBy()),
                 ret.getCreatedBy() == null ? null : names.get(ret.getCreatedBy()),
                 ret.getCreatedAt() == null ? null : ret.getCreatedAt().toString(), lineDtos,
-                ret.getExchangeInvoiceUid());
+                ret.getExchangeInvoiceUid(),
+                split.voucher().signum() == 0 && split.points().signum() == 0
+                        ? ret.getGrossAmount()
+                        : ret.getGrossAmount().subtract(split.voucher()).subtract(split.points()),
+                split.voucher(), split.points(), split.pointsTakenBack(), voucherCode,
+                split.voucherExpiresOn());
     }
 
     private static String plain(BigDecimal v) {

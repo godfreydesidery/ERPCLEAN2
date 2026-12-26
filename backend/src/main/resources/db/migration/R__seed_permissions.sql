@@ -12,6 +12,16 @@
 --
 -- The ORG_ADMIN role row itself is created in V1 (foundational); this file only fills its grants.
 INSERT INTO permissions (code, module, description) VALUES
+    -- Round 7 (ADR-0086 offers, points, vouchers; ADR-0087 pharmacy)
+    ('POS.VOUCHER.SELL', 'sales', 'Sell a gift voucher at the till'),
+    ('SALES.VOUCHER.MANAGE', 'sales', 'List and cancel gift vouchers'),
+    ('CUSTOMER.POINTS.MANAGE', 'sales', 'Change points and voucher settings, and correct a customer''s points'),
+    ('PHARMACY.MEDICINE.CLASSIFY', 'pharmacy', 'Set the generic name and class of a medicine'),
+    ('PHARMACY.PRESCRIPTION.VIEW', 'pharmacy', 'View patients and prescriptions'),
+    ('PHARMACY.PRESCRIPTION.RECORD', 'pharmacy', 'Record prescriptions and dispense medicines'),
+    ('PHARMACY.PRESCRIPTION.OVERRIDE', 'pharmacy', 'Allow a prescription medicine without a prescription, with a reason'),
+    ('PHARMACY.CONTROLLED.VIEW', 'pharmacy', 'View the controlled-medicine register'),
+    ('PHARMACY.CONTROLLED.WITNESS', 'pharmacy', 'Be the second person for a controlled medicine'),
     ('AGENT.MANAGE', 'parties', 'Create, update and archive sales agents'),
     ('AGENT.VIEW', 'parties', 'View and select sales agents'),
     ('AP.BILL.ENTER', 'ap', 'Enter a supplier bill (BILL-####) and edit its draft lines'),
@@ -341,7 +351,9 @@ INSERT INTO roles (uid, code, name, description, is_system) VALUES
   ('0000000000000000000000000C', 'PRODUCTION_MANAGER', 'Production Manager', 'Work orders, BOMs, material movements, WIP costing.', true),
   -- ADR-0066 D-7 (owner-approved 2026-10-24).
   ('0000000000000000000000000D', 'WAITER', 'Waiter', 'Takes restaurant orders, sends them to the kitchen and bar, prints bills. Takes no payment.', true),
-  ('0000000000000000000000000E', 'KITCHEN', 'Kitchen', 'Kitchen and bar display: sees what to make and marks it ready.', true)
+  ('0000000000000000000000000E', 'KITCHEN', 'Kitchen', 'Kitchen and bar display: sees what to make and marks it ready.', true),
+  ('0000000000000000000000000F', 'DISPENSER', 'Dispenser', 'Sells at the pharmacy till and records prescriptions.', true),
+  ('0000000000000000000000000G', 'PHARMACIST', 'Pharmacist', 'A dispenser who also classifies medicines, keeps the controlled register and allows exceptions.', true)
 -- ON CONFLICT needs an index it can INFER. V102 replaced the global uq_role_code with two partial
 -- indexes, so a bare `ON CONFLICT (code)` no longer matches anything and this statement fails with
 -- "there is no unique or exclusion constraint matching the ON CONFLICT specification". The predicate
@@ -398,6 +410,7 @@ SELECT r.id, p.id FROM (VALUES
   -- it is a supervisor/back-office step (segregation of duties). Existing DBs that were
   -- seeded before this change keep the grant (additive floor never revokes); revoke it
   -- there manually if the SoD split is required on already-provisioned tenants.
+  ('CASHIER','POS.VOUCHER.SELL'),
   ('CASHIER','POS.SALE.CREATE'),
   ('CASHIER','POS.SALE.VOID'),
   ('CASHIER','POS.SESSION.OPEN'),
@@ -529,6 +542,7 @@ SELECT r.id, p.id FROM (VALUES
   -- the same step; without this the storekeeper's opening balances stayed unvalued.
   ('STOREKEEPER','INVENTORY.OPENING.SET'),
   -- ACCOUNTANT (59 perms; incl. baseline NOTIFICATION.*/DOCUMENT.RENDER/BRANCH.VIEW)
+  ('ACCOUNTANT','SALES.VOUCHER.MANAGE'),
   ('ACCOUNTANT','GL.VIEW'),
   ('ACCOUNTANT','GL.POST'),
   ('ACCOUNTANT','AR.VIEW'),
@@ -618,6 +632,9 @@ SELECT r.id, p.id FROM (VALUES
   ('ACCOUNTANT','SALES.RETURN.VIEW'),
   ('ACCOUNTANT','PURCHASE.RETURN.VIEW'),
   -- SALES_MANAGER (76 perms; incl. baseline NOTIFICATION.*/DOCUMENT.RENDER/BRANCH.VIEW)
+  ('SALES_MANAGER','POS.VOUCHER.SELL'),
+  ('SALES_MANAGER','SALES.VOUCHER.MANAGE'),
+  ('SALES_MANAGER','CUSTOMER.POINTS.MANAGE'),
   ('SALES_MANAGER','SALES.QUOTE.CREATE'),
   ('SALES_MANAGER','SALES.QUOTE.SEND'),
   ('SALES_MANAGER','SALES.QUOTE.ACCEPT'),
@@ -720,6 +737,10 @@ SELECT r.id, p.id FROM (VALUES
   -- INVENTORY.VALUATION.VIEW so counter staff no longer see them; the sales manager keeps them.
   ('SALES_MANAGER','INVENTORY.VALUATION.VIEW'),
   -- BRANCH_MANAGER (56 perms; incl. baseline NOTIFICATION.*/DOCUMENT.RENDER/BRANCH.VIEW)
+  ('BRANCH_MANAGER','SALES.PRICING.RULE.VIEW'),
+  ('BRANCH_MANAGER','SALES.PRICING.RULE.MANAGE'),
+  ('BRANCH_MANAGER','POS.VOUCHER.SELL'),
+  ('BRANCH_MANAGER','SALES.VOUCHER.MANAGE'),
   ('BRANCH_MANAGER','SALES.QUOTE.VIEW'),
   ('BRANCH_MANAGER','SALES.ORDER.VIEW'),
   ('BRANCH_MANAGER','SALES.INVOICE.VIEW'),
@@ -901,6 +922,7 @@ SELECT r.id, p.id FROM (VALUES
   ('HR_PAYROLL_MANAGER','DOCUMENT.RENDER'),
   ('HR_PAYROLL_MANAGER','BRANCH.VIEW'),
   -- FINANCE_DIRECTOR (86 perms; incl. baseline NOTIFICATION.*/DOCUMENT.RENDER/BRANCH.VIEW)
+  ('FINANCE_DIRECTOR','CUSTOMER.POINTS.MANAGE'),
   ('FINANCE_DIRECTOR','GL.VIEW'),
   ('FINANCE_DIRECTOR','GL.POST'),
   ('FINANCE_DIRECTOR','AR.VIEW'),
@@ -1055,7 +1077,80 @@ SELECT r.id, p.id FROM (VALUES
   ('KITCHEN','RESTAURANT.KITCHEN.MANAGE'),
   ('KITCHEN','BRANCH.VIEW'),
   ('KITCHEN','NOTIFICATION.VIEW'),
-  ('KITCHEN','NOTIFICATION.PREFERENCE.MANAGE')
+  ('KITCHEN','NOTIFICATION.PREFERENCE.MANAGE'),
+  -- DISPENSER and PHARMACIST (ADR-0087): the pharmacy till, prescriptions and the controlled register.
+  ('DISPENSER','POS.SALE.CREATE'),
+  ('DISPENSER','POS.SALE.VOID'),
+  ('DISPENSER','POS.SESSION.OPEN'),
+  ('DISPENSER','POS.SESSION.CLOSE'),
+  ('DISPENSER','POS.SESSION.VIEW'),
+  ('DISPENSER','POS.EXPENSE.RECORD'),
+  ('DISPENSER','POS.TILL.VIEW'),
+  ('DISPENSER','SALES.INVOICE.SETTLE'),
+  ('DISPENSER','SALES.INVOICE.VIEW'),
+  ('DISPENSER','AR.RECEIPT.RECORD'),
+  ('DISPENSER','AR.RECEIPT.ALLOCATE'),
+  ('DISPENSER','AR.INVOICE.VIEW'),
+  ('DISPENSER','AR.VIEW'),
+  ('DISPENSER','CASH.COUNT.MANAGE'),
+  ('DISPENSER','CASH.COUNT.VIEW'),
+  ('DISPENSER','PETTY_CASH.MANAGE'),
+  ('DISPENSER','PETTY_CASH.VIEW'),
+  ('DISPENSER','FISCAL.MANAGE'),
+  ('DISPENSER','FISCAL.VIEW'),
+  ('DISPENSER','CUSTOMER.VIEW'),
+  ('DISPENSER','PRODUCT.VIEW'),
+  ('DISPENSER','UOM.VIEW'),
+  ('DISPENSER','CURRENCY.VIEW'),
+  ('DISPENSER','TAXRATE.VIEW'),
+  ('DISPENSER','PRICELIST.VIEW'),
+  ('DISPENSER','STOCK.VIEW'),
+  ('DISPENSER','DOCUMENT.VIEW'),
+  ('DISPENSER','NOTIFICATION.VIEW'),
+  ('DISPENSER','NOTIFICATION.PREFERENCE.MANAGE'),
+  ('DISPENSER','DOCUMENT.RENDER'),
+  ('DISPENSER','BRANCH.VIEW'),
+  ('DISPENSER','PHARMACY.PRESCRIPTION.VIEW'),
+  ('DISPENSER','PHARMACY.PRESCRIPTION.RECORD'),
+  ('DISPENSER','PHARMACY.CONTROLLED.WITNESS'),
+  ('PHARMACIST','POS.SALE.CREATE'),
+  ('PHARMACIST','POS.SALE.VOID'),
+  ('PHARMACIST','POS.SESSION.OPEN'),
+  ('PHARMACIST','POS.SESSION.CLOSE'),
+  ('PHARMACIST','POS.SESSION.VIEW'),
+  ('PHARMACIST','POS.EXPENSE.RECORD'),
+  ('PHARMACIST','POS.TILL.VIEW'),
+  ('PHARMACIST','SALES.INVOICE.SETTLE'),
+  ('PHARMACIST','SALES.INVOICE.VIEW'),
+  ('PHARMACIST','AR.RECEIPT.RECORD'),
+  ('PHARMACIST','AR.RECEIPT.ALLOCATE'),
+  ('PHARMACIST','AR.INVOICE.VIEW'),
+  ('PHARMACIST','AR.VIEW'),
+  ('PHARMACIST','CASH.COUNT.MANAGE'),
+  ('PHARMACIST','CASH.COUNT.VIEW'),
+  ('PHARMACIST','PETTY_CASH.MANAGE'),
+  ('PHARMACIST','PETTY_CASH.VIEW'),
+  ('PHARMACIST','FISCAL.MANAGE'),
+  ('PHARMACIST','FISCAL.VIEW'),
+  ('PHARMACIST','CUSTOMER.VIEW'),
+  ('PHARMACIST','PRODUCT.VIEW'),
+  ('PHARMACIST','UOM.VIEW'),
+  ('PHARMACIST','CURRENCY.VIEW'),
+  ('PHARMACIST','TAXRATE.VIEW'),
+  ('PHARMACIST','PRICELIST.VIEW'),
+  ('PHARMACIST','STOCK.VIEW'),
+  ('PHARMACIST','DOCUMENT.VIEW'),
+  ('PHARMACIST','NOTIFICATION.VIEW'),
+  ('PHARMACIST','NOTIFICATION.PREFERENCE.MANAGE'),
+  ('PHARMACIST','DOCUMENT.RENDER'),
+  ('PHARMACIST','BRANCH.VIEW'),
+  ('PHARMACIST','PHARMACY.PRESCRIPTION.VIEW'),
+  ('PHARMACIST','PHARMACY.PRESCRIPTION.RECORD'),
+  ('PHARMACIST','PHARMACY.CONTROLLED.WITNESS'),
+  ('PHARMACIST','PHARMACY.MEDICINE.CLASSIFY'),
+  ('PHARMACIST','PHARMACY.PRESCRIPTION.OVERRIDE'),
+  ('PHARMACIST','PHARMACY.CONTROLLED.VIEW'),
+  ('PHARMACIST','STOCK.WRITEOFF.CREATE')
 ) AS g(role_code, perm_code)
 JOIN roles r ON r.code = g.role_code AND r.organisation_id IS NULL
 JOIN permissions p ON p.code = g.perm_code

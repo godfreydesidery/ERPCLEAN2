@@ -141,6 +141,26 @@ public class ProductServiceImpl implements ProductService {
         this.subscriptionGate = subscriptionGate;
     }
 
+    /** Set by Spring; absent in hand-built unit tests. */
+    private ProductMedicineSource medicines;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setMedicines(ProductMedicineSource medicines) {
+        this.medicines = medicines;
+    }
+
+    private ProductDto toDto(Product p) {
+        ProductDto dto = ProductDto.from(p);
+        return medicines == null ? dto : medicines.attach(dto);
+    }
+
+    private Page<ProductDto> toPage(Long companyId, Page<Product> page) {
+        Page<ProductDto> dtos = page.map(ProductDto::from);
+        return medicines == null ? dtos : new org.springframework.data.domain.PageImpl<>(
+                medicines.attach(companyId, dtos.getContent()), dtos.getPageable(),
+                dtos.getTotalElements());
+    }
+
     // -------------------------------------------------------------------------
     // Core CRUD
     // -------------------------------------------------------------------------
@@ -217,7 +237,7 @@ public class ProductServiceImpl implements ProductService {
                             "active", "true",
                             "soldOnlyHere", "true")));
         }
-        return ProductDto.from(saved);
+        return toDto(saved);
     }
 
     @Override
@@ -226,14 +246,14 @@ public class ProductServiceImpl implements ProductService {
         // Security fix (finding 2): scope-check loaded entity's company
         Product p = require(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), p.getCompanyId());
-        return ProductDto.from(p);
+        return toDto(p);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ProductDto getById(Long id) {
         return products.findById(id)
-                .map(ProductDto::from)
+                .map(this::toDto)
                 .orElseThrow(() -> new NotFoundException("Product not found."));
     }
 
@@ -243,9 +263,9 @@ public class ProductServiceImpl implements ProductService {
         // Security fix (finding 1): guard before querying
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         if (q != null && !q.isBlank()) {
-            return products.search(companyId, q, pageable).map(ProductDto::from);
+            return toPage(companyId, products.search(companyId, q, pageable));
         }
-        return products.findByCompanyId(companyId, pageable).map(ProductDto::from);
+        return toPage(companyId, products.findByCompanyId(companyId, pageable));
     }
 
     @Override
@@ -256,8 +276,8 @@ public class ProductServiceImpl implements ProductService {
         }
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String term = q == null || q.isBlank() ? null : q;
-        return products.searchInCategory(companyId, term, category.trim(), pageable)
-                .map(ProductDto::from);
+        return toPage(companyId,
+                products.searchInCategory(companyId, term, category.trim(), pageable));
     }
 
     @Override
@@ -292,7 +312,29 @@ public class ProductServiceImpl implements ProductService {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String term = q == null || q.isBlank() ? null : q;
         String cat = category == null || category.isBlank() ? null : category.trim();
-        return products.searchSoldAt(companyId, term, cat, branchId, pageable).map(ProductDto::from);
+        return toPage(companyId,
+                products.searchSoldAt(companyId, term, cat, branchId, pageable));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ProductDto> listAlso(Long companyId, String q, String category, boolean soldHere,
+                                     java.util.Collection<Long> alsoIds, Pageable pageable) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        String cat = category == null || category.isBlank() ? null : category.trim();
+        return toPage(companyId, products.searchAlso(companyId, q, cat,
+                soldHere ? activeBranchId() : null, alsoIds, pageable));
+    }
+
+    @Override
+    public void requireBatchTracking(Long companyId, Long productId) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        Product p = products.findByCompanyIdAndId(companyId, productId)
+                .orElseThrow(() -> new NotFoundException("Product not found."));
+        if (!p.isLotTracked()) {
+            applyTracking(p, true, null, null);
+            products.save(p);
+        }
     }
 
     @Override
@@ -467,7 +509,7 @@ public class ProductServiceImpl implements ProductService {
             event = event.detail(detail);
         }
         audit.record(event);
-        return ProductDto.from(p).withWarnings(warnings);
+        return toDto(p).withWarnings(warnings);
     }
 
     /**
@@ -822,7 +864,7 @@ public class ProductServiceImpl implements ProductService {
         detail.put("to", value == null ? "" : value);
         audit.record(AuditEvent.of(AuditActions.PRODUCT_UPDATE, "products", p.getId(), p.getUid())
                 .detail(detail));
-        return ProductDto.from(p);
+        return toDto(p);
     }
 
     @Override
@@ -1327,7 +1369,7 @@ public class ProductServiceImpl implements ProductService {
                         "tareWeight", String.valueOf(p.getTareWeight()),
                         "scaleStep", String.valueOf(p.getScaleStep()),
                         "maxSaleWeight", String.valueOf(p.getMaxSaleWeight()))));
-        return ProductDto.from(p);
+        return toDto(p);
     }
 
     // -------------------------------------------------------------------------

@@ -500,11 +500,23 @@ public class GoodsReceiptServiceImpl implements GoodsReceiptService {
         // V76: capture lot/expiry — all optional; soft validation
         if (lineReq.lotNumber() != null && !lineReq.lotNumber().isBlank()) {
             line.setLotNumber(lineReq.lotNumber().trim());
+        } else if (batchNumbers != null && batchNumbers.requiresBatchNumber(
+                line.getCompanyId(), line.getProductId())) {
+            throw new IllegalArgumentException(poLine.getProductName()
+                    + " is a controlled medicine. Enter its batch number.");
         }
         line.setManufactureDate(lineReq.manufactureDate());
         line.setExpiryDate(lineReq.expiryDate());
 
         return line;
+    }
+
+    /** ADR-0087; a setter so hand-built services keep compiling. */
+    private BatchNumberRequirement batchNumbers;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setBatchNumbers(BatchNumberRequirement batchNumbers) {
+        this.batchNumbers = batchNumbers;
     }
 
     /**

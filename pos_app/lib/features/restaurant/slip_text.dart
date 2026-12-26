@@ -232,6 +232,9 @@ String buildBillText(
     lines.addAll(wrapText(l.productName, width));
     lines.add(leftRight('  ${_qty(l.quantity)} x ${formatAmount(l.unitPrice)}',
         formatAmount(l.amount), width));
+    if (l.offerSaving > 0 && (l.offerName ?? '').isNotEmpty) {
+      lines.addAll(wrapText(l.offerName!, width - 2).map((s) => '  $s'));
+    }
   }
   lines.addAll([
     rule(width),
@@ -245,6 +248,8 @@ String buildBillText(
     leftRight('VAT', formatAmount(bill.vatTotal), width),
     doubleRule(width),
     leftRight(t.prtTotalCurrency(bill.currency), formatAmount(bill.grossTotal), width),
+    if (bill.offerSaving > 0)
+      leftRight(t.prtYouSaved, formatAmount(bill.offerSaving), width),
     if (deposit > 0) ...[
       leftRight(t.prtBillDeposit, '-${formatAmount(deposit)}', width),
       leftRight(t.prtBillToPay(bill.currency),

@@ -111,7 +111,7 @@ export class ProductListComponent {
           if (!companyId) return [];
           this.state.set('loading');
           this.currentPage.set(page);
-          return this.productService.list(companyId, q || undefined, page, DEFAULT_SIZE);
+          return this.productService.list(companyId, q || undefined, page, DEFAULT_SIZE, false, undefined, true);
         }),
         takeUntilDestroyed(),
       )

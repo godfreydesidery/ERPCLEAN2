@@ -52,6 +52,7 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * </ol>
  */
 class IncomeStatementIT extends PostgresIntegrationTest {
+
+    /** Sales are dated by the shop's day; the machine's own day differs from it for three hours a night in UTC. */
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Africa/Dar_es_Salaam");
 
     @Autowired private ReportingService       reportingService;
     @Autowired private SalesInvoiceService    salesInvoiceService;
@@ -160,8 +164,8 @@ class IncomeStatementIT extends PostgresIntegrationTest {
         // Net income = revenue net (credit-normal, credit − debit) presented positive
         finaliseAndDispatch();
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         IncomeStatementDto pl = reportingService.incomeStatement(
                 company.getId(), from, to, null, null);
@@ -182,8 +186,8 @@ class IncomeStatementIT extends PostgresIntegrationTest {
     void grossProfitAndNetProfitSubtotals_correct() {
         finaliseAndDispatch();
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         IncomeStatementDto pl = reportingService.incomeStatement(
                 company.getId(), from, to, null, null);
@@ -215,8 +219,8 @@ class IncomeStatementIT extends PostgresIntegrationTest {
     void comparativeColumn_populated() {
         finaliseAndDispatch();
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         // Explicit comparative window = same period last month
         LocalDate cmpFrom = from.minusMonths(1);
@@ -247,8 +251,8 @@ class IncomeStatementIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootId, "rpl_root", true, company.getId(), branch.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         assertThatThrownBy(() -> reportingService.incomeStatement(bogusId, from, to, null, null))
                 .as("incomeStatement() with non-existent companyId must throw NotFoundException (HTTP 404), "
@@ -269,7 +273,7 @@ class IncomeStatementIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootId, "rpl_root", true, company.getId(), branch.getId(), null));
 
-        LocalDate from = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE);
         LocalDate to   = from.minusDays(1); // reversed
 
         assertThatThrownBy(() -> reportingService.incomeStatement(company.getId(), from, to, null, null))

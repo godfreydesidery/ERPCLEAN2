@@ -50,7 +50,9 @@ public record XReadDto(
         /** ADR-0085 A-5: tips by payment type, not in any figure above except the expected cash. */
         List<TenderSubtotalDto> tips,
         /** ADR-0085 C-2: booking deposits; like tips, those taken are only in the expected cash. */
-        SessionDepositsDto deposits
+        SessionDepositsDto deposits,
+        /** ADR-0086: vouchers sold (not sales) and what vouchers and points paid. */
+        SessionVouchersDto vouchers
 ) {
 
     /**
@@ -63,6 +65,6 @@ public record XReadDto(
                 branchName, openedAt, openingFloatAmount, totalSalesAmount, cashTenderAmount,
                 totalPayoutsNetAmount, null, invoiceCount, tenderSubtotals, payoutSubtotals,
                 safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts), tips,
-                deposits);
+                deposits, vouchers);
     }
 }
