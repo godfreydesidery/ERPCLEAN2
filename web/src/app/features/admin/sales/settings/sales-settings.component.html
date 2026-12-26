@@ -296,6 +296,55 @@
                            [disabled]="saving() || !canEdit()" />
                   </div>
 
+                  <!-- Till cash controls (ADR-0084) -->
+                  <div class="mb-3">
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" type="checkbox" role="switch" id="posCountByDenomination"
+                             name="posCountByDenomination" aria-describedby="posCountByDenominationHint"
+                             [ngModel]="fCountByDenomination()" (ngModelChange)="fCountByDenomination.set($event)"
+                             [disabled]="saving() || !canEdit()" />
+                      <label class="form-check-label" for="posCountByDenomination">
+                        Count notes and coins when closing a shift
+                      </label>
+                    </div>
+                    <span class="hint" id="posCountByDenominationHint">
+                      When on, the cashier enters how many of each note and coin are in the drawer. When off,
+                      they enter one total.
+                    </span>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label small text-muted mb-1" for="posVarianceTolerance">
+                      Cash difference allowed without a reason
+                    </label>
+                    <input id="posVarianceTolerance" name="posVarianceTolerance" type="number" class="form-control"
+                           style="max-width:320px" inputmode="decimal" min="0" step="0.01"
+                           aria-describedby="posVarianceToleranceHint"
+                           [ngModel]="fVarianceTolerance()"
+                           (ngModelChange)="fVarianceTolerance.set(String($event ?? ''))"
+                           [disabled]="saving() || !canEdit()" />
+                    <span class="hint" id="posVarianceToleranceHint">
+                      If the counted cash is over or short by more than this, a reason must be given before the
+                      shift is confirmed. 0 = always ask.
+                    </span>
+                  </div>
+
+                  <div class="mb-3">
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" type="checkbox" role="switch" id="posAllowSelfReconcile"
+                             name="posAllowSelfReconcile" aria-describedby="posAllowSelfReconcileHint"
+                             [ngModel]="fAllowSelfReconcile()" (ngModelChange)="fAllowSelfReconcile.set($event)"
+                             [disabled]="saving() || !canEdit()" />
+                      <label class="form-check-label" for="posAllowSelfReconcile">
+                        Let cashiers confirm their own shift
+                      </label>
+                    </div>
+                    <span class="hint" id="posAllowSelfReconcileHint">
+                      When off, someone else must check and confirm the cash. Turn it on only if one person runs
+                      the shop.
+                    </span>
+                  </div>
+
                   @if (saveError(); as msg) {
                     <p class="text-danger small mb-2" role="alert">{{ msg }}</p>
                   }

@@ -70,8 +70,8 @@
 
     <!-- Create form -->
     @if (showCreateForm()) {
-      <app-modal title="New POS till" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createTillForm" (ngSubmit)="create()" aria-label="Create POS till">
+      <app-modal [title]="editing() ? 'Edit till' : 'New POS till'" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
+          <form id="createTillForm" (ngSubmit)="submitForm()" [attr.aria-label]="editing() ? 'Edit till' : 'Create POS till'">
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label class="form-label" for="newTillName">
@@ -82,6 +82,7 @@
                        [ngModel]="newName()" (ngModelChange)="newName.set($event)"
                        [disabled]="saving()" autocomplete="off" />
               </div>
+              @if (!editing()) {
               <div class="erp-field">
                 <label class="form-label" for="newTillBranch">
                   Branch <span class="text-danger" aria-hidden="true">*</span>
@@ -93,6 +94,21 @@
                                 placeholder="Select branch"
                                 [required]="true"
                                 name="newTillBranch" />
+              </div>
+              }
+              <div class="erp-field full">
+                <label class="form-label" id="tillSafeLabel" for="tillSafe">Safe</label>
+                <app-uid-picker [id]="'tillSafe'" [ariaLabelledby]="'tillSafeLabel'"
+                                [ngModel]="newSafeUid()"
+                                (ngModelChange)="newSafeUid.set($event ?? '')"
+                                [options]="safeOptions()"
+                                placeholder="No safe"
+                                name="tillSafe" />
+                <app-lookup-notice [state]="safeState()" what="cash account" />
+                <p class="hint text-muted small mb-0 mt-1">
+                  The cash account this till's cash is moved to during a shift. Without a safe,
+                  cashiers cannot do a safe drop or add float.
+                </p>
               </div>
             </div>
             @if (formError(); as msg) {
@@ -106,7 +122,7 @@
                 <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                 Saving…
               } @else {
-                Create till
+                {{ editing() ? 'Save till' : 'Create till' }}
               }
             </button>
           </div>
@@ -152,6 +168,7 @@
                     <th scope="col">Name</th>
                     <th scope="col">Branch</th>
                     <th scope="col">Status</th>
+                    <th scope="col">Safe</th>
                     <th scope="col">Offline selling</th>
                     @if (canManage()) {
                       <th scope="col"><span class="visually-hidden">Actions</span></th>
@@ -175,6 +192,7 @@
                           <span class="status-tag__dot"></span>{{ t.status | enumLabel }}
                         </span>
                       </td>
+                      <td class="text-muted">{{ t.safeAccountName || 'None' }}</td>
                       <td>
                         @if (t.mobileUserId) {
                           <span aria-hidden="true">—</span><span class="visually-hidden">Phone tills sell online only</span>
@@ -197,6 +215,12 @@
                       @if (canManage()) {
                         <td>
                           @if (t.status === 'ACTIVE') {
+                            <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                                    (click)="openEditForm(t)"
+                                    [disabled]="rowBusyUid() === t.uid"
+                                    [attr.aria-label]="'Edit till ' + t.name">
+                              <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
+                            </button>
                             <button type="button" class="btn btn-sm btn-outline-danger"
                                     (click)="deactivate(t)"
                                     [disabled]="rowBusyUid() === t.uid"

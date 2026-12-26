@@ -85,6 +85,8 @@ export class CustomerListComponent {
   readonly showCreateForm = signal(false);
 
   readonly canManage = computed(() => this.session.hasPermission('CUSTOMER.MANAGE'));
+  /** A credit limit has its own permission (ADR-0084 C-2). */
+  readonly canManageCredit = computed(() => this.session.hasPermission('CUSTOMER.CREDIT.MANAGE'));
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
   // ── Search pipeline ────────────────────────────────────────────────────────
@@ -234,7 +236,7 @@ export class CustomerListComponent {
       return;
     }
     // Credit terms only apply to a credit account (same rule as the detail screen).
-    const creditAmount = this.newCreditAmount().trim();
+    const creditAmount = this.canManageCredit() ? this.newCreditAmount().trim() : '';
     if (this.isNewCreditAccount() && creditAmount && !/^\d+(\.\d{1,4})?$/.test(creditAmount)) {
       this.formError.set('Credit limit must be a positive number, e.g. 1000000.00.');
       return;

@@ -13,6 +13,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { BranchService } from '../branch/branch.service';
 import { ArService } from '../ar/ar.service';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { assertA11y } from '../../../../testing/a11y.helper';
 import { SessionStore } from '../../../core/auth/session.store';
 
 // ARC-21: the customer screen shows what the customer owes and how much credit is left.
@@ -49,7 +50,7 @@ function setup(perms: string[] = ['CUSTOMER.MANAGE', 'AR.VIEW'], balance = 11500
   });
   const fixture = TestBed.createComponent(CustomerDetailComponent);
   fixture.componentRef.setInput('uid', 'KIBO');
-  return { comp: fixture.componentInstance, ar };
+  return { comp: fixture.componentInstance, ar, fixture, el: fixture.nativeElement as HTMLElement };
 }
 
 describe('CustomerDetailComponent — account balance (ARC-21)', () => {
@@ -106,5 +107,64 @@ describe('CustomerDetailComponent — VAT exemption (ADR-0082)', () => {
     expect(cs.update).toHaveBeenLastCalledWith('KIBO', expect.objectContaining({
       taxExempt: false, taxExemptionRef: undefined,
     }));
+  });
+});
+
+describe('CustomerDetailComponent — credit (ADR-0084 C-2)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  type Stub = Record<'update' | 'updateCredit' | 'getByUid', ReturnType<typeof vi.fn>>;
+  const service = () => TestBed.inject(CustomerService) as unknown as Stub;
+
+  it('shows the limit read-only without the credit permission and saves it back unchanged', async () => {
+    const { comp, fixture, el } = setup(['CUSTOMER.MANAGE']);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('TZS 1,000,000.00');
+    expect(el.querySelector('#fCreditAmount')).toBeNull();
+    expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Credit')).toBe(false);
+
+    service().update = vi.fn(() => of(CUSTOMER));
+    comp.save();
+    expect(service().update.mock.calls[0][1].creditLimit).toEqual({ amount: '1000000', currency: 'TZS' });
+  });
+
+  it('puts a customer on hold with a reason, then shows the badge', async () => {
+    const { comp, fixture, el } = setup(['CUSTOMER.MANAGE', 'CUSTOMER.CREDIT.MANAGE']);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const button = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Credit');
+    button!.click();
+    comp.creditOnHold.set(true);
+    fixture.detectChanges();
+    await assertA11y(fixture);
+
+    service().updateCredit = vi.fn(() => of({ ...CUSTOMER, onHold: true, holdReason: 'Late payment' }));
+    comp.saveCredit();
+    expect(comp.creditError()).toBe('Say why the customer is on hold.');
+    comp.creditHoldReason.set(' Late payment ');
+    comp.saveCredit();
+    expect(service().updateCredit).toHaveBeenCalledExactlyOnceWith('KIBO', {
+      creditLimitAmount: '1000000', creditLimitCurrency: 'TZS', onHold: true, holdReason: 'Late payment',
+    });
+    fixture.detectChanges();
+    expect(comp.creditOpen()).toBe(false);
+    expect(el.textContent).toContain('On hold');
+    expect(el.textContent).toContain('Reason: Late payment');
+  }, 15_000);
+
+  it('an empty limit is sent as no limit, and a refusal stays in the dialog', async () => {
+    const { comp, fixture } = setup(['CUSTOMER.CREDIT.MANAGE']);
+    await fixture.whenStable();
+    comp.openCredit(comp.customer()!);
+    comp.creditAmount.set('abc');
+    comp.saveCredit();
+    expect(comp.creditError()).toContain('credit limit');
+    comp.creditAmount.set('');
+    service().updateCredit = vi.fn(() => throwError(() => new HttpErrorResponse({ status: 409, error: { errors: ['Try again later.'] } })));
+    comp.saveCredit();
+    expect(service().updateCredit).toHaveBeenCalledWith('KIBO', { onHold: false });
+    expect(comp.creditError()).toBe('Try again later.');
+    expect(comp.creditOpen()).toBe(true);
   });
 });

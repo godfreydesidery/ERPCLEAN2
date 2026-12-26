@@ -2,10 +2,11 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
-import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
+import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import { ExportFormat } from '../reporting/models/reporting.model';
 import {
+  BankDepositDto,
   BankReconciliationDto,
   CashAccountBalanceDto,
   CashAccountStatementDto,
@@ -20,10 +21,12 @@ import {
   CreateCashBankAccountRequest,
   CreatePettyCashFundRequest,
   MarkClearedRequest,
+  OpenDepositSessionDto,
   OpenCashCountRequest,
   OpenReconciliationRequest,
   PettyCashFundDto,
   PettyCashTransactionDto,
+  RecordBankDepositRequest,
   RecordDenominationsRequest,
   RecordDirectEntryRequest,
   RecordPettyCashTransactionRequest,
@@ -40,6 +43,11 @@ export interface CashBankAccountPage {
 
 export interface CashTransferPage {
   rows: CashTransferDto[];
+  meta: PageMeta;
+}
+
+export interface BankDepositPage {
+  rows: BankDepositDto[];
   meta: PageMeta;
 }
 
@@ -162,6 +170,41 @@ export class CashbankService {
 
   getTransfer(uid: string): Observable<CashTransferDto> {
     return this.http.get<CashTransferDto>(`${this.base}/transfers/uid/${uid}`);
+  }
+
+  // ── Bank deposits (ADR-0084 A-10) ─────────────────────────────────────────
+
+  listDeposits(
+    companyId: string,
+    filter: { from?: string; to?: string },
+    page = 0,
+    size = 20,
+  ): Observable<BankDepositPage> {
+    let params = new HttpParams().set('companyId', companyId).set('page', String(page)).set('size', String(size));
+    if (filter.from) params = params.set('from', filter.from);
+    if (filter.to) params = params.set('to', filter.to);
+    const context = new HttpContext().set(SKIP_UNWRAP, true);
+    return this.http.get<ApiResponse<BankDepositDto[]>>(`${this.base}/deposits`, { params, context }).pipe(
+      map((env) => ({
+        rows: env.data ?? [],
+        meta: env.meta ?? { page, size, totalElements: env.data?.length ?? 0, totalPages: 1, hasNext: false },
+      })),
+    );
+  }
+
+  getDeposit(uid: string): Observable<BankDepositDto> {
+    return this.http.get<BankDepositDto>(`${this.base}/deposits/uid/${uid}`);
+  }
+
+  /** Closed shifts that are in no deposit yet. */
+  listOpenDepositSessions(companyId: string): Observable<OpenDepositSessionDto[]> {
+    return this.http.get<OpenDepositSessionDto[]>(`${this.base}/deposits/open-sessions`, { params: { companyId } });
+  }
+
+  recordDeposit(request: RecordBankDepositRequest): Observable<BankDepositDto> {
+    return this.http.post<BankDepositDto>(`${this.base}/deposits`, request, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
   }
 
   // ── Direct Entries ────────────────────────────────────────────────────────
