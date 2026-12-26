@@ -46,6 +46,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  */
 class VatReturnServiceIT extends PostgresIntegrationTest {
 
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired private VatReturnService service;
     @Autowired private VatReturnRepository vatReturnRepo;
     @Autowired private ChartOfAccountService chartOfAccountService;
@@ -215,5 +216,42 @@ class VatReturnServiceIT extends PostgresIntegrationTest {
         assertThat(feb.openingCredit()).isEqualByComparingTo(jan.closingCredit());
         // With zero activity both closing and opening are 0 — structure is valid
         assertThat(feb.priorReturnId()).isEqualTo(jan.id());
+    }
+
+    // ADR-0084 C-5: no month may be jumped over once the company has started filing.
+
+    @Test
+    void open_afterASkippedMonth_namesTheMonthToOpen() {
+        service.open(new OpenVatReturnRequest(companyUid, 2025, 11));
+
+        assertThatThrownBy(() -> service.open(new OpenVatReturnRequest(companyUid, 2026, 2)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("There is no VAT return for December 2025");
+    }
+
+    @Test
+    void file_whenAnEarlierMonthWasAlreadySkipped_namesIt_andFilingItClearsTheWay() {
+        VatReturnDto jan = service.open(new OpenVatReturnRequest(companyUid, 2025, 1));
+        service.file(jan.uid(), new FileVatReturnRequest("TRA-S1", LocalDate.of(2025, 2, 15)));
+        VatReturnDto feb = service.open(new OpenVatReturnRequest(companyUid, 2025, 2));
+        // As data from before this rule: the February return became a March one.
+        jdbc.update("UPDATE vat_returns SET period_month = 3, period_start = DATE '2025-03-01', "
+                + "period_end = DATE '2025-03-31' WHERE uid = ?", feb.uid());
+
+        assertThatThrownBy(() -> service.file(feb.uid(),
+                new FileVatReturnRequest("TRA-S3", LocalDate.of(2025, 4, 15))))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("February 2025");
+
+        VatReturnDto missing = service.open(new OpenVatReturnRequest(companyUid, 2025, 2));
+        service.file(missing.uid(), new FileVatReturnRequest("TRA-S2", LocalDate.of(2025, 3, 15)));
+        assertThat(service.file(feb.uid(), new FileVatReturnRequest("TRA-S3", LocalDate.of(2025, 4, 15)))
+                .status()).isEqualTo(VatReturnStatus.FILED);
+    }
+
+    @Test
+    void open_aMonthBeforeTheFirstReturn_isAllowed() {
+        service.open(new OpenVatReturnRequest(companyUid, 2025, 6));
+        assertThat(service.open(new OpenVatReturnRequest(companyUid, 2025, 5)).status())
+                .isEqualTo(VatReturnStatus.DRAFT);
     }
 }
