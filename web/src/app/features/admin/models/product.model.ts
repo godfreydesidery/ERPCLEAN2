@@ -126,6 +126,9 @@ export interface ProductModel {
   createdBy: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
+  /** The variant group this product belongs to (#489); null for a product in none. */
+  variantGroupUid?: string | null;
+  variantGroupName?: string | null;
 }
 
 // ── CreateProductRequest ──────────────────────────────────────────────────────

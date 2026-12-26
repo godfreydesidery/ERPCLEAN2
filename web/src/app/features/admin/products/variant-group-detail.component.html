@@ -1,0 +1,258 @@
+<section class="admin-page">
+  <nav aria-label="Breadcrumb"><a routerLink="/admin/products/variants">Variants</a></nav>
+  @if (state() === 'loading') {
+    <p class="text-muted py-3" aria-live="polite">Loading…</p>
+  } @else if (state() === 'error') {
+    <p class="text-danger py-3" role="alert">Could not load this page. Please try again.</p>
+  } @else if (group(); as g) {
+    <div class="erp-page-head mt-2">
+      <div class="erp-page-head__titles">
+        <h1>{{ g.name }}</h1>
+        <p class="subtitle">
+          {{ variants().length }} variant(s)@if (archived()) { · Archived }
+        </p>
+      </div>
+      @if (canManage()) {
+        <div class="erp-page-head__actions d-flex gap-2 flex-wrap">
+          @if (!archived()) {
+            <button type="button" class="btn btn-primary" aria-haspopup="dialog" (click)="openAdd()">Add variants</button>
+            <button type="button" class="btn btn-outline-secondary" aria-haspopup="dialog" (click)="openLink()">Add an existing product</button>
+          }
+          <button type="button" class="btn btn-outline-secondary" aria-haspopup="dialog" (click)="openRename()">Rename</button>
+          <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="setArchived(!archived())">
+            {{ archived() ? 'Restore' : 'Archive' }}
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (variants().length === 0) {
+      <div class="erp-empty"><i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>No variants yet.</div>
+    } @else {
+      @if (priceLists().length) {
+        <div class="d-flex gap-3 align-items-end flex-wrap mb-3">
+          <div>
+            <label class="form-label small text-muted mb-1" for="priceList">Price list</label>
+            <select id="priceList" name="priceList" class="form-select form-select-sm"
+                    [ngModel]="priceListUid()" (ngModelChange)="pickPriceList($event)">
+              @for (l of priceLists(); track l.uid) { <option [value]="l.uid">{{ l.name }}</option> }
+            </select>
+          </div>
+          @if (canManage()) {
+            <div>
+              <label class="form-label small text-muted mb-1" for="bulkPrice">One price for all</label>
+              <div class="d-flex gap-2">
+                <input id="bulkPrice" name="bulkPrice" type="number" min="0" step="any" class="form-control form-control-sm"
+                       [ngModel]="bulkPrice()" (ngModelChange)="bulkPrice.set($event)" />
+                <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" (click)="applyPriceToAll()">Apply to all</button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+      <div class="erp-table-wrap">
+        <table class="erp-table">
+          <caption class="sr-only">Variants of {{ g.name }}</caption>
+          <thead>
+            <tr>
+              @for (a of g.attributes; track a.uid) { <th scope="col">{{ a.name }}</th> }
+              <th scope="col">Product</th>
+              @if (priceLists().length) { <th scope="col">Price</th> }
+              <th scope="col">Barcode</th>
+              @if (canManage()) { <th scope="col"><span class="sr-only">Actions</span></th> }
+            </tr>
+          </thead>
+          <tbody>
+            @for (v of variants(); track v.productUid) {
+              <tr>
+                @for (a of v.attributes; track a.attributeUid) { <td>{{ a.value }}</td> }
+                <td>
+                  <a [routerLink]="['/admin/products/uid', v.productUid]">{{ v.name }}</a>
+                  <span class="d-block small text-muted">{{ v.code }}@if (v.status !== 'ACTIVE') { · not in use }</span>
+                </td>
+                @if (priceLists().length) {
+                  <td>
+                    @if (canManage()) {
+                      <input type="number" min="0" step="any" class="form-control form-control-sm" style="max-width:140px"
+                             [name]="'price-' + v.productUid" [attr.aria-label]="'Price of ' + v.name"
+                             [ngModel]="priceOf(v)" (ngModelChange)="edit(v, { price: $event })" />
+                    } @else { {{ currentPrice(v) || '—' }} }
+                  </td>
+                }
+                <td>
+                  @if (v.barcode) { <span class="mono">{{ v.barcode }}</span> }
+                  @else if (canManage()) {
+                    <input class="form-control form-control-sm" maxlength="128" autocomplete="off" style="max-width:180px"
+                           placeholder="Scan or type" [name]="'barcode-' + v.productUid" [attr.aria-label]="'Barcode of ' + v.name"
+                           [ngModel]="edits()[v.productUid]?.barcode ?? ''" (ngModelChange)="edit(v, { barcode: $event })" />
+                    <div class="form-check small mt-1">
+                      <input type="checkbox" class="form-check-input" [id]="'gen-' + v.productUid"
+                             [checked]="edits()[v.productUid]?.generate ?? false"
+                             (change)="edit(v, { generate: !(edits()[v.productUid]?.generate ?? false) })" />
+                      <label class="form-check-label" [for]="'gen-' + v.productUid">Make one</label>
+                    </div>
+                  } @else { — }
+                </td>
+                @if (canManage()) {
+                  <td>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()"
+                            [attr.aria-label]="'Take ' + v.name + ' out of the group'" (click)="unlink(v)">Take out</button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (canManage()) {
+        <div class="d-flex gap-3 align-items-center mt-3">
+          <button type="button" class="btn btn-primary" [disabled]="busy() || changed() === 0" (click)="saveGrid()">Save prices and barcodes</button>
+          @if (changed()) { <span class="text-muted small" aria-live="polite">{{ changed() }} variant(s) changed</span> }
+        </div>
+      }
+    }
+    @if (problem() && !dialog()) { <p class="text-danger small mt-2" role="alert">{{ problem() }}</p> }
+  }
+
+  @if (dialog() === 'add') {
+    <app-modal title="Add variants" size="lg" [busy]="busy()" (closed)="dialog.set('')">
+      <form (ngSubmit)="generate()" aria-label="Add variants">
+        @for (a of attributes(); track a.uid) {
+          <fieldset class="mb-2">
+            <legend class="form-label fs-6 mb-1">{{ a.name }}</legend>
+            @for (v of a.values; track v.uid) {
+              <div class="form-check form-check-inline">
+                <input type="checkbox" class="form-check-input" [id]="'val-' + v.uid"
+                       [checked]="ticked().includes(v.uid)" (change)="toggleValue(v.uid)" />
+                <label class="form-check-label" [for]="'val-' + v.uid">{{ v.value }}</label>
+              </div>
+            }
+          </fieldset>
+        }
+        <h3 class="h6 mt-3">Copy the settings from</h3>
+        <p class="small text-muted mb-1">Unit, VAT, category, tracking and packs. Never prices, barcodes or stock.</p>
+        @if (picked(); as p) {
+          <p class="mb-2">{{ p.name }}
+            <button type="button" class="btn btn-sm btn-link" (click)="picked.set(null)">Change</button></p>
+        } @else {
+          <div class="d-flex gap-2 mb-2">
+            <label class="sr-only" for="productSearch">Search products</label>
+            <input id="productSearch" name="productSearch" class="form-control form-control-sm" autocomplete="off"
+                   placeholder="Name or code" [ngModel]="productSearch()" (ngModelChange)="productSearch.set($event)"
+                   (keydown.enter)="$event.preventDefault(); findProducts()" />
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="findProducts()">Search</button>
+          </div>
+          @for (p of found(); track p.uid) {
+            <button type="button" class="btn btn-sm btn-link d-block text-start" (click)="pickProduct(p)">{{ p.code }} · {{ p.name }}</button>
+          }
+        }
+        @if (!picked()) {
+          <label class="form-label small text-muted mb-1" for="unit">Or start fresh with this unit</label>
+          <select id="unit" name="unit" class="form-select form-select-sm mb-2" style="max-width:240px"
+                  [ngModel]="unitUid()" (ngModelChange)="unitUid.set($event)">
+            <option value="">Choose a unit</option>
+            @for (u of units(); track u.uid) { <option [value]="u.uid">{{ u.name }}</option> }
+          </select>
+        }
+        @if (drafts().length) {
+          @if (priceLists().length) {
+            <div class="d-flex gap-2 align-items-end my-2">
+              <div>
+                <label class="form-label small text-muted mb-1" for="newPrice">One price for all</label>
+                <input id="newPrice" name="newPrice" type="number" min="0" step="any" class="form-control form-control-sm"
+                       [ngModel]="newPrice()" (ngModelChange)="newPrice.set($event)" />
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="priceNewOnes()">Apply to all</button>
+            </div>
+          }
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="sr-only">Products that will be created</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  @if (priceLists().length) { <th scope="col">Price</th> }
+                  <th scope="col">Barcode</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (d of drafts(); track d.key) {
+                  <tr>
+                    <td><input class="form-control form-control-sm" maxlength="200" [name]="'n-' + d.key"
+                               [attr.aria-label]="'Name of ' + d.autoName"
+                               [ngModel]="d.name ?? d.autoName" (ngModelChange)="type(d, { name: $event })" /></td>
+                    @if (priceLists().length) {
+                      <td><input type="number" min="0" step="any" class="form-control form-control-sm" [name]="'p-' + d.key"
+                                 [attr.aria-label]="'Price of ' + d.autoName"
+                                 [ngModel]="d.price" (ngModelChange)="type(d, { price: $event })" /></td>
+                    }
+                    <td><input class="form-control form-control-sm" maxlength="128" autocomplete="off" [name]="'b-' + d.key"
+                               [attr.aria-label]="'Barcode of ' + d.autoName"
+                               [ngModel]="d.barcode" (ngModelChange)="type(d, { barcode: $event })" /></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (problem()) { <p class="text-danger small mt-2 mb-0" role="alert">{{ problem() }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="dialog.set('')">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy() || drafts().length === 0">Create {{ drafts().length }} product(s)</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+
+  @if (dialog() === 'link') {
+    <app-modal title="Add an existing product" size="md" [busy]="busy()" (closed)="dialog.set('')">
+      <form (ngSubmit)="link()" aria-label="Add an existing product">
+        <p class="small text-muted">Its name, price, stock and history stay as they are.</p>
+        @if (picked(); as p) {
+          <p class="mb-2">{{ p.name }}
+            <button type="button" class="btn btn-sm btn-link" (click)="picked.set(null)">Change</button></p>
+        } @else {
+          <div class="d-flex gap-2 mb-2">
+            <label class="sr-only" for="productSearch">Search products</label>
+            <input id="productSearch" name="productSearch" class="form-control form-control-sm" autocomplete="off"
+                   placeholder="Name or code" [ngModel]="productSearch()" (ngModelChange)="productSearch.set($event)"
+                   (keydown.enter)="$event.preventDefault(); findProducts()" />
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="findProducts()">Search</button>
+          </div>
+          @for (p of found(); track p.uid) {
+            <button type="button" class="btn btn-sm btn-link d-block text-start" (click)="pickProduct(p)">{{ p.code }} · {{ p.name }}</button>
+          }
+        }
+        @for (a of attributes(); track a.uid) {
+          <label class="form-label" [for]="'link-' + a.uid">{{ a.name }}</label>
+          <select class="form-select mb-2" [id]="'link-' + a.uid" [name]="'link-' + a.uid"
+                  [ngModel]="linkValues()[a.uid] ?? ''" (ngModelChange)="setLinkValue(a.uid, $event)">
+            <option value="">Choose</option>
+            @for (v of a.values; track v.uid) { <option [value]="v.uid">{{ v.value }}</option> }
+          </select>
+        }
+        @if (problem()) { <p class="text-danger small mt-2 mb-0" role="alert">{{ problem() }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="dialog.set('')">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">Add to group</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+
+  @if (dialog() === 'rename') {
+    <app-modal title="Rename group" size="md" [busy]="busy()" (closed)="dialog.set('')">
+      <form (ngSubmit)="rename()" aria-label="Rename group">
+        <label class="form-label" for="renameTo">Name</label>
+        <input id="renameTo" name="renameTo" class="form-control" maxlength="160" autocomplete="off"
+               [ngModel]="newName()" (ngModelChange)="newName.set($event)" />
+        <p class="small text-muted mt-2 mb-0">Products already created keep their names.</p>
+        @if (problem()) { <p class="text-danger small mt-2 mb-0" role="alert">{{ problem() }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="dialog.set('')">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">Rename</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+</section>
