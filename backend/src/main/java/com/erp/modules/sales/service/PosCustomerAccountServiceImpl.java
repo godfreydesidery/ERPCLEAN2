@@ -91,6 +91,8 @@ public class PosCustomerAccountServiceImpl implements PosCustomerAccountService 
     private final ScopeGuard scopeGuard;
     private final PosSaleIdempotencyRepository idempotency;
     private final MobileTillGuard mobileTillGuard;
+    /** ADR-0077. */
+    private final PosTenderAccountService tenderAccounts;
 
     public PosCustomerAccountServiceImpl(PosSessionRepository sessions,
                                          PosTillRepository tills,
@@ -103,7 +105,9 @@ public class PosCustomerAccountServiceImpl implements PosCustomerAccountService 
                                          CompanyCalendar calendar,
                                          ScopeGuard scopeGuard,
                                          PosSaleIdempotencyRepository idempotency,
-                                         MobileTillGuard mobileTillGuard) {
+                                         MobileTillGuard mobileTillGuard,
+                                         PosTenderAccountService tenderAccounts) {
+        this.tenderAccounts = tenderAccounts;
         this.sessions = sessions;
         this.tills = tills;
         this.customers = customers;
@@ -242,7 +246,10 @@ public class PosCustomerAccountServiceImpl implements PosCustomerAccountService 
         ArReceiptDto receipt = arReceipts.recordAndAllocate(new RecordReceiptRequest(
                 company.getUid(), customer.getUid(), req.amount(), company.getBaseCurrency(),
                 calendar.today(companyId), tender.name(), bankReference, null,
-                null, null, null, null, RecordReceiptRequest.MODE_AUTO));
+                // Same account as a sale paid this way; none set = the company default, as before.
+                tenderAccounts.receiptAccountUidFor(companyId, session.getBranchId(),
+                        session.getPosTillId(), tender).orElse(null),
+                null, null, null, RecordReceiptRequest.MODE_AUTO));
 
         if (key != null) {
             idempotency.stampInvoiceUid(companyId, key, receipt.uid());

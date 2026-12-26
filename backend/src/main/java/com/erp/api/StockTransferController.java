@@ -10,6 +10,7 @@ import com.erp.modules.reporting.export.TabularRenderModel.Column;
 import com.erp.modules.reporting.service.ReportCompanyHeaderQuery;
 import com.erp.modules.stock.domain.dto.CreateStockTransferRequest;
 import com.erp.modules.stock.domain.dto.StockTransferDto;
+import com.erp.modules.stock.domain.dto.TransferSerialsRequest;
 import com.erp.modules.stock.domain.dto.StockTransferLineDto;
 import com.erp.modules.stock.service.StockTransferService;
 import com.erp.platform.common.api.ApiResponse;
@@ -106,15 +107,17 @@ public class StockTransferController {
      */
     @PatchMapping("/uid/{uid}/complete-instant")
     @PreAuthorize("@perm.scoped(#uid, 'stocktransfer', 'STOCK.TRANSFER.CREATE')")
-    public StockTransferDto completeInstant(@PathVariable String uid) {
-        return transferService.completeInstant(uid);
+    public StockTransferDto completeInstant(@PathVariable String uid,
+            @Valid @RequestBody(required = false) TransferSerialsRequest serials) {
+        return transferService.completeInstant(uid, serials);
     }
 
     /** Dispatch to in-transit: DRAFT → DISPATCHED, publishes STOCK.TRANSFER.DISPATCHED. */
     @PatchMapping("/uid/{uid}/dispatch")
     @PreAuthorize("@perm.scoped(#uid, 'stocktransfer', 'STOCK.TRANSFER.CREATE')")
-    public StockTransferDto dispatch(@PathVariable String uid) {
-        return transferService.dispatch(uid);
+    public StockTransferDto dispatch(@PathVariable String uid,
+            @Valid @RequestBody(required = false) TransferSerialsRequest serials) {
+        return transferService.dispatch(uid, serials);
     }
 
     /** Receive from in-transit: DISPATCHED → RECEIVED, publishes STOCK.TRANSFER.RECEIVED. */
@@ -310,7 +313,7 @@ public class StockTransferController {
         if (unvalued > 0) {
             footerLines.add("Note: " + unvalued + " of " + lines.size()
                     + (lines.size() == 1 ? " line has" : " lines have")
-                    + " no cost on record, and " + (unvalued == 1 ? "is" : "are")
+                    + " no stock cost at the sending branch, and " + (unvalued == 1 ? "is" : "are")
                     + " left out of the total value.");
         }
         if (withEntered) {

@@ -160,6 +160,10 @@ export class SalesSettingsComponent {
     }
   });
 
+  // ── Returns at a till on a later shift (V128, ADR-0080) ─────────────────────
+  /** Raw text of the days box. '0' = off: only the shift that made a sale can take items back. */
+  readonly fReturnDays = signal('0');
+
   // ── Save state ─────────────────────────────────────────────────────────────
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
@@ -241,6 +245,8 @@ export class SalesSettingsComponent {
         ? ''
         : String(s.posSessionMaxOpenHours),
     );
+    // A response without the field (older API) is a company with later-shift returns off.
+    this.fReturnDays.set(String(s.posReturnDays ?? 0));
   }
 
   save(): void {
@@ -267,6 +273,12 @@ export class SalesSettingsComponent {
       return;
     }
 
+    const returnDays = this.parseReturnDays();
+    if (returnDays === 'invalid') {
+      this.saveError.set('Enter the days for till returns as a whole number from 0 to 365. 0 turns it off.');
+      return;
+    }
+
     this.saving.set(true);
     this.saveError.set(null);
 
@@ -284,6 +296,7 @@ export class SalesSettingsComponent {
       // Always BOTH, like the discount pair: the server leaves the limit alone without a mode.
       posSessionLimitMode: this.fSessionLimitMode(),
       posSessionMaxOpenHours: sessionHours,
+      posReturnDays: returnDays,
     };
 
     this.settingsService.update(request).subscribe({
@@ -327,6 +340,15 @@ export class SalesSettingsComponent {
     if (!/^\d{1,3}$/.test(raw)) return 'invalid';
     const value = Number(raw);
     return value >= 12 && value <= 168 ? value : 'invalid';
+  }
+
+  /** The days to send: a whole number 0–365 (an empty box means 0 = off), or `'invalid'`. */
+  private parseReturnDays(): number | 'invalid' {
+    const raw = this.fReturnDays().trim();
+    if (raw === '') return 0;
+    if (!/^\d{1,3}$/.test(raw)) return 'invalid';
+    const value = Number(raw);
+    return value <= 365 ? value : 'invalid';
   }
 
   private messageFrom(err: unknown, fallback: string): string {

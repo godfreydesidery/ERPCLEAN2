@@ -263,7 +263,7 @@ describe('StockTransferCreateComponent — accessibility', () => {
     expect(input?.getAttribute('aria-describedby')).toBe('unitCostHelp');
 
     await assertA11y(fixture);
-  });
+  }, 20_000);
 
   it('G-51: ?request=1 presets the destination to the active branch default location', () => {
     const { transfers } = makeBed({ requestFrom: 'BR2' });

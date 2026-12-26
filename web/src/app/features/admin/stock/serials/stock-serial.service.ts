@@ -4,7 +4,7 @@ import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../../core/api/api-response.model';
 import { SILENT_ERROR, SKIP_UNWRAP } from '../../../../core/api/http-context.tokens';
 import { environment } from '../../../../../environments/environment';
-import { SerialStatus, StockSerialDto } from './stock-serial.model';
+import { SerialSearchDto, SerialStatus, SerialStockStatusDto, StockSerialDto } from './stock-serial.model';
 
 export interface StockSerialPage {
   rows: StockSerialDto[];
@@ -12,7 +12,7 @@ export interface StockSerialPage {
 }
 
 /**
- * Stock Serial API client (read-only surface).
+ * Stock Serial API client.
  * All list methods use SKIP_UNWRAP.
  * Base: /api/v1/stock-serials
  *
@@ -23,6 +23,41 @@ export interface StockSerialPage {
 export class StockSerialService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/stock-serials`;
+
+  /** A unit by its number, any product, either letter case. Empty when there is none. */
+  search(serialNumber: string): Observable<SerialSearchDto[]> {
+    const params = new HttpParams().set('serialNumber', serialNumber);
+    // The screen shows failures inline.
+    const context = new HttpContext().set(SILENT_ERROR, true);
+    return this.http.get<SerialSearchDto[]>(`${this.base}/search`, { params, context });
+  }
+
+  /**
+   * Units with and without a number at one location of the active branch (STOCK.ADJUST).
+   * No location = the branch's default.
+   */
+  stockStatus(productUid: string, locationUid = ''): Observable<SerialStockStatusDto> {
+    let params = new HttpParams().set('productUid', productUid);
+    if (locationUid) params = params.set('locationUid', locationUid);
+    const context = new HttpContext().set(SILENT_ERROR, true);
+    return this.http.get<SerialStockStatusDto>(`${this.base}/status`, { params, context });
+  }
+
+  /** Gives numbers to units already in stock at the active branch (STOCK.ADJUST). */
+  register(productUid: string, serialNumbers: string[], locationUid = ''): Observable<SerialStockStatusDto> {
+    const context = new HttpContext().set(SILENT_ERROR, true);
+    return this.http.post<SerialStockStatusDto>(
+      `${this.base}/register`,
+      { productUid, serialNumbers, locationUid: locationUid || null }, { context });
+  }
+
+  /** Takes numbers off file whose units are no longer here; no quantity moves (STOCK.ADJUST). */
+  retire(productUid: string, serialNumbers: string[], reason: string, locationUid = ''): Observable<SerialStockStatusDto> {
+    const context = new HttpContext().set(SILENT_ERROR, true);
+    return this.http.post<SerialStockStatusDto>(
+      `${this.base}/retire`,
+      { productUid, serialNumbers, reason, locationUid: locationUid || null }, { context });
+  }
 
   getByUid(uid: string): Observable<StockSerialDto> {
     return this.http.get<StockSerialDto>(`${this.base}/uid/${uid}`);

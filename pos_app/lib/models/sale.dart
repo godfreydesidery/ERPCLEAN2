@@ -100,6 +100,7 @@ class SalesInvoice {
     this.offlineNumber,
     this.hasReturns = false,
     this.returnedGross = 0,
+    this.branchId,
   });
 
   final String id;
@@ -146,6 +147,9 @@ class SalesInvoice {
   /// unchanged by a return; net of returns is `grossTotalAmount - returnedGross`.
   final double returnedGross;
 
+  /// The branch that made the sale. Null on a receipt kept by an older till.
+  final String? branchId;
+
   factory SalesInvoice.fromJson(Map<String, dynamic> j) => SalesInvoice(
         id: asStrOr(j['id']),
         uid: asStrOr(j['uid']),
@@ -167,6 +171,7 @@ class SalesInvoice {
         offlineNumber: asStr(j['offlineNumber']),
         hasReturns: asBool(j['hasReturns']),
         returnedGross: asNumOr(j['returnedGross']),
+        branchId: asStr(j['branchId']),
       );
 
   Map<String, dynamic> toJson() => {
@@ -209,6 +214,7 @@ class InvoiceLine {
     required this.vatRate,
     this.vatStatus = VatStatus.unknown,
     this.qtyReturned = 0,
+    this.serials = const [],
   });
 
   final int lineNo;
@@ -227,6 +233,9 @@ class InvoiceLine {
   /// ERP ADR-0072: how much of this line has been returned (0 when none).
   final double qtyReturned;
 
+  /// ERP ADR-0078: the units sold on this line, with their warranty.
+  final List<SoldSerial> serials;
+
   factory InvoiceLine.fromJson(Map<String, dynamic> j) => InvoiceLine(
         lineNo: asIntOr(j['lineNo']),
         productCode: asStrOr(j['productCode']),
@@ -241,6 +250,7 @@ class InvoiceLine {
         vatRate: asNumOr(j['vatRate']),
         vatStatus: VatStatus.fromWire(asStr(j['vatStatus'])),
         qtyReturned: asNumOr(j['qtyReturned']),
+        serials: asList(j['serials'], SoldSerial.fromJson),
       );
 
   Map<String, dynamic> toJson() => {
@@ -257,6 +267,29 @@ class InvoiceLine {
         'vatRate': vatRate,
         'vatStatus': vatStatus.wire,
         'qtyReturned': qtyReturned,
+        if (serials.isNotEmpty) 'serials': [for (final s in serials) s.toJson()],
+      };
+}
+
+/// One unit sold (`SoldSerialDto`): its IMEI / serial number and the last day
+/// of its warranty (`yyyy-MM-dd`), null when it was sold without one.
+class SoldSerial {
+  const SoldSerial({required this.number, this.warrantyUntil, this.returned = false});
+
+  final String number;
+  final String? warrantyUntil;
+  final bool returned;
+
+  factory SoldSerial.fromJson(Map<String, dynamic> j) => SoldSerial(
+        number: asStrOr(j['serialNumber']),
+        warrantyUntil: asStr(j['warrantyUntil']),
+        returned: asBool(j['returned']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'serialNumber': number,
+        'warrantyUntil': warrantyUntil,
+        'returned': returned,
       };
 }
 
@@ -273,6 +306,17 @@ class InvoicePayment {
   final double amount;
   final double changeAmount;
   final String? reference;
+
+  static final _exchange = RegExp(r'^EXCHANGE (\d+(?:\.\d+)?)$');
+
+  /// The part of a cash payment that is goods brought back in an exchange, not
+  /// money. The server puts both in one cash payment and marks it
+  /// `EXCHANGE 5000` (ERP ADR-0080). 0 for every other payment.
+  double get goodsReturned {
+    if (tenderType != TenderType.cash) return 0;
+    final m = _exchange.firstMatch(reference?.trim() ?? '');
+    return (double.tryParse(m?.group(1) ?? '') ?? 0).clamp(0, amount).toDouble();
+  }
 
   factory InvoicePayment.fromJson(Map<String, dynamic> j) => InvoicePayment(
         tenderType: TenderType.fromWire(asStr(j['tenderType'])),
@@ -318,6 +362,18 @@ class Receipt {
       return (tenderedAmount! - invoice.grossTotalAmount).clamp(0, double.infinity);
     }
     return (paid - invoice.grossTotalAmount).clamp(0, double.infinity);
+  }
+
+  /// What the receipt says was paid with [p]: for cash, the money handed over.
+  /// The server records a plain cash sale as the exact amount kept and no change,
+  /// so the change this till worked out belongs on top. A payment that carries its
+  /// own change already includes it. Goods brought back in an exchange are left out.
+  double printedAmount(InvoicePayment p) {
+    final carried = payments.any((x) => x.changeAmount > 0);
+    final firstCash =
+        payments.where((x) => x.tenderType == TenderType.cash).firstOrNull;
+    final change = !carried && identical(p, firstCash) ? changeDue : 0.0;
+    return p.amount - p.goodsReturned + change;
   }
 
   /// G-44: what this sale left on the customer's account — the total less the

@@ -171,7 +171,8 @@ class ProductServiceImplTest {
         service = new ProductServiceImpl(products, productBranches, bulkPacks, barcodes, prices,
                 components, priceLists, units, companies, suppliers, codeGen, branchGuard,
                 compositionGuard, scopeGuard, audit, symbologyRules, stock, com.erp.platform.common.time.CompanyCalendar.fixed(com.erp.platform.common.time.BusinessZone.DEFAULT, java.time.Clock.systemUTC()),
-                org.mockito.Mockito.mock(com.erp.modules.subscription.service.SubscriptionGate.class));
+                org.mockito.Mockito.mock(com.erp.modules.subscription.service.SubscriptionGate.class),
+                mock(com.erp.modules.products.repository.BarcodeSymbologyRuleRepository.class));
 
         baseUnit = unitWithId(1L, "BASEUID0000000000000030", "PCS");
         boxUnit = unitWithId(2L, "BOXUID00000000000000030", "BOX");
@@ -585,14 +586,23 @@ class ProductServiceImplTest {
     }
 
     @Test
-    void update_turnSerialTrackingOnWithStock_isRefused() {
+    void update_turnLotTrackingOnWithStock_isRefused() {
         when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
         when(stock.hasStockOnHand(COMPANY_ID, product.getId())).thenReturn(true);
 
-        assertThatThrownBy(() -> service.updateByUid(product.getUid(), withTracking(null, true, null)))
+        assertThatThrownBy(() -> service.updateByUid(product.getUid(), withTracking(true, null, null)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("stock on hand");
-        assertThat(product.isSerialTracked()).isFalse();
+        assertThat(product.isLotTracked()).isFalse();
+    }
+
+    @Test
+    void update_turnSerialTrackingOnWithStock_isAllowed_soTheShelfCanBeRegistered() {
+        when(units.findByCompanyIdAndUid(COMPANY_ID, baseUnit.getUid())).thenReturn(Optional.of(baseUnit));
+
+        service.updateByUid(product.getUid(), withTracking(null, true, null));
+
+        assertThat(product.isSerialTracked()).isTrue();
     }
 
     @Test

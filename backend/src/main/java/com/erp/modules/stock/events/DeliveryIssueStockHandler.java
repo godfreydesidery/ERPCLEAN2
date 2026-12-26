@@ -10,6 +10,7 @@ import com.erp.modules.stock.service.InventoryGlPoster.CogsLeg;
 import com.erp.modules.stock.service.InventoryGlPoster.UncostedLeg;
 import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.RecipeExplosionResolver;
+import com.erp.modules.stock.service.SoldSerialStockWriter;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.modules.stock.service.StockReservationService;
 import com.erp.platform.common.time.CompanyCalendar;
@@ -69,6 +70,9 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
     private final ObjectMapper              objectMapper;
     private final CompanyCalendar calendar;
 
+    /** ADR-0078: takes the IMEI / serial numbers named on the document out of, or into, stock. */
+    private final SoldSerialStockWriter soldSerials;
+
     public DeliveryIssueStockHandler(IdempotencyGuard guard,
                                      StockPostingService posting,
                                      ProductService productService,
@@ -78,7 +82,9 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
                                      DeliveryLineRepository deliveryLineRepo,
                                      StockReservationService reservations,
                                      ObjectMapper objectMapper,
-                                     CompanyCalendar calendar) {
+                                     CompanyCalendar calendar,
+                                     SoldSerialStockWriter soldSerials) {
+        this.soldSerials    = soldSerials;
         this.guard            = guard;
         this.posting          = posting;
         this.productService   = productService;
@@ -131,6 +137,15 @@ public class DeliveryIssueStockHandler implements DomainEventHandler {
             // G-11: stock that left with no average cost — listed on GL Posting Exceptions.
             glPoster.flagUncostedIssue(event.getCompanyId(), event.getBranchId(), postingDate,
                     payload.deliveryUid(), payload.deliveryNumber(), "TZS", uncosted);
+
+            for (DeliveryConfirmedPayload.LineItem line : payload.lines()) {
+                if (line.serialNumbers() != null && !line.serialNumbers().isEmpty()) {
+                    soldSerials.issue(new SoldSerialStockWriter.Source(event.getUid(),
+                                    event.getCompanyId(), event.getBranchId(), postingDate,
+                                    payload.deliveryUid(), payload.deliveryNumber()),
+                            line.productId(), line.serialNumbers());
+                }
+            }
         } finally {
             if (previous == null) {
                 RequestContext.clear();

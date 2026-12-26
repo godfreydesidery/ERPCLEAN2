@@ -57,13 +57,14 @@ export class ProductService {
 
   // ── Product CRUD ──────────────────────────────────────────────────────────
 
-  list(companyId: string, q?: string, page = 0, size = 20, soldHere = false): Observable<ProductPage> {
+  list(companyId: string, q?: string, page = 0, size = 20, soldHere = false, category?: string): Observable<ProductPage> {
     let params = new HttpParams()
       .set('companyId', companyId)
       .set('page', String(page))
       .set('size', String(size));
     if (q?.trim()) params = params.set('q', q.trim());
     if (soldHere) params = params.set('soldHere', 'true');
+    if (category) params = params.set('category', category);
 
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     return this.http
@@ -129,6 +130,11 @@ export class ProductService {
 
   addBarcode(uid: string, request: AddBarcodeRequest): Observable<ProductBarcodeDto> {
     return this.http.post<ProductBarcodeDto>(`${this.base}/uid/${uid}/barcodes`, request);
+  }
+
+  /** Gives a product with no barcode an in-house one; one that has a barcode keeps it. */
+  generateBarcode(uid: string): Observable<ProductBarcodeDto> {
+    return this.http.post<ProductBarcodeDto>(`${this.base}/uid/${uid}/barcodes/generate`, {});
   }
 
   removeBarcode(uid: string, barcodeUid: string): Observable<void> {

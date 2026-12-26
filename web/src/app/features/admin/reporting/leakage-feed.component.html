@@ -169,6 +169,9 @@
                         @if (e.quantity !== null) { <span class="text-muted small">(qty {{ e.quantity }})</span> }
                       } @else if (e.quantity !== null) {
                         qty {{ e.quantity }}
+                        @if (e.type === 'STOCK_WRITE_OFF') {
+                          <span class="text-muted small">(no cost on record)</span>
+                        }
                       }
                     </td>
                     <td class="small" style="min-width: 12rem">{{ e.reason }}</td>

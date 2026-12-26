@@ -30,8 +30,10 @@ import '../auth/approval_dialog.dart';
 import '../customer_account/customer_account.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
+import 'serial_entry.dart';
+import 'variant_picker.dart';
 
-enum _NumTarget { qty, disc }
+enum _NumTarget { qty, amount, disc }
 
 /// Supermarket register: 75% Excel-style line grid + 25% number pad
 /// (prototype `.reg-pos`). Scanner-first: the search field stays focused and
@@ -69,6 +71,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   }
   final _resultsScroll = ScrollController();
   List<Product> _results = const [];
+  /// Rows of [_results] that stand for a whole variant group (#489).
+  Set<String> _groupRows = const {};
+
+  /// The rows of [_results] before variant groups were folded into one.
+  List<Product> _hits = const [];
+  bool _picking = false;
   int _resultIndex = -1; // highlighted row in the results dropdown (-1 = none)
   bool _busyScan = false;
   Timer? _debounce;
@@ -205,7 +213,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       double? fixedQuantity,
       double? overridePrice,
       SaleUnit? saleUnit,
-      ScanHit? scanned}) {
+      ScanHit? scanned,
+      String? serial}) {
+    if (p.needsSerials && ref.read(offlineControllerProvider).offline) {
+      showToast(context, context.l10n.serialNotOffline(p.name));
+      return;
+    }
     final app = ref.read(appControllerProvider);
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));
@@ -231,6 +244,20 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     // One stock read for the item just added, so its line can warn when the
     // branch is short — the only stock query a scan makes (POS-G08).
     if (scanned == null || !quick.applyStock(scanned)) _refreshStock(p.code);
+    if (p.needsSerials && lineId != null) _askSerials(lineId, serial);
+  }
+
+  /// ERP ADR-0078: a phone is rung with its IMEI, already known when the IMEI
+  /// itself was scanned ([serial]).
+  Future<void> _askSerials(String lineId, String? serial) async {
+    final line = _selectedActiveLine();
+    if (serial != null && line != null) {
+      ref.read(cartProvider.notifier).setSerials(lineId, [...line.serialNumbers, serial]);
+    }
+    if (_selectedActiveLine()?.serialsMissing ?? false) {
+      await editLineSerials(context, ref, lineId);
+    }
+    if (mounted) _refocusSearch();
   }
 
   /// Patch a line's preview price for the unit it is being sold in. The lookup
@@ -387,7 +414,14 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         _addProduct(hits.first);
         _resetSearch();
       } else if (hits.isEmpty) {
-        showToast(context, scanRefusal ?? context.l10n.regNoMatch(value));
+        final unit = await findBySerial(ref, value);
+        if (!mounted) return;
+        if (unit.product != null) {
+          _addProduct(unit.product!, serial: normaliseSerial(value));
+          _resetSearch();
+          return;
+        }
+        showToast(context, unit.message ?? scanRefusal ?? context.l10n.regNoMatch(value));
       } else {
         _setResults(hits, value);
         _refreshStock(value);
@@ -451,8 +485,11 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// search these rows answered — the stock hint needs it to distinguish "none
   /// in this branch" from "not asked yet".
   void _setResults(List<Product> r, String query) {
+    final listed = collapseVariants(r, query);
     setState(() {
-      _results = r;
+      _hits = r;
+      _results = listed.rows;
+      _groupRows = listed.groups;
       _resultsQuery = query.trim();
       _resultIndex = r.isEmpty ? -1 : 0;
     });
@@ -499,8 +536,66 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// Add the currently-highlighted result (Enter on the search field).
   void _addHighlighted() {
     if (_resultIndex >= 0 && _resultIndex < _results.length) {
-      _addProduct(_results[_resultIndex]);
+      _pick(_results[_resultIndex]);
+    }
+  }
+
+  /// A row of the dropdown was chosen: add it, or ask which variant (#489).
+  Future<void> _pick(Product p) async {
+    if (!_groupRows.contains(p.uid)) {
+      _addProduct(p);
       _resetSearch();
+      return;
+    }
+    if (_picking) return;
+    _picking = true;
+    try {
+      final variants = await ref
+          .read(catalogServiceProvider)
+          .variantsOfGroup(_companyId, p.variantGroupUid!);
+      if (!mounted) return;
+      if (variants.isEmpty) {
+        // None is on sale here, or the saved catalogue is older than the group:
+        // list what the search found one by one, so nothing is out of reach.
+        setState(() {
+          _results = _hits;
+          _groupRows = const {};
+          _resultIndex = 0;
+        });
+        _refocusSearch();
+        return;
+      }
+      final group = p.variantGroupName ?? p.name;
+      final cart = ref.read(cartProvider);
+      final chosen = await showVariantPicker(
+        context,
+        groupName: group,
+        variants: variants,
+        loading: Future.wait([
+          _stock.refreshFor(group),
+          _prices.refreshFor(variants.map((v) => v.uid),
+              customerUid: cart.customer?.uid, currency: cart.currency),
+        ]),
+        // "None here" is only certain for a name the stock read covered.
+        hint: (v) => Row(mainAxisSize: MainAxisSize.min, children: [
+          _priceTag(v),
+          _stockTag(v.id,
+              query: v.name.toLowerCase().contains(group.toLowerCase()) ? group : ''),
+        ]),
+      );
+      if (!mounted) return;
+      if (chosen == null) {
+        _refocusSearch();
+        return;
+      }
+      _addProduct(chosen);
+      _resetSearch();
+    } on ApiException catch (e) {
+      if (mounted) {
+        showToast(context, e.isUnreachable ? ApiException.unreachableMessage : e.message);
+      }
+    } finally {
+      _picking = false;
     }
   }
 
@@ -555,6 +650,17 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         _numFocus.requestFocus();
         return;
       }
+    } else if (_target == _NumTarget.amount) {
+      // #487: "sugar for 500" — the quantity follows from the price.
+      final problem = ctrl.setSaleAmount(id, val);
+      if (problem != null) {
+        showToast(context, problem);
+        _numCtrl.clear();
+        _numFocus.requestFocus();
+        return;
+      }
+      // Back to Qty, so the next number keyed is never taken as money.
+      setState(() => _target = _NumTarget.qty);
     } else if (ref.read(offlineControllerProvider).offline && val > 0) {
       // ERP ADR-0068 D-3: no discounts offline — nobody can approve one.
       showToast(context, context.l10n.regNoDiscountOffline);
@@ -636,10 +742,13 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         continue;
       }
       cart.addProduct(l.product, unit,
-          unitFactor: l.unitFactor, quantity: l.quantity);
+          unitFactor: l.unitFactor, quantity: l.quantity, saleAmount: l.saleAmount);
       final id = ref.read(cartProvider).selectedId;
       if (id != null && l.lineDiscountAmount > 0) {
         cart.setDiscount(id, l.lineDiscountAmount);
+      }
+      if (id != null && l.serialNumbers.isNotEmpty) {
+        cart.setSerials(id, l.serialNumbers);
       }
     }
     await store.remove(pick.id);
@@ -973,7 +1082,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                           const SizedBox(width: 6),
                           _agePill(line.product.restrictedKind.ageLabel),
                         ],
-                        if (!voided) _shortStockTag(line),
+                        if (!voided) _shortStockTag(line), if (!voided) SerialTag(line),
                       ],
                     ),
                     Text(line.product.code,
@@ -1189,11 +1298,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                 const Divider(height: 1, color: AppColors.line),
             itemBuilder: (context, i) {
               final p = _results[i];
+              final group = _groupRows.contains(p.uid);
               return InkWell(
-                onTap: () {
-                  _addProduct(p);
-                  _resetSearch();
-                },
+                onTap: () => _pick(p),
                 child: Container(
                   color: i == _resultIndex ? AppColors.brandSoft : null,
                   padding: const EdgeInsets.symmetric(
@@ -1202,16 +1309,18 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                     children: [
                       SizedBox(
                           width: 90,
-                          child: Text(p.code,
+                          child: Text(group ? '' : p.code,
                               style: const TextStyle(
                                   fontFamily: 'Consolas',
                                   fontSize: 12,
                                   color: AppColors.ink3))),
                       Expanded(
-                          child: Text(p.name,
+                          child: Text(group ? p.variantGroupName ?? p.name : p.name,
                               maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      _priceTag(p),
-                      _stockTag(p.id),
+                      if (group)
+                        Text(context.l10n.regVariantChoose,
+                            style: const TextStyle(fontSize: 11, color: AppColors.ink3))
+                      else ...[_priceTag(p), _stockTag(p.id)],
                       if (p.restrictedKind.isRestricted)
                         Padding(
                           padding: const EdgeInsets.only(left: 8),
@@ -1394,7 +1503,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                         const SizedBox(width: 6),
                         _agePill(line.product.restrictedKind.ageLabel),
                       ],
-                      if (!voided) _shortStockTag(line),
+                      if (!voided) _shortStockTag(line), if (!voided) SerialTag(line),
                     ],
                   ),
                   if (c.compact)
@@ -1549,8 +1658,8 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// The figure is what checkout enforces when the server reports it, and the
   /// physical shelf count when it does not (see [StockLevel]); the label says
   /// which, rather than promising stock the sale might then refuse.
-  Widget _stockTag(String productId) {
-    final level = _stock.levelFor(productId, query: _resultsQuery);
+  Widget _stockTag(String productId, {String? query}) {
+    final level = _stock.levelFor(productId, query: query ?? _resultsQuery);
     if (level == null) return const SizedBox.shrink();
     final qty = level.sellable;
     final out = qty <= 0;
@@ -1682,38 +1791,50 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
 
   // --------------------------------------------------------------- numpad panel
 
-  Widget _numpadPanel() {
+  static final _tightButton = OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      minimumSize: const Size(0, 36),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap);
+
+  /// On a small till screen (1366x768 at 125% leaves about 550) everything above
+  /// and below the keys is drawn tighter, so the keys stay big enough to press.
+  Widget _numpadPanel() => LayoutBuilder(
+      builder: (context, box) => _numpadColumn(short: box.maxHeight < 700));
+
+  Widget _numpadColumn({required bool short}) {
     final cart = ref.watch(cartProvider);
+    final gap = short ? 5.0 : 8.0;
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.panel,
         border: Border(left: BorderSide(color: AppColors.line)),
       ),
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: short ? 8 : 14),
       child: Column(
         children: [
-          _totalCard(cart),
-          const SizedBox(height: 11),
-          _customerChip(cart),
-          const SizedBox(height: 11),
-          _targetToggle(),
+          _totalCard(cart, short: short),
+          SizedBox(height: short ? 5 : 11),
+          _customerChip(cart, short: short),
+          SizedBox(height: short ? 5 : 11),
+          _targetToggle(short: short),
           _discountApprovalBar(cart),
-          const SizedBox(height: 8),
-          _numDisplay(),
-          const SizedBox(height: 8),
+          SizedBox(height: gap),
+          _numDisplay(short: short),
+          SizedBox(height: gap),
           // Keys fill a short screen and stop growing on a tall one.
           Expanded(
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 380), child: _keys()),
+                  constraints: const BoxConstraints(maxHeight: 380), child: _keys(gap: gap)),
             ),
           ),
-          const SizedBox(height: 10),
+          SizedBox(height: short ? 5 : 10),
           Row(
             children: [
               Expanded(
                 child: OutlinedButton.icon(
+                  style: short ? _tightButton : null,
                   onPressed: cart.isEmpty ? null : _hold,
                   icon: const Icon(Icons.pause_circle_outline, size: 18),
                   label: _withKey(Text(context.l10n.regHold), 'F9'),
@@ -1722,6 +1843,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
+                  style: short ? _tightButton : null,
                   onPressed: _recall,
                   icon: const Icon(Icons.restore, size: 18),
                   label: _withKey(
@@ -1733,7 +1855,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: gap),
           SizedBox(
             width: double.infinity,
             child: PayButton(
@@ -1747,7 +1869,47 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
-  Widget _totalCard(CartState cart) {
+  Widget _totalCard(CartState cart, {bool short = false}) {
+    const small = TextStyle(
+        color: Color(0xFFCBD5E1), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .6);
+    final lines = context.l10n.regLinesItems(cart.lineCount,
+        formatAmount(cart.itemCount, decimals: cart.itemCount % 1 == 0 ? 0 : 3));
+    if (short) {
+      // The same facts on two rows instead of four.
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppRadii.brLg),
+        child: Column(children: [
+          Row(children: [
+            Text(context.l10n.regTotalCaps(cart.currency), style: small),
+            const SizedBox(width: 10),
+            Expanded(
+              child: NumText(formatAmount(cart.previewSubtotal),
+                  alignment: Alignment.centerRight,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                      fontFeatures: kTabular)),
+            ),
+          ]),
+          Row(children: [
+            Expanded(
+              child: Text(context.l10n.regPreviewNote,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+            ),
+            const SizedBox(width: 8),
+            Text(lines,
+                style: const TextStyle(
+                    color: Color(0xFFCBD5E1), fontSize: 11, fontFeatures: kTabular)),
+          ]),
+        ]),
+      );
+    }
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1757,11 +1919,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Text(context.l10n.regTotalCaps(cart.currency),
-              style: const TextStyle(
-                  color: Color(0xFFCBD5E1),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: .6)),
+              style: small),
           const SizedBox(height: 2),
           NumText(formatAmount(cart.previewSubtotal),
               style: const TextStyle(
@@ -1771,7 +1929,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                   height: 1.1,
                   fontFeatures: kTabular)),
           const SizedBox(height: 6),
-          Text(context.l10n.regLinesItems(cart.lineCount, formatAmount(cart.itemCount, decimals: cart.itemCount % 1 == 0 ? 0 : 3)),
+          Text(lines,
               style: const TextStyle(
                   color: Color(0xFFCBD5E1),
                   fontSize: 12,
@@ -1787,23 +1945,23 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   }
 
   /// The customer chip, and under it a named customer's balance (G-44).
-  Widget _customerChip(CartState cart) {
+  Widget _customerChip(CartState cart, {bool short = false}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _customerChipButton(cart),
+        _customerChipButton(cart, short: short),
         CustomerAccountStrip(customer: cart.customer),
       ],
     );
   }
 
-  Widget _customerChipButton(CartState cart) {
+  Widget _customerChipButton(CartState cart, {bool short = false}) {
     return InkWell(
       borderRadius: AppRadii.brSm,
       onTap: () => showCustomerPicker(context, ref),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: short ? 2 : 8),
         decoration: BoxDecoration(
           color: AppColors.panel2,
           borderRadius: AppRadii.brSm,
@@ -1851,7 +2009,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         ])
       : label;
 
-  Widget _targetToggle() {
+  Widget _targetToggle({bool short = false}) {
     Widget seg(String label, _NumTarget t) {
       final active = _target == t;
       return Expanded(
@@ -1863,16 +2021,21 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           },
           child: Container(
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(vertical: 9),
+            padding: EdgeInsets.symmetric(vertical: short ? 5 : 9),
             decoration: BoxDecoration(
               color: active ? AppColors.panel : Colors.transparent,
               borderRadius: AppRadii.brSm,
               boxShadow: active ? AppShadows.card : null,
             ),
-            child: Text(label,
-                style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: active ? AppColors.brand : AppColors.ink2)),
+            // One line always: a second would take its height from the keys.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label,
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: active ? AppColors.brand : AppColors.ink2)),
+            ),
           ),
         ),
       );
@@ -1885,7 +2048,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         borderRadius: AppRadii.brSm,
         border: Border.all(color: AppColors.line),
       ),
-      child: Row(children: [seg(RegisterKeys.showHints ? context.l10n.regQtyToggleKeys : context.l10n.regQtyToggle, _NumTarget.qty), seg(context.l10n.regDiscToggle, _NumTarget.disc)]),
+      child: Row(children: [seg(RegisterKeys.showHints ? context.l10n.regQtyToggleKeys : context.l10n.regQtyToggle, _NumTarget.qty), seg(context.l10n.regAmountToggle, _NumTarget.amount), seg(context.l10n.regDiscToggle, _NumTarget.disc)]),
     );
   }
 
@@ -1950,10 +2113,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
-  Widget _numDisplay() {
+  Widget _numDisplay({bool short = false}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: short ? 0 : 5),
       decoration: BoxDecoration(
         color: AppColors.panel2,
         borderRadius: AppRadii.brSm,
@@ -1970,14 +2133,14 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         inputFormatters: [decimalInputFormatter],
         onSubmitted: (_) => _applyNumpad(),
         style: numStyle(size: 26, weight: FontWeight.w800),
-        decoration: const InputDecoration(
+        decoration: InputDecoration(
           // Same inherited `filled: true` from the global theme. The text here is dark, so this is
           // cosmetic - a wrong-coloured box, not a value you cannot read - but it is the same defect
           // and it is fixed the same way.
           filled: false,
           fillColor: Colors.transparent,
           isDense: true,
-          contentPadding: EdgeInsets.symmetric(vertical: 6),
+          contentPadding: EdgeInsets.symmetric(vertical: short ? 3 : 6),
           border: InputBorder.none,
           enabledBorder: InputBorder.none,
           focusedBorder: InputBorder.none,
@@ -1987,7 +2150,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
-  Widget _keys() {
+  Widget _keys({double gap = 8}) {
     const rows = [
       ['7', '8', '9'],
       ['4', '5', '6'],
@@ -1999,7 +2162,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     return Column(
       children: [
         for (var r = 0; r < rows.length; r++) ...[
-          if (r > 0) const SizedBox(height: 8),
+          if (r > 0) SizedBox(height: gap),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2012,7 +2175,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             ),
           ),
         ],
-        const SizedBox(height: 8),
+        SizedBox(height: gap),
         Row(
           children: [
             Expanded(
@@ -2023,7 +2186,11 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             const SizedBox(width: 8),
             Expanded(
                 child: OrbixButton(
-                    label: _target == _NumTarget.qty ? context.l10n.regSetQty : context.l10n.regSetDisc,
+                    label: switch (_target) {
+                      _NumTarget.qty => context.l10n.regSetQty,
+                      _NumTarget.amount => context.l10n.regSetAmount,
+                      _NumTarget.disc => context.l10n.regSetDisc,
+                    },
                     onPressed: _applyNumpad)),
           ],
         ),
@@ -2046,9 +2213,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           ),
           child: k == '<'
               ? const Icon(Icons.backspace_outlined, size: 18)
-              : Text(k,
-                  style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w700)),
+              // On a very short key the digit gets smaller; it is never cut.
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(k,
+                      style: const TextStyle(
+                          fontSize: 22, height: 1.15, fontWeight: FontWeight.w700))),
         ),
       ),
     );

@@ -78,6 +78,29 @@ final class PosReturnAmounts {
                 cumVat.subtract(priorVat).max(BigDecimal.ZERO));
     }
 
+    /**
+     * {@link #slice} for a line sold by IMEI / serial number (ADR-0078). The count of numbers decides,
+     * not the quantity sent: one phone out of a pack of three is 0.333333 pack, which is not a whole
+     * number of phones. The return that takes the last unit still gives back the exact remainder.
+     *
+     * @param units how many units come back now, one per number
+     */
+    static Slice sliceUnits(BigDecimal soldQty, BigDecimal soldQtyBase, BigDecimal soldNet,
+                            BigDecimal soldDiscount, BigDecimal soldVat, int units,
+                            PosReturnedLineTotalsDto prior, int scale) {
+        BigDecimal back = BigDecimal.valueOf(units);
+        BigDecimal priorQty = prior == null ? BigDecimal.ZERO : prior.qtyReturned();
+        PosReturnedLineTotalsDto priorUnits = prior == null ? null : new PosReturnedLineTotalsDto(
+                prior.salesInvoiceLineId(), prior.qtyReturnedBase(), prior.qtyReturnedBase(),
+                prior.netAmount(), prior.discountAmount(), prior.vatAmount(), prior.grossAmount());
+        Slice s = slice(soldQtyBase, soldQtyBase, soldNet, soldDiscount, soldVat, back, priorUnits,
+                scale);
+        BigDecimal cumulative = back.add(prior == null ? BigDecimal.ZERO : prior.qtyReturnedBase());
+        BigDecimal cumulativeQty = cumulative.compareTo(soldQtyBase) == 0 ? soldQty
+                : share(soldQty, cumulative, soldQtyBase, QTY_SCALE);
+        return new Slice(cumulativeQty.subtract(priorQty), back, s.net(), s.discount(), s.vat());
+    }
+
     private static BigDecimal share(BigDecimal whole, BigDecimal part, BigDecimal of, int scale) {
         return whole.multiply(part).divide(of, scale, RoundingMode.HALF_UP);
     }

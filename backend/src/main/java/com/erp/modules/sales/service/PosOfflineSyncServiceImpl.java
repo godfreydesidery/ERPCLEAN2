@@ -10,6 +10,7 @@ import com.erp.modules.sales.domain.dto.OfflineSyncResultDto.SaleResult;
 import com.erp.modules.sales.domain.dto.OfflineSyncResultDto.SessionResult;
 import com.erp.modules.sales.domain.dto.PosOfflinePeriodDto;
 import com.erp.modules.sales.domain.dto.PosOfflineReviewDto;
+import com.erp.modules.sales.domain.dto.PostHeldSaleRequest;
 import com.erp.modules.sales.domain.dto.PostedHeldSaleDto;
 import com.erp.modules.sales.domain.entity.PosOfflinePeriod;
 import com.erp.modules.sales.domain.entity.PosOfflineReview;
@@ -81,6 +82,7 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
     private final com.erp.modules.subscription.service.SubscriptionGate subscriptionGate;
     /** ADR-0076 D-4: moves a late-posted sale's cash out of its shift's over/short. */
     private final LateOfflineSaleCashReclass cashReclass;
+    private final com.erp.modules.products.repository.ProductRepository products;
 
     /** ADR-0075 D-8: the status of a sale the till keeps until the subscription is paid. */
     static final String DEFERRED = "DEFERRED";
@@ -95,7 +97,9 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
                                      PosOfflineSaleIngestor ingestor, ScopeGuard scopeGuard,
                                      AuditService audit, ObjectMapper json,
                                      com.erp.modules.subscription.service.SubscriptionGate subscriptionGate,
-                                     LateOfflineSaleCashReclass cashReclass) {
+                                     LateOfflineSaleCashReclass cashReclass,
+                                     com.erp.modules.products.repository.ProductRepository products) {
+        this.products = products;
         this.subscriptionGate = subscriptionGate;
         this.cashReclass = cashReclass;
         this.tills = tills;
@@ -260,6 +264,12 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
     @Override
     @Transactional
     public PostedHeldSaleDto postHeldSale(String reviewUid) {
+        return postHeldSale(reviewUid, null);
+    }
+
+    @Override
+    @Transactional
+    public PostedHeldSaleDto postHeldSale(String reviewUid, PostHeldSaleRequest request) {
         RequestContext.Principal p = requireBranch();
         PosOfflineReview review = reviews.findByUid(reviewUid)
                 .orElseThrow(() -> NotFoundException.of("PosOfflineReview", reviewUid));
@@ -289,6 +299,7 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
             throw new ConflictException("The sale as rung could not be read, so it cannot be posted."
                     + " Acknowledge this item instead.");
         }
+        sale = withSerials(sale, request);
 
         PosOfflineSaleIngestor.IngestOutcome outcome;
         try {
@@ -431,7 +442,47 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
                 r.getAcknowledgedBy() == null ? null : userNames.get(r.getAcknowledgedBy()),
                 r.getAcknowledgedAt(), r.getAcknowledgeNote(),
                 postable, postable ? heldCash(r.getHeldRequest()) : null,
-                session == null ? null : session.getSessionNumber());
+                session == null ? null : session.getSessionNumber(),
+                postable ? serialLines(r) : List.of());
+    }
+
+    /** The held sale with the numbers a manager entered, line by line. */
+    private static OfflineSale withSerials(OfflineSale sale, PostHeldSaleRequest request) {
+        if (request == null || request.lines() == null || request.lines().isEmpty()) {
+            return sale;
+        }
+        List<OfflineSyncRequest.Line> merged = new ArrayList<>(sale.lines());
+        for (PostHeldSaleRequest.Line l : request.lines()) {
+            if (l.lineIndex() >= merged.size()) {
+                throw new IllegalArgumentException(
+                        "That line is not on this sale. Refresh the list and try again.");
+            }
+            merged.set(l.lineIndex(), merged.get(l.lineIndex()).withSerialNumbers(l.serialNumbers()));
+        }
+        return sale.withLines(merged);
+    }
+
+    /** Which lines of a held sale need IMEI / serial numbers before it can be posted (ADR-0078). */
+    private List<PosOfflineReviewDto.SerialLine> serialLines(PosOfflineReview r) {
+        OfflineSale sale = readHeld(r.getHeldRequest());
+        if (sale == null || sale.lines() == null) {
+            return List.of();
+        }
+        List<Long> ids = sale.lines().stream().map(OfflineSyncRequest.Line::productId)
+                .filter(Objects::nonNull).distinct().toList();
+        List<Long> tracked = ids.isEmpty() ? List.of()
+                : products.findSerialTrackedIds(r.getCompanyId(), ids);
+        List<PosOfflineReviewDto.SerialLine> result = new ArrayList<>();
+        for (int i = 0; i < sale.lines().size() && !tracked.isEmpty(); i++) {
+            var line = sale.lines().get(i);
+            if (tracked.contains(line.productId())) {
+                String name = products.findByCompanyIdAndId(r.getCompanyId(), line.productId())
+                        .map(com.erp.modules.products.domain.entity.Product::getName).orElse("");
+                result.add(new PosOfflineReviewDto.SerialLine(i, line.productId(), name,
+                        line.quantity()));
+            }
+        }
+        return result;
     }
 
     /** The sessions behind a page of review rows, in one company-scoped read. */

@@ -1274,3 +1274,119 @@ describe('ProductMasterComponent — prints at', () => {
     expect(row?.status).toBe('failed');
   });
 });
+
+// ── Copy product (#489) ───────────────────────────────────────────────────────
+
+describe('ProductMasterComponent — copy product', () => {
+  const SOURCE = { ...CREATED_PRODUCT, uid: 'SRC', code: 'A15', name: 'Samsung A15', serialTracked: true, brand: 'Samsung' };
+  const overrides = () => ({
+    getByUid: vi.fn(() => of(SOURCE)),
+    listBarcodes: vi.fn(() => of([{ uid: 'BC1', barcode: '6001234567890', primary: true }])),
+    listBulkPacks: vi.fn(() => of([{ uid: 'BP1', unitUid: 'U2', factorToBase: '10' }])),
+    listPrices: vi.fn(() => of([{ priceListUid: 'PL1', price: { amount: '350000', currency: 'TZS' } }])),
+    listBranches: vi.fn(() => of([
+      { branchId: 'B1', active: true, reorderLevel: 3, branchPrice: 340000 },
+      { branchId: 'B2', active: false, reorderLevel: null, branchPrice: null },
+    ])),
+  });
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function open(productServiceOverrides: Partial<MockSvc>) {
+    vi.useFakeTimers();
+    const openingBalance = makeBed({ productServiceOverrides });
+    const fixture = TestBed.createComponent(ProductMasterComponent);
+    fixture.componentRef.setInput('copyFrom', 'SRC');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { fixture, comp: fixture.componentInstance, openingBalance, svc: asMock(TestBed.inject(ProductService)) };
+  }
+
+  it('creates a NEW product with the settings, without code, barcodes or stock', async () => {
+    const { comp, svc, openingBalance } = await open(overrides());
+    expect(comp.fName()).toBe('Samsung A15 (copy)');
+    comp.fName.set('Samsung A15 Blue');
+    comp.save();
+    await vi.runAllTimersAsync();
+
+    expect(svc['update']).not.toHaveBeenCalled();
+    const req = svc['create'].mock.calls[0][0];
+    expect(req).toMatchObject({ name: 'Samsung A15 Blue', brand: 'Samsung', serialTracked: true, baseUnitUid: 'U1' });
+    expect(req.code).toBeUndefined();
+    expect(svc['addBarcode']).not.toHaveBeenCalled();
+    expect(openingBalance).not.toHaveBeenCalled();
+    expect(svc['addBulkPack']).toHaveBeenCalledWith('PUID1', { unitUid: 'U2', factorToBase: '10' });
+    expect(svc['setPrice'].mock.calls[0]).toMatchObject(['PUID1', { price: { amount: '350000' } }]);
+  });
+
+  it('copies a pack price as the pack price, after the pack exists', async () => {
+    const { comp, svc } = await open({
+      ...overrides(),
+      listPrices: vi.fn(() => of([
+        { priceListUid: 'PL1', price: { amount: '1000', currency: 'TZS' }, unitUid: null, unitName: null },
+        { priceListUid: 'PL1', price: { amount: '9000', currency: 'TZS' }, unitUid: 'U2', unitName: 'Carton' },
+      ])),
+    });
+    comp.save();
+    await vi.runAllTimersAsync();
+    expect(svc['setPrice'].mock.calls.map((c: unknown[]) => (c[1] as { unitUid?: string }).unitUid)).toEqual([undefined, 'U2']);
+    expect(svc['addBulkPack'].mock.invocationCallOrder[0]).toBeLessThan(svc['setPrice'].mock.invocationCallOrder[0]);
+  });
+
+  it('keeps where the product is sold and its branch price', async () => {
+    const { comp, svc } = await open(overrides());
+    comp.save();
+    await vi.runAllTimersAsync();
+    expect(svc['assignBranch'].mock.calls.map((c: unknown[]) => c[1])).toMatchObject([
+      { branchUid: 'B1', active: true, branchPrice: '340000', reorderLevel: '3' },
+      { branchUid: 'B2', active: false },
+    ]);
+  });
+
+  it('cannot be saved when part of the product could not be read', async () => {
+    const { fixture, comp, svc } = await open({
+      ...overrides(), listBulkPacks: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+    });
+    expect(fixture.nativeElement.textContent).toContain('Could not load the product to copy');
+    comp.fName.set('X');
+    comp.fBaseUnitUid.set('U1');
+    comp.save();
+    await vi.runAllTimersAsync();
+    expect(svc['create']).not.toHaveBeenCalled();
+  });
+});
+
+// ── Warranty months (ADR-0078) ───────────────────────────────────────────────
+
+describe('ProductMasterComponent — warranty months', () => {
+  beforeEach(() => { vi.useFakeTimers(); makeBed(); });
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function update(tracked: boolean, months: string) {
+    const fixture = TestBed.createComponent(ProductMasterComponent);
+    fixture.componentRef.setInput('uid', 'PUID1');
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    comp.fName.set('Phone');
+    comp.fBaseUnitUid.set('U1');
+    comp.fSerialTracked.set(tracked);
+    comp.fWarrantyMonths.set(months);
+    comp.save();
+    await vi.runAllTimersAsync();
+    return asMock(TestBed.inject(ProductService))['update'].mock.calls[0][1];
+  }
+
+  it('sends the months of a tracked item, and clears them when emptied', async () => {
+    expect((await update(true, '12')).warrantyMonths).toBe(12);
+    TestBed.resetTestingModule();
+    makeBed();
+    const cleared = await update(true, '');
+    expect(cleared.warrantyMonths).toBeUndefined();
+    expect(cleared.clearFields).toContain('warrantyMonths');
+  });
+
+  it('sends no warranty for an item that is not tracked', async () => {
+    const req = await update(false, '12');
+    expect(req.warrantyMonths).toBeUndefined();
+    expect(req.clearFields ?? []).not.toContain('warrantyMonths');
+  });
+});

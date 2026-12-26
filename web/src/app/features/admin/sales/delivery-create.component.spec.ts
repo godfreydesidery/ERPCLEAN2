@@ -141,3 +141,41 @@ describe('DeliveryCreateComponent — pack-unit order lines (SAL-01)', () => {
     expect(svc.createDelivery.mock.calls[0][0].lines[0].qtyDelivered).toBe('1');
   });
 });
+
+// ── IMEI / serial numbers (ADR-0078) ─────────────────────────────────────────
+
+describe('DeliveryCreateComponent — items tracked by serial number', () => {
+  beforeEach(() => { vi.useFakeTimers(); makeBed(); });
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function make(line: Record<string, unknown>) {
+    const svc = TestBed.inject(SalesOrdersService) as any;
+    svc.listOrderLines.mockReturnValue(of([{ ...stubLine, ...line }]));
+    const fixture = TestBed.createComponent(DeliveryCreateComponent);
+    await vi.runAllTimersAsync();
+    fixture.componentInstance.deliveryDate.set('2025-06-01');
+    fixture.componentInstance.updateQty(0, 2);
+    fixture.detectChanges();
+    return { svc, fixture, comp: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('needs one number per unit before it delivers', async () => {
+    const { svc, comp, el } = await make({ serialTracked: true });
+    expect(el.querySelector('app-serial-numbers')).toBeTruthy();
+    comp.updateSerials(0, 'A1');
+    comp.submit();
+    expect(comp.formError()).toBe('Enter 2 IMEI / serial numbers for Widget (1 entered).');
+    expect(svc.createDelivery).not.toHaveBeenCalled();
+
+    comp.updateSerials(0, 'A1\nA2');
+    comp.submit();
+    expect(svc.createDelivery.mock.calls[0][0].lines[0].serialNumbers).toEqual(['A1', 'A2']);
+  });
+
+  it('shows and sends nothing new for an item that is not tracked', async () => {
+    const { svc, comp, el } = await make({});
+    expect(el.querySelector('app-serial-numbers')).toBeNull();
+    comp.submit();
+    expect(svc.createDelivery.mock.calls[0][0].lines[0]).toEqual({ salesOrderLineUid: 'LINE1', qtyDelivered: '2' });
+  });
+});

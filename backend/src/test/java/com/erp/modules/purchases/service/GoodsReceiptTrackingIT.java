@@ -1,6 +1,7 @@
 package com.erp.modules.purchases.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.erp.modules.gl.service.ChartOfAccountService;
 import com.erp.modules.gl.service.FiscalCalendarService;
@@ -287,11 +288,11 @@ class GoodsReceiptTrackingIT extends PostgresIntegrationTest {
     }
 
     // =========================================================================
-    // 3. Duplicate serials in request are deduplicated
+    // 3. The same serial entered twice is refused: every unit needs its own number (ADR-0078)
     // =========================================================================
 
     @Test
-    void receive_duplicateSerials_areDeduped() {
+    void receive_sameSerialTwice_isRefused() {
         ProductDto product = stockableProduct("DedupePhone");
         enableTracking(product.uid(), false /* lot */, true /* serial */);
 
@@ -299,19 +300,14 @@ class GoodsReceiptTrackingIT extends PostgresIntegrationTest {
                 new BigDecimal("2"), new BigDecimal("200"));
         PurchaseOrderLineDto poLine = placed.lines().get(0);
 
-        // Supply duplicate serial
-        GoodsReceiptDto gr = grService.createAndReceive(new CreateGoodsReceiptRequest(
-                placed.uid(), "Dedupe test",
+        assertThatThrownBy(() -> grService.createAndReceive(new CreateGoodsReceiptRequest(
+                placed.uid(), "Same serial twice",
                 List.of(new GoodsReceiptLineRequest(
                         poLine.uid(), new BigDecimal("2"),
                         null, null, null,
-                        List.of("SN-DUP", "SN-DUP", " SN-DUP ")))));
-
-        var lineDto = gr.lines().get(0);
-        // Only one unique serial row stored
-        var stored = grLineSerialRepo.findByGoodsReceiptLineId(lineDto.id());
-        assertThat(stored).hasSize(1);
-        assertThat(stored.get(0).getSerialNumber()).isEqualTo("SN-DUP");
+                        List.of("SN-DUP", " SN-DUP "))))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("SN-DUP is entered more than once");
     }
 
     // =========================================================================

@@ -7,6 +7,7 @@ import '../features/auth/login_screen.dart';
 import '../features/register/register_screen.dart';
 import '../features/shift/open_shift_screen.dart';
 import '../l10n/l10n.dart';
+import '../services/customer_display/customer_display.dart';
 import '../state/app_controller.dart';
 import '../widgets/ui.dart';
 import 'theme.dart';
@@ -46,8 +47,11 @@ class _RootRouterState extends ConsumerState<RootRouter> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback(
-        (_) => ref.read(appControllerProvider.notifier).bootstrap());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(appControllerProvider.notifier).bootstrap();
+      // POS-G37: only on Windows, and only when this till has one set up.
+      ref.read(customerDisplayProvider).reload();
+    });
   }
 
   @override

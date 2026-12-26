@@ -77,6 +77,14 @@ public interface StockOnHandRepository extends JpaRepository<StockOnHand, Long> 
             @Param("locationId") Long locationId,
             @Param("productId") Long productId);
 
+    /** Whether a product is tracked by IMEI / serial number (ADR-0078; scalar cross-module read). */
+    @Query(value = """
+            SELECT EXISTS (SELECT 1 FROM products p
+                           WHERE p.company_id = :companyId AND p.id = :productId
+                             AND p.serial_tracked)
+            """, nativeQuery = true)
+    boolean isSerialTracked(@Param("companyId") Long companyId, @Param("productId") Long productId);
+
     /** uid-lookup for the reorder-level edit endpoint (D-11). */
     Optional<StockOnHand> findByUid(String uid);
 

@@ -356,7 +356,7 @@ The storekeeper picks the PO and the system shows all outstanding (unreceived) l
 2. In **Purchase Order**, type the PO number or supplier name and pick the order (only placed orders that still have something to receive are offered). The order's number, supplier, currency and status are shown.
 3. Under **Lines to Receive**, the form lists every line with an **Include** tick box (ticked by default), **Product**, **Unit**, **Ordered**, **Previously Received**, **Outstanding**, and the **Receive Qty** pre-filled with the outstanding amount. Quantities are in the line's own unit (for example cartons, not bottles); for a pack line the form shows the equivalent in base units beneath the field (`= 240 base units`). If every line is already fully received, the form says there is nothing to receive.
 4. Adjust individual quantities if you are receiving a **partial shipment**, and untick any lines not in this delivery. By default the quantity cannot exceed the outstanding balance on each line — unless your company has set an **over-receipt tolerance** (see below), in which case each line may go up to that percent over, and the field shows a **max** hint of the amount allowed.
-5. For any line — typically a lot-tracked or serialised product — click **Batch** to expand its batch/serial details (the button changes to **Hide**), and optionally enter the **Lot / Batch number**, **Manufacture date**, **Expiry date**, and **Serial / IMEI numbers** (one per line). The **Batch** toggle appears on every receipt line regardless of the product's tracking settings; all of these fields are optional at receipt time.
+5. For any line — typically a lot-tracked or serialised product — click **Batch** to expand its batch/serial details (the button changes to **Hide**), and optionally enter the **Lot / Batch number**, **Manufacture date**, **Expiry date**, and **Serial / IMEI numbers** (one per line). The **Batch** toggle appears on every receipt line regardless of the product's tracking settings. These fields are optional, except that an item marked **Serial tracked** needs one number for each base unit received. For a phone with two IMEIs, enter IMEI 1. A number that is already in stock is refused.
 6. Optionally add **Notes**.
 7. Click **Record Receipt**.
 
@@ -398,7 +398,7 @@ A void is refused — with a message saying why — in three situations, because
 - **General ledger** — the goods-received accounting entry is reversed.
 - **Batch (lot) and serial/IMEI tracking** — any lot/batch quantities and serial or IMEI numbers that were captured on the original receipt (see section 4.1, step 5) are backed out too: batch balances are decremented and the serials recorded by that receipt are removed from stock. This keeps the Stock Batches and Stock Serials screens (Inventory & Manufacturing chapter, sections 7–8) consistent with the reversal.
 
-A serial that has already moved on (for example, one that has since been issued) is left untouched; the rest of the reversal still completes.
+A receipt cannot be voided once a unit of a **Serial tracked** item on it has been sold or has moved to another branch; the message names the number.
 
 ### 4.4 Goods receipt status reference
 
@@ -431,6 +431,10 @@ On a RECEIVED or VOID receipt, click **Print PDF** (requires `DOCUMENT.RENDER`).
 How VAT is shown on the printed note depends on the **When receiving goods, the cost I enter is…** setting in Purchase Settings (section 8.3). It changes the printed note only, never the accounts.
 
 The receipt detail page also shows the header (purchase order link, supplier, received at, notes, void reason) and a **Receipt Lines** table — **Product**, **Unit**, **Received Qty**, **Unit Cost**, **Line Cost**, **Currency**, and **Batch / Tracking** (lot, expiry, manufacture date and serial numbers captured) — with the **Total Received Value** at the foot.
+
+### 4.7 Print labels for the goods received
+
+On a receipt that is not void, click **Print labels** (requires `PRODUCT.VIEW`). The **Print Labels** screen opens with every item on the receipt, set to **Barcode label**, with one copy per base unit received (2 cartons of 24 gives 48 labels; a part unit is rounded up). Change the copies or remove items before printing. See *Master Data*, *Print shelf and barcode labels*.
 
 ---
 

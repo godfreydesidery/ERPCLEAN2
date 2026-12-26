@@ -24,9 +24,9 @@ Before you can sell, you must be signed in and have an **open shift** (a cash se
 | Line grid | Left, below the search bar | One row per basket line, with the columns **# · CODE · ITEM · UNIT · QTY · PRICE · DISC · TOTAL** and two action columns. |
 | Total card | Top-right | The big running total under **TOTAL (TZS)**, the line and item counts, and the reminder *preview — ERP is authoritative*. |
 | Customer chip | Right, under the total | Shows who the sale is for. Tap to change. |
-| **× Qty** / **− Disc** toggle | Right, mid-panel | Chooses what the number pad will set on the selected line. |
+| **× Qty** / **= Amount** / **− Disc** toggle | Right, mid-panel | Chooses what the number pad will set on the selected line. |
 | **Approve discount…** | Right, under the toggle | Appears only when the selected line has a discount. See section 3.5. |
-| Number box and keys | Right, lower | The number you are keying, the digits **0–9**, the **.** key, a backspace key, plus **Clear** and **Set qty** / **Set disc**. |
+| Number box and keys | Right, lower | The number you are keying, the digits **0–9**, the **.** key, a backspace key, plus **Clear** and **Set qty** / **Set amount** / **Set disc**. |
 | **Hold** / **Recall** keys | Right, under the number pad | Put the basket aside and bring it back later. See section 6a. |
 | **PAY** button | Bottom-right, dark blue | Shows the preview total and opens payment for the basket. |
 
@@ -100,6 +100,16 @@ If you type and press **Enter** before the list has appeared, the till adds the 
 
 > **"No match" and "Can't reach the ERP" are different.** *No match for "…"* means the ERP answered and has no such product. If the till could not reach the ERP at all — the network dropped for a moment — you see **Can't reach the ERP — check the connection.** instead. The product may well exist: check the network cable or Wi-Fi and scan again.
 
+#### Items in several colours or sizes
+
+When an item comes in several colours or sizes, the list shows it **once**, with the words **Several options**.
+
+1. Tap the row, or press **Enter** on it. A window opens with every colour and size sold at your branch, each with its price and stock.
+2. Tap a value at the top, for example *Blue*, to shorten the list.
+3. Tap the one the customer wants. It goes into the basket.
+
+Scanning the barcode, or typing the full code, still adds that exact item without asking. This also works while the till is offline. The Pharmacy and Restaurant registers list each colour and size separately.
+
 ### 2.5 Type an exact code
 
 **What it is.** Keying in a product's exact code and pressing Enter — the fastest add when you know the code.
@@ -109,6 +119,16 @@ If you type and press **Enter** before the list has appeared, the till adds the 
 3. Press **Enter** (or tap the blue **+** button at the right end of the bar). The item is added.
 
 > **What the + button does.** Tapping **+** sends whatever is in the search bar through the same barcode → search steps described at the start of this section. If the search list is already showing for what you typed, **Enter** adds the highlighted row instead.
+
+### 2.6 Phones and other items with an IMEI
+
+Some items are sold by their **IMEI / serial number**. The ERP must know exactly which one the customer takes.
+
+1. Scan the IMEI itself: the phone goes into the sale with its number. Or add the item as usual, and the **IMEI / serial number** box opens.
+2. Scan or type the number of each unit and press **Add number** until all are entered. For a phone with two IMEIs, use IMEI 1.
+3. The line shows how many are entered, for example **IMEI 1/2**. Tap it to add or change a number.
+
+You cannot take payment until every unit has its number. If the till says a number *is not in stock*, check that you scanned the right one; if it is right, ask your manager to register it in the ERP. These items cannot be sold by amount or while the till is offline.
 
 ---
 
@@ -150,6 +170,25 @@ Each row in the grid is one **line** — one product, in one unit, with a quanti
 3. Press **Set qty** (or **Enter** on the keyboard). The line's **QTY** and **TOTAL** update, and the cursor goes back to the search bar for the next scan.
 
 > **Note.** A quantity of zero or less is not allowed — the till sets it to 1 instead. To take the item off the sale entirely, remove or void the line (section 3.7).
+
+#### Selling by money amount ("sugar for 500")
+
+**What it is.** The customer says how much money they want to spend, not how much they want to buy. You key the money and the till works out the quantity.
+
+1. Add the item, for example loose sugar, and tap its line.
+2. Tap **= Amount** on the toggle.
+3. Key the money, for example `500`, and press **Set amount** (or **Enter**). The **QTY** changes to what that money buys, and the **TOTAL** shows what the customer pays.
+4. Weigh out the quantity shown and take payment as usual.
+
+The toggle goes back to **× Qty** by itself, so the next number you key is a quantity again. Setting a quantity on the line later turns it back into an ordinary line. Scanning the same item again starts a new line. It also works while the till is offline.
+
+**Good to know:**
+
+- It works only for items sold in fractions, such as kilograms or litres. For others you see *[unit] is sold in whole numbers only.*
+- It cannot be used with a discount. Setting an amount removes the line's discount; setting a discount turns the line back to a quantity.
+- If your prices are kept without VAT, the total may differ from the amount by one shilling. The till shows the real total before payment; charge that.
+- It is on the Supermarket register only, not on the Pharmacy register.
+- The ERP server must be updated before the tills. Ask your administrator if you are not sure.
 
 ### 3.4 Selling by the pack (changing the unit)
 
@@ -194,7 +233,7 @@ If you already know a discount will need approval and the manager is standing ne
 
 ### 3.6 Clearing the number box
 
-If you mistype a number before pressing **Set qty** / **Set disc**, press **Clear** to empty the number box, or use the backspace key (bottom-right of the digits, or the Backspace key on the keyboard) to delete one digit at a time.
+If you mistype a number before pressing **Set qty** / **Set amount** / **Set disc**, press **Clear** to empty the number box, or use the backspace key (bottom-right of the digits, or the Backspace key on the keyboard) to delete one digit at a time.
 
 ### 3.7 Void versus remove — two different columns
 
@@ -303,7 +342,8 @@ Taking payment, change, split tenders, and what to do when the outcome of a sale
 | The prices changed after you picked the customer. | Correct — the basket is priced for the chosen customer, who may have their own prices. |
 | *Price-embedded labels aren't supported yet — enter … manually.* | The scale label carries a price, not a weight. Search for the product and key the quantity instead. |
 | A search row says *no price*, or a line's **PRICE** stays a dash (—). | The product has no selling price in the ERP for this unit. Do not sell it until your supervisor or administrator sets a price — the ERP may refuse the sale. |
-| You typed a number and nothing changed on the line. | Press **Set qty** / **Set disc** (or Enter) to apply it. If you see *Select a line first.*, tap the line, then try again. |
+| *Enter an amount greater than zero.* / *… has no price yet, so it cannot be sold by amount.* / *…: that amount is too small to sell.* | You are on **= Amount**. Key a larger amount, or tap **× Qty** and key the quantity. An item with no price needs a price in the ERP first. |
+| You typed a number and nothing changed on the line. | Press **Set qty** / **Set amount** / **Set disc** (or Enter) to apply it. If you see *Select a line first.*, tap the line, then try again. |
 | A line is greyed out with a line through it. | It is **voided** — it will not be charged. Tap its **V** tick box to bring it back, or its **×** to remove it for good. |
 | The same product scanned twice but only one row appears. | That is correct for ordinary items — the quantity went up by one on the existing row. Check the **QTY** column. |
 | A carton was rung as one piece (or the other way round). | Tap the line's **UNIT** cell and pick the right unit in **Sell by**. Then check the quantity — it is not converted. |

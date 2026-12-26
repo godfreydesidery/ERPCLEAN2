@@ -43,7 +43,7 @@ reversed via `POST /api/v1/pos/sales/uid/{uid}/reverse` (Section 1a). What is **
   credit-note-by-line path);
 - a reversal of a POS sale whose **session has already closed/reconciled** — that is a back-office invoice
   void on `/sales-invoices`, where the cash difference is a reconciled-variance matter (see Section 1a
-  preconditions).
+  preconditions). Its **items** can be returned on a later shift when the company allows it (Section 1b.7).
 
 `PosSaleController` (`com.erp.api.PosSaleController`) now exposes **two** mappings: `POST /api/v1/pos/sales`
 (`processSale`) and `POST /api/v1/pos/sales/uid/{uid}/reverse` (`reverseSale`). `PosSessionController`
@@ -288,6 +288,64 @@ payout and turnover nets it), then `POS.SALE.RETURNED` → stock put back at the
 Cr COGS), a `SALES_REVERSAL` journal under the **return's** uid (Dr Revenue, Dr VAT, Cr Cash) and the matching
 cash-book `SALE_REFUND` row. After any item return, `POST …/reverse` and the back-office void of that sale answer
 **409** "Some items on this sale were already returned. Return the remaining items with Return items."
+
+### 1b.7 Returning on a later shift, and damaged goods ([ADR-0080](../../decisions/0080-later-shift-returns-exchange-damaged.md))
+
+A company can let a **later** shift take items back for a number of days after the sale
+(`GET /api/v1/sales-settings/by-company/{uid}` → `posReturnDays`, 0 = off). Everything here is additive: leave the
+new fields out and §1b.1 to §1b.6 apply unchanged.
+
+- **`GET …/returns?sessionUid=<your open session>`**. Send it when the sale's `posSessionId` is not your own. The
+  answer gains `refundSessionUid` (the session that would pay) and `damagedAllowed` (the branch has a quarantine
+  location). Offer the return only when `returnable` is true and `refundSessionUid` is your own session.
+- **`POST …/returns`** accepts two more optional fields: `sessionUid` (your own open session) and
+  `lines[].disposition` (`SELLABLE` or `DAMAGED`, default `SELLABLE`). While the company has the setting off,
+  `sessionUid` is ignored.
+- The refund is paid from, and reported on, **your** session. The session that made the sale does not change.
+- The return DTO gains `lines[].disposition` and `exchangeInvoiceUid`.
+
+More **409** messages: "This sale is too old to return at the till. Items can be returned up to 7 days after the
+sale." · "This sale was made at another branch. Its items can only be returned there." · "Your till session is
+closed. Open a till session, then return the items." · "This branch has no quarantine location for damaged goods. …"
+A session that is not your own is a **403**, for a supervisor too.
+
+---
+
+## 1c. Exchanging items for a new sale
+
+`POST /api/v1/pos/sales/uid/{invoiceUid}/exchanges`: the return and the new sale are saved together or not at all.
+
+- **Gate:** `POS.SALE.CREATE` **and** (`POS.SALE.VOID` **or** `SALES.INVOICE.VOID`), scoped to the sale's company.
+- **Headers:** `Idempotency-Key`, used exactly as for a return.
+- **Body:** `items` is the body of §1b.1. `sale` is the body of `POST /api/v1/pos/sales`, on the same session as the
+  refund.
+
+```json
+{
+  "items": {
+    "reason": "Wrong size",
+    "authorisedByUid": "01J9Z3K2M4N5P6Q7R8S9T0V1W2",
+    "sessionUid": "01J9Z0S1E2S3S4I5O6N7U8I9D0",
+    "lines": [ { "invoiceLineUid": "01J9Z3A1B2C3D4E5F6G7H8J9K0", "qty": 1 } ]
+  },
+  "sale": {
+    "sessionUid": "01J9Z0S1E2S3S4I5O6N7U8I9D0",
+    "customerId": "12",
+    "currency": "TZS",
+    "lines": [ { "productId": "31", "unitId": "4", "quantity": 1 } ],
+    "tenders": [ { "tenderType": "CASH", "amount": 1000 } ]
+  }
+}
+```
+
+**`tenders` holds only what the customer pays on top.** The server counts the refund towards the new sale. Leave
+`tenders` out when nothing more is due. Card and mobile money may not be more than the difference.
+
+Response `data`: `itemReturn` (as §1b.1), `sale` (`SalesInvoiceDto`), `refundAmount`, `newSaleTotal`, `difference`
+(new total less refund) and **`cashToHand`**, the cash to give the customer now.
+
+Errors are those of the return (403, 404, 409) and of the sale (409, 410, 422 with a `code`). Whatever the error,
+nothing was saved. Refused as **409**: a sale on account, a complimentary tender, another currency, another session.
 
 ---
 

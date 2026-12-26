@@ -215,7 +215,7 @@ describe('StockTransferDetailComponent — line value', () => {
     expect(comp.unvaluedLineCount()).toBe(1);
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('no cost on record');
+    expect(text).toContain('no stock cost at the sending branch');
     // The give-away the fix exists for: a null must never have printed as a confident zero.
     const bodyCells = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr:nth-child(2) td'),
@@ -335,5 +335,46 @@ describe('StockTransferDetailComponent — branch gate (STK-05)', () => {
   it('root may receive from any branch', async () => {
     const fixture = await load({ transfer: dispatched(), activeBranchUid: 'BR-SRC', isRoot: true });
     expect(fixture.componentInstance.canReceiveTransfer()).toBe(true);
+  });
+});
+
+// ── IMEI / serial numbers leaving (ADR-0078) ─────────────────────────────────
+
+describe('StockTransferDetailComponent — items tracked by serial number', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function make(serialTracked: boolean) {
+    const line = {
+      uid: 'L1', id: '1', lineNo: 1, productId: '5', productCode: 'PH1', productName: 'Phone',
+      unitName: 'PCS', qtyTransferred: '2', qtyTransferredBase: '2', serialTracked, serialNumbers: [],
+    };
+    makeBed({ transfer: makeTransfer({ lines: [line as never] }), isRoot: true });
+    const dispatch = vi.fn(() => of(makeTransfer({ status: 'IN_TRANSIT' as never })));
+    (TestBed.inject(StockTransferService) as any).dispatch = dispatch;
+    const fixture = createFixture();
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { comp: fixture.componentInstance, dispatch, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('needs a number for each unit before it dispatches', async () => {
+    const { comp, dispatch, el } = await make(true);
+    expect(el.querySelector('#serials-L1')).toBeTruthy();
+    comp.setSerials('L1', 'A1');
+    comp.dispatch();
+    expect(comp.actionError()).toBe('Enter 2 IMEI / serial numbers for Phone (1 entered).');
+    expect(dispatch).not.toHaveBeenCalled();
+
+    comp.setSerials('L1', 'A1\nA2');
+    comp.dispatch();
+    expect(dispatch).toHaveBeenCalledWith('TRF1', [{ lineUid: 'L1', serialNumbers: ['A1', 'A2'] }]);
+  });
+
+  it('dispatches an untracked item as before', async () => {
+    const { comp, dispatch, el } = await make(false);
+    expect(el.querySelector('app-serial-numbers')).toBeNull();
+    comp.dispatch();
+    expect(dispatch).toHaveBeenCalledWith('TRF1', []);
   });
 });

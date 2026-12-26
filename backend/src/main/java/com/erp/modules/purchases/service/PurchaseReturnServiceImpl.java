@@ -25,6 +25,7 @@ import com.erp.modules.purchases.repository.PurchaseReturnRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
+import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.money.CurrencyCode;
 import com.erp.platform.common.money.FxDocumentConverter;
@@ -167,6 +168,8 @@ public class PurchaseReturnServiceImpl implements PurchaseReturnService {
                         "A goods receipt line does not belong to the specified goods receipt.");
             }
 
+            refuseSerialTracked(companyId, grLine.getProductId(), grLine.getProductName());
+
             // PUR-02 / LBO-01: returnedQty is entered in the RECEIPT LINE's unit (a crate when the
             // line was received in crates), exactly as receivedQty is on the receipt itself. The
             // stock ledger, the over-return guard and the moving average all work in BASE units,
@@ -223,6 +226,21 @@ public class PurchaseReturnServiceImpl implements PurchaseReturnService {
                 ret.getId(), ret.getUid())
                 .detail(Map.of("returnNumber", returnNumber, "grUid", req.goodsReceiptUid())));
         return toDto(ret);
+    }
+
+    /**
+     * ADR-0078: a supplier return cannot name the units going back yet, so a tracked item is refused
+     * here rather than leaving its IMEI / serial numbers "in stock" with nothing on the shelf.
+     */
+    private void refuseSerialTracked(Long companyId, Long productId, String productName) {
+        if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM products
+                               WHERE company_id = ? AND id = ? AND serial_tracked)
+                """, Boolean.class, companyId, productId))) {
+            throw new ConflictException(productName + " is tracked by IMEI / serial number, so it"
+                    + " cannot be returned to the supplier here yet. Take the units out with a stock"
+                    + " adjustment that names them, and raise a debit note for the supplier.");
+        }
     }
 
     @Override
@@ -283,6 +301,7 @@ public class PurchaseReturnServiceImpl implements PurchaseReturnService {
         List<String> grLineUids     = new ArrayList<>();
 
         for (PurchaseReturnLine line : lines) {
+            refuseSerialTracked(ret.getCompanyId(), line.getProductId(), line.getProductName());
             totalReturnValue = totalReturnValue.add(line.getLineValueAmount());
             if (line.getGoodsReceiptLineUid() != null) {
                 grLineUids.add(line.getGoodsReceiptLineUid());

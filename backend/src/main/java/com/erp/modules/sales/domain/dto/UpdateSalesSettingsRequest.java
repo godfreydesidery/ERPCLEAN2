@@ -6,6 +6,8 @@ import com.erp.modules.sales.domain.enums.PosSessionLimitMode;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
@@ -59,8 +61,23 @@ public record UpdateSalesSettingsRequest(
          * with any other mode; checked in {@code SalesSettingsServiceImpl} because the rule depends
          * on the mode.
          */
-        Integer posSessionMaxOpenHours
+        Integer posSessionMaxOpenHours,
+        /**
+         * Days after the sale a till may still take items back on a later shift, 0–365 (V128,
+         * ADR-0080); {@code 0} switches it off. Omitted / {@code null} means "leave the stored value
+         * alone", so a client that predates the field can never switch the rule off or on.
+         */
+        @Min(value = 0, message = RETURN_DAYS_MESSAGE)
+        @Max(value = RETURN_DAYS_MAX, message = RETURN_DAYS_MESSAGE)
+        Integer posReturnDays
 ) {
+
+    /** Largest number of days a till may take items back. Mirrors the V128 CHECK. */
+    public static final int RETURN_DAYS_MAX = 365;
+
+    /** Shown to the admin as-is. */
+    public static final String RETURN_DAYS_MESSAGE =
+            "Enter the number of days for till returns as a whole number from 0 to 365.";
 
     /** Smallest company till-session limit, in hours. Mirrors the V113 CHECK. */
     public static final int SESSION_HOURS_MIN = 12;
@@ -70,6 +87,19 @@ public record UpdateSalesSettingsRequest(
     /** Shown to the admin as-is. */
     public static final String SESSION_HOURS_MESSAGE =
             "Enter a till session limit between 12 and 168 hours.";
+
+    /** Back-compat: callers that predate later-shift returns (V128) leave the days untouched. */
+    public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,
+                                      BigDecimal soApprovalThresholdAmount, String currency,
+                                      boolean allowNegativeStock, BelowCostAction belowCostAction,
+                                      DiscountApprovalAction discountApprovalAction,
+                                      BigDecimal maxDiscountPercent,
+                                      PosSessionLimitMode posSessionLimitMode,
+                                      Integer posSessionMaxOpenHours) {
+        this(companyUid, soApprovalEnabled, soApprovalThresholdAmount, currency,
+                allowNegativeStock, belowCostAction, discountApprovalAction, maxDiscountPercent,
+                posSessionLimitMode, posSessionMaxOpenHours, null);
+    }
 
     /** Back-compat: callers that predate the per-company session limit (V113) leave it untouched. */
     public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,

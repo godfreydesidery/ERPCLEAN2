@@ -380,6 +380,14 @@
               </button>
             </div>
           </div>
+          @if (adjustSerialTracked()) {
+            <div class="mb-2">
+              <app-serial-numbers fieldId="adjustSerialsToolbar" [product]="adjustSelectedProduct()?.label ?? ''"
+                                  [value]="adjustSerials()" (valueChange)="adjustSerials.set($event)"
+                                  [disabled]="adjusting()" />
+              <p class="form-text small mb-0">Name the units going out. For units coming in, leave blank to register them later.</p>
+            </div>
+          }
           @if (adjustError(); as msg) {
             <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
           }
@@ -641,6 +649,14 @@
                                 </button>
                               </div>
                             </div>
+                            @if (adjustSerialTracked()) {
+                              <div class="mb-2">
+                                <app-serial-numbers fieldId="adjustSerials" [product]="adjustSelectedProduct()?.label ?? ''"
+                                                    [value]="adjustSerials()" (valueChange)="adjustSerials.set($event)"
+                                                    [disabled]="adjusting()" />
+                                <p class="form-text small mb-0">Name the units going out. For units coming in, leave blank to register them later.</p>
+                              </div>
+                            }
                             @if (adjustError(); as msg) {
                               <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
                             }

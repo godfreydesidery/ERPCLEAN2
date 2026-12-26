@@ -60,6 +60,10 @@ The basket is the main screen. It only shows what you are selling now.
 Adding the same item again adds one more to its line. Scanning a scale label (an item weighed
 and priced at the counter) adds the quantity worked out from the price on the label.
 
+**Phones and other items with an IMEI:** when you add one, a box asks for its **IMEI / serial
+number**. Type or scan the number of each unit, then tap **Done**. You cannot charge until every
+unit has its number. The receipt shows the numbers and the warranty.
+
 ## Change a line
 
 - Tap **+** or **−** on a line to add or take away one. Taking the last one away removes the

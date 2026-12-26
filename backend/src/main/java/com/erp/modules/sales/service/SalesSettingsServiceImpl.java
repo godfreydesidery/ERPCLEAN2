@@ -49,6 +49,7 @@ public class SalesSettingsServiceImpl implements SalesSettingsService {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         rejectCeilingWithoutStance(req);
         Integer sessionHours = resolveSessionHours(req);
+        rejectReturnDaysOutOfRange(req.posReturnDays());
 
         SalesSettings s = settings.findByCompanyId(companyId)
                 .orElseGet(() -> {
@@ -84,6 +85,10 @@ public class SalesSettingsServiceImpl implements SalesSettingsService {
         // policy above. A present mode is applied as one policy with its hours.
         if (req.posSessionLimitMode() != null) {
             s.setPosSessionMaxOpenHours(sessionHours);
+        }
+        // V128: absent = leave alone; 0 is the real instruction "off".
+        if (req.posReturnDays() != null) {
+            s.setPosReturnDays(req.posReturnDays());
         }
         if (req.currency() != null && !req.currency().isBlank()) {
             s.setCurrency(CurrencyCode.ofNullable(req.currency()));
@@ -150,6 +155,13 @@ public class SalesSettingsServiceImpl implements SalesSettingsService {
                 yield hours;
             }
         };
+    }
+
+    /** The V128 CHECK in words; an in-process caller skips {@code @Valid}. */
+    private static void rejectReturnDaysOutOfRange(Integer days) {
+        if (days != null && (days < 0 || days > UpdateSalesSettingsRequest.RETURN_DAYS_MAX)) {
+            throw new IllegalArgumentException(UpdateSalesSettingsRequest.RETURN_DAYS_MESSAGE);
+        }
     }
 
     private SalesSettingsDto toDto(SalesSettings s) {

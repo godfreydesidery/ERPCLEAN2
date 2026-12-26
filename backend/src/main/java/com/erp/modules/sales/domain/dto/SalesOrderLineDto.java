@@ -32,8 +32,19 @@ public record SalesOrderLineDto(
         BigDecimal vatAmount,
         BigDecimal grossAmount,
         boolean priceInclusive,
-        String currency
+        String currency,
+        /** ADR-0078: a delivery of this line must name an IMEI / serial number for each unit. */
+        boolean serialTracked
 ) {
+    /** This line, saying whether its product is tracked by IMEI / serial number. */
+    public SalesOrderLineDto withSerialTracked(boolean tracked) {
+        return new SalesOrderLineDto(id, uid, lineNo, productId, productCode, productName, unitId,
+                unitName, qtyOrdered, qtyOrderedBase, qtyFulfilledBase, qtyInvoicedBase,
+                qtyReservedBase, openQtyBase, listPriceAmount, unitPriceAmount, priceOverridden,
+                lineDiscountAmount, lineDiscountPercent, discountReason, requestedDate, vatStatus,
+                vatRate, netAmount, vatAmount, grossAmount, priceInclusive, currency, tracked);
+    }
+
     public static SalesOrderLineDto from(SalesOrderLine l) {
         return new SalesOrderLineDto(
                 l.getId(), l.getUid(), l.getLineNo(),
@@ -50,6 +61,7 @@ public record SalesOrderLineDto(
                 l.getVatRate(),
                 l.getNetAmount(), l.getVatAmount(), l.getGrossAmount(),
                 l.isPriceInclusive(),
-                l.getCurrency().value());
+                l.getCurrency().value(),
+                false);
     }
 }

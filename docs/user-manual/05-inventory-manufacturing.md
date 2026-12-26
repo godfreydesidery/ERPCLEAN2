@@ -27,7 +27,8 @@ Before starting, confirm that the required permission codes have been granted to
 | View van-stock reconciliations | `STOCK.VAN_RECON.VIEW` |
 | Create / enter / reconcile / cancel a van reconciliation | `STOCK.VAN_RECON.MANAGE` |
 | View stock batches (by-location / detail) | `STOCK.VIEW` |
-| View stock serials (by-location / by-product / lookup) | `STOCK.VIEW` |
+| View stock serials (by-location / by-product / lookup / find a unit) | `STOCK.VIEW` |
+| Register IMEI / serial numbers for existing stock, or remove numbers no longer here | `STOCK.ADJUST` |
 | View expiring batches | `INVENTORY.EXPIRY.VIEW` |
 | View the Stock Valuation report, both Stock Reports, Product List, Stock Value and Stock Ageing | `INVENTORY.VALUATION.VIEW` |
 | Reorder Report | `STOCK.VIEW` |
@@ -102,7 +103,7 @@ Use an adjustment to correct a stock quantity that is wrong for any reason other
 | `RECEIPT_CORRECTION` | Correcting a goods-receipt error |
 | `OTHER` | Any other reason — add a note |
 
-7. Optionally add a **Note**.
+7. Optionally add a **Note**. For an item tracked by serial number, a decrease must also name the **IMEI / serial numbers** of the units going out, unless it only removes units that never had a number. For an increase you may leave them blank and register them later (section 8.4).
 8. Click **Save**.
 
 The system creates a new stock movement (`ADJUSTMENT`) valued at the item's current average cost, posts the value difference to the ledger (Stock Adjustment against Inventory), and reloads the on-hand list. Adjustments are permanent records; they cannot be deleted or edited after posting.
@@ -229,6 +230,8 @@ Locations are never hard-deleted. The list always shows every location, both Act
 
 Every branch has one system location whose code starts with `TRANSIT-` (for example `TRANSIT-DSM`), marked **In transit (system)** in the list. It holds goods that have been dispatched to this branch on an in-transit transfer but not yet received (section 4). You may rename it, but you cannot change its type, make it the default, deactivate it, or pick it as the source or destination of a transfer. Stock sitting in it is not sellable.
 
+If the in-transit location is ever inactive, a warning appears at the top of the list — *The in-transit location … is inactive, so stock transfers into this branch cannot be sent. Reactivate it.* Reactivate it before sending stock to the branch.
+
 ---
 
 ## 4. Stock transfers
@@ -286,6 +289,8 @@ The Dispatch button is only available when the transfer is in Draft status, the 
 
 **Insufficient source stock.** If the source location does not allow negative stock, dispatch is rejected (409 Conflict) when the available quantity at the source is less than the quantity being transferred — the message reports the available and requested quantities and states that the source location does not allow negative stock (it does not name the product, so check the transfer's lines to see which one is short). The transfer stays in Draft so you can correct the lines or top up the source. (A source location whose `allowNegative` flag is set will let the dispatch proceed and the source on-hand can go negative.)
 
+**Items tracked by serial number.** Before you dispatch (or complete an instant transfer), enter the **IMEI / serial numbers** of the units leaving, one per line, on the transfer's line. While they travel they cannot be sold. Once received, they are in stock at the destination.
+
 ### 4.3 Receiving an in-transit transfer
 
 On a Dispatched transfer, the destination operator — switched into the destination branch — clicks **Receive**. The status changes to **Received**, and the goods leave the in-transit location and land in the destination location.
@@ -309,7 +314,7 @@ The list shows **Transfer #**, **Date**, **Mode**, **Status** and **Route** (sou
 - **From** / **To** — transfer date range.
 - **Transfer #** — search by number. **Clear** resets the filters.
 
-To open the detail view, click the **View** action (eye icon) in the row's Actions column — there is no row-click. The detail shows the route, mode, date, dispatched/received times and notes, and the **Line Items**: **Code**, **Product**, **Unit**, **Qty**, and the value of each line at the **Price** the system holds (its average cost) with the line **Value** and **Currency**. When unit costs were typed on the transfer, the table shows both **System price / System value** and **Entered price / Entered value** — the entered figures are for reference only; stock is valued at the system price. Lines with no cost on record show a dash and are left out of the total, and the screen says how many.
+To open the detail view, click the **View** action (eye icon) in the row's Actions column — there is no row-click. The detail shows the route, mode, date, dispatched/received times and notes, and the **Line Items**: **Code**, **Product**, **Unit**, **Qty**, and the value of each line at the **Price** the system holds (its average cost) with the line **Value** and **Currency**. When unit costs were typed on the transfer, the table shows both **System price / System value** and **Entered price / Entered value** — the entered figures are for reference only; stock is valued at the system price. Lines with no stock cost at the sending branch yet (nothing was received there with a cost) show a dash and are left out of the total, and the screen says how many.
 
 ### 4.7 Printing a transfer note
 
@@ -409,6 +414,8 @@ Posting creates stock adjustment movements for every line with a variance and ge
 4. Click **Confirm Post**.
 
 Posting requires the `STOCK.COUNT.POST` permission (typically held by an accountant or supervisor). After posting, the document is read-only: the table gains **Variance Qty** (`Counted − System`; positive means more was found than expected), **Unit Cost** and **Variance Value** columns, the header shows **Posted At**, and a **View Variance Journal** link opens the GL entry. The variance is posted to the ledger once.
+
+A count with a difference on an item tracked by serial number is refused, because the count does not say which unit is missing or extra. Correct that item with an adjustment that names the units (section 2.2), then post the count.
 
 ### 5.4 Cancelling a count
 
@@ -584,14 +591,14 @@ Serial number tracking assigns a unique identifier to each individual unit of a 
 Serial tracking is valuable for high-value items, warranty management, and theft prevention. When a laptop is sold, the system records which serial number left the warehouse and to which customer. If a customer returns a laptop claiming it is faulty, the system confirms whether that serial was genuinely sold to them. Serial numbers also help with insurance claims (proving what was held) and regulatory compliance.
 
 **How serials are managed.**
-Serial numbers are created and updated automatically by the purchasing (goods receipt), sales (delivery), and transfer flows. This screen is a read-only view and lookup tool; you cannot create or modify serials directly here.
+Each unit of a **Serial tracked** item gets its number when it is received. After that the number must be given every time the unit moves: on a sale, delivery, transfer, return or adjustment. A unit without a number, or whose number is not in stock at the branch, cannot be sold. It cannot be sold offline either.
+
+These are refused for a tracked item: a purchase return to the supplier, an issue to a project or work order, use inside a kit or recipe, and a restaurant order. To send a unit back to a supplier, record a stock adjustment that names it.
 
 **What happens when a Goods Receipt is voided.**
-Voiding a Goods Receipt now removes the serial numbers it brought into stock. For each serialised line on the voided receipt, the system deletes the serial records it created — but only while they are still **In-Stock**. A serial that has since been **Issued** (sold/delivered) or **Returned** is left untouched, so voiding a receipt can never wipe out the history of a unit that has already moved on. As with batches, any serial that cannot be cleanly matched is skipped and logged rather than blocking the void.
+Voiding a Goods Receipt removes the serial numbers it brought into stock. If a tracked unit on the receipt has since been sold or moved, the void is refused and the message names it, so the history of a sold unit is never lost.
 
-Serial numbers are assigned to individual units of serialised products. This screen is read-only; serials are created and updated by the purchasing, sales, and transfer flows, and In-Stock serials are removed when their originating receipt is voided.
-
-The screen has two view-mode tabs: **By Location** and **Product History**.
+The screen starts with **Find a unit** (section 8.3) and then has two view-mode tabs: **By Location** and **Product History**.
 
 ### 8.1 Viewing serials by location
 
@@ -604,9 +611,37 @@ The screen has two view-mode tabs: **By Location** and **Product History**.
 
 Switch to the **Product History** tab. Pick a product to see all of its serials across all statuses and locations.
 
-### 8.3 Looking up a serial number
+### 8.3 Finding a unit and checking its warranty
 
-There is no separate lookup tab. In the **By Location** tab, once a product is selected, a **Lookup by serial #** panel appears above the table. Type the serial number and click **Lookup**. The system returns the current status and related documents, or shows a "Serial number not found for this product" message if the serial does not exist for that product.
+In **Find a unit**, type or scan the **IMEI / serial number** and click **Search**. You do not need to know the product. The result shows the item, whether it is in stock or sold, where it is, the goods receipt it came on, and each sale of it with the customer, the date and the warranty (**Until** or **Ended** with the date, or **None**). The supplier and cost are shown only to users who may view goods receipts.
+
+If a draft invoice holds the unit, the result shows **On a draft invoice** with a link to the draft. Finish the draft, or take the number off it, before selling the unit elsewhere. **Not in stock** means the unit left without a sale on file, for example through an adjustment.
+
+You can also look inside one product. In the **By Location** tab, once a product is selected, a **Lookup by serial #** panel appears above the table. Type the serial number and click **Lookup**. The system returns the current status and related documents, or shows a "Serial number not found for this product" message if the serial does not exist for that product.
+
+### 8.4 Registering numbers for stock you already have
+
+Use this after switching serial tracking on for an item that has stock. Needs `STOCK.ADJUST`.
+
+1. On **Serial Numbers**, click **Register existing stock**.
+2. If your branch has more than one stock location, choose the **Location** where the units are.
+3. Choose the **Product**. Only items tracked by serial number are listed. The screen shows how many units are in stock there, with and without a number.
+4. Type or scan one number per line and click **Register**.
+
+You cannot register more numbers than there are units without one. Stock quantities and values do not change.
+
+A number that is still on file at another branch is refused, unless that branch has more numbers than units in stock. In that case the number moves to your branch, because its unit has left the other one.
+
+### 8.5 Removing numbers of units no longer here
+
+An item can have **more numbers than units in stock**. This happens when units were sold or moved before their numbers were asked for, or while serial tracking was switched off. The **Register IMEI / Serial Numbers** page then shows a warning, for example **2 more numbers than units in stock here**. Until it is put right, you may not be able to register or sell other units of that item.
+
+1. Switch to the branch, open **Register existing stock** and choose the product.
+2. Check the units on the shelf against the numbers listed in **By Location** (section 8.1).
+3. Under **Remove numbers no longer here**, type or scan the numbers that are not on the shelf.
+4. Enter the **Reason** and click **Remove numbers**.
+
+The stock quantity and value do not change, and the reason is kept in the audit log. A number on a sale or a draft invoice, or on a transfer that has not been received, cannot be removed. If the unit is damaged or lost but still counted in stock, use a stock adjustment instead (section 2.2). If a customer sells the phone back to you later, receive it as usual with the same number.
 
 ---
 

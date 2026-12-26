@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
+import java.util.List;
 
 /**
  * Request DTO to add a line to a draft sales invoice (ADR-0008 D-12, FR-SALES-04).
@@ -27,6 +28,13 @@ import java.math.BigDecimal;
  *        its own endpoint ({@code POST .../lines/uid/{lineUid}/override-price}, gated by
  *        {@code SALES.INVOICE.OVERRIDE}). Without this field a company with no price list could not
  *        invoice anything at all.
+ * @param saleAmount optional (#487, "sell by amount"). The money the customer asked to spend on this
+ *        line, VAT included. When present the server works the quantity out from the price it
+ *        resolved ({@link com.erp.modules.sales.service.SaleByAmount}) and {@code quantity} is only
+ *        the till's own estimate. Cannot be combined with a line discount.
+ * @param serialNumbers optional (ADR-0078). For a product tracked by IMEI / serial number: one number
+ *        per base unit, each in stock at the selling branch. They may also be added later, before the
+ *        invoice is finalised. Must be absent or empty for any other product.
  */
 public record AddInvoiceLineRequest(
         @NotBlank String productUid,
@@ -39,8 +47,27 @@ public record AddInvoiceLineRequest(
         // "stated price" also reads as equal to the resolved price, no override permission would be
         // demanded and no priceOverridden mark stamped — a plain cashier could invoice for free.
         // Mirrors the dedicated override endpoint, which refuses signum() <= 0.
-        @Positive BigDecimal unitPriceOverride
+        @Positive BigDecimal unitPriceOverride,
+        BigDecimal saleAmount,
+        @Size(max = 500) List<String> serialNumbers
 ) {
+
+    /** Back-compat: every field up to the sale amount, no IMEI / serial numbers. */
+    public AddInvoiceLineRequest(String productUid, String unitUid, BigDecimal quantity,
+                                 BigDecimal lineDiscountAmount, BigDecimal lineDiscountPercent,
+                                 String discountAuthorisedByUid, BigDecimal unitPriceOverride,
+                                 BigDecimal saleAmount) {
+        this(productUid, unitUid, quantity, lineDiscountAmount, lineDiscountPercent,
+                discountAuthorisedByUid, unitPriceOverride, saleAmount, null);
+    }
+
+    /** Back-compat: every field up to the stated price, sold by quantity (pre-#487 callers). */
+    public AddInvoiceLineRequest(String productUid, String unitUid, BigDecimal quantity,
+                                 BigDecimal lineDiscountAmount, BigDecimal lineDiscountPercent,
+                                 String discountAuthorisedByUid, BigDecimal unitPriceOverride) {
+        this(productUid, unitUid, quantity, lineDiscountAmount, lineDiscountPercent,
+                discountAuthorisedByUid, unitPriceOverride, null);
+    }
 
     /** Back-compat: add a line with no manager authorisation attached (the overwhelming case). */
     public AddInvoiceLineRequest(String productUid, String unitUid, BigDecimal quantity,

@@ -3,6 +3,23 @@ import '../core/money.dart';
 import 'enums.dart';
 
 /// A sellable product (subset of `ProductDto` the till needs).
+/// One attribute of a variant, e.g. Colour = Black (#489).
+class VariantAttribute {
+  const VariantAttribute({required this.name, required this.value, this.sortOrder = 0});
+
+  final String name;
+  final String value;
+  final int sortOrder;
+
+  factory VariantAttribute.fromJson(Map<String, dynamic> j) => VariantAttribute(
+        name: asStrOr(j['name']),
+        value: asStrOr(j['value']),
+        sortOrder: int.tryParse('${j['sortOrder']}') ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {'name': name, 'value': value, 'sortOrder': sortOrder};
+}
+
 class Product {
   Product({
     required this.id,
@@ -19,6 +36,10 @@ class Product {
     required this.status,
     this.category,
     this.stockable = true,
+    this.variantGroupUid,
+    this.variantGroupName,
+    this.attributes = const [],
+    this.serialTracked = false,
   });
 
   final String id;
@@ -40,6 +61,18 @@ class Product {
   /// Whether a sale takes it out of stock. Carried for the offline cache.
   final bool stockable;
 
+  /// The group of colours/sizes it belongs to (#489), and its own values. Null
+  /// and empty for a product in no group, and from a server without groups.
+  final String? variantGroupUid;
+  final String? variantGroupName;
+  final List<VariantAttribute> attributes;
+  /// Each unit is sold by its own IMEI / serial number (ERP ADR-0078). False
+  /// when the server or an older offline copy does not say.
+  final bool serialTracked;
+
+  /// The till must ask for one number per unit.
+  bool get needsSerials => serialTracked && stockable;
+
   bool get isActive => status == 'ACTIVE';
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -57,6 +90,10 @@ class Product {
         status: asStrOr(j['status'], 'ACTIVE'),
         category: asStr(j['category']),
         stockable: asBool(j['stockable'], true),
+        variantGroupUid: asStr(j['variantGroupUid']),
+        variantGroupName: asStr(j['variantGroupName']),
+        attributes: asList(j['attributes'], VariantAttribute.fromJson),
+        serialTracked: asBool(j['serialTracked']),
       );
 
   /// Round-trips through [Product.fromJson] — used to keep a parked basket on
@@ -76,7 +113,26 @@ class Product {
         'status': status,
         'category': category,
         'stockable': stockable,
+        if (variantGroupUid != null) ...{
+          'variantGroupUid': variantGroupUid,
+          'variantGroupName': variantGroupName,
+          'attributes': [for (final a in attributes) a.toJson()],
+        },
+        'serialTracked': serialTracked,
       };
+}
+
+/// A unit found by its IMEI / serial number (`SerialSearchDto`).
+class SerialHit {
+  const SerialHit({required this.productUid, required this.inStock});
+
+  final String productUid;
+  final bool inStock;
+
+  factory SerialHit.fromJson(Map<String, dynamic> j) => SerialHit(
+        productUid: asStrOr(j['productUid']),
+        inStock: asStr(j['status']) == 'IN_STOCK',
+      );
 }
 
 /// A barcode lookup result (`ProductBarcodeDto`). The `derived*` fields are
@@ -272,6 +328,7 @@ class Unit {
     required this.symbol,
     required this.decimalPlaces,
     required this.fractional,
+    this.dimensionType,
   });
 
   final String id;
@@ -282,6 +339,15 @@ class Unit {
   final int decimalPlaces;
   final bool fractional;
 
+  /// COUNT, WEIGHT, VOLUME, LENGTH or TIME; null in a catalogue cached by an older till.
+  final String? dimensionType;
+
+  /// Can be sold by money amount (#487): weight, volume or length, never pieces.
+  /// The server applies the same rule. [fractional] alone is not enough, because
+  /// the starter units all have it on, Pieces included.
+  bool get sellsByAmount =>
+      fractional && dimensionType != null && dimensionType != 'COUNT';
+
   factory Unit.fromJson(Map<String, dynamic> j) => Unit(
         id: asStrOr(j['id']),
         uid: asStrOr(j['uid']),
@@ -290,6 +356,7 @@ class Unit {
         symbol: asStr(j['symbol']),
         decimalPlaces: asIntOr(j['decimalPlaces'], 0),
         fractional: asBool(j['fractional']),
+        dimensionType: asStr(j['dimensionType']),
       );
 
   /// Round-trips through [Unit.fromJson] (the offline catalogue cache).
@@ -301,6 +368,7 @@ class Unit {
         'symbol': symbol,
         'decimalPlaces': decimalPlaces,
         'fractional': fractional,
+        'dimensionType': dimensionType,
       };
 }
 

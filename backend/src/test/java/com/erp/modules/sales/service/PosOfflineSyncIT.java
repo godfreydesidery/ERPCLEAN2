@@ -126,6 +126,7 @@ class PosOfflineSyncIT extends PostgresIntegrationTest {
     private Long cashierId;
     private Long customerId;
     private String pcsUid;
+    private String kgUid;
     private String priceListUid;
     private PosTillDto till;
     private String sessionUid;
@@ -154,6 +155,8 @@ class PosOfflineSyncIT extends PostgresIntegrationTest {
                 company.getUid(), null, "POS Cash", CashBankAccountType.CASH,
                 null, null, null, cashGlUid, true));
         pcsUid = unitService.create(new CreateUnitOfMeasureRequest(company.getUid(), "PCS", "Pieces")).uid();
+        kgUid = unitService.create(new CreateUnitOfMeasureRequest(company.getUid(), "KG", "Kilogram",
+                "kg", com.erp.modules.products.domain.enums.DimensionType.WEIGHT, (short) 3, true)).uid();
         priceListUid = priceListService.create(
                 new CreatePriceListRequest(company.getUid(), "RETAIL", "Retail")).uid();
 
@@ -214,6 +217,25 @@ class PosOfflineSyncIT extends PostgresIntegrationTest {
             assertThat(r.invoiceUid()).isEqualTo(first.sales().get(0).invoiceUid());
         });
         assertThat(invoiceRepo.findAll()).hasSize(1);
+    }
+
+    /** #487: an offline line sold by amount posts at exactly the money the customer paid. */
+    @Test
+    void offlineSaleByAmount_postsAtTheAmountPaid() {
+        ProductDto sugar = stocked("Loose sugar", "2542", "20", kgUid);
+        var kiloAt3000 = new OfflineSyncRequest.Line(sugar.id(), unitService.getByUid(kgUid).id(),
+                new BigDecimal("0.166667"), new BigDecimal("3000"), true, new BigDecimal("500"));
+        var sale = new OfflineSyncRequest.OfflineSale(UUID.randomUUID().toString(), "OFF-T1-000009",
+                Instant.now().minusSeconds(600), sessionUid, null, customerId, "TZS",
+                List.of(kiloAt3000),
+                List.of(new OfflineSyncRequest.Tender(TenderType.CASH, new BigDecimal("500"), null)),
+                new BigDecimal("500"), null, null);
+
+        var r = offlineService.sync(batch(List.of(), List.of(sale))).sales().get(0);
+
+        assertThat(r.status()).isEqualTo("POSTED");
+        assertThat(invoiceRepo.findByUid(r.invoiceUid()).orElseThrow().getGrossTotalAmount())
+                .isEqualByComparingTo("500");
     }
 
     @Test
@@ -412,10 +434,14 @@ class PosOfflineSyncIT extends PostgresIntegrationTest {
 
     /** A priced, stocked GOODS product. */
     private ProductDto stocked(String name, String price, String onHand) {
+        return stocked(name, price, onHand, pcsUid);
+    }
+
+    private ProductDto stocked(String name, String price, String onHand, String unitUid) {
         setRootCtx();
         ProductDto dto = productService.create(new CreateProductRequest(
                 company.getUid(), null, name, null,
-                ProductType.GOODS, true, true, pcsUid, null, VatStatus.STANDARD,
+                ProductType.GOODS, true, true, unitUid, null, VatStatus.STANDARD,
                 null, null, null, null, null, null, null, null, null));
         productService.setPrice(dto.uid(), new SetProductPriceRequest(priceListUid, new MoneyDto(price, "TZS")));
         ProductDto product = productService.getByUid(dto.uid());

@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
@@ -114,6 +114,9 @@ export interface PriceRow {
   amount: string;
   currency: string;
   effectiveFrom: string;
+  /** Set when the price is for a pack, not the base unit; it must be saved back as that. */
+  unitUid?: string;
+  unitName?: string;
 }
 
 // ── Tab ids ───────────────────────────────────────────────────────────────────
@@ -161,6 +164,9 @@ export class ProductMasterComponent implements OnInit {
 
   // ── Route param: present only in edit mode ────────────────────────────────
   readonly uid = input<string | undefined>(undefined);
+  /** Create mode only (?copyFrom=<uid>): start from this product's settings (#489, Copy product). */
+  readonly copyFrom = input<string | undefined>(undefined);
+  readonly copyState = signal<'idle' | 'loading' | 'error'>('idle');
 
   readonly isEdit = computed(() => !!this.uid());
   readonly canManage = computed(() => this.session.hasPermission('PRODUCT.MANAGE'));
@@ -240,6 +246,8 @@ export class ProductMasterComponent implements OnInit {
   readonly fNotes = signal('');
   readonly fLotTracked = signal(false);
   readonly fSerialTracked = signal(false);
+  /** ADR-0078: months of warranty given at sale; '' = none. Only for items tracked by number. */
+  readonly fWarrantyMonths = signal<string | number | null>('');
   readonly fExpiryTracked = signal(false);
 
   // BR-PROD-01: SERVICE cannot be stockable.
@@ -436,8 +444,11 @@ export class ProductMasterComponent implements OnInit {
             }
             // In edit mode, load the product after companies are known.
             const editUid = this.uid();
+            const copyUid = this.copyFrom();
             if (editUid) {
               this.loadProduct(editUid);
+            } else if (copyUid) {
+              this.loadCopySource(copyUid);
             }
           },
           error: () => this.companyState.set('error'),
@@ -535,7 +546,8 @@ export class ProductMasterComponent implements OnInit {
       next: (rows) => {
         this.companyBranches.set(rows);
         this.branchesState.set('idle');
-        if (!this.isEdit()) {
+        // A copy fills the branch rows itself, from the product it copies.
+        if (!this.isEdit() && !this.copyFrom()) {
           // Initialise all-branches rows.
           this.branchRows.set(
             rows.map((b) => ({
@@ -570,6 +582,79 @@ export class ProductMasterComponent implements OnInit {
       },
       error: () => this.productLoadState.set('error'),
     });
+  }
+
+  /**
+   * Copy product (#489): fill the empty form from an existing product. Everything that identifies
+   * one item is left out: code, barcodes and stock. Read in one go, so a half-loaded copy can never
+   * be saved without, say, its pack units.
+   */
+  private loadCopySource(sourceUid: string): void {
+    this.copyState.set('loading');
+    this.productService
+      .getByUid(sourceUid)
+      .pipe(
+        switchMap((p) => {
+          const co = this.companies().find((c) => c.id === p.companyId);
+          if (!co) return throwError(() => new Error('The product belongs to another company.'));
+          return forkJoin({
+            product: of(p),
+            company: of(co),
+            branches: this.branchService.list(co.uid),
+            packs: this.productService.listBulkPacks(sourceUid),
+            prices: this.productService.listPrices(sourceUid),
+            saved: this.productService.listBranches(sourceUid),
+          });
+        }),
+      )
+      .subscribe({
+        next: ({ product, company, branches, packs, prices, saved }) => {
+          if (this.selectedCompanyId() !== company.id) {
+            this.selectedCompanyId.set(company.id);
+            this.loadDependencies(company.id, company.uid);
+          }
+          this.patchFromProduct(product);
+          this.fCode.set('');
+          this.fName.set(`${product.name} (copy)`);
+          this.loadedBaseUnitUid.set('');
+          this.bulkPackRows.set(
+            packs.map((bp) => ({
+              localId: ++this.bulkLocalIdSeq,
+              unitUid: bp.unitUid,
+              factorToBase: bp.factorToBase,
+            })),
+          );
+          if (prices.length > 0) {
+            this.priceRows.set(
+              prices.map((pr) => ({
+                priceListUid: pr.priceListUid,
+                amount: pr.price.amount,
+                currency: pr.price.currency,
+                effectiveFrom: this.todayIso(),
+                unitUid: pr.unitUid ?? undefined,
+                unitName: pr.unitName ?? undefined,
+              })),
+            );
+          }
+          this.companyBranches.set(branches);
+          const byBranch = new Map(saved.map((r) => [r.branchId, r]));
+          this.branchRows.set(
+            branches.map((b) => {
+              const row = byBranch.get(b.id);
+              return {
+                branch: b,
+                // No rows = sold at every branch (ADR-0073 D-1).
+                active: saved.length === 0 || (row !== undefined && row.active !== false),
+                reorderLevel: row?.reorderLevel != null ? String(row.reorderLevel) : '',
+                branchPrice: row?.branchPrice != null ? String(row.branchPrice) : '',
+              };
+            }),
+          );
+          this.allBranchesToggle.set(this.branchRows().every((r) => r.active));
+          this.copyState.set('idle');
+        },
+        error: () => this.copyState.set('error'),
+      });
   }
 
   private loadProductSubResources(editUid: string): void {
@@ -616,6 +701,8 @@ export class ProductMasterComponent implements OnInit {
               amount: pr.price.amount,
               currency: pr.price.currency,
               effectiveFrom: this.todayIso(),
+              unitUid: pr.unitUid ?? undefined,
+              unitName: pr.unitName ?? undefined,
             })),
           );
         }
@@ -670,6 +757,7 @@ export class ProductMasterComponent implements OnInit {
     this.fNotes.set(p.notes ?? '');
     this.fLotTracked.set(p.lotTracked ?? false);
     this.fSerialTracked.set(p.serialTracked ?? false);
+    this.fWarrantyMonths.set(p.warrantyMonths != null ? String(p.warrantyMonths) : '');
     this.fExpiryTracked.set(p.expiryTracked ?? false);
     this.fCostAmount.set(p.cost?.amount ?? '');
     this.fCostCurrency.set(p.cost?.currency ?? 'TZS');
@@ -916,6 +1004,8 @@ export class ProductMasterComponent implements OnInit {
    */
   save(): void {
     if (this.saving()) return;
+    // A half-loaded copy would be saved without its pack units, prices or branches.
+    if (this.copyFrom() && this.copyState() !== 'idle') return;
 
     const name = this.fName().trim();
     const baseUnitUid = this.fBaseUnitUid();
@@ -999,7 +1089,7 @@ export class ProductMasterComponent implements OnInit {
     anchor$.subscribe({
       next: (saved) => {
         this.savedUid.set(saved.uid);
-        this.product.set(saved);
+        this.product.set(this.keepGroup(saved));
         this.setSection(0, 'done');
         this.runSubSteps(saved.uid);
       },
@@ -1043,6 +1133,7 @@ export class ProductMasterComponent implements OnInit {
       notes: this.fNotes().trim() || undefined,
       lotTracked: this.fLotTracked() || undefined,
       serialTracked: this.fSerialTracked() || undefined,
+      warrantyMonths: this.warrantyMonths(),
       expiryTracked: this.fExpiryTracked() || undefined,
       reorderLevel: this.fReorderLevel().trim() || undefined,
       reorderQty: this.fReorderQty().trim() || undefined,
@@ -1080,6 +1171,7 @@ export class ProductMasterComponent implements OnInit {
       // PRD-04: explicit booleans so switching tracking OFF is also saved.
       lotTracked: this.fLotTracked(),
       serialTracked: this.fSerialTracked(),
+      warrantyMonths: this.warrantyMonths(),
       expiryTracked: this.fExpiryTracked(),
       reorderLevel: this.fReorderLevel().trim() || undefined,
       reorderQty: this.fReorderQty().trim() || undefined,
@@ -1105,13 +1197,22 @@ export class ProductMasterComponent implements OnInit {
       ['maxStock', this.fMaxStock()],
       ['preferredSupplierId', this.fPreferredSupplierId()],
     ];
+    // Only for an item whose form shows the field, so every other product sends what it always did.
+    if (this.fSerialTracked()) fields.push(['warrantyMonths', String(this.fWarrantyMonths() ?? '')]);
     return fields.filter(([, v]) => !String(v ?? '').trim()).map(([k]) => k);
   }
 
+  /** The number typed, only for an item tracked by serial number; undefined = none. */
+  private warrantyMonths(): number | undefined {
+    const raw = String(this.fWarrantyMonths() ?? '').trim();
+    return this.fSerialTracked() && raw ? Number(raw) : undefined;
+  }
+
   private runSubSteps(productUid: string): void {
-    this.runPrices(productUid)
+    // Packs first: the server refuses a pack's price or barcode until the pack exists.
+    this.runBulkPacks(productUid)
+      .then(() => this.runPrices(productUid))
       .then(() => this.runBarcodes(productUid))
-      .then(() => this.runBulkPacks(productUid))
       .then(() => this.runBranches(productUid))
       .then(() => this.runOpeningStock(productUid))
       .then(() => this.runWeighing(productUid))
@@ -1144,6 +1245,7 @@ export class ProductMasterComponent implements OnInit {
           priceListUid: row.priceListUid,
           price: { amount: normaliseAmount(row.amount) ?? '', currency: row.currency || 'TZS' },
           effectiveFrom: row.effectiveFrom || this.todayIso(),
+          ...(row.unitUid ? { unitUid: row.unitUid } : {}),
         };
         this.productService.setPrice(productUid, req).subscribe({
           next: () => runNext(idx + 1),
@@ -1368,7 +1470,7 @@ export class ProductMasterComponent implements OnInit {
     return new Promise((resolve) => {
       this.productService.setWeighing(productUid, req).subscribe({
         next: (updated) => {
-          this.product.set(updated);
+          this.product.set(this.keepGroup(updated));
           this.setSection(6, 'done');
           resolve();
         },
@@ -1443,6 +1545,14 @@ export class ProductMasterComponent implements OnInit {
 
   private todayIso(): string {
     return todayLocal();
+  }
+
+  /** Saving answers without the variant group; it has not changed. */
+  private keepGroup(saved: ProductModel): ProductModel {
+    const before = this.product();
+    return before && before.uid === saved.uid
+      ? { ...saved, variantGroupUid: before.variantGroupUid, variantGroupName: before.variantGroupName }
+      : saved;
   }
 
   private messageFrom(err: unknown, fallback: string): string {

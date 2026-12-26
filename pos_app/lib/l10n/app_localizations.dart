@@ -1034,6 +1034,36 @@ abstract class AppLocalizations {
   /// **'That quantity is too large — a line can hold at most 9,999. Check the number and key it again.'**
   String get appCtlQtyTooLarge;
 
+  /// No description provided for @appCtlAmountZero.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an amount greater than zero.'**
+  String get appCtlAmountZero;
+
+  /// No description provided for @appCtlAmountNoPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has no price yet, so it cannot be sold by amount.'**
+  String appCtlAmountNoPrice(String name);
+
+  /// No description provided for @appCtlAmountTooSmall.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: that amount is too small to sell.'**
+  String appCtlAmountTooSmall(String name);
+
+  /// No description provided for @regAmountToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'= Amount'**
+  String get regAmountToggle;
+
+  /// No description provided for @regSetAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Set amount'**
+  String get regSetAmount;
+
   /// where: Register: quantity refused; unit = unit name
   ///
   /// In en, this message translates to:
@@ -2214,6 +2244,12 @@ abstract class AppLocalizations {
   /// **'Given to: {name}'**
   String prtGivenTo(String name);
 
+  /// Printed receipt of an exchange: the value of the items brought back, used towards the new sale
+  ///
+  /// In en, this message translates to:
+  /// **'GOODS RETURNED'**
+  String get prtGoodsReturned;
+
   /// Printed receipt: change due
   ///
   /// In en, this message translates to:
@@ -2826,6 +2862,36 @@ abstract class AppLocalizations {
   /// **'REFUNDED IN:'**
   String get prtRefundedIn;
 
+  /// Printed refund slip: under a line that came back damaged
+  ///
+  /// In en, this message translates to:
+  /// **'(Damaged)'**
+  String get prtDamaged;
+
+  /// Printed refund slip: instead of a tender when the items were exchanged
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange'**
+  String get prtExchange;
+
+  /// Printed refund slip: exchange, number of the new receipt
+  ///
+  /// In en, this message translates to:
+  /// **'NEW RECEIPT:'**
+  String get prtNewReceipt;
+
+  /// Printed refund slip: exchange, total of the new sale
+  ///
+  /// In en, this message translates to:
+  /// **'NEW TOTAL:'**
+  String get prtNewTotal;
+
+  /// Printed refund slip: exchange, cash handed to the customer
+  ///
+  /// In en, this message translates to:
+  /// **'CASH GIVEN:'**
+  String get prtCashGiven;
+
   /// Printed refund slip
   ///
   /// In en, this message translates to:
@@ -3041,6 +3107,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Change mode'**
   String get regChangeMode;
+
+  /// where: Register search results > a product that comes in several colours or sizes
+  ///
+  /// In en, this message translates to:
+  /// **'Several options'**
+  String get regVariantChoose;
+
+  /// where: Colour/size picker > no variant matches the chosen values
+  ///
+  /// In en, this message translates to:
+  /// **'None like that. Change the choice above.'**
+  String get regVariantNone;
 
   /// where: Unit picker > title
   ///
@@ -5610,6 +5688,24 @@ abstract class AppLocalizations {
   /// **'{number}  ·  Items returned'**
   String sessionInvoiceItemsReturned(String number);
 
+  /// where: Session menu > Earlier sales > title; also the button in Today's sales
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier sales'**
+  String get sessionEarlierSales;
+
+  /// where: Session menu > Earlier sales > shown before a search
+  ///
+  /// In en, this message translates to:
+  /// **'Type a receipt number or customer name, then press Enter.'**
+  String get sessionEarlierHint;
+
+  /// where: Session menu > Earlier sales > nothing found
+  ///
+  /// In en, this message translates to:
+  /// **'No sale at this branch matches \"{query}\".'**
+  String sessionEarlierNone(String query);
+
   /// where: Today's sales > search box hint
   ///
   /// In en, this message translates to:
@@ -6714,6 +6810,12 @@ abstract class AppLocalizations {
   /// **'Sale recorded offline'**
   String get receiptViewRecordedOffline;
 
+  /// Title of a receipt opened again after the sale
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt'**
+  String get receiptViewReceipt;
+
   /// where: Receipt screen > title
   ///
   /// In en, this message translates to:
@@ -6971,6 +7073,132 @@ abstract class AppLocalizations {
   /// **'One more'**
   String get returnOneMore;
 
+  /// where: Return items dialog > switch on a ticked line whose goods came back damaged
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged'**
+  String get returnDamaged;
+
+  /// where: Return items dialog > message when the branch cannot take damaged goods
+  ///
+  /// In en, this message translates to:
+  /// **'This branch has no quarantine location for damaged goods. Ask an administrator to add one, or return the item as normal.'**
+  String get returnDamagedNoPlace;
+
+  /// where: Return items dialog > button: swap the ticked items for the items in the basket
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange for the basket'**
+  String get returnExchange;
+
+  /// where: Return items dialog > Exchange > message when the basket is empty
+  ///
+  /// In en, this message translates to:
+  /// **'Put the new items in the basket first. Then open this receipt again and tap Exchange.'**
+  String get returnExchangeEmptyBasket;
+
+  /// where: Return items dialog > Exchange > message
+  ///
+  /// In en, this message translates to:
+  /// **'An item in the basket has no price yet. Fix its price first, then try the exchange again.'**
+  String get returnExchangeNoPrice;
+
+  /// where: Return items dialog > Exchange > message
+  ///
+  /// In en, this message translates to:
+  /// **'The basket must be in the same currency as the receipt.'**
+  String get returnExchangeCurrency;
+
+  /// where: Return items dialog > Exchange > pay dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange'**
+  String get returnExchangeTitle;
+
+  /// where: Return items dialog > Exchange > pay dialog row
+  ///
+  /// In en, this message translates to:
+  /// **'Items coming back'**
+  String get returnExchangeBack;
+
+  /// where: Return items dialog > Exchange > pay dialog and done panel row
+  ///
+  /// In en, this message translates to:
+  /// **'New items'**
+  String get returnExchangeNew;
+
+  /// where: Return items dialog > Exchange > pay dialog: the new items cost more
+  ///
+  /// In en, this message translates to:
+  /// **'Customer pays'**
+  String get returnExchangePays;
+
+  /// where: Return items dialog > Exchange > pay dialog: the new items cost less
+  ///
+  /// In en, this message translates to:
+  /// **'Customer receives'**
+  String get returnExchangeReceives;
+
+  /// where: Return items dialog > Exchange > pay dialog and done panel
+  ///
+  /// In en, this message translates to:
+  /// **'Even exchange. No money changes hands.'**
+  String get returnExchangeEven;
+
+  /// where: Return items dialog > Exchange > pay dialog field
+  ///
+  /// In en, this message translates to:
+  /// **'Cash received'**
+  String get returnExchangeCashReceived;
+
+  /// where: Return items dialog > Exchange > pay dialog error
+  ///
+  /// In en, this message translates to:
+  /// **'The cash received is less than what the customer must pay.'**
+  String get returnExchangeShort;
+
+  /// where: Return items dialog > Exchange > pay dialog note
+  ///
+  /// In en, this message translates to:
+  /// **'These amounts are estimates. ERP works out the exact amounts when you confirm.'**
+  String get returnExchangeEstimate;
+
+  /// where: Return items dialog > Exchange > pay dialog button
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm exchange'**
+  String get returnExchangeConfirm;
+
+  /// where: Return items dialog > Exchange > dialog title when done
+  ///
+  /// In en, this message translates to:
+  /// **'Exchange complete'**
+  String get returnExchangeDone;
+
+  /// where: Return items dialog > Exchange > done panel
+  ///
+  /// In en, this message translates to:
+  /// **'Customer paid the difference'**
+  String get returnExchangePaid;
+
+  /// where: Return items dialog > Exchange > done panel button: opens the new receipt
+  ///
+  /// In en, this message translates to:
+  /// **'New receipt'**
+  String get returnExchangeReceipt;
+
+  /// where: Return items dialog > Exchange > panel when the outcome is unknown
+  ///
+  /// In en, this message translates to:
+  /// **'ERP did not answer, so we do not know if the exchange was saved. Do not hand over any cash, and do not sell the basket again.\n\nPress Retry: the same request is sent again, and ERP will not save it twice.'**
+  String get returnExchangePending;
+
+  /// where: Return items dialog > Exchange > manager approval detail
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt {number}: exchange items worth about {amount} for new items of {total}'**
+  String returnExchangeApproval(String number, String amount, String total);
+
   /// where: Return items dialog > unknown-outcome message (names the Retry button)
   ///
   /// In en, this message translates to:
@@ -7006,6 +7234,246 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Print slip'**
   String get returnPrintSlip;
+
+  /// No description provided for @serialTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'IMEI / serial number'**
+  String get serialTitle;
+
+  /// No description provided for @serialTag.
+  ///
+  /// In en, this message translates to:
+  /// **'IMEI {done}/{needed}'**
+  String serialTag(int done, int needed);
+
+  /// No description provided for @serialPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan or type the number of each {name}. {done} of {needed} entered.'**
+  String serialPrompt(String name, int done, int needed);
+
+  /// No description provided for @serialAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add number'**
+  String get serialAdd;
+
+  /// No description provided for @serialRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {number}'**
+  String serialRemove(String number);
+
+  /// No description provided for @serialMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the IMEI / serial number of each {name} before payment.'**
+  String serialMissing(String name);
+
+  /// No description provided for @serialNotInStock.
+  ///
+  /// In en, this message translates to:
+  /// **'{number} is not in stock. It has already been sold or taken out.'**
+  String serialNotInStock(String number);
+
+  /// No description provided for @serialAlreadyInBasket.
+  ///
+  /// In en, this message translates to:
+  /// **'{number} is already in this sale.'**
+  String serialAlreadyInBasket(String number);
+
+  /// No description provided for @serialTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'That number is too long.'**
+  String get serialTooLong;
+
+  /// No description provided for @serialEnough.
+  ///
+  /// In en, this message translates to:
+  /// **'All {needed} numbers are entered. Remove one to change it.'**
+  String serialEnough(int needed);
+
+  /// No description provided for @serialNoAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is sold by IMEI / serial number, not by amount.'**
+  String serialNoAmount(String name);
+
+  /// No description provided for @serialWholeOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is sold by IMEI / serial number, so the quantity must be a whole number.'**
+  String serialWholeOnly(String name);
+
+  /// No description provided for @serialNotOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs its IMEI / serial number checked, so it cannot be sold offline.'**
+  String serialNotOffline(String name);
+
+  /// No description provided for @serialReturnTick.
+  ///
+  /// In en, this message translates to:
+  /// **'Tick each unit that came back.'**
+  String get serialReturnTick;
+
+  /// No description provided for @prtSerial.
+  ///
+  /// In en, this message translates to:
+  /// **'IMEI/SN'**
+  String get prtSerial;
+
+  /// No description provided for @prtWarrantyUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty until'**
+  String get prtWarrantyUntil;
+
+  /// where: Setup & diagnostics, customer display. Section heading
+  ///
+  /// In en, this message translates to:
+  /// **'Customer display'**
+  String get displaySection;
+
+  /// where: Setup & diagnostics, customer display. Checkbox
+  ///
+  /// In en, this message translates to:
+  /// **'A customer display is connected to this till'**
+  String get displayEnable;
+
+  /// where: Setup & diagnostics, customer display. Dropdown label
+  ///
+  /// In en, this message translates to:
+  /// **'Display type'**
+  String get displayKind;
+
+  /// where: Setup & diagnostics, customer display. Option
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers only (LED)'**
+  String get displayKindNumbers;
+
+  /// where: Setup & diagnostics, customer display. Option
+  ///
+  /// In en, this message translates to:
+  /// **'Two lines of text'**
+  String get displayKindText;
+
+  /// where: Setup & diagnostics, customer display. Dropdown label, text displays
+  ///
+  /// In en, this message translates to:
+  /// **'Command set'**
+  String get displayCommands;
+
+  /// where: Setup & diagnostics, customer display. Option; the other two are product names
+  ///
+  /// In en, this message translates to:
+  /// **'Plain text'**
+  String get displayCommandsPlain;
+
+  /// where: Setup & diagnostics, customer display. Dropdown label
+  ///
+  /// In en, this message translates to:
+  /// **'COM port'**
+  String get displayPort;
+
+  /// where: Setup & diagnostics, customer display. Option
+  ///
+  /// In en, this message translates to:
+  /// **'— choose —'**
+  String get displayPortNone;
+
+  /// where: Setup & diagnostics, customer display. Hint
+  ///
+  /// In en, this message translates to:
+  /// **'No COM ports found. Plug the display in, install its USB driver if it has one, then open this screen again.'**
+  String get displayNoPorts;
+
+  /// where: Setup & diagnostics, customer display. Dropdown label
+  ///
+  /// In en, this message translates to:
+  /// **'Speed (baud)'**
+  String get displayBaud;
+
+  /// where: Setup & diagnostics, customer display. Checkbox, numbers display
+  ///
+  /// In en, this message translates to:
+  /// **'Use the TOTAL and CHANGE lights'**
+  String get displayLights;
+
+  /// where: Setup & diagnostics, customer display. Field label, text displays
+  ///
+  /// In en, this message translates to:
+  /// **'Text between sales'**
+  String get displayIdleText;
+
+  /// where: Setup & diagnostics, customer display. Field hint
+  ///
+  /// In en, this message translates to:
+  /// **'Empty = the shop\'s name'**
+  String get displayIdleHint;
+
+  /// where: Setup & diagnostics, customer display. Button
+  ///
+  /// In en, this message translates to:
+  /// **'Test display'**
+  String get displayTest;
+
+  /// where: Setup & diagnostics, customer display. Test result
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to {port}. The display should read 12345.67. If not, try another speed or port.'**
+  String displayTestSentNumbers(String port);
+
+  /// where: Setup & diagnostics, customer display. Test result
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to {port}. The display should show TEST and 12,345.67. If not, try another speed, port or command set.'**
+  String displayTestSentText(String port);
+
+  /// where: Setup & diagnostics, customer display. Test result
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the display on {port}. Check the cable and that no other program uses the port.'**
+  String displayTestFailed(String port);
+
+  /// where: Setup & diagnostics, customer display. Message
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the COM port of the customer display.'**
+  String get displayChoosePort;
+
+  /// ON THE DISPLAY: 20 characters at most, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'WELCOME'**
+  String get poleWelcome;
+
+  /// ON THE DISPLAY: keep short, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'TOTAL'**
+  String get poleTotal;
+
+  /// ON THE DISPLAY: keep short, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'PAID'**
+  String get polePaid;
+
+  /// ON THE DISPLAY: keep short, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'CHANGE'**
+  String get poleChange;
+
+  /// ON THE DISPLAY: 20 characters at most, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'THANK YOU'**
+  String get poleThanks;
 }
 
 class _AppLocalizationsDelegate

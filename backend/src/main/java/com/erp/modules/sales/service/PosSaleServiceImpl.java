@@ -136,6 +136,8 @@ public class PosSaleServiceImpl implements PosSaleService {
     private final MobileTillGuard mobileTillGuard;
     private final BranchMenuService   branchMenu;
     private final PosTillRepository   tills;
+    /** ADR-0077: card, mobile money and cheque takings to their own accounts. */
+    private final PosTenderAccountService tenderAccounts;
 
     public PosSaleServiceImpl(PosSessionRepository posSessionRepo,
                                SalesInvoiceRepository invoiceRepo,
@@ -157,7 +159,9 @@ public class PosSaleServiceImpl implements PosSaleService {
                                PosSessionAgePolicy sessionAgePolicy,
                                BranchMenuService branchMenu,
                                MobileTillGuard mobileTillGuard,
-                               PosTillRepository tills) {
+                               PosTillRepository tills,
+                               PosTenderAccountService tenderAccounts) {
+        this.tenderAccounts    = tenderAccounts;
         this.mobileTillGuard   = mobileTillGuard;
         this.tills             = tills;
         this.agents            = agents;
@@ -329,7 +333,8 @@ public class PosSaleServiceImpl implements PosSaleService {
                 var lineReq = new AddInvoiceLineRequest(
                         product.getUid(), unit.getUid(),
                         line.quantity(), line.lineDiscountAmount(), null,
-                        line.discountAuthorisedByUid());
+                        line.discountAuthorisedByUid(), null, line.saleAmount(),
+                        line.serialNumbers());
                 invoiceService.addLine(invoiceUid, lineReq);
             }
 
@@ -361,7 +366,10 @@ public class PosSaleServiceImpl implements PosSaleService {
                 for (var t : tenders) {
                     invoiceService.addPayment(invoiceUid, new AddPaymentRequest(
                             t.tenderType(), t.amount(), req.currency(), t.reference(),
-                            t.cashBankAccountId(), t.chequeId(), t.mobileMoneyRef(), t.cardRef()));
+                            tenderAccounts.accountFor(companyId, session.getBranchId(),
+                                    session.getPosTillId(), t.tenderType(), t.cashBankAccountId())
+                                    .orElse(null),
+                            t.chequeId(), t.mobileMoneyRef(), t.cardRef()));
                 }
                 if (tendered.compareTo(grossTotal) < 0 && !req.isOnAccount()) {
                     throw new ConflictException("Tenders (" + tendered.toPlainString()
@@ -452,6 +460,13 @@ public class PosSaleServiceImpl implements PosSaleService {
 
         Optional<PosSaleIdempotency> marker =
                 idempotency.findByCompanyIdAndIdemKey(companyId, key);
+        // An exchange (ADR-0080) keeps its own marker, which names the return; the till asks with
+        // the same plain reference and wants the new sale.
+        boolean exchange = marker.isEmpty();
+        if (exchange) {
+            marker = idempotency.findByCompanyIdAndIdemKey(companyId,
+                    PosExchangeServiceImpl.KEY_PREFIX + key);
+        }
         if (marker.isEmpty()) {
             // The marker and the invoice commit together, so no marker means nothing committed.
             return new PosSaleLookupDto(key, PosSaleLookupVerdict.NEVER_POSTED, null, null, null,
@@ -459,6 +474,9 @@ public class PosSaleServiceImpl implements PosSaleService {
                     + " reference — that way it can never be recorded twice.");
         }
         String invoiceUid = marker.get().getInvoiceUid();
+        if (exchange && invoiceUid != null) {
+            invoiceUid = idempotency.findExchangeSaleUid(companyId, invoiceUid).orElse(null);
+        }
         if (invoiceUid == null) {
             return new PosSaleLookupDto(key, PosSaleLookupVerdict.UNKNOWN, null, null, null,
                     "This sale is still being worked on. Wait a moment and check again.");

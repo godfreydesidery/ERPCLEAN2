@@ -822,3 +822,46 @@ describe('PosSaleComponent — discount approval after a server refusal', () => 
     expect(comp.serverAskedForApproval()).toBe(false);
   });
 });
+
+// ── IMEI / serial numbers (ADR-0078) ───────────────────────────────────────────
+
+describe('PosSaleComponent — items tracked by serial number', () => {
+  beforeEach(() => { vi.useFakeTimers(); makeBed(); });
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function armed(line: Record<string, unknown>) {
+    const comp = TestBed.createComponent(PosSaleComponent).componentInstance;
+    await vi.runAllTimersAsync();
+    comp.customers.set([stubCustomer]);
+    comp.agents.set([stubAgent]);
+    comp.selectedAgentUid.set('AGENT1');
+    comp.selectedSessionUid.set('SESS1');
+    comp.selectedCustomerUid.set('CUST1');
+    comp.currency.set('TZS');
+    comp.lines.set([{
+      id: 'line-1', productUid: 'P1', productId: '10', productName: 'Phone',
+      unitUid: 'U1', unitId: '1', unitName: 'pcs', quantity: '2', unitPrice: '500.00',
+      lineDiscountAmount: '0.00', lineUnitOptions: [], lineUnitsLoading: false, ...line,
+    }]);
+    comp.tenderedAmount.set('1000');
+    return { comp, svc: TestBed.inject(PosService) as any };
+  }
+
+  it('refuses a tracked line with no number, then sends the numbers', async () => {
+    const { comp, svc } = await armed({ serialTracked: true, serialsText: '' });
+    comp.submit();
+    expect(comp.formError()).toContain('IMEI / serial number for each unit of "Phone"');
+    expect(svc.processSale).not.toHaveBeenCalled();
+
+    comp.onLineSerialsChange('line-1', 'a1\na2');
+    comp.submit();
+    expect(svc.processSale.mock.calls[0][0].lines[0].serialNumbers).toEqual(['A1', 'A2']);
+  });
+
+  it('sends nothing new for an item that is not tracked', async () => {
+    const { comp, svc } = await armed({ serialTracked: false });
+    comp.submit();
+    expect(svc.processSale).toHaveBeenCalledOnce();
+    expect('serialNumbers' in svc.processSale.mock.calls[0][0].lines[0]).toBe(false);
+  });
+});

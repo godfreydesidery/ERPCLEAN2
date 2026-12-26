@@ -17,6 +17,7 @@ import '../../models/parties.dart';
 import '../../models/restaurant.dart';
 import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
+import '../../services/customer_display/customer_display.dart';
 import '../../state/app_controller.dart';
 import '../../state/cart_controller.dart';
 import '../../state/price_cache.dart';
@@ -29,6 +30,7 @@ import '../customer_account/customer_account.dart';
 import '../offline/offline_payment_sheet.dart';
 import '../offline/offline_widgets.dart';
 import '../receipt/receipt_view.dart';
+import '../register/serial_entry.dart';
 import '../register/pickers.dart';
 import 'pending_sale_recovery.dart';
 
@@ -45,6 +47,8 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
   if (ref.read(offlineControllerProvider).offline) {
     return openOfflinePaymentSheet(context, ref);
   }
+  // ERP ADR-0078: a phone is paid for only once its IMEI is known.
+  if (!await completeSerials(context, ref) || !context.mounted) return;
   // An earlier attempt whose outcome is still unknown must be settled FIRST.
   // Ringing a new basket on top of one is how the same sale gets charged twice.
   if (!await resolvePendingSale(context, ref)) return;
@@ -81,8 +85,11 @@ Future<void> openPaymentSheet(BuildContext context, WidgetRef ref) async {
     ref.read(cartProvider.notifier).clearLines();
     ref.read(priceCacheProvider).clear();
     // Persist locally so it can be reprinted without re-posting (G-8), offline.
+    final display = ref.read(customerDisplayProvider);
     await ref.read(receiptJournalProvider).add(receipt);
+    display.paid(receipt);
     if (context.mounted) await showReceiptSheet(context, ref, receipt);
+    display.saleEnded();
   }
 }
 
@@ -132,7 +139,9 @@ Future<Receipt?> openRestaurantPaymentSheet(
   );
   if (receipt != null) {
     ref.read(priceCacheProvider).clear();
+    final display = ref.read(customerDisplayProvider);
     await ref.read(receiptJournalProvider).add(receipt);
+    display.paid(receipt);
     if (context.mounted) {
       await showReceiptSheet(context, ref, receipt,
           served: (
@@ -143,6 +152,7 @@ Future<Receipt?> openRestaurantPaymentSheet(
             order: checkout.order.orderNumber,
           ));
     }
+    display.saleEnded();
   }
   return receipt;
 }
@@ -1006,7 +1016,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ],
       );
     }
-    return PopScope(
+    final sheet = PopScope(
       canPop: !_busy,
       child: Dialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
@@ -1026,6 +1036,10 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ),
       ),
     );
+    return CustomerDisplayTotal(
+        amount: _hasUnpriced ? null : _gross,
+        currency: ref.read(cartProvider).currency,
+        child: sheet);
   }
 
   double _changePreview() {

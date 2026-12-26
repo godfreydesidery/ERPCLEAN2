@@ -40,10 +40,17 @@
                 <span class="status-tag__dot" aria-hidden="true"></span>{{ p.status | enumLabel }}
               </span>
               <span class="status-tag status-tag--info">{{ p.type | enumLabel }}</span>
+              @if (p.variantGroupUid) {
+                <a [routerLink]="['/admin/products/variants/uid', p.variantGroupUid]">Variant of {{ p.variantGroupName }}</a>
+              }
             </div>
           </div>
           @if (canManage()) {
             <div class="erp-page-head__actions">
+              <a routerLink="/admin/products/master" [queryParams]="{ copyFrom: p.uid }"
+                 class="btn btn-sm btn-outline-secondary">
+                <i class="bi bi-copy me-1" aria-hidden="true"></i>Copy product
+              </a>
               @if (p.status === 'ACTIVE' || p.status === 'INACTIVE') {
                 <button type="button" class="btn btn-sm btn-outline-secondary"
                         [disabled]="archiving()"

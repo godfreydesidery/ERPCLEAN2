@@ -275,6 +275,7 @@ Deliveries are always created from a Sales Order. The **Deliveries** list (`/adm
 1. Open a **CONFIRMED** (or **PARTIALLY_FULFILLED**) Sales Order and click its **Create Delivery** action (needs `SALES.DELIVERY.CREATE`). This opens the delivery form for that order.
 2. The form's **Lines to Deliver** table lists all open (undelivered) lines with the remaining **Open Qty (in unit)** pre-filled in **Deliver Qty (in unit)**. For a pack line the form shows how many base units one pack holds.
 3. Untick a line's **Include** checkbox to leave it out, or lower its **Deliver Qty** if you are making a **partial delivery** (backorder). The quantity cannot exceed the open balance.
+   - For an item tracked by serial number, type or scan the **IMEI / serial numbers** of the units going out, one per line. The invoice raised from the delivery does not ask for them again.
 4. Set **Delivery Date** (required) and optionally enter **Notes**.
 5. Click **Create Delivery**. The new delivery opens.
 
@@ -375,6 +376,8 @@ The override is applied to that line only, and the line's net, VAT, and gross re
 
 - **The price must be greater than zero.** A zero or negative override is refused with *"Enter a valid unit price greater than zero."* — you cannot give the goods away or drive the line total negative through this field. (The server enforces the same rule with its own message, *"The override price must be greater than zero."*, for direct API callers.)
 - **A wildly-off price asks for confirmation (soft guard).** If the price you enter is more than about **10×** or less than about **0.1×** the line's list price, a confirmation pops up — *"This is about 12× the list price (2,000). Apply anyway?"* — before it is applied. This is a fat-finger guard, **not** a hard block: any positive price is allowed once you confirm. Confirm to apply, or cancel to keep editing. When the list price is unknown or the entered price is within the normal range, no confirmation appears.
+
+**IMEI / serial numbers.** A line for an item tracked by serial number shows an **IMEI / serial numbers (0 of 2)** button while the invoice is a draft. Click it, type or scan one number per line and click **Save numbers**. The invoice cannot be finalised until every unit has a number that is in stock at the branch. A number saved on a draft is held for that invoice: nobody else can sell that unit until the line or the invoice is removed. After finalising, each number is shown with its **warranty until** date.
 
 ### 4.3 Record a payment
 
@@ -509,7 +512,7 @@ The **Sales Returns** list (`/admin/sales-returns`) is view-only — it has no "
 - Go directly to `/admin/sales-returns/create`, select the **Delivery** from the picker, then click **Load** to pull in its lines.
 
 1. With the delivery loaded, the form shows the delivered lines with **Delivered (base units)**, **Already Returned (base units)** and **Returnable (base units)**.
-2. Enter the **Return Qty (base units)** for each line being returned. Quantities are entered in base units even for pack lines — for a carton of 12, returning one carton means entering `12`. The quantity cannot exceed the returnable balance. Lines already fully returned read *Fully returned*.
+2. Enter the **Return Qty (base units)** for each line being returned. Quantities are entered in base units even for pack lines — for a carton of 12, returning one carton means entering `12`. The quantity cannot exceed the returnable balance. Lines already fully returned read *Fully returned*. For an item delivered with IMEI / serial numbers, tick the units that came back instead; the quantity follows the ticks.
 3. Check the **Return Date** (today by default) and optionally enter a **Reason**.
 4. Click **Confirm Return**. The new return opens.
 
@@ -736,7 +739,7 @@ Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale
 
 **Why POS exists as a distinct module.** A back-office sales invoice is fine for credit-account customers who receive goods on account and pay later. Counter retail is different: a cashier is processing many small transactions rapidly, cash is flowing in and out of a physical drawer, and at end of day the business needs to check that the cash in the drawer matches what the system says was collected. The till and session layer provides that accountability.
 
-**What a till is.** A till is a cash-register position at a branch (for example, "Counter 1" or "Counter 2"). In the system a till is a named record tied to a branch; the money it takes is booked to the company's default cash account. Several tills can work at the same branch at once. A till must be `ACTIVE` before a session can be opened on it.
+**What a till is.** A till is a cash-register position at a branch (for example, "Counter 1" or "Counter 2"). In the system a till is a named record tied to a branch; the cash it takes is booked to the company's Cash account, and card, mobile money and cheque payments go to the accounts you choose for them (see *Where card and mobile money go* in 9.2). Several tills can work at the same branch at once. A till must be `ACTIVE` before a session can be opened on it.
 
 **What a session is.** A session (a *shift*) is the till's working period — typically one business day or one shift. Before a cashier can ring sales, they open a session by declaring the opening float (the cash placed in the drawer to make change). During the session every sale, refund and payout is tracked against it. At the end the cashier closes the session by counting the cash in the drawer, and then a manager reconciles it, posting any difference to the accounts.
 
@@ -773,6 +776,8 @@ The till list shows **Name**, **Branch**, **Status**, **Offline selling**, and t
 - **Offline selling** — an On/Off switch; see *Offline selling* below. Users without `POS.TILL.MANAGE` see the setting as text.
 
 Neither Deactivate nor Activate asks for confirmation.
+
+**Where card and mobile money go.** The **Card and mobile money takings** box at the top of the screen shows the account each payment type goes to. If it warns that no account is set, card and mobile money payments are being booked as Cash. Selling carries on as normal. Someone with `CASH.ACCOUNT.MANAGE` (usually the accountant) sets the accounts, for the whole company, a branch or one till. Nothing changes on the till itself. See *Card and mobile money takings* in the Finance chapter.
 
 **Phone tills.** With the **Mobile POS** add-on, attendants sell from the OrbixHQ app (*Quick sale*). The server creates each attendant's phone till by itself the first time they start selling, named **Mobile — \<name\>**; you do not create it here. Phone tills carry a **Phone** tag in the list, count towards the plan's till limit, and have no offline switch (they sell online only). Deactivate one to stop that attendant selling from the phone at once, even mid-shift; then close their open shift under **POS Sessions** so it can be reconciled. The freed slot can go to another attendant (their own phone till is created when they start selling) or to a new counter till. A phone till cannot be handed to another person. A phone till's session is opened and closed only by its own user from the app, so it is not offered under **Open Session**; you reconcile it like any other session. Phone receipts are not fiscal receipts.
 
@@ -834,6 +839,22 @@ A POS sale can be split across **several tenders** — for example part **cash**
 
 If any product on the sale is **age-restricted** (18+ or 21+ — see *Products › Age restriction* in chapter 02), the sale is **blocked** until age has been dealt with. On the till the cashier confirms that the customer's age was checked. The web checkout has no age prompt, so there an age-restricted item can be sold only by a user holding `POS.SALE.AGE_OVERRIDE`; others are refused.
 
+#### Selling by money amount ("sugar for 500")
+
+On the OrbixPOS **supermarket** till a cashier can enter the money the customer wants to spend, and the system works out the quantity. For sugar at TZS 3,000 per kilogram (VAT included), an amount of 500 sells 0.166667 kg for TZS 500. It works the same way for anything sold by weight, volume or length: beans or flour by the kilogram, cooking oil by the litre, rope or cloth by the metre. Items sold by the piece or sheet are not split. Any cashier who can sell may use it. It also works when the till is offline.
+
+Its limits:
+
+- It is on the supermarket till only — not on the till's Pharmacy screen, the web checkout or sales invoices.
+- Only units sold in fractions (kilogram, gram, litre) can be sold this way, not pieces.
+- The line cannot also have a discount.
+- On a price list **without** VAT, some totals cannot be reached exactly because net and VAT are each rounded: the total may differ by one shilling. The till shows the real total before payment.
+- The scale step is not applied; the product's max sale weight still is.
+
+Stock goes down by the quantity worked out, and the amount is recorded in the audit trail.
+
+> **Update the server first.** Update OrbixERP before the tills. An older server does not know about amounts, so tills must not use this until the server is updated.
+
 #### Scale labels (embedded weight or price barcodes)
 
 Deli, butchery and produce items are often weighed on a scale that prints a **scale label** — a barcode carrying the item plus its weight or price. When such a label is scanned on the till, the system identifies the product and works out the quantity (or price) automatically. On the web checkout you type the quantity yourself.
@@ -845,7 +866,12 @@ Both are done on the till (OrbixPOS), not on the web:
 - **Reverse** undoes a whole sale rung in error: it reverses revenue and VAT, refunds the cash from the drawer, and returns the goods to stock.
 - **Return items** refunds only the chosen items and quantities from a receipt, in cash from the drawer, and returns those goods to stock. The original invoice is not changed; the return is recorded separately and shows in the reports (see section 10).
 
-Both are allowed only while the sale's **till session is still OPEN**, so the cash comes out of the same drawer that took it. They need `POS.SALE.VOID` (or `SALES.INVOICE.VOID`); a cashier without it needs a supervisor to approve on the till. Once any item of a sale has been returned, the whole sale can no longer be reversed. After the session is closed, a mis-rung sale is corrected through a back-office invoice void (section 4.5).
+Both are allowed while the sale's **till session is still OPEN**, so the cash comes out of the same drawer that took it. For **Return items** a company can also allow a **later** shift to take the goods back for a number of days (*Sales Settings › Days a till may take items back after the sale*); the cash then comes from, and counts on, the shift that takes the goods. They need `POS.SALE.VOID` (or `SALES.INVOICE.VOID`); a cashier without it needs a supervisor to approve on the till. Once any item of a sale has been returned, the whole sale can no longer be reversed. After the session is closed, a mis-rung sale is corrected through a back-office invoice void (section 4.5).
+
+Two more choices on **Return items**:
+
+- **Damaged** — the goods go to the branch's quarantine location instead of back on sale. They still count as stock until you write them off with a stock adjustment.
+- **Exchange** — the customer takes other goods instead of money. The return and the new sale are saved together, and only the difference is paid. The reports show a return and a sale.
 
 ### 9.5 Record a payout
 
@@ -899,6 +925,7 @@ A till can be allowed to keep selling cash, mobile money and card sales while it
   - **Sold below cost** (when the below-cost policy is on);
   - **Closed accounting period** — dated in a period that is already closed;
   - **Held — not posted** — the system held the sale without recording it; **View sale as rung** shows it exactly as the till sent it.
+- **A held sale of an item tracked by serial number** cannot be posted until you enter the **IMEI / serial numbers** of the units that were sold, in the box on its row. Then click **Post sale**.
 - **Acknowledge** an item once you have looked at it: add an optional **Note** and click **Confirm acknowledge** (*Review item acknowledged*). Acknowledged items show who acknowledged them and when. Nothing on the list blocks the books.
 - **Offline periods** lists every time a till went offline: **Till**, **Reason** (*No connection* or *Switched by a manager*), **Switched by**, **Started**, **Ended** (*Still offline* while it lasts) and **Sales**.
 

@@ -9,6 +9,7 @@ import '../../core/barcode.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/catalog.dart';
+import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
 import '../../state/basket_pricer.dart';
 import '../../state/cart_controller.dart';
@@ -20,6 +21,7 @@ import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart';
 import 'pickers.dart';
+import 'serial_entry.dart';
 
 /// Pharmacy register: a dispensing line table with an Rx/patient header. Shares
 /// the payment/receipt/session spine; the Rx context rides on the sale notes.
@@ -103,7 +105,12 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   /// Add a line. [saleUnit] overrides the product's base unit — used when a
   /// scanned pack barcode names its own unit (a box rather than a strip).
   void _add(Product p,
-      {double? fixedQty, double? overridePrice, SaleUnit? saleUnit, ScanHit? scanned}) {
+      {double? fixedQty, double? overridePrice, SaleUnit? saleUnit, ScanHit? scanned,
+      String? serial}) {
+    if (p.needsSerials && ref.read(offlineControllerProvider).offline) {
+      showToast(context, context.l10n.serialNotOffline(p.name));
+      return;
+    }
     final app = ref.read(appControllerProvider);
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));
@@ -123,6 +130,22 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       if (scanned == null || !quick.applyPrice(id, scanned)) _priceLine(id, p, chosen);
     }
     if (scanned != null && quick.applyStock(scanned)) setState(() {});
+    if (p.needsSerials && id != null) _askSerials(id, serial);
+  }
+
+  /// ERP ADR-0078: a tracked item is rung with its IMEI / serial number.
+  Future<void> _askSerials(String lineId, String? serial) async {
+    CartLine? line() => ref
+        .read(cartProvider)
+        .activeLines
+        .where((l) => l.localId == lineId)
+        .firstOrNull;
+    if (serial != null) {
+      ref.read(cartProvider.notifier)
+          .setSerials(lineId, [...?line()?.serialNumbers, serial]);
+    }
+    if (line()?.serialsMissing ?? false) await editLineSerials(context, ref, lineId);
+    if (mounted) _refocusSearch();
   }
 
   /// Patch a line's preview price for the unit it is being sold in — an explicit
@@ -278,7 +301,14 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       _add(pick);
       _reset();
     } else {
-      showToast(context, scanRefusal ?? context.l10n.regNoMatch(v));
+      final unit = await findBySerial(ref, v);
+      if (!mounted) return;
+      if (unit.product != null) {
+        _add(unit.product!, serial: normaliseSerial(v));
+        _reset();
+        return;
+      }
+      showToast(context, unit.message ?? scanRefusal ?? context.l10n.regNoMatch(v));
     }
   }
 
@@ -534,7 +564,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                             const Icon(Icons.warning_amber,
                                 size: 14, color: AppColors.warn),
                           ],
-                          if (!l.voided) _shortStockTag(l),
+                          if (!l.voided) _shortStockTag(l), if (!l.voided) SerialTag(l),
                         ],
                       ),
                       // The unit shown is the LINE's unit, not the product's

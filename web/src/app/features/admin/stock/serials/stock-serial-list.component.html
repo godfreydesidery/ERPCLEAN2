@@ -3,7 +3,16 @@
     <div class="erp-page-head__titles">
       <h1>Serial Numbers</h1>
     </div>
+    @if (canRegister()) {
+      <div class="erp-page-head__actions">
+        <a routerLink="/admin/stock/serials/register" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-upc me-1" aria-hidden="true"></i>Register existing stock
+        </a>
+      </div>
+    }
   </div>
+
+  <app-serial-search />
 
   <!-- Company selector -->
   @if (companies().length > 1) {

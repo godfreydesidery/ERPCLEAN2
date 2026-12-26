@@ -20,6 +20,7 @@ import com.erp.modules.sales.domain.entity.SalesInvoice;
 import com.erp.modules.sales.domain.entity.SalesInvoiceLine;
 import com.erp.modules.sales.domain.enums.DocumentOrigin;
 import com.erp.modules.sales.domain.enums.InvoiceStatus;
+import com.erp.modules.sales.domain.enums.PosReturnDisposition;
 import com.erp.modules.sales.domain.enums.PosSessionStatus;
 import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.repository.PosSaleIdempotencyRepository;
@@ -36,6 +37,7 @@ import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.common.domain.SerialNumbers;
 import com.erp.platform.common.money.CurrencyMinorUnits;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
@@ -43,6 +45,7 @@ import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,6 +55,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -88,6 +93,11 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
     /** {@code idem_key} is VARCHAR(80). */
     private static final int MAX_KEY_LENGTH = 80 - KEY_PREFIX.length();
 
+    private static final String ALL_RETURNED = "Every item on this sale has already been returned.";
+    private static final String NOT_YOUR_SESSION =
+            "Items can only be returned on your own open till session. Open a till session, then "
+            + "return the items.";
+
     private final ProductRepository products;
     private final SalesInvoiceRepository invoices;
     private final SalesInvoiceLineRepository invoiceLines;
@@ -106,6 +116,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
     private final AuditService audit;
     private final OutboxPublisher outbox;
     private final CurrencyMinorUnits minorUnits;
+    /** ADR-0080: returns on a later shift, and damaged goods. */
+    private PosLaterShiftReturnPolicy laterShifts;
+    private final SoldSerialService soldSerials;
 
     public PosSaleReturnServiceImpl(ProductRepository products,
                                     SalesInvoiceRepository invoices,
@@ -124,7 +137,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                                     ScopeGuard scopeGuard,
                                     AuditService audit,
                                     OutboxPublisher outbox,
-                                    CurrencyMinorUnits minorUnits) {
+                                    CurrencyMinorUnits minorUnits,
+                                    SoldSerialService soldSerials) {
+        this.soldSerials  = soldSerials;
         this.products     = products;
         this.invoices     = invoices;
         this.invoiceLines = invoiceLines;
@@ -143,6 +158,15 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         this.audit        = audit;
         this.outbox       = outbox;
         this.minorUnits   = minorUnits;
+    }
+
+    /**
+     * Set by Spring rather than through the constructor so ADR-0072's own unit tests, which build the
+     * service by hand, keep running exactly as they were written.
+     */
+    @Autowired
+    void setLaterShifts(PosLaterShiftReturnPolicy laterShifts) {
+        this.laterShifts = laterShifts;
     }
 
     // -------------------------------------------------------------------------
@@ -174,9 +198,9 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         }
 
         // Serialise returns (and reverses) of this sale from here on.
-        SalesInvoice inv = invoices.lockByCompanyIdAndId(companyId, found.getId())
-                .orElseThrow(() -> NotFoundException.of("SalesInvoice", invoiceUid));
-        PosSession session = requireReturnable(inv);
+        SalesInvoice inv = lockSale(companyId, found);
+        // The drawer the refund comes out of: the sale's own shift, or (ADR-0080) the caller's.
+        PosSession session = requireReturnable(inv, request.sessionUid());
         requirePaidAtTill(inv);
 
         Long authorisedBy = requireReturnAuthority(inv, session, request.authorisedByUid());
@@ -187,6 +211,10 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                             + "it. Please raise a credit note instead.");
         }
 
+        if (request.lines().stream().anyMatch(PosSaleReturnRequest.LineDto::isDamaged)) {
+            laterShifts.requireQuarantine(inv);
+        }
+
         // ---- lines ---------------------------------------------------------------------------
         List<SalesInvoiceLine> sold = invoiceLines.findByInvoiceIdOrderByLineNo(inv.getId());
         Map<String, SalesInvoiceLine> soldByUid = new HashMap<>();
@@ -195,8 +223,11 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         }
         Map<Long, PosReturnedLineTotalsDto> prior = priorTotals(companyId, sold);
         final int scale = minorUnits.of(inv.getCurrency());
+        Map<Long, List<String>> liveSerials = soldSerials.liveOnInvoiceLines(companyId,
+                sold.stream().map(SalesInvoiceLine::getId).toList());
 
-        record Picked(SalesInvoiceLine sold, PosReturnAmounts.Slice slice) { }
+        record Picked(SalesInvoiceLine sold, PosReturnAmounts.Slice slice,
+                      PosReturnDisposition disposition, List<String> serials) { }
         List<Picked> picked = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (PosSaleReturnRequest.LineDto req : request.lines()) {
@@ -213,27 +244,41 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
             if (qty == null || qty.signum() <= 0) {
                 throw new IllegalArgumentException("The quantity to return must be more than zero.");
             }
-            if (qty.stripTrailingZeros().scale() > PosReturnAmounts.QTY_SCALE) {
+            // ADR-0078: a line sold by number comes back by number; the quantity only has to agree.
+            List<String> units = liveSerials.containsKey(line.getId())
+                    ? SerialNumbers.clean(req.serialNumbers()) : List.of();
+            if (units.isEmpty() && qty.stripTrailingZeros().scale() > PosReturnAmounts.QTY_SCALE) {
                 throw new IllegalArgumentException(
                         "The quantity to return has too many decimal places.");
             }
             PosReturnedLineTotalsDto before = prior.get(line.getId());
             BigDecimal remaining = line.getQuantity().subtract(
                     before == null ? BigDecimal.ZERO : before.qtyReturned());
-            if (qty.compareTo(remaining) > 0) {
+            if (units.isEmpty() && qty.compareTo(remaining) > 0) {
                 throw new ConflictException(remaining.signum() <= 0
                         ? line.getProductName() + " has already been fully returned."
                         : "Only " + plain(remaining) + " of " + line.getProductName()
                                 + " can still be returned.");
             }
-            var slice = PosReturnAmounts.slice(line.getQuantity(), line.getQtyInBase(),
-                    line.getNetAmount(), line.getLineDiscountAmount(), line.getVatAmount(),
-                    qty, before, scale);
+            PosReturnAmounts.Slice slice;
+            if (units.isEmpty()) {
+                slice = PosReturnAmounts.slice(line.getQuantity(), line.getQtyInBase(),
+                        line.getNetAmount(), line.getLineDiscountAmount(), line.getVatAmount(),
+                        qty, before, scale);
+            } else {
+                SerialNumbers.requireOnePerUnit(line.getProductName(), qty.multiply(line.getQtyInBase())
+                        .divide(line.getQuantity(), 0, RoundingMode.HALF_UP), units);
+                slice = PosReturnAmounts.sliceUnits(line.getQuantity(), line.getQtyInBase(),
+                        line.getNetAmount(), line.getLineDiscountAmount(), line.getVatAmount(),
+                        units.size(), before, scale);
+            }
             if (slice.qtyBase().signum() <= 0) {
                 throw new ConflictException(
                         "That quantity of " + line.getProductName() + " is too small to return.");
             }
-            picked.add(new Picked(line, slice));
+            picked.add(new Picked(line, slice, req.isDamaged()
+                    ? PosReturnDisposition.DAMAGED : PosReturnDisposition.SELLABLE,
+                    req.serialNumbers()));
         }
 
         BigDecimal net = BigDecimal.ZERO;
@@ -264,10 +309,13 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
             var s = p.slice();
             returnLines.save(new PosSaleReturnLine(ret.getId(), companyId, lineNo++,
                     p.sold().getId(), p.sold().getProductId(), s.qty(), s.qtyBase(),
-                    s.net(), s.discount(), s.vat(), s.gross(), actor));
+                    s.net(), s.discount(), s.vat(), s.gross(), actor)
+                    .withDisposition(p.disposition()));
             eventLines.add(new PosSaleReturnedPayload.LineItem(
                     p.sold().getProductId(), productUid(companyId, p.sold().getProductId()),
-                    s.qtyBase()));
+                    s.qtyBase(), p.disposition(),
+                    // ADR-0078: the units that came back; null for a line sold without numbers.
+                    soldSerials.releaseReturned(p.sold(), s.qtyBase(), p.serials(), ret.getUid())));
         }
 
         // The cash leaves the drawer: a REFUND payout lowers expected cash at cash-up.
@@ -284,16 +332,23 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
 
         audit.record(AuditEvent.of(AuditActions.POS_SALE_RETURN, "pos_sale_returns",
                         ret.getId(), ret.getUid())
-                .detail(Map.of("invoiceUid", java.util.Objects.toString(inv.getUid(), ""),
-                               "sessionUid", session.getUid(),
-                               "returnNo", ret.getReturnNo(),
-                               "gross", gross.toPlainString(),
-                               "lineCount", String.valueOf(picked.size()),
-                               "reason", reason,
-                               "payoutUid", java.util.Objects.toString(payout.getUid(), ""),
-                               "authorisedBy", authorisedBy == null ? "" : authorisedBy.toString(),
-                               "authorisedByUid", request.authorisedByUid() == null
-                                       ? "" : request.authorisedByUid())));
+                .detail(Map.ofEntries(
+                        Map.entry("invoiceUid", java.util.Objects.toString(inv.getUid(), "")),
+                        Map.entry("sessionUid", session.getUid()),
+                        Map.entry("returnNo", ret.getReturnNo()),
+                        Map.entry("gross", gross.toPlainString()),
+                        Map.entry("lineCount", String.valueOf(picked.size())),
+                        Map.entry("damagedLineCount", String.valueOf(picked.stream()
+                                .filter(p -> p.disposition() == PosReturnDisposition.DAMAGED)
+                                .count())),
+                        Map.entry("laterShift", String.valueOf(
+                                !session.getId().equals(inv.getPosSessionId()))),
+                        Map.entry("reason", reason),
+                        Map.entry("payoutUid", java.util.Objects.toString(payout.getUid(), "")),
+                        Map.entry("authorisedBy",
+                                authorisedBy == null ? "" : authorisedBy.toString()),
+                        Map.entry("authorisedByUid", request.authorisedByUid() == null
+                                ? "" : request.authorisedByUid()))));
 
         // Stamp in the SAME transaction, so a concurrent duplicate sees the finished answer.
         if (key != null) {
@@ -308,7 +363,7 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
 
     @Override
     @Transactional(readOnly = true)
-    public PosSaleReturnsDto listForSale(String invoiceUid) {
+    public PosSaleReturnsDto listForSale(String invoiceUid, String sessionUid) {
         SalesInvoice inv = invoices.findByUid(invoiceUid)
                 .orElseThrow(() -> NotFoundException.of("SalesInvoice", invoiceUid));
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
@@ -317,6 +372,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         List<SalesInvoiceLine> sold = invoiceLines.findByInvoiceIdOrderByLineNo(inv.getId());
         Map<Long, PosReturnedLineTotalsDto> prior = priorTotals(companyId, sold);
 
+        Map<Long, List<String>> liveSerials = soldSerials.liveOnInvoiceLines(companyId,
+                sold.stream().map(SalesInvoiceLine::getId).toList());
         List<PosSaleReturnsDto.SoldLineDto> soldDtos = new ArrayList<>();
         boolean anythingLeft = false;
         for (SalesInvoiceLine l : sold) {
@@ -327,7 +384,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
             soldDtos.add(new PosSaleReturnsDto.SoldLineDto(l.getUid(), l.getLineNo(),
                     l.getProductId(), l.getProductCode(), l.getProductName(), l.getUnitName(),
                     l.getQuantity(), returned, remaining, l.getGrossAmount(),
-                    t == null ? BigDecimal.ZERO : t.grossAmount()));
+                    t == null ? BigDecimal.ZERO : t.grossAmount(),
+                    liveSerials.getOrDefault(l.getId(), List.of())));
         }
 
         PosSession session = inv.getPosSessionId() == null ? null
@@ -335,15 +393,28 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         List<PosSaleReturn> made = returns
                 .findByCompanyIdAndSalesInvoiceIdOrderByIdAsc(companyId, inv.getId());
         List<PosSaleReturnDto> returnDtos = new ArrayList<>();
+        // Each return names the shift that PAID it, which may be later than the sale's (ADR-0080).
+        Map<Long, String> sessionUids = made.isEmpty() ? Map.of()
+                : sessions.findByCompanyIdAndIdIn(companyId,
+                                made.stream().map(PosSaleReturn::getPosSessionId).distinct().toList())
+                        .stream().collect(Collectors.toMap(PosSession::getId, PosSession::getUid));
         for (PosSaleReturn r : made) {
-            returnDtos.add(toDto(r, inv, session == null ? null : session.getUid(), null));
+            returnDtos.add(toDto(r, inv, sessionUids.get(r.getPosSessionId()), null));
         }
         BigDecimal returnedGross = made.stream().map(PosSaleReturn::getGrossAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        String blocked = blockedReason(inv, session, anythingLeft);
+        PosSession later = laterShift(inv, session, sessionUid);
+        String blocked = later == null
+                ? blockedReason(inv, session, anythingLeft)
+                : laterShiftBlockedReason(inv, later, anythingLeft);
+        if (blocked == null && later != null && !isOwn(later)) {
+            blocked = NOT_YOUR_SESSION;
+        }
         return new PosSaleReturnsDto(inv.getUid(), inv.getInvoiceNumber(), !made.isEmpty(),
-                returnedGross, blocked == null, blocked, soldDtos, returnDtos);
+                returnedGross, blocked == null, blocked, soldDtos, returnDtos,
+                laterShifts.damagedAllowed(inv),
+                later != null ? later.getUid() : session == null ? null : session.getUid());
     }
 
     @Override
@@ -437,9 +508,10 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
 
     /**
      * The state rules a return needs, in the order the till should hear about them. Returns the
-     * sale's session (the drawer the refund comes out of).
+     * session whose drawer the refund comes out of: the sale's own, or — when the company allows
+     * later-shift returns and the till named another session — the caller's (ADR-0080).
      */
-    private PosSession requireReturnable(SalesInvoice inv) {
+    private PosSession requireReturnable(SalesInvoice inv, String sessionUid) {
         if (inv.getOrigin() != DocumentOrigin.POS || inv.getPosSessionId() == null) {
             throw new ConflictException(
                     "This invoice is not a POS sale, so its items cannot be returned at the till.");
@@ -447,15 +519,61 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         PosSession session = sessions.findByCompanyIdAndId(inv.getCompanyId(), inv.getPosSessionId())
                 .orElseThrow(() -> NotFoundException.of("PosSession",
                         String.valueOf(inv.getPosSessionId())));
-        String blocked = blockedReason(inv, session, true);
+        PosSession later = laterShift(inv, session, sessionUid);
+        String blocked = later == null
+                ? blockedReason(inv, session, true)
+                : laterShiftBlockedReason(inv, later, true);
         if (blocked != null) {
             throw new ConflictException(blocked);
         }
-        return session;
+        if (later == null) {
+            return session;
+        }
+        // Also for a supervisor: a later-shift refund may only ever leave the caller's own drawer.
+        if (!isOwn(later)) {
+            auditRefusal(inv, "NOT_OWN_SESSION", null);
+            throw new ForbiddenException(NOT_YOUR_SESSION);
+        }
+        return later;
+    }
+
+    /** The later session that pays, or null for a same-shift return (ADR-0072, unchanged). */
+    private PosSession laterShift(SalesInvoice inv, PosSession selling, String sessionUid) {
+        boolean named = sessionUid != null && !sessionUid.isBlank()
+                && (selling == null || !sessionUid.equals(selling.getUid()));
+        return named ? laterShifts.laterShift(inv, sessionUid) : null;
+    }
+
+    private static boolean isOwn(PosSession session) {
+        Long caller = actorId();
+        return caller != null && caller.equals(session.getCashierId());
+    }
+
+    /** As {@link #blockedReason}, for a refund paid from a later shift. */
+    private String laterShiftBlockedReason(SalesInvoice inv, PosSession pay, boolean anythingLeft) {
+        String sale = saleBlockedReason(inv);
+        if (sale != null) {
+            return sale;
+        }
+        String shift = laterShifts.blockedReason(inv, pay);
+        return shift != null ? shift : anythingLeft ? null : ALL_RETURNED;
     }
 
     /** The friendly reason a sale cannot take a return right now, or null when it can. */
     private static String blockedReason(SalesInvoice inv, PosSession session, boolean anythingLeft) {
+        String sale = saleBlockedReason(inv);
+        if (sale != null) {
+            return sale;
+        }
+        if (session == null || session.getStatus() != PosSessionStatus.OPEN) {
+            return "This sale's till session is closed. Items can only be returned while the "
+                    + "session is open.";
+        }
+        return anythingLeft ? null : ALL_RETURNED;
+    }
+
+    /** The reasons that lie in the sale itself, whichever shift pays the refund. */
+    private static String saleBlockedReason(SalesInvoice inv) {
         if (inv.getOrigin() != DocumentOrigin.POS || inv.getPosSessionId() == null) {
             return "This invoice is not a POS sale, so its items cannot be returned at the till.";
         }
@@ -464,13 +582,6 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
         }
         if (inv.getStatus() != InvoiceStatus.FINALISED) {
             return "Only a completed sale can have items returned.";
-        }
-        if (session == null || session.getStatus() != PosSessionStatus.OPEN) {
-            return "This sale's till session is closed. Items can only be returned while the "
-                    + "session is open.";
-        }
-        if (!anythingLeft) {
-            return "Every item on this sale has already been returned.";
         }
         return null;
     }
@@ -544,6 +655,20 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * The database refuses a second lock at once instead of queueing for it, so a return made at the
+     * same moment as another is told to try again; nothing of it is saved.
+     */
+    private SalesInvoice lockSale(Long companyId, SalesInvoice sale) {
+        try {
+            return invoices.lockByCompanyIdAndId(companyId, sale.getId())
+                    .orElseThrow(() -> NotFoundException.of("SalesInvoice", sale.getUid()));
+        } catch (PessimisticLockingFailureException busy) {
+            throw new ConflictException(
+                    "Another return of this sale is being recorded. Wait a moment, then try again.");
+        }
+    }
 
     private PosSaleReturnDto replay(SalesInvoice invoice, String returnUid) {
         if (returnUid == null) {
@@ -622,7 +747,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                     sold2uid.get(l.getSalesInvoiceLineId()), l.getProductId(),
                     s == null ? null : s.getProductCode(), s == null ? null : s.getProductName(),
                     s == null ? null : s.getUnitName(), l.getQtyReturned(), l.getNetAmount(),
-                    l.getDiscountAmount(), l.getVatAmount(), l.getGrossAmount()));
+                    l.getDiscountAmount(), l.getVatAmount(), l.getGrossAmount(),
+                    l.getDisposition()));
         }
 
         List<Long> userIds = new ArrayList<>();
@@ -639,7 +765,8 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                 ret.getGrossAmount(), ret.getCurrency(), ret.getRefundTender(), payoutUid,
                 ret.getAuthorisedBy() == null ? null : names.get(ret.getAuthorisedBy()),
                 ret.getCreatedBy() == null ? null : names.get(ret.getCreatedBy()),
-                ret.getCreatedAt() == null ? null : ret.getCreatedAt().toString(), lineDtos);
+                ret.getCreatedAt() == null ? null : ret.getCreatedAt().toString(), lineDtos,
+                ret.getExchangeInvoiceUid());
     }
 
     private static String plain(BigDecimal v) {

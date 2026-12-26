@@ -32,6 +32,8 @@ import com.erp.modules.products.domain.enums.ProductType;
 import com.erp.modules.products.domain.enums.RestrictedKind;
 import com.erp.modules.products.domain.enums.VatStatus;
 import com.erp.modules.products.repository.PriceListRepository;
+import com.erp.modules.products.domain.enums.BarcodeType;
+import com.erp.modules.products.repository.BarcodeSymbologyRuleRepository;
 import com.erp.modules.products.repository.ProductBarcodeRepository;
 import com.erp.modules.products.repository.ProductBranchRepository;
 import com.erp.modules.products.repository.ProductBulkPackRepository;
@@ -80,6 +82,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductBranchRepository productBranches;
     private final ProductBulkPackRepository bulkPacks;
     private final ProductBarcodeRepository barcodes;
+    private final BarcodeSymbologyRuleRepository scaleRules;
     private final ProductPriceRepository prices;
     private final ProductComponentRepository components;
     private final PriceListRepository priceLists;
@@ -114,7 +117,9 @@ public class ProductServiceImpl implements ProductService {
                               BarcodeSymbologyRuleService symbologyRules,
                               StockReservationService stock,
                               CompanyCalendar calendar,
-                              com.erp.modules.subscription.service.SubscriptionGate subscriptionGate) {
+                              com.erp.modules.subscription.service.SubscriptionGate subscriptionGate,
+                              BarcodeSymbologyRuleRepository scaleRules) {
+        this.scaleRules = scaleRules;
         this.products = products;
         this.productBranches = productBranches;
         this.bulkPacks = bulkPacks;
@@ -182,6 +187,7 @@ public class ProductServiceImpl implements ProductService {
         p.setNotes(blankToNull(req.notes()));
         // PRD-04: a brand-new product has no stock, so no on-hand guard is needed here.
         applyTracking(p, req.lotTracked(), req.serialTracked(), req.expiryTracked(), false);
+        p.setWarrantyMonths(warrantyMonths(req.warrantyMonths()));
 
         // ADR-0073: optionally sold at ONE branch only (the till / OrbixHQ "only here" tick). Resolved
         // against the product's company before anything is written; absent = no rows = sold
@@ -411,6 +417,12 @@ public class ProductServiceImpl implements ProductService {
         }
         // PRD-04: tracking flags (null = unchanged), refused while untracked stock exists.
         applyTracking(p, req.lotTracked(), req.serialTracked(), req.expiryTracked(), true);
+        // #488: warranty (null = unchanged; cleared by name). Units already sold keep theirs.
+        if (req.warrantyMonths() != null) {
+            p.setWarrantyMonths(warrantyMonths(req.warrantyMonths()));
+        } else if (req.clears("warrantyMonths")) {
+            p.setWarrantyMonths(null);
+        }
         p.setUpdatedAt(Instant.now());
         p.setUpdatedBy(actorId());
 
@@ -988,6 +1000,39 @@ public class ProductServiceImpl implements ProductService {
     // -------------------------------------------------------------------------
 
     @Override
+    public ProductBarcodeDto generateBarcode(String uid) {
+        Product p = require(uid);
+        scopeGuard.assertCanActIn(RequestContext.get(), p.getCompanyId());
+        List<ProductBarcode> all = barcodes.findByProductId(p.getId());
+        // A carton's barcode does not count: it rings a carton, not the single item.
+        List<ProductBarcode> existing = all.stream()
+                .filter(b -> b.getUomId() == null || b.getUomId().equals(p.getBaseUnit().getId()))
+                .toList();
+        if (!existing.isEmpty()) {
+            return ProductBarcodeDto.from(existing.stream().filter(ProductBarcode::isPrimary)
+                    .findFirst().orElse(existing.get(0)));
+        }
+        String value = InHouseBarcode.forProduct(p.getId());
+        // A scale-label rule on the same leading digits would read this as a weight or a price.
+        boolean readAsScaleLabel = scaleRules
+                .findByCompanyIdAndStatusOrderByPriorityAsc(p.getCompanyId(), MasterStatus.ACTIVE)
+                .stream().anyMatch(r -> value.startsWith(r.getPrefix()));
+        if (readAsScaleLabel) {
+            throw new IllegalStateException("Barcodes starting " + InHouseBarcode.PREFIX
+                    + " are used by a scale label rule in this company. Change that rule first.");
+        }
+        boolean primary = all.stream().noneMatch(ProductBarcode::isPrimary);
+        ProductBarcode barcode = new ProductBarcode(p, value, primary, actorId());
+        barcode.setBarcodeType(BarcodeType.EAN);
+        barcode = barcodes.save(barcode);
+        audit.record(AuditEvent.of(AuditActions.PRODUCT_BARCODE_ADD, "product_barcodes",
+                        p.getId(), p.getUid())
+                .detail(Map.of("barcode", value, "isPrimary", String.valueOf(primary),
+                        "generated", "true")));
+        return ProductBarcodeDto.from(barcode);
+    }
+
+    @Override
     public ProductBarcodeDto addBarcode(String uid, AddBarcodeRequest req) {
         Product p = require(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), p.getCompanyId());
@@ -1484,8 +1529,12 @@ public class ProductServiceImpl implements ProductService {
      *
      * <p>Lot and serial tracking are mutually exclusive (DB CHECK chk_product_tracking_exclusive),
      * and expiry dates live on batches, so expiry needs lot tracking. When {@code guardStock} is
-     * set, switching lot or serial tracking ON is refused while the item has stock on hand: that
-     * stock was received without batch/serial numbers, so it could never be issued again.
+     * set, switching LOT tracking ON is refused while the item has stock on hand: that stock was
+     * received without batch numbers, so it could never be issued again.
+     *
+     * <p>SERIAL tracking may be switched on with stock on hand (#488): the units already on the
+     * shelf are given their numbers afterwards on the register screen
+     * ({@code POST /stock-serials/register}), and none can be sold until it has one.
      */
     private void applyTracking(Product p, Boolean lot, Boolean serial, Boolean expiry,
                                boolean guardStock) {
@@ -1500,16 +1549,28 @@ public class ProductServiceImpl implements ProductService {
             throw new IllegalArgumentException(
                     "Expiry dates are recorded on batches. Turn on batch/lot tracking to track expiry.");
         }
-        boolean turningOn = (newLot && !p.isLotTracked()) || (newSerial && !p.isSerialTracked());
+        boolean turningOn = newLot && !p.isLotTracked();
         if (guardStock && turningOn && p.getId() != null
                 && stock.hasStockOnHand(p.getCompanyId(), p.getId())) {
             throw new ConflictException(p.getName() + " has stock on hand that was received without "
-                    + "batch or serial numbers, so tracking cannot be switched on now. Count the stock "
+                    + "batch numbers, so tracking cannot be switched on now. Count the stock "
                     + "to zero first, or create a new item for the tracked stock.");
         }
         p.setLotTracked(newLot);
         p.setSerialTracked(newSerial);
         p.setExpiryTracked(newExpiry);
+    }
+
+    /** #488: a warranty of 1 to 120 months, or null for none (V122 CHECK). */
+    private static Short warrantyMonths(Integer months) {
+        if (months == null) {
+            return null;
+        }
+        if (months < 1 || months > 120) {
+            throw new IllegalArgumentException(
+                    "Enter a warranty of 1 to 120 months, or leave it empty for no warranty.");
+        }
+        return months.shortValue();
     }
 
     /** The amount of {@code m}, or null when no money is set. */

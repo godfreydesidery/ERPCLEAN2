@@ -118,7 +118,7 @@ class WeighedGoodsIT extends PostgresIntegrationTest {
         kgUid = unitService.create(new CreateUnitOfMeasureRequest(
                 company.getUid(), "KG", "Kilogram", "kg", DimensionType.WEIGHT, (short) 3, true)).uid();
         pcsUid = unitService.create(new CreateUnitOfMeasureRequest(
-                company.getUid(), "PCS", "Pieces")).uid();
+                company.getUid(), "PCS", "Pieces", null, DimensionType.COUNT, (short) 0, true)).uid(); // as seeded
 
         priceListUid = priceListService.create(
                 new CreatePriceListRequest(company.getUid(), "RETAIL", "Retail")).uid();
@@ -424,5 +424,49 @@ class WeighedGoodsIT extends PostgresIntegrationTest {
                 .as("a negative/zero override price is rejected (would zero the line total silently)")
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("greater than zero");
+    }
+
+    /** #487: sold by amount skips the scale step, so the customer pays what they asked to spend. */
+    @Test
+    void saleByAmount_derivesTheQuantity_andSkipsTheScaleStep() {
+        productService.setWeighing(riceUid, new SetProductWeighingRequest(
+                true, null, new BigDecimal("0.005"), new BigDecimal("50")));
+        String inv = salesInvoiceService.create(new CreateSalesInvoiceRequest(
+                company.getUid(), customerUid, agentUid, "TZS", null, null)).uid();
+
+        // 2,000 a kilo before 18% VAT = 2,360 paid; 500 buys 0.211864 kg.
+        SalesInvoiceLineDto line = salesInvoiceService.addLine(inv, byAmount(riceUid, kgUid, "500"));
+        assertThat(line.quantity()).isEqualByComparingTo("0.211864");
+        assertThat(line.qtyInBase()).isEqualByComparingTo("0.211864");
+        assertThat(salesInvoiceService.getByUid(inv).grossTotalAmount()).isEqualByComparingTo("500");
+
+        // The maximum sale weight still applies to the quantity that amount buys (84.7 kg).
+        assertThatThrownBy(() -> salesInvoiceService.addLine(inv, byAmount(riceUid, kgUid, "200000")))
+                .hasMessageContaining("maximum sale weight");
+        assertThatThrownBy(() -> salesInvoiceService.addLine(inv, new AddInvoiceLineRequest(
+                riceUid, kgUid, BigDecimal.ONE, BigDecimal.TEN, null, null, null,
+                new BigDecimal("500")))).hasMessageContaining("cannot also have a discount");
+    }
+
+    /** Not only weighed goods: rope is sold by the metre. */
+    @Test
+    void saleByAmount_worksForGoodsSoldByLength() {
+        String metre = unitService.create(new CreateUnitOfMeasureRequest(
+                company.getUid(), "MTR", "Metre", "m", DimensionType.LENGTH, (short) 2, true)).uid();
+        String rope = productService.create(new CreateProductRequest(
+                company.getUid(), null, "Rope 8mm", null, ProductType.GOODS, true, true, metre, null,
+                VatStatus.STANDARD, null, null, null, null, null, null, null, null, null)).uid();
+        productService.setPrice(rope, new SetProductPriceRequest(priceListUid, new MoneyDto("1000", "TZS")));
+        String inv = salesInvoiceService.create(new CreateSalesInvoiceRequest(
+                company.getUid(), customerUid, agentUid, "TZS", null, null)).uid();
+
+        assertThat(salesInvoiceService.addLine(inv, byAmount(rope, metre, "590")).quantity())
+                .isEqualByComparingTo("0.5");
+        assertThat(salesInvoiceService.getByUid(inv).grossTotalAmount()).isEqualByComparingTo("590");
+    }
+
+    private static AddInvoiceLineRequest byAmount(String product, String unit, String amount) {
+        return new AddInvoiceLineRequest(product, unit, BigDecimal.ONE, null, null, null, null,
+                new BigDecimal(amount));
     }
 }

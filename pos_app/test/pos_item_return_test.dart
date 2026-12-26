@@ -63,6 +63,14 @@ void main() {
       expect(clampReturnQty(l, 2), 1.5);
     });
 
+    test('all that is left of a line sold by amount means exactly all of it', () {
+      final l = line(sold: 0.333333);
+      expect(clampReturnQty(l, 0.333), 0.333333);
+      expect(clampReturnQty(l, l.qtyRemaining), 0.333333);
+      expect(clampReturnQty(l, 0.2), 0.2);
+      expect(clampReturnQty(line(sold: 0.000333), 0.000333), 0.000333);
+    });
+
     test('a fully returned line takes nothing', () {
       final l = line(sold: 2, returned: 2);
       expect(l.fullyReturned, isTrue);
@@ -109,6 +117,23 @@ void main() {
           {'invoiceLineUid': 'C', 'qty': 1.0},
         ],
       });
+    });
+
+    test('one phone out of a pack is sent with six decimals, never more', () {
+      for (final size in [3, 6, 7, 12]) {
+        final body = buildReturnRequest(
+            reason: 'faulty',
+            authorisedByUid: null,
+            lines: [line()],
+            selected: {'L1': 1 / size},
+            serials: {
+              'L1': {'A1'}
+            });
+        final sent = (body['lines'] as List).single as Map;
+        final decimals = sent['qty'].toString().split('.').last;
+        expect(decimals.length, lessThanOrEqualTo(6), reason: 'pack of $size');
+        expect(sent['serialNumbers'], ['A1']);
+      }
     });
 
     test('a supervisor acting alone sends no authorisedByUid', () {

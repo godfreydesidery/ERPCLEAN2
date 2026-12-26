@@ -1259,3 +1259,44 @@ describe('SalesInvoiceDetailComponent — VAT rate display', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).not.toMatch(/Finalised[^]*?\bby\b/);
   });
 });
+
+// ── IMEI / serial numbers on a draft line (ADR-0078) ─────────────────────────
+
+describe('SalesInvoiceDetailComponent — items tracked by serial number', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function make(line: Record<string, unknown>) {
+    makeBed({ lines: [{ ...STUB_LINE, quantity: '2', qtyInBase: '2', ...line } as typeof STUB_LINE] });
+    const setLineSerials = vi.fn(() => of({}));
+    (TestBed.inject(SalesService) as any).setLineSerials = setLineSerials;
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { fixture, comp: fixture.componentInstance, setLineSerials,
+      text: () => (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ') };
+  }
+
+  it('asks for the numbers of a tracked line and saves them', async () => {
+    const { fixture, comp, setLineSerials, text } = await make({ serialTracked: true, serials: [] });
+    expect(text()).toContain('IMEI / serial numbers (0 of 2)');
+    comp.startSerials(comp.lines()[0]);
+    fixture.detectChanges();
+    comp.serialsText.set('A1');
+    comp.saveSerials(comp.lines()[0]);
+    expect(comp.serialsError()).toContain('Enter 2');
+    expect(setLineSerials).not.toHaveBeenCalled();
+
+    comp.serialsText.set('A1\na2');
+    comp.saveSerials(comp.lines()[0]);
+    expect(setLineSerials).toHaveBeenCalledWith('INV-UID-1', 'LN-UID-1', ['A1', 'A2']);
+    expect(comp.serialsLineUid()).toBeNull();
+  });
+
+  it('shows nothing new on a line that is not tracked', async () => {
+    const { text } = await make({});
+    expect(text()).toContain('Beverage');
+    expect(text()).not.toContain('IMEI');
+  });
+});

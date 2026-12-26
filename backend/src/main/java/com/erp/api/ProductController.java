@@ -21,6 +21,7 @@ import com.erp.modules.products.domain.dto.UpdateBulkPackRequest;
 import com.erp.modules.products.domain.dto.UpdateProductRequest;
 import com.erp.modules.products.service.BomService;
 import com.erp.modules.products.service.ProductService;
+import com.erp.modules.products.service.ProductVariantService;
 import com.erp.platform.common.api.ApiResponse;
 import com.erp.platform.common.api.PageMeta;
 import jakarta.validation.Valid;
@@ -51,8 +52,11 @@ public class ProductController {
 
     private final ProductService productService;
     private final BomService bomService;
+    private final ProductVariantService variants;
 
-    public ProductController(ProductService productService, BomService bomService) {
+    public ProductController(ProductService productService, BomService bomService,
+                             ProductVariantService variants) {
+        this.variants = variants;
         this.productService = productService;
         this.bomService = bomService;
     }
@@ -77,7 +81,7 @@ public class ProductController {
         Page<ProductDto> page = soldHere
                 ? productService.listSoldHere(companyId, q, category, pageable)
                 : productService.list(companyId, q, category, pageable);
-        return ApiResponse.ok(page.getContent(), PageMeta.from(page));
+        return ApiResponse.ok(variants.withVariants(companyId, page.getContent()), PageMeta.from(page));
     }
 
     /** The product categories (departments) in use, for the till's category buttons. */
@@ -93,7 +97,8 @@ public class ProductController {
     @GetMapping("/uid/{uid}")
     @PreAuthorize("@perm.has('PRODUCT.VIEW')")
     public ProductDto get(@PathVariable String uid) {
-        return productService.getByUid(uid);
+        ProductDto product = productService.getByUid(uid);
+        return variants.withVariants(product.companyId(), List.of(product)).get(0);
     }
 
     @PostMapping
@@ -239,6 +244,13 @@ public class ProductController {
     public ProductBarcodeDto addBarcode(@PathVariable String uid,
                                         @Valid @RequestBody AddBarcodeRequest request) {
         return productService.addBarcode(uid, request);
+    }
+
+    /** Gives a product with no barcode an in-house one (#493); one that has a barcode keeps it. */
+    @PostMapping("/uid/{uid}/barcodes/generate")
+    @PreAuthorize("@perm.scoped(#uid,'product','PRODUCT.MANAGE')")
+    public ProductBarcodeDto generateBarcode(@PathVariable String uid) {
+        return productService.generateBarcode(uid);
     }
 
     @DeleteMapping("/uid/{uid}/barcodes/{barcodeUid}")

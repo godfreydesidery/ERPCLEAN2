@@ -8,6 +8,7 @@ import { AlertService } from '../../../core/feedback/alert.service';
 import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
+import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import {
   OfflinePeriodDto,
   OfflineReviewDto,
@@ -35,7 +36,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-offline-review',
-  imports: [AppDatePipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, PaginatorComponent, SerialNumbersComponent],
   templateUrl: './offline-review.component.html',
 })
 export class OfflineReviewComponent {
@@ -73,6 +74,14 @@ export class OfflineReviewComponent {
       this.loadItems(0);
       this.loadPeriods(0);
     }
+  }
+
+  /** ADR-0078: numbers typed for a held sale's tracked lines, keyed `rowUid:lineIndex`. */
+  readonly serialsText = signal<Record<string, string | undefined>>({});
+  readonly serialsError = signal<{ uid: string; message: string } | null>(null);
+
+  setSerials(uid: string, lineIndex: number, text: string): void {
+    this.serialsText.update((m) => ({ ...m, [`${uid}:${lineIndex}`]: text }));
   }
 
   kindLabel(kind: OfflineReviewKind): string {
@@ -175,6 +184,21 @@ export class OfflineReviewComponent {
    */
   async postSale(item: OfflineReviewDto): Promise<void> {
     if (!item.postable || this.postBusyUid()) return;
+    this.serialsError.set(null);
+    const serials = (item.serialLines ?? []).map((l) => ({
+      lineIndex: l.lineIndex,
+      productName: l.productName,
+      serialNumbers: parseSerials(this.serialsText()[`${item.uid}:${l.lineIndex}`]),
+    }));
+    // The server counts pack sizes; here only "none entered" is certain.
+    const missing = serials.find((l) => l.serialNumbers.length === 0);
+    if (missing) {
+      this.serialsError.set({
+        uid: item.uid,
+        message: `Enter the IMEI / serial number for each unit of ${missing.productName}.`,
+      });
+      return;
+    }
     const cash = this.money(item.heldCashAmount);
     const shift = item.sessionNumber ? `shift ${item.sessionNumber}` : 'its own shift';
     const ok = await this.confirmDialog.confirm({
@@ -187,7 +211,10 @@ export class OfflineReviewComponent {
     });
     if (!ok) return;
     this.postBusyUid.set(item.uid);
-    this.pos.postHeldSale(item.uid).subscribe({
+    this.pos.postHeldSale(
+      item.uid,
+      serials.map(({ lineIndex, serialNumbers }) => ({ lineIndex, serialNumbers })),
+    ).subscribe({
       next: (res) => {
         this.postBusyUid.set(null);
         const moved = this.money(res.cashReclassAmount);

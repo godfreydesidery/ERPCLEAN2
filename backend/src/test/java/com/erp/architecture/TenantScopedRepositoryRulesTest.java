@@ -357,6 +357,7 @@ class TenantScopedRepositoryRulesTest {
         a("PosSessionPayoutRepository#totalPayoutsForSession", "keyed on a POS session id already resolved in the caller company and branch");
         a("PosSessionRepository#findByPosTillIdAndStatus", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("PosSessionRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
+        a("PosTenderAccountRepository#findByUid", "uid lookup; PosTenderAccountServiceImpl.clear scope-checks the loaded entity");
         a("PosTillRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("PositionRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("PrepStationRepository#existsByBranchIdAndNameIgnoreCase", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
@@ -374,6 +375,9 @@ class TenantScopedRepositoryRulesTest {
         a("ProductPriceRepository#findByProductIdAndPriceListIdAndUnitIdIsNull", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("ProductPriceRepository#findFirstByProductIdAndUnitIdIsNullOrderByIdAsc", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("ProductPriceRepository#findFirstByProductIdAndUnitIdOrderByIdAsc", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
+        a("ProductAttributeRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), covered by ProductVariantIT");
+        a("ProductAttributeValueRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), covered by ProductVariantIT");
+        a("ProductVariantGroupRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), covered by ProductVariantIT");
         a("ProductRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("ProjectRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("ProjectTaskRepository#findByProjectIdAndStatus", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");

@@ -1,5 +1,6 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.sales.repository.PosTenderAccountRepository;
 import com.erp.modules.sales.repository.SalesInvoicePaymentRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,9 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class SaleTenderAccountQuery {
 
     private final SalesInvoicePaymentRepository payments;
+    private final PosTenderAccountRepository settings;
 
-    public SaleTenderAccountQuery(SalesInvoicePaymentRepository payments) {
+    public SaleTenderAccountQuery(SalesInvoicePaymentRepository payments,
+                                  PosTenderAccountRepository settings) {
         this.payments = payments;
+        this.settings = settings;
     }
 
     /** True when any sale tender in {@code companyId} names {@code cashBankAccountId}. */
@@ -27,5 +31,11 @@ public class SaleTenderAccountQuery {
             return false;
         }
         return payments.existsByCompanyIdAndCashBankAccountId(companyId, cashBankAccountId);
+    }
+
+    /** ADR-0077: true when the tills are set to send card, mobile money or cheque takings here. */
+    @Transactional(readOnly = true)
+    public boolean isTillTakingsAccount(Long companyId, Long cashBankAccountId) {
+        return settings.existsByCompanyIdAndCashBankAccountId(companyId, cashBankAccountId);
     }
 }

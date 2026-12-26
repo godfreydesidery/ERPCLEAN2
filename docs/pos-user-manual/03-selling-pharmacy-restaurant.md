@@ -128,6 +128,7 @@ When the sale is complete, the table clears and the cursor returns to the search
 
 - No list of search matches — a name search adds the first match (section 2.2).
 - No line discounts, no void tick box, no number pad and no typing a quantity; quantities change one at a time with **–** / **+**.
+- No selling by money amount (**= Amount**) — use the Supermarket register.
 - No **Hold** / **Recall** — putting a sale on hold is on the Supermarket register only.
 - No prescription register, no batch or expiry selection, no dosage labels.
 - The patient, prescriber and Rx number are saved as a note on the sale but are not printed on the receipt.

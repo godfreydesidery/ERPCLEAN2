@@ -330,6 +330,8 @@ Fill in the fields you want and click **Save weighing profile**. All three numer
 
 **How rounding shows on the sale.** When a scale step is set, entering a weight that is not an exact multiple rounds it to the nearest division — 0.813 kg at a 0.005 kg step bills as 0.815 kg. So the customer can see the adjustment was deliberate, the sale line records both figures and displays *"entered 0.813 → billed 0.815"* (see **Sales and Point of Sale** for the seller's view). A weight so small it would round down to zero is rejected with *"that weight is too small to sell. The smallest amount is 0.005 Kilogram."* (the unit shown in these messages is the product's unit **name** — `Kilogram` for the seeded `KG` unit — not its short code).
 
+**Selling by money amount ("sugar for 500").** On the OrbixPOS supermarket till a cashier can key the money a customer wants to spend instead of the weight; the system works out the quantity from the price. It needs no extra setup beyond a selling price and a unit that is sold in fractions (kilogram, gram, litre). The scale step is **not** applied to such a line, so the customer pays the amount asked for, but the max sale weight still is. See *Sales & Point of Sale*, section 9.
+
 **Example — set up loose rice sold by the kilogram.** A shop sells rice scooped from a sack, priced at TZS 2,000/kg, on a scale that reads to 5 g. Create the product `Loose Rice`, Type `Goods`, Base unit `KG — Kilogram`, Sellable + Stockable, and set a `RETAIL` price of 2,000. Open its detail page, and in the **Weighed Goods** card turn on **Sold by weight**, set Scale step `0.005`, Max sale weight `50`, and (if the scoop tub weighs 10 g) Tare weight `0.010`. Click **Save weighing profile**. From now on a sales line for this product must use kg, its weight rounds to the nearest 5 g, and any line above 50 kg is refused.
 
 ### How to create a product
@@ -360,7 +362,8 @@ The quick form has no age restriction, department, prices or branch settings —
 3. On the **General** tab, enter the identity fields: optionally a **Code** (blank assigns `PROD-####`; not editable once created), the required **Name**, **Type** (Goods or Service — Service forces **Stockable** off), **VAT Status**, **Age restriction** (None / 18+ (ask for ID) / 21+ (ask for ID)), **Description**, **Department / Category**, **Brand / Trade name**, **Manufacturer**, **HS Code**, **Image URL**, the **Sellable** / **Stockable** / **Purchasable** flags, the **Tracking (stockable only)** flags **Lot tracked** / **Serial tracked** / **Expiry tracked** (disabled when **Type** is Service), and **Internal Notes**.
    - **Department / Category** groups items for reports and, in a restaurant, decides where orders print. Choose an existing department from the suggestions or type a new one (*Pick an existing department or type a new one.*; up to 60 characters). It is not linked to HR departments.
    - **Prints at (this branch)** appears only when your active branch has kitchen or bar stations (see *Restaurant Setup* in the Sales chapter). It shows where orders for the item's department print at this branch. For a department that is new to this branch you must choose a station (*A new department: choose where its orders print.*); the setting applies to the whole department, so choosing a different station moves every item in it. Moving a department that already has a station needs `RESTAURANT.SETUP.MANAGE`; otherwise the hint reads *Set for the whole department. A manager can change it in Restaurant Setup.*
-   - An item can be lot/batch tracked or serial tracked, not both. Expiry tracking needs lot tracking. Tracking cannot be switched on for an item that already has untracked stock.
+   - An item can be lot/batch tracked or serial tracked, not both. Expiry tracking needs lot tracking. Lot tracking cannot be switched on for an item that already has untracked stock. Serial tracking can: afterwards, give the units on the shelf their numbers on **Register IMEI / Serial Numbers** (chapter 05, section 8.4), because a unit without a number cannot be sold.
+   - **Warranty (months)** appears when **Serial tracked** is ticked (1 to 120; blank means no warranty). It is saved on each sale and printed on the receipt. A change applies to later sales only.
 4. On the **Pricing** tab, enter the **Cost (buying) price** — an **Amount** and a **Currency** (the **Currency Picker**) — then click **Add price list** for each **Selling price** row and set its **Price list**, **Amount**, **Currency**, and **Effective from** date (today by default). A first selling-price row is pre-added automatically, pre-selected to the company's default price list. Selling prices entered here are prices per base unit. Only active price lists are offered; a row left without an amount or list is ignored.
 5. On the **Supplier & UoM** tab (headed *Supplier & Unit of Measure*):
    - select the required **Base unit of measure**;
@@ -390,6 +393,49 @@ The quick form has no age restriction, department, prices or branch settings —
 > **Note.** Barcodes are saved before pack units. If you add a barcode for a pack unit in the same save, the **Barcodes** section may fail; click **Retry** on it once **Pack units** shows a tick.
 
 **Editing.** The product list's **Edit** action opens the product detail page described in the sections below (Barcodes, Bulk packs, Prices, Recipe / Components, Branch Associations), not the Product Master screen.
+
+### Copy a product
+
+**What it is.** A quick way to create an item that is almost the same as one you already have — another size or colour, for example. It opens a new **Product Master** form already filled in from the first item. Requires `PRODUCT.MANAGE`.
+
+1. Open the item from the product list and click **Copy product** at the top.
+2. The **Copy Product** form opens. The name is the old name followed by *(copy)*.
+3. Change the name, check the price and cost, and change anything else that differs.
+4. Click **Create product**. Nothing is saved before this.
+
+**What is copied:** description, type, category, brand, VAT status, base unit, cost, reorder levels, weighing settings, pack units, prices, and the branches that sell it with their branch prices. **What is not copied:** the code (leave it blank to get the next `PROD-####`), barcodes, stock and the recipe. The company cannot be changed on a copy.
+
+### Items in several colours or sizes (variants)
+
+**What it is.** A way to set up one item that comes in several colours, sizes or storage sizes. Each one (a **variant**) is an ordinary product with its own code, price, barcode and stock. The **variant group** keeps them together, so the till can show one line and ask which one the customer wants. Viewing requires `PRODUCT.VIEW`; every change requires `PRODUCT.MANAGE`.
+
+**Step 1: say what your items vary by.** Do this once for the whole company.
+
+1. Go to **Products > Product Attributes** and click **New attribute**.
+2. Type the name, for example *Colour*, and the values separated by commas, for example *Black, Blue, Red*.
+3. Click **Add attribute**. Use **Edit** later to add a value, rename one, or archive one you no longer use.
+
+**Step 2: create the group.**
+
+1. Go to **Products > Variants** and click **New variant group**.
+2. Type the name all variants share, for example *Phone X*.
+3. Tick what it varies by, in the order you want it in the product name. The form shows an example name. You can tick up to four, and you cannot change them later.
+4. Click **Create group**.
+
+**Step 3: add the variants.**
+
+1. On the group's page click **Add variants** and tick the values you sell. The form lists every combination that is not in the group yet.
+2. Choose a product to copy the settings from, or choose a unit to start fresh. Unit, cost, VAT, category, tracking, packs and the branches that sell it are copied. Prices, barcodes and stock are not.
+3. Check the names. Type a price for each one, or type **One price for all** and click **Apply to all**. Scan the barcodes if you have them.
+4. Click **Create product(s)**. If one of them cannot be created, none are, and the message says why.
+
+> **Note.** Every variant counts as one product towards your plan's product limit.
+
+**If you already have the products.** Click **Add an existing product**, find it, and choose its values. Its name, price, stock and history stay as they are. **Take out** ends the grouping and leaves the product on sale.
+
+**Changing prices and barcodes together.** On the group's page choose the price list, type the new prices, and click **Save prices and barcodes**. A variant without a barcode can be given one here: scan it, or tick **Make one**. To replace a barcode, open the product itself.
+
+**Renaming.** Renaming a group or a value does not rename products that already exist.
 
 ### How to set a custom code
 
@@ -445,11 +491,37 @@ In the **Barcodes** panel on the product detail page:
 
 The table shows **Barcode**, **Rings up as** and a **Primary** or **Secondary** tag. A barcode can only ring up as the base unit or a pack unit already set up on the product; add the pack under *Bulk packs* first.
 
+#### In-house barcodes (for items that have none)
+
+An item with no barcode of its own can be given one from the **Print Labels** screen (next section). The system makes a standard 13-digit EAN barcode starting with **29**, saves it as the item's primary barcode, and the till scans it like any other. An item that already has a barcode keeps it. The number is for use inside your business only; it is not a registered product number.
+
+If the company has a scale label rule for barcodes starting with the same digits, the system refuses, because the till would read the label as a weight or a price. Change that rule first.
+
 #### Scale labels (weight and price barcodes)
 
 Supermarket scales print their own labels for loose goods sold by weight — for example, a label on a tray of meat that carries the item plus the weighed amount or the calculated price inside the barcode itself. The system can read these labels: when such a label is scanned in the product barcode lookup or at the till, it identifies the product and reads the embedded weight or price out of the barcode automatically, so the cashier does not have to key in the amount.
 
 How a particular store's labels are laid out is set up once by an administrator as a set of **barcode symbology rules** for the company (this requires the `PRODUCT.SYMBOLOGY.MANAGE` permission). These rules are configured in the back office rather than on a screen in the main application; once they are in place, the product **Barcode** lookup and the till accept scale labels with no further setup. If your business does not sell weighed goods, you can ignore this — ordinary EAN-13 and UPC barcodes work without any rules.
+
+### Print shelf and barcode labels
+
+Navigate to **Products › Print Labels** (`/admin/products/labels`). Requires `PRODUCT.VIEW`; giving items a barcode also requires `PRODUCT.MANAGE`.
+
+**What it is.** It makes a PDF of labels for A4 sticker sheets: **24 labels a page**, 3 across and 8 down, each **70 × 36 mm**.
+
+1. Add items: type a name or code under **Product name or code** and click **Add matching**, or choose a **Category** and click **Add category**. Up to 200 items are added at a time; the screen says if there were more. To label a delivery, open the goods receipt and click **Print labels** instead (see *Procurement*, section 4.7).
+2. Check the list. Each row shows the code, product, unit, price and barcode. Set the **Copies**, or remove a row with its ✕.
+3. Under **Label**, choose **Shelf label (big price)** or **Barcode label (big barcode)**.
+4. If some items have no barcode, click **Give N item(s) a barcode** (see *In-house barcodes* above). A shelf label can be printed without a barcode; a barcode label cannot.
+5. Click **Print N label(s)**. A file named `labels.pdf` downloads. Open it and print at **100% size** ("Actual size"), not "Fit to page", or the labels will not line up with the stickers.
+
+**The price on the label** is the price a walk-in customer pays for one base unit at the branch you are working in, **VAT included**. If branches have their own prices, switch to the right branch first. An item with no price prints *No price set*. Labels do not change by themselves: print new ones after a price change.
+
+**The barcode on the label** is one that rings the base unit; a barcode set to ring a pack is not used.
+
+**Limits.** At most 500 different items and 1,200 labels at a time, and 1,000 copies of one item.
+
+> **Tip.** Print one page and scan a few labels before you print a large batch.
 
 ### Bulk packs
 

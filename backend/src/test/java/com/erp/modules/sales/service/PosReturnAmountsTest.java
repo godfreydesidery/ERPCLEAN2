@@ -139,4 +139,30 @@ class PosReturnAmountsTest {
                 d("2"), prior, 0))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void aPackSoldByNumber_returnedUnitByUnit_countsWholeUnits_andLeavesNothing() {
+        // One pack of 7 at 10,000 VAT-inclusive (net 8,475 + VAT 1,525, 100 discount).
+        PosReturnedLineTotalsDto prior = null;
+        for (int i = 0; i < 7; i++) {
+            var s = PosReturnAmounts.sliceUnits(d("1"), d("7"), d("8475"), d("100"), d("1525"), 1,
+                    prior, 0);
+            assertThat(s.qtyBase()).isEqualByComparingTo("1");
+            assertThat(s.qty()).isPositive();
+            assertThat(s.qty().stripTrailingZeros().scale()).isLessThanOrEqualTo(6);
+            assertThat(s.gross()).isBetween(d("1428"), d("1429"));
+            prior = after(prior, s);
+        }
+        assertThat(prior.qtyReturned()).isEqualByComparingTo("1");
+        assertThat(prior.qtyReturnedBase()).isEqualByComparingTo("7");
+        assertThat(prior.netAmount()).isEqualByComparingTo("8475");
+        assertThat(prior.vatAmount()).isEqualByComparingTo("1525");
+        assertThat(prior.discountAmount()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void moreNumbersThanAreLeft_isRefused() {
+        assertThatThrownBy(() -> PosReturnAmounts.sliceUnits(d("1"), d("3"), d("900"), null, d("0"),
+                4, null, 0)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

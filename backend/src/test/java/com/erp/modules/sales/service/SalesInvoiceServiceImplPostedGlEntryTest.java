@@ -70,6 +70,7 @@ class SalesInvoiceServiceImplPostedGlEntryTest {
             CompanyCalendar.fixed(BusinessZone.DEFAULT, java.time.Clock.systemUTC());
     // ADR-0072: doVoidInvoice asks whether the sale has item returns; null would NPE every void.
     @Mock com.erp.modules.sales.repository.PosSaleReturnRepository posReturns;
+    @Mock private SoldSerialService soldSerials;
     @InjectMocks SalesInvoiceServiceImpl service;
 
     private static final Long COMPANY_ID = 1L;

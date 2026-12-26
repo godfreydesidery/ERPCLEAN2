@@ -2,6 +2,7 @@ package com.erp.modules.stock.service;
 
 import com.erp.modules.stock.domain.dto.CreateStockTransferRequest;
 import com.erp.modules.stock.domain.dto.StockTransferDto;
+import com.erp.modules.stock.domain.dto.TransferSerialsRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -27,11 +28,17 @@ public interface StockTransferService {
      */
     StockTransferDto completeInstant(String transferUid);
 
+    /** Same, naming the IMEI / serial numbers of tracked items (ADR-0078). */
+    StockTransferDto completeInstant(String transferUid, TransferSerialsRequest serials);
+
     /**
      * Dispatch an IN_TRANSIT transfer: posts TRANSFER_OUT at source → in-transit.
      * Publishes STOCK.TRANSFER.DISPATCHED to the outbox.
      */
     StockTransferDto dispatch(String transferUid);
+
+    /** Same, naming the IMEI / serial numbers of tracked items (ADR-0078). */
+    StockTransferDto dispatch(String transferUid, TransferSerialsRequest serials);
 
     /**
      * Receive an IN_TRANSIT transfer: posts TRANSFER_IN from in-transit → dest.

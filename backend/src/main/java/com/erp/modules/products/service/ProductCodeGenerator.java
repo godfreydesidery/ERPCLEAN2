@@ -2,6 +2,7 @@ package com.erp.modules.products.service;
 
 import com.erp.modules.products.domain.entity.CodeSequence;
 import com.erp.modules.products.repository.CodeSequenceRepository;
+import com.erp.modules.products.repository.ProductRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,9 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductCodeGenerator {
 
     private final CodeSequenceRepository sequences;
+    private final ProductRepository products;
 
-    public ProductCodeGenerator(CodeSequenceRepository sequences) {
+    public ProductCodeGenerator(CodeSequenceRepository sequences, ProductRepository products) {
         this.sequences = sequences;
+        this.products = products;
     }
 
     /**
@@ -40,7 +43,12 @@ public class ProductCodeGenerator {
                 .findByCompanyIdAndEntityKindForUpdate(companyId, "PRODUCT")
                 .orElseGet(() -> sequences.saveAndFlush(new CodeSequence(companyId, "PRODUCT")));
 
-        long value = seq.consumeNext();
-        return "PROD-" + String.format("%04d", value);
+        // Skip codes already taken by hand or by an import; otherwise the insert fails, the counter
+        // rolls back with it, and every later attempt fails on the same code.
+        String code;
+        do {
+            code = "PROD-" + String.format("%04d", seq.consumeNext());
+        } while (products.existsByCompanyIdAndCode(companyId, code));
+        return code;
     }
 }

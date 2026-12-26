@@ -20,6 +20,14 @@ public interface PosSaleIdempotencyRepository extends JpaRepository<PosSaleIdemp
 
     Optional<PosSaleIdempotency> findByCompanyIdAndIdemKey(Long companyId, String idemKey);
 
+    /** The new sale of an exchange (ADR-0080), from the return its marker names. */
+    @Query("""
+            SELECT r.exchangeInvoiceUid FROM PosSaleReturn r
+            WHERE r.companyId = :companyId AND r.uid = :returnUid
+            """)
+    Optional<String> findExchangeSaleUid(@Param("companyId") Long companyId,
+                                         @Param("returnUid") String returnUid);
+
     /** Reserve the key. Returns 1 if claimed by this caller, 0 if already taken (duplicate). */
     @Modifying
     @Query(value = """

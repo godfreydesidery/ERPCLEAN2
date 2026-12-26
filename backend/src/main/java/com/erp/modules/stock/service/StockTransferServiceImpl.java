@@ -9,16 +9,20 @@ import com.erp.modules.stock.domain.dto.StockTransferDto;
 import com.erp.modules.stock.domain.dto.StockTransferLineDto;
 import com.erp.modules.stock.domain.dto.TransferDispatchedPayload;
 import com.erp.modules.stock.domain.dto.TransferReceivedPayload;
+import com.erp.modules.stock.domain.dto.TransferSerialsRequest;
+import com.erp.platform.common.domain.SerialNumbers;
 import com.erp.modules.stock.domain.entity.StockLocation;
 import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.domain.entity.StockTransfer;
 import com.erp.modules.stock.domain.entity.StockTransferLine;
+import com.erp.modules.stock.domain.entity.StockTransferLineSerial;
 import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.domain.enums.StockTransferMode;
 import com.erp.modules.stock.domain.enums.StockTransferStatus;
 import com.erp.modules.stock.repository.StockLocationRepository;
 import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.modules.stock.repository.StockTransferLineRepository;
+import com.erp.modules.stock.repository.StockTransferLineSerialRepository;
 import com.erp.modules.stock.repository.StockTransferRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -68,6 +72,9 @@ public class StockTransferServiceImpl implements StockTransferService {
     private final AuditService                 audit;
     private final BranchRepository             branches;
     private final StockLocationRepository      locations;
+    /** ADR-0078: which IMEI / serial numbers travel, and where they are now. */
+    private final StockTransferLineSerialRepository lineSerials;
+    private final StockSerialService           serialService;
 
     public StockTransferServiceImpl(StockTransferRepository transfers,
                                      StockTransferLineRepository transferLines,
@@ -81,7 +88,11 @@ public class StockTransferServiceImpl implements StockTransferService {
                                      ScopeGuard scopeGuard,
                                      AuditService audit,
                                      BranchRepository branches,
-                                     StockLocationRepository locations) {
+                                     StockLocationRepository locations,
+                                     StockTransferLineSerialRepository lineSerials,
+                                     StockSerialService serialService) {
+        this.lineSerials      = lineSerials;
+        this.serialService    = serialService;
         this.transfers        = transfers;
         this.transferLines    = transferLines;
         this.onHands          = onHands;
@@ -195,6 +206,11 @@ public class StockTransferServiceImpl implements StockTransferService {
 
     @Override
     public StockTransferDto completeInstant(String transferUid) {
+        return completeInstant(transferUid, null);
+    }
+
+    @Override
+    public StockTransferDto completeInstant(String transferUid, TransferSerialsRequest serials) {
         RequestContext.Principal principal = RequestContext.get();
         StockTransfer transfer = findAndAssertScope(transferUid, principal);
 
@@ -265,6 +281,9 @@ public class StockTransferServiceImpl implements StockTransferService {
                     line.getProductId(), line.getQtyTransferredBase());
         }
 
+        moveTrackedUnits(transfer, lines, serials, transfer.getDestBranchId(),
+                transfer.getDestLocationId(), now, principal.userId());
+
         transfer.complete(principal.userId());
         transfers.save(transfer);
 
@@ -275,6 +294,11 @@ public class StockTransferServiceImpl implements StockTransferService {
 
     @Override
     public StockTransferDto dispatch(String transferUid) {
+        return dispatch(transferUid, null);
+    }
+
+    @Override
+    public StockTransferDto dispatch(String transferUid, TransferSerialsRequest serials) {
         RequestContext.Principal principal = RequestContext.get();
         StockTransfer transfer = findAndAssertScope(transferUid, principal);
 
@@ -309,6 +333,14 @@ public class StockTransferServiceImpl implements StockTransferService {
             }
         }
 
+        Long inTransitLocId = locationResolver.inTransitLocationId(
+                principal.companyId(), transfer.getDestBranchId());
+
+        // ADR-0078: the named units leave the sending branch now, in this transaction, so it can no
+        // longer sell them; quantity and value follow through the outbox as before.
+        moveTrackedUnits(transfer, lines, serials, transfer.getDestBranchId(), inTransitLocId, null,
+                principal.userId());
+
         transfer.dispatch(principal.userId());
         transfers.save(transfer);
 
@@ -324,9 +356,6 @@ public class StockTransferServiceImpl implements StockTransferService {
                             l.getProductId(), null, l.getUnitId(),
                             l.getQtyTransferredBase(), avg, val);
                 }).toList();
-
-        Long inTransitLocId = locationResolver.inTransitLocationId(
-                principal.companyId(), transfer.getDestBranchId());
 
         TransferDispatchedPayload payload = new TransferDispatchedPayload(
                 transfer.getUid(), principal.companyId(),
@@ -374,6 +403,8 @@ public class StockTransferServiceImpl implements StockTransferService {
 
         Long inTransitLocId = locationResolver.inTransitLocationId(
                 principal.companyId(), transfer.getDestBranchId());
+
+        receiveTrackedUnits(transfer, lines, inTransitLocId, principal.userId());
 
         TransferReceivedPayload payload = new TransferReceivedPayload(
                 transfer.getUid(), principal.companyId(),
@@ -451,6 +482,84 @@ public class StockTransferServiceImpl implements StockTransferService {
         return transfers.search(principal.companyId(), st, dest, source, any,
                         fromDate, toDate, numberLike, pageable)
                 .map(t -> toDto(t, List.of()));
+    }
+
+    // -------------------------------------------------------------------------
+    // Tracked units (ADR-0078)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Moves the units named for each line of a serial-tracked product out of the source location and
+     * records them on the line. A tracked line needs exactly one number per unit; numbers on any
+     * other line are refused rather than silently dropped. A transfer of untracked items only does
+     * nothing here.
+     *
+     * @param receivedAt null when the units stay in transit (dispatch); the time for an instant one
+     */
+    private void moveTrackedUnits(StockTransfer transfer, List<StockTransferLine> lines,
+                                  TransferSerialsRequest request, Long toBranchId,
+                                  Long toLocationId, Instant receivedAt, Long actorId) {
+        for (StockTransferLine line : lines) {
+            List<String> numbers = request == null ? List.of()
+                    : SerialNumbers.clean(request.forLine(line.getUid()));
+            if (!isSerialTracked(line.getProductId())) {
+                if (!numbers.isEmpty()) {
+                    throw new IllegalArgumentException(line.getProductName()
+                            + " is not tracked by IMEI / serial number. Remove the numbers.");
+                }
+                continue;
+            }
+            SerialNumbers.requireOnePerUnit(line.getProductName(), line.getQtyTransferredBase(),
+                    numbers);
+            serialService.moveUnits(transfer.getCompanyId(), line.getProductId(),
+                    line.getProductName(), numbers, transfer.getSourceLocationId(), toBranchId,
+                    toLocationId, actorId);
+            for (String number : numbers) {
+                StockTransferLineSerial unit = new StockTransferLineSerial(
+                        transfer.getCompanyId(), line.getId(), number, actorId);
+                if (receivedAt != null) {
+                    unit.markReceived(receivedAt, actorId);
+                }
+                lineSerials.save(unit);
+            }
+        }
+    }
+
+    /** The units on the road arrive at the destination; lines sent without numbers have none. */
+    private void receiveTrackedUnits(StockTransfer transfer, List<StockTransferLine> lines,
+                                     Long inTransitLocId, Long actorId) {
+        Map<Long, List<StockTransferLineSerial>> byLine = serialsByLine(transfer, lines);
+        Instant now = Instant.now();
+        for (StockTransferLine line : lines) {
+            List<StockTransferLineSerial> onTheRoad = byLine
+                    .getOrDefault(line.getId(), List.of()).stream()
+                    .filter(u -> u.getReceivedAt() == null).toList();
+            if (onTheRoad.isEmpty()) {
+                continue;
+            }
+            serialService.moveUnits(transfer.getCompanyId(), line.getProductId(),
+                    line.getProductName(),
+                    onTheRoad.stream().map(StockTransferLineSerial::getSerialNumber).toList(),
+                    inTransitLocId, transfer.getDestBranchId(), transfer.getDestLocationId(), actorId);
+            onTheRoad.forEach(u -> u.markReceived(now, actorId));
+            lineSerials.saveAll(onTheRoad);
+        }
+    }
+
+    private Map<Long, List<StockTransferLineSerial>> serialsByLine(StockTransfer transfer,
+                                                                   List<StockTransferLine> lines) {
+        if (lines.isEmpty()) {
+            return Map.of();
+        }
+        return lineSerials.findByCompanyIdAndStockTransferLineIdInOrderByIdAsc(
+                        transfer.getCompanyId(), lines.stream().map(StockTransferLine::getId).toList())
+                .stream().collect(java.util.stream.Collectors.groupingBy(
+                        StockTransferLineSerial::getStockTransferLineId));
+    }
+
+    private boolean isSerialTracked(Long productId) {
+        ProductDto product = productService.getById(productId);
+        return product != null && product.serialTracked();
     }
 
     // -------------------------------------------------------------------------
@@ -558,13 +667,19 @@ public class StockTransferServiceImpl implements StockTransferService {
      * location row (should not happen) degrades to null names rather than failing the read.
      */
     private StockTransferDto toDto(StockTransfer t, List<StockTransferLine> lines) {
+        Map<Long, List<StockTransferLineSerial>> units = serialsByLine(t, lines);
+        // Only a transfer still to be sent needs to know which lines ask for numbers.
+        boolean draft = t.getStatus() == StockTransferStatus.DRAFT;
         List<StockTransferLineDto> lineDtos = lines.stream()
                 .map(l -> new StockTransferLineDto(
                         l.getId(), l.getUid(), l.getLineNo(),
                         l.getProductId(), l.getProductCode(), l.getProductName(),
                         l.getUnitName(), l.getQtyTransferred(), l.getQtyTransferredBase(),
                         unitCostOf(l), l.getValueAmount(), l.getCurrency(),
-                        l.getEnteredUnitCost(), enteredValueOf(l)))
+                        l.getEnteredUnitCost(), enteredValueOf(l),
+                        units.containsKey(l.getId()) || (draft && isSerialTracked(l.getProductId())),
+                        units.getOrDefault(l.getId(), List.of()).stream()
+                                .map(StockTransferLineSerial::getSerialNumber).toList()))
                 .toList();
 
         Branch srcBranch = branches.findById(t.getSourceBranchId()).orElse(null);

@@ -9,6 +9,34 @@ export type PosSessionStatus = 'OPEN' | 'CLOSED' | 'RECONCILED';
 export type PosPayoutType = 'REFUND' | 'PAID_OUT';
 export type MasterStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 
+// ── Takings accounts (ADR-0077) ───────────────────────────────────────────────
+
+/** Payment types that may have their own account. Cash never does. */
+export type MappableTender = 'CARD' | 'MOBILE_MONEY' | 'CHEQUE';
+
+/** No branch = the whole company; no till = every till of the branch. */
+export interface PosTenderAccountDto {
+  uid: string;
+  tenderType: MappableTender;
+  branchUid?: string | null;
+  branchName?: string | null;
+  tillUid?: string | null;
+  tillName?: string | null;
+  cashBankAccountUid: string | null;
+  accountCode: string | null;
+  accountName: string | null;
+  /** The ledger account behind it is switched off, so these takings are booked as Cash. */
+  bookedAsCash?: boolean;
+}
+
+export interface SetPosTenderAccountRequest {
+  companyUid: string;
+  branchUid: string | null;
+  tillUid: string | null;
+  tenderType: MappableTender;
+  cashBankAccountUid: string;
+}
+
 // ── PosTillDto ────────────────────────────────────────────────────────────────
 
 export interface PosTillDto {
@@ -93,6 +121,16 @@ export interface OfflineReviewDto {
   heldCashAmount?: number | string | null;
   /** The shift the sale was rung in. */
   sessionNumber?: string | null;
+  /** ADR-0078: lines that need IMEI / serial numbers before this sale can be posted. */
+  serialLines?: HeldSerialLine[];
+}
+
+export interface HeldSerialLine {
+  /** Position of the line in the held sale. */
+  lineIndex: number;
+  productId: string;
+  productName: string;
+  quantity: number | string;
 }
 
 /** ADR-0076: answer to "Post sale" on a held offline sale. */
@@ -249,6 +287,8 @@ export interface PosSaleLineRequest {
    * uid alone is never enough.
    */
   discountAuthorisedByUid?: string;
+  /** ADR-0078: one IMEI / serial number per base unit, for a tracked product only. */
+  serialNumbers?: string[];
 }
 
 export interface PosSaleRequest {

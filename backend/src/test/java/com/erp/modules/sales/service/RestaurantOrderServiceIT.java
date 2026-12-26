@@ -190,6 +190,9 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
     private ProductDto latte;
     private ProductDto cake;
 
+    @Autowired private PosTenderAccountService tenderAccounts;
+    @Autowired private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
     @BeforeEach
     void setUp() {
         testData.clearAll();
@@ -424,6 +427,33 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
         });
         assertThat(orders.listPaid(null, java.time.LocalDate.now().minusDays(1)))
                 .as("yesterday had none").isEmpty();
+    }
+
+    /** ADR-0077 (#491): a restaurant bill's mobile money goes to the account set for the tills. */
+    @Test
+    void mobileMoneyOnABill_isSavedWithTheAccountSetForTheTills() {
+        setRootCtx();
+        String glUid = chartOfAccountRepo.findByCompanyIdAndAccountCode(company.getId(), "1100")
+                .orElseThrow().getUid();
+        String accountUid = cashBankAccountService.create(new CreateCashBankAccountRequest(
+                company.getUid(), null, "M-Pesa till", CashBankAccountType.BANK, "Some Bank", "123", null,
+                glUid, false)).uid();
+        tenderAccounts.set(new com.erp.modules.sales.domain.dto.SetPosTenderAccountRequest(
+                company.getUid(), null, null, TenderType.MOBILE_MONEY, accountUid));
+
+        setCashierCtx();
+        RestaurantOrderDto order = openWith(tacos);
+        RestaurantBillDto bill = orders.bill(order.uid(), new BillRestaurantOrderRequest(customerId, "TZS"));
+        stock(tacos);
+        setCashierCtx();
+        var mobile = new PosSaleRequest.PosTender(TenderType.MOBILE_MONEY, bill.grossTotal(),
+                "MP1", null, null, null, null);
+        orders.pay(order.uid(), "resto-mm-1", new PayRestaurantOrderRequest(sessionUid, customerId, "TZS",
+                List.of(mobile), null, bill.grossTotal(), null, null));
+
+        assertThat(jdbcTemplate.queryForList("SELECT a.uid FROM sales_invoice_payments p "
+                + "JOIN cash_bank_accounts a ON a.id = p.cash_bank_account_id", String.class))
+                .containsExactly(accountUid);
     }
 
     // =========================================================================

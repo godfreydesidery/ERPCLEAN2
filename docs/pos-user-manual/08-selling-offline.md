@@ -40,6 +40,7 @@ These need the server and wait until it is back:
 
 - discounts, complimentary, refunds and reversals (anything that needs a manager's approval);
 - credit sales and sales to a named customer;
+- phones and other items sold by **IMEI / serial number**, because the number must be checked first;
 - restaurant orders (the restaurant screen says so and offers the quick-sale screen);
 - **closing your shift** while it still has offline sales waiting to be sent.
 

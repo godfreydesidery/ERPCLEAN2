@@ -2,6 +2,7 @@ package com.erp.modules.sales.domain.dto;
 
 import com.erp.modules.sales.domain.enums.OfflinePeriodReason;
 import com.erp.modules.sales.domain.enums.TenderType;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -65,6 +66,13 @@ public record OfflineSyncRequest(
             this(idempotencyKey, offlineNumber, soldAt, sessionUid, sessionClientKey, customerId,
                     currency, lines, tenders, grossTotal, ageVerified, notes, null);
         }
+
+        /** This sale with its lines replaced (a manager entered IMEI / serial numbers). */
+        public OfflineSale withLines(List<Line> replaced) {
+            return new OfflineSale(idempotencyKey, offlineNumber, soldAt, sessionUid,
+                    sessionClientKey, customerId, currency, replaced, tenders, grossTotal,
+                    ageVerified, notes, rungByUid);
+        }
     }
 
     /** A line at the price the till charged and that price's VAT stance. */
@@ -73,8 +81,35 @@ public record OfflineSyncRequest(
             @NotNull Long unitId,
             @NotNull @DecimalMin("0.0001") BigDecimal quantity,
             @NotNull @DecimalMin("0.0001") BigDecimal unitPrice,
-            @NotNull Boolean priceInclusive
-    ) {}
+            @NotNull Boolean priceInclusive,
+            /** Optional (#487): the money asked for, VAT included, when the line was sold by amount. */
+            BigDecimal saleAmount,
+            /**
+             * ADR-0078: the IMEI / serial numbers a manager enters when posting a held sale. Tills
+             * never send them: a tracked item cannot be sold offline.
+             */
+            @JsonInclude(JsonInclude.Include.NON_EMPTY)
+            @Size(max = 500) List<String> serialNumbers
+    ) {
+
+        /** Back-compat: a line as every till sends it. */
+        public Line(Long productId, Long unitId, BigDecimal quantity, BigDecimal unitPrice,
+                    Boolean priceInclusive, BigDecimal saleAmount) {
+            this(productId, unitId, quantity, unitPrice, priceInclusive, saleAmount, null);
+        }
+
+        /** This line with the numbers a manager entered. */
+        public Line withSerialNumbers(List<String> numbers) {
+            return new Line(productId, unitId, quantity, unitPrice, priceInclusive, saleAmount,
+                    numbers);
+        }
+
+        /** Back-compat: a line sold by quantity. */
+        public Line(Long productId, Long unitId, BigDecimal quantity, BigDecimal unitPrice,
+                    Boolean priceInclusive) {
+            this(productId, unitId, quantity, unitPrice, priceInclusive, null);
+        }
+    }
 
     /** Cash, mobile money or card only (D-3); mobile money and card need their reference. */
     public record Tender(
