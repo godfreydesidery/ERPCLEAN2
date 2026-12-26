@@ -42,7 +42,11 @@ public record XReadDto(
         BigDecimal expectedCashAmount,
         long invoiceCount,
         List<TenderSubtotalDto> tenderSubtotals,
-        List<PayoutSubtotalDto> payoutSubtotals
+        List<PayoutSubtotalDto> payoutSubtotals,
+        /** ADR-0084 A-4: cash moved to and from the safe, and what was counted at close. */
+        BigDecimal safeDropTotal,
+        BigDecimal topUpTotal,
+        List<PosSessionCountDto> counts
 ) {
 
     /**
@@ -53,6 +57,7 @@ public record XReadDto(
     public XReadDto withoutExpectedCash() {
         return new XReadDto(sessionUid, posTillId, tillName, cashierId, cashierName, branchId,
                 branchName, openedAt, openingFloatAmount, totalSalesAmount, cashTenderAmount,
-                totalPayoutsNetAmount, null, invoiceCount, tenderSubtotals, payoutSubtotals);
+                totalPayoutsNetAmount, null, invoiceCount, tenderSubtotals, payoutSubtotals,
+                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts));
     }
 }

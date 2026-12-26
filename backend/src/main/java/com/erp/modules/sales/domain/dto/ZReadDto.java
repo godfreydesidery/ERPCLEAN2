@@ -55,8 +55,38 @@ public record ZReadDto(
          * {@link ZReadBreakdownDto}). Additive: every field above is unchanged, and a till or app
          * that does not know this field ignores it. Null only where the service runs without it.
          */
-        ZReadBreakdownDto breakdown
+        ZReadBreakdownDto breakdown,
+        /** ADR-0084 A-4: cash moved to and from the safe, and what was counted at close. */
+        BigDecimal safeDropTotal,
+        BigDecimal topUpTotal,
+        List<PosSessionCountDto> counts
 ) {
+
+    /** The same report with what the drawer should have held withheld. */
+    public ZReadDto withoutExpectedCash() {
+        return new ZReadDto(sessionUid, posTillId, tillName, cashierId, cashierName, branchId,
+                branchName, openedAt, closedAt, reconciledAt, openingFloatAmount, totalSalesAmount,
+                cashTenderAmount, totalPayoutsNetAmount, null, countedCashAmount, null,
+                varianceJournalId, invoiceCount, tenderSubtotals, payoutSubtotals, breakdown,
+                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts));
+    }
+
+    /** The shape before the safe and the counts. */
+    public ZReadDto(String sessionUid, Long posTillId, String tillName, Long cashierId,
+                    String cashierName, Long branchId, String branchName, String openedAt,
+                    String closedAt, String reconciledAt, BigDecimal openingFloatAmount,
+                    BigDecimal totalSalesAmount, BigDecimal cashTenderAmount,
+                    BigDecimal totalPayoutsNetAmount, BigDecimal expectedCashAmount,
+                    BigDecimal countedCashAmount, BigDecimal varianceAmount,
+                    Long varianceJournalId, long invoiceCount,
+                    List<TenderSubtotalDto> tenderSubtotals,
+                    List<PayoutSubtotalDto> payoutSubtotals, ZReadBreakdownDto breakdown) {
+        this(sessionUid, posTillId, tillName, cashierId, cashierName, branchId, branchName,
+                openedAt, closedAt, reconciledAt, openingFloatAmount, totalSalesAmount,
+                cashTenderAmount, totalPayoutsNetAmount, expectedCashAmount, countedCashAmount,
+                varianceAmount, varianceJournalId, invoiceCount, tenderSubtotals, payoutSubtotals,
+                breakdown, BigDecimal.ZERO, BigDecimal.ZERO, List.of());
+    }
 
     /** The shape before {@code breakdown}. */
     public ZReadDto(String sessionUid, Long posTillId, String tillName, Long cashierId,
