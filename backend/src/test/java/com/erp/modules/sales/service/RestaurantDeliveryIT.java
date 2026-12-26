@@ -175,6 +175,37 @@ class RestaurantDeliveryIT extends RestaurantServiceITBase {
     }
 
     @Test
+    void anOrderThatCannotBePriced_isCountedAndLeavesTheRestOfTheListsAlone() {
+        RestaurantOrderDto priced = delivery(juma, tacos);
+        RestaurantOrderDto unpriced = delivery(juma, latte);
+        RestaurantOrderDto alone = delivery(asha, latte);
+        for (RestaurantOrderDto o : List.of(priced, unpriced, alone)) {
+            deliveries.sendOut(o.uid(), null);
+        }
+        jdbc.update("DELETE FROM product_prices WHERE product_id = ?", latte.id());
+
+        assertThat(riders.owing(null)).satisfiesExactly(
+                a -> {
+                    assertThat(a.riderName()).isEqualTo("Asha");
+                    assertThat(a.orders()).isEqualTo(1);
+                    assertThat(a.unpriced()).isEqualTo(1);
+                    assertThat(a.amount()).as("unknown, not zero").isNull();
+                },
+                j -> {
+                    assertThat(j.orders()).isEqualTo(2);
+                    assertThat(j.unpriced()).isEqualTo(1);
+                    assertThat(j.amount()).isEqualByComparingTo("14160");
+                });
+        assertThat(deliveries.list(null, null, null, null, null)).extracting(RestaurantOrderDto::uid)
+                .containsExactlyInAnyOrder(priced.uid(), unpriced.uid(), alone.uid());
+        stock(tacos, latte);
+        setCashierCtx();
+        assertThatThrownBy(() -> riders.settle(juma.uid(), settle("u1", priced.uid(), unpriced.uid())))
+                .hasMessageContaining("price");
+        assertThat(invoiceRepo.findAll()).isEmpty();
+    }
+
+    @Test
     void returnedOrder_owesNothing_andCannotBeSettled() {
         RestaurantOrderDto a = delivery(juma, tacos);
         deliveries.sendOut(a.uid(), null);

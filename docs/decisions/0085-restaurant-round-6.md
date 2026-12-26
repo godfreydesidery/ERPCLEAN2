@@ -116,7 +116,9 @@ The order DTO gains `delivery {phone, address, feeAmount, riderUid, riderName, s
 The order stays unpaid under the rider until it is paid. A returned order is then cancelled in the ordinary way.
 All four answer with the order. On `PUT` a field left out stays as it is and an empty `riderUid` takes the rider off. PREPARING -> OUT (needs a rider and an item) -> DELIVERED;
 RETURNED from OUT or DELIVERED. An order paid in advance can still go out. A delivery is never split, merged or moved to a table.
-`GET /api/v1/restaurant/deliveries?branchUid&status&riderUid&from&to` -> orders, by the day they were opened; no dates = every unpaid delivery and today's; `status` is the delivery's. `GET /api/v1/restaurant/riders/owing?branchUid` -> `[{riderUid, riderName, orders, amount}]`.
+`GET /api/v1/restaurant/deliveries?branchUid&status&riderUid&from&to` -> orders, by the day they were opened; no dates = every unpaid delivery and today's; `status` is the delivery's. `GET /api/v1/restaurant/riders/owing?branchUid` -> `[{riderUid, riderName, orders, amount, unpriced}]`.
+An order that cannot be priced (an item without a price, say) never fails either list: `orders` counts it, `unpriced` says how many there are and `amount` is the total of
+the others, null when none could be priced. In the deliveries list `amountDue` is null for every order without a printed bill. `settle` still refuses such an order.
 `POST /api/v1/restaurant/riders/uid/{uid}/settle` `{sessionUid, orderUids[], tenderType, cashBankAccountId?, customerId, currency, idempotencyKey}` pays each order in full, all or none.
 Also `reference?` and `ageVerified?`; the key is at most 50 characters. An order that names its own customer is sold to that customer. CASH, MOBILE_MONEY or CARD. Owing counts the unpaid orders
 that are OUT or DELIVERED: the printed bill's total, else today's price. Answer `{riderUid, riderName, total, currency, payments:[{order, invoice}]}`; a refusal reads like `pay`'s.
