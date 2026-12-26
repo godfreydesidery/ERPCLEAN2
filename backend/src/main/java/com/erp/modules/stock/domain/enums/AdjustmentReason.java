@@ -31,6 +31,12 @@ public enum AdjustmentReason {
      */
     OPENING_STOCK,
 
+    /** Kitchen waste and voided cooked food; charged to food waste, never typed as an adjustment. */
+    WASTE,
+
+    /** Food eaten by staff; charged to staff meals, never typed as an adjustment. */
+    STAFF_MEAL,
+
     /** Any other reason — the free-text {@code note} should accompany this choice. */
     OTHER;
 
@@ -45,6 +51,7 @@ public enum AdjustmentReason {
         return switch (this) {
             case COUNT_CORRECTION, RECEIPT_CORRECTION -> mayCorrect;
             case OPENING_STOCK -> !decrease;
+            case WASTE, STAFF_MEAL -> false;
             case DAMAGE, EXPIRY, SHRINKAGE, OTHER -> mayCorrect && (!decrease || serialTracked);
         };
     }

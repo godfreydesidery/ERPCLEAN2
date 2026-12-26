@@ -327,6 +327,15 @@ public class ProductController {
         return productService.addComponent(uid, request);
     }
 
+    /** Changes the quantity and yield of one recipe line in place (ADR-0085 B-3). */
+    @PutMapping("/uid/{uid}/components/{componentUid}")
+    @PreAuthorize("@perm.scoped(#uid,'product','PRODUCT.MANAGE')")
+    public ProductComponentDto updateComponent(
+            @PathVariable String uid, @PathVariable String componentUid,
+            @Valid @RequestBody com.erp.modules.products.domain.dto.UpdateComponentRequest request) {
+        return productService.updateComponent(uid, componentUid, request);
+    }
+
     @DeleteMapping("/uid/{uid}/components/{componentUid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("@perm.scoped(#uid,'product','PRODUCT.MANAGE')")

@@ -26,6 +26,8 @@ import java.util.Objects;
 @Table(name = "stock_write_offs")
 public class StockWriteOff extends UidEntity {
 
+    private static final int NOTE_MAX = 500;
+
     @Column(name = "company_id", nullable = false, updatable = false)
     private Long companyId;
 
@@ -123,6 +125,16 @@ public class StockWriteOff extends UidEntity {
         this.note = note;
         this.lines.clear();
         touch(actorId);
+    }
+
+    /**
+     * Names the dishes whose ingredients the lines hold, so whoever approves sees what was cooked
+     * (ADR-0085 B-1). Shortened to fit; the lines are what is written off.
+     */
+    public void nameDishes(String dishes) {
+        requireStatus(WriteOffStatus.DRAFT, "Only a draft write-off can be changed.");
+        String text = note == null ? dishes : note + " (" + dishes + ")";
+        note = text.length() > NOTE_MAX ? text.substring(0, NOTE_MAX) : text;
     }
 
     public void addLine(StockWriteOffLine line) {

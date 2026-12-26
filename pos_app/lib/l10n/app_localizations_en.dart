@@ -4742,4 +4742,749 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get poleThanks => 'THANK YOU';
+
+  @override
+  String get msgOrderDelivery => 'Delivery';
+
+  @override
+  String get enumLabelTenderDeposit => 'Booking deposit';
+
+  @override
+  String get enumLabelPayoutTips => 'Tips paid to waiters';
+
+  @override
+  String get enumLabelPayoutDepositRefund => 'Booking deposits given back';
+
+  @override
+  String get soldOutBadge => 'Sold out';
+
+  @override
+  String soldOutLeftBadge(String n) {
+    return '$n left';
+  }
+
+  @override
+  String soldOutRefused(String name) {
+    return '$name is sold out.';
+  }
+
+  @override
+  String soldOutOnlyLeft(String name, String n) {
+    return 'Only $n left of $name.';
+  }
+
+  @override
+  String soldOutBackOn(String name) {
+    return '$name is available again.';
+  }
+
+  @override
+  String soldOutMarked(String name) {
+    return '$name is marked sold out.';
+  }
+
+  @override
+  String soldOutLimited(String name, String n) {
+    return '$name: $n left to sell.';
+  }
+
+  @override
+  String get soldOutTitle => 'Sold out today';
+
+  @override
+  String get soldOutMenuSubtitle =>
+      'Mark what is finished, or how many are left';
+
+  @override
+  String get soldOutFind => 'Find an item to mark';
+
+  @override
+  String get soldOutNone => 'Nothing is sold out.';
+
+  @override
+  String soldOutMarkedBy(String name) {
+    return 'Marked by $name';
+  }
+
+  @override
+  String get soldOutAvailable => 'Available again';
+
+  @override
+  String get soldOutTodayOnly =>
+      'The list is cleared by itself for the next business day.';
+
+  @override
+  String get soldOutHowManyLeft => 'How many are left?';
+
+  @override
+  String get soldOutSetLeft => 'Sell only this many';
+
+  @override
+  String moneyMaybeRecorded(String msg) {
+    return '$msg It may already be recorded.';
+  }
+
+  @override
+  String get moneyNowRecorded => 'It is recorded now.';
+
+  @override
+  String get moneyNoAnswer =>
+      'No answer from the server. It may already be recorded. Try again: it is never recorded twice.';
+
+  @override
+  String get moneyUnfinishedTitle => 'Finish this first';
+
+  @override
+  String get moneyUnfinishedBody =>
+      'The server never answered, so this may or may not be recorded. Send it again: it is never recorded twice.';
+
+  @override
+  String get moneyRemoveEntry => 'Remove it';
+
+  @override
+  String get moneyLater => 'Later';
+
+  @override
+  String get moneySendAgain => 'Send again';
+
+  @override
+  String get moneyPaidBy => 'Paid by';
+
+  @override
+  String get moneySlipNoPrinter =>
+      'It is recorded. No receipt printer is set up, so no slip was printed.';
+
+  @override
+  String moneySlipNotPrinted(String error) {
+    return 'It is recorded, but the slip did not print: $error';
+  }
+
+  @override
+  String get moneyMobileRefNeeded => 'Enter the mobile money reference.';
+
+  @override
+  String get moneyReference => 'Reference number';
+
+  @override
+  String get moneyReferenceOptional => 'Reference number (optional)';
+
+  @override
+  String get tipTitle => 'Tip';
+
+  @override
+  String get tipAdd => 'Tip';
+
+  @override
+  String get tipHint =>
+      'The tip goes to the waiter. It is not part of the bill.';
+
+  @override
+  String get tipNone => 'No tip';
+
+  @override
+  String get tipCheckTitle => 'Is this tip right?';
+
+  @override
+  String tipCheckBody(String tip, String total) {
+    return 'The tip is $tip on a bill of $total.';
+  }
+
+  @override
+  String get tipCheckChange => 'Change it';
+
+  @override
+  String get tipCheckYes => 'Yes, it is right';
+
+  @override
+  String get tipNotOffered => 'This server does not record tips yet.';
+
+  @override
+  String tipRecorded(String amount, String name) {
+    return 'Tip of $amount recorded for $name.';
+  }
+
+  @override
+  String get tipVoidTitle => 'Remove tip';
+
+  @override
+  String get tipVoid => 'Remove';
+
+  @override
+  String tipForOrder(String order) {
+    return 'Tip for $order';
+  }
+
+  @override
+  String tipGoesTo(String name) {
+    return 'Goes to $name';
+  }
+
+  @override
+  String get tipPayTitle => 'Pay waiter\'s tips';
+
+  @override
+  String get tipPaySubtitle => 'Hand a waiter their tips from the drawer';
+
+  @override
+  String get tipPayNone => 'No tips are waiting to be paid.';
+
+  @override
+  String tipPayTooMuch(String amount) {
+    return 'Only $amount is waiting for this waiter.';
+  }
+
+  @override
+  String tipPayDetail(String amount, String name) {
+    return 'Pay tips of $amount to $name';
+  }
+
+  @override
+  String tipPaid(String amount, String name) {
+    return '$amount in tips paid to $name.';
+  }
+
+  @override
+  String get tipPayAction => 'Pay out';
+
+  @override
+  String get tipPayWho => 'Waiter';
+
+  @override
+  String get tipPayHint =>
+      'Cash from the drawer. A slip prints for the waiter to sign.';
+
+  @override
+  String get bookStatusBooked => 'Booked';
+
+  @override
+  String get bookStatusSeated => 'Arrived';
+
+  @override
+  String get bookStatusNoShow => 'Did not come';
+
+  @override
+  String get bookStatusCancelled => 'Cancelled';
+
+  @override
+  String get bookReserved => 'Reserved';
+
+  @override
+  String bookReservedAt(String time) {
+    return 'Reserved $time';
+  }
+
+  @override
+  String bookReservedTitle(String table) {
+    return '$table is reserved';
+  }
+
+  @override
+  String bookReservedBody(String name, int people, String time) {
+    return 'For $name, $people people, at $time.';
+  }
+
+  @override
+  String get bookSeatAnyway => 'Seat others here';
+
+  @override
+  String get bookNotOffered => 'This server does not take bookings yet.';
+
+  @override
+  String bookSaved(String name) {
+    return 'Booking for $name saved.';
+  }
+
+  @override
+  String get bookWhichTable => 'Which table?';
+
+  @override
+  String get bookGiveBackFirst => 'Give the deposit back first, then cancel.';
+
+  @override
+  String bookCancelTitle(String name) {
+    return 'Cancel the booking for $name?';
+  }
+
+  @override
+  String get bookCancel => 'Cancel booking';
+
+  @override
+  String get bookCancelled => 'Booking cancelled.';
+
+  @override
+  String bookNoShowTitle(String name) {
+    return 'Did $name not come?';
+  }
+
+  @override
+  String get bookNoShowDeposit =>
+      'The deposit stays here until it is given back or kept.';
+
+  @override
+  String get bookNoShow => 'Did not come';
+
+  @override
+  String get bookNoShowSaved => 'Marked as did not come.';
+
+  @override
+  String get bookNeedsShift => 'Open a shift first.';
+
+  @override
+  String bookDepositTaken(String money) {
+    return 'Deposit of $money taken.';
+  }
+
+  @override
+  String bookDepositGivenBack(String money) {
+    return 'Deposit of $money given back.';
+  }
+
+  @override
+  String bookDepositKept(String money) {
+    return 'Deposit of $money kept.';
+  }
+
+  @override
+  String get bookTitle => 'Bookings';
+
+  @override
+  String get bookDayBefore => 'Day before';
+
+  @override
+  String get bookDayAfter => 'Day after';
+
+  @override
+  String bookToday(String date) {
+    return 'Today, $date';
+  }
+
+  @override
+  String get bookNew => 'New booking';
+
+  @override
+  String get bookEdit => 'Change booking';
+
+  @override
+  String get bookNone => 'No bookings on this day.';
+
+  @override
+  String get bookTakeDeposit => 'Take a deposit';
+
+  @override
+  String get bookGiveBack => 'Give the deposit back';
+
+  @override
+  String get bookKeepDeposit => 'Keep the deposit';
+
+  @override
+  String bookDepositHeld(String money) {
+    return 'Deposit held: $money';
+  }
+
+  @override
+  String get bookArrived => 'They have arrived';
+
+  @override
+  String get bookNameNeeded => 'Enter the guest\'s name.';
+
+  @override
+  String get bookPartyNeeded => 'Enter how many people.';
+
+  @override
+  String get bookGuestName => 'Guest name';
+
+  @override
+  String get bookPhone => 'Phone';
+
+  @override
+  String get bookPeople => 'People';
+
+  @override
+  String get bookHowLong => 'How long';
+
+  @override
+  String bookHours(String h) {
+    return '$h h';
+  }
+
+  @override
+  String get bookTables => 'Tables (leave empty to choose on arrival)';
+
+  @override
+  String get bookNote => 'Note';
+
+  @override
+  String bookOnlyHeld(String money) {
+    return 'Only $money is held.';
+  }
+
+  @override
+  String get bookTakeDepositHint =>
+      'It comes off the bill when the guests arrive. A slip prints.';
+
+  @override
+  String get bookGiveBackHint => 'Cash from the drawer. A manager approves it.';
+
+  @override
+  String bookKeepDepositHint(String money) {
+    return 'The guests did not come. $money becomes the restaurant\'s. A manager approves it.';
+  }
+
+  @override
+  String get dlvPreparing => 'Preparing';
+
+  @override
+  String get dlvOut => 'Out for delivery';
+
+  @override
+  String get dlvDelivered => 'Delivered';
+
+  @override
+  String get dlvReturned => 'Came back';
+
+  @override
+  String get dlvNameNeeded => 'Enter the customer\'s name.';
+
+  @override
+  String get dlvPhoneNeeded => 'Enter a phone number.';
+
+  @override
+  String get dlvAddressNeeded => 'Enter where it goes.';
+
+  @override
+  String get dlvNew => 'New delivery';
+
+  @override
+  String get dlvChange => 'Delivery details';
+
+  @override
+  String get dlvCustomerName => 'Customer name';
+
+  @override
+  String get dlvAddress => 'Address or directions';
+
+  @override
+  String dlvFee(String currency) {
+    return 'Delivery fee ($currency)';
+  }
+
+  @override
+  String get dlvRider => 'Rider';
+
+  @override
+  String get dlvRiderLater => 'Choose later';
+
+  @override
+  String get dlvStart => 'Start order';
+
+  @override
+  String get dlvWhichRider => 'Which rider?';
+
+  @override
+  String get dlvNoRiders =>
+      'No riders yet. Add them under Deliveries > Riders.';
+
+  @override
+  String get dlvNotOffered => 'This server does not take delivery orders yet.';
+
+  @override
+  String dlvOutSaved(String order) {
+    return '$order is out for delivery.';
+  }
+
+  @override
+  String dlvReturnedTitle(String order) {
+    return '$order came back?';
+  }
+
+  @override
+  String get dlvCameBack => 'It came back';
+
+  @override
+  String get dlvReturnedHint => 'Say why, for example nobody was there.';
+
+  @override
+  String dlvReturnedSaved(String order) {
+    return '$order came back. Void or cancel it if it will not be sold.';
+  }
+
+  @override
+  String get dlvSaved => 'Delivery details saved.';
+
+  @override
+  String get dlvTitle => 'Deliveries';
+
+  @override
+  String get dlvMoneyFromRider => 'Money from rider';
+
+  @override
+  String get dlvRiders => 'Riders';
+
+  @override
+  String get dlvNone => 'No deliveries.';
+
+  @override
+  String get dlvOpenOrder => 'Open the order';
+
+  @override
+  String get dlvCancelled => 'Cancelled';
+
+  @override
+  String get dlvPaid => 'Paid';
+
+  @override
+  String get dlvSendOut => 'Send out';
+
+  @override
+  String dlvDeliveredSaved(String order) {
+    return '$order is delivered.';
+  }
+
+  @override
+  String get dlvMore => 'More';
+
+  @override
+  String get dlvRiderNameNeeded => 'Enter the rider\'s name.';
+
+  @override
+  String get dlvRiderName => 'Rider name';
+
+  @override
+  String get dlvAddRider => 'Add rider';
+
+  @override
+  String get dlvNoCustomer => 'Choose the customer for cash sales first.';
+
+  @override
+  String get dlvNothingOwed => 'No rider has money to bring.';
+
+  @override
+  String dlvMoneyTaken(String money, String name) {
+    return '$money received from $name.';
+  }
+
+  @override
+  String dlvOrders(int n) {
+    return 'Orders: $n';
+  }
+
+  @override
+  String get dlvPickOrders => 'Tick the orders that are being paid.';
+
+  @override
+  String dlvMoneyFromRiderName(String name) {
+    return 'Money from $name';
+  }
+
+  @override
+  String get dlvToCollect => 'To collect';
+
+  @override
+  String dlvFeeIncluded(String amount) {
+    return 'Includes delivery fee $amount';
+  }
+
+  @override
+  String chargeIncluded(String percent) {
+    return 'Includes service charge $percent%';
+  }
+
+  @override
+  String get chargeRemoveTitle => 'Remove service charge';
+
+  @override
+  String get chargeRemove => 'Remove charge';
+
+  @override
+  String get chargeRemoveHint => 'Why does this table not pay it?';
+
+  @override
+  String get chargeRemoved => 'Service charge removed';
+
+  @override
+  String get chargeRestore => 'Put service charge back';
+
+  @override
+  String get chargeRestored => 'Service charge is back on the bill.';
+
+  @override
+  String get cookedTitle => 'Was the food cooked?';
+
+  @override
+  String get cookedBody => 'Food or drinks already made are counted as wasted.';
+
+  @override
+  String get cookedYes => 'Yes, already made';
+
+  @override
+  String get cookedNo => 'No, not made';
+
+  @override
+  String payServiceCharge(String percent) {
+    return 'Service charge $percent%';
+  }
+
+  @override
+  String get payDeliveryFee => 'Delivery fee';
+
+  @override
+  String payUseDeposit(String amount) {
+    return 'Use the booking deposit ($amount)';
+  }
+
+  @override
+  String get payDepositUsed => 'Booking deposit';
+
+  @override
+  String get payLeftToPay => 'To pay now';
+
+  @override
+  String payTipAmount(String amount) {
+    return 'Tip $amount';
+  }
+
+  @override
+  String get payChangeAfterTip => 'Change to give, after the tip';
+
+  @override
+  String get payCollectTip => 'Still to collect for the tip';
+
+  @override
+  String get stepUpServiceChargeTitle => 'Manager approval — service charge';
+
+  @override
+  String get stepUpServiceChargePurpose =>
+      'Take the service charge off this order, or put it back.';
+
+  @override
+  String get stepUpTipPayoutTitle => 'Manager approval — waiter\'s tips';
+
+  @override
+  String get stepUpTipPayoutPurpose =>
+      'Hand a waiter their tips from the drawer.';
+
+  @override
+  String get stepUpDepositRefundTitle => 'Manager approval — give deposit back';
+
+  @override
+  String get stepUpDepositRefundPurpose =>
+      'Give a booking deposit back in cash.';
+
+  @override
+  String get stepUpDepositKeepTitle => 'Manager approval — keep deposit';
+
+  @override
+  String get stepUpDepositKeepPurpose =>
+      'Keep the deposit of guests who did not come.';
+
+  @override
+  String get stepUpAbandonMoneyTitle =>
+      'Manager approval — remove an unknown entry';
+
+  @override
+  String get stepUpAbandonMoneyPurpose =>
+      'Stop asking about a tip, deposit or rider\'s money whose result is still unknown.';
+
+  @override
+  String get prtSlipDelivery => 'DELIVERY';
+
+  @override
+  String get prtBillDelivery => 'Delivery';
+
+  @override
+  String get prtDeliveryPhone => 'Phone';
+
+  @override
+  String get prtDeliveryAddress => 'Deliver to';
+
+  @override
+  String prtBillServiceCharge(String percent) {
+    return 'Service charge $percent%';
+  }
+
+  @override
+  String get prtBillDeliveryFee => 'Delivery fee';
+
+  @override
+  String get prtBillDeposit => 'Deposit paid';
+
+  @override
+  String prtBillToPay(String currency) {
+    return 'TO PAY $currency';
+  }
+
+  @override
+  String get prtMoneyShift => 'Shift';
+
+  @override
+  String get prtMoneyAmount => 'Amount';
+
+  @override
+  String get prtTipPayout => 'TIPS PAID';
+
+  @override
+  String get prtTipWaiter => 'Waiter';
+
+  @override
+  String get prtTipSignature => 'Waiter signature:';
+
+  @override
+  String get prtDepositTaken => 'BOOKING DEPOSIT';
+
+  @override
+  String get prtDepositGivenBack => 'DEPOSIT GIVEN BACK';
+
+  @override
+  String get prtDepositBooking => 'Booking';
+
+  @override
+  String get prtDepositGuest => 'Guest';
+
+  @override
+  String get prtDepositPhone => 'Phone';
+
+  @override
+  String get prtDepositFor => 'For';
+
+  @override
+  String get prtDepositTable => 'Table';
+
+  @override
+  String get prtDepositPaidBy => 'Paid by';
+
+  @override
+  String get prtDepositReference => 'Reference';
+
+  @override
+  String get prtDepositReason => 'Reason';
+
+  @override
+  String get prtRiderMoney => 'MONEY FROM RIDER';
+
+  @override
+  String get prtRider => 'Rider';
+
+  @override
+  String get prtRiderSignature => 'Rider signature:';
+
+  @override
+  String get prtTenderDeposit => 'BOOKING DEPOSIT';
+
+  @override
+  String get sessionTips => 'Waiters\' tips (not in sales)';
+
+  @override
+  String get sessionTipsCash => 'Tips in cash';
+
+  @override
+  String get sessionDepositsCash => 'Booking deposits in cash';
+
+  @override
+  String get prtTipsNotSales => 'Tips (not in sales)';
+
+  @override
+  String get prtTipsCash => 'Tips (cash)';
+
+  @override
+  String get prtDepositsCash => 'Booking deposits (cash)';
 }

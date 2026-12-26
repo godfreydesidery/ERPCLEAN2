@@ -1,6 +1,7 @@
 package com.erp.modules.sales.domain.dto;
 
 import com.erp.modules.sales.domain.enums.TenderType;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -85,8 +86,30 @@ public record PosSaleRequest(
          * an on-account sale over the customer's credit limit. Re-verified server-side at finalise;
          * ignored when the sale is within the limit or the cashier holds the authority themselves.
          */
-        @Size(max = 26) String creditAuthorisedByUid
+        @Size(max = 26) String creditAuthorisedByUid,
+        /** ADR-0085 A-3: set by the server for a restaurant bill; never read from a request body. */
+        @JsonIgnore List<BillExtra> billExtras,
+        /** ADR-0085 C-2: the booking deposit used on this bill; set by the server, never by a request. */
+        @JsonIgnore BigDecimal depositAmount
 ) {
+
+    /** Every field a client may send. */
+    public PosSaleRequest(String sessionUid, Long customerId, Long agentId, String currency,
+                          List<LineItem> lines, List<PosTender> tenders,
+                          BigDecimal tenderedAmount, String notes, Boolean ageVerified,
+                          Boolean belowCostApproved, java.time.Instant capturedAt,
+                          Boolean onAccount, String creditAuthorisedByUid) {
+        this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
+                ageVerified, belowCostApproved, capturedAt, onAccount, creditAuthorisedByUid, null,
+                null);
+    }
+
+    /** The same sale with exactly these server-only parts, which only the restaurant payment has. */
+    public PosSaleRequest withServerParts(List<BillExtra> extras, BigDecimal deposit) {
+        return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
+                tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
+                creditAuthorisedByUid, extras, deposit);
+    }
 
     /** Back-compat: every field up to {@code capturedAt}, no sale on account (pre-G-44 callers). */
     public PosSaleRequest(String sessionUid, Long customerId, Long agentId, String currency,

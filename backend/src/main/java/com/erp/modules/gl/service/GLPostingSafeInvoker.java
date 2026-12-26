@@ -51,6 +51,9 @@ import org.springframework.transaction.interceptor.TransactionAspectSupport;
 @Component
 public class GLPostingSafeInvoker {
 
+    /** Stored with a failed posting only when the sale carried a service charge (ADR-0085 A-4). */
+    static final String SERVICE_CHARGE_NET = "serviceChargeNet";
+
     private static final Logger log = LoggerFactory.getLogger(GLPostingSafeInvoker.class);
 
     private final GLPostingService     postingService;
@@ -61,6 +64,8 @@ public class GLPostingSafeInvoker {
     private final CashBankAccountResolver cashBankAccounts;
     /** ACC-02: makes each swallowed failure durable and re-postable. Null only in unit fixtures. */
     private final GlPostingFailureRecorder failures;
+    /** ADR-0085: opens the service charge account on first use. Null only in unit fixtures. */
+    private final RestaurantGlAccounts restaurantAccounts;
 
     @Autowired
     public GLPostingSafeInvoker(GLPostingService    postingService,
@@ -68,13 +73,25 @@ public class GLPostingSafeInvoker {
                                 FxDocumentConverter fxConverter,
                                 CompanyRepository   companies,
                                 CashBankAccountResolver cashBankAccounts,
-                                GlPostingFailureRecorder failures) {
+                                GlPostingFailureRecorder failures,
+                                RestaurantGlAccounts restaurantAccounts) {
         this.postingService   = postingService;
         this.configResolver   = configResolver;
         this.fxConverter      = fxConverter;
         this.companies        = companies;
         this.cashBankAccounts = cashBankAccounts;
         this.failures         = failures;
+        this.restaurantAccounts = restaurantAccounts;
+    }
+
+    /** Unit-fixture form that posts no restaurant charge. */
+    public GLPostingSafeInvoker(GLPostingService    postingService,
+                                GLConfigResolver    configResolver,
+                                FxDocumentConverter fxConverter,
+                                CompanyRepository   companies,
+                                CashBankAccountResolver cashBankAccounts,
+                                GlPostingFailureRecorder failures) {
+        this(postingService, configResolver, fxConverter, companies, cashBankAccounts, failures, null);
     }
 
     /** Unit-fixture form with tender resolution but no failure recording. */
@@ -136,7 +153,7 @@ public class GLPostingSafeInvoker {
                     .orElse("TZS");
             return postSale(companyId, branchId, invoiceUid, currency, gross, net, vat, cashSale,
                     List.of(), postingDate, costCentreValueId, departmentValueId,
-                    projectId, projectTaskId, baseCurrency);
+                    projectId, projectTaskId, baseCurrency, null);
         } catch (Exception ex) {
             rollBackQuietly();
             log.warn("GLPostingSafeInvoker: sale GL post failed for company={} invoice={} — "
@@ -144,7 +161,7 @@ public class GLPostingSafeInvoker {
                     companyId, invoiceUid, ex.getMessage());
             recordSaleFailure(companyId, branchId, invoiceUid, currency, gross, net, vat,
                     cashSale, List.of(), postingDate, costCentreValueId, departmentValueId,
-                    projectId, projectTaskId, ex);
+                    projectId, projectTaskId, null, ex);
             return null;
         }
     }
@@ -159,11 +176,12 @@ public class GLPostingSafeInvoker {
                                    BigDecimal vat, boolean cashSale,
                                    List<InvoicePostingTenderDto> tenders, LocalDate postingDate,
                                    Long costCentreValueId, Long departmentValueId,
-                                   Long projectId, Long projectTaskId, Exception ex) {
+                                   Long projectId, Long projectTaskId,
+                                   BigDecimal serviceChargeNet, Exception ex) {
         if (failures == null) {
             return;
         }
-        failures.record(GlPostingFailure.of(GlPostingFailureKind.SALE, companyId, branchId,
+        GlPostingFailure failure = GlPostingFailure.of(GlPostingFailureKind.SALE, companyId, branchId,
                         JournalSourceType.SALES, invoiceUid, null, postingDate)
                 .amount(gross)
                 .arg("currency", currency)
@@ -175,7 +193,21 @@ public class GLPostingSafeInvoker {
                 .arg("costCentreValueId", costCentreValueId)
                 .arg("departmentValueId", departmentValueId)
                 .arg("projectId", projectId)
-                .arg("projectTaskId", projectTaskId), ex);
+                .arg("projectTaskId", projectTaskId);
+        failures.record(isCharged(serviceChargeNet)
+                ? failure.arg(SERVICE_CHARGE_NET, serviceChargeNet) : failure, ex);
+    }
+
+    private static boolean isCharged(BigDecimal serviceChargeNet) {
+        return serviceChargeNet != null && serviceChargeNet.signum() > 0;
+    }
+
+    /** ADR-0085 A-4: the income account of the service charge, opened the first time it is needed. */
+    private Long serviceChargeAccountId(Long companyId) {
+        if (restaurantAccounts != null) {
+            restaurantAccounts.ensure(companyId, GlConfigKey.SERVICE_CHARGE_REVENUE);
+        }
+        return configResolver.resolve(companyId, GlConfigKey.SERVICE_CHARGE_REVENUE).getId();
     }
 
     /**
@@ -193,6 +225,9 @@ public class GLPostingSafeInvoker {
      * account is deliberately NOT used as a fallback: POS payouts and session variances post to
      * {@code CASH}, so moving the drawer's sales elsewhere would split one drawer across two GL
      * accounts.
+     *
+     * @param serviceChargeNet the part of {@code net} that is a restaurant's service charge
+     *                         (ADR-0085 A-4), credited to its own income account; null or 0 for none
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public JournalEntryDto postSaleWithTendersInNewTx(Long companyId, Long branchId,
@@ -203,7 +238,8 @@ public class GLPostingSafeInvoker {
                                                       LocalDate postingDate,
                                                       Long costCentreValueId,
                                                       Long departmentValueId,
-                                                      Long projectId, Long projectTaskId) {
+                                                      Long projectId, Long projectTaskId,
+                                                      BigDecimal serviceChargeNet) {
         try {
             JournalEntryDto existing = alreadyPosted(companyId, JournalSourceType.SALES, invoiceUid);
             if (existing != null) {
@@ -214,7 +250,7 @@ public class GLPostingSafeInvoker {
                     .orElse("TZS");
             return postSale(companyId, branchId, invoiceUid, currency, gross, net, vat, cashSale,
                     tenders == null ? List.of() : tenders, postingDate, costCentreValueId,
-                    departmentValueId, projectId, projectTaskId, baseCurrency);
+                    departmentValueId, projectId, projectTaskId, baseCurrency, serviceChargeNet);
         } catch (Exception ex) {
             rollBackQuietly();
             log.warn("GLPostingSafeInvoker: sale GL post failed for company={} invoice={} — "
@@ -222,9 +258,25 @@ public class GLPostingSafeInvoker {
                     companyId, invoiceUid, ex.getMessage());
             recordSaleFailure(companyId, branchId, invoiceUid, currency, gross, net, vat,
                     cashSale, tenders, postingDate, costCentreValueId, departmentValueId,
-                    projectId, projectTaskId, ex);
+                    projectId, projectTaskId, serviceChargeNet, ex);
             return null;
         }
+    }
+
+    /** A sale without a service charge. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public JournalEntryDto postSaleWithTendersInNewTx(Long companyId, Long branchId,
+                                                      String invoiceUid, String currency,
+                                                      BigDecimal gross, BigDecimal net,
+                                                      BigDecimal vat, boolean cashSale,
+                                                      List<InvoicePostingTenderDto> tenders,
+                                                      LocalDate postingDate,
+                                                      Long costCentreValueId,
+                                                      Long departmentValueId,
+                                                      Long projectId, Long projectTaskId) {
+        return postSaleWithTendersInNewTx(companyId, branchId, invoiceUid, currency, gross, net,
+                vat, cashSale, tenders, postingDate, costCentreValueId, departmentValueId,
+                projectId, projectTaskId, null);
     }
 
     /**
@@ -242,6 +294,9 @@ public class GLPostingSafeInvoker {
      *
      * <p>Own REQUIRES_NEW transaction and never propagates, like every poster here; a failure is
      * recorded for re-post (ACC-02, kind {@code SALE_RETURN}) and returns null.
+     *
+     * @param serviceChargeNet the returned service charge inside {@code net} (ADR-0085 A-4), taken
+     *                         back from its own income account; null or 0 for none
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public JournalEntryDto postSaleReturnInNewTx(Long companyId, Long branchId, String returnUid,
@@ -249,7 +304,7 @@ public class GLPostingSafeInvoker {
                                                  BigDecimal gross, BigDecimal net, BigDecimal vat,
                                                  LocalDate postingDate, Long costCentreValueId,
                                                  Long departmentValueId, Long projectId,
-                                                 Long projectTaskId) {
+                                                 Long projectTaskId, BigDecimal serviceChargeNet) {
         try {
             JournalEntryDto existing =
                     alreadyPosted(companyId, JournalSourceType.SALES_REVERSAL, returnUid);
@@ -271,10 +326,21 @@ public class GLPostingSafeInvoker {
 
             String label = returnNumber != null ? returnNumber : returnUid;
             List<LineDraft> lines = new ArrayList<>();
-            if (baseNet.signum() > 0) {
-                lines.add(new LineDraft(revenueAcct.getId(), baseNet, BigDecimal.ZERO,
+            BigDecimal baseCharge = isCharged(serviceChargeNet)
+                    ? fxConverter.toBase(serviceChargeNet, currency, companyId, postingDate)
+                            .baseAmount()
+                    : BigDecimal.ZERO;
+            BigDecimal baseSales = baseNet.subtract(baseCharge);
+            if (baseSales.signum() > 0) {
+                lines.add(new LineDraft(revenueAcct.getId(), baseSales, BigDecimal.ZERO,
                         baseCurrency, "Sales return revenue — " + label, costCentreValueId,
                         departmentValueId, null, null, projectId, projectTaskId, null));
+            }
+            if (baseCharge.signum() > 0) {
+                lines.add(new LineDraft(serviceChargeAccountId(companyId), baseCharge,
+                        BigDecimal.ZERO, baseCurrency, "Service charge returned — " + label,
+                        costCentreValueId, departmentValueId, null, null, projectId, projectTaskId,
+                        null));
             }
             if (baseVat.signum() > 0) {
                 lines.add(new LineDraft(vatPayableAcct.getId(), baseVat, BigDecimal.ZERO,
@@ -292,7 +358,8 @@ public class GLPostingSafeInvoker {
                             + "GL not configured or period closed. error={}",
                     companyId, returnUid, ex.getMessage());
             if (failures != null) {
-                failures.record(GlPostingFailure.of(GlPostingFailureKind.SALE_RETURN, companyId,
+                GlPostingFailure failure = GlPostingFailure.of(
+                                GlPostingFailureKind.SALE_RETURN, companyId,
                                 branchId, JournalSourceType.SALES_REVERSAL, returnUid,
                                 returnNumber, postingDate)
                         .amount(gross)
@@ -304,10 +371,25 @@ public class GLPostingSafeInvoker {
                         .arg("costCentreValueId", costCentreValueId)
                         .arg("departmentValueId", departmentValueId)
                         .arg("projectId", projectId)
-                        .arg("projectTaskId", projectTaskId), ex);
+                        .arg("projectTaskId", projectTaskId);
+                failures.record(isCharged(serviceChargeNet)
+                        ? failure.arg(SERVICE_CHARGE_NET, serviceChargeNet) : failure, ex);
             }
             return null;
         }
+    }
+
+    /** A return without a service charge. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public JournalEntryDto postSaleReturnInNewTx(Long companyId, Long branchId, String returnUid,
+                                                 String returnNumber, String currency,
+                                                 BigDecimal gross, BigDecimal net, BigDecimal vat,
+                                                 LocalDate postingDate, Long costCentreValueId,
+                                                 Long departmentValueId, Long projectId,
+                                                 Long projectTaskId) {
+        return postSaleReturnInNewTx(companyId, branchId, returnUid, returnNumber, currency, gross,
+                net, vat, postingDate, costCentreValueId, departmentValueId, projectId,
+                projectTaskId, null);
     }
 
     /**
@@ -337,7 +419,8 @@ public class GLPostingSafeInvoker {
                                      BigDecimal vat, boolean cashSale,
                                      List<InvoicePostingTenderDto> tenders, LocalDate postingDate,
                                      Long costCentreValueId, Long departmentValueId,
-                                     Long projectId, Long projectTaskId, String baseCurrency) {
+                                     Long projectId, Long projectTaskId, String baseCurrency,
+                                     BigDecimal serviceChargeNet) {
         // Convert each leg independently HALF_UP, then compute ONE debit leg as the BALANCING
         // PLUG so Σbase == 0 exactly, absorbing any rounding residual. (D-3/D-8)
         ConvertedAmount netConv = fxConverter.toBase(net, currency, companyId, postingDate);
@@ -434,9 +517,22 @@ public class GLPostingSafeInvoker {
             }
         }
         // CR Sales Revenue — base amount, carry dimension + project tag (ADR-0025 D-6 / ADR-0033 D-4c)
-        lines.add(new LineDraft(revenueAcct.getId(), BigDecimal.ZERO, baseNet, postCurrency,
-                "Sales revenue", costCentreValueId, departmentValueId, null, null,
-                projectId, projectTaskId, null));
+        // ADR-0085 A-4: the service charge goes to its own account; revenue is the rest, so the
+        // credits still add up to baseNet whatever the rounding.
+        BigDecimal baseCharge = isCharged(serviceChargeNet)
+                ? fxConverter.toBase(serviceChargeNet, currency, companyId, postingDate).baseAmount()
+                : BigDecimal.ZERO;
+        BigDecimal baseSales = baseNet.subtract(baseCharge);
+        if (baseCharge.signum() == 0 || baseSales.signum() != 0) {
+            lines.add(new LineDraft(revenueAcct.getId(), BigDecimal.ZERO, baseSales, postCurrency,
+                    "Sales revenue", costCentreValueId, departmentValueId, null, null,
+                    projectId, projectTaskId, null));
+        }
+        if (baseCharge.signum() > 0) {
+            lines.add(new LineDraft(serviceChargeAccountId(companyId), BigDecimal.ZERO, baseCharge,
+                    postCurrency, "Service charge", costCentreValueId, departmentValueId, null,
+                    null, projectId, projectTaskId, null));
+        }
         if (vat != null && vat.compareTo(BigDecimal.ZERO) > 0) {
             // CR VAT Payable — base amount, untagged
             lines.add(new LineDraft(vatPayableAcct.getId(), BigDecimal.ZERO, baseVat,
@@ -458,6 +554,10 @@ public class GLPostingSafeInvoker {
         // V110: complimentary is an expense, never cash.
         if ("COMPLIMENTARY".equals(tender.tenderType())) {
             return configResolver.resolve(companyId, GlConfigKey.COMPLIMENTARY_EXPENSE).getId();
+        }
+        // V142: a deposit was already received; using it settles what we owe the guest.
+        if ("DEPOSIT".equals(tender.tenderType())) {
+            return configResolver.resolve(companyId, GlConfigKey.CUSTOMER_DEPOSITS).getId();
         }
         if (cashBankAccounts == null || tender.cashBankAccountId() == null) {
             return cashAcct.getId();

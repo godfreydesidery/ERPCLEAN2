@@ -22,6 +22,7 @@ public class WarehouseNumberGenerator {
     private static final String KIND_COUNT    = "STOCK_COUNT";
     private static final String KIND_VAN_RECON = "VAN_RECON";
     private static final String KIND_WRITE_OFF = "STOCK_WRITE_OFF";
+    private static final String KIND_KITCHEN_BATCH = "KITCHEN_BATCH";
 
     private final CodeSequenceRepository sequences;
 
@@ -51,6 +52,14 @@ public class WarehouseNumberGenerator {
     @Transactional(propagation = Propagation.REQUIRED)
     public String nextWriteOff(Long companyId) {
         return format("WRO", allocate(companyId, KIND_WRITE_OFF));
+    }
+
+    /**
+     * Allocates the next kitchen batch number: {@code KB-0001} (ADR-0085 B-4).
+     */
+    @Transactional(propagation = Propagation.REQUIRED)
+    public String nextKitchenBatch(Long companyId) {
+        return format("KB", allocate(companyId, KIND_KITCHEN_BATCH));
     }
 
     private long allocate(Long companyId, String kind) {

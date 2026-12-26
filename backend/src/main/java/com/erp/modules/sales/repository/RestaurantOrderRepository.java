@@ -16,6 +16,8 @@ public interface RestaurantOrderRepository extends JpaRepository<RestaurantOrder
 
     Optional<RestaurantOrder> findByCompanyIdAndUid(Long companyId, String uid);
 
+    Optional<RestaurantOrder> findByCompanyIdAndId(Long companyId, Long id);
+
     /**
      * The order row, locked for the rest of the transaction. Every action that changes an order
      * (add, send, void, bill, pay) takes this lock first, so two devices pressing Send at once

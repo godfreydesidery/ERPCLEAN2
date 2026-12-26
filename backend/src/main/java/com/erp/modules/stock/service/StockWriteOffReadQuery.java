@@ -97,10 +97,25 @@ public class StockWriteOffReadQuery {
         Long companyId = companyId();
         BranchReadScope scope = scope(companyId);
         boolean showCost = showCost();
-        return jdbc.query(HEADER + " AND w.uid = ?" + scope.sql("w.branch_id"),
-                        (rs, n) -> header(rs, companyId, showCost), companyId, uid)
+        List<Object> args = new ArrayList<>(List.of(companyId, uid));
+        return jdbc.query(HEADER + " AND w.uid = ?" + scope.sql("w.branch_id") + onlyOwn(args, false),
+                        (rs, n) -> header(rs, companyId, showCost), args.toArray())
                 .stream().findFirst()
                 .orElseThrow(() -> new NotFoundException("That write-off was not found."));
+    }
+
+    /**
+     * A caller who may record write-offs but not see them all, such as a cook, sees only the ones
+     * they created (ADR-0085 B-1). Anyone may ask for just those with {@code mine}.
+     */
+    private String onlyOwn(List<Object> args, boolean mine) {
+        RequestContext.Principal caller = RequestContext.get();
+        if (!mine && permissions.hasPermission(caller, "INVENTORY.EXPIRY.VIEW",
+                System.currentTimeMillis())) {
+            return "";
+        }
+        args.add(caller.userId());
+        return " AND w.created_by = ?";
     }
 
     /** For a caller that has just written the document and already checked access to it. */
@@ -113,10 +128,12 @@ public class StockWriteOffReadQuery {
     /** Newest first; dates are the day the write-off was created. */
     @Transactional(readOnly = true)
     public Page<StockWriteOffDto> list(WriteOffStatus status, WriteOffReason reason,
-                                       LocalDate from, LocalDate to, Pageable pageable) {
+                                       LocalDate from, LocalDate to, boolean mine,
+                                       Pageable pageable) {
         Long companyId = companyId();
         StringBuilder where = new StringBuilder(scope(companyId).sql("w.branch_id"));
         List<Object> args = new ArrayList<>(List.of(companyId));
+        where.append(onlyOwn(args, mine));
         if (status != null) {
             where.append(" AND w.status = ?");
             args.add(status.name());

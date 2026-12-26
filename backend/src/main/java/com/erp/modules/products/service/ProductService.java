@@ -152,6 +152,10 @@ public interface ProductService {
     // --- Components ---
     ProductComponentDto addComponent(String uid, AddComponentRequest req);
 
+    /** Changes the quantity and yield of one recipe line in place (ADR-0085 B-3). */
+    ProductComponentDto updateComponent(String composedUid, String componentUid,
+                                        com.erp.modules.products.domain.dto.UpdateComponentRequest req);
+
     void removeComponent(String composedUid, String componentUid);
 
     List<ProductComponentDto> listComponents(String uid);

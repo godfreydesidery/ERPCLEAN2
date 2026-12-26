@@ -194,6 +194,10 @@ public class TillCashStore {
             if (c.tenderType() == TenderType.COMPLIMENTARY) {
                 throw new IllegalArgumentException("Complimentary sales are not counted at close.");
             }
+            if (c.tenderType() == TenderType.DEPOSIT) {
+                throw new IllegalArgumentException("Deposits used on bills are not counted at close:"
+                        + " that money was counted on the day it was taken.");
+            }
             if (seen.put(c.tenderType(), true) != null) {
                 throw new IllegalArgumentException(label + " was counted twice. Enter it once.");
             }

@@ -1,4 +1,4 @@
-export type WriteOffReason = 'EXPIRY' | 'DAMAGE' | 'RECALL' | 'SHRINKAGE' | 'OTHER';
+export type WriteOffReason = 'EXPIRY' | 'DAMAGE' | 'RECALL' | 'SHRINKAGE' | 'WASTE' | 'STAFF_MEAL' | 'OTHER';
 export type WriteOffStatus = 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'REJECTED' | 'CANCELLED';
 export type ClaimStatus = 'NONE' | 'OPEN' | 'ACCEPTED' | 'REFUSED';
 
@@ -7,8 +7,15 @@ export const WRITE_OFF_REASONS: readonly { value: WriteOffReason; label: string 
   { value: 'DAMAGE', label: 'Damaged' },
   { value: 'RECALL', label: 'Recalled' },
   { value: 'SHRINKAGE', label: 'Missing stock' },
+  { value: 'WASTE', label: 'Waste' },
+  { value: 'STAFF_MEAL', label: 'Staff meal' },
   { value: 'OTHER', label: 'Other' },
 ];
+
+/** ADR-0085 B-1: reasons where a dish may be chosen; the server writes off its ingredients. */
+export const KITCHEN_REASONS = WRITE_OFF_REASONS.filter(
+  (r) => r.value === 'WASTE' || r.value === 'STAFF_MEAL',
+);
 
 export function reasonLabel(reason: WriteOffReason): string {
   return WRITE_OFF_REASONS.find((r) => r.value === reason)?.label ?? reason;
@@ -53,7 +60,8 @@ export interface WriteOffDto {
 }
 
 export interface WriteOffRequest {
-  locationUid: string;
+  /** Left out = the branch's default stock location. */
+  locationUid?: string;
   reason: WriteOffReason;
   note: string | null;
   lines: { productUid: string; batchUid: string | null; quantity: string }[];

@@ -10,6 +10,7 @@ import { of } from 'rxjs';
 import { assertA11y } from '../../../../testing/a11y.helper';
 import { AuthService } from '../../../core/auth/auth.service';
 import { SessionStore } from '../../../core/auth/session.store';
+import { ManagerApproval } from '../../../shared/manager-approval/manager-approval-dialog.component';
 import { RestaurantOrderDto } from './models/restaurant.model';
 import { RestaurantService } from './restaurant.service';
 import { RestaurantOrdersComponent } from './restaurant-orders.component';
@@ -32,10 +33,13 @@ const order: RestaurantOrderDto = {
   ],
 };
 
-function makeBed() {
+function makeBed(mayVoid = true) {
   const restaurant = {
     listOrders: vi.fn(() => of([order])),
     cancelOrder: vi.fn(() => of({ order: { ...order, status: 'CANCELLED' }, slips: [] })),
+    voidLine: vi.fn(() => of({})),
+    removeServiceCharge: vi.fn(() => of({})),
+    restoreServiceCharge: vi.fn(() => of({})),
   };
   TestBed.configureTestingModule({
     imports: [RestaurantOrdersComponent],
@@ -46,7 +50,7 @@ function makeBed() {
       {
         provide: SessionStore,
         useValue: {
-          hasPermission: vi.fn(() => true), isAuthenticated: signal(true), user: signal(null),
+          hasPermission: vi.fn((code: string) => mayVoid || code !== 'RESTAURANT.ORDER.VOID'), isAuthenticated: signal(true), user: signal(null),
           permissions: signal([]), activeBranchUid: signal(null),
         },
       },
@@ -79,19 +83,76 @@ describe('RestaurantOrdersComponent', () => {
     expect(text).toContain('Acme Ltd');
   });
 
-  it('asks for a reason before cancelling an order with sent items', () => {
+  it('asks for a reason and if the food was cooked before cancelling sent items', () => {
     const restaurant = makeBed();
     const fixture = TestBed.createComponent(RestaurantOrdersComponent);
     fixture.detectChanges();
     const c = fixture.componentInstance;
-    c.startCancel(order);
-    c.confirmCancel(order);
-    expect(c.cancelError()).toContain('reason');
+    c.start(order, { kind: 'cancel' });
+    c.confirm();
+    expect(c.actionError()).toContain('reason');
+    c.reason.set('Customer left');
+    c.confirm();
+    expect(c.actionError()).toContain('cooked');
     expect(restaurant.cancelOrder).not.toHaveBeenCalled();
 
-    c.cancelReason.set('Customer left');
-    c.confirmCancel(order);
-    expect(restaurant.cancelOrder).toHaveBeenCalledWith('O1', { reason: 'Customer left' });
+    c.outcome.set('MADE');
+    c.confirm();
+    expect(restaurant.cancelOrder).toHaveBeenCalledWith('O1', { reason: 'Customer left', outcome: 'MADE' });
+  });
+
+  it('cancels an order with nothing sent without asking about food', () => {
+    const restaurant = makeBed(false);
+    const fixture = TestBed.createComponent(RestaurantOrdersComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.start({ ...order, lines: [order.lines[1]] }, { kind: 'cancel' });
+    c.confirm();
+    expect(restaurant.cancelOrder).toHaveBeenCalledWith('O1', { reason: null });
+  });
+
+  it('asks a manager to approve when the user may not void', () => {
+    const restaurant = makeBed(false);
+    const fixture = TestBed.createComponent(RestaurantOrdersComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.start(order, { kind: 'void', line: order.lines[0] });
+    c.reason.set('Wrong dish');
+    c.outcome.set('NOT_MADE');
+    c.confirm();
+    expect(restaurant.voidLine).not.toHaveBeenCalled();
+    c.onApproved({ authoriserUid: 'M1' } as ManagerApproval);
+    expect(restaurant.voidLine).toHaveBeenCalledWith('O1', 'L1', {
+      reason: 'Wrong dish', outcome: 'NOT_MADE', authorisedByUid: 'M1',
+    });
+  });
+
+  it('shows the charge, fee and delivery, and takes the charge off with a reason', () => {
+    const restaurant = makeBed();
+    restaurant.listOrders.mockReturnValue(of([{
+      ...order, orderType: 'DELIVERY' as const, tableName: null, serviceChargePercent: 10, serviceChargeAmount: 1500,
+      serviceChargeRemoved: false, deliveryFeeAmount: 2000, amountDue: 18500,
+      delivery: {
+        phone: '0700000000', address: 'Plot 4', feeAmount: 2000, riderUid: 'R1', riderName: 'Juma', status: 'OUT' as const,
+        sentOutAt: null, deliveredAt: null, returnedAt: null, returnReason: null,
+      },
+    }]));
+    const fixture = TestBed.createComponent(RestaurantOrdersComponent);
+    fixture.detectChanges();
+    const c = fixture.componentInstance;
+    c.toggle('O1');
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    for (const part of ['1,500', '2,000', '18,500', 'Plot 4', 'Juma']) expect(text).toContain(part);
+
+    c.start(c.orders()[0], { kind: 'charge' });
+    c.confirm();
+    expect(c.actionError()).toBe('Give a reason.');
+    c.reason.set('Slow service');
+    c.confirm();
+    expect(restaurant.removeServiceCharge).toHaveBeenCalledWith('O1', { reason: 'Slow service' });
+    c.restoreCharge(order);
+    expect(restaurant.restoreServiceCharge).toHaveBeenCalledWith('O1', {});
   });
 
   it('has no axe violations, with an order expanded and the cancel form open', async () => {
@@ -99,7 +160,7 @@ describe('RestaurantOrdersComponent', () => {
     const fixture = TestBed.createComponent(RestaurantOrdersComponent);
     fixture.detectChanges();
     fixture.componentInstance.toggle('O1');
-    fixture.componentInstance.startCancel(order);
+    fixture.componentInstance.start(order, { kind: 'cancel' });
     fixture.detectChanges();
     await assertA11y(fixture);
   }, 20_000);

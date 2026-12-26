@@ -82,7 +82,9 @@ public record ProductDto(
         // #488: warranty given with each unit sold, in months; null = none
         Integer warrantyMonths,
         // ADR-0083: days before expiry to warn; null = the company's setting
-        Integer nearExpiryDays
+        Integer nearExpiryDays,
+        // ADR-0085 B-3: made first, then sold and used from stock instead of by its recipe
+        boolean madeInBatches
 ) {
 
     /**
@@ -105,7 +107,8 @@ public record ProductDto(
                 vatStatus, status, brand, manufacturer, weight, volume, dimensions, hsCode, version,
                 createdAt, createdBy, updatedAt, updatedBy, reorderLevel, reorderQty, safetyStock,
                 minStock, maxStock, leadTimeDays, purchasable, preferredSupplierId, restrictedKind,
-                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null, null, null, null, null, null);
+                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null, null, null, null, null, null,
+                false);
     }
 
     /** Same product, with soft advisories attached (write paths only). */
@@ -120,7 +123,7 @@ public record ProductDto(
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
                 maxSaleWeight, List.copyOf(warnings), category, imageUrl, notes, variantGroupUid,
-                variantGroupName, attributes, warrantyMonths, nearExpiryDays);
+                variantGroupName, attributes, warrantyMonths, nearExpiryDays, madeInBatches);
     }
 
     /** Same product, with its variant group and attribute values attached (#489). */
@@ -133,7 +136,7 @@ public record ProductDto(
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
                 maxSaleWeight, warnings, category, imageUrl, notes, groupUid, groupName, values,
-                warrantyMonths, nearExpiryDays);
+                warrantyMonths, nearExpiryDays, madeInBatches);
     }
 
     public static ProductDto from(Product p) {
@@ -189,7 +192,8 @@ public record ProductDto(
                 p.getNotes(),
                 null, null, null,
                 p.getWarrantyMonths() == null ? null : p.getWarrantyMonths().intValue(),
-                p.getNearExpiryDays()
+                p.getNearExpiryDays(),
+                p.isMadeInBatches()
         );
     }
 }

@@ -1,11 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { UserBranch } from '../models/user-branch.model';
-import { KitchenTicketDto, PrepStationDto } from './models/restaurant.model';
+import { KitchenTicketDto, PrepStationDto, orderPlace } from './models/restaurant.model';
 import { RestaurantService } from './restaurant.service';
 
 /** How often the display asks for new tickets. */
@@ -18,7 +19,7 @@ export const KITCHEN_REFRESH_MS = 10_000;
  */
 @Component({
   selector: 'app-restaurant-kitchen',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './restaurant-kitchen.component.html',
   styleUrl: './restaurant-kitchen.component.scss',
 })
@@ -107,7 +108,7 @@ export class RestaurantKitchenComponent {
   }
 
   where(t: KitchenTicketDto): string {
-    return t.orderType === 'TAKEAWAY' ? 'Takeaway' : `Table ${t.tableName ?? ''}`.trim();
+    return orderPlace(t);
   }
 
   /** Minutes since the ticket was sent — the cook's urgency cue. */

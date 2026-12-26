@@ -185,11 +185,23 @@ public class PosSaleServiceImpl implements PosSaleService {
         this.branchMenu        = branchMenu;
     }
 
+    /** Items sold out today (ADR-0085 A-1); a setter so hand-built services keep compiling. */
+    private SoldOutService soldOut;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setSoldOut(SoldOutService soldOut) {
+        this.soldOut = soldOut;
+    }
+
     /** G-44: an on-account sale to a customer without a credit account (e.g. the walk-in). */
     public static final String CREDIT_WALK_IN = "CREDIT_WALK_IN";
 
     /** G-44: an on-account sale to a customer whose account is on hold or stopped. */
     public static final String CREDIT_ON_HOLD = "CREDIT_ON_HOLD";
+
+    /** ADR-0085 C-2: the deposit leaves less to pay than the till took, or more. */
+    public static final String DEPOSIT_COVERS_BILL = "DEPOSIT_COVERS_BILL";
+    public static final String DEPOSIT_TOO_SMALL = "DEPOSIT_TOO_SMALL";
 
     /** Error code of a till sale refused by the branch menu (ADR-0073) — no remedy at the till. */
     public static final String NOT_ON_BRANCH_MENU = "NOT_ON_BRANCH_MENU";
@@ -212,6 +224,7 @@ public class PosSaleServiceImpl implements PosSaleService {
             Long saleBranchId = RequestContext.get() != null && RequestContext.get().branchId() != null
                     ? RequestContext.get().branchId() : session.getBranchId();
             if (!answered && req.lines() != null) {
+                java.util.List<SoldOutService.Wanted> wanted = new java.util.ArrayList<>();
                 for (var line : req.lines()) {
                     var product = products.findByCompanyIdAndId(session.getCompanyId(),
                             line.productId()).orElse(null);
@@ -222,10 +235,21 @@ public class PosSaleServiceImpl implements PosSaleService {
                                 + " manager to turn it on for this branch in Product Master.",
                                 NOT_ON_BRANCH_MENU);
                     }
+                    if (product != null) {
+                        wanted.add(new SoldOutService.Wanted(product.getId(), line.unitId(),
+                                line.quantity()));
+                    }
+                }
+                if (soldOut != null) {
+                    // Beside the menu check, so a restaurant bill (served) and an offline sale
+                    // synced later (sold) are never refused.
+                    soldOut.assertAvailable(session.getCompanyId(), saleBranchId, wanted);
                 }
             }
         }
-        return processSale(idempotencyKey, req);
+        // Only the restaurant payment may add a charge line (ADR-0085 A-3) or use a deposit (C-2).
+        return processSale(idempotencyKey, req.billExtras() == null && req.depositAmount() == null
+                ? req : req.withServerParts(null, null));
     }
 
     @Override
@@ -337,6 +361,12 @@ public class PosSaleServiceImpl implements PosSaleService {
                         line.serialNumbers(), line.batches(), line.expiredAuthorisedByUid());
                 invoiceService.addLine(invoiceUid, lineReq);
             }
+            // ADR-0085 A-3: the service charge / delivery fee of a restaurant bill.
+            if (req.billExtras() != null) {
+                for (var extra : req.billExtras()) {
+                    invoiceService.addBillExtraLine(invoiceUid, extra);
+                }
+            }
 
             // 10 — Settle the sale (re-read totals after lines). Multi-tender when provided
             // (ADR-0042 D-3), otherwise a single exact CASH payment — the original behaviour. The
@@ -356,8 +386,15 @@ public class PosSaleServiceImpl implements PosSaleService {
                     tendered = tendered.add(t.amount());
                 }
             }
+            // ADR-0085 C-2: a booking's deposit pays its part first; the rest is settled as ever.
+            BigDecimal deposit = req.depositAmount() == null ? BigDecimal.ZERO : req.depositAmount();
+            BigDecimal toPay = grossTotal.subtract(deposit);
+            if (deposit.signum() > 0) {
+                requirePaymentsForRest(toPay, tenders, tendered, req.isOnAccount());
+                invoiceService.addDepositPayment(invoiceUid, deposit);
+            }
             BigDecimal onAccountAmount = req.isOnAccount()
-                    ? grossTotal.subtract(tendered).max(BigDecimal.ZERO) : BigDecimal.ZERO;
+                    ? toPay.subtract(tendered).max(BigDecimal.ZERO) : BigDecimal.ZERO;
             if (onAccountAmount.signum() > 0) {
                 refuseCreditUnlessAllowed(customer);
             }
@@ -371,13 +408,13 @@ public class PosSaleServiceImpl implements PosSaleService {
                                     .orElse(null),
                             t.chequeId(), t.mobileMoneyRef(), t.cardRef()));
                 }
-                if (tendered.compareTo(grossTotal) < 0 && !req.isOnAccount()) {
+                if (tendered.compareTo(toPay) < 0 && !req.isOnAccount()) {
                     throw new ConflictException("Tenders (" + tendered.toPlainString()
                             + ") do not cover the gross total (" + grossTotal.toPlainString() + ").");
                 }
-            } else if (!req.isOnAccount()) {
+            } else if (!req.isOnAccount() && (deposit.signum() == 0 || toPay.signum() > 0)) {
                 invoiceService.addPayment(invoiceUid,
-                        new AddPaymentRequest(TenderType.CASH, grossTotal, req.currency(), null));
+                        new AddPaymentRequest(TenderType.CASH, toPay, req.currency(), null));
             }
 
             // 11 — Finalise. Carries the below-cost approval through (V93): the policy is enforced
@@ -702,6 +739,37 @@ public class PosSaleServiceImpl implements PosSaleService {
     }
 
     // -------------------------------------------------------------------------
+
+    /**
+     * What a till sent beside a deposit must fit what is left of the bill. The deposit may have
+     * changed since the customer was told the rest, so nothing is assumed about money the till did
+     * not mention.
+     */
+    private static void requirePaymentsForRest(BigDecimal toPay, List<PosSaleRequest.PosTender> tenders,
+                                               BigDecimal tendered, boolean onAccount) {
+        if (toPay.signum() < 0) {
+            throw new IllegalStateException("The deposit is more than the bill.");
+        }
+        if (toPay.signum() == 0 && tendered.signum() > 0) {
+            throw PosSaleFlowException.rejected("The deposit already pays this whole bill, so do not"
+                    + " take any other payment.", DEPOSIT_COVERS_BILL);
+        }
+        BigDecimal notCash = tenders == null ? BigDecimal.ZERO : tenders.stream()
+                .filter(t -> t.tenderType() != TenderType.CASH)
+                .map(PosSaleRequest.PosTender::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (notCash.compareTo(toPay) > 0) {
+            throw PosSaleFlowException.rejected("After the deposit only " + plain(toPay)
+                    + " is left to pay. Take no more than that.", DEPOSIT_COVERS_BILL);
+        }
+        if (tenders != null && !onAccount && tendered.compareTo(toPay) < 0) {
+            throw PosSaleFlowException.rejected("After the deposit " + plain(toPay)
+                    + " is left to pay. Take the rest, then try again.", DEPOSIT_TOO_SMALL);
+        }
+    }
+
+    private static String plain(BigDecimal amount) {
+        return amount.stripTrailingZeros().toPlainString();
+    }
 
     /** V110: approval, amount and expense account for COMPLIMENTARY, before any payment is added. */
     private void authoriseComplimentary(Long companyId, SalesInvoice invoice,

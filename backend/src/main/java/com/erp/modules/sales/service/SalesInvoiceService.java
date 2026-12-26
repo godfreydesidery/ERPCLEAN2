@@ -2,6 +2,7 @@ package com.erp.modules.sales.service;
 
 import com.erp.modules.sales.domain.dto.AddInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.AddPaymentRequest;
+import com.erp.modules.sales.domain.dto.BillExtra;
 import com.erp.modules.sales.domain.dto.CreateSalesInvoiceRequest;
 import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
 import com.erp.modules.sales.domain.dto.InvoicePostingTotalsDto;
@@ -104,6 +105,20 @@ public interface SalesInvoiceService {
      */
     SalesInvoiceLineDto addOfflineLine(String invoiceUid, AddInvoiceLineRequest req,
                                        boolean chargedPriceInclusive);
+
+    /**
+     * ADR-0085 A-3: adds the service charge or delivery fee to a till draft, sold as its item at
+     * exactly the given amount including VAT. No price list and no discount. Only for the
+     * restaurant payment; not exposed through any controller.
+     */
+    SalesInvoiceLineDto addBillExtraLine(String invoiceUid, BillExtra extra);
+
+    /**
+     * ADR-0085 C-2: puts a booking's deposit on a till draft as its DEPOSIT payment. The caller has
+     * locked the booking and knows the money is held. Only for the restaurant payment; not exposed
+     * through any controller, and {@link #addPayment} refuses the type.
+     */
+    SalesInvoicePaymentDto addDepositPayment(String invoiceUid, java.math.BigDecimal amount);
 
     SalesInvoiceLineDto updateLine(String invoiceUid, String lineUid, UpdateInvoiceLineRequest req);
 

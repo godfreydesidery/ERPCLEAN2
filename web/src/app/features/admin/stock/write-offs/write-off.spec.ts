@@ -27,9 +27,15 @@ const DOC: WriteOffDto = {
   }],
 };
 
+const KITCHEN_LACKS = ['INVENTORY.EXPIRY.VIEW', 'STOCK.LOCATION.VIEW', 'STOCK.VAN_RECON.MANAGE'];
+const isList = (r: { method: string; url: string }) => r.method === 'GET' && r.url === '/api/v1/stock-write-offs';
 const confirm = vi.fn(() => Promise.resolve(true));
 
-function setup() {
+const activeForBranch = vi.fn(() => of([{ uid: 'L1', name: 'Shop', code: 'S' }]));
+
+/** `without` = the permissions this person does not have. */
+function setup(without: readonly string[] = []) {
+  activeForBranch.mockClear();
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -39,11 +45,11 @@ function setup() {
         provide: BatchContextService,
         useValue: { company: () => of({ id: '10', uid: 'CO1' }), searchProducts: () => of([]), activeBranchUid: () => 'BR1' },
       },
-      { provide: StockLocationService, useValue: { activeForBranch: () => of([{ uid: 'L1', name: 'Shop', code: 'S' }]) } },
+      { provide: StockLocationService, useValue: { activeForBranch } },
       { provide: SupplierService, useValue: {} },
       { provide: ConfirmService, useValue: { confirm } },
       { provide: AlertService, useValue: { success: vi.fn() } },
-      { provide: SessionStore, useValue: { hasPermission: () => true, user: signal({ displayName: 'Asha', username: 'x' }) } },
+      { provide: SessionStore, useValue: { hasPermission: (code: string) => !without.includes(code), user: signal({ displayName: 'Asha', username: 'x' }) } },
     ],
   });
   return TestBed.inject(HttpTestingController);
@@ -107,6 +113,98 @@ describe('stock write-offs', () => {
       lines: [{ productUid: 'P1', batchUid: null, quantity: '2' }],
     });
   }, 15_000);
+
+  it('sends a kitchen entry for approval at once, and changes the same draft on a retry', async () => {
+    const http = setup(KITCHEN_LACKS);
+    const fixture = TestBed.createComponent(WriteOffEditComponent);
+    fixture.componentRef.setInput('kitchen', true);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    expect(comp.reasons().map((r) => r.value)).toEqual(['WASTE', 'STAFF_MEAL']);
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.textContent).toContain('You can choose a dish');
+    expect(activeForBranch).not.toHaveBeenCalled();
+    expect(page.querySelector('#woLocation')).toBeNull();
+    expect(comp.error()).toBeNull();
+    http.expectOne(isList).flush({ data: [], errors: [] });
+    const key = comp.lines()[0].key;
+    comp.onProduct(key, 'DISH1');
+    comp.patch(key, { quantity: '2' });
+    fixture.detectChanges();
+    await assertA11y(fixture);
+
+    comp.save();
+    const created = http.expectOne('/api/v1/stock-write-offs');
+    expect(created.request.body).toStrictEqual({
+      reason: 'WASTE', note: null, lines: [{ productUid: 'DISH1', batchUid: null, quantity: '2' }],
+    });
+    created.flush({ ...DOC, status: 'DRAFT', reason: 'WASTE' });
+    http.expectOne('/api/v1/stock-write-offs/uid/W1/submit').flush({}, { status: 500, statusText: 'x' });
+    expect(comp.error()).toContain('Could not send it');
+
+    comp.save();
+    const again = http.expectOne('/api/v1/stock-write-offs/uid/W1');
+    expect(again.request.method).toBe('PUT');
+    again.flush({ ...DOC, status: 'DRAFT' });
+    http.expectOne('/api/v1/stock-write-offs/uid/W1/submit').flush({});
+    expect(comp.lines()).toHaveLength(1);
+    expect(comp.lines()[0].productUid).toBe('');
+    fixture.detectChanges();
+    http.expectOne((r) => isList(r) && r.params.get('size') === '10')
+      .flush({ data: [{ ...DOC, reason: 'WASTE', status: 'REJECTED', decisionNote: 'Count again' }], errors: [] });
+    fixture.detectChanges();
+    expect(page.textContent).toContain('My recent entries');
+    expect(page.textContent).toContain('WO-1');
+    expect(page.textContent).toContain('Rejected');
+    expect(page.textContent).toContain('Count again');
+    await assertA11y(fixture);
+  }, 20_000);
+
+  it('keeps the location for a manager in the kitchen, and lists only their own entries', () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(WriteOffEditComponent);
+    fixture.componentRef.setInput('kitchen', true);
+    fixture.detectChanges();
+    http.expectOne(isList).flush({
+      data: [{ ...DOC, submittedByMe: true }, { ...DOC, uid: 'W2', number: 'WO-2' }], errors: [],
+    });
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    expect(page.querySelector('#woLocation')).not.toBeNull();
+    expect(page.textContent).toContain('WO-1');
+    expect(page.textContent).not.toContain('WO-2');
+  });
+
+  it('saves a draft without a location for someone who cannot read the locations', () => {
+    const http = setup(KITCHEN_LACKS);
+    const fixture = TestBed.createComponent(WriteOffEditComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    const key = comp.lines()[0].key;
+    comp.onProduct(key, 'P1');
+    comp.patch(key, { quantity: '1' });
+    comp.save();
+    expect(comp.error()).toBeNull();
+    expect(Object.keys(http.expectOne('/api/v1/stock-write-offs').request.body as object)).not.toContain('locationUid');
+    http.expectNone(isList);
+  });
+
+  it('says when the person’s own entries could not be read', () => {
+    const http = setup(KITCHEN_LACKS);
+    const fixture = TestBed.createComponent(WriteOffEditComponent);
+    fixture.componentRef.setInput('kitchen', true);
+    fixture.detectChanges();
+    http.expectOne(isList).flush({}, { status: 500, statusText: 'x' });
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Could not load your entries');
+  });
+
+  it('does not ask for the summary when the person sees only their own write-offs', () => {
+    const http = setup(KITCHEN_LACKS);
+    TestBed.createComponent(WriteOffListComponent).detectChanges();
+    http.expectOne(isList);
+    http.expectNone('/api/v1/stock-write-offs/summary');
+  });
 
   it('lists write-offs and the summary by reason', async () => {
     const http = setup();

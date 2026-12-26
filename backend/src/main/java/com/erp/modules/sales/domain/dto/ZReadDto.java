@@ -59,7 +59,11 @@ public record ZReadDto(
         /** ADR-0084 A-4: cash moved to and from the safe, and what was counted at close. */
         BigDecimal safeDropTotal,
         BigDecimal topUpTotal,
-        List<PosSessionCountDto> counts
+        List<PosSessionCountDto> counts,
+        /** ADR-0085 A-5: tips by payment type, not in any figure above except the expected cash. */
+        List<TenderSubtotalDto> tips,
+        /** ADR-0085 C-2: booking deposits; like tips, those taken are only in the expected cash. */
+        SessionDepositsDto deposits
 ) {
 
     /** The same report with what the drawer should have held withheld. */
@@ -68,7 +72,8 @@ public record ZReadDto(
                 branchName, openedAt, closedAt, reconciledAt, openingFloatAmount, totalSalesAmount,
                 cashTenderAmount, totalPayoutsNetAmount, null, countedCashAmount, null,
                 varianceJournalId, invoiceCount, tenderSubtotals, payoutSubtotals, breakdown,
-                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts));
+                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts), tips,
+                deposits);
     }
 
     /** The shape before the safe and the counts. */
@@ -85,7 +90,8 @@ public record ZReadDto(
                 openedAt, closedAt, reconciledAt, openingFloatAmount, totalSalesAmount,
                 cashTenderAmount, totalPayoutsNetAmount, expectedCashAmount, countedCashAmount,
                 varianceAmount, varianceJournalId, invoiceCount, tenderSubtotals, payoutSubtotals,
-                breakdown, BigDecimal.ZERO, BigDecimal.ZERO, List.of());
+                breakdown, BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of(),
+                SessionDepositsDto.NONE);
     }
 
     /** The shape before {@code breakdown}. */

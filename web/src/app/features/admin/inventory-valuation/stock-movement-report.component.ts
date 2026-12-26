@@ -98,6 +98,8 @@ export class StockMovementReportComponent implements OnInit {
     { value: 'EXPIRY', label: 'Expiry' },
     { value: 'RECEIPT_CORRECTION', label: 'Receipt correction' },
     { value: 'OPENING_STOCK', label: 'Opening stock' },
+    { value: 'WASTE', label: 'Waste' },
+    { value: 'STAFF_MEAL', label: 'Staff meal' },
     { value: 'OTHER', label: 'Other' },
   ];
 

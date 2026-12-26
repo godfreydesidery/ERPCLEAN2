@@ -82,6 +82,25 @@ export function localIsoDate(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** `18:30` — the time of an instant in the business zone, as a time field holds it. */
+export function businessTime(value: string): string {
+  const p = partsInZone(new Date(value), zone);
+  return `${p.hh}:${p.mm}`;
+}
+
+/** The instant (UTC ISO) of a business-zone date `YYYY-MM-DD` and time `HH:mm`. */
+export function businessInstant(date: string, time: string): string {
+  const wall = Date.parse(`${date}T${time}:00Z`);
+  const p = partsInZone(new Date(wall), zone);
+  const offset = Date.parse(`${p.y}-${p.m}-${p.d}T${p.hh}:${p.mm}:00Z`) - wall;
+  return new Date(wall - offset).toISOString();
+}
+
+/** A calendar date moved by whole days, `YYYY-MM-DD` in and out. */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 type DateInput = string | number | Date | null | undefined;
 
 /** A plain calendar date (`2026-10-10`) is formatted as-is; anything else is an instant. */

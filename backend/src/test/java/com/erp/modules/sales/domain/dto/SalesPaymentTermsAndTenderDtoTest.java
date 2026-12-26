@@ -78,6 +78,6 @@ class SalesPaymentTermsAndTenderDtoTest {
         assertThat(TenderType.valueOf("CARD")).isEqualTo(TenderType.CARD);
         assertThat(TenderType.values()).containsExactly(
                 TenderType.CASH, TenderType.MOBILE_MONEY, TenderType.CHEQUE, TenderType.CARD,
-                TenderType.COMPLIMENTARY);
+                TenderType.COMPLIMENTARY, TenderType.DEPOSIT);
     }
 }

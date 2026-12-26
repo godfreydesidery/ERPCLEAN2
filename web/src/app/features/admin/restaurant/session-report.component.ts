@@ -10,8 +10,16 @@ import { SessionReport } from './models/session-report.model';
 import { SessionReportService } from './session-report.service';
 
 /** CASH -> Cash, MOBILE_MONEY -> Mobile money, PAID_OUT -> Paid out. */
+/** Codes whose plain name is not simply their words. */
+const PLAIN_LABELS: Readonly<Record<string, string>> = {
+  DEPOSIT: 'Booking deposit',
+  TIP_PAYOUT: 'Tips paid to waiters',
+  DEPOSIT_REFUND: 'Booking deposits given back',
+};
+
 export function codeLabel(code: string | null | undefined): string {
   if (!code) return '';
+  if (PLAIN_LABELS[code]) return PLAIN_LABELS[code];
   const s = code.replace(/_/g, ' ').toLowerCase();
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

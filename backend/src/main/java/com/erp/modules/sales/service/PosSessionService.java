@@ -98,6 +98,24 @@ public interface PosSessionService {
     java.util.List<PosTopUpDto> listTopUps(String sessionUid);
 
     /**
+     * The drawer side of giving a booking's deposit back (ADR-0085 C-2): the DEPOSIT_REFUND payout,
+     * its journal and the cash book. Only for the deposit service, inside its transaction, after it
+     * has checked the booking, the balance and the approval; not exposed through any controller.
+     */
+    PosPayoutDto payDepositBack(String sessionUid, java.math.BigDecimal amount, String reason,
+                                String approverUid);
+
+    /** Tips the waiters of the shift's branch have not been given yet (ADR-0085 A-5). */
+    java.util.List<com.erp.modules.sales.domain.dto.TipBalanceDto> tipBalances(String sessionUid);
+
+    /**
+     * Gives a waiter their tips from this shift's drawer: never more than they are owed in this
+     * branch or than the drawer should hold. A retry under the same key answers the first payout.
+     */
+    PosPayoutDto payTips(String sessionUid, String idempotencyKey,
+                         com.erp.modules.sales.domain.dto.TipPayoutRequest request);
+
+    /**
      * The individual payouts recorded on a session, oldest first (K8) — the detail behind the merged
      * "Payouts" line and the per-type subtotals on the X/Z-read. Every type, so a cashier can see
      * their own shift's refunds, drops and expenses together.

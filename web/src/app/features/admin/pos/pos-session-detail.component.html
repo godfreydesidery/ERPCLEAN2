@@ -264,6 +264,10 @@
                         <dd class="col-sm-8 font-monospace">{{ +z.openingFloatAmount | number:'1.2-2' }}</dd>
                         <dt class="col-sm-4 text-muted">Sales Total</dt>
                         <dd class="col-sm-8 font-monospace">{{ +z.totalSalesAmount | number:'1.2-2' }}</dd>
+                        @for (t of tipsTaken(z); track t.label) {
+                          <dt class="col-sm-4 text-muted">{{ t.label }}</dt>
+                          <dd class="col-sm-8 font-monospace">{{ t.amount | number:'1.2-2' }}</dd>
+                        }
                         @if (+(z.topUpTotal ?? 0) !== 0) {
                           <dt class="col-sm-4 text-muted">Float added</dt>
                           <dd class="col-sm-8 font-monospace">{{ +z.topUpTotal! | number:'1.2-2' }}</dd>
@@ -274,6 +278,10 @@
                         }
                         <dt class="col-sm-4 text-muted">Payouts</dt>
                         <dd class="col-sm-8 font-monospace">{{ otherPayouts(z) | number:'1.2-2' }}</dd>
+                        @for (p of namedPayouts(z); track p.label) {
+                          <dt class="col-sm-4 text-muted ps-4">of which {{ p.label }}</dt>
+                          <dd class="col-sm-8 font-monospace">{{ p.amount | number:'1.2-2' }}</dd>
+                        }
                         <dt class="col-sm-4 text-muted">Expected Cash</dt>
                         <dd class="col-sm-8 font-monospace">{{ +z.expectedCashAmount | number:'1.2-2' }}</dd>
                         <dt class="col-sm-4 text-muted">Counted Cash</dt>
@@ -304,6 +312,10 @@
                         <dd class="col-sm-8">{{ x.branchName ?? '—' }}</dd>
                         <dt class="col-sm-4 text-muted">Sales Total</dt>
                         <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
+                        @for (t of tipsTaken(x); track t.label) {
+                          <dt class="col-sm-4 text-muted">{{ t.label }}</dt>
+                          <dd class="col-sm-8 font-monospace">{{ t.amount | number:'1.2-2' }}</dd>
+                        }
                         @if (+(x.topUpTotal ?? 0) !== 0) {
                           <dt class="col-sm-4 text-muted">Float added</dt>
                           <dd class="col-sm-8 font-monospace">{{ +x.topUpTotal! | number:'1.2-2' }}</dd>
@@ -314,6 +326,10 @@
                         }
                         <dt class="col-sm-4 text-muted">Payouts</dt>
                         <dd class="col-sm-8 font-monospace">{{ otherPayouts(x) | number:'1.2-2' }}</dd>
+                        @for (p of namedPayouts(x); track p.label) {
+                          <dt class="col-sm-4 text-muted ps-4">of which {{ p.label }}</dt>
+                          <dd class="col-sm-8 font-monospace">{{ p.amount | number:'1.2-2' }}</dd>
+                        }
                         <!-- POS-04 blind cash-up: the server withholds expected cash (null) from a reader
                              who may not settle the till. -->
                         @if (x.expectedCashAmount != null) {
@@ -337,6 +353,39 @@
             Session report above carries the shift's figures, and the final Z-read appears once the
             shift is reconciled.
           </p>
+        }
+
+        @if (tips().length > 0) {
+          <div class="erp-card mb-3">
+            <div class="erp-card__head"><h2>Tips not paid out yet</h2></div>
+            <div class="erp-card__body">
+              <div class="erp-table-wrap">
+                <table class="erp-table">
+                  <caption class="visually-hidden">Tips this branch still owes, by waiter</caption>
+                  <thead>
+                    <tr><th scope="col">Waiter</th><th scope="col" class="text-end">Amount</th></tr>
+                  </thead>
+                  <tbody>
+                    @for (t of tips(); track t.waiterUid) {
+                      <tr>
+                        <td>{{ t.waiterName }}</td>
+                        <td class="num">{{ +t.unpaid | number:'1.2-2' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr class="fw-semibold">
+                      <td>Total</td>
+                      <td class="num">{{ tipsTotal() | number:'1.2-2' }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+              <p class="text-muted small mt-2 mb-0">For the whole branch. Tips are paid to waiters at the till.</p>
+            </div>
+          </div>
+        } @else if (tipsFailed()) {
+          <p class="text-danger small" role="alert">Could not load the tips owed to waiters.</p>
         }
 
         <!-- Action buttons -->

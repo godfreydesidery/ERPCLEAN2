@@ -27,7 +27,9 @@ public record PosSaleReturnedPayload(
         BigDecimal netAmount,
         BigDecimal vatAmount,
         BigDecimal grossAmount,
-        List<LineItem> lines
+        List<LineItem> lines,
+        /** ADR-0085 A-4: the service charge inside {@code netAmount}; absent when there is none. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal serviceChargeNetAmount
 ) {
 
     /**

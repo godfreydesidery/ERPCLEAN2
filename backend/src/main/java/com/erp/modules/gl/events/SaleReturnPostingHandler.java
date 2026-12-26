@@ -89,7 +89,8 @@ public class SaleReturnPostingHandler implements DomainEventHandler {
                     sale == null ? null : sale.costCentreValueId(),
                     sale == null ? null : sale.departmentValueId(),
                     sale == null ? null : sale.projectId(),
-                    sale == null ? null : sale.projectTaskId());
+                    sale == null ? null : sale.projectTaskId(),
+                    payload.serviceChargeNetAmount());
         } catch (Exception ex) {
             // Never poison the dispatch TX for the stock and cash-book handlers sharing it.
             log.warn("SaleReturnPostingHandler: SALES_REVERSAL failed for return uid={} company={} — "

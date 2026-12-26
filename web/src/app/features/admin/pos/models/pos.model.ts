@@ -8,8 +8,28 @@
 export type PosSessionStatus = 'OPEN' | 'CLOSED' | 'RECONCILED';
 /** ADR-0084 A-8: a manual REFUND is refused; refunds go through a sales return. */
 export type PosPayoutType = 'PAID_OUT';
+
+/** Cash that left the drawer, by kind, as the shift reads list it. */
+export interface PosPayoutSubtotalDto {
+  payoutType: string;
+  amount: number;
+  count: number;
+}
+
+/** What a waiter's guests left that the branch has not paid out yet (ADR-0085 A-5). */
+export interface TipBalanceDto {
+  waiterUid: string;
+  waiterName: string;
+  unpaid: number;
+}
+
+/** Payouts with their own line on a shift read. */
+export const NAMED_PAYOUTS: Readonly<Record<string, string>> = {
+  TIP_PAYOUT: 'Tips paid to waiters',
+  DEPOSIT_REFUND: 'Booking deposits given back',
+};
 /** What a customer paid with, as counted at close. */
-export type PosTenderType = 'CASH' | 'CARD' | 'MOBILE_MONEY' | 'CHEQUE' | 'COMPLIMENTARY';
+export type PosTenderType = 'CASH' | 'CARD' | 'MOBILE_MONEY' | 'CHEQUE' | 'COMPLIMENTARY' | 'DEPOSIT';
 export type MasterStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 
 // ── Takings accounts (ADR-0077) ───────────────────────────────────────────────
@@ -259,6 +279,9 @@ export interface XReadDto {
   safeDropTotal?: number | string | null;
   topUpTotal?: number | string | null;
   counts?: PosSessionCountDto[] | null;
+  payoutSubtotals?: PosPayoutSubtotalDto[] | null;
+  /** ADR-0085 A-5: tips by payment type; not part of sales. */
+  tips?: { tenderType: string; amount: number }[] | null;
 }
 
 // ── ZReadDto ──────────────────────────────────────────────────────────────────
@@ -286,6 +309,9 @@ export interface ZReadDto {
   safeDropTotal?: number | string | null;
   topUpTotal?: number | string | null;
   counts?: PosSessionCountDto[] | null;
+  payoutSubtotals?: PosPayoutSubtotalDto[] | null;
+  /** ADR-0085 A-5: tips by payment type; not part of sales. */
+  tips?: { tenderType: string; amount: number }[] | null;
 }
 
 // ── Request types ─────────────────────────────────────────────────────────────

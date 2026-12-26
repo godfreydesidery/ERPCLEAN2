@@ -274,7 +274,11 @@ public class PaymentSummaryReportQuery {
                 case "MOBILE_MONEY" -> mobile = mobile.add(a);
                 case "CARD" -> card = card.add(a);
                 case "CHEQUE" -> cheque = cheque.add(a);
-                // The column CHECK admits only the four above; anything else would be a schema
+                // V142: counted when the deposit was taken, so it is not money received now.
+                case "DEPOSIT" -> {
+                    return;
+                }
+                // The column CHECK admits only the types above; anything else would be a schema
                 // change this report has not been taught about, so fail loudly, not silently.
                 default -> throw new IllegalStateException("Unrecognised payment method.");
             }

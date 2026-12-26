@@ -42,15 +42,17 @@ public class StockWriteOffController {
         this.read = read;
     }
 
+    // Without INVENTORY.EXPIRY.VIEW the query answers only with the caller's own documents.
     @GetMapping
-    @PreAuthorize("@perm.has('INVENTORY.EXPIRY.VIEW')")
+    @PreAuthorize("@perm.has('INVENTORY.EXPIRY.VIEW') or @perm.has('STOCK.WRITEOFF.CREATE')")
     public ApiResponse<List<StockWriteOffDto>> list(
             @RequestParam(required = false) WriteOffStatus status,
             @RequestParam(required = false) WriteOffReason reason,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "false") boolean mine,
             Pageable pageable) {
-        Page<StockWriteOffDto> page = read.list(status, reason, from, to, pageable);
+        Page<StockWriteOffDto> page = read.list(status, reason, from, to, mine, pageable);
         return ApiResponse.ok(page.getContent(), PageMeta.from(page));
     }
 
@@ -63,7 +65,7 @@ public class StockWriteOffController {
     }
 
     @GetMapping("/uid/{uid}")
-    @PreAuthorize("@perm.has('INVENTORY.EXPIRY.VIEW')")
+    @PreAuthorize("@perm.has('INVENTORY.EXPIRY.VIEW') or @perm.has('STOCK.WRITEOFF.CREATE')")
     public StockWriteOffDto get(@PathVariable String uid) {
         return read.getByUid(uid);
     }

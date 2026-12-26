@@ -65,5 +65,23 @@ public record InvoicePostingTotalsDto(
          * default; nullable). Exposed so the AR consumer can derive the open-item due date from the
          * SAME term the invoice carries, honouring a direct-SI payment-terms override.
          */
-        Long paymentTermsId
-) {}
+        Long paymentTermsId,
+        /** ADR-0085 A-4: the part of the net that is service charge; null when there is none. */
+        BigDecimal serviceChargeNetAmount
+) {
+
+    /** An invoice without a service charge. */
+    public InvoicePostingTotalsDto(String invoiceUid, String status, String currency,
+                                   Long customerId, boolean isCashSale, BigDecimal netTotalAmount,
+                                   BigDecimal vatTotalAmount, BigDecimal grossTotalAmount,
+                                   Instant finalisedAt, BigDecimal outstandingAmount,
+                                   Long costCentreValueId, Long departmentValueId, Long projectId,
+                                   Long projectTaskId, BigDecimal fxRate,
+                                   BigDecimal baseGrossTotalAmount, Instant rateAt,
+                                   Long paymentTermsId) {
+        this(invoiceUid, status, currency, customerId, isCashSale, netTotalAmount, vatTotalAmount,
+                grossTotalAmount, finalisedAt, outstandingAmount, costCentreValueId,
+                departmentValueId, projectId, projectTaskId, fxRate, baseGrossTotalAmount, rateAt,
+                paymentTermsId, null);
+    }
+}

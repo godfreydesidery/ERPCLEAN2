@@ -11,6 +11,7 @@ import com.erp.modules.sales.domain.dto.RestaurantPaidOrderDto;
 import com.erp.modules.sales.domain.dto.RestaurantQuoteDto;
 import com.erp.modules.sales.domain.dto.TransferRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.RestaurantSplitResultDto;
+import com.erp.modules.sales.domain.dto.ServiceChargeChangeRequest;
 import com.erp.modules.sales.domain.dto.SplitRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.StationSlipsDto;
 import com.erp.modules.sales.domain.dto.PayRestaurantOrderRequest;
@@ -87,6 +88,14 @@ public interface RestaurantOrderService {
     RestaurantPaymentDto pay(String uid, String idempotencyKey, PayRestaurantOrderRequest request);
 
     /**
+     * Takes the service charge off this order, or puts it back (ADR-0085 A-3). Needs the void
+     * authority, held or approved by a manager. A printed bill must then be printed again.
+     */
+    RestaurantOrderDto removeServiceCharge(String uid, ServiceChargeChangeRequest request);
+
+    RestaurantOrderDto restoreServiceCharge(String uid, ServiceChargeChangeRequest request);
+
+    /**
      * Prices the order as it would be paid, with an optional order discount. Read-only: nothing
      * is billed, printed or counted.
      */
@@ -106,6 +115,9 @@ public interface RestaurantOrderService {
 
     /** Moves every item of another live order onto this one and closes it (ADR-0066 D-3). */
     RestaurantOrderDto merge(String uid, MergeRestaurantOrderRequest request);
+
+    /** These orders, oldest first; refuses any in a branch the caller is not assigned to. */
+    List<RestaurantOrderDto> listByIds(java.util.Collection<Long> ids);
 
     /** Hands the order to another waiter (ADR-0067 D-2): a cashier or manager, or with approval. */
     RestaurantOrderDto transfer(String uid, TransferRestaurantOrderRequest request);

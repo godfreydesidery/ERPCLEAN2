@@ -1,0 +1,273 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>Table Bookings</h1>
+      <p class="subtitle">Who is coming, when, and to which table. Deposits are taken and given back at the till.</p>
+    </div>
+    <div class="erp-page-head__actions">
+      <button type="button" class="btn btn-primary" (click)="add()" aria-haspopup="dialog">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>New booking
+      </button>
+    </div>
+  </header>
+
+  <div class="erp-toolbar">
+    <app-restaurant-branch fieldId="bookingBranch" [choice]="branch" />
+    <div>
+      <label class="form-label small text-muted mb-1" for="bookingDay">Day</label>
+      <input id="bookingDay" name="bookingDay" type="date" class="form-control"
+             [ngModel]="day()" (ngModelChange)="goTo($event)" />
+    </div>
+    <div class="btn-group" role="group" aria-label="Change day">
+      <button type="button" class="btn btn-outline-secondary" (click)="move(-1)" aria-label="Day before">
+        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="btn btn-outline-secondary" (click)="today()">Today</button>
+      <button type="button" class="btn btn-outline-secondary" (click)="move(1)" aria-label="Day after">
+        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+
+  <app-restaurant-state [state]="state()" what="bookings" />
+  @if (state() === 'idle') {
+    @if (bookings().length === 0) {
+      <div class="erp-empty">
+        <i class="bi bi-calendar-event" aria-hidden="true"></i> No bookings on {{ dayLabel(day()) }}.
+      </div>
+    } @else {
+      <h2 class="h6">By time ({{ guests() }} guests still to come)</h2>
+      <div class="erp-table-wrap">
+        <table class="erp-table">
+          <caption class="visually-hidden">Bookings of the day by time</caption>
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Guest</th>
+              <th scope="col" class="num">People</th>
+              <th scope="col">Table</th>
+              <th scope="col">Deposit</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of byTime(); track b.uid) {
+              <tr>
+                <td class="text-nowrap">{{ time(b.reservedFrom) }} to {{ time(b.reservedUntil) }}</td>
+                <td>
+                  {{ b.guestName }}
+                  <div class="small text-muted">{{ b.number }}@if (b.guestPhone) {, {{ b.guestPhone }}}</div>
+                  @if (b.note) { <div class="small">{{ b.note }}</div> }
+                </td>
+                <td class="num">{{ b.partySize }}</td>
+                <td>{{ tableNames(b) }}</td>
+                <td>
+                  @if (b.depositHeld > 0) { Held: {{ money(b.depositHeld) }} {{ b.currency }} }
+                  @for (d of b.deposits; track d.uid) {
+                    <div class="small text-muted">
+                      {{ depositLabels[d.entryType] }} {{ money(d.amount) }}@if (d.tenderType) { ({{ tenderLabel(d.tenderType) }})}
+                    </div>
+                  } @empty {
+                    @if (!(b.depositHeld > 0)) { <span class="text-muted">None</span> }
+                  }
+                </td>
+                <td>
+                  <span class="status-tag" [class.status-tag--info]="b.status === 'BOOKED'"
+                        [class.status-tag--ok]="b.status === 'SEATED'"
+                        [class.status-tag--neutral]="b.status === 'CANCELLED'"
+                        [class.status-tag--warn]="b.status === 'NO_SHOW'">
+                    <span class="status-tag__dot"></span>{{ statusLabels[b.status] }}
+                  </span>
+                </td>
+                <td>
+                  @if (b.status === 'BOOKED') {
+                    <div class="d-flex flex-wrap gap-1">
+                      <button type="button" class="btn btn-sm btn-primary" (click)="startSeat(b)" [disabled]="busy()"
+                              [attr.aria-label]="'Seat ' + b.guestName">Seat</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="edit(b)" [disabled]="busy()"
+                              [attr.aria-label]="'Edit booking of ' + b.guestName">Edit</button>
+                      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="noShow(b)" [disabled]="busy()"
+                              [attr.aria-label]="b.guestName + ' did not come'">Did not come</button>
+                      <button type="button" class="btn btn-sm btn-outline-danger" (click)="startCancel(b)" [disabled]="busy()"
+                              [attr.aria-label]="'Cancel booking of ' + b.guestName">Cancel</button>
+                    </div>
+                  } @else if (b.status === 'NO_SHOW' && b.depositHeld > 0) {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="startKeep(b)" [disabled]="busy()"
+                            [attr.aria-label]="'Keep deposit of ' + b.guestName">Keep deposit</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+
+      <h2 class="h6 mt-4">By table</h2>
+      <div class="erp-table-wrap">
+        <table class="erp-table">
+          <caption class="visually-hidden">Bookings of the day by table</caption>
+          <thead><tr><th scope="col">Table</th><th scope="col">Bookings</th></tr></thead>
+          <tbody>
+            @for (t of byTable(); track t.name) {
+              <tr>
+                <td class="fw-semibold">{{ t.name }}</td>
+                <td>
+                  @for (b of t.bookings; track b.uid) {
+                    <span class="badge text-bg-light border me-1">
+                      {{ time(b.reservedFrom) }} to {{ time(b.reservedUntil) }} {{ b.guestName }} ({{ b.partySize }}){{ b.status === 'SEATED' ? ', seated' : '' }}
+                    </span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (freeTables() > 0) {
+        <p class="text-muted small mt-2 mb-0">{{ freeTables() }} other {{ freeTables() === 1 ? 'table is' : 'tables are' }} free all day.</p>
+      }
+    }
+  }
+
+  @if (formOpen()) {
+    <app-modal [title]="editing() ? 'Edit booking' : 'New booking'" size="md" [busy]="busy()" (closed)="formOpen.set(false)">
+      <form (ngSubmit)="save()" aria-label="Booking">
+        <div class="row g-2">
+          <div class="col-sm-6">
+            <label class="form-label" for="guestName">Guest name <span class="text-danger" aria-hidden="true">*</span></label>
+            <input id="guestName" name="guestName" class="form-control" maxlength="120" autocomplete="off"
+                   [ngModel]="guestName()" (ngModelChange)="guestName.set($event)" />
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label" for="guestPhone">Phone</label>
+            <input id="guestPhone" name="guestPhone" type="tel" class="form-control" maxlength="30" autocomplete="off"
+                   [ngModel]="guestPhone()" (ngModelChange)="guestPhone.set($event)" />
+          </div>
+          <div class="col-6 col-sm-3">
+            <label class="form-label" for="partySize">People</label>
+            <input id="partySize" name="partySize" type="number" min="1" class="form-control"
+                   [ngModel]="partySize()" (ngModelChange)="partySize.set($event)" />
+          </div>
+          <div class="col-6 col-sm-3">
+            <label class="form-label" for="bookingDate">Date</label>
+            <input id="bookingDate" name="bookingDate" type="date" class="form-control"
+                   [ngModel]="date()" (ngModelChange)="date.set($event)" />
+          </div>
+          <div class="col-6 col-sm-3">
+            <label class="form-label" for="fromTime">From</label>
+            <input id="fromTime" name="fromTime" type="time" class="form-control"
+                   [ngModel]="fromTime()" (ngModelChange)="fromTime.set($event)" />
+          </div>
+          <div class="col-6 col-sm-3">
+            <label class="form-label" for="untilTime">Until</label>
+            <input id="untilTime" name="untilTime" type="time" class="form-control"
+                   [ngModel]="untilTime()" (ngModelChange)="untilTime.set($event)" />
+          </div>
+          <div class="col-12">
+            <fieldset>
+              <legend class="form-label fs-6 mb-1">Tables <span class="text-muted small">(can be chosen later)</span></legend>
+              @for (t of tables(); track t.uid) {
+                <div class="form-check form-check-inline">
+                  <input type="checkbox" class="form-check-input" [id]="'bt-' + t.uid" [name]="'bt-' + t.uid"
+                         [ngModel]="tableUids().includes(t.uid)" (ngModelChange)="toggleTable(t.uid, $event)" />
+                  <label class="form-check-label" [for]="'bt-' + t.uid">{{ t.name }} ({{ t.seats }})</label>
+                </div>
+              } @empty {
+                <span class="text-muted small">No tables are set up.</span>
+              }
+            </fieldset>
+          </div>
+          <div class="col-12">
+            <label class="form-label" for="bookingNote">Note</label>
+            <input id="bookingNote" name="bookingNote" class="form-control" maxlength="255"
+                   [ngModel]="note()" (ngModelChange)="note.set($event)" />
+          </div>
+        </div>
+        @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="formOpen.set(false)" [disabled]="busy()">Close</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">Save booking</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+
+  @if (seating(); as b) {
+    <app-modal [title]="'Seat ' + b.guestName" size="sm" [busy]="busy()" (closed)="seating.set(null)">
+      <form (ngSubmit)="seat()" aria-label="Seat the guests">
+        <label class="form-label" for="seatTable">Table</label>
+        <select id="seatTable" name="seatTable" class="form-select mb-2"
+                [ngModel]="seatTable()" (ngModelChange)="seatTable.set($event)">
+          <option value="">Choose a table</option>
+          @for (t of tables(); track t.uid) {
+            <option [value]="t.uid">{{ t.name }}{{ t.state === 'FREE' ? '' : ' (in use)' }}</option>
+          }
+        </select>
+        @if (waiters().length > 0) {
+          <label class="form-label" for="seatWaiter">Waiter <span class="text-muted small">(optional)</span></label>
+          <select id="seatWaiter" name="seatWaiter" class="form-select"
+                  [ngModel]="seatWaiter()" (ngModelChange)="seatWaiter.set($event)">
+            <option value="">Me</option>
+            @for (w of waiters(); track w.uid) { <option [value]="w.uid">{{ w.name }}</option> }
+          </select>
+        }
+        @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="seating.set(null)" [disabled]="busy()">Close</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">Open the order</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+
+  @if (cancelling(); as b) {
+    <app-modal [title]="'Cancel booking of ' + b.guestName" size="sm" [busy]="busy()" (closed)="cancelling.set(null)">
+      @if (b.depositHeld > 0) {
+        <p>
+          A deposit of {{ money(b.depositHeld) }} {{ b.currency }} is held for this booking. Give it back at the till
+          first, then cancel.
+        </p>
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" (click)="cancelling.set(null)">Close</button>
+        </div>
+      } @else {
+        <form (ngSubmit)="cancel()" aria-label="Cancel the booking">
+          <label class="form-label" for="cancelBookingReason">Reason</label>
+          <input id="cancelBookingReason" name="cancelBookingReason" class="form-control" maxlength="255"
+                 [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)" />
+          @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
+          <div class="app-modal__actions">
+            <button type="button" class="btn btn-outline-secondary" (click)="cancelling.set(null)" [disabled]="busy()">Keep it</button>
+            <button type="submit" class="btn btn-danger" [disabled]="busy()">Cancel booking</button>
+          </div>
+        </form>
+      }
+    </app-modal>
+  }
+
+  @if (keeping(); as b) {
+    @if (approving()) {
+      <app-manager-approval-dialog [permissionCode]="voidPermission" title="Manager approval needed"
+                                   reason="A manager must approve keeping this deposit."
+                                   (approved)="onApproved($event)" (cancelled)="approving.set(false)" />
+    } @else {
+      <app-modal [title]="'Keep deposit of ' + b.guestName" size="sm" [busy]="busy()" (closed)="keeping.set(null)">
+        <form (ngSubmit)="keepDeposit()" aria-label="Keep the deposit">
+          <p>
+            {{ money(b.depositHeld) }} {{ b.currency }} will be kept by the restaurant. It can no longer be given back
+            or used on a bill.
+          </p>
+          <label class="form-label" for="keepDepositReason">Reason</label>
+          <input id="keepDepositReason" name="keepDepositReason" class="form-control" maxlength="255"
+                 [ngModel]="keepReason()" (ngModelChange)="keepReason.set($event)" />
+          @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
+          <div class="app-modal__actions">
+            <button type="button" class="btn btn-outline-secondary" (click)="keeping.set(null)" [disabled]="busy()">Close</button>
+            <button type="submit" class="btn btn-danger" [disabled]="busy()">Keep deposit</button>
+          </div>
+        </form>
+      </app-modal>
+    }
+  }
+</section>

@@ -37,8 +37,11 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { ProductService } from './product.service';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 
+import { RecipeCardComponent } from './recipe-card.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
+
+const YIELD_ERROR = 'The usable part must be above 0 and at most 100 percent.';
 
 /**
  * Product detail + edit screen. Route: /admin/products/uid/:uid.
@@ -48,7 +51,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-product-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, RecipeCardComponent],
   templateUrl: './product-detail.component.html',
   styleUrl: './product-detail.component.scss',
 })
@@ -244,6 +247,19 @@ export class ProductDetailComponent {
   readonly selectedComponent = signal<{ uid: string; label: string } | null>(null);
   readonly newComponentQuantity = signal('');
   readonly addingComponent = signal(false);
+  /** Percent left after cleaning and cooking; blank = 100, nothing lost. */
+  readonly newComponentYield = signal('');
+  readonly editingComponentUid = signal<string | null>(null);
+  readonly editComponentQuantity = signal('');
+  readonly editComponentYield = signal('');
+  readonly savingComponent = signal(false);
+  readonly componentEditError = signal<string | null>(null);
+  readonly fMadeInBatches = signal(false);
+  /** Only an item with a recipe can be made in batches, so the choice appears with the first one. */
+  readonly offersBatches = computed(
+    () => this.hasComponents() || !!this.product()?.madeInBatches,
+  );
+  readonly canSeeCost = computed(() => this.session.hasPermission('INVENTORY.VALUATION.VIEW'));
   readonly componentFormError = signal<string | null>(null);
   readonly rowBusyComponentId = signal<string | null>(null);
 
@@ -388,6 +404,7 @@ export class ProductDetailComponent {
     this.fType.set(p.type);
     this.fSellable.set(p.sellable);
     this.fStockable.set(p.stockable);
+    this.fMadeInBatches.set(p.madeInBatches ?? false);
     this.fBaseUnitUid.set(p.baseUnitUid ?? '');
     this.loadedBaseUnitUid.set(p.baseUnitUid ?? '');
     this.fCostAmount.set(p.cost?.amount ?? '');
@@ -751,15 +768,25 @@ export class ProductDetailComponent {
       this.componentFormError.set('Select a component product and enter a quantity.');
       return;
     }
+    const yieldPercent = this.yieldFrom(this.newComponentYield());
+    if (yieldPercent === null) {
+      this.componentFormError.set(YIELD_ERROR);
+      return;
+    }
     this.addingComponent.set(true);
     this.componentFormError.set(null);
-    const request: AddComponentRequest = { componentProductUid: selected.uid, quantity };
+    const request: AddComponentRequest = {
+      componentProductUid: selected.uid,
+      quantity,
+      ...(yieldPercent === undefined ? {} : { yieldPercent }),
+    };
     this.productService.addComponent(this.uid(), request).subscribe({
       next: () => {
         this.selectedComponent.set(null);
         this.componentSearchQ.set('');
         this.componentResults.set([]);
         this.newComponentQuantity.set('');
+        this.newComponentYield.set('');
         this.addingComponent.set(false);
         this.alerts.success('Component added');
         this.loadComponents();
@@ -769,6 +796,52 @@ export class ProductDetailComponent {
         this.addingComponent.set(false);
       },
     });
+  }
+
+  /** The percent typed; undefined when left blank, null when it is not above 0 and up to 100. */
+  private yieldFrom(typed: string): number | null | undefined {
+    const text = typed.trim();
+    if (!text) return undefined;
+    const n = Number(text);
+    return n > 0 && n <= 100 ? n : null;
+  }
+
+  startComponentEdit(comp: ProductComponentDto): void {
+    this.editingComponentUid.set(comp.componentProductUid);
+    this.editComponentQuantity.set(String(comp.quantity));
+    this.editComponentYield.set(String(comp.yieldPercent ?? 100));
+    this.componentEditError.set(null);
+  }
+
+  saveComponentEdit(): void {
+    const componentUid = this.editingComponentUid();
+    if (!componentUid || this.savingComponent()) return;
+    const quantity = this.editComponentQuantity().trim();
+    if (!(Number(quantity) > 0)) {
+      this.componentEditError.set('Enter a quantity above zero.');
+      return;
+    }
+    const yieldPercent = this.yieldFrom(this.editComponentYield());
+    if (yieldPercent === null) {
+      this.componentEditError.set(YIELD_ERROR);
+      return;
+    }
+    this.savingComponent.set(true);
+    this.componentEditError.set(null);
+    this.productService
+      .updateComponent(this.uid(), componentUid, { quantity, yieldPercent: yieldPercent ?? 100 })
+      .subscribe({
+        next: () => {
+          this.savingComponent.set(false);
+          this.editingComponentUid.set(null);
+          this.alerts.success('Component updated');
+          this.loadComponents();
+        },
+        error: (err) => {
+          this.componentEditError.set(this.messageFrom(err, 'Could not update the component.'));
+          this.savingComponent.set(false);
+        },
+      });
   }
 
   async removeComponent(comp: ProductComponentDto): Promise<void> {
@@ -982,6 +1055,9 @@ export class ProductDetailComponent {
       cost,
       vatStatus: this.fVatStatus(),
       restrictedKind: this.fRestrictedKind(),
+      ...(this.offersBatches()
+        ? { madeInBatches: this.fMadeInBatches() && this.fStockable() && this.fType() !== 'SERVICE' }
+        : {}),
       // PRD-05: this screen does not edit planning fields, so pass the loaded values through
       // (the server also treats an omitted one as unchanged — belt and braces).
       ...this.loadedPlanningFields(),

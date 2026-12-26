@@ -105,6 +105,10 @@ function makeProductService(overrides: Partial<MockSvc> = {}): MockSvc {
     listPrices: vi.fn(() => of([BASE_PRICE_ROW, PACK_PRICE_ROW])),
     listPriceLists: vi.fn(() => of([PRICE_LIST])),
     listComponents: vi.fn(() => of([])),
+    recipeCard: vi.fn(() => of({
+      productUid: 'PUID1', productName: 'Widget', sellingPrice: null, currency: null, netPrice: null, cost: null,
+      marginAmount: null, foodCostPercent: null, components: [], missingCost: [],
+    })),
     listBranches: vi.fn(() => of([])),
     setPrice: vi.fn(() => of(BASE_PRICE_ROW)),
     removePrice: vi.fn(() => of(undefined)),
@@ -619,6 +623,65 @@ describe('ProductDetailComponent — save() keeps loaded fields (PRD-05, PRD-33)
     const fixture = await createDetail();
     expect(fixture.nativeElement.querySelector('label[for="fRestrictedKind"]')).toBeTruthy();
     expect(fixture.nativeElement.querySelector('#fRestrictedKind')).toBeTruthy();
+  });
+});
+
+// ── ADR-0085 B-3: usable part and made in batches ───────────────────────────────
+
+describe('ProductDetailComponent — recipe yield and batches (ADR-0085)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  const COMPONENT = {
+    id: '1', composedProductId: '100', componentProductId: '9', componentProductUid: 'I1',
+    componentProductCode: 'BEEF', componentProductName: 'Beef', quantity: '0.2', yieldPercent: 80,
+  };
+
+  it('offers "Made in batches" only with a recipe, and saves it', async () => {
+    makeBed({ listComponents: vi.fn(() => of([COMPONENT])), update: vi.fn(() => of(PRODUCT)) });
+    const fixture = await createDetail();
+    const svc = asMock(TestBed.inject(ProductService));
+    expect(fixture.nativeElement.querySelector('#fMadeInBatches')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('80%');
+    expect(svc['recipeCard']).toHaveBeenCalledWith('PUID1', null);
+    fixture.componentInstance.fMadeInBatches.set(true);
+    fixture.componentInstance.save();
+    expect(svc['update'].mock.calls[0][1].madeInBatches).toBe(true);
+  });
+
+  it('leaves the flag out for a product without a recipe', async () => {
+    makeBed({ update: vi.fn(() => of(PRODUCT)) });
+    const fixture = await createDetail();
+    expect(fixture.nativeElement.querySelector('#fMadeInBatches')).toBeNull();
+    fixture.componentInstance.save();
+    expect(asMock(TestBed.inject(ProductService))['update'].mock.calls[0][1]).not.toHaveProperty('madeInBatches');
+  });
+
+  it('adds and changes a component with its usable part, refusing one outside 0 to 100', async () => {
+    makeBed({
+      listComponents: vi.fn(() => of([COMPONENT])),
+      addComponent: vi.fn(() => of(COMPONENT)),
+      updateComponent: vi.fn(() => of(COMPONENT)),
+    });
+    const fixture = await createDetail();
+    const comp = fixture.componentInstance;
+    const svc = asMock(TestBed.inject(ProductService));
+    comp.selectedComponent.set({ uid: 'I2', label: 'Rice' });
+    comp.newComponentQuantity.set('1');
+    comp.newComponentYield.set('120');
+    comp.addComponent();
+    expect(comp.componentFormError()).toContain('at most 100');
+    comp.newComponentYield.set('');
+    comp.addComponent();
+    expect(svc['addComponent']).toHaveBeenCalledWith('PUID1', { componentProductUid: 'I2', quantity: '1' });
+
+    comp.startComponentEdit(COMPONENT);
+    fixture.detectChanges();
+    expect(comp.editComponentYield()).toBe('80');
+    comp.editComponentYield.set('75');
+    comp.saveComponentEdit();
+    expect(svc['updateComponent']).toHaveBeenCalledWith('PUID1', 'I1', { quantity: '0.2', yieldPercent: 75 });
+    expect(comp.editingComponentUid()).toBeNull();
   });
 });
 

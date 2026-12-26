@@ -125,6 +125,8 @@ export interface ProductModel {
   tareWeight?: string | null;
   /** Scale division (e.g. 0.005 kg) the sold weight is rounded to. Null = no rounding. */
   scaleStep?: string | null;
+  /** ADR-0085 B-3: made ahead in kitchen batches; a sale takes the item itself, not its recipe. */
+  madeInBatches?: boolean;
   /** Safety ceiling in the base weight unit — a weighed line above this is rejected. Null = no ceiling. */
   maxSaleWeight?: string | null;
   version: string | null;
@@ -229,6 +231,8 @@ export interface UpdateProductRequest {
   leadTimeDays?: number;
   /** Age restriction. Omitted = unchanged (send NONE to remove one). */
   restrictedKind?: RestrictedKind;
+  /** ADR-0085 B-3: update only; omitted = unchanged. */
+  madeInBatches?: boolean;
   /**
    * PRD-05: on update an omitted field is left unchanged, so a cleared planning field must be
    * named here to be removed. Descriptive text (category, brand, …) is cleared by sending ''.
@@ -378,11 +382,46 @@ export interface ProductComponentDto {
   componentProductCode: string;
   componentProductName: string;
   quantity: string;
+  /** ADR-0085 B-3: how much is left after cleaning and cooking, in percent; 100 when nothing is lost. */
+  yieldPercent?: number | null;
 }
 
 export interface AddComponentRequest {
   componentProductUid: string;
   quantity: string;
+  yieldPercent?: number;
+}
+
+export interface UpdateComponentRequest {
+  quantity: string;
+  yieldPercent?: number;
+}
+
+/** What a dish costs and earns (ADR-0085 B-3). Money is null when it is not known. */
+export interface RecipeCardDto {
+  productUid: string;
+  productName: string;
+  sellingPrice: number | null;
+  currency: string | null;
+  /** Selling price without VAT. */
+  netPrice: number | null;
+  cost: number | null;
+  marginAmount: number | null;
+  foodCostPercent: number | null;
+  components: RecipeCardLineDto[];
+  /** Ingredients with no cost; `cost` leaves them out. */
+  missingCost: string[];
+}
+
+export interface RecipeCardLineDto {
+  productUid: string;
+  productName: string;
+  unitName: string;
+  quantity: number;
+  yieldPercent: number;
+  usedQuantity: number;
+  unitCost: number | null;
+  cost: number | null;
 }
 
 // ── ProductBranchDto ──────────────────────────────────────────────────────────

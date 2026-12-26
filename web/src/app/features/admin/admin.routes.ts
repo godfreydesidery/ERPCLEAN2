@@ -391,10 +391,10 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./stock/batches/batch-trace.component').then((m) => m.BatchTraceComponent),
   },
-  // Stock write-offs (ADR-0083)
+  // Stock write-offs (ADR-0083). Someone who may only create sees their own documents (ADR-0085 B).
   {
     path: 'stock/write-offs',
-    canActivate: [requirePermission('INVENTORY.EXPIRY.VIEW')],
+    canActivate: [requireAnyPermission('INVENTORY.EXPIRY.VIEW', 'STOCK.WRITEOFF.CREATE')],
     loadComponent: () =>
       import('./stock/write-offs/write-off-list.component').then((m) => m.WriteOffListComponent),
   },
@@ -406,7 +406,7 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'stock/write-offs/uid/:uid',
-    canActivate: [requirePermission('INVENTORY.EXPIRY.VIEW')],
+    canActivate: [requireAnyPermission('INVENTORY.EXPIRY.VIEW', 'STOCK.WRITEOFF.CREATE')],
     loadComponent: () =>
       import('./stock/write-offs/write-off-detail.component').then((m) => m.WriteOffDetailComponent),
   },
@@ -1465,6 +1465,52 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('RESTAURANT.KITCHEN.MANAGE')],
     loadComponent: () =>
       import('./restaurant/restaurant-kitchen.component').then((m) => m.RestaurantKitchenComponent),
+  },
+  // ADR-0085: reading is open to the kitchen, order takers and tills; the screen gates the changes.
+  {
+    path: 'restaurant/sold-out',
+    canActivate: [
+      requireAnyPermission(
+        'RESTAURANT.KITCHEN.MANAGE',
+        'RESTAURANT.SETUP.MANAGE',
+        'RESTAURANT.ORDER.MANAGE',
+        'POS.SALE.CREATE',
+      ),
+    ],
+    loadComponent: () =>
+      import('./restaurant/sold-out.component').then((m) => m.SoldOutComponent),
+  },
+  {
+    path: 'restaurant/bookings',
+    canActivate: [requirePermission('RESTAURANT.ORDER.MANAGE')],
+    loadComponent: () =>
+      import('./restaurant/restaurant-bookings.component').then((m) => m.RestaurantBookingsComponent),
+  },
+  {
+    path: 'restaurant/deliveries',
+    canActivate: [requirePermission('RESTAURANT.ORDER.MANAGE')],
+    loadComponent: () =>
+      import('./restaurant/restaurant-deliveries.component').then((m) => m.RestaurantDeliveriesComponent),
+  },
+  {
+    path: 'restaurant/batches',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./restaurant/kitchen-batches.component').then((m) => m.KitchenBatchesComponent),
+  },
+  // The kitchen’s way to write off food: Waste or Staff meal only, sent for approval at once.
+  {
+    path: 'restaurant/waste',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    data: { kitchen: true },
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-edit.component').then((m) => m.WriteOffEditComponent),
+  },
+  {
+    path: 'restaurant/service-reports',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/service-reports.component').then((m) => m.ServiceReportsComponent),
   },
   // RST-G27 Kitchen speed — SALES.INVOICE.VIEW, the same code as GET
   // /reports/restaurant/kitchen-speed and the nav entry.

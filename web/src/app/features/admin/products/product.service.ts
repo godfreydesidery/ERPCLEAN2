@@ -7,6 +7,8 @@ import { environment } from '../../../../environments/environment';
 import {
   AddBarcodeRequest,
   AddComponentRequest,
+  UpdateComponentRequest,
+  RecipeCardDto,
   AssignProductBranchRequest,
   SetBranchMenuRequest,
   CreateBulkPackRequest,
@@ -217,6 +219,24 @@ export class ProductService {
 
   addComponent(uid: string, request: AddComponentRequest): Observable<ProductComponentDto> {
     return this.http.post<ProductComponentDto>(`${this.base}/uid/${uid}/components`, request);
+  }
+
+  updateComponent(
+    uid: string,
+    componentUid: string,
+    request: UpdateComponentRequest,
+  ): Observable<ProductComponentDto> {
+    return this.http.put<ProductComponentDto>(
+      `${this.base}/uid/${uid}/components/${componentUid}`,
+      request,
+    );
+  }
+
+  /** What the recipe costs, for callers who may see cost (INVENTORY.VALUATION.VIEW). */
+  recipeCard(uid: string, branchUid?: string | null): Observable<RecipeCardDto> {
+    let params = new HttpParams();
+    if (branchUid) params = params.set('branchUid', branchUid);
+    return this.http.get<RecipeCardDto>(`${this.base}/uid/${uid}/recipe-card`, { params });
   }
 
   removeComponent(uid: string, componentUid: string): Observable<void> {

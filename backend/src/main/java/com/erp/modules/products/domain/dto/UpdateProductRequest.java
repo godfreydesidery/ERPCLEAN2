@@ -66,8 +66,29 @@ public record UpdateProductRequest(
         /** #488: warranty per unit sold, 1 to 120 months (null = unchanged; clear by name above). */
         Integer warrantyMonths,
         /** ADR-0083: days before expiry to warn, 1 to 730 (null = unchanged; clear by name above). */
-        Integer nearExpiryDays
+        Integer nearExpiryDays,
+        /** ADR-0085 B-3: made first, then used from stock (null = unchanged). Needs a recipe. */
+        Boolean madeInBatches
 ) {
+
+    /** Back-compatible form predating {@code madeInBatches} — left unchanged. */
+    public UpdateProductRequest(String name, String description, ProductType type,
+                                boolean sellable, boolean stockable, String baseUnitUid,
+                                MoneyDto cost, VatStatus vatStatus, BigDecimal reorderLevel,
+                                BigDecimal reorderQty, BigDecimal safetyStock, BigDecimal minStock,
+                                BigDecimal maxStock, Integer leadTimeDays, Boolean purchasable,
+                                Long preferredSupplierId, RestrictedKind restrictedKind,
+                                String category, String brand, String manufacturer, String hsCode,
+                                String imageUrl, String notes, Boolean lotTracked,
+                                Boolean serialTracked, Boolean expiryTracked,
+                                List<String> clearFields, Integer warrantyMonths,
+                                Integer nearExpiryDays) {
+        this(name, description, type, sellable, stockable, baseUnitUid, cost, vatStatus,
+                reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
+                purchasable, preferredSupplierId, restrictedKind, category, brand, manufacturer,
+                hsCode, imageUrl, notes, lotTracked, serialTracked, expiryTracked, clearFields,
+                warrantyMonths, nearExpiryDays, null);
+    }
 
     /** Back-compatible form predating {@code warrantyMonths} — left unchanged. */
     public UpdateProductRequest(String name, String description, ProductType type,

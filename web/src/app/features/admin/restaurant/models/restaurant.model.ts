@@ -5,10 +5,13 @@
 
 export type MasterStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 export type RestaurantTableState = 'FREE' | 'OCCUPIED' | 'BILLED';
-export type RestaurantOrderType = 'DINE_IN' | 'TAKEAWAY';
+export type RestaurantOrderType = 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY';
 export type RestaurantOrderStatus = 'OPEN' | 'BILLED' | 'PAID' | 'CANCELLED';
 export type RestaurantOrderLineStatus = 'PENDING' | 'SENT' | 'VOIDED';
 export type PrepSlipKind = 'FIRE' | 'VOID';
+/** Was a voided item already made? MADE charges its ingredients to food waste (ADR-0085 B-2). */
+export type VoidOutcome = 'MADE' | 'NOT_MADE';
+export type DeliveryStatus = 'PREPARING' | 'OUT' | 'DELIVERED' | 'RETURNED';
 
 export interface RestaurantTableDto {
   id: string;
@@ -23,6 +26,8 @@ export interface RestaurantTableDto {
   liveOrderCount: number;
   /** Items the kitchen has marked ready (ADR-0066 D-6). */
   readyItemCount: number;
+  /** A booking that starts within the hour, or is running and not seated (ADR-0085 C-1). */
+  nextReservation?: { uid: string; guestName: string; partySize: number; reservedFrom: string } | null;
 }
 
 export interface CreateRestaurantTableRequest {
@@ -111,6 +116,20 @@ export interface RestaurantOrderLineDto {
   readyAt: string | null;
 }
 
+/** Where a delivery order goes and who carries it (ADR-0085 C-4). */
+export interface OrderDeliveryDto {
+  phone: string;
+  address: string;
+  feeAmount: number;
+  riderUid: string | null;
+  riderName: string | null;
+  status: DeliveryStatus;
+  sentOutAt: string | null;
+  deliveredAt: string | null;
+  returnedAt: string | null;
+  returnReason: string | null;
+}
+
 export interface RestaurantOrderDto {
   id: string;
   uid: string;
@@ -141,6 +160,15 @@ export interface RestaurantOrderDto {
   notes: string | null;
   pendingLineCount: number;
   lines: RestaurantOrderLineDto[];
+  // ADR-0085; absent from an older server.
+  serviceChargePercent?: number | null;
+  serviceChargeAmount?: number | null;
+  serviceChargeRemoved?: boolean;
+  deliveryFeeAmount?: number | null;
+  /** Booking deposit that can still be used on this bill. */
+  depositAvailable?: number | null;
+  amountDue?: number | null;
+  delivery?: OrderDeliveryDto | null;
 }
 
 export interface PrepSlipLine {
@@ -175,7 +203,32 @@ export interface RestaurantVoidResultDto {
 
 export interface CancelRestaurantOrderRequest {
   reason?: string | null;
+  /** The manager who approved it, when the user may not void. */
   authorisedByUid?: string | null;
+  outcome?: VoidOutcome | null;
+}
+
+export interface VoidRestaurantOrderLineRequest {
+  reason: string;
+  authorisedByUid?: string | null;
+  outcome?: VoidOutcome | null;
+}
+
+export interface ServiceChargeChangeRequest {
+  reason?: string | null;
+  authorisedByUid?: string | null;
+}
+
+/** "Table T1", "Takeaway" or "Delivery". */
+export function orderPlace(o: { orderType: RestaurantOrderType; tableName: string | null }): string {
+  switch (o.orderType) {
+    case 'TAKEAWAY':
+      return 'Takeaway';
+    case 'DELIVERY':
+      return 'Delivery';
+    default:
+      return `Table ${o.tableName ?? ''}`.trim();
+  }
 }
 
 // ── Phase 3 (ADR-0066) ────────────────────────────────────────────────────────
