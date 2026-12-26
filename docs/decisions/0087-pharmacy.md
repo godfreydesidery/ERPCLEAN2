@@ -143,6 +143,7 @@ HTTP 409. On `/pos/sales` the code is in the same `errorCode` field other till r
 ### Behaviour
 
 - Rows are written when the mode is `RECORD` or `REQUIRE`, or when the sale sends `dispensing`. With `OFF` and no `dispensing`, nothing changes.
+- `controlledSecondPerson` is its own switch: when it is on, a controlled medicine needs the witness even with the mode `OFF`, and the supply is recorded.
 - A named prescription is always checked and refused if it cannot cover the sale, whatever the mode.
 - With `repeatIntervalDays` set, one sale cannot run past the current supply.
 - Plan: `PHARMACY.*` is part of the Standard plan.
