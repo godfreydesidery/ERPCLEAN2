@@ -28,6 +28,18 @@ export class ProductLabelsService {
     return this.http.get<LabelRow[]>(`${this.base}/rows`, { params });
   }
 
+  /**
+   * Products whose selling price at the active branch changed on or after `since` (yyyy-mm-dd).
+   * `nextAfterId` fetches the rest; null when there are no more.
+   */
+  changedSince(companyId: string, since: string, afterId: string | null, limit: number):
+      Observable<{ productIds: string[]; nextAfterId: string | null }> {
+    let params = new HttpParams().set('companyId', companyId).set('since', since).set('limit', limit);
+    if (afterId) params = params.set('afterId', afterId);
+    return this.http.get<{ productIds: string[]; nextAfterId: string | null }>(
+      `${environment.apiBaseUrl}/product-prices/changed`, { params });
+  }
+
   pdf(companyId: string, kind: LabelKind, items: { productUid: string; copies: number }[]): Observable<Blob> {
     return this.http.post(`${this.base}/pdf`, { companyId, kind, items }, { responseType: 'blob' });
   }

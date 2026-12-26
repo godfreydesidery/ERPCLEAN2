@@ -1,0 +1,223 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>
+        <i class="bi bi-diagram-2 me-2" aria-hidden="true"></i>Stock and Sales by Variant
+      </h1>
+      <p class="subtitle">
+        Items sold in several colours or sizes: the total for each group, and how it splits between
+        the variants.
+      </p>
+    </div>
+  </header>
+
+  @if (!canView()) {
+    <div class="erp-empty" role="alert">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i>
+      You don't have permission to view this report.
+    </div>
+  } @else {
+
+    <div class="erp-card mb-3">
+      <div class="erp-card__head">
+        <h2>Filters</h2>
+      </div>
+      <form class="erp-card__body" (ngSubmit)="run()">
+        <div class="row g-3 align-items-end">
+          @if (canSeeSales()) {
+            <div class="col-sm-6 col-lg-2">
+              <label class="form-label" for="vr-from">Sales from</label>
+              <input id="vr-from" name="vr-from" type="date" class="form-control"
+                     [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
+            </div>
+            <div class="col-sm-6 col-lg-2">
+              <label class="form-label" for="vr-to">Sales to</label>
+              <input id="vr-to" name="vr-to" type="date" class="form-control"
+                     [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
+            </div>
+          }
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="vr-branch">
+              Branch <span class="text-muted small">(optional)</span>
+            </label>
+            <app-uid-picker id="vr-branch" name="vr-branch"
+                            [(ngModel)]="branchUid"
+                            [options]="branchOptions()"
+                            placeholder="All branches" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="vr-group">
+              Group name <span class="text-muted small">(optional)</span>
+            </label>
+            <input id="vr-group" name="vr-group" type="text" class="form-control" maxlength="160"
+                   [ngModel]="groupSearch()" (ngModelChange)="groupSearch.set($event)" />
+          </div>
+          <div class="col-sm-6 col-lg-3">
+            <label class="form-label" for="vr-value">Colour, size or other value</label>
+            <select id="vr-value" name="vr-value" class="form-select"
+                    [ngModel]="attributeValueUid()" (ngModelChange)="attributeValueUid.set($event)">
+              <option value="">All</option>
+              @for (g of valueGroups(); track g.name) {
+                <optgroup [label]="g.name">
+                  @for (v of g.values; track v.valueUid) {
+                    <option [value]="v.valueUid">{{ v.value }}</option>
+                  }
+                </optgroup>
+              }
+            </select>
+          </div>
+          <div class="col-auto">
+            <button type="submit" class="btn btn-primary"
+                    [disabled]="state() === 'loading' || !datesValid()">
+              @if (state() === 'loading') {
+                <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>Running…
+              } @else {
+                <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run report
+              }
+            </button>
+          </div>
+        </div>
+        @if (!datesValid()) {
+          <p class="text-danger small mb-0 mt-2" role="alert">
+            Choose a start date and an end date, with the end date on or after the start.
+          </p>
+        }
+      </form>
+    </div>
+
+    @switch (state()) {
+      @case ('loading') {
+        <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Building the report…
+        </p>
+      }
+      @case ('error') {
+        <p class="text-danger" role="alert">
+          <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ loadError() }}
+        </p>
+      }
+      @case ('forbidden') {
+        <div class="erp-empty" role="alert">
+          <i class="bi bi-shield-lock" aria-hidden="true"></i>
+          {{ loadError() || "You don't have permission to view this report." }}
+        </div>
+      }
+      @default {
+        @if (report(); as r) {
+
+          @if (canExport()) {
+            <div class="erp-page-head mb-3">
+              <div class="erp-page-head__actions">
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('PDF')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>Print / PDF
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('XLSX')" [disabled]="exporting()">
+                  <i class="bi bi-file-earmark-spreadsheet me-1" aria-hidden="true"></i>Export Excel
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary"
+                        (click)="export('CSV')" [disabled]="exporting()">
+                  <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV
+                </button>
+              </div>
+            </div>
+          }
+          @if (exportError()) {
+            <p class="text-danger small" role="alert">{{ exportError() }}</p>
+          }
+
+          <p class="text-muted small mb-3">
+            @if (r.salesVisible) { Sales {{ r.fromDate }} to {{ r.toDate }} · }
+            {{ r.branchLabel }}
+            @if (r.attributeFilter) { · Only {{ r.attributeFilter }} }
+            @if (r.salesVisible) { · Currency: {{ r.currency }} }
+            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+          </p>
+
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">Total per variant group, and the split per variant</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Group / variant</th>
+                  <th scope="col">Code</th>
+                  <th scope="col">Unit</th>
+                  @if (r.stockVisible) {
+                    <th scope="col" class="num">On hand</th>
+                  }
+                  @if (r.salesVisible) {
+                    <th scope="col" class="num">Qty sold</th>
+                    <th scope="col" class="num">Sales amount</th>
+                  }
+                </tr>
+              </thead>
+              @for (g of r.groups; track g.groupUid) {
+                <tbody>
+                  <tr class="group-row">
+                    <th scope="rowgroup" colspan="2">{{ g.groupName }}</th>
+                    <td>{{ g.baseUnit ?? (g.mixedUnits ? 'Different units' : '') }}</td>
+                    @if (r.stockVisible) {
+                      <td class="num">{{ fmtQty(g.onHand) }}</td>
+                    }
+                    @if (r.salesVisible) {
+                      <td class="num">{{ fmtQty(g.qtySold) }}</td>
+                      <td class="num">{{ fmtAmount(g.salesAmount) }}</td>
+                    }
+                  </tr>
+                  @for (v of g.variants; track v.productUid) {
+                    <tr>
+                      <td class="variant-name">
+                        {{ values(v) || v.productName }}
+                        @if (values(v)) {
+                          <span class="text-muted small d-block">{{ v.productName }}</span>
+                        }
+                      </td>
+                      <td>{{ v.productCode }}</td>
+                      <td>{{ v.baseUnit }}</td>
+                      @if (r.stockVisible) {
+                        <td class="num">{{ fmtQty(v.onHand) }}</td>
+                      }
+                      @if (r.salesVisible) {
+                        <td class="num">{{ fmtQty(v.qtySold) }}</td>
+                        <td class="num">{{ fmtAmount(v.salesAmount) }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              } @empty {
+                <tbody>
+                  <tr>
+                    <td [attr.colspan]="columnCount()" class="text-muted text-center py-4">
+                      No variants match these filters.
+                    </td>
+                  </tr>
+                </tbody>
+              }
+              @if (r.salesVisible && r.groups.length > 0) {
+                <tfoot>
+                  <tr class="fw-semibold totals-row">
+                    <td [attr.colspan]="columnCount() - 1">TOTAL</td>
+                    <td class="num">{{ fmtAmount(r.totalSalesAmount) }}</td>
+                  </tr>
+                </tfoot>
+              }
+            </table>
+          </div>
+
+          <p class="text-muted small mt-2">
+            Quantities are in each item's base unit.
+            @if (r.stockVisible) { On hand is the stock right now, whatever dates you chose. }
+            @if (r.salesVisible) {
+              Sales include VAT and are less items returned at the till, the same as the Sales Report.
+            }
+            @if (hasMixedUnits()) {
+              A dash means the variants of that group use different units, so they are not added
+              together.
+            }
+          </p>
+        }
+      }
+    }
+  }
+</section>

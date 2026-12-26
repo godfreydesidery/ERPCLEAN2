@@ -79,7 +79,20 @@ class QuotationServiceImplTest {
     // Business dates are the company's dates (owner ruling 2026-10-10); EAT for every test company.
     @Spy CompanyCalendar calendar =
             CompanyCalendar.fixed(BusinessZone.DEFAULT, java.time.Clock.systemUTC());
+    // ADR-0082: the real VAT rule over the mocked rates, for a VAT-registered company.
+    @Mock com.erp.platform.common.tax.VatFacts vatFacts;
+    @Mock LineVatPolicy lineVat;
     @InjectMocks QuotationServiceImpl service;
+
+    @org.junit.jupiter.api.BeforeEach
+    void useTheRealVatRule() {
+        org.mockito.Mockito.lenient().when(vatFacts.registered(org.mockito.ArgumentMatchers.any()))
+                .thenReturn(true);
+        org.mockito.Mockito.lenient().when(lineVat.of(org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+                .thenAnswer(i -> new LineVatPolicy(taxRates, vatFacts)
+                        .of(i.getArgument(0), i.getArgument(1), i.getArgument(2)));
+    }
 
     private static final Long COMPANY_ID = 1L;
     private static final Long BRANCH_ID = 10L;

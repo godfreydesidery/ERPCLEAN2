@@ -46,6 +46,14 @@ export interface SalesInvoiceDto {
   finalisedBy: string | null;
   /** Display name of the finalising user (null while unfinalised or unresolved). */
   finalisedByName?: string | null;
+  /** ADR-0082: the buyer as printed, copied at finalise. Null on drafts and older invoices. */
+  buyerName?: string | null;
+  buyerTin?: string | null;
+  buyerVrn?: string | null;
+  buyerAddress?: string | null;
+  /** Why the sale carries no VAT; null for an ordinary sale. */
+  vatReliefKind?: 'EXEMPT_CUSTOMER' | 'EXPORT' | null;
+  vatReliefRef?: string | null;
   voidedAt: string | null;
   voidedBy: string | null;
   voidReason: string | null;

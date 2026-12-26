@@ -13,6 +13,7 @@ This chapter describes the financial statements, the GL account-ledger drill-dow
 | Restaurant Dashboard and Restaurant Reports | Point of Sale | Chapter 03, sections 10.3–10.4 |
 | Goods Received Register, Purchases by Supplier, Open Purchase Orders, Purchase Price Variance | Purchasing | Chapter 04, section 10 |
 | Stock Valuation, Reorder Report, Stock Ageing, Stock Report (Current Balances), Stock Report (Opening & Closing), Product List, Stock Value | Inventory | Chapter 05, section 9 |
+| Stock and Sales by Variant | Inventory | This chapter, *Stock and Sales by Variant* |
 | Item Inquiry (counter lookup) | Inventory | Chapter 05, section 2.6 |
 | Fixed Asset Register, FA Reconciliation | Finance / Fixed Assets | Chapter 06, section 9 |
 | Project P&L, WIP Report | Projects | Chapter 07, sections 8–9 |
@@ -445,6 +446,34 @@ The file is named `dashboard_<from>_<to>.<ext>` (for example `dashboard_2026-06-
 Amounts are in base currency unless the line names another currency in brackets.
 
 If the export is refused or fails, a short message appears beside the button: *You don't have permission to export the dashboard.*, *The dashboard could not be exported with these filters. Check the dates and try again.*, or *Could not export the dashboard. Please try again.*
+
+---
+
+## Stock and Sales by Variant
+
+**What it is.** For items sold in several colours or sizes (see *Items in several colours or sizes* in the Master Data chapter), this report shows each group with its total, and how that total splits between the variants. For example: *Phone X: 20 in stock, 12 Black and 8 Blue*.
+
+Navigate to **Inventory › Stock and Sales by Variant** (`/admin/reports/variants`).
+
+1. Choose the sales dates. They start at the first day of this month up to today.
+2. Optionally choose a **Branch**, type part of a **Group name**, or pick one value, such as *64GB* or *Black*, to see only the variants that have it.
+3. Click **Run report**.
+
+| Column | What it means |
+|---|---|
+| **On hand** | Stock right now, whatever dates you chose. Goods on the way between branches are included. |
+| **Qty sold** | Quantity sold in the period, less items returned at the till in the period. |
+| **Sales amount** | The value of those sales including VAT, less till returns. |
+
+**Good to know**
+
+- The sales figures follow the same rules as the Sales Report, so the two agree for the same dates and branch.
+- Quantities are in each item's base unit: a pack of 12 counts as 12. If the variants of a group are kept in different units, the group shows a dash instead of a quantity total.
+- When you filter by a value, each group's total covers only the variants shown.
+- An archived variant is listed only while it still has stock, or sales in the period.
+- Products that are not in a variant group are not in this report.
+
+**Who can see it.** On hand needs `STOCK.VIEW`; the sales columns need `SALES.INVOICE.VIEW`. With only one of them the report opens without the other columns. **Print / PDF**, **Export Excel** and **Export CSV** also need `REPORT.EXPORT`.
 
 ---
 

@@ -60,6 +60,7 @@ export class CompanyListComponent {
   readonly editTaxId = signal('');
   readonly editTimeZone = signal('');
   readonly editVrn = signal('');
+  readonly editVatRegistered = signal(true);
   readonly editContactPhone = signal('');
   readonly editContactEmail = signal('');
   readonly editAddressLine1 = signal('');
@@ -77,6 +78,7 @@ export class CompanyListComponent {
     this.editTaxId.set(c.taxId ?? '');
     this.editTimeZone.set(c.timeZone ?? '');
     this.editVrn.set(c.vrn ?? '');
+    this.editVatRegistered.set(c.vatRegistered ?? true);
     this.editContactPhone.set(c.contactPhone ?? '');
     this.editContactEmail.set(c.contactEmail ?? '');
     this.editAddressLine1.set(c.addressLine1 ?? '');
@@ -136,6 +138,7 @@ export class CompanyListComponent {
       city: this.editCity().trim() || undefined,
       region: this.editRegion().trim() || undefined,
       country: this.editCountry().trim() || undefined,
+      vatRegistered: this.editVatRegistered(),
     };
 
     // Skip the network call when NOTHING changed (extends the old name-only shortcut to the
@@ -152,7 +155,8 @@ export class CompanyListComponent {
       (request.addressLine2 ?? null) === c.addressLine2 &&
       (request.city ?? null) === c.city &&
       (request.region ?? null) === c.region &&
-      (request.country ?? null) === c.country;
+      (request.country ?? null) === c.country &&
+      request.vatRegistered === (c.vatRegistered ?? true);
     if (unchanged) {
       this.cancelEdit();
       return;

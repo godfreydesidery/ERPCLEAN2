@@ -25,6 +25,12 @@ public record TaxRateDto(
         Long updatedBy
 ) {
 
+    /** The same row quoting another rate — zero for a company not registered for VAT (ADR-0082). */
+    public TaxRateDto withRate(BigDecimal effective) {
+        return new TaxRateDto(id, uid, companyId, name, taxType, vatStatus, effective, status,
+                version, createdAt, createdBy, updatedAt, updatedBy);
+    }
+
     public static TaxRateDto from(TaxRate t) {
         return new TaxRateDto(
                 t.getId(),

@@ -39,6 +39,22 @@
             <dl class="row g-1 mb-0 flex-grow-1" style="font-size:0.875rem">
               <dt class="col-sm-3 text-muted fw-normal">Customer</dt>
               <dd class="col-sm-9 mb-0">{{ inv.customerName }}</dd>
+              @if (inv.buyerTin) {
+                <dt class="col-sm-3 text-muted fw-normal">Customer TIN</dt>
+                <dd class="col-sm-9 mb-0 mono">{{ inv.buyerTin }}</dd>
+              }
+              @if (inv.buyerVrn) {
+                <dt class="col-sm-3 text-muted fw-normal">Customer VRN</dt>
+                <dd class="col-sm-9 mb-0 mono">{{ inv.buyerVrn }}</dd>
+              }
+              @if (inv.vatReliefKind) {
+                <dt class="col-sm-3 text-muted fw-normal">No VAT</dt>
+                <dd class="col-sm-9 mb-0">
+                  {{ inv.vatReliefKind === 'EXPORT'
+                      ? 'Export, document ' + inv.vatReliefRef
+                      : 'Exempt customer, certificate ' + inv.vatReliefRef }}
+                </dd>
+              }
               @if (inv.agentName) {
                 <dt class="col-sm-3 text-muted fw-normal">Agent</dt>
                 <dd class="col-sm-9 mb-0">{{ inv.agentName }}</dd>
@@ -118,6 +134,14 @@
                 Finalise
               </button>
             }
+            @if (canMarkExport()) {
+              <button type="button" class="btn btn-outline-secondary"
+                      (click)="toggleExportForm()"
+                      [attr.aria-expanded]="showExportForm()">
+                <i class="bi bi-globe me-1" aria-hidden="true"></i>
+                Export sale
+              </button>
+            }
             @if (isDraft() && canCreate()) {
               <button type="button" class="btn btn-outline-danger"
                       [disabled]="cancellingDraft()"
@@ -158,6 +182,45 @@
             <p class="text-danger small mt-2 mb-0" role="alert">
               <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ msg }}
             </p>
+          }
+
+          <!-- Export form -->
+          @if (showExportForm()) {
+            <div class="erp-card mt-3">
+              <div class="erp-card__head"><h2>Export sale</h2></div>
+              <div class="erp-card__body">
+                <p class="small mb-2" role="note">
+                  VAT is taken off every line and the sale is reported as zero-rated. To undo this,
+                  cancel the draft and start again.
+                </p>
+                <form (ngSubmit)="submitExport()" aria-label="Export sale">
+                  <div class="row g-2 align-items-end">
+                    <div class="col-sm-7">
+                      <label class="form-label small text-muted mb-1" for="exportReference">
+                        Export document no. <span class="text-danger" aria-hidden="true">*</span>
+                      </label>
+                      <input id="exportReference" name="exportReference" type="text" class="form-control"
+                             maxlength="80"
+                             [ngModel]="exportReference()" (ngModelChange)="exportReference.set($event)"
+                             [disabled]="exporting()" required autocomplete="off" />
+                    </div>
+                    <div class="col-sm-3">
+                      <button type="submit" class="btn btn-primary w-100" [disabled]="exporting()">
+                        Take VAT off
+                      </button>
+                    </div>
+                    <div class="col-sm-2">
+                      <button type="button" class="btn btn-outline-secondary w-100" (click)="toggleExportForm()">
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                  @if (exportError(); as msg) {
+                    <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+                  }
+                </form>
+              </div>
+            </div>
           }
 
           <!-- Void form -->

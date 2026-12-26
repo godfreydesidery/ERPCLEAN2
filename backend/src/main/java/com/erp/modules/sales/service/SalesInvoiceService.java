@@ -5,6 +5,7 @@ import com.erp.modules.sales.domain.dto.AddPaymentRequest;
 import com.erp.modules.sales.domain.dto.CreateSalesInvoiceRequest;
 import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
 import com.erp.modules.sales.domain.dto.InvoicePostingTotalsDto;
+import com.erp.modules.sales.domain.dto.MarkInvoiceExportRequest;
 import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
@@ -26,6 +27,12 @@ public interface SalesInvoiceService {
 
     // --- Invoice lifecycle ---
     SalesInvoiceDto create(CreateSalesInvoiceRequest req);
+
+    /**
+     * Marks a draft as an export sale (ADR-0082): normally-taxed lines become zero-rated and VAT
+     * comes out of prices that included it.
+     */
+    SalesInvoiceDto markExport(String uid, MarkInvoiceExportRequest req);
 
     SalesInvoiceDto getByUid(String uid);
 

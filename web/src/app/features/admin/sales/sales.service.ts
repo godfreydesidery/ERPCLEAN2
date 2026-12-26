@@ -121,6 +121,11 @@ export class SalesService {
     return this.http.delete<void>(`${this.base}/uid/${uid}/lines/${lineUid}`);
   }
 
+  /** Mark a DRAFT as an export: its VAT comes off (ADR-0082). Requires SALES.INVOICE.OVERRIDE. */
+  markExport(uid: string, exportReference: string): Observable<SalesInvoiceDto> {
+    return this.http.post<SalesInvoiceDto>(`${this.base}/uid/${uid}/export`, { exportReference });
+  }
+
   /** Override a DRAFT line's unit price (FR-SALES-08, BR-SALES-09). Requires SALES.INVOICE.OVERRIDE. */
   overrideLinePrice(uid: string, lineUid: string, unitPriceAmount: number): Observable<SalesInvoiceLineDto> {
     const request: OverrideLinePriceRequest = { unitPriceAmount };

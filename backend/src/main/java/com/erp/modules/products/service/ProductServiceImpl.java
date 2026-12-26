@@ -1132,10 +1132,7 @@ public class ProductServiceImpl implements ProductService {
         // We need the ProductBarcode row so the response DTO shape is consistent.
         // BARCODE  → look up product_barcodes by barcode value (the item-code barcode).
         // PRODUCT_CODE → look up products.code, then return its primary (or first) barcode row.
-        com.erp.modules.products.domain.entity.ProductBarcode resolvedBarcode =
-                resolveEmbeddedItemCode(companyId, barcode, decode);
-
-        return ProductBarcodeDto.fromDecode(resolvedBarcode, decode);
+        return resolveEmbeddedItemCode(companyId, barcode, decode);
     }
 
     /**
@@ -1144,21 +1141,22 @@ public class ProductServiceImpl implements ProductService {
      * to PRODUCT_CODE (item code is products.code). Both paths are O(index).
      * The original scanned barcode string is used in 404 messages for diagnostics.
      */
-    private ProductBarcode resolveEmbeddedItemCode(Long companyId, String scannedBarcode,
+    private ProductBarcodeDto resolveEmbeddedItemCode(Long companyId, String scannedBarcode,
                                                    EmbeddedBarcodeDecode decode) {
         // BARCODE path: item code is itself a barcode value stored on a product.
         var byBarcode = barcodes.findByCompanyIdAndBarcode(companyId, decode.itemCode());
         if (byBarcode.isPresent()) {
-            return byBarcode.get();
+            return ProductBarcodeDto.fromDecode(byBarcode.get(), decode);
         }
-        // PRODUCT_CODE path: item code matches products.code; return primary/first barcode row.
+        // PRODUCT_CODE path: item code matches products.code. Weighed goods often have no barcode
+        // of their own, so a product without a barcode row still resolves (#494).
         Product product = products.findByCompanyIdAndCode(companyId, decode.itemCode())
                 .orElseThrow(() -> new NotFoundException(
                         "Product not found for embedded barcode: " + scannedBarcode));
         return barcodes.findByProductId(product.getId()).stream()
                 .min(java.util.Comparator.comparing(b -> b.isPrimary() ? 0 : 1))
-                .orElseThrow(() -> new NotFoundException(
-                        "Product has no barcode row for embedded decode: " + scannedBarcode));
+                .map(b -> ProductBarcodeDto.fromDecode(b, decode))
+                .orElseGet(() -> ProductBarcodeDto.fromDecode(product, scannedBarcode, decode));
     }
 
     // -------------------------------------------------------------------------
@@ -1188,9 +1186,14 @@ public class ProductServiceImpl implements ProductService {
         // G-29: the price before this call ("" for a new row), for the leakage feed's price-change
         // line — product_prices keeps no history, so the audit row is the only record of it.
         BigDecimal previousAmount = amountOf(pp.getPrice());
-        pp.setPrice(MoneyDto.toMoney(req.price()));
-        pp.setUpdatedAt(Instant.now());
-        pp.setUpdatedBy(actorId());
+        Money newPrice = MoneyDto.toMoney(req.price());
+        // Product Master sends every price again on each save. Only a real change moves updated_at,
+        // which "labels for changed prices" reads (#493).
+        if (pp.getId() == null || !samePrice(pp.getPrice(), newPrice)) {
+            pp.setPrice(newPrice);
+            pp.setUpdatedAt(Instant.now());
+            pp.setUpdatedBy(actorId());
+        }
 
         ProductPrice saved = prices.save(pp);
         Map<String, Object> priceDetail = new LinkedHashMap<>();
@@ -1204,6 +1207,12 @@ public class ProductServiceImpl implements ProductService {
         audit.record(AuditEvent.of(AuditActions.PRODUCT_PRICE_SET, "product_prices", p.getId(), p.getUid())
                 .detail(priceDetail));
         return ProductPriceDto.from(saved);
+    }
+
+    private static boolean samePrice(Money a, Money b) {
+        return a != null && a.isPresent() && b != null && b.isPresent()
+                && a.getAmount().compareTo(b.getAmount()) == 0
+                && a.getCurrency().equals(b.getCurrency());
     }
 
     @Override

@@ -2817,11 +2817,23 @@
       }
     }
   },
-  "regPriceEmbedded": "Price-embedded labels aren't supported yet — enter {name} manually.",
-  "@regPriceEmbedded": {
-    "description": "where: Register > toast after scanning a price label",
+  "regPriceLabelEmpty": "The label for {name} has no price on it. Weigh it again, or enter it by hand.",
+  "@regPriceLabelEmpty": {
+    "description": "where: Register > toast after scanning a scale label whose price reads zero",
     "placeholders": {
       "name": {
+        "type": "String"
+      }
+    }
+  },
+  "regPriceLabelWholeUnit": "{name} is sold in whole {unit}, so its price label cannot be used. Enter the quantity.",
+  "@regPriceLabelWholeUnit": {
+    "description": "where: Register > toast after scanning a price label of an item not sold by weight",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "unit": {
         "type": "String"
       }
     }

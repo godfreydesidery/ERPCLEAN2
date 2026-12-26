@@ -62,6 +62,8 @@ export class CustomerDetailComponent {
   readonly fTin = signal('');
   readonly fVatRegistered = signal(false);
   readonly fVrn = signal('');
+  readonly fTaxExempt = signal(false);
+  readonly fTaxExemptionRef = signal('');
   readonly fBusinessRegNo = signal('');
   readonly fMobileMoneyNo = signal('');
   readonly fPhone = signal('');
@@ -179,6 +181,8 @@ export class CustomerDetailComponent {
     this.fTin.set(c.tin ?? '');
     this.fVatRegistered.set(c.vatRegistered);
     this.fVrn.set(c.vrn ?? '');
+    this.fTaxExempt.set(c.taxExempt ?? false);
+    this.fTaxExemptionRef.set(c.taxExemptionRef ?? '');
     this.fBusinessRegNo.set(c.businessRegNo ?? '');
     this.fMobileMoneyNo.set(c.mobileMoneyNo ?? '');
     this.fPhone.set(c.phone ?? '');
@@ -349,6 +353,14 @@ export class CustomerDetailComponent {
       customerKind: this.fCustomerKind(),
       creditLimit,
       paymentTermsDays,
+      taxExempt: this.fTaxExempt(),
+      taxExemptionRef: this.fTaxExempt() ? this.fTaxExemptionRef().trim() || undefined : undefined,
+      // Not on this form, but an update that leaves them out clears them.
+      paymentTermsId: this.customer()?.paymentTermsId ?? undefined,
+      country: this.customer()?.country ?? undefined,
+      defaultPriceListId: this.customer()?.defaultPriceListId ?? undefined,
+      defaultAgentId: this.customer()?.defaultAgentId ?? undefined,
+      defaultCurrency: this.customer()?.defaultCurrency ?? undefined,
     };
 
     this.customerService.update(this.uid(), request).subscribe({

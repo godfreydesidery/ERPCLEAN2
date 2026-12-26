@@ -97,7 +97,7 @@
                   <td class="text-muted">{{ d.suppressionReason ?? '—' }}</td>
                   <td class="text-muted">{{ d.recipientUserId ? 'User #' + d.recipientUserId : '—' }}</td>
                   <td class="mono text-muted">{{ shortTriggerKey(d.triggerKey) }}</td>
-                  <td class="text-muted">{{ d.attemptedAt | slice:0:16 }}</td>
+                  <td class="text-muted">{{ d.attemptedAt | appDate:'datetime' }}</td>
                   <td [class.text-danger]="d.error">{{ d.error ?? '—' }}</td>
                 </tr>
               }

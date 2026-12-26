@@ -97,6 +97,11 @@ public class Customer extends PartyBase {
     @Setter
     private String taxExemptionRef;
 
+    /** Marked tax-exempt AND a certificate is on file: only then is a sale free of VAT (ADR-0082). */
+    public boolean isVatExempt() {
+        return taxExempt && taxExemptionRef != null && !taxExemptionRef.isBlank();
+    }
+
     /** P2: customer default transaction currency (CurrencyCode value type → VARCHAR(3)). */
     @Column(name = "default_currency", length = 3)
     @Setter

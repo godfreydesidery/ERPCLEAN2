@@ -31,6 +31,7 @@ import com.erp.modules.sales.domain.dto.QuotationDto;
 import com.erp.modules.sales.domain.dto.QuotationLineDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
+import com.erp.platform.common.tax.VatFacts;
 import com.erp.platform.common.time.BusinessZone;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -59,11 +60,16 @@ public class DocumentModelBuilder {
     private final ObjectMapper objectMapper;
     private final CompanyRepository companies;
     private final CompanyCalendar calendar;
+    private final CustomerPrintQuery customerPrint;
+    private final VatFacts vatFacts;
 
-    public DocumentModelBuilder(ObjectMapper objectMapper, CompanyRepository companies, CompanyCalendar calendar) {
+    public DocumentModelBuilder(ObjectMapper objectMapper, CompanyRepository companies, CompanyCalendar calendar,
+                                CustomerPrintQuery customerPrint, VatFacts vatFacts) {
         this.objectMapper = objectMapper;
         this.companies = companies;
         this.calendar  = calendar;
+        this.customerPrint = customerPrint;
+        this.vatFacts = vatFacts;
     }
 
     // -------------------------------------------------------------------------
@@ -87,7 +93,15 @@ public class DocumentModelBuilder {
         if (inv.agentName() != null) meta.add(new MetaPair("Agent", inv.agentName()));
         if (inv.notes() != null) meta.add(new MetaPair("Notes", inv.notes()));
 
-        PartyBlock party = new PartyBlock(inv.customerName(), List.of(), null);
+        String relief = vatReliefNote(inv);
+        if (relief != null) meta.add(new MetaPair("VAT", relief));
+
+        // The buyer as copied on the day of sale (G-18). Invoices finalised before that have the name
+        // only: printing today's TIN on them would claim something the original did not show.
+        PartyBlock party = inv.buyerName() != null
+                ? CustomerPrintQuery.party(inv.buyerName(), inv.buyerAddress(), inv.buyerVrn(),
+                        inv.buyerTin())
+                : new PartyBlock(inv.customerName(), List.of(), null);
 
         List<DocLine> docLines = new ArrayList<>();
         for (SalesInvoiceLineDto l : lines) {
@@ -107,9 +121,30 @@ public class DocumentModelBuilder {
         totals.add(new TotalRow("VAT Total", inv.vatTotalAmount(), false));
         totals.add(new TotalRow("Gross Total", inv.grossTotalAmount(), true));
 
-        return new DocumentRenderModel(title, brand, meta, party, docLines,
+        return new DocumentRenderModel(invoiceTitle(inv, title), brand, meta, party, docLines,
                 taxRows, totals, inv.currency(), printedNow(branding),
                 isVoid ? "VOID" : null, Layout.plain());
+    }
+
+    /** Why the invoice carries no VAT, with the document that proves it; null for an ordinary sale. */
+    private static String vatReliefNote(SalesInvoiceDto inv) {
+        if (inv.vatReliefKind() == null) {
+            return null;
+        }
+        return switch (inv.vatReliefKind()) {
+            case EXEMPT_CUSTOMER -> "Exempt — certificate " + inv.vatReliefRef();
+            case EXPORT -> "Export, zero-rated — document " + inv.vatReliefRef();
+        };
+    }
+
+    /**
+     * A company that is not registered for VAT may not issue a "tax invoice". An invoice that did
+     * charge VAT keeps its title, so a reprint from before the company left VAT stays true.
+     */
+    private String invoiceTitle(SalesInvoiceDto inv, String title) {
+        boolean noVat = inv.vatTotalAmount() == null || inv.vatTotalAmount().signum() == 0;
+        return noVat && title != null && "TAX INVOICE".equalsIgnoreCase(title.trim())
+                && !vatFacts.registered(inv.companyId()) ? "INVOICE" : title;
     }
 
     // -------------------------------------------------------------------------
@@ -427,9 +462,8 @@ public class DocumentModelBuilder {
         if (del.salesOrderUid() != null) meta.add(new MetaPair("Sales Order", del.salesOrderUid()));
         if (del.notes() != null) meta.add(new MetaPair("Notes", del.notes()));
 
-        // customerId only — no customer name on DeliveryDto
-        String customerRef = del.customerId() != null ? "Customer #" + del.customerId() : "";
-        PartyBlock party = new PartyBlock(customerRef, List.of(), null);
+        // The DTO holds the customer's id only.
+        PartyBlock party = customerPrint.customer(del.companyId(), del.customerId());
 
         // qty-only: no prices
         List<DocLine> docLines = new ArrayList<>();
@@ -459,9 +493,16 @@ public class DocumentModelBuilder {
         if (cn.reason() != null) meta.add(new MetaPair("Reason", cn.reason()));
         if (cn.currency() != null) meta.add(new MetaPair("Currency", cn.currency()));
 
-        // Customer ref — name not on dto, use id
-        String customerRef = cn.customerId() != null ? "Customer #" + cn.customerId() : "";
-        PartyBlock party = new PartyBlock(customerRef, List.of(), null);
+        CustomerPrintQuery.OriginalInvoice original =
+                customerPrint.originalInvoice(cn.companyId(), cn.arInvoiceId());
+        if (original != null) {
+            meta.add(new MetaPair("Original Invoice", original.number()));
+            if (original.date() != null) {
+                meta.add(new MetaPair("Invoice Date", when(original.date(), zoneFor(branding))));
+            }
+        }
+
+        PartyBlock party = customerPrint.customer(cn.companyId(), cn.customerId());
 
         // Single credited amount as one line
         List<DocLine> docLines = List.of(new DocLine(

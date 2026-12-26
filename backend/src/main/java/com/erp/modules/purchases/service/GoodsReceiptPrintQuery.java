@@ -124,6 +124,12 @@ public class GoodsReceiptPrintQuery {
      * what an existing note prints.
      */
     private PurchaseVatTreatment resolveVatTreatment(Long companyId) {
+        // ADR-0082: a company that is not registered for VAT claims none, whatever the setting says.
+        Boolean registered = jdbc.query("SELECT vat_registered FROM companies WHERE id = ?",
+                rs -> rs.next() ? rs.getBoolean(1) : null, companyId);
+        if (Boolean.FALSE.equals(registered)) {
+            return PurchaseVatTreatment.NONE;
+        }
         List<String> raw = jdbc.queryForList(
                 "SELECT purchase_vat_treatment FROM purchase_settings WHERE company_id = ?",
                 String.class, companyId);

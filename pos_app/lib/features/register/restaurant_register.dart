@@ -27,6 +27,7 @@ import '../restaurant/restaurant_dialogs.dart';
 import '../restaurant/restaurant_printing.dart';
 import '../restaurant/slip_text.dart';
 import '../restaurant/station_print_agent.dart';
+import 'variant_picker.dart';
 
 /// Restaurant register (ERP ADR-0065): the floor, then one order at a time.
 ///
@@ -118,6 +119,11 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   // ---------------------------------------------------------------- menu
   final _q = TextEditingController();
   List<Product> _menu = const [];
+
+  /// Everything the menu read returned, and the tiles that stand for a whole
+  /// variant group (#489).
+  List<Product> _hits = const [];
+  Set<String> _groupTiles = const {};
   bool _menuLoading = true;
 
   /// The product categories, and the one the menu shows (null = all).
@@ -514,7 +520,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   void _setMenu(List<Product> hits) {
     if (!mounted) return;
     setState(() {
-      _menu = hits;
+      final listed = collapseVariants(hits, _q.text);
+      _hits = hits;
+      _menu = listed.rows;
+      _groupTiles = listed.groups;
       for (final p in hits) {
         _seen[p.id] = p;
       }
@@ -557,7 +566,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       _actor = null;  // "ask every time": the next order asks again
     });
     // A paid sale cleared the price cache; re-price the menu for the next order.
-    _refreshPrices(_menu);
+    _refreshPrices(_hits);
     await _loadFloor();
   }
 
@@ -609,16 +618,40 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   // ================================================================ order actions
 
+  /// The dish a tile stands for: itself, or the size/kind picked from its group.
+  Future<Product?> _chosen(Product p) async {
+    if (!_groupTiles.contains(p.uid)) return p;
+    final cart = ref.read(cartProvider);
+    final v = await chooseVariantOf(context, ref.read(catalogServiceProvider),
+        companyId: _companyId,
+        p: p,
+        found: _hits,
+        hint: _tilePrice,
+        load: (all) => _prices.refreshFor(all.map((x) => x.uid),
+            customerUid: cart.customer?.uid, currency: cart.currency));
+    if (v == null || !mounted) return null;
+    _seen[v.id] = v;
+    return v;
+  }
+
   /// A tap: straight onto the order, unless the item asks a choice ("Milk?").
-  Future<void> _add(Product p) async {
+  Future<void> _add(Product tile) async {
     if (_lockedOut()) return;
-    if (_groupsFor(p).isNotEmpty) return _addWithChoices(p);
+    final p = await _chosen(tile);
+    if (p == null) return;
+    if (_groupsFor(p).isNotEmpty) return _askChoices(p);
     await _addItem(p);
   }
 
   /// A long-press (or an item with choices): choices, course, hold and a note.
-  Future<void> _addWithChoices(Product p) async {
+  Future<void> _addWithChoices(Product tile) async {
     if (_lockedOut()) return;
+    final p = await _chosen(tile);
+    if (p != null) await _askChoices(p);
+  }
+
+  Future<void> _askChoices(Product p) async {
+    if (!mounted) return;
     final choice = await askItemChoices(context, p.name, _groupsFor(p));
     if (choice == null || !mounted) return;
     await _addItem(p,
@@ -1593,6 +1626,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       itemCount: _menu.length,
       itemBuilder: (context, i) {
         final p = _menu[i];
+        final group = _groupTiles.contains(p.uid);
         return Material(
           color: AppColors.panel,
           borderRadius: AppRadii.brLg,
@@ -1620,12 +1654,18 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                         size: 20, color: AppColors.brand),
                   ),
                   const Spacer(),
-                  Text(p.name,
+                  Text(group ? p.variantGroupName ?? p.name : p.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontWeight: FontWeight.w600, fontSize: 13.5)),
-                  _tilePrice(p),
+                  if (group)
+                    Text(context.l10n.regVariantChoose,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, color: AppColors.ink3))
+                  else
+                    _tilePrice(p),
                 ],
               ),
             ),

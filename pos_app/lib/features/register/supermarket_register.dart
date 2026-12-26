@@ -212,6 +212,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       {double quantity = 1,
       double? fixedQuantity,
       double? overridePrice,
+      double? labelAmount,
       SaleUnit? saleUnit,
       ScanHit? scanned,
       String? serial}) {
@@ -226,12 +227,20 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       showToast(context, context.l10n.regNoUsableUnitConfigured(p.name));
       return;
     }
+    if (labelAmount != null) {
+      final problem = priceLabelProblem(p, chosen.unit, labelAmount);
+      if (problem != null) {
+        showToast(context, problem);
+        return;
+      }
+    }
     final cart = ref.read(cartProvider.notifier);
     cart.addProduct(p, chosen.unit,
         unitFactor: chosen.factor,
         quantity: quantity,
         fixedQuantity: fixedQuantity,
-        overridePrice: overridePrice);
+        overridePrice: overridePrice,
+        saleAmount: labelAmount);
     final lineId = ref.read(cartProvider).selectedId;
     // A one-trip scan (G-54) already carries the price and the stock; anything
     // it could not answer is read as before.
@@ -301,20 +310,20 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// uid (no local catalogue).
   ///
   /// `handled` is true when the input was dealt with here — added, or refused
-  /// as a price label. A 404 is not an error: `handled` is false and `refusal`
+  /// with a message. A 404 is not an error: `handled` is false and `refusal`
   /// carries the server's own words when it gave any ("This item is not sold
   /// at this branch.", ERP ADR-0073). Any other failure is rethrown.
   Future<({bool handled, String? refusal})> _addByBarcode(String value) async {
     try {
       // One round trip when the server offers it (G-54); null = the calls
-      // below. A refused price label also goes below, to its existing message.
+      // below.
       final quick = await ref.read(scanLookupProvider).lookup(_companyId, value);
       if (!mounted) return (handled: true, refusal: null);
       final hit = quick?.hit;
       if (quick != null && hit == null) return (handled: false, refusal: quick.refusal);
-      if (hit != null && !hit.priceLabel) {
+      if (hit != null) {
         _addProduct(hit.product,
-            fixedQuantity: hit.derivedQuantity, saleUnit: hit.unit, scanned: hit);
+            fixedQuantity: hit.derivedQuantity, labelAmount: hit.labelAmount, saleUnit: hit.unit, scanned: hit);
         _resetSearch();
         return (handled: true, refusal: null);
       }
@@ -324,16 +333,6 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       final product = await _cache.productByUid(bc.productUid);
       if (!mounted) return (handled: true, refusal: null);
       if (product == null) return (handled: false, refusal: null);
-      // Embedded-PRICE labels carry an absolute amount the server cannot
-      // honour (POS pricing is server-authoritative; unitPrice is ignored),
-      // so adding the line would post at the catalogue price — a wrong
-      // charge. Refuse it instead. Embedded-WEIGHT is fine (qty is linear).
-      if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
-        showToast(context,
-            context.l10n.regPriceEmbedded(product.name));
-        _resetSearch();
-        return (handled: true, refusal: null);
-      }
       // A barcode may address a pack rather than the base unit (a carton
       // label). Honour that unit when it is a configured one for this
       // product; anything else falls back to the base unit.
@@ -344,7 +343,8 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             product, uomId, ref.read(appControllerProvider).unitsByUid);
         if (!mounted) return (handled: true, refusal: null);
       }
-      _addProduct(product, fixedQuantity: bc.derivedQuantity, saleUnit: scanned);
+      _addProduct(product,
+          fixedQuantity: bc.derivedQuantity, labelAmount: bc.labelAmount, saleUnit: scanned);
       _resetSearch();
       return (handled: true, refusal: null);
     } on ApiException catch (e) {

@@ -119,8 +119,12 @@ public class NotificationRaiserImpl implements NotificationRaiser {
 
         // Render title, body, link once (same for all recipients)
         Map<String, String> vals       = trigger.templateValues() != null ? trigger.templateValues() : Map.of();
-        String renderedTitle           = templateRenderer.render(type.getTitleTemplate(), vals);
-        String renderedBody            = templateRenderer.render(type.getBodyTemplate(), vals);
+        String renderedTitle           = trigger.titleOverride() != null
+                ? trigger.titleOverride()
+                : templateRenderer.render(type.getTitleTemplate(), vals);
+        String renderedBody            = trigger.bodyOverride() != null
+                ? trigger.bodyOverride()
+                : templateRenderer.render(type.getBodyTemplate(), vals);
         String renderedLink            = templateRenderer.render(type.getLinkRouteTemplate(),
                 Map.of("sourceUid", trigger.sourceUid() != null ? trigger.sourceUid() : ""));
 

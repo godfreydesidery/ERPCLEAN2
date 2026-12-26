@@ -3456,11 +3456,17 @@ abstract class AppLocalizations {
   /// **'{name} is only sold in {unit}.'**
   String regOnlySoldIn(String name, String unit);
 
-  /// where: Register > toast after scanning a price label
+  /// where: Register > toast after scanning a scale label whose price reads zero
   ///
   /// In en, this message translates to:
-  /// **'Price-embedded labels aren\'t supported yet — enter {name} manually.'**
-  String regPriceEmbedded(String name);
+  /// **'The label for {name} has no price on it. Weigh it again, or enter it by hand.'**
+  String regPriceLabelEmpty(String name);
+
+  /// where: Register > toast after scanning a price label of an item not sold by weight
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is sold in whole {unit}, so its price label cannot be used. Enter the quantity.'**
+  String regPriceLabelWholeUnit(String name, String unit);
 
   /// where: Register > toast when a scan or search finds nothing
   ///

@@ -59,6 +59,15 @@ export interface CustomerModel {
   customerKind: CustomerKind;
   creditLimit: Money | null;
   paymentTermsDays: number | null;
+  /** Sold to without VAT, once taxExemptionRef holds the certificate number (ADR-0082). */
+  taxExempt?: boolean;
+  taxExemptionRef?: string | null;
+  // Kept so that saving the form sends them back: the server clears what an update leaves out.
+  paymentTermsId?: string | null;
+  country?: string | null;
+  defaultPriceListId?: string | null;
+  defaultAgentId?: string | null;
+  defaultCurrency?: string | null;
   status: MasterStatus;
   version: string | null;
   createdAt: string | null;
@@ -106,6 +115,13 @@ export interface UpdateCustomerRequest {
   customerKind: CustomerKind;
   creditLimit?: Money;
   paymentTermsDays?: number;
+  taxExempt?: boolean;
+  taxExemptionRef?: string;
+  paymentTermsId?: string;
+  country?: string;
+  defaultPriceListId?: string;
+  defaultAgentId?: string;
+  defaultCurrency?: string;
 }
 
 // ── Supplier — mirrors SupplierDto ───────────────────────────────────────────

@@ -317,7 +317,34 @@ To be planned per client. The order is:
 
 ## 9. Not done yet
 
-- **Backups:** the owner will set a custom backup plan (schedule, retention, off-server copies).
-  Until then the nightly backup timer keeps 14 days on this server only. The pre-deploy backup is
-  part of every deploy, separate from that plan.
+- **Off-server backups:** the scripts are ready but nothing is uploaded until `orbix-offsite setup`
+  is run (last section). Until then the nightly backup timer keeps 14 days on this server only.
 - **Uptime alerts** per site, and an alert when a nightly backup is missing.
+
+## Off-server backup copies (Backblaze B2)
+
+Each nightly backup is also uploaded, encrypted, to a private Backblaze B2 bucket. File names are
+encrypted too. Pre-deploy and manual backups stay on the server only.
+
+**Set up once**
+1. In Backblaze: create a **private** bucket, and an application key limited to that bucket that can
+   list, read and write files but **not delete** them. A stolen server then cannot erase the copies.
+2. On the bucket, add a lifecycle rule that removes old copies, for example after 30 days. The server
+   never deletes anything there.
+3. On the server: `apt-get install rclone`, update the toolkit with `install.sh`, then run
+   `orbix-offsite setup` and type the key and bucket name when asked.
+4. **Copy `/etc/orbix/offsite.rclone` to the secrets folder.** It holds the encryption passwords.
+   Without it no copy can ever be read.
+5. Run `orbix-backup <instance>` and check it with `orbix-offsite list <instance>`.
+
+**Get a backup back:** `orbix-offsite fetch <instance> <file> <folder>` downloads it, decrypts it and
+checks that it is readable. On another computer: install rclone, then
+`rclone --config offsite.rclone copy orbix-offsite:<instance>/<file> .`
+
+**Check it:** `orbix-status` shows the last upload in the OFF-SERVER column. After a failed upload the
+backup is still on the server, and the next night uploads everything that is missing. There is no
+alert yet, so look at this column regularly.
+
+**Change the key:** create a new one in Backblaze, replace only `account` and `key` in
+`/etc/orbix/offsite.rclone`, copy the file to the secrets folder, then delete the old key. Never
+change `password` or `password2`: older copies would become unreadable.
