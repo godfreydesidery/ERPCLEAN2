@@ -305,6 +305,15 @@ public class SalesInvoice extends UidEntity {
     @Setter
     private Long updatedBy;
 
+    /** ADR-0086: the whole-bill discount, VAT included; already inside the line discounts. */
+    @Column(name = "bill_discount_amount", precision = 19, scale = 4)
+    @lombok.Setter
+    private BigDecimal billDiscountAmount;
+
+    @Column(name = "bill_discount_reason", length = 20)
+    @lombok.Setter
+    private String billDiscountReason;
+
     protected SalesInvoice() {
         // JPA
     }

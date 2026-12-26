@@ -22,6 +22,13 @@ import com.erp.modules.products.domain.dto.RecordPromotionUsageRequest;
 import com.erp.modules.products.domain.enums.PromotionEffect;
 import com.erp.modules.products.domain.enums.PromotionTarget;
 import com.erp.platform.common.api.ConflictException;
+import com.erp.modules.products.domain.dto.CreateCustomerPriceRequest;
+import com.erp.modules.products.domain.dto.CreatePriceListRequest;
+import com.erp.modules.products.domain.dto.CreatePriceTierRequest;
+import com.erp.modules.products.domain.dto.CreateProductRequest;
+import com.erp.modules.products.domain.dto.CreateUnitOfMeasureRequest;
+import com.erp.modules.products.domain.enums.ProductType;
+import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.RequestContext;
 import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
@@ -44,6 +51,9 @@ class PricingRulePromotionIT extends PostgresIntegrationTest {
 
     @Autowired private PricingRuleService pricingRuleService;
     @Autowired private CustomerService customerService;
+    @Autowired private ProductService productService;
+    @Autowired private PriceListService priceListService;
+    @Autowired private UnitOfMeasureService unitService;
     @Autowired private OrganisationRepository organisations;
     @Autowired private CompanyRepository companies;
     @Autowired private BranchRepository branches;
@@ -183,5 +193,46 @@ class PricingRulePromotionIT extends PostgresIntegrationTest {
                 new RecordPromotionUsageRequest(promo.uid(), null, "O3", new BigDecimal("1")));
 
         assertThat(third.uid()).isNotBlank();
+    }
+
+    // -----------------------------------------------------------------------
+    // Another company's customer or price list is "not found"
+    // -----------------------------------------------------------------------
+
+    @Test
+    void anotherCompanysCustomerOrPriceList_isRefused() {
+        String unitUid = unitService.create(
+                new CreateUnitOfMeasureRequest(companyA.getUid(), "PCS", "Piece")).uid();
+        String productUid = productService.create(new CreateProductRequest(
+                companyA.getUid(), null, "Soap", null, ProductType.GOODS, true, true,
+                unitUid, null, null, null, null, null, null, null, null, null, null, null)).uid();
+
+        Company companyB = companies.save(new Company(org, "PRMCB", "Promo Co B"));
+        RequestContext.set(new RequestContext.Principal(
+                rootId, "promo_root", true, companyB.getId(), null, null, org.getId()));
+        String foreignCustomer = customerService.create(new CreateCustomerRequest(
+                companyB.getId(), PartyType.INDIVIDUAL, "Other Cust",
+                null, null, false, null, null, null, null, null, null, null, null, null,
+                CustomerKind.CASH_WALK_IN, null, null, null)).uid();
+        String foreignList = priceListService.create(
+                new CreatePriceListRequest(companyB.getUid(), "OTHER", "Other")).uid();
+        RequestContext.set(new RequestContext.Principal(
+                rootId, "promo_root", true, companyA.getId(), branchA.getId(), null, org.getId()));
+
+        assertThatThrownBy(() -> pricingRuleService.createCustomerPrice(new CreateCustomerPriceRequest(
+                companyA.getUid(), foreignCustomer, productUid, new BigDecimal("500"), "TZS", null, null)))
+                .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> pricingRuleService.createTier(new CreatePriceTierRequest(
+                companyA.getUid(), productUid, foreignList, new BigDecimal("10"), new BigDecimal("500"), "TZS")))
+                .isInstanceOf(NotFoundException.class);
+
+        PromotionDto promo = pricingRuleService.createPromotion(new CreatePromotionRequest(
+                companyA.getUid(), "SCOPE", "Scope",
+                PromotionTarget.ALL, null, null,
+                PromotionEffect.PERCENT_DISCOUNT, new BigDecimal("5"),
+                LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), (short) 0));
+        assertThatThrownBy(() -> pricingRuleService.recordUsage(new RecordPromotionUsageRequest(
+                promo.uid(), foreignCustomer, "ORDER-X", new BigDecimal("5"))))
+                .isInstanceOf(NotFoundException.class);
     }
 }

@@ -142,7 +142,8 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     public CustomerPriceDto createCustomerPrice(CreateCustomerPriceRequest req) {
         Product product = requireProductByUid(req.productUid());
         scopeGuard.assertCanActIn(RequestContext.get(), product.getCompanyId());
-        var customer = customers.findByUid(req.customerUid())
+        // Scoped to the product's company: another company's customer is "not found".
+        var customer = customers.findByCompanyIdAndUid(product.getCompanyId(), req.customerUid())
                 .orElseThrow(() -> NotFoundException.of("Customer", req.customerUid()));
 
         CustomerPrice cp = new CustomerPrice(
@@ -285,7 +286,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
 
         Long customerId = null;
         if (req.customerUid() != null && !req.customerUid().isBlank()) {
-            customerId = customers.findByUid(req.customerUid())
+            customerId = customers.findByCompanyIdAndUid(promo.getCompanyId(), req.customerUid())
                     .orElseThrow(() -> NotFoundException.of("Customer", req.customerUid()))
                     .getId();
         }
@@ -325,7 +326,7 @@ public class PricingRuleServiceImpl implements PricingRuleService {
     }
 
     private PriceList requirePriceListByUid(String uid, Long companyId) {
-        return priceLists.findByUid(uid).orElseThrow(() -> NotFoundException.of("PriceList", uid));
+        return priceLists.findByCompanyIdAndUid(companyId, uid).orElseThrow(() -> NotFoundException.of("PriceList", uid));
     }
 
     private Long requireCompanyId(String companyUid) {
@@ -362,6 +363,8 @@ public class PricingRuleServiceImpl implements PricingRuleService {
                 p.getTargetCustomerId(), p.getTargetBranchId(),
                 p.getMinThreshold(), p.getUsageLimit(),
                 p.getCouponCode(), p.isCombinable(),
-                p.getStatus());
+                p.getStatus(),
+                127, null, null, null, null, null, null, null, java.util.List.of(), null, null,
+                false, java.util.List.of(), 0L);
     }
 }

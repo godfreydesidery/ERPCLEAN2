@@ -84,7 +84,14 @@ public record SalesInvoiceDto(
         String buyerVrn,
         String buyerAddress,
         VatReliefKind vatReliefKind,
-        String vatReliefRef
+        String vatReliefRef,
+        // ADR-0086, all additive. The bill discount and offer saving are VAT included; null when
+        // there is none. Points are filled once customer points exist.
+        BigDecimal billDiscountAmount,
+        String billDiscountReason,
+        BigDecimal offerSavingAmount,
+        Integer pointsEarned,
+        Integer pointsBalance
 ) {
 
     /** This DTO with the finalising user's display name filled in (resolved by the service). */
@@ -97,7 +104,22 @@ public record SalesInvoiceDto(
                 shipToAddressText, billToAddressText, routeId, routeUid, routeCode, routeName,
                 posSessionId, createdByName, version, createdAt, createdBy, updatedAt, updatedBy,
                 customerUid, soldOffline, offlineNumber, hasReturns, returnedGross, name, buyerName, buyerTin, buyerVrn, buyerAddress, vatReliefKind,
-                vatReliefRef);
+                vatReliefRef, billDiscountAmount, billDiscountReason, offerSavingAmount,
+                pointsEarned, pointsBalance);
+    }
+
+    /** ADR-0086: this DTO with what offers saved on the sale (VAT included). */
+    public SalesInvoiceDto withOfferSaving(BigDecimal saving) {
+        return new SalesInvoiceDto(id, uid, companyId, branchId, documentType, invoiceNumber, status,
+                postedGlEntryUid, customerId, customerName, agentId, agentName, currency,
+                customerPoNumber, paymentTermsId, docDiscountAmount, docDiscountPercent,
+                netTotalAmount, vatTotalAmount, grossTotalAmount, taxSummary, finalisedAt,
+                finalisedBy, voidedAt, voidedBy, voidReason, notes, shipToAddressId, billToAddressId,
+                shipToAddressText, billToAddressText, routeId, routeUid, routeCode, routeName,
+                posSessionId, createdByName, version, createdAt, createdBy, updatedAt, updatedBy,
+                customerUid, soldOffline, offlineNumber, hasReturns, returnedGross, finalisedByName,
+                buyerName, buyerTin, buyerVrn, buyerAddress, vatReliefKind, vatReliefRef,
+                billDiscountAmount, billDiscountReason, saving, pointsEarned, pointsBalance);
     }
 
     /** ADR-0072: this DTO with the item-return summary filled in (the entity build leaves it empty). */
@@ -111,7 +133,8 @@ public record SalesInvoiceDto(
                 posSessionId, createdByName, version, createdAt, createdBy, updatedAt, updatedBy,
                 customerUid, soldOffline, offlineNumber, returned,
                 refundedGross == null ? BigDecimal.ZERO : refundedGross, finalisedByName, buyerName, buyerTin, buyerVrn, buyerAddress, vatReliefKind,
-                vatReliefRef);
+                vatReliefRef, billDiscountAmount, billDiscountReason, offerSavingAmount,
+                pointsEarned, pointsBalance);
     }
 
     /** Build from entity with enriched customer, agent, and optional route fields. */
@@ -193,7 +216,9 @@ public record SalesInvoiceDto(
                 BigDecimal.ZERO,
                 null,
                 inv.getBuyerName(), inv.getBuyerTin(), inv.getBuyerVrn(), inv.getBuyerAddress(),
-                inv.getVatReliefKind(), inv.getVatReliefRef()
+                inv.getVatReliefKind(), inv.getVatReliefRef(),
+                inv.getBillDiscountAmount(), inv.getBillDiscountReason(),
+                null, null, null
         );
     }
 }
