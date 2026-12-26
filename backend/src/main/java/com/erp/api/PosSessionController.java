@@ -11,6 +11,8 @@ import com.erp.modules.sales.domain.dto.PosTopUpDto;
 import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
 import com.erp.modules.sales.domain.dto.SafeCashRequest;
 import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
+import com.erp.modules.sales.domain.dto.TipBalanceDto;
+import com.erp.modules.sales.domain.dto.TipPayoutRequest;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
 import com.erp.modules.sales.domain.enums.PosSessionStatus;
@@ -142,6 +144,26 @@ public class PosSessionController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody SafeCashRequest request) {
         return sessionService.recordTopUp(uid, idempotencyKey, request);
+    }
+
+    /** Tips the branch's waiters have not been given yet (ADR-0085 A-5). */
+    @GetMapping("/uid/{uid}/tips/balances")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.VIEW')")
+    public List<TipBalanceDto> tipBalances(@PathVariable String uid) {
+        return sessionService.tipBalances(uid);
+    }
+
+    /**
+     * Give a waiter their tips from the drawer. Gated as a paid-out. The {@code Idempotency-Key}
+     * header is required: a retry under the same key answers the first result.
+     */
+    @PostMapping("/uid/{uid}/tips/payout")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.OPEN')")
+    public PosPayoutDto payTips(
+            @PathVariable String uid,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody TipPayoutRequest request) {
+        return sessionService.payTips(uid, idempotencyKey, request);
     }
 
     @GetMapping("/uid/{uid}/top-ups")

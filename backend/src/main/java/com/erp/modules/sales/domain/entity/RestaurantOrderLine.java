@@ -278,6 +278,8 @@ public class RestaurantOrderLine extends UidEntity {
         copy.held              = held;
         copy.readyAt           = readyAt;
         copy.readyBy           = readyBy;
+        // Moved, not ordered again: it must not use up a "only N left" a second time.
+        copy.createdAt         = createdAt;
         copy.createdBy         = by;
         this.quantity  = quantity.subtract(qty);
         this.updatedBy = by;

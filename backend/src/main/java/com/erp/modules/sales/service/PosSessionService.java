@@ -97,6 +97,16 @@ public interface PosSessionService {
     /** The shift's float top-ups, oldest first. */
     java.util.List<PosTopUpDto> listTopUps(String sessionUid);
 
+    /** Tips the waiters of the shift's branch have not been given yet (ADR-0085 A-5). */
+    java.util.List<com.erp.modules.sales.domain.dto.TipBalanceDto> tipBalances(String sessionUid);
+
+    /**
+     * Gives a waiter their tips from this shift's drawer: never more than they are owed in this
+     * branch or than the drawer should hold. A retry under the same key answers the first payout.
+     */
+    PosPayoutDto payTips(String sessionUid, String idempotencyKey,
+                         com.erp.modules.sales.domain.dto.TipPayoutRequest request);
+
     /**
      * The individual payouts recorded on a session, oldest first (K8) — the detail behind the merged
      * "Payouts" line and the per-type subtotals on the X/Z-read. Every type, so a cashier can see

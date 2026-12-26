@@ -20,6 +20,8 @@ named manager's step-up approval.
   from a restaurant order.
 - Refusal codes `SOLD_OUT` and `ONLY_N_LEFT` (the message names the item and how many are left) on add line, raising a quantity and a
   direct till sale. Checked beside the branch menu, under a row lock so two tills cannot take the last one.
+- Both refusals are HTTP 422 with `data.errorCode`, like the other till refusals. Priced add-ons are checked too. `DELETE` answers 204 whether or not
+  the item was marked. Raising a line ordered before the mark lowers `limitQty` by the raise, as that line is not counted.
 - Paying an existing order never checks it, since the food was served. An offline sale that syncs later is never refused.
 
 **A-2. Settings.** `GET/PUT /api/v1/restaurant/settings?branchUid?` (read: order or setup permission; write: setup)
@@ -46,16 +48,19 @@ as an item, so that they still add up to the takings.
 
 **A-5. Tips.** Pay accepts `tips: [{tenderType, amount, cashBankAccountId?, reference?}]` (CASH, MOBILE_MONEY, CARD), credited to the order's current
 waiter. A tip is never in `tenders`, the sale total, revenue or VAT; change is worked out before it.
-`POST /api/v1/restaurant/orders/uid/{uid}/tips` (same fields plus `sessionUid`) adds one while the shift is open.
+`POST /api/v1/restaurant/orders/uid/{uid}/tips` (same fields plus `sessionUid`; send an `Idempotency-Key`) adds one while the shift is open.
 `GET .../orders/uid/{uid}/tips` lists them. `POST /api/v1/restaurant/tips/uid/{uid}/void` `{reason, authorisedByUid?}` needs void authority and is
-refused when the waiter's unpaid balance would fall below zero.
+refused when the waiter's unpaid balance would fall below zero, or once the shift that took the tip is closed, as its cash has then been counted.
+Both answer `{uid, orderUid, orderNumber, waiterUid, waiterName, tenderType, amount, currency, reference, takenAt, takenByName, voided, voidReason}`.
 Journal: DR the tender's account / CR `TIPS_PAYABLE`. A cash tip raises the shift's expected cash; mobile and card tips raise that tender's system
 amount in the close counts. Voiding the sale leaves the tip. The cash book mirrors every tip.
+A tip goes to the account a sale paid the same way at that till goes to. X-read and Z-read gain `tips: [{tenderType, amount}]`; their sales figures leave tips out.
 - `GET /api/v1/pos/sessions/uid/{uid}/tips/balances` -> `[{waiterUid, waiterName, unpaid}]` for the branch.
-- `POST /api/v1/pos/sessions/uid/{uid}/tips/payout` `{waiterUid, amount}` with `Idempotency-Key`: payout type `TIP_PAYOUT`, DR `TIPS_PAYABLE` / CR CASH, permission
+- `POST /api/v1/pos/sessions/uid/{uid}/tips/payout` `{waiterUid, amount, authorisedByUid?}` with `Idempotency-Key` (required): payout type `TIP_PAYOUT`, DR `TIPS_PAYABLE` / CR CASH, permission
   as for a till payout, never above the balance or the drawer's cash, serialised per waiter. The ordinary payout endpoint refuses `TIP_PAYOUT` and `DEPOSIT_REFUND`.
 - `GET /api/v1/reports/restaurant/tips?from&to&branchUid?` and `/export`:
-  `{rows:[{waiterUid, waiterName, cash, mobile, card, total, paidOut, unpaid, serviceCharge}], totals}`.
+  `{rows:[{waiterUid, waiterName, cash, mobile, card, total, paidOut, unpaid, serviceCharge}], totals}`. `unpaid` is what was owed at the
+  end of the `to` day. What a waiter is owed is kept per branch.
 
 ## B. Kitchen cost
 
