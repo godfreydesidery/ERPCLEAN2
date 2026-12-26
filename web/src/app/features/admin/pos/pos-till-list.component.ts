@@ -12,6 +12,7 @@ import { BranchService } from '../branch/branch.service';
 import { Branch } from '../models/branch.model';
 import { CreatePosTillRequest, PosTillDto } from './models/pos.model';
 import { PosService } from './pos.service';
+import { TakingsAccountsComponent } from './takings-accounts.component';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -23,7 +24,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-pos-till-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, UidPickerComponent],
+  imports: [EnumLabelPipe, ModalComponent, FormsModule, UidPickerComponent, TakingsAccountsComponent],
   templateUrl: './pos-till-list.component.html',
   styleUrl: './pos-till-list.component.scss',
 })
@@ -39,6 +40,9 @@ export class PosTillListComponent {
   // ── Company context ────────────────────────────────────────────────────────
   readonly companies = signal<Company[]>([]);
   readonly selectedCompanyId = signal('');
+  readonly selectedCompanyUid = computed(
+    () => this.companies().find((c) => c.id === this.selectedCompanyId())?.uid ?? '',
+  );
   readonly companyState = signal<'loading' | 'idle' | 'error'>('loading');
 
   // ── Branch context ─────────────────────────────────────────────────────────

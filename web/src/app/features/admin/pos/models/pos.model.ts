@@ -9,6 +9,32 @@ export type PosSessionStatus = 'OPEN' | 'CLOSED' | 'RECONCILED';
 export type PosPayoutType = 'REFUND' | 'PAID_OUT';
 export type MasterStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 
+// ── Takings accounts (ADR-0077) ───────────────────────────────────────────────
+
+/** Payment types that may have their own account. Cash never does. */
+export type MappableTender = 'CARD' | 'MOBILE_MONEY' | 'CHEQUE';
+
+/** No branch = the whole company; no till = every till of the branch. */
+export interface PosTenderAccountDto {
+  uid: string;
+  tenderType: MappableTender;
+  branchUid?: string | null;
+  branchName?: string | null;
+  tillUid?: string | null;
+  tillName?: string | null;
+  cashBankAccountUid: string | null;
+  accountCode: string | null;
+  accountName: string | null;
+}
+
+export interface SetPosTenderAccountRequest {
+  companyUid: string;
+  branchUid: string | null;
+  tillUid: string | null;
+  tenderType: MappableTender;
+  cashBankAccountUid: string;
+}
+
 // ── PosTillDto ────────────────────────────────────────────────────────────────
 
 export interface PosTillDto {
