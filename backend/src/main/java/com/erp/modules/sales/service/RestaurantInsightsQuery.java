@@ -882,9 +882,10 @@ public class RestaurantInsightsQuery {
 
     // ---------------------------------------------------------------- shared
 
-    /** Where the order was served: its table, or Takeaway. */
+    /** Where the order was served: its table, or Takeaway / Delivery. */
     private static final String SERVED_AT =
-            "COALESCE(t.name, CASE WHEN o.order_type = 'TAKEAWAY' THEN 'Takeaway' END)";
+            "COALESCE(t.name, CASE o.order_type WHEN 'TAKEAWAY' THEN 'Takeaway'"
+                    + " WHEN 'DELIVERY' THEN 'Delivery' END)";
 
     private Window window(Long companyId, LocalDate fromDate, LocalDate toDate, String waiterUid,
                           String branchUid, ItemFilter itemFilter) {

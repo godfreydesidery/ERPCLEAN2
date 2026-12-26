@@ -272,7 +272,7 @@ public class RestaurantReportController {
                 minutes(r.avgMinutes()), minutes(r.medianMinutes()), minutes(r.maxMinutes()));
     }
 
-    private static String minutes(BigDecimal v) {
+    static String minutes(BigDecimal v) {
         return v != null ? v.stripTrailingZeros().toPlainString() : "";
     }
 
@@ -720,11 +720,11 @@ public class RestaurantReportController {
         return lines;
     }
 
-    private static Long companyId() {
+    static Long companyId() {
         return RequestContext.get().companyId();
     }
 
-    private static List<String> header(ReportCompanyHeaderDto c, String fromDate, String toDate,
+    static List<String> header(ReportCompanyHeaderDto c, String fromDate, String toDate,
                                        String scopeLine, String waiterName, String currency,
                                        List<String> filterLines) {
         return header(c, fromDate, toDate, scopeLine, waiterName, currency, true, filterLines);
@@ -734,7 +734,7 @@ public class RestaurantReportController {
      * {@code withWaiter} false for the reports that are not per waiter; {@code filterLines} the
      * item and department filters, when set.
      */
-    private static List<String> header(ReportCompanyHeaderDto c, String fromDate, String toDate,
+    static List<String> header(ReportCompanyHeaderDto c, String fromDate, String toDate,
                                        String scopeLine, String waiterName, String currency,
                                        boolean withWaiter, List<String> filterLines) {
         List<String> lines = new ArrayList<>();
@@ -771,15 +771,15 @@ public class RestaurantReportController {
         }
     }
 
-    private static String text(String s) {
+    static String text(String s) {
         return s != null ? s : "";
     }
 
-    private static String amt(BigDecimal v) {
+    static String amt(BigDecimal v) {
         return v != null ? String.format("%,.2f", v) : "";
     }
 
-    private static String count(long v) {
+    static String count(long v) {
         return String.format("%,d", v);
     }
 
@@ -796,7 +796,7 @@ public class RestaurantReportController {
         return v != null ? v.stripTrailingZeros().toPlainString() : "";
     }
 
-    private static ResponseEntity<byte[]> download(ExportResult result) {
+    static ResponseEntity<byte[]> download(ExportResult result) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(result.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION,

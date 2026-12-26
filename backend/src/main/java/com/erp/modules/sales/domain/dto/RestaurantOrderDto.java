@@ -43,5 +43,7 @@ public record RestaurantOrderDto(
         /** When it was transferred to them; null while the opener still holds it. */
         Instant waiterSince,
         /** Who is at the table, as typed (a person or a company); null when not given. */
-        String customerName
+        String customerName,
+        /** Where a DELIVERY order goes and how far it is (ADR-0085); null for any other order. */
+        RestaurantDeliveryDto delivery
 ) {}

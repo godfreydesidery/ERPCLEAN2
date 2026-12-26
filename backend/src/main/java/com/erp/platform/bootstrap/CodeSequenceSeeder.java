@@ -55,7 +55,8 @@ public class CodeSequenceSeeder {
             "CASH_BANK_ACCOUNT", "CASH_COUNT", "CASH_TRANSFER", "CASH_TXN",
             "DEPRECIATION_RUN", "DOCUMENT", "FIXED_ASSET", "HR_LOAN", "HR_PAYROLL_RUN",
             "HR_PAYSLIP", "JOURNAL_BATCH", "PETTY_CASH_FUND", "PETTY_CASH_TXN", "PRODUCT",
-            "PROJECT", "PROJECT_ISSUE", "ROUTE", "SALES_INVOICE", "VAT_RETURN", "WHT",
+            "PROJECT", "PROJECT_ISSUE", "RESTAURANT_RESERVATION", "ROUTE", "SALES_INVOICE",
+            "VAT_RETURN", "WHT",
             "WORK_ORDER");
 
     /**

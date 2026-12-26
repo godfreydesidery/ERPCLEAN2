@@ -1386,6 +1386,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         SalesInvoice inv = requireInvoice(invoiceUid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
         assertDraft(inv, "add a payment to");
+        // ADR-0085 C-2: only the server puts a booking's deposit on a sale, never a request.
+        if (req.tenderType() == TenderType.DEPOSIT) {
+            throw new IllegalArgumentException("A deposit can only be used on the bill of its own"
+                    + " booking. Choose another way to pay.");
+        }
 
         // Currency must match header (BR-CUR-07)
         if (!inv.getCurrency().value().equals(req.currency())) {

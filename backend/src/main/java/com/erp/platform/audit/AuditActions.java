@@ -724,6 +724,20 @@ public final class AuditActions {
     public static final String RESTAURANT_ORDER_LINE_REDUCE = "RESTAURANT.ORDER.LINE_REDUCE";
     public static final String RESTAURANT_KITCHEN_READY  = "RESTAURANT.KITCHEN.READY";
     public static final String RESTAURANT_KITCHEN_RECALL = "RESTAURANT.KITCHEN.RECALL";
+    /** Table bookings (ADR-0085 C-1). */
+    public static final String RESTAURANT_RESERVATION_CREATE  = "RESTAURANT.RESERVATION.CREATE";
+    public static final String RESTAURANT_RESERVATION_UPDATE  = "RESTAURANT.RESERVATION.UPDATE";
+    public static final String RESTAURANT_RESERVATION_SEAT    = "RESTAURANT.RESERVATION.SEAT";
+    public static final String RESTAURANT_RESERVATION_CANCEL  = "RESTAURANT.RESERVATION.CANCEL";
+    public static final String RESTAURANT_RESERVATION_NO_SHOW = "RESTAURANT.RESERVATION.NO_SHOW";
+    /** Riders and deliveries (ADR-0085 C-3, C-4). */
+    public static final String RESTAURANT_RIDER_CREATE       = "RESTAURANT.RIDER.CREATE";
+    public static final String RESTAURANT_RIDER_UPDATE       = "RESTAURANT.RIDER.UPDATE";
+    public static final String RESTAURANT_RIDER_SETTLE       = "RESTAURANT.RIDER.SETTLE";
+    public static final String RESTAURANT_DELIVERY_UPDATE    = "RESTAURANT.DELIVERY.UPDATE";
+    public static final String RESTAURANT_DELIVERY_OUT       = "RESTAURANT.DELIVERY.OUT";
+    public static final String RESTAURANT_DELIVERY_DELIVERED = "RESTAURANT.DELIVERY.DELIVERED";
+    public static final String RESTAURANT_DELIVERY_RETURNED  = "RESTAURANT.DELIVERY.RETURNED";
     public static final String MODIFIER_GROUP_CREATE     = "RESTAURANT.MODIFIER.CREATE";
     public static final String MODIFIER_GROUP_UPDATE     = "RESTAURANT.MODIFIER.UPDATE";
 }

@@ -157,7 +157,8 @@ public class RestaurantOrder extends UidEntity {
 
     public void moveToTable(Long tableId) {
         if (orderType != RestaurantOrderType.DINE_IN) {
-            throw new IllegalArgumentException("A takeaway order is not at a table.");
+            throw new IllegalArgumentException((orderType == RestaurantOrderType.DELIVERY ? "A delivery" : "A takeaway")
+                    + " order is not at a table.");
         }
         this.restaurantTableId = tableId;
     }

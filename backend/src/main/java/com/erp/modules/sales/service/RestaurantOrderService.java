@@ -107,6 +107,9 @@ public interface RestaurantOrderService {
     /** Moves every item of another live order onto this one and closes it (ADR-0066 D-3). */
     RestaurantOrderDto merge(String uid, MergeRestaurantOrderRequest request);
 
+    /** These orders, oldest first; refuses any in a branch the caller is not assigned to. */
+    List<RestaurantOrderDto> listByIds(java.util.Collection<Long> ids);
+
     /** Hands the order to another waiter (ADR-0067 D-2): a cashier or manager, or with approval. */
     RestaurantOrderDto transfer(String uid, TransferRestaurantOrderRequest request);
 }
