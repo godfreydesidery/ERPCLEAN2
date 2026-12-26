@@ -1,0 +1,78 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-bank me-2" aria-hidden="true"></i>Bank Deposit {{ deposit()?.depositNumber }}</h1>
+    </div>
+    <div class="erp-page-head__actions">
+      <a routerLink="/admin/cash/deposits" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Bank Deposits
+      </a>
+    </div>
+  </div>
+
+  @if (failed()) {
+    <p class="text-danger" role="alert">
+      <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load this deposit. Please try again.
+    </p>
+  } @else if (deposit(); as d) {
+    <div class="erp-card mb-3">
+      <div class="erp-card__body">
+        <dl class="row mb-0">
+          <dt class="col-sm-3">Date</dt>
+          <dd class="col-sm-9">{{ d.depositDate | appDate }}</dd>
+          <dt class="col-sm-3">Slip number</dt>
+          <dd class="col-sm-9">{{ d.slipNumber }}</dd>
+          <dt class="col-sm-3">Amount</dt>
+          <dd class="col-sm-9">{{ d.currency }} {{ fmtMoney(d.amount) }}</dd>
+          <dt class="col-sm-3">From</dt>
+          <dd class="col-sm-9">{{ d.fromAccountName || '—' }}</dd>
+          <dt class="col-sm-3">Bank account</dt>
+          <dd class="col-sm-9">{{ d.bankAccountName || '—' }}</dd>
+          @if (d.createdByName) {
+            <dt class="col-sm-3">Recorded by</dt>
+            <dd class="col-sm-9">{{ d.createdByName }}</dd>
+          }
+          @if (d.note) {
+            <dt class="col-sm-3">Note</dt>
+            <dd class="col-sm-9">{{ d.note }}</dd>
+          }
+        </dl>
+      </div>
+    </div>
+
+    @if (d.sessions?.length) {
+      <h2 class="erp-section-title">Shifts in this deposit</h2>
+      <div class="erp-table-wrap">
+        <table class="erp-table">
+          <caption class="visually-hidden">Shifts in this deposit</caption>
+          <thead>
+            <tr>
+              <th scope="col">Shift</th>
+              <th scope="col">Till</th>
+              <th scope="col">Cashier</th>
+              <th scope="col">Closed at</th>
+              <th scope="col" class="num">Counted cash</th>
+              <th scope="col" class="num">Moved to the safe</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of d.sessions; track s.uid) {
+              <tr>
+                <td class="mono">{{ s.sessionNumber || '—' }}</td>
+                <td>{{ s.tillName || '—' }}</td>
+                <td>{{ s.cashierName || '—' }}</td>
+                <td>{{ (s.closedAt | appDate:'datetime') || '—' }}</td>
+                <td class="num">{{ fmtMoney(s.countedCashAmount) }}</td>
+                <td class="num">{{ fmtMoney(s.safeDropTotal) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  } @else {
+    <output class="text-muted d-flex align-items-center gap-2">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading deposit…
+    </output>
+  }
+</section>
