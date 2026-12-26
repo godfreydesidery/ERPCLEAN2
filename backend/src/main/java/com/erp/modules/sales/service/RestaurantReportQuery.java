@@ -202,7 +202,7 @@ public class RestaurantReportQuery {
      */
     private static String charge(Window w, PriceSource kind, boolean netOfReturns) {
         if (!w.charges) {
-            return "0";
+            return "(0)"; // in brackets: the reports put a word right after it
         }
         String on = BillExtraSql.onReceipt(w.baseScale, kind);
         return netOfReturns
