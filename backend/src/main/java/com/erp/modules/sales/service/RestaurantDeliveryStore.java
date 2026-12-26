@@ -1,35 +1,107 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.products.domain.enums.PriceSource;
+import com.erp.modules.sales.domain.dto.BillExtra;
 import com.erp.modules.sales.domain.dto.RestaurantDeliveryDto;
 import com.erp.modules.sales.domain.dto.RestaurantDeliveryRequest;
 import com.erp.modules.sales.domain.entity.RestaurantDelivery;
 import com.erp.modules.sales.domain.entity.RestaurantOrder;
 import com.erp.modules.sales.domain.entity.RestaurantRider;
+import com.erp.modules.sales.domain.entity.RestaurantSettings;
+import com.erp.modules.sales.domain.enums.RestaurantOrderType;
 import com.erp.modules.sales.repository.RestaurantDeliveryRepository;
 import com.erp.modules.sales.repository.RestaurantRiderRepository;
+import com.erp.modules.sales.repository.RestaurantSettingsRepository;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.MasterStatus;
+import com.erp.platform.common.money.CurrencyMinorUnits;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.stereotype.Component;
 
 /** The delivery details behind DELIVERY orders (ADR-0085 C-4), shared by the order services. */
 @Component
 class RestaurantDeliveryStore {
 
+    private static final String NO_FEE_ITEM = "Choose the service item the delivery fee is sold as"
+            + " in the restaurant settings first.";
+
     private final RestaurantDeliveryRepository deliveries;
     private final RestaurantRiderRepository riders;
+    private final RestaurantSettingsRepository settings;
+    private final CurrencyMinorUnits minorUnits;
+    private final JdbcTemplate jdbc;
 
     RestaurantDeliveryStore(RestaurantDeliveryRepository deliveries,
-                            RestaurantRiderRepository riders) {
+                            RestaurantRiderRepository riders,
+                            RestaurantSettingsRepository settings, CurrencyMinorUnits minorUnits,
+                            JdbcTemplate jdbc) {
         this.deliveries = deliveries;
         this.riders     = riders;
+        this.settings   = settings;
+        this.minorUnits = minorUnits;
+        this.jdbc       = jdbc;
+    }
+
+    /**
+     * The fee a delivery is given: what was typed, or the branch's usual one when nothing was.
+     * Refused when no item is set up to sell it as, because it could then never be billed.
+     */
+    BigDecimal feeFor(RestaurantOrder order, BigDecimal typed) {
+        var s = settings.findByCompanyIdAndBranchId(order.getCompanyId(), order.getBranchId())
+                .orElse(null);
+        BigDecimal fee = typed != null ? typed
+                : s == null ? BigDecimal.ZERO : s.getDeliveryFeeAmount();
+        if (fee.signum() == 0) {
+            return BigDecimal.ZERO;
+        }
+        if (s == null || s.getDeliveryFeeProductId() == null) {
+            throw new IllegalArgumentException(NO_FEE_ITEM);
+        }
+        if (typed != null && typed.stripTrailingZeros().scale()
+                > minorUnits.of(baseCurrency(order.getCompanyId()))) {
+            throw new IllegalArgumentException("The delivery fee has too many decimal places.");
+        }
+        return fee;
+    }
+
+    /** The fee as a line on this order's bill; empty when the order carries none. */
+    Optional<BillExtra> feeLine(RestaurantOrder order, RestaurantSettings s, String currency) {
+        if (order.getOrderType() != RestaurantOrderType.DELIVERY) {
+            return Optional.empty();
+        }
+        BigDecimal fee = of(order).getFeeAmount();
+        if (fee.signum() == 0) {
+            return Optional.empty();
+        }
+        // The fee was agreed in the company's own currency; charging the same number in another
+        // one would be a different price.
+        String base = baseCurrency(order.getCompanyId());
+        if (!base.equals(currency)) {
+            throw new IllegalArgumentException(
+                    "A delivery with a fee is charged in " + base + " only.");
+        }
+        if (s == null || s.getDeliveryFeeProductId() == null) {
+            throw new IllegalArgumentException(NO_FEE_ITEM);
+        }
+        BigDecimal rounded = fee.setScale(minorUnits.of(currency), RoundingMode.HALF_UP);
+        return rounded.signum() == 0 ? Optional.empty() : Optional.of(new BillExtra(
+                PriceSource.DELIVERY_FEE, s.getDeliveryFeeProductId(), rounded));
+    }
+
+    private String baseCurrency(Long companyId) {
+        return jdbc.queryForObject("SELECT base_currency FROM companies WHERE id = ?",
+                String.class, companyId);
     }
 
     /** What a new delivery order must bring, checked before the order is saved. */
@@ -50,7 +122,7 @@ class RestaurantDeliveryStore {
         Long riderId = req.riderUid() == null || req.riderUid().isBlank() ? null
                 : activeRider(order, req.riderUid()).getId();
         deliveries.save(new RestaurantDelivery(order, req.phone().trim(), req.address().trim(),
-                req.feeAmount() == null ? BigDecimal.ZERO : req.feeAmount(), riderId, actorId));
+                feeFor(order, req.feeAmount()), riderId, actorId));
     }
 
     RestaurantDelivery of(RestaurantOrder order) {

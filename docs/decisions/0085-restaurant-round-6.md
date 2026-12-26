@@ -110,7 +110,7 @@ held for refund. A `DEPOSIT` tender sent by any client is refused. Balance = TAK
 **C-3. Riders.** `GET/POST /api/v1/restaurant/riders`, `PUT /uid/{uid}` `{name, phone?, status}`; write `RESTAURANT.SETUP.MANAGE`.
 Row `{uid, name, phone, status}`. `GET` takes `branchUid?` and `POST` a `branchUid` in the body; read also with `RESTAURANT.ORDER.MANAGE`. No `status` on `POST` = ACTIVE.
 
-**C-4. Delivery.** An order of type `DELIVERY` is opened with a customer name and `delivery {phone, address, feeAmount?, riderUid?}`. The fee is one line on the sale, like the charge.
+**C-4. Delivery.** An order of type `DELIVERY` is opened with a customer name and `delivery {phone, address, feeAmount?, riderUid?}`. The fee is one line on the sale, like the charge. No `feeAmount` when opening = the branch's usual fee; 0 = free. A fee above 0 needs the fee product in the settings and is charged in the company's currency only.
 `PUT .../orders/uid/{uid}/delivery` changes it while live; `POST .../delivery/out` `{riderUid?}`, `.../delivery/delivered`, `.../delivery/returned` `{reason}`.
 The order DTO gains `delivery {phone, address, feeAmount, riderUid, riderName, status, sentOutAt, deliveredAt, returnedAt, returnReason}`.
 The order stays unpaid under the rider until it is paid. A returned order is then cancelled in the ordinary way.

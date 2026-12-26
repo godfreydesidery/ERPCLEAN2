@@ -25,10 +25,13 @@ class RestaurantCharges {
 
     private final RestaurantSettingsRepository settings;
     private final CurrencyMinorUnits minorUnits;
+    private final RestaurantDeliveryStore deliveries;
 
-    RestaurantCharges(RestaurantSettingsRepository settings, CurrencyMinorUnits minorUnits) {
+    RestaurantCharges(RestaurantSettingsRepository settings, CurrencyMinorUnits minorUnits,
+                      RestaurantDeliveryStore deliveries) {
         this.settings   = settings;
         this.minorUnits = minorUnits;
+        this.deliveries = deliveries;
     }
 
     /** The branch's settings, or null when it never saved any. */
@@ -37,7 +40,7 @@ class RestaurantCharges {
     }
 
     /**
-     * What this order's bill carries besides the food. A delivery fee (C-4) is one more entry here.
+     * What this order's bill carries besides the food: the service charge, or a delivery fee (C-4).
      *
      * @param foodGross what the food costs after discount, VAT included
      */
@@ -53,6 +56,7 @@ class RestaurantCharges {
                         charge));
             }
         }
+        deliveries.feeLine(order, s, currency).ifPresent(extras::add);
         return extras;
     }
 

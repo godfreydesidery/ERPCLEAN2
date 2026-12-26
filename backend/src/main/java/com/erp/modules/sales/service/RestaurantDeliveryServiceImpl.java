@@ -111,7 +111,8 @@ public class RestaurantDeliveryServiceImpl implements RestaurantDeliveryService 
                     : store.activeRider(order, req.riderUid()).getId();
         }
         BigDecimal feeBefore = d.getFeeAmount();
-        BigDecimal fee = req.feeAmount() == null ? feeBefore : req.feeAmount();
+        BigDecimal fee = req.feeAmount() == null ? feeBefore
+                : store.feeFor(order, req.feeAmount());
         Instant now = Instant.now();
         d.change(phone, address, fee, riderId, scope.actorId(), now);
         if (fee.compareTo(feeBefore) != 0) {
