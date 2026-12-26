@@ -206,7 +206,7 @@ class _SessionDrawer extends ConsumerWidget {
     final needsServer = t.sessionNeedsServer;
     if (!app.isWaiter &&
         (off.tillAllowed || off.offline || off.waiting > 0 || off.held.isNotEmpty ||
-            off.ordersWaiting > 0 || off.refusedOrders.isNotEmpty ||
+            off.ordersWaiting > 0 || off.refusedOrders.isNotEmpty || off.orderNotes.isNotEmpty ||
             !off.queueReadable)) {
       out.add(_action(
           off.offline ? Icons.cloud_off : Icons.cloud_upload_outlined,

@@ -7805,12 +7805,36 @@
   "@restOffUseMainTillBody": {
     "description": "where: Restaurant without internet > a device that is not the main till (text)"
   },
-  "restOffStationNoPrinter": "{station} has no printer on this till. Tell them yourself.",
+  "restOffTellTitle": "Tell them now",
+  "@restOffTellTitle": {
+    "description": "where: Restaurant without internet > dialog after sending, when a station has no printer (title); them = the kitchen or bar staff"
+  },
+  "restOffStationNoPrinter": "{count, plural, =1{{stations} has no printer on this till. Tell them this order yourself.} other{{stations} have no printer on this till. Tell them this order yourself.}}",
   "@restOffStationNoPrinter": {
-    "description": "where: Restaurant without internet > after sending; station = name(s) of the kitchen or bar",
+    "description": "where: Restaurant without internet > dialog after sending, above the items; stations = name(s) of the kitchen or bar",
     "placeholders": {
-      "station": {
+      "count": {
+        "type": "int"
+      },
+      "stations": {
         "type": "String"
+      }
+    }
+  },
+  "restOffNotesTitle": "Notes from the server",
+  "@restOffNotesTitle": {
+    "description": "where: Offline sales screen > orders the server saved with a remark, for example another quantity (title)"
+  },
+  "restOffNotesExplain": "These orders were saved. Check the difference with the waiter, then close the note here.",
+  "@restOffNotesExplain": {
+    "description": "where: Offline sales screen > orders the server saved with a remark (text)"
+  },
+  "restOffNotesCount": "{count, plural, =1{The server has a note about 1 order. Open Details.} other{The server has notes about {count} orders. Open Details.}}",
+  "@restOffNotesCount": {
+    "description": "where: Offline strip > orders the server saved with a remark",
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   },

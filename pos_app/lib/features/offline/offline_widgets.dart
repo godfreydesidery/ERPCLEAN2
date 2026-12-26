@@ -206,6 +206,7 @@ class OfflineStatusStrip extends ConsumerWidget {
         s.held.isNotEmpty ||
         s.ordersWaiting > 0 ||
         s.refusedOrders.isNotEmpty ||
+        s.orderNotes.isNotEmpty ||
         !s.queueReadable) {
       final msg = !s.queueReadable
           ? context.l10n.offlineCannotOpen
@@ -219,6 +220,8 @@ class OfflineStatusStrip extends ConsumerWidget {
                       ? context.l10n.restOffRefusedCount(s.refusedOrders.length)
                       : s.held.isNotEmpty
                           ? context.l10n.offlineHeld(s.held.length)
+                          : s.ordersWaiting == 0
+                          ? context.l10n.restOffNotesCount(s.orderNotes.length)
                           : [
                               context.l10n.restOffOrdersWaiting(s.ordersWaiting),
                               ?s.lastSyncError,

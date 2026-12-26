@@ -5536,8 +5536,37 @@ class AppLocalizationsSw extends AppLocalizations {
       'Oda na malipo yanaendelea kwenye kaunta kuu. Kifaa hiki kitafanya kazi tena mtandao ukirudi.';
 
   @override
-  String restOffStationNoPrinter(String station) {
-    return '$station haina printa kwenye kaunta hii. Waambie mwenyewe.';
+  String get restOffTellTitle => 'Waambie sasa';
+
+  @override
+  String restOffStationNoPrinter(int count, String stations) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$stations hazina printa kwenye kaunta hii. Waambie oda hii mwenyewe.',
+      one:
+          '$stations haina printa kwenye kaunta hii. Waambie oda hii mwenyewe.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restOffNotesTitle => 'Taarifa kutoka kwa seva';
+
+  @override
+  String get restOffNotesExplain =>
+      'Oda hizi zimehifadhiwa. Hakiki tofauti na mhudumu, kisha funga taarifa hapa.';
+
+  @override
+  String restOffNotesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Seva ina taarifa kuhusu oda $count. Fungua Maelezo.',
+      one: 'Seva ina taarifa kuhusu oda 1. Fungua Maelezo.',
+    );
+    return '$_temp0';
   }
 
   @override

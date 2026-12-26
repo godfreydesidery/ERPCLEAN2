@@ -598,6 +598,44 @@ class OfflineRestaurantBill {
       );
 }
 
+/// What the server remarked on an order it saved, for example that it kept
+/// another quantity. It says so once, so the till keeps it until staff read it.
+class OrderNote {
+  const OrderNote({
+    required this.clientKey,
+    required this.number,
+    this.tableName,
+    this.waiterName = '',
+    required this.message,
+    required this.at,
+  });
+
+  final String clientKey;
+  final String number;
+  final String? tableName;
+  final String waiterName;
+  final String message;
+  final DateTime at;
+
+  Map<String, dynamic> toJson() => {
+        'clientKey': clientKey,
+        'number': number,
+        'tableName': ?tableName,
+        'waiterName': waiterName,
+        'message': message,
+        'at': at.toUtc().toIso8601String(),
+      };
+
+  factory OrderNote.fromJson(Map<String, dynamic> j) => OrderNote(
+        clientKey: asStrOr(j['clientKey']),
+        number: asStrOr(j['number']),
+        tableName: asStr(j['tableName']),
+        waiterName: asStrOr(j['waiterName']),
+        message: asStrOr(j['message']),
+        at: (asDate(j['at']) ?? DateTime.now()).toUtc(),
+      );
+}
+
 /// One order's outcome in the sync answer.
 class SyncOrderResult {
   const SyncOrderResult({

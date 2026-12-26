@@ -173,6 +173,52 @@ class _SyncSheetState extends ConsumerState<_SyncSheet> {
                     ),
                   ),
               ],
+              if (s.orderNotes.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SectionLabel(context.l10n.restOffNotesTitle),
+                Text(
+                  context.l10n.restOffNotesExplain,
+                  style: const TextStyle(color: AppColors.ink2, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                for (final n in s.orderNotes)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.warnSoft,
+                      borderRadius: AppRadii.brSm,
+                      border: Border.all(color: const Color(0xFFFDE68A)),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                  [
+                                    n.number,
+                                    if ((n.tableName ?? '').isNotEmpty) n.tableName!,
+                                    if (n.waiterName.isNotEmpty) n.waiterName,
+                                    _when(n.at),
+                                  ].join(' · '),
+                                  style:
+                                      const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5)),
+                              Text(n.message, style: const TextStyle(fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          key: ValueKey('order-note-${n.number}'),
+                          tooltip: context.l10n.syncDismiss,
+                          onPressed: () => ctrl.dismissOrderNote(n),
+                          icon: const Icon(Icons.close, size: 16),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
               if (s.held.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 SectionLabel(context.l10n.syncHeldForManager),

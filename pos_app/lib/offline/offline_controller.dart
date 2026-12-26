@@ -129,6 +129,7 @@ class OfflineState {
     this.ordersWaiting = 0,
     this.floorWaits = false,
     this.refusedOrders = const [],
+    this.orderNotes = const [],
   });
 
   final bool offline;
@@ -194,6 +195,9 @@ class OfflineState {
   /// Orders the server refused, until staff dismiss them.
   final List<OfflineOrder> refusedOrders;
 
+  /// Orders the server saved with a remark staff have not closed yet.
+  final List<OrderNote> orderNotes;
+
   /// The restaurant is being run on this till now, without the server.
   bool get restaurantOffline => offline && restaurantMain == true;
 
@@ -234,6 +238,7 @@ class OfflineState {
     int? ordersWaiting,
     bool? floorWaits,
     List<OfflineOrder>? refusedOrders,
+    List<OrderNote>? orderNotes,
   }) =>
       OfflineState(
         offline: offline ?? this.offline,
@@ -262,6 +267,7 @@ class OfflineState {
         ordersWaiting: ordersWaiting ?? this.ordersWaiting,
         floorWaits: floorWaits ?? this.floorWaits,
         refusedOrders: refusedOrders ?? this.refusedOrders,
+        orderNotes: orderNotes ?? this.orderNotes,
       );
 }
 
@@ -350,6 +356,7 @@ class OfflineController extends Notifier<OfflineState> {
               s.branchUid == branch &&
               !_deferred.contains(s.idempotencyKey)),
       refusedOrders: [for (final o in q.orders) if (o.refused) o],
+      orderNotes: q.orderNotes,
       waiting: q.waiting,
       held: q.held,
       lastSyncAt: q.lastSyncAt,
@@ -403,6 +410,7 @@ class OfflineController extends Notifier<OfflineState> {
       ordersWaiting: state.ordersWaiting,
       floorWaits: state.floorWaits,
       refusedOrders: state.refusedOrders,
+      orderNotes: state.orderNotes,
       waiting: _queue.snapshot.waiting,
       held: _queue.snapshot.held,
       lastSyncAt: _queue.snapshot.lastSyncAt,
@@ -892,6 +900,12 @@ class OfflineController extends Notifier<OfflineState> {
   void restaurantChanged() {
     _publishQueue();
     if (!state.offline) unawaited(syncNow());
+  }
+
+  /// Staff have read a remark of the server on a saved order.
+  Future<void> dismissOrderNote(OrderNote note) async {
+    await _queue.dismissOrderNote(note);
+    _publishQueue();
   }
 
   /// Staff have read why an order was refused.

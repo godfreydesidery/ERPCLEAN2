@@ -292,17 +292,13 @@ class RestaurantPrinting {
   /// kitchen till with "Print ALL slips here"). On a till where nobody set the
   /// station printers it is printed nowhere, so the caller has to say so: a
   /// plain "Sent" read as printed at Tulia Cafe while the kitchen got nothing.
-  Future<List<String>> handedOff(List<PrepSlip> slips) async {
+  Future<List<String>> handedOff(List<PrepSlip> slips) async =>
+      {for (final slip in await handedOffSlips(slips)) slip.stationName}.toList();
+
+  /// The slips of those stations.
+  Future<List<PrepSlip>> handedOffSlips(List<PrepSlip> slips) async {
     final cfg = await loadConfig();
-    final names = <String>[];
-    for (final slip in slips) {
-      final local = cfg.stationPrinters[slip.stationUid];
-      final host = slip.printerHost?.trim() ?? '';
-      if ((local == null || local.isEmpty) && host.isEmpty && !names.contains(slip.stationName)) {
-        names.add(slip.stationName);
-      }
-    }
-    return names;
+    return [for (final slip in slips) if (_routeOf(cfg, slip) == null) slip];
   }
 
   /// Prints the bill on this till's receipt printer. Returns null when it

@@ -10,7 +10,11 @@ import 'package:pos_app/features/payment/payment_sheet.dart';
 import 'package:pos_app/features/register/register_screen.dart';
 import 'package:pos_app/features/register/restaurant_register.dart';
 import 'package:pos_app/features/offline/sync_sheet.dart';
+import 'package:pos_app/features/offline/offline_widgets.dart';
+import 'package:pos_app/features/restaurant/restaurant_dialogs.dart';
 import 'package:pos_app/features/restaurant/restaurant_printing.dart';
+import 'package:pos_app/l10n/app_localizations_sw.dart';
+import 'package:pos_app/models/restaurant.dart';
 import 'package:pos_app/features/session/session_menu.dart';
 import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/auth.dart';
@@ -172,6 +176,24 @@ Future<void> _menuItem(WidgetTester t, String item) async {
   await _tap(t, find.text(item).last);
 }
 
+/// The stations without a printer are told by staff: [stations] is read out, and
+/// it stays until OK is pressed.
+Future<void> _told(WidgetTester t, List<String> stations, String why) async {
+  final dialog = find.byType(AlertDialog);
+  expect(find.descendant(of: dialog, matching: find.text(why)), findsOneWidget);
+  for (final s in stations) {
+    expect(find.descendant(of: dialog, matching: find.text(s)), findsOneWidget);
+  }
+  await t.pump(const Duration(minutes: 2));
+  await t.tapAt(const Offset(5, 5));
+  await _settle(t);
+  await t.binding.handlePopRoute();
+  await _settle(t);
+  expect(find.text(why), findsOneWidget, reason: 'only OK closes it');
+  await _tap(t, find.descendant(of: dialog, matching: find.text(L10n.ui.commonOk)));
+  expect(dialog, findsNothing);
+}
+
 /// Lets the toasts go, so the next one is not mistaken for the last.
 Future<void> _toastsGone(WidgetTester t) async {
   await t.pump(const Duration(seconds: 8));
@@ -223,8 +245,8 @@ void main() {
     await _tap(t, find.text('Juice').first);
     expect(b.queue.snapshot.orders.single.lines.single.productName, 'Juice');
     await _tap(t, find.text('Send (1)'));
-    expect(find.text('Bar has no printer on this till. Tell them yourself.'), findsOneWidget);
-    await _toastsGone(t);
+    await _told(t, ['Bar: 1 x Juice'],
+        'Bar has no printer on this till. Tell them this order yourself.');
 
     await _tap(t, find.text('PAY'));
     // 14,160 + 7,080 of food, 10% charge.
@@ -278,8 +300,7 @@ void main() {
       expect(line.uid, 'L13');
       expect(line.sent, isTrue);
       expect(find.text(s.restRegSendCount(1)), findsNothing);
-      expect(find.text(s.restOffStationNoPrinter('Bar')), findsOneWidget);
-      await _toastsGone(t);
+      await _told(t, ['Bar: 1 x Juice'], s.restOffStationNoPrinter(1, 'Bar'));
 
       b.lineBack();
       await b.ctrl.probe();
@@ -309,7 +330,8 @@ void main() {
     await _settle(t);
     final s = L10n.ui;
     await _tap(t, find.text(s.restRegSendCount(2)));
-    await _toastsGone(t);
+    await _told(t, ['Kitchen: 1 x Pilau', 'Bar: 1 x Juice'],
+        'Kitchen and Bar have no printer on this till. Tell them this order yourself.');
     b.lineBack();
     await b.ctrl.probe();
     await _tap(t, find.text(s.restRegFloor).first);
@@ -397,7 +419,104 @@ void main() {
     await _end(t);
   });
 
+  testWidgets('the read-out groups taps and says notes and add-ons; it fits small screens',
+      (t) async {
+    addTearDown(t.view.reset);
+    PrepSlip slip(String station, List<PrepSlipLine> lines) => PrepSlip(
+        isVoid: false, stationUid: station, stationName: station, printerPort: 9100,
+        orderNumber: 'ORD-0042', takeaway: false, tableName: '4', round: 1, reprint: false,
+        byName: 'Asha', lines: lines);
+    PrepSlipLine item(String name, {String? note, bool addOn = false}) =>
+        PrepSlipLine(productName: name, quantity: 1, note: note, addOn: addOn);
+    final slips = [
+      slip('KITCHEN', [item('Burger', note: 'no onion'), item('Cheese', addOn: true)]),
+      slip('GRILL', [item('Ribs')]),
+      slip('BARISTA', [for (var i = 0; i < 2; i++) item('Latte')]),
+    ];
+    for (final (lang, why, where) in [
+      ('en', 'KITCHEN, GRILL and BARISTA have no printer on this till. '
+          'Tell them this order yourself.', 'Table 4 · ORD-0042'),
+      ('sw', 'KITCHEN, GRILL na BARISTA hazina printa kwenye kaunta hii. '
+          'Waambie oda hii mwenyewe.', 'Meza 4 · ORD-0042'),
+    ]) {
+      t.view.physicalSize = const Size(360, 700);
+      t.view.devicePixelRatio = 1;
+      L10n.setUiLanguage(lang);
+      await t.pumpWidget(MaterialApp(
+        key: ValueKey(lang),
+        locale: Locale(lang),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+            builder: (context) => TextButton(
+                onPressed: () => showTellStations(context, slips), child: const Text('go'))),
+      ));
+      await _settle(t);
+      await _tap(t, find.text('go'));
+      expect(find.text(where), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await _told(t, ['KITCHEN: 1 x Burger (no onion)\n+ 1 x Cheese', 'GRILL: 1 x Ribs',
+          'BARISTA: 2 x Latte'], why);
+    }
+    expect(AppLocalizationsSw().restOffStationNoPrinter(1, 'BARISTA'),
+        'BARISTA haina printa kwenye kaunta hii. Waambie oda hii mwenyewe.');
+  });
+
+  testWidgets('a printer that fails offline: stays, with what to tell the station', (t) async {
+    final slip = PrepSlip(
+        isVoid: false, stationUid: 'S1', stationName: 'KITCHEN', printerPort: 9100,
+        orderNumber: 'ORD-0042', takeaway: false, tableName: '4', round: 1, reprint: false,
+        byName: 'Asha', lines: [PrepSlipLine(productName: 'Burger', quantity: 1)]);
+    await t.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+          builder: (context) => TextButton(
+              onPressed: () => showSlipFailures(
+                  context, [SlipFailure(slip, 'Printer off.')], (_) async => null,
+                  offline: true),
+              child: const Text('go'))),
+    ));
+    await _tap(t, find.text('go'));
+    await t.tapAt(const Offset(5, 5));
+    await _settle(t);
+    expect(find.text('KITCHEN: 1 x Burger'), findsOneWidget);
+    expect(find.text('Printer off.'), findsOneWidget);
+    await _tap(t, find.text(L10n.ui.commonReprint));
+    expect(find.text(L10n.ui.restDlgPrinted), findsOneWidget);
+    await _tap(t, find.text(L10n.ui.commonDone));
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   group('back online (D-4)', () {
+    testWidgets('saved with a remark: staff see it until they close it', (t) async {
+      final b = _Bench();
+      await _pump(t, b,
+          child: const Column(children: [OfflineStatusStrip(), Expanded(child: RestaurantRegister())]));
+      await b.cutOff();
+      await b.desk.addItem('O1', productId: '102', unitId: '11');
+      const said = 'Juice: the till had 1, the server has 2 and kept it.';
+      b.server.onSync = (body) async {
+        final a = await FloorServer.takeAll(body);
+        (a['restaurantOrders'] as List).first['message'] = said;
+        return a;
+      };
+      b.lineBack();
+      await b.ctrl.probe();
+      await _settle(t, 30);
+      expect(b.queue.snapshot.orders, isEmpty);
+      expect(b.state.floorLocked, isFalse);
+      expect(find.text(L10n.ui.restOffNotesCount(1)), findsOneWidget);
+      showOfflineSyncSheet(t.element(find.byType(RestaurantRegister)));
+      await _settle(t);
+      expect(find.text(said), findsOneWidget);
+      expect(find.textContaining('ORD-0100 · Table 2'), findsOneWidget);
+      await _tap(t, find.byKey(const ValueKey('order-note-ORD-0100')));
+      expect(find.text(said), findsNothing);
+      expect(b.queue.snapshot.orderNotes, isEmpty);
+      await _end(t);
+    });
+
     testWidgets('locked until the orders are on the server, then the floor opens', (t) async {
       final b = _Bench();
       await _pump(t, b);
