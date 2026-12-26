@@ -9,7 +9,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, throwError } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
@@ -161,6 +161,9 @@ export class ProductMasterComponent implements OnInit {
 
   // ── Route param: present only in edit mode ────────────────────────────────
   readonly uid = input<string | undefined>(undefined);
+  /** Create mode only (?copyFrom=<uid>): start from this product's settings (#489, Copy product). */
+  readonly copyFrom = input<string | undefined>(undefined);
+  readonly copyState = signal<'idle' | 'loading' | 'error'>('idle');
 
   readonly isEdit = computed(() => !!this.uid());
   readonly canManage = computed(() => this.session.hasPermission('PRODUCT.MANAGE'));
@@ -436,8 +439,11 @@ export class ProductMasterComponent implements OnInit {
             }
             // In edit mode, load the product after companies are known.
             const editUid = this.uid();
+            const copyUid = this.copyFrom();
             if (editUid) {
               this.loadProduct(editUid);
+            } else if (copyUid) {
+              this.loadCopySource(copyUid);
             }
           },
           error: () => this.companyState.set('error'),
@@ -535,7 +541,8 @@ export class ProductMasterComponent implements OnInit {
       next: (rows) => {
         this.companyBranches.set(rows);
         this.branchesState.set('idle');
-        if (!this.isEdit()) {
+        // A copy fills the branch rows itself, from the product it copies.
+        if (!this.isEdit() && !this.copyFrom()) {
           // Initialise all-branches rows.
           this.branchRows.set(
             rows.map((b) => ({
@@ -570,6 +577,77 @@ export class ProductMasterComponent implements OnInit {
       },
       error: () => this.productLoadState.set('error'),
     });
+  }
+
+  /**
+   * Copy product (#489): fill the empty form from an existing product. Everything that identifies
+   * one item is left out: code, barcodes and stock. Read in one go, so a half-loaded copy can never
+   * be saved without, say, its pack units.
+   */
+  private loadCopySource(sourceUid: string): void {
+    this.copyState.set('loading');
+    this.productService
+      .getByUid(sourceUid)
+      .pipe(
+        switchMap((p) => {
+          const co = this.companies().find((c) => c.id === p.companyId);
+          if (!co) return throwError(() => new Error('The product belongs to another company.'));
+          return forkJoin({
+            product: of(p),
+            company: of(co),
+            branches: this.branchService.list(co.uid),
+            packs: this.productService.listBulkPacks(sourceUid),
+            prices: this.productService.listPrices(sourceUid),
+            saved: this.productService.listBranches(sourceUid),
+          });
+        }),
+      )
+      .subscribe({
+        next: ({ product, company, branches, packs, prices, saved }) => {
+          if (this.selectedCompanyId() !== company.id) {
+            this.selectedCompanyId.set(company.id);
+            this.loadDependencies(company.id, company.uid);
+          }
+          this.patchFromProduct(product);
+          this.fCode.set('');
+          this.fName.set(`${product.name} (copy)`);
+          this.loadedBaseUnitUid.set('');
+          this.bulkPackRows.set(
+            packs.map((bp) => ({
+              localId: ++this.bulkLocalIdSeq,
+              unitUid: bp.unitUid,
+              factorToBase: bp.factorToBase,
+            })),
+          );
+          if (prices.length > 0) {
+            this.priceRows.set(
+              prices.map((pr) => ({
+                priceListUid: pr.priceListUid,
+                amount: pr.price.amount,
+                currency: pr.price.currency,
+                effectiveFrom: this.todayIso(),
+              })),
+            );
+          }
+          this.companyBranches.set(branches);
+          const byBranch = new Map(saved.map((r) => [r.branchId, r]));
+          this.branchRows.set(
+            branches.map((b) => {
+              const row = byBranch.get(b.id);
+              return {
+                branch: b,
+                // No rows = sold at every branch (ADR-0073 D-1).
+                active: saved.length === 0 || (row !== undefined && row.active !== false),
+                reorderLevel: row?.reorderLevel != null ? String(row.reorderLevel) : '',
+                branchPrice: row?.branchPrice != null ? String(row.branchPrice) : '',
+              };
+            }),
+          );
+          this.allBranchesToggle.set(this.branchRows().every((r) => r.active));
+          this.copyState.set('idle');
+        },
+        error: () => this.copyState.set('error'),
+      });
   }
 
   private loadProductSubResources(editUid: string): void {
@@ -916,6 +994,8 @@ export class ProductMasterComponent implements OnInit {
    */
   save(): void {
     if (this.saving()) return;
+    // A half-loaded copy would be saved without its pack units, prices or branches.
+    if (this.copyFrom() && this.copyState() !== 'idle') return;
 
     const name = this.fName().trim();
     const baseUnitUid = this.fBaseUnitUid();

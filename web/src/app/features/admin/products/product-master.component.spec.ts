@@ -1274,3 +1274,69 @@ describe('ProductMasterComponent — prints at', () => {
     expect(row?.status).toBe('failed');
   });
 });
+
+// ── Copy product (#489) ───────────────────────────────────────────────────────
+
+describe('ProductMasterComponent — copy product', () => {
+  const SOURCE = { ...CREATED_PRODUCT, uid: 'SRC', code: 'A15', name: 'Samsung A15', serialTracked: true, brand: 'Samsung' };
+  const overrides = () => ({
+    getByUid: vi.fn(() => of(SOURCE)),
+    listBarcodes: vi.fn(() => of([{ uid: 'BC1', barcode: '6001234567890', primary: true }])),
+    listBulkPacks: vi.fn(() => of([{ uid: 'BP1', unitUid: 'U2', factorToBase: '10' }])),
+    listPrices: vi.fn(() => of([{ priceListUid: 'PL1', price: { amount: '350000', currency: 'TZS' } }])),
+    listBranches: vi.fn(() => of([
+      { branchId: 'B1', active: true, reorderLevel: 3, branchPrice: 340000 },
+      { branchId: 'B2', active: false, reorderLevel: null, branchPrice: null },
+    ])),
+  });
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function open(productServiceOverrides: Partial<MockSvc>) {
+    vi.useFakeTimers();
+    const openingBalance = makeBed({ productServiceOverrides });
+    const fixture = TestBed.createComponent(ProductMasterComponent);
+    fixture.componentRef.setInput('copyFrom', 'SRC');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { fixture, comp: fixture.componentInstance, openingBalance, svc: asMock(TestBed.inject(ProductService)) };
+  }
+
+  it('creates a NEW product with the settings, without code, barcodes or stock', async () => {
+    const { comp, svc, openingBalance } = await open(overrides());
+    expect(comp.fName()).toBe('Samsung A15 (copy)');
+    comp.fName.set('Samsung A15 Blue');
+    comp.save();
+    await vi.runAllTimersAsync();
+
+    expect(svc['update']).not.toHaveBeenCalled();
+    const req = svc['create'].mock.calls[0][0];
+    expect(req).toMatchObject({ name: 'Samsung A15 Blue', brand: 'Samsung', serialTracked: true, baseUnitUid: 'U1' });
+    expect(req.code).toBeUndefined();
+    expect(svc['addBarcode']).not.toHaveBeenCalled();
+    expect(openingBalance).not.toHaveBeenCalled();
+    expect(svc['addBulkPack']).toHaveBeenCalledWith('PUID1', { unitUid: 'U2', factorToBase: '10' });
+    expect(svc['setPrice'].mock.calls[0]).toMatchObject(['PUID1', { price: { amount: '350000' } }]);
+  });
+
+  it('keeps where the product is sold and its branch price', async () => {
+    const { comp, svc } = await open(overrides());
+    comp.save();
+    await vi.runAllTimersAsync();
+    expect(svc['assignBranch'].mock.calls.map((c: unknown[]) => c[1])).toMatchObject([
+      { branchUid: 'B1', active: true, branchPrice: '340000', reorderLevel: '3' },
+      { branchUid: 'B2', active: false },
+    ]);
+  });
+
+  it('cannot be saved when part of the product could not be read', async () => {
+    const { fixture, comp, svc } = await open({
+      ...overrides(), listBulkPacks: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))),
+    });
+    expect(fixture.nativeElement.textContent).toContain('Could not load the product to copy');
+    comp.fName.set('X');
+    comp.fBaseUnitUid.set('U1');
+    comp.save();
+    await vi.runAllTimersAsync();
+    expect(svc['create']).not.toHaveBeenCalled();
+  });
+});
