@@ -736,7 +736,7 @@ Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale
 
 **Why POS exists as a distinct module.** A back-office sales invoice is fine for credit-account customers who receive goods on account and pay later. Counter retail is different: a cashier is processing many small transactions rapidly, cash is flowing in and out of a physical drawer, and at end of day the business needs to check that the cash in the drawer matches what the system says was collected. The till and session layer provides that accountability.
 
-**What a till is.** A till is a cash-register position at a branch (for example, "Counter 1" or "Counter 2"). In the system a till is a named record tied to a branch; the money it takes is booked to the company's default cash account. Several tills can work at the same branch at once. A till must be `ACTIVE` before a session can be opened on it.
+**What a till is.** A till is a cash-register position at a branch (for example, "Counter 1" or "Counter 2"). In the system a till is a named record tied to a branch; the cash it takes is booked to the company's Cash account, and card, mobile money and cheque payments go to the accounts you choose for them (see *Where card and mobile money go* in 9.2). Several tills can work at the same branch at once. A till must be `ACTIVE` before a session can be opened on it.
 
 **What a session is.** A session (a *shift*) is the till's working period — typically one business day or one shift. Before a cashier can ring sales, they open a session by declaring the opening float (the cash placed in the drawer to make change). During the session every sale, refund and payout is tracked against it. At the end the cashier closes the session by counting the cash in the drawer, and then a manager reconciles it, posting any difference to the accounts.
 
@@ -773,6 +773,8 @@ The till list shows **Name**, **Branch**, **Status**, **Offline selling**, and t
 - **Offline selling** — an On/Off switch; see *Offline selling* below. Users without `POS.TILL.MANAGE` see the setting as text.
 
 Neither Deactivate nor Activate asks for confirmation.
+
+**Where card and mobile money go.** The **Card and mobile money takings** box at the top of the screen shows the account each payment type goes to. If it warns that no account is set, card and mobile money payments are being booked as Cash. Selling carries on as normal. Someone with `CASH.ACCOUNT.MANAGE` (usually the accountant) sets the accounts, for the whole company, a branch or one till. Nothing changes on the till itself. See *Card and mobile money takings* in the Finance chapter.
 
 **Phone tills.** With the **Mobile POS** add-on, attendants sell from the OrbixHQ app (*Quick sale*). The server creates each attendant's phone till by itself the first time they start selling, named **Mobile — \<name\>**; you do not create it here. Phone tills carry a **Phone** tag in the list, count towards the plan's till limit, and have no offline switch (they sell online only). Deactivate one to stop that attendant selling from the phone at once, even mid-shift; then close their open shift under **POS Sessions** so it can be reconciled. The freed slot can go to another attendant (their own phone till is created when they start selling) or to a new counter till. A phone till cannot be handed to another person. A phone till's session is opened and closed only by its own user from the app, so it is not offered under **Open Session**; you reconcile it like any other session. Phone receipts are not fiscal receipts.
 
