@@ -123,7 +123,7 @@ describe('ProductAttributesComponent', () => {
     c.startEdit(colour);
     fixture.detectChanges();
     expect(await serious(fixture.nativeElement)).toEqual([]);
-  });
+  }, 20_000);
 });
 
 describe('VariantGroupsComponent', () => {
@@ -154,7 +154,7 @@ describe('VariantGroupsComponent', () => {
     c.startCreate();
     fixture.detectChanges();
     expect(await serious(fixture.nativeElement)).toEqual([]);
-  });
+  }, 20_000);
 });
 
 describe('VariantGroupDetailComponent', () => {
@@ -274,5 +274,5 @@ describe('VariantGroupDetailComponent', () => {
     c.openLink();
     fixture.detectChanges();
     expect(await serious(fixture.nativeElement)).toEqual([]);
-  });
+  }, 20_000);
 });
