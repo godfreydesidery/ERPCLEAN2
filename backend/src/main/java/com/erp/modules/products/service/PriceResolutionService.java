@@ -149,4 +149,15 @@ public interface PriceResolutionService {
      * @throws IllegalStateException    if the unit is neither the base unit nor a configured pack
      */
     UnitListPriceDto resolveSellingPrice(SellingPriceQuery query);
+
+    /**
+     * The quantity price for a line the company's price list priced (ADR-0086), per the line's unit
+     * and in the quote's VAT basis. Empty when the quote did not come from a price list, or no
+     * quantity price of that list and currency covers {@code totalBaseQuantity}, or it is not lower.
+     *
+     * @param totalBaseQuantity what the whole document buys of the item, in base units
+     */
+    java.util.Optional<java.math.BigDecimal> findQuantityPrice(
+            SellingPriceQuery query, com.erp.modules.products.domain.dto.UnitPriceQuoteDto listQuote,
+            java.math.BigDecimal totalBaseQuantity);
 }

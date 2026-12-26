@@ -56,7 +56,9 @@ public record SalesSettingsDto(
         /** ADR-0084 A-11: till cash controls. */
         boolean posCountByDenomination,
         BigDecimal posVarianceTolerance,
-        boolean posAllowSelfReconcile
+        boolean posAllowSelfReconcile,
+        /** ADR-0086: offers, quantity prices and bill discount. */
+        boolean offersEnabled
 ) {
     /**
      * @param effectiveSessionHours the enforced session limit, from
@@ -80,7 +82,7 @@ public record SalesSettingsDto(
                 s.getPosReturnDays() == null ? 0 : s.getPosReturnDays(),
                 s.getExpiredStockAction(), s.isAllowBatchChoice(), s.getNearExpiryDays(),
                 s.isPosCountByDenomination(), s.getPosVarianceTolerance(),
-                s.isPosAllowSelfReconcile());
+                s.isPosAllowSelfReconcile(), s.isOffersEnabled());
     }
 
     /** V113 storage: NULL = server setting, 0 = no limit, anything else = own hours. */

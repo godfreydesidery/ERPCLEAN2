@@ -1,0 +1,212 @@
+{
+  "about": "Worked baskets for ADR-0086. Currency TZS (no decimals), VAT 18%. unitPrice and discounts are in the price's VAT basis (priceInclusive). offerSaving and billDiscountAmount include VAT. 'at' is company time. A product's id is also its key.",
+  "currency": "TZS",
+  "vatRate": 0.18,
+  "products": [
+    { "id": 1, "name": "Item A", "price": 1000 },
+    { "id": 2, "name": "Item B", "price": 1500 },
+    { "id": 3, "name": "Item C", "price": 600 },
+    { "id": 5, "name": "Item E", "price": 1000 },
+    { "id": 6, "name": "Item F", "price": 1000 }
+  ],
+  "offers": {
+    "tenPercentA": { "id": 11, "effect": "PERCENT_DISCOUNT", "effectValue": 10, "productIds": [1] },
+    "buy2get1A": { "id": 12, "effect": "BUY_X_GET_Y", "effectValue": 100, "buyQty": 2, "getQty": 1, "productIds": [1] },
+    "buy2get1AC": { "id": 13, "effect": "BUY_X_GET_Y", "effectValue": 100, "buyQty": 2, "getQty": 1, "productIds": [1, 3] },
+    "threeFor2500AB": { "id": 14, "effect": "N_FOR_PRICE", "effectValue": 2500, "buyQty": 3, "productIds": [1, 2] },
+    "happyHourB": { "id": 15, "effect": "PERCENT_DISCOUNT", "effectValue": 20, "productIds": [2], "startTime": "17:00", "endTime": "19:00" },
+    "fridayNightB": { "id": 16, "effect": "PERCENT_DISCOUNT", "effectValue": 20, "productIds": [2], "startTime": "22:00", "endTime": "02:00", "runDays": 16 },
+    "spend5000": { "id": 17, "effect": "PERCENT_DISCOUNT", "effectValue": 5, "productIds": [1, 2], "minThreshold": 5000 },
+    "buy2get1AEF": { "id": 18, "effect": "BUY_X_GET_Y", "effectValue": 100, "buyQty": 2, "getQty": 1, "productIds": [1, 5, 6] },
+    "fivePercentA": { "id": 19, "effect": "PERCENT_DISCOUNT", "effectValue": 5, "productIds": [1] }
+  },
+  "samples": [
+    {
+      "name": "Percent off, VAT inclusive",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["tenPercentA"],
+      "lines": [ { "productId": 1, "quantity": 3 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1000, "offerId": 11, "offerDiscount": 300, "lineDiscount": 300, "net": 2288, "vat": 412, "gross": 2700 } ],
+        "offerSaving": 300, "billDiscountAmount": 0, "net": 2288, "vat": 412, "gross": 2700
+      }
+    },
+    {
+      "name": "Buy 2 get 1 free",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["buy2get1A"],
+      "lines": [ { "productId": 1, "quantity": 3 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1000, "offerId": 12, "offerDiscount": 1000, "lineDiscount": 1000, "net": 1695, "vat": 305, "gross": 2000 } ],
+        "offerSaving": 1000, "billDiscountAmount": 0, "net": 1695, "vat": 305, "gross": 2000
+      }
+    },
+    {
+      "name": "Buy 2 get 1 across two items: the cheapest is free, the saving is spread by value",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["buy2get1AC"],
+      "lines": [ { "productId": 1, "quantity": 2 }, { "productId": 3, "quantity": 1 } ],
+      "expected": {
+        "lines": [
+          { "unitPrice": 1000, "offerId": 13, "offerDiscount": 462, "lineDiscount": 462, "net": 1303, "vat": 235, "gross": 1538 },
+          { "unitPrice": 600, "offerId": 13, "offerDiscount": 138, "lineDiscount": 138, "net": 392, "vat": 70, "gross": 462 }
+        ],
+        "offerSaving": 600, "billDiscountAmount": 0, "net": 1695, "vat": 305, "gross": 2000
+      }
+    },
+    {
+      "name": "3 for 2500, mix and match: the dearest units make the set",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["threeFor2500AB"],
+      "lines": [ { "productId": 1, "quantity": 2 }, { "productId": 2, "quantity": 2 } ],
+      "expected": {
+        "lines": [
+          { "unitPrice": 1000, "offerId": 14, "offerDiscount": 600, "lineDiscount": 600, "net": 1186, "vat": 214, "gross": 1400 },
+          { "unitPrice": 1500, "offerId": 14, "offerDiscount": 900, "lineDiscount": 900, "net": 1780, "vat": 320, "gross": 2100 }
+        ],
+        "offerSaving": 1500, "billDiscountAmount": 0, "net": 2966, "vat": 534, "gross": 3500
+      }
+    },
+    {
+      "name": "Happy hour: 16:59 is before it",
+      "priceInclusive": true, "at": "2026-12-28T16:59:00", "offers": ["happyHourB"],
+      "lines": [ { "productId": 2, "quantity": 1 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1500, "offerId": null, "offerDiscount": 0, "lineDiscount": 0, "net": 1271, "vat": 229, "gross": 1500 } ],
+        "offerSaving": 0, "billDiscountAmount": 0, "net": 1271, "vat": 229, "gross": 1500
+      }
+    },
+    {
+      "name": "Happy hour: 17:00 is in",
+      "priceInclusive": true, "at": "2026-12-28T17:00:00", "offers": ["happyHourB"],
+      "lines": [ { "productId": 2, "quantity": 1 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1500, "offerId": 15, "offerDiscount": 300, "lineDiscount": 300, "net": 1017, "vat": 183, "gross": 1200 } ],
+        "offerSaving": 300, "billDiscountAmount": 0, "net": 1017, "vat": 183, "gross": 1200
+      }
+    },
+    {
+      "name": "Happy hour: 18:59 is in",
+      "priceInclusive": true, "at": "2026-12-28T18:59:00", "offers": ["happyHourB"],
+      "lines": [ { "productId": 2, "quantity": 1 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1500, "offerId": 15, "offerDiscount": 300, "lineDiscount": 300, "net": 1017, "vat": 183, "gross": 1200 } ],
+        "offerSaving": 300, "billDiscountAmount": 0, "net": 1017, "vat": 183, "gross": 1200
+      }
+    },
+    {
+      "name": "Happy hour: 19:00 is over",
+      "priceInclusive": true, "at": "2026-12-28T19:00:00", "offers": ["happyHourB"],
+      "lines": [ { "productId": 2, "quantity": 1 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1500, "offerId": null, "offerDiscount": 0, "lineDiscount": 0, "net": 1271, "vat": 229, "gross": 1500 } ],
+        "offerSaving": 0, "billDiscountAmount": 0, "net": 1271, "vat": 229, "gross": 1500
+      }
+    },
+    {
+      "name": "Past midnight: Saturday 01:00 still belongs to Friday (1 January 2027)",
+      "priceInclusive": true, "at": "2027-01-02T01:00:00", "offers": ["fridayNightB"],
+      "lines": [ { "productId": 2, "quantity": 1 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1500, "offerId": 16, "offerDiscount": 300, "lineDiscount": 300, "net": 1017, "vat": 183, "gross": 1200 } ],
+        "offerSaving": 300, "billDiscountAmount": 0, "net": 1017, "vat": 183, "gross": 1200
+      }
+    },
+    {
+      "name": "Past midnight: Saturday 23:00 is not a Friday",
+      "priceInclusive": true, "at": "2027-01-02T23:00:00", "offers": ["fridayNightB"],
+      "lines": [ { "productId": 2, "quantity": 1 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1500, "offerId": null, "offerDiscount": 0, "lineDiscount": 0, "net": 1271, "vat": 229, "gross": 1500 } ],
+        "offerSaving": 0, "billDiscountAmount": 0, "net": 1271, "vat": 229, "gross": 1500
+      }
+    },
+    {
+      "name": "Spend 5000 get 5%: 4500 is not enough",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["spend5000"],
+      "lines": [ { "productId": 1, "quantity": 3 }, { "productId": 2, "quantity": 1 } ],
+      "expected": {
+        "lines": [
+          { "unitPrice": 1000, "offerId": null, "offerDiscount": 0, "lineDiscount": 0, "net": 2542, "vat": 458, "gross": 3000 },
+          { "unitPrice": 1500, "offerId": null, "offerDiscount": 0, "lineDiscount": 0, "net": 1271, "vat": 229, "gross": 1500 }
+        ],
+        "offerSaving": 0, "billDiscountAmount": 0, "net": 3813, "vat": 687, "gross": 4500
+      }
+    },
+    {
+      "name": "Spend 5000 get 5%: 6000 qualifies",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["spend5000"],
+      "lines": [ { "productId": 1, "quantity": 3 }, { "productId": 2, "quantity": 2 } ],
+      "expected": {
+        "lines": [
+          { "unitPrice": 1000, "offerId": 17, "offerDiscount": 150, "lineDiscount": 150, "net": 2415, "vat": 435, "gross": 2850 },
+          { "unitPrice": 1500, "offerId": 17, "offerDiscount": 150, "lineDiscount": 150, "net": 2415, "vat": 435, "gross": 2850 }
+        ],
+        "offerSaving": 300, "billDiscountAmount": 0, "net": 4830, "vat": 870, "gross": 5700
+      }
+    },
+    {
+      "name": "Bill discount of 10%",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": [],
+      "lines": [ { "productId": 1, "quantity": 3 }, { "productId": 2, "quantity": 1 } ],
+      "billDiscount": { "percent": 10 },
+      "expected": {
+        "lines": [
+          { "unitPrice": 1000, "offerId": null, "offerDiscount": 0, "lineDiscount": 300, "net": 2288, "vat": 412, "gross": 2700 },
+          { "unitPrice": 1500, "offerId": null, "offerDiscount": 0, "lineDiscount": 150, "net": 1144, "vat": 206, "gross": 1350 }
+        ],
+        "offerSaving": 0, "billDiscountAmount": 450, "net": 3432, "vat": 618, "gross": 4050
+      }
+    },
+    {
+      "name": "Offer first, then a bill discount of 420",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["tenPercentA"],
+      "lines": [ { "productId": 1, "quantity": 3 }, { "productId": 2, "quantity": 1 } ],
+      "billDiscount": { "amount": 420 },
+      "expected": {
+        "lines": [
+          { "unitPrice": 1000, "offerId": 11, "offerDiscount": 300, "lineDiscount": 570, "net": 2059, "vat": 371, "gross": 2430 },
+          { "unitPrice": 1500, "offerId": null, "offerDiscount": 0, "lineDiscount": 150, "net": 1144, "vat": 206, "gross": 1350 }
+        ],
+        "offerSaving": 300, "billDiscountAmount": 420, "net": 3203, "vat": 577, "gross": 3780
+      }
+    },
+    {
+      "name": "Percent off, VAT exclusive",
+      "priceInclusive": false, "at": "2026-12-28T10:00:00", "offers": ["tenPercentA"],
+      "lines": [ { "productId": 1, "quantity": 3 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1000, "offerId": 11, "offerDiscount": 300, "lineDiscount": 300, "net": 2700, "vat": 486, "gross": 3186 } ],
+        "offerSaving": 354, "billDiscountAmount": 0, "net": 2700, "vat": 486, "gross": 3186
+      }
+    },
+    {
+      "name": "Buy 2 get 1 free, VAT exclusive",
+      "priceInclusive": false, "at": "2026-12-28T10:00:00", "offers": ["buy2get1A"],
+      "lines": [ { "productId": 1, "quantity": 3 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 1000, "offerId": 12, "offerDiscount": 1000, "lineDiscount": 1000, "net": 2000, "vat": 360, "gross": 2360 } ],
+        "offerSaving": 1180, "billDiscountAmount": 0, "net": 2000, "vat": 360, "gross": 2360
+      }
+    },
+    {
+      "name": "Rounding: the last line takes the remainder",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["buy2get1AEF"],
+      "lines": [ { "productId": 1, "quantity": 1 }, { "productId": 5, "quantity": 1 }, { "productId": 6, "quantity": 1 } ],
+      "expected": {
+        "lines": [
+          { "unitPrice": 1000, "offerId": 18, "offerDiscount": 333, "lineDiscount": 333, "net": 565, "vat": 102, "gross": 667 },
+          { "unitPrice": 1000, "offerId": 18, "offerDiscount": 333, "lineDiscount": 333, "net": 565, "vat": 102, "gross": 667 },
+          { "unitPrice": 1000, "offerId": 18, "offerDiscount": 334, "lineDiscount": 334, "net": 564, "vat": 102, "gross": 666 }
+        ],
+        "offerSaving": 1000, "billDiscountAmount": 0, "net": 1694, "vat": 306, "gross": 2000
+      }
+    },
+    {
+      "name": "A quantity price beats a smaller offer: it becomes the unit price",
+      "priceInclusive": true, "at": "2026-12-28T10:00:00", "offers": ["fivePercentA"],
+      "quantityPrices": [ { "productId": 1, "minQty": 6, "unitPrice": 900 } ],
+      "lines": [ { "productId": 1, "quantity": 6 } ],
+      "expected": {
+        "lines": [ { "unitPrice": 900, "offerId": null, "offerDiscount": 0, "lineDiscount": 0, "net": 4576, "vat": 824, "gross": 5400 } ],
+        "offerSaving": 0, "billDiscountAmount": 0, "net": 4576, "vat": 824, "gross": 5400
+      }
+    }
+  ]
+}

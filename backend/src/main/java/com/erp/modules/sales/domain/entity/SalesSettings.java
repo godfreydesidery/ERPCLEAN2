@@ -133,6 +133,11 @@ public class SalesSettings extends UidEntity {
     @Setter
     private boolean posAllowSelfReconcile = false;
 
+    /** Offers, quantity prices and bill discount (V144, ADR-0086). Off until switched on. */
+    @Column(name = "offers_enabled", nullable = false)
+    @Setter
+    private boolean offersEnabled = false;
+
     @Column(name = "currency", nullable = false, length = 3)
     @Setter
     private CurrencyCode currency = CurrencyCode.of("TZS");

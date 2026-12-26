@@ -88,4 +88,9 @@ public class PriceTier extends UidEntity {
         this.currency        = CurrencyCode.ofNullable(currency);
         this.createdBy       = createdBy;
     }
+
+    /** The largest quantity, in base units, the price still applies to; null = no upper limit. */
+    public void limitTo(BigDecimal largestQty) {
+        this.maxQty = largestQty;
+    }
 }

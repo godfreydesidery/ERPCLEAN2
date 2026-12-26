@@ -1334,7 +1334,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
 
         var billLines = priced.lines().stream()
                 .map(l -> new RestaurantBillDto.Line(l.productName(), l.unitName(), l.quantity(),
-                        l.unitGross(), l.gross()))
+                        l.unitGross(), l.gross(), null, BigDecimal.ZERO))
                 .toList();
         return new RestaurantBillDto(order.getUid(), order.getOrderNumber(), order.getOrderType(),
                 tableName(order), order.getGuestCount(), nameOf(order.currentWaiter()), now,
@@ -1342,7 +1342,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 priced.net(), priced.vat(), priced.gross(), unsent, order.getCustomerName(),
                 servicePercent(order), billed.amountOf(PriceSource.SERVICE_CHARGE),
                 order.isServiceChargeRemoved(), billed.amountOf(PriceSource.DELIVERY_FEE),
-                deposit, leftToPay(priced.gross(), deposit));
+                deposit, leftToPay(priced.gross(), deposit), BigDecimal.ZERO);
     }
 
     private BigDecimal depositHeld(RestaurantOrder order) {
@@ -1590,7 +1590,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
                 d.priced().vat(), d.priced().gross(),
                 servicePercent(order), d.amountOf(PriceSource.SERVICE_CHARGE),
                 order.isServiceChargeRemoved(), d.amountOf(PriceSource.DELIVERY_FEE),
-                deposit, leftToPay(d.priced().gross(), deposit));
+                deposit, leftToPay(d.priced().gross(), deposit), BigDecimal.ZERO);
     }
 
     @Override

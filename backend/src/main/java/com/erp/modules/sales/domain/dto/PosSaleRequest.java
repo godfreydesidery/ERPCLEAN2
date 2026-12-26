@@ -90,7 +90,18 @@ public record PosSaleRequest(
         /** ADR-0085 A-3: set by the server for a restaurant bill; never read from a request body. */
         @JsonIgnore List<BillExtra> billExtras,
         /** ADR-0085 C-2: the booking deposit used on this bill; set by the server, never by a request. */
-        @JsonIgnore BigDecimal depositAmount
+        @JsonIgnore BigDecimal depositAmount,
+        /**
+         * ADR-0086: a client that shows offers sends the version it understands (1). Absent = today's
+         * prices: no offers and no quantity prices.
+         */
+        Integer offersVersion,
+        /** ADR-0086: the total the client showed; a different total is refused PRICE_CHANGED. */
+        BigDecimal expectedTotal,
+        /** ADR-0086: {@code pricedAt} of the quote; honoured for 15 minutes. */
+        java.time.Instant pricedAt,
+        /** ADR-0086: a discount off the whole bill. */
+        @Valid BillDiscountRequest billDiscount
 ) {
 
     /** Every field a client may send. */
@@ -104,11 +115,24 @@ public record PosSaleRequest(
                 null);
     }
 
+    /** Every field up to the restaurant's server-only parts. */
+    public PosSaleRequest(String sessionUid, Long customerId, Long agentId, String currency,
+                          List<LineItem> lines, List<PosTender> tenders,
+                          BigDecimal tenderedAmount, String notes, Boolean ageVerified,
+                          Boolean belowCostApproved, java.time.Instant capturedAt,
+                          Boolean onAccount, String creditAuthorisedByUid,
+                          List<BillExtra> billExtras, BigDecimal depositAmount) {
+        this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
+                ageVerified, belowCostApproved, capturedAt, onAccount, creditAuthorisedByUid,
+                billExtras, depositAmount, null, null, null, null);
+    }
+
     /** The same sale with exactly these server-only parts, which only the restaurant payment has. */
     public PosSaleRequest withServerParts(List<BillExtra> extras, BigDecimal deposit) {
         return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
                 tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
-                creditAuthorisedByUid, extras, deposit);
+                creditAuthorisedByUid, extras, deposit, offersVersion, expectedTotal, pricedAt,
+                billDiscount);
     }
 
     /** Back-compat: every field up to {@code capturedAt}, no sale on account (pre-G-44 callers). */

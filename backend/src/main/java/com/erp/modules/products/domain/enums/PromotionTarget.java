@@ -6,6 +6,8 @@ package com.erp.modules.products.domain.enums;
  */
 public enum PromotionTarget {
     PRODUCT,
+    /** ADR-0086: a list of products. */
+    PRODUCTS,
     CATEGORY,
     ALL
 }
