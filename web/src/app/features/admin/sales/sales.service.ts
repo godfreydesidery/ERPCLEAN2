@@ -14,6 +14,7 @@ import {
   OverrideLinePriceRequest,
   SalesInvoiceDto,
   SalesInvoiceLineDto,
+  SetLineBatchesRequest,
   SalesInvoicePaymentDto,
   TaxRateDto,
   UpdateTaxRateRequest,
@@ -115,6 +116,11 @@ export class SalesService {
   setLineSerials(uid: string, lineUid: string, serialNumbers: string[]): Observable<SalesInvoiceLineDto> {
     return this.http.put<SalesInvoiceLineDto>(
       `${this.base}/uid/${uid}/lines/${lineUid}/serials`, { serialNumbers });
+  }
+
+  /** ADR-0083: an empty list lets the server choose. */
+  setLineBatches(uid: string, lineUid: string, request: SetLineBatchesRequest): Observable<SalesInvoiceLineDto> {
+    return this.http.put<SalesInvoiceLineDto>(`${this.base}/uid/${uid}/lines/${lineUid}/batches`, request);
   }
 
   removeLine(uid: string, lineUid: string): Observable<void> {

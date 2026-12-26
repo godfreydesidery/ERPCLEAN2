@@ -1,3 +1,4 @@
+import { LineBatchTagsComponent } from '../stock/batches/line-batch-tags.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
@@ -24,7 +25,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-delivery-detail',
-  imports: [EnumLabelPipe, RouterLink, DatePipe, DecimalPipe],
+  imports: [LineBatchTagsComponent, EnumLabelPipe, RouterLink, DatePipe, DecimalPipe],
   templateUrl: './delivery-detail.component.html',
   styleUrl: './delivery-detail.component.scss',
 })

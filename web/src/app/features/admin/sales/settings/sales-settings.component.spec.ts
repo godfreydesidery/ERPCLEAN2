@@ -132,6 +132,9 @@ describe('SalesSettingsComponent', () => {
       posSessionLimitMode: 'SERVER_SETTING',
       posSessionMaxOpenHours: null,
       posReturnDays: 0,
+      expiredStockAction: 'APPROVE',
+      allowBatchChoice: false,
+      nearExpiryDays: 90,
     });
 
     putReq.flush({ ...STUB_SETTINGS, soApprovalEnabled: true, soApprovalThresholdAmount: 7500 });

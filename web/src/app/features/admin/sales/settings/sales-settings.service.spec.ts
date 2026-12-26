@@ -54,6 +54,9 @@ describe('SalesSettingsService', () => {
       posSessionLimitMode: 'SERVER_SETTING' as const,
       posSessionMaxOpenHours: null,
       posReturnDays: 7,
+      expiredStockAction: 'APPROVE' as const,
+      allowBatchChoice: false,
+      nearExpiryDays: 90,
     };
     let result: unknown;
     service.update(body).subscribe((r) => (result = r));

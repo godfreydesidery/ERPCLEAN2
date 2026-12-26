@@ -1,0 +1,122 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { assertA11y } from '../../../../../testing/a11y.helper';
+import { SessionStore } from '../../../../core/auth/session.store';
+import { AlertService } from '../../../../core/feedback/alert.service';
+import { ConfirmService } from '../../../../core/feedback/confirm.service';
+import { SupplierService } from '../../parties/supplier.service';
+import { BatchContextService } from '../batches/batch-context.service';
+import { StockLocationService } from '../locations/stock-location.service';
+import { WriteOffDetailComponent } from './write-off-detail.component';
+import { WriteOffEditComponent } from './write-off-edit.component';
+import { WriteOffListComponent } from './write-off-list.component';
+import { WriteOffDto } from './write-off.model';
+
+const DOC: WriteOffDto = {
+  uid: 'W1', number: 'WO-1', status: 'SUBMITTED', reason: 'EXPIRY', note: null, branchName: 'Main',
+  locationUid: 'L1', locationName: 'Shop', createdAt: '2026-12-01T08:00:00Z', createdByName: 'Juma',
+  submittedByName: 'Juma', decidedByName: null, decidedAt: null, decisionNote: null,
+  claimSupplierUid: null, claimSupplierName: null, claimStatus: 'NONE', claimReference: null, totalValue: 500,
+  lines: [{
+    uid: 'WL1', productUid: 'P1', productCode: 'P001', productName: 'Panadol', unitName: 'Each',
+    batchUid: null, lotNumber: null, expiryDate: null, quantity: 2, unitCost: 250, value: 500,
+  }],
+};
+
+const confirm = vi.fn(() => Promise.resolve(true));
+
+function setup(displayName = 'Asha') {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      {
+        provide: BatchContextService,
+        useValue: { company: () => of({ id: '10', uid: 'CO1' }), searchProducts: () => of([]), activeBranchUid: () => 'BR1' },
+      },
+      { provide: StockLocationService, useValue: { activeForBranch: () => of([{ uid: 'L1', name: 'Shop', code: 'S' }]) } },
+      { provide: SupplierService, useValue: {} },
+      { provide: ConfirmService, useValue: { confirm } },
+      { provide: AlertService, useValue: { success: vi.fn() } },
+      { provide: SessionStore, useValue: { hasPermission: () => true, user: signal({ displayName, username: 'x' }) } },
+    ],
+  });
+  return TestBed.inject(HttpTestingController);
+}
+
+function detail(http: HttpTestingController, doc: WriteOffDto) {
+  const fixture = TestBed.createComponent(WriteOffDetailComponent);
+  fixture.componentRef.setInput('uid', 'W1');
+  fixture.detectChanges();
+  http.expectOne('/api/v1/stock-write-offs/uid/W1').flush(doc);
+  fixture.detectChanges();
+  return fixture;
+}
+
+describe('stock write-offs', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('does not offer approval to the person who submitted', () => {
+    const fixture = detail(setup('Juma'), DOC);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Approve');
+  });
+
+  it('approves with a note after confirming', async () => {
+    const http = setup();
+    const fixture = detail(http, DOC);
+    await assertA11y(fixture);
+    fixture.componentInstance.decisionNote.set('Checked');
+    fixture.componentInstance.approve();
+    await Promise.resolve();
+    expect(confirm).toHaveBeenCalled();
+    expect(http.expectOne('/api/v1/stock-write-offs/uid/W1/approve').request.body).toEqual({ note: 'Checked' });
+  }, 15_000);
+
+  it('needs a supplier before a claim is opened', async () => {
+    const http = setup();
+    const fixture = detail(http, { ...DOC, status: 'POSTED' });
+    fixture.componentInstance.claimStatus.set('OPEN');
+    fixture.componentInstance.saveClaim();
+    http.expectNone('/api/v1/stock-write-offs/uid/W1/claim');
+    fixture.detectChanges();
+    await assertA11y(fixture);
+  }, 15_000);
+
+  it('saves a new draft with "no batch" as null', async () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(WriteOffEditComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    comp.onLocation('L1');
+    const key = comp.lines()[0].key;
+    comp.onProduct(key, 'P1');
+    http.expectOne('/api/v1/stock-batches/choices?productUid=P1&locationUid=L1').flush({
+      allowChoice: false, expiredAction: 'APPROVE', nearExpiryDays: 90, unbatchedQty: 5, batches: [],
+    });
+    comp.patch(key, { quantity: '2' });
+    fixture.detectChanges();
+    await assertA11y(fixture);
+    comp.save();
+    expect(http.expectOne('/api/v1/stock-write-offs').request.body).toEqual({
+      locationUid: 'L1', reason: 'EXPIRY', note: null,
+      lines: [{ productUid: 'P1', batchUid: null, quantity: '2' }],
+    });
+  }, 15_000);
+
+  it('lists write-offs and the summary by reason', async () => {
+    const http = setup();
+    const fixture = TestBed.createComponent(WriteOffListComponent);
+    fixture.detectChanges();
+    http.expectOne((r) => r.url === '/api/v1/stock-write-offs').flush({ data: [DOC], errors: [] });
+    http.expectOne('/api/v1/stock-write-offs/summary')
+      .flush([{ reason: 'EXPIRY', documents: 1, quantity: 2, value: null }]);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('WO-1');
+    await assertA11y(fixture);
+  }, 15_000);
+});

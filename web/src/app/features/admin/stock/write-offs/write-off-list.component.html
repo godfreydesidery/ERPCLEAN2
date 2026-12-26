@@ -1,0 +1,145 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>Stock Write-offs</h1>
+      <p class="subtitle">Stock taken out because it expired, was damaged or was recalled.</p>
+    </div>
+    <div class="erp-page-head__actions">
+      @if (canCreate()) {
+        <a class="btn btn-primary" routerLink="/admin/stock/write-offs/create">New write-off</a>
+      }
+    </div>
+  </div>
+
+  <div class="erp-toolbar mb-3">
+    <div>
+      <label class="form-label mb-1" for="woStatus">Status</label>
+      <select id="woStatus" class="form-select form-select-sm"
+              [ngModel]="filter().status" (ngModelChange)="setFilter({ status: $event })">
+        <option value="">All</option>
+        <option value="DRAFT">Draft</option>
+        <option value="SUBMITTED">Submitted</option>
+        <option value="POSTED">Posted</option>
+        <option value="REJECTED">Rejected</option>
+        <option value="CANCELLED">Cancelled</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label mb-1" for="woReason">Reason</label>
+      <select id="woReason" class="form-select form-select-sm"
+              [ngModel]="filter().reason" (ngModelChange)="setFilter({ reason: $event })">
+        <option value="">All</option>
+        @for (r of reasons; track r.value) {
+          <option [value]="r.value">{{ r.label }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label class="form-label mb-1" for="woFrom">From</label>
+      <input id="woFrom" type="date" class="form-control form-control-sm"
+             [ngModel]="filter().from" (ngModelChange)="setFilter({ from: $event })" />
+    </div>
+    <div>
+      <label class="form-label mb-1" for="woTo">To</label>
+      <input id="woTo" type="date" class="form-control form-control-sm"
+             [ngModel]="filter().to" (ngModelChange)="setFilter({ to: $event })" />
+    </div>
+  </div>
+
+  @if (summary().length > 0) {
+    <div class="erp-card mb-3">
+      <div class="erp-card__head"><h2>By reason</h2></div>
+      <div class="erp-card__body">
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Write-offs by reason</caption>
+            <thead>
+              <tr>
+                <th scope="col">Reason</th>
+                <th scope="col" class="num">Write-offs</th>
+                <th scope="col" class="num">Quantity</th>
+                <th scope="col" class="num">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of summary(); track s.reason) {
+                <tr>
+                  <td>{{ reasonLabel(s.reason) }}</td>
+                  <td class="num">{{ s.documents }}</td>
+                  <td class="num">{{ s.quantity }}</td>
+                  <td class="num">{{ money(s.value) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="erp-empty" aria-live="polite">Loading write-offs…</div>
+    }
+    @case ('forbidden') {
+      <div class="erp-empty" role="alert">You do not have permission to view write-offs.</div>
+    }
+    @case ('error') {
+      <div class="erp-empty" role="alert">
+        Could not load write-offs.
+        <button type="button" class="btn btn-sm btn-link ms-1" (click)="load(meta().page)">Retry</button>
+      </div>
+    }
+    @default {
+      @if (rows().length === 0) {
+        <div class="erp-empty">No write-offs found.</div>
+      } @else {
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Stock write-offs</caption>
+            <thead>
+              <tr>
+                <th scope="col">Number</th>
+                <th scope="col">Date</th>
+                <th scope="col">Location</th>
+                <th scope="col">Reason</th>
+                <th scope="col">Status</th>
+                @if (showValue()) {
+                  <th scope="col" class="num">Value</th>
+                }
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.uid) {
+                <tr>
+                  <td class="mono">{{ row.number }}</td>
+                  <td>{{ row.createdAt | appDate }}</td>
+                  <td>{{ row.locationName }}<br><span class="small text-muted">{{ row.branchName }}</span></td>
+                  <td>{{ reasonLabel(row.reason) }}</td>
+                  <td>
+                    <span class="status-tag"
+                          [class.status-tag--neutral]="row.status === 'DRAFT' || row.status === 'CANCELLED'"
+                          [class.status-tag--warn]="row.status === 'SUBMITTED'"
+                          [class.status-tag--ok]="row.status === 'POSTED'"
+                          [class.status-tag--danger]="row.status === 'REJECTED'">
+                      <span class="status-tag__dot" aria-hidden="true"></span>{{ row.status | enumLabel }}
+                    </span>
+                  </td>
+                  @if (showValue()) {
+                    <td class="num">{{ money(row.totalValue) }}</td>
+                  }
+                  <td class="text-end">
+                    <a class="btn btn-sm btn-outline-secondary" [routerLink]="['/admin/stock/write-offs/uid', row.uid]"
+                       [attr.aria-label]="'Open write-off ' + row.number">Open</a>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-paginator [meta]="meta()" label="Write-offs" (pageChange)="load($event)" />
+      }
+    }
+  }
+</section>

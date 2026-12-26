@@ -1,3 +1,4 @@
+import type { BatchPick, LineBatchDto } from '../stock/batches/stock-batch.model';
 import type { SoldSerialDto } from './sales.model';
 
 /**
@@ -212,6 +213,8 @@ export interface DeliveryLineDto {
   factorToBase?: string | number | null;
   /** ADR-0078: the units delivered; empty for a product not tracked by IMEI / serial number. */
   serials?: SoldSerialDto[];
+  /** ADR-0083: the batches delivered. */
+  batches?: LineBatchDto[];
 }
 
 // ── DeliveryDto ────────────────────────────────────────────────────────────────────
@@ -293,6 +296,9 @@ export interface CreateDeliveryRequest {
     qtyDelivered: string;
     /** ADR-0078: one IMEI / serial number per base unit, for a tracked product only. */
     serialNumbers?: string[];
+    /** ADR-0083: in base units; omitted = the server chooses. */
+    batches?: BatchPick[];
+    expiredAuthorisedByUid?: string;
   }>;
 }
 

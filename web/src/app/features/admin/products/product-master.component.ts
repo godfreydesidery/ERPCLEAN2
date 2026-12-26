@@ -249,6 +249,12 @@ export class ProductMasterComponent implements OnInit {
   /** ADR-0078: months of warranty given at sale; '' = none. Only for items tracked by number. */
   readonly fWarrantyMonths = signal<string | number | null>('');
   readonly fExpiryTracked = signal(false);
+  /** ADR-0083: '' = the company's warning days. */
+  readonly fNearExpiryDays = signal<string | number | null>('');
+  private readonly loadedNearExpiryDays = signal<number | null>(null);
+  readonly showNearExpiry = computed(
+    () => (this.fLotTracked() || this.fExpiryTracked()) && !this.stockableDisabled(),
+  );
 
   // BR-PROD-01: SERVICE cannot be stockable.
   readonly stockableDisabled = computed(() => this.fType() === 'SERVICE');
@@ -759,6 +765,8 @@ export class ProductMasterComponent implements OnInit {
     this.fSerialTracked.set(p.serialTracked ?? false);
     this.fWarrantyMonths.set(p.warrantyMonths != null ? String(p.warrantyMonths) : '');
     this.fExpiryTracked.set(p.expiryTracked ?? false);
+    this.fNearExpiryDays.set(p.nearExpiryDays != null ? String(p.nearExpiryDays) : '');
+    this.loadedNearExpiryDays.set(p.nearExpiryDays ?? null);
     this.fCostAmount.set(p.cost?.amount ?? '');
     this.fCostCurrency.set(p.cost?.currency ?? 'TZS');
     this.fBaseUnitUid.set(p.baseUnitUid ?? '');
@@ -1055,6 +1063,12 @@ export class ProductMasterComponent implements OnInit {
       return;
     }
 
+    const nearDays = this.nearExpiryDays();
+    if (nearDays !== undefined && (!Number.isInteger(nearDays) || nearDays < 1 || nearDays > 730)) {
+      this.formError.set('Expiry warning days must be a whole number from 1 to 730.');
+      return;
+    }
+
     this.formError.set(null);
     this.saving.set(true);
     this.saveComplete.set(false);
@@ -1135,6 +1149,7 @@ export class ProductMasterComponent implements OnInit {
       serialTracked: this.fSerialTracked() || undefined,
       warrantyMonths: this.warrantyMonths(),
       expiryTracked: this.fExpiryTracked() || undefined,
+      nearExpiryDays: this.nearExpiryDays(),
       reorderLevel: this.fReorderLevel().trim() || undefined,
       reorderQty: this.fReorderQty().trim() || undefined,
       safetyStock: this.fSafetyStock().trim() || undefined,
@@ -1173,6 +1188,7 @@ export class ProductMasterComponent implements OnInit {
       serialTracked: this.fSerialTracked(),
       warrantyMonths: this.warrantyMonths(),
       expiryTracked: this.fExpiryTracked(),
+      nearExpiryDays: this.nearExpiryDays(),
       reorderLevel: this.fReorderLevel().trim() || undefined,
       reorderQty: this.fReorderQty().trim() || undefined,
       safetyStock: this.fSafetyStock().trim() || undefined,
@@ -1199,7 +1215,16 @@ export class ProductMasterComponent implements OnInit {
     ];
     // Only for an item whose form shows the field, so every other product sends what it always did.
     if (this.fSerialTracked()) fields.push(['warrantyMonths', String(this.fWarrantyMonths() ?? '')]);
+    if (this.showNearExpiry() && this.loadedNearExpiryDays() !== null) {
+      fields.push(['nearExpiryDays', String(this.fNearExpiryDays() ?? '')]);
+    }
     return fields.filter(([, v]) => !String(v ?? '').trim()).map(([k]) => k);
+  }
+
+  /** The number typed, only for an item tracked by batch or expiry; undefined = company setting. */
+  private nearExpiryDays(): number | undefined {
+    const raw = String(this.fNearExpiryDays() ?? '').trim();
+    return this.showNearExpiry() && raw ? Number(raw) : undefined;
   }
 
   /** The number typed, only for an item tracked by serial number; undefined = none. */

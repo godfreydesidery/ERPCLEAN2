@@ -1,0 +1,103 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <a class="small text-muted" routerLink="/admin/stock/write-offs">Back to write-offs</a>
+      <h1>{{ uid() ? 'Edit write-off' : 'New write-off' }}</h1>
+    </div>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div class="erp-empty" aria-live="polite">Loading…</div>
+    }
+    @case ('error') {
+      <div class="erp-empty" role="alert">Could not load the write-off.</div>
+    }
+    @case ('locked') {
+      <div class="erp-empty" role="alert">Only a draft write-off can be changed.</div>
+    }
+    @default {
+      <form (ngSubmit)="save()" aria-label="Stock write-off">
+        <div class="erp-card mb-3">
+          <div class="erp-card__body">
+            <div class="row g-2">
+              <div class="col-sm-4">
+                <label class="form-label" for="woLocation">Location</label>
+                <app-uid-picker id="woLocation" name="woLocation" placeholder="Select location"
+                                [options]="locations()" [ngModel]="locationUid()"
+                                (ngModelChange)="onLocation($event)" />
+              </div>
+              <div class="col-sm-3">
+                <label class="form-label" for="woReasonInput">Reason</label>
+                <select id="woReasonInput" name="woReasonInput" class="form-select form-select-sm"
+                        [ngModel]="reason()" (ngModelChange)="reason.set($event)">
+                  @for (r of reasons; track r.value) {
+                    <option [value]="r.value">{{ r.label }}</option>
+                  }
+                </select>
+              </div>
+              <div class="col-sm-5">
+                <label class="form-label" for="woNote">Note</label>
+                <input id="woNote" name="woNote" class="form-control form-control-sm" maxlength="500"
+                       [ngModel]="note()" (ngModelChange)="note.set($event)" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="erp-card mb-3">
+          <div class="erp-card__head"><h2>Lines</h2></div>
+          <div class="erp-card__body">
+            @for (line of lines(); track line.key; let i = $index) {
+              <fieldset class="row g-2 align-items-start mb-2 border-bottom pb-2">
+                <legend class="visually-hidden">Line {{ i + 1 }}</legend>
+                <div class="col-sm-5">
+                  <label class="form-label small" [for]="'woProduct' + line.key">Product</label>
+                  <app-uid-picker [id]="'woProduct' + line.key" [name]="'woProduct' + line.key"
+                                  [ariaLabel]="'Product on line ' + (i + 1)" placeholder="Search product"
+                                  [options]="line.seed" [search]="searchProducts"
+                                  [ngModel]="line.productUid" (ngModelChange)="onProduct(line.key, $event)" />
+                </div>
+                <div class="col-sm-4">
+                  <label class="form-label small" [for]="'woBatch' + line.key">Batch</label>
+                  <select class="form-select form-select-sm" [id]="'woBatch' + line.key" [name]="'woBatch' + line.key"
+                          [ngModel]="line.batchUid" (ngModelChange)="patch(line.key, { batchUid: $event })">
+                    <option value="">
+                      No batch@if (line.unbatchedQty !== null) { ({{ line.unbatchedQty }} in stock)}
+                    </option>
+                    @for (b of line.batches; track b.uid) {
+                      <option [value]="b.uid">
+                        {{ b.lotNumber }} ({{ b.qty }} in stock@if (b.expiryDate) {, expires {{ b.expiryDate | appDate }}})
+                      </option>
+                    }
+                  </select>
+                </div>
+                <div class="col-8 col-sm-2">
+                  <label class="form-label small" [for]="'woQty' + line.key">Quantity</label>
+                  <input class="form-control form-control-sm" inputmode="decimal" autocomplete="off"
+                         [id]="'woQty' + line.key" [name]="'woQty' + line.key"
+                         [ngModel]="line.quantity" (ngModelChange)="patch(line.key, { quantity: $event })" />
+                </div>
+                <div class="col-4 col-sm-1 align-self-end">
+                  <button type="button" class="btn btn-sm btn-outline-danger" (click)="removeLine(line.key)"
+                          [attr.aria-label]="'Remove line ' + (i + 1)">
+                    <i class="bi bi-trash" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </fieldset>
+            }
+            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="addLine()">Add line</button>
+          </div>
+        </div>
+
+        @if (error(); as msg) {
+          <p class="text-danger small" role="alert">{{ msg }}</p>
+        }
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">Save draft</button>
+          <a class="btn btn-outline-secondary" routerLink="/admin/stock/write-offs">Cancel</a>
+        </div>
+      </form>
+    }
+  }
+</section>
