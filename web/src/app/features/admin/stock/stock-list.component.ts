@@ -13,6 +13,7 @@ import { Branch } from '../models/branch.model';
 import { ProductModel } from '../models/product.model';
 import {
   AdjustmentReason,
+  AdjustmentReasonDto,
   AdjustStockRequest,
   LocationOnHandRowDto,
   OpeningBalanceRequest,
@@ -28,6 +29,8 @@ import { StockService, StockMovementPage, LocationOnHandPage } from './stock.ser
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { StockUnitOption, StockUnitOptionsService, packBreakdown, toBaseQty, unitFactor } from './stock-units';
 
+import { AdjustReasonComponent } from './adjust-reason.component';
+import { LookupFailure, lookupFailure } from '../../../shared/lookup-access';
 import { BatchFieldsComponent } from './batches/batch-fields.component';
 import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -49,7 +52,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-stock-list',
-  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent, SerialNumbersComponent, BatchFieldsComponent],
+  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent, SerialNumbersComponent, AdjustReasonComponent, BatchFieldsComponent],
   templateUrl: './stock-list.component.html',
   styleUrl: './stock-list.component.scss',
 })
@@ -183,9 +186,37 @@ export class StockListComponent {
   readonly canView = computed(() => this.session.hasPermission('STOCK.VIEW'));
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
-  readonly adjustmentReasons: AdjustmentReason[] = [
-    'COUNT_CORRECTION', 'DAMAGE', 'SHRINKAGE', 'EXPIRY', 'RECEIPT_CORRECTION', 'OTHER',
-  ];
+  // ── Adjustment reasons (ADR-0084 C-1): the server says which, and in which direction ────────
+  private readonly allReasons = signal<AdjustmentReasonDto[]>([]);
+  readonly reasonsState = signal<'loading' | 'idle' | LookupFailure>('idle');
+  private reasonsRequest = 0;
+  /** Which kind of item the loaded reasons are for. */
+  private reasonsFor: boolean | null = null;
+
+  /** Whether what is typed adds or removes stock; null until a quantity is typed. */
+  readonly adjustDirection = computed<'in' | 'out' | null>(() => {
+    const absolute = this.adjustMode() === 'absolute';
+    const raw = this.asStr(absolute ? this.adjustNewQty() : this.adjustQty());
+    if (raw === '' || !Number.isFinite(+raw)) return null;
+    const change = absolute
+      ? toBaseQty(+raw, unitFactor(this.adjustUnits(), this.adjustUnitUid())) - (Number(this.adjustCurrentQty()) || 0)
+      : +raw;
+    return change > 0 ? 'in' : change < 0 ? 'out' : null;
+  });
+
+  readonly reasonChoices = computed<AdjustmentReason[]>(() => {
+    const direction = this.adjustDirection();
+    return this.allReasons()
+      .filter((r) =>
+        direction === 'in' ? r.allowIncrease : direction === 'out' ? r.allowDecrease : r.allowIncrease || r.allowDecrease,
+      )
+      .map((r) => r.code);
+  });
+
+  /** The chosen reason while it is still allowed for this direction, else '' (choose again). */
+  readonly effectiveReason = computed<AdjustmentReason | ''>(() =>
+    this.reasonChoices().includes(this.adjustReason()) ? this.adjustReason() : '',
+  );
 
   constructor() {
     // Main list pipeline
@@ -386,7 +417,28 @@ export class StockListComponent {
     this.adjustError.set(null);
   }
 
+  private loadReasons(serialTracked: boolean): void {
+    const request = ++this.reasonsRequest;
+    this.reasonsState.set('loading');
+    this.stockService.adjustmentReasons(serialTracked).subscribe({
+      next: (reasons) => {
+        if (request !== this.reasonsRequest) return;
+        this.allReasons.set(reasons);
+        this.reasonsState.set('idle');
+      },
+      error: (err: unknown) => {
+        if (request !== this.reasonsRequest) return;
+        this.allReasons.set([]);
+        this.reasonsState.set(lookupFailure(err));
+      },
+    });
+  }
+
   private setAdjustTracking(tracked: boolean, lotTracked = false): void {
+    if (this.reasonsFor !== tracked || this.reasonsState() !== 'idle') {
+      this.reasonsFor = tracked;
+      this.loadReasons(tracked);
+    }
     this.adjustLotTracked.set(lotTracked);
     this.adjustLot.set('');
     this.adjustExpiry.set('');
@@ -517,6 +569,16 @@ export class StockListComponent {
       return;
     }
 
+    const reasonCode = this.effectiveReason();
+    if (!reasonCode) {
+      this.adjustError.set(
+        this.reasonChoices().length === 0 && this.adjustDirection() === 'out'
+          ? 'You cannot take stock out here. Use a write-off for damaged, expired or missing goods.'
+          : 'Choose a reason.',
+      );
+      return;
+    }
+
     const lot = this.adjustLotTracked() ? this.adjustLot().trim() : '';
     const expiry = this.adjustLotTracked() ? this.adjustExpiry() : '';
     if (expiry && !lot) {
@@ -529,7 +591,7 @@ export class StockListComponent {
     const request: AdjustStockRequest = {
       productUid: selected.uid,
       quantity: deltaStr,
-      reasonCode: this.adjustReason(),
+      reasonCode,
       note: this.adjustNote().trim() || undefined,
     };
     const locationUid = this.adjustLocationUid();

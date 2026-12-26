@@ -354,17 +354,9 @@
 
             <!-- Reason -->
             <div class="col-sm-2">
-              <label class="form-label small text-muted mb-1" for="adjustReasonToolbar">
-                Reason <span class="text-danger" aria-hidden="true">*</span>
-              </label>
-              <select id="adjustReasonToolbar" name="adjustReasonToolbar" class="form-select form-select-sm"
-                      [ngModel]="adjustReason()"
-                      (ngModelChange)="adjustReason.set($event)"
-                      [disabled]="adjusting()">
-                @for (r of adjustmentReasons; track r) {
-                  <option [value]="r">{{ r }}</option>
-                }
-              </select>
+              <app-adjust-reason fieldId="adjustReasonToolbar" [choices]="reasonChoices()" [loadState]="reasonsState()"
+                                 [value]="effectiveReason()" (valueChange)="adjustReason.set($event)"
+                                 [disabled]="adjusting()" />
             </div>
             <!-- Note -->
             <div class="col-sm-2">
@@ -627,17 +619,9 @@
                               }
                               <!-- Reason -->
                               <div class="col-sm-2">
-                                <label class="form-label small text-muted mb-1" for="adjustReason">
-                                  Reason <span class="text-danger" aria-hidden="true">*</span>
-                                </label>
-                                <select id="adjustReason" name="adjustReason" class="form-select form-select-sm"
-                                        [ngModel]="adjustReason()"
-                                        (ngModelChange)="adjustReason.set($event)"
-                                        [disabled]="adjusting()">
-                                  @for (r of adjustmentReasons; track r) {
-                                    <option [value]="r">{{ r }}</option>
-                                  }
-                                </select>
+                                <app-adjust-reason fieldId="adjustReason" [choices]="reasonChoices()" [loadState]="reasonsState()"
+                                                   [value]="effectiveReason()" (valueChange)="adjustReason.set($event)"
+                                                   [disabled]="adjusting()" />
                               </div>
                               <!-- Note -->
                               <div class="col-sm-2">

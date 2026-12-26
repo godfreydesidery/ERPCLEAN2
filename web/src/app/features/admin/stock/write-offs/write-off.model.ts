@@ -1,4 +1,4 @@
-export type WriteOffReason = 'EXPIRY' | 'DAMAGE' | 'RECALL' | 'OTHER';
+export type WriteOffReason = 'EXPIRY' | 'DAMAGE' | 'RECALL' | 'SHRINKAGE' | 'OTHER';
 export type WriteOffStatus = 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'REJECTED' | 'CANCELLED';
 export type ClaimStatus = 'NONE' | 'OPEN' | 'ACCEPTED' | 'REFUSED';
 
@@ -6,6 +6,7 @@ export const WRITE_OFF_REASONS: readonly { value: WriteOffReason; label: string 
   { value: 'EXPIRY', label: 'Expired' },
   { value: 'DAMAGE', label: 'Damaged' },
   { value: 'RECALL', label: 'Recalled' },
+  { value: 'SHRINKAGE', label: 'Missing stock' },
   { value: 'OTHER', label: 'Other' },
 ];
 
