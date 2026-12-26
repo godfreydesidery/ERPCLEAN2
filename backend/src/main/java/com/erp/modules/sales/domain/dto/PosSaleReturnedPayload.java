@@ -1,5 +1,6 @@
 package com.erp.modules.sales.domain.dto;
 
+import com.erp.modules.sales.domain.enums.PosReturnDisposition;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -32,11 +33,18 @@ public record PosSaleReturnedPayload(
      * @param productId       the SOLD line's product (a kit/recipe is exploded by stock, not here)
      * @param productUid      its uid, for the recipe resolver
      * @param qtyReturnedBase the returned quantity in the product's base unit
+     * @param disposition     {@code DAMAGED} sends the goods to quarantine. Absent on events queued
+     *                        before ADR-0080, which means {@code SELLABLE}
      */
     public record LineItem(
             Long productId,
             String productUid,
-            BigDecimal qtyReturnedBase
+            BigDecimal qtyReturnedBase,
+            PosReturnDisposition disposition
     ) {
+
+        public LineItem(Long productId, String productUid, BigDecimal qtyReturnedBase) {
+            this(productId, productUid, qtyReturnedBase, null);
+        }
     }
 }

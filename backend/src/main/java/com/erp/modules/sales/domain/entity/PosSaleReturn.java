@@ -13,7 +13,9 @@ import lombok.Setter;
  * An item-level (partial) return of a finalised POS sale (ADR-0072, V117).
  *
  * <p>The original invoice stays {@code FINALISED}; the return is its own append-only document. The
- * refund is always CASH out of the till drawer of {@code posSessionId} (owner ruling 2026-11-21),
+ * refund is always CASH out of the till drawer of {@code posSessionId} (owner ruling 2026-11-21) —
+ * the shift the refund was PAID from, which is a later one than the sale's for a later-shift return
+ * (ADR-0080) —
  * recorded as a REFUND {@code pos_session_payouts} row linked by {@code payoutId}. Amounts are the
  * sum of the return lines; {@code grossAmount} is the cash handed back.
  */
@@ -66,6 +68,11 @@ public class PosSaleReturn extends UidEntity {
     /** The approving supervisor's user id; null when the caller was the supervisor. */
     @Column(name = "authorised_by")
     private Long authorisedBy;
+
+    /** The new sale of an exchange (V129, ADR-0080); null for a plain return. */
+    @Column(name = "exchange_invoice_uid", length = 26)
+    @Setter
+    private String exchangeInvoiceUid;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();

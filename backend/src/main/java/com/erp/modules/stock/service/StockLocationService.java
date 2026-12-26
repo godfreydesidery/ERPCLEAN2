@@ -44,4 +44,11 @@ public interface StockLocationService {
 
     /** All active locations for a branch (dropdown use). */
     List<StockLocationDto> activeForBranch(String branchUid);
+
+    /**
+     * True when the branch has an active quarantine location, so returned goods can be taken in as
+     * damaged (ADR-0080). A primitive read for the sales module; the caller has already checked that
+     * it may act in {@code companyId}.
+     */
+    boolean hasQuarantineLocation(Long companyId, Long branchId);
 }

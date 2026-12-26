@@ -1,5 +1,6 @@
 package com.erp.modules.sales.domain.dto;
 
+import com.erp.modules.sales.domain.enums.PosReturnDisposition;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -19,12 +20,22 @@ import java.util.List;
  *                        /api/v1/auth/verify-authority}); required unless the caller themselves hold
  *                        {@code SALES.INVOICE.VOID}. Re-verified server-side, never trusted.
  * @param lines           the sold lines being returned — each sold line at most once
+ * @param sessionUid      the caller's own OPEN till session (ADR-0080). Optional: without it, or when
+ *                        it is the session that sold the goods, the return is a same-shift one. It
+ *                        matters only when the company allows returns on a later shift; the cash then
+ *                        comes out of this session's drawer.
  */
 public record PosSaleReturnRequest(
         @NotBlank @Size(min = 3, max = 255) String reason,
         @Size(max = 26) String authorisedByUid,
-        @NotEmpty @Valid List<LineDto> lines
+        @NotEmpty @Valid List<LineDto> lines,
+        @Size(max = 26) String sessionUid
 ) {
+
+    /** Back-compat: a same-shift return (tills that predate ADR-0080). */
+    public PosSaleReturnRequest(String reason, String authorisedByUid, List<LineDto> lines) {
+        this(reason, authorisedByUid, lines, null);
+    }
 
     /**
      * One returned line.
@@ -33,10 +44,22 @@ public record PosSaleReturnRequest(
      *                       /sales-invoices/uid/{uid}/lines})
      * @param qty            how much to return, in the sold line's own unit; &gt; 0 and at most the
      *                       quantity not yet returned
+     * @param disposition    {@code DAMAGED} moves the goods to the branch's quarantine location;
+     *                       absent means {@code SELLABLE}
      */
     public record LineDto(
             @NotBlank @Size(max = 26) String invoiceLineUid,
-            @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal qty
+            @NotNull @DecimalMin(value = "0", inclusive = false) BigDecimal qty,
+            PosReturnDisposition disposition
     ) {
+
+        /** Back-compat: goods that go back on the shelf. */
+        public LineDto(String invoiceLineUid, BigDecimal qty) {
+            this(invoiceLineUid, qty, null);
+        }
+
+        public boolean isDamaged() {
+            return disposition == PosReturnDisposition.DAMAGED;
+        }
     }
 }

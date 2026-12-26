@@ -3,11 +3,15 @@ package com.erp.modules.stock.events;
 import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.service.ProductService;
 import com.erp.modules.sales.domain.dto.PosSaleReturnedPayload;
+import com.erp.modules.sales.domain.enums.PosReturnDisposition;
 import com.erp.modules.stock.domain.entity.StockMovement;
+import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.repository.StockMovementRepository;
+import com.erp.modules.stock.repository.StockOnHandRepository;
 import com.erp.modules.stock.service.InventoryGlPoster;
 import com.erp.modules.stock.service.InventoryValuationService;
+import com.erp.modules.stock.service.LocationResolver;
 import com.erp.modules.stock.service.RecipeExplosionResolver;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.platform.common.time.CompanyCalendar;
@@ -72,6 +76,8 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
     private final InventoryGlPoster         glPoster;
     private final ObjectMapper              objectMapper;
     private final CompanyCalendar           calendar;
+    private final LocationResolver          locations;
+    private final StockOnHandRepository     onHands;
 
     public PosSaleReturnStockHandler(IdempotencyGuard guard,
                                      StockPostingService posting,
@@ -81,7 +87,9 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
                                      InventoryValuationService valuation,
                                      InventoryGlPoster glPoster,
                                      ObjectMapper objectMapper,
-                                     CompanyCalendar calendar) {
+                                     CompanyCalendar calendar,
+                                     LocationResolver locations,
+                                     StockOnHandRepository onHands) {
         this.guard              = guard;
         this.posting            = posting;
         this.movementRepository = movementRepository;
@@ -91,6 +99,8 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
         this.glPoster           = glPoster;
         this.objectMapper       = objectMapper;
         this.calendar           = calendar;
+        this.locations          = locations;
+        this.onHands            = onHands;
     }
 
     @Override
@@ -133,22 +143,25 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
         RequestContext.set(RequestContext.Principal.system(event.getCompanyId(), event.getBranchId()));
         try {
             BigDecimal totalValue = BigDecimal.ZERO;
-            MovementSourceKeys keys = MovementSourceKeys.forEvent(event.getUid());
+            Keys keys = new Keys(MovementSourceKeys.forEvent(event.getUid()),
+                    MovementSourceKeys.forLeg(event.getUid(), 'Q'),
+                    MovementSourceKeys.forLeg(event.getUid(), 'q'));
 
             for (PosSaleReturnedPayload.LineItem line : payload.lines()) {
                 ProductDto product = productService.getByUid(line.productUid());
+                boolean damaged = line.disposition() == PosReturnDisposition.DAMAGED;
                 if (explosion.shouldExplodeAtIssue(line.productUid(), product.stockable())) {
                     for (RecipeExplosionResolver.ExplosionLine c
                             : explosion.explode(line.productUid(), line.qtyReturnedBase())) {
                         totalValue = totalValue.add(putBack(event, payload, c.productId(),
-                                c.quantity().abs(), issued, keys));
+                                c.quantity().abs(), issued, keys, damaged));
                     }
                 } else if (!product.stockable()) {
                     log.info("PosSaleReturnStockHandler: non-stockable product uid={} on return uid={}"
                             + " — nothing to put back", line.productUid(), payload.returnUid());
                 } else {
                     totalValue = totalValue.add(putBack(event, payload, line.productId(),
-                            line.qtyReturnedBase(), issued, keys));
+                            line.qtyReturnedBase(), issued, keys, damaged));
                 }
             }
 
@@ -174,15 +187,22 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
         guard.markProcessed(CONSUMER, event.getUid());
     }
 
+    /** The source keys of the three postings one returned product can need. */
+    private record Keys(MovementSourceKeys back, MovementSourceKeys out, MovementSourceKeys in) { }
+
     /**
-     * Posts one SALE_REVERSAL movement and restores its value.
+     * Posts one SALE_REVERSAL movement and restores its value; damaged goods then move on to the
+     * branch's quarantine location.
      *
      * @return the value put back (zero when none was known or the product was not issued)
      */
     private BigDecimal putBack(DomainEvent event, PosSaleReturnedPayload payload, Long productId,
-                               BigDecimal qty, Map<Long, Issued> issued, MovementSourceKeys keys) {
+                               BigDecimal qty, Map<Long, Issued> issued, Keys keys,
+                               boolean damaged) {
         // Allocated before any early return so a skipped posting still consumes its slot.
-        String sourceKey = keys.nextFor(productId);
+        String sourceKey = keys.back().nextFor(productId);
+        String outKey    = keys.out().nextFor(productId);
+        String inKey     = keys.in().nextFor(productId);
         if (qty == null || qty.signum() <= 0) {
             return BigDecimal.ZERO;
         }
@@ -219,7 +239,41 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
                 null,
                 unitCost,
                 value);
+        if (damaged) {
+            moveToQuarantine(event, payload, productId, qty, outKey, inKey);
+        }
         return value == null ? BigDecimal.ZERO : value;
+    }
+
+    /**
+     * Damaged goods (ADR-0080): the units just put back at the default location move to quarantine,
+     * where they are not for sale. Location to location inside inventory at the average cost, exactly
+     * like a stock transfer, so there is no journal until someone writes the goods off.
+     *
+     * <p>The till refuses "damaged" when the branch has no quarantine location; one switched off in
+     * the seconds since fails the event, which is retried, rather than leaving broken goods for sale.
+     */
+    private void moveToQuarantine(DomainEvent event, PosSaleReturnedPayload payload, Long productId,
+                                  BigDecimal qty, String outKey, String inKey) {
+        Long companyId = event.getCompanyId();
+        Long branchId  = event.getBranchId();
+        Long from = locations.defaultLocationId(companyId, branchId);
+        Long to   = locations.findQuarantineLocationId(companyId, branchId)
+                .orElseThrow(() -> new IllegalStateException(
+                        "This branch has no active quarantine location for its damaged returns."));
+
+        BigDecimal avgCost = onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(
+                companyId, branchId, from, productId).map(StockOnHand::getAvgCost).orElse(null);
+        BigDecimal value = avgCost == null ? null
+                : avgCost.multiply(qty).setScale(4, RoundingMode.HALF_UP);
+
+        posting.post(companyId, branchId, from, productId, qty.negate(), MovementType.TRANSFER_OUT,
+                outKey, DOC_TYPE, payload.returnUid(), null, null, payload.returnedAt(), null,
+                avgCost, value == null ? null : value.negate());
+        posting.post(companyId, branchId, to, productId, qty, MovementType.TRANSFER_IN,
+                inKey, DOC_TYPE, payload.returnUid(), null, null, payload.returnedAt(), null,
+                avgCost, value);
+        valuation.transferCost(companyId, branchId, from, branchId, to, productId, qty);
     }
 
     private PosSaleReturnedPayload deserialise(String json) {
