@@ -1781,6 +1781,13 @@ class AppLocalizationsSw extends AppLocalizations {
   String get regChangeMode => 'Badilisha aina ya kaunta';
 
   @override
+  String get regVariantChoose => 'Aina kadhaa';
+
+  @override
+  String get regVariantNone =>
+      'Hakuna ya namna hiyo. Badilisha chaguo hapo juu.';
+
+  @override
   String get regSellBy => 'Uza kwa';
 
   @override

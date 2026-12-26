@@ -2450,6 +2450,14 @@
   "@regChangeMode": {
     "description": "where: Register top bar (narrow) > mode menu tooltip"
   },
+  "regVariantChoose": "Several options",
+  "@regVariantChoose": {
+    "description": "where: Register search results > a product that comes in several colours or sizes"
+  },
+  "regVariantNone": "None like that. Change the choice above.",
+  "@regVariantNone": {
+    "description": "where: Colour/size picker > no variant matches the chosen values"
+  },
   "regSellBy": "Sell by",
   "@regSellBy": {
     "description": "where: Unit picker > title"

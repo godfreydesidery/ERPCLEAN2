@@ -3,6 +3,23 @@ import '../core/money.dart';
 import 'enums.dart';
 
 /// A sellable product (subset of `ProductDto` the till needs).
+/// One attribute of a variant, e.g. Colour = Black (#489).
+class VariantAttribute {
+  const VariantAttribute({required this.name, required this.value, this.sortOrder = 0});
+
+  final String name;
+  final String value;
+  final int sortOrder;
+
+  factory VariantAttribute.fromJson(Map<String, dynamic> j) => VariantAttribute(
+        name: asStrOr(j['name']),
+        value: asStrOr(j['value']),
+        sortOrder: int.tryParse('${j['sortOrder']}') ?? 0,
+      );
+
+  Map<String, dynamic> toJson() => {'name': name, 'value': value, 'sortOrder': sortOrder};
+}
+
 class Product {
   Product({
     required this.id,
@@ -19,6 +36,9 @@ class Product {
     required this.status,
     this.category,
     this.stockable = true,
+    this.variantGroupUid,
+    this.variantGroupName,
+    this.attributes = const [],
   });
 
   final String id;
@@ -40,6 +60,12 @@ class Product {
   /// Whether a sale takes it out of stock. Carried for the offline cache.
   final bool stockable;
 
+  /// The group of colours/sizes it belongs to (#489), and its own values. Null
+  /// and empty for a product in no group, and from a server without groups.
+  final String? variantGroupUid;
+  final String? variantGroupName;
+  final List<VariantAttribute> attributes;
+
   bool get isActive => status == 'ACTIVE';
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -57,6 +83,9 @@ class Product {
         status: asStrOr(j['status'], 'ACTIVE'),
         category: asStr(j['category']),
         stockable: asBool(j['stockable'], true),
+        variantGroupUid: asStr(j['variantGroupUid']),
+        variantGroupName: asStr(j['variantGroupName']),
+        attributes: asList(j['attributes'], VariantAttribute.fromJson),
       );
 
   /// Round-trips through [Product.fromJson] — used to keep a parked basket on
@@ -76,6 +105,11 @@ class Product {
         'status': status,
         'category': category,
         'stockable': stockable,
+        if (variantGroupUid != null) ...{
+          'variantGroupUid': variantGroupUid,
+          'variantGroupName': variantGroupName,
+          'attributes': [for (final a in attributes) a.toJson()],
+        },
       };
 }
 

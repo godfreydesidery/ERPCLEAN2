@@ -37,6 +37,10 @@ class CatalogService {
     return asList(data, Product.fromJson);
   }
 
+  /// Every colour/size of one group sold at this branch (#489), for the picker.
+  Future<List<Product>> variantsOfGroup(String companyId, String groupUid) async =>
+      asList(await _api.get('/product-variant-groups/uid/$groupUid/sellable'), Product.fromJson);
+
   /// One page of the whole catalogue in a stable order (by id), for the
   /// offline cache (ERP ADR-0068 D-2): unsorted pages can shift under a
   /// concurrent edit and skip a product.
