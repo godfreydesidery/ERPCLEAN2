@@ -241,6 +241,13 @@ public class ProductController {
         return productService.addBarcode(uid, request);
     }
 
+    /** Gives a product with no barcode an in-house one (#493); one that has a barcode keeps it. */
+    @PostMapping("/uid/{uid}/barcodes/generate")
+    @PreAuthorize("@perm.scoped(#uid,'product','PRODUCT.MANAGE')")
+    public ProductBarcodeDto generateBarcode(@PathVariable String uid) {
+        return productService.generateBarcode(uid);
+    }
+
     @DeleteMapping("/uid/{uid}/barcodes/{barcodeUid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("@perm.scoped(#uid,'product','PRODUCT.MANAGE')")

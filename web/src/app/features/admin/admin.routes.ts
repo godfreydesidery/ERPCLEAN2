@@ -163,6 +163,12 @@ export const ADMIN_ROUTES: Routes = [
       import('./products/product-list.component').then((m) => m.ProductListComponent),
   },
   {
+    path: 'products/labels',
+    canActivate: [requirePermission('PRODUCT.VIEW')],
+    loadComponent: () =>
+      import('./products/product-labels.component').then((m) => m.ProductLabelsComponent),
+  },
+  {
     path: 'products/uid/:uid',
     canActivate: [requirePermission('PRODUCT.VIEW')],
     loadComponent: () =>
