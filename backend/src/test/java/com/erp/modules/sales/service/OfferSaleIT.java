@@ -467,6 +467,30 @@ class OfferSaleIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void aPendingSaleSentAgain_afterItsQuoteRanOut_answersWithTheSaleThatWentThrough() {
+        ProductDto soap = stocked("Soap", "1000", "500");
+        PromotionDto ten = offer("TEN", soap, PromotionEffect.PERCENT_DISCOUNT, "10", null, null,
+                null, false);
+        asCashier();
+        SalesInvoiceDto first = saleService.processTillSale("pending-1",
+                sale(List.of(line(soap, "1")), 1, new BigDecimal("1062"), null));
+        asRoot();
+        pricingRules.deactivatePromotion(ten.uid());
+        asCashier();
+        PosSaleRequest late = new PosSaleRequest(sessionUid, customerId, null, "TZS",
+                List.of(line(soap, "1")), null, null, null, null, null, null, null, null, null,
+                null, 1, new BigDecimal("1062"), Instant.now().minusSeconds(3600), null, null);
+
+        SalesInvoiceDto again = saleService.processTillSale("pending-1", late);
+
+        assertThat(again.uid()).isEqualTo(first.uid());
+        assertThatThrownBy(() -> saleService.processTillSale("pending-2", late))
+                .isInstanceOfSatisfying(PosSaleFlowException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo("PRICE_CHANGED"));
+        assertThat(count("sales_invoices")).isEqualTo(1);
+    }
+
+    @Test
     void anotherCompanysIds_areRefused() {
         Organisation other = organisations.save(new Organisation("Other Org"));
         Company theirs = companies.save(new Company(other, "OTHER", "Other Co"));

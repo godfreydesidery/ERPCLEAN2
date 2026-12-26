@@ -327,8 +327,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     public SalesInvoiceDto getByUid(String uid) {
         SalesInvoice inv = requireInvoice(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        int scale = minorUnits.of(inv.getCurrency());
         return toDto(inv).withOfferSaving(lines.findByInvoiceIdOrderByLineNo(inv.getId()).stream()
-                .map(SaleOfferApplier::offerSaving)
+                .map(l -> SaleOfferApplier.offerSaving(l, scale))
                 .reduce(BigDecimal.ZERO, BigDecimal::add));
     }
 
@@ -2296,7 +2297,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         zeroIfNull(l.getLineDiscountAmount()), l.getNetAmount(), l.getVatAmount(),
                         l.getGrossAmount()))
                 .toList();
-        BigDecimal saving = lineList.stream().map(SaleOfferApplier::offerSaving)
+        int scale = minorUnits.of(inv.getCurrency());
+        BigDecimal saving = lineList.stream().map(l -> SaleOfferApplier.offerSaving(l, scale))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         return new PosQuoteDto(offerApplier.switchedOn(inv.getCompanyId()), 1, pricing.at(),
                 inv.getCurrency().value(), quoted, saving,

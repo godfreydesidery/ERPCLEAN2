@@ -201,7 +201,7 @@ class OfferSamplesTest {
             assertMoney(line.getVatAmount(), want, "vat");
             assertMoney(line.getGrossAmount(), want, "gross");
         }
-        BigDecimal saving = lines.stream().map(SaleOfferApplier::offerSaving)
+        BigDecimal saving = lines.stream().map(l -> SaleOfferApplier.offerSaving(l, 0))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         assertMoney(saving, expected, "offerSaving");
         assertMoney(invoice.getBillDiscountAmount(), expected, "billDiscountAmount");
@@ -289,5 +289,19 @@ class OfferSamplesTest {
                 get == null ? null : BigDecimal.valueOf(get), false, ids, null,
                 effect == PromotionEffect.PERCENT_DISCOUNT, null, LocalDate.of(2020, 1, 1),
                 LocalDate.of(2099, 12, 31), 127, null, null, false, false);
+    }
+
+    @org.junit.jupiter.api.Test
+    void theSavingWithVat_keepsTheCurrencysDecimals() {
+        var line = org.mockito.Mockito.mock(
+                com.erp.modules.sales.domain.entity.SalesInvoiceLine.class);
+        org.mockito.Mockito.when(line.getPromotionDiscountAmount())
+                .thenReturn(new java.math.BigDecimal("1.25"));
+        org.mockito.Mockito.when(line.getVatRate()).thenReturn(new java.math.BigDecimal("0.18"));
+
+        org.assertj.core.api.Assertions.assertThat(SaleOfferApplier.offerSaving(line, 2))
+                .isEqualByComparingTo("1.48");
+        org.assertj.core.api.Assertions.assertThat(SaleOfferApplier.offerSaving(line, 0))
+                .isEqualByComparingTo("1.25");
     }
 }

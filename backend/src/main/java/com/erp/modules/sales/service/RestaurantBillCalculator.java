@@ -197,7 +197,7 @@ class RestaurantBillCalculator {
                     l.getUnitPriceAmount().multiply(l.getQuantity()).subtract(
                             l.getPromotionDiscountAmount() == null
                                     ? BigDecimal.ZERO : l.getPromotionDiscountAmount()),
-                    l.getPromotionName(), SaleOfferApplier.offerSaving(l)));
+                    l.getPromotionName(), SaleOfferApplier.offerSaving(l, l.getGrossAmount().scale())));
         }
         return new Priced(priced, invoice.getNetTotalAmount(), invoice.getVatTotalAmount(),
                 invoice.getGrossTotalAmount());
