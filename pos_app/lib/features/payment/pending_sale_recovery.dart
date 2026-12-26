@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -9,6 +11,7 @@ import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../models/sale.dart';
+import '../../state/cart_controller.dart';
 import '../../state/pending_sale_store.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
@@ -121,6 +124,7 @@ Future<bool> _checkWithServer(
 Future<bool> _settlePosted(BuildContext context, WidgetRef ref,
     PendingSale pending, PosSaleLookup lookup) async {
   await ref.read(pendingSaleStoreProvider).clear();
+  _dropExchangedBasket(ref, pending);
   final receipt = await _loadReceipt(ref, pending, lookup);
   if (receipt != null) {
     await ref.read(receiptJournalProvider).add(receipt);
@@ -133,7 +137,19 @@ Future<bool> _settlePosted(BuildContext context, WidgetRef ref,
           : context.l10n.pendingWentThroughAs(lookup.invoiceNumber!),
       ok: true);
   if (receipt != null) await showReceiptSheet(context, ref, receipt);
-  return true;
+  return pending.exchangeOf == null;
+}
+
+/// The basket an exchange was made for is still on the register when its answer
+/// was lost. It is sold now, so it must not be paid for again; a basket rung up
+/// since then is left alone. (The caller stops too: there is nothing to pay.)
+void _dropExchangedBasket(WidgetRef ref, PendingSale pending) {
+  if (pending.exchangeOf == null) return;
+  final sold = (pending.body['sale'] as Map?)?['lines'];
+  final now = ref.read(cartProvider).buildRequest(pending.sessionUid)['lines'];
+  if (jsonEncode(sold) == jsonEncode(now)) {
+    ref.read(cartProvider.notifier).clearLines();
+  }
 }
 
 /// The server says nothing was recorded. Two honest ways out, and the cashier
@@ -165,9 +181,15 @@ Future<bool> _settleNeverPosted(
 
   final sale = ref.read(saleServiceProvider);
   try {
-    final invoice = await sale.ring(pending.body,
-        idempotencyKey: pending.txnId, xRequestId: pending.txnId);
+    final exchangeOf = pending.exchangeOf;
+    final invoice = exchangeOf == null
+        ? await sale.ring(pending.body,
+            idempotencyKey: pending.txnId, xRequestId: pending.txnId)
+        : (await sale.exchangeItems(exchangeOf, pending.body,
+                idempotencyKey: pending.txnId))
+            .sale;
     await store.clear();
+    _dropExchangedBasket(ref, pending);
     Receipt receipt;
     try {
       receipt = await sale.loadReceipt(invoice.uid,
@@ -184,7 +206,7 @@ Future<bool> _settleNeverPosted(
     if (!context.mounted) return true;
     showToast(context, context.l10n.pendingSettled, ok: true);
     await showReceiptSheet(context, ref, receipt);
-    return true;
+    return pending.exchangeOf == null;
   } on ApiException catch (e) {
     if (!context.mounted) return false;
     return _handleReplayFailure(context, ref, e);

@@ -513,6 +513,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 }
             }
 
+            recordTillChange(inv, paymentList);
+
             // Credit-limit check (ADR-0014 D-9): existing AR balance + this gross must not exceed
             // limit — all in BASE currency (owner ruling 2026-10-02). Unconverted (V62-filled)
             // foreign AR and a foreign invoice gross count at today's rate; a missing rate fails
@@ -1818,6 +1820,23 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
         BigDecimal unpaid = grossAmount.subtract(paid);
         return unpaid.signum() > 0 ? unpaid : BigDecimal.ZERO;
+    }
+
+    /**
+     * A credit customer who pays more than the total in cash at the till is handed the difference,
+     * like any other customer (an exchange for something cheaper always does this, ADR-0080).
+     * Without it the drawer is expected to hold money that has already left it.
+     */
+    private static void recordTillChange(SalesInvoice inv, List<SalesInvoicePayment> paymentList) {
+        if (inv.getPosSessionId() == null) {
+            return;
+        }
+        BigDecimal over = paymentList.stream().map(SalesInvoicePayment::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add).subtract(inv.getGrossTotalAmount());
+        if (over.signum() > 0) {
+            paymentList.stream().filter(p -> p.getTenderType() == TenderType.CASH).findFirst()
+                    .ifPresent(cash -> cash.setChangeAmount(over.min(cash.getAmount())));
+        }
     }
 
     private void assertPaidInFull(SalesInvoice inv, List<SalesInvoicePayment> paymentList) {

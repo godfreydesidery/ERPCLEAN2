@@ -452,6 +452,13 @@ public class PosSaleServiceImpl implements PosSaleService {
 
         Optional<PosSaleIdempotency> marker =
                 idempotency.findByCompanyIdAndIdemKey(companyId, key);
+        // An exchange (ADR-0080) keeps its own marker, which names the return; the till asks with
+        // the same plain reference and wants the new sale.
+        boolean exchange = marker.isEmpty();
+        if (exchange) {
+            marker = idempotency.findByCompanyIdAndIdemKey(companyId,
+                    PosExchangeServiceImpl.KEY_PREFIX + key);
+        }
         if (marker.isEmpty()) {
             // The marker and the invoice commit together, so no marker means nothing committed.
             return new PosSaleLookupDto(key, PosSaleLookupVerdict.NEVER_POSTED, null, null, null,
@@ -459,6 +466,9 @@ public class PosSaleServiceImpl implements PosSaleService {
                     + " reference — that way it can never be recorded twice.");
         }
         String invoiceUid = marker.get().getInvoiceUid();
+        if (exchange && invoiceUid != null) {
+            invoiceUid = idempotency.findExchangeSaleUid(companyId, invoiceUid).orElse(null);
+        }
         if (invoiceUid == null) {
             return new PosSaleLookupDto(key, PosSaleLookupVerdict.UNKNOWN, null, null, null,
                     "This sale is still being worked on. Wait a moment and check again.");

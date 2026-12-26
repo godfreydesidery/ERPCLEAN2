@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_app/core/api/api_client.dart';
 import 'package:pos_app/core/api/api_exception.dart';
+import 'package:pos_app/features/payment/pending_sale_recovery.dart';
 import 'package:pos_app/features/receipt/receipt_view.dart';
 import 'package:pos_app/features/receipt/refund_slip_text.dart';
 import 'package:pos_app/features/session/session_menu.dart';
@@ -19,6 +23,7 @@ import 'package:pos_app/models/sale_return.dart';
 import 'package:pos_app/services/sale_service.dart';
 import 'package:pos_app/state/app_controller.dart';
 import 'package:pos_app/state/cart_controller.dart';
+import 'package:pos_app/state/pending_sale_store.dart';
 import 'package:pos_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -269,6 +274,70 @@ void main() {
     });
   });
 
+  group('an exchange whose answer was lost', () {
+    // Left with Close, then Pay: the same basket must never be sold again.
+    Future<_Sales> lose(WidgetTester t, String verdict) async {
+      final sales = _Sales(
+          exchange: _exchangeJson(newTotal: 1180, cash: 0),
+          verdict: verdict,
+          failures: [ApiException(statusCode: null, isTimeout: true, message: 'timeout')]);
+      await _openReturn(t, sales, supervisor, basketPrice: 1180);
+      await _tickAndExchange(t);
+      await _press(t, 'Confirm exchange');
+      await _press(t, 'Close');
+      expect(_cart(t).isEmpty, isFalse);
+      expect((await PendingSaleStore().read())!.exchangeOf, 'INV-UID');
+      return sales;
+    }
+
+    Future<bool> pay(WidgetTester t, List<String> taps) async {
+      final context = t.element(find.text('open'));
+      bool? clear;
+      unawaited(resolvePendingSale(context, _ref).then((v) => clear = v));
+      await t.pumpAndSettle();
+      for (final tap in taps) {
+        await _press(t, tap);
+      }
+      // Close the receipt that is shown.
+      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+      await t.pumpAndSettle();
+      await t.pump(const Duration(seconds: 5));
+      return clear!;
+    }
+
+    testWidgets('it went through: the basket is emptied and nothing is paid', (t) async {
+      final sales = await lose(t, 'POSTED');
+      expect(await pay(t, ['Check sale']), isFalse, reason: 'the payment must not open');
+      expect(sales.exchanged, hasLength(1));
+      expect(_cart(t).isEmpty, isTrue);
+      expect(await PendingSaleStore().read(), isNull);
+    });
+
+    testWidgets('it never arrived: completing it repeats the exchange, not a sale', (t) async {
+      final sales = await lose(t, 'NEVER_POSTED');
+      expect(await pay(t, ['Check sale', 'Complete the sale']), isFalse);
+      expect(sales.exchanged, hasLength(2));
+      expect(sales.exchanged[1].$2, sales.exchanged[0].$2);
+      expect(jsonEncode(sales.exchanged[1].$1), jsonEncode(sales.exchanged[0].$1));
+      expect(_cart(t).isEmpty, isTrue);
+    });
+
+    testWidgets('a finished or refused exchange leaves nothing to ask about', (t) async {
+      final sales = _Sales(
+          exchange: _exchangeJson(newTotal: 1180, cash: 0),
+          failures: [ApiException(statusCode: 422, message: 'Not enough stock.')]);
+      await _openReturn(t, sales, supervisor, basketPrice: 1180);
+      await _tickAndExchange(t);
+      await _press(t, 'Confirm exchange');
+      expect(await PendingSaleStore().read(), isNull);
+      await _press(t, 'Exchange for the basket');
+      await _press(t, 'Confirm exchange');
+      expect(find.text('Exchange complete'), findsOneWidget);
+      expect(await PendingSaleStore().read(), isNull);
+      await t.pump(const Duration(seconds: 4));
+    });
+  });
+
   group('finding an older receipt', () {
     Future<void> openToday(WidgetTester t, _Sales sales) async {
       await _pump(t, sales, cashier, (context, ref) => showTodaysSales(context, ref));
@@ -386,6 +455,7 @@ Future<void> _tickAndExchange(WidgetTester t) async {
 }
 
 late ProviderContainer _container;
+late WidgetRef _ref;
 CartState _cart(WidgetTester t) => _container.read(cartProvider);
 
 Future<void> _pump(WidgetTester t, _Sales sales, Set<String> perms,
@@ -401,12 +471,15 @@ Future<void> _pump(WidgetTester t, _Sales sales, Set<String> perms,
     ],
     child: MaterialApp(
       home: Consumer(
-        builder: (context, ref, _) => Scaffold(
-          body: Center(
-            child: ElevatedButton(
-                onPressed: () => open(context, ref), child: const Text('open')),
-          ),
-        ),
+        builder: (context, ref, _) {
+          _ref = ref;
+          return Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                  onPressed: () => open(context, ref), child: const Text('open')),
+            ),
+          );
+        },
       ),
     ),
   ));
@@ -551,14 +624,20 @@ class _Api implements ApiClient {
 }
 
 class _Sales implements SaleService {
-  _Sales({Map<String, dynamic>? summary, this.exchange, List<ApiException>? failures, this.found = const []})
+  _Sales({Map<String, dynamic>? summary, this.verdict = 'UNKNOWN', this.exchange, List<ApiException>? failures, this.found = const []})
       : summary = summary ?? _summary(),
         failures = failures ?? [];
   final Map<String, dynamic> summary;
   final Map<String, dynamic>? exchange;
   final List<ApiException> failures;
   final List<Map<String, dynamic>> found;
+  final String verdict;
   final asked = <String>[];
+
+  @override
+  Future<PosSaleLookup> lookupByIdempotencyKey(String idempotencyKey) async =>
+      PosSaleLookup.fromJson({'key': idempotencyKey, 'verdict': verdict, 'invoiceUid': 'NEW'});
+
   final returned = <Map<String, dynamic>>[];
   final exchanged = <(Map<String, dynamic>, String)>[];
   final searched = <String>[];

@@ -52,6 +52,7 @@ import com.erp.modules.sales.domain.dto.OpenSessionRequest;
 import com.erp.modules.sales.domain.dto.PosExchangeDto;
 import com.erp.modules.sales.domain.dto.PosExchangeRequest;
 import com.erp.modules.sales.domain.dto.PosPayoutDto;
+import com.erp.modules.sales.domain.dto.PosSaleLookupDto;
 import com.erp.modules.sales.domain.dto.PosSaleRequest;
 import com.erp.modules.sales.domain.dto.PosSaleReturnDto;
 import com.erp.modules.sales.domain.dto.PosSaleReturnRequest;
@@ -66,6 +67,7 @@ import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
 import com.erp.modules.sales.domain.enums.PosPayoutType;
 import com.erp.modules.sales.domain.enums.PosReturnDisposition;
+import com.erp.modules.sales.domain.enums.PosSaleLookupVerdict;
 import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.repository.SalesInvoiceRepository;
@@ -632,6 +634,52 @@ class PosLaterShiftReturnIT extends PostgresIntegrationTest {
 
         // turnover: 590 + 1180 + 1770 sold, 3540 taken back
         assertThat(xRead(today).totalSalesAmount()).isEqualByComparingTo("0");
+    }
+
+    /** A customer with an account gets change on an exchange like anyone else. */
+    @Test
+    void exchange_forACreditCustomer_recordsTheChange_soTheDrawerAgrees() {
+        returnDays(7);
+        ProductDto cheap = stocked("Cheap", "500");
+        ProductDto dear = stocked("Dear", "1500");
+        setRootCtx();
+        customerId = customerService.create(new CreateCustomerRequest(
+                company.getId(), PartyType.INDIVIDUAL, "Account Customer",
+                null, null, null, null, null, null, null, null, null, null, null, null,
+                CustomerKind.CREDIT_ACCOUNT, null, null, null)).id();
+        SalesInvoiceDto sale = sell("2");
+        String lineUid = lineOf(sale);
+        String today = nextShift();
+        BigDecimal before = expected(today);
+
+        PosExchangeDto cheaper = exchangeService.exchange(sale.uid(), "cr-1",
+                new PosExchangeRequest(later(lineUid, "1", today), newSale(today, cheap, null)));
+        assertThat(cheaper.cashToHand()).isEqualByComparingTo("590");
+        assertThat(expected(today)).isEqualByComparingTo(before.subtract(new BigDecimal("590")));
+
+        PosExchangeDto dearer = exchangeService.exchange(sale.uid(), "cr-2",
+                new PosExchangeRequest(later(lineUid, "1", today), newSale(today, dear,
+                        List.of(tender(TenderType.CASH, "1000")))));
+        assertThat(dearer.cashToHand()).isEqualByComparingTo("410");
+        assertThat(expected(today)).isEqualByComparingTo(before);
+    }
+
+    /** The till asks what became of an exchange whose answer it lost. */
+    @Test
+    void exchange_canBeLookedUpByItsReference_andAnswersWithTheNewSale() {
+        returnDays(7);
+        ProductDto same = stocked("Same", "1000");
+        SalesInvoiceDto sale = sell("1");
+        String today = nextShift();
+        assertThat(saleService.lookupByIdempotencyKey("look-1").verdict())
+                .isEqualTo(PosSaleLookupVerdict.NEVER_POSTED);
+
+        PosExchangeDto done = exchangeService.exchange(sale.uid(), "look-1",
+                new PosExchangeRequest(later(lineOf(sale), "1", today), newSale(today, same, null)));
+
+        PosSaleLookupDto found = saleService.lookupByIdempotencyKey("look-1");
+        assertThat(found.verdict()).isEqualTo(PosSaleLookupVerdict.POSTED);
+        assertThat(found.invoiceUid()).isEqualTo(done.sale().uid());
     }
 
     /** Money that came in by phone does not leave as cash when the goods are simply swapped. */
