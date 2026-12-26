@@ -549,13 +549,29 @@ void main() {
 
     test('tips and deposits in the drawer have their own line (ADR-0085)', () {
       final more = Map<String, dynamic>.from(json)
-        ..['expectedCashAmount'] = (json['expectedCashAmount'] as num) + 4000;
-      expect(ZRead.fromJson(json).otherCashTaken, 0);
-      expect(ZRead.fromJson(more).otherCashTaken, 4000);
+        ..['expectedCashAmount'] = (json['expectedCashAmount'] as num) + 4000
+        ..['tips'] = [
+          {'tenderType': 'CASH', 'amount': 1000},
+          {'tenderType': 'CARD', 'amount': 500},
+        ];
+      expect(ZRead.fromJson(json).tipsTotal, 0);
+      expect(ZRead.fromJson(json).depositCashTaken, 0);
+      expect(ZRead.fromJson(more).cashTips, 1000);
+      expect(ZRead.fromJson(more).depositCashTaken, 3000);
       final text = squash(buildZReadText(z: ZRead.fromJson(more), ctx: ctx, width: kCols80mm));
-      expect(text, contains('Tips, deposits (cash) +4,000.00'));
-      expect(XRead.fromJson({...more, 'expectedCashAmount': null}).otherCashTaken, 0,
+      expect(text, contains('Tips (cash) +1,000.00\nBooking deposits (cash) +3,000.00'));
+      expect(text, contains('Tips (not in sales) 1,500.00\n'));
+      expect(XRead.fromJson({...more, 'expectedCashAmount': null}).depositCashTaken, 0,
           reason: 'withheld');
+      for (final lang in ['en', 'sw']) {
+        for (final width in [kCols58mm, kCols80mm]) {
+          final report = buildZReadText(
+              z: ZRead.fromJson(more), ctx: ctx, width: width, strings: L10n.of(lang));
+          for (final line in report.split('\n')) {
+            expect(line.length, lessThanOrEqualTo(width), reason: '$lang "$line"');
+          }
+        }
+      }
     });
 
     test('an older server prints as before', () {

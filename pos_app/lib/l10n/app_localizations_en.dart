@@ -5350,9 +5350,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payCollectTip => 'Still to collect for the tip';
 
   @override
-  String get sessionTipsDeposits => 'Tips and booking deposits in cash';
-
-  @override
   String get stepUpServiceChargeTitle => 'Manager approval — service charge';
 
   @override
@@ -5417,9 +5414,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get prtTipsDeposits => 'Tips, deposits (cash)';
-
-  @override
   String get prtMoneyShift => 'Shift';
 
   @override
@@ -5475,4 +5469,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prtTenderDeposit => 'BOOKING DEPOSIT';
+
+  @override
+  String get sessionTips => 'Waiters\' tips (not in sales)';
+
+  @override
+  String get sessionTipsCash => 'Tips in cash';
+
+  @override
+  String get sessionDepositsCash => 'Booking deposits in cash';
+
+  @override
+  String get prtTipsNotSales => 'Tips (not in sales)';
+
+  @override
+  String get prtTipsCash => 'Tips (cash)';
+
+  @override
+  String get prtDepositsCash => 'Booking deposits (cash)';
 }

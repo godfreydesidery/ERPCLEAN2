@@ -37,6 +37,10 @@ String bookingStatusName(ReservationStatus s, AppLocalizations t) => switch (s) 
 String reservedLabel(NextReservation r, AppLocalizations t) =>
     r.from == null ? t.bookReserved : t.bookReservedAt(_hm.format(r.from!));
 
+/// "19:30 Neema": short, so both still show on a phone's narrow tile.
+String reservedFor(NextReservation r) =>
+    [if (r.from != null) _hm.format(r.from!), r.guestName].join(' ');
+
 /// Who is sitting down at a booked table: the guests it is kept for, or others.
 enum ReservedAnswer { theirs, others }
 
@@ -402,7 +406,7 @@ class _BookingsDialogState extends ConsumerState<_BookingsDialog> {
                     style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(
                     [
-                      if (r.tableNames.isNotEmpty) t.msgOrderTable(r.tableNames),
+                      if (r.tableNames.isNotEmpty) r.tableNames,
                       if ((r.guestPhone ?? '').isNotEmpty) r.guestPhone!,
                       if ((r.note ?? '').isNotEmpty) r.note!,
                     ].join(' · '),

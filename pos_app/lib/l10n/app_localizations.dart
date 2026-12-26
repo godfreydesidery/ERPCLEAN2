@@ -8835,12 +8835,6 @@ abstract class AppLocalizations {
   /// **'Still to collect for the tip'**
   String get payCollectTip;
 
-  /// where: X-read and shift close > row
-  ///
-  /// In en, this message translates to:
-  /// **'Tips and booking deposits in cash'**
-  String get sessionTipsDeposits;
-
   /// where: Manager approval dialog > title
   ///
   /// In en, this message translates to:
@@ -8948,12 +8942,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'TO PAY {currency}'**
   String prtBillToPay(String currency);
-
-  /// where: Printed X-read and Z-read
-  ///
-  /// In en, this message translates to:
-  /// **'Tips, deposits (cash)'**
-  String get prtTipsDeposits;
 
   /// where: Printed tip/deposit/rider slip
   ///
@@ -9068,6 +9056,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'BOOKING DEPOSIT'**
   String get prtTenderDeposit;
+
+  /// where: X-read and shift close > row
+  ///
+  /// In en, this message translates to:
+  /// **'Waiters\' tips (not in sales)'**
+  String get sessionTips;
+
+  /// where: X-read and shift close > row
+  ///
+  /// In en, this message translates to:
+  /// **'Tips in cash'**
+  String get sessionTipsCash;
+
+  /// where: X-read and shift close > row
+  ///
+  /// In en, this message translates to:
+  /// **'Booking deposits in cash'**
+  String get sessionDepositsCash;
+
+  /// where: Printed X-read and Z-read
+  ///
+  /// In en, this message translates to:
+  /// **'Tips (not in sales)'**
+  String get prtTipsNotSales;
+
+  /// where: Printed X-read and Z-read
+  ///
+  /// In en, this message translates to:
+  /// **'Tips (cash)'**
+  String get prtTipsCash;
+
+  /// where: Printed X-read and Z-read
+  ///
+  /// In en, this message translates to:
+  /// **'Booking deposits (cash)'**
+  String get prtDepositsCash;
 }
 
 class _AppLocalizationsDelegate

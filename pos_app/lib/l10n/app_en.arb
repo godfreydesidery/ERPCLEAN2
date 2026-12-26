@@ -7595,10 +7595,6 @@
   "@payCollectTip": {
     "description": "where: Payment sheet > row"
   },
-  "sessionTipsDeposits": "Tips and booking deposits in cash",
-  "@sessionTipsDeposits": {
-    "description": "where: X-read and shift close > row"
-  },
   "stepUpServiceChargeTitle": "Manager approval — service charge",
   "@stepUpServiceChargeTitle": {
     "description": "where: Manager approval dialog > title"
@@ -7681,10 +7677,6 @@
       }
     }
   },
-  "prtTipsDeposits": "Tips, deposits (cash)",
-  "@prtTipsDeposits": {
-    "description": "where: Printed X-read and Z-read"
-  },
   "prtMoneyShift": "Shift",
   "@prtMoneyShift": {
     "description": "where: Printed tip/deposit/rider slip"
@@ -7760,5 +7752,29 @@
   "prtTenderDeposit": "BOOKING DEPOSIT",
   "@prtTenderDeposit": {
     "description": "where: Printed receipt > payment type"
+  },
+  "sessionTips": "Waiters' tips (not in sales)",
+  "@sessionTips": {
+    "description": "where: X-read and shift close > row"
+  },
+  "sessionTipsCash": "Tips in cash",
+  "@sessionTipsCash": {
+    "description": "where: X-read and shift close > row"
+  },
+  "sessionDepositsCash": "Booking deposits in cash",
+  "@sessionDepositsCash": {
+    "description": "where: X-read and shift close > row"
+  },
+  "prtTipsNotSales": "Tips (not in sales)",
+  "@prtTipsNotSales": {
+    "description": "where: Printed X-read and Z-read"
+  },
+  "prtTipsCash": "Tips (cash)",
+  "@prtTipsCash": {
+    "description": "where: Printed X-read and Z-read"
+  },
+  "prtDepositsCash": "Booking deposits (cash)",
+  "@prtDepositsCash": {
+    "description": "where: Printed X-read and Z-read"
   }
 }

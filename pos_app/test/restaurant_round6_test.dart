@@ -753,6 +753,19 @@ void main() {
       await _end(t);
     });
 
+    testWidgets('a conflict on the second try is not read as a refusal', (t) async {
+      final api = _Api()
+        ..failures['POST $tips'] = [_lost, _http(409, 'This is still being recorded.')];
+      await tip(t, api);
+      await _tap(t, find.text('Try again'));
+      expect(find.text('This is still being recorded.'), findsOneWidget);
+      expect(await _box.read(pendingMoneyStoreProvider).read(), hasLength(1));
+      await _tap(t, find.text('Try again'));
+      expect(api.sent('POST', tips).map((c) => c.key).toSet(), hasLength(1));
+      expect(await _box.read(pendingMoneyStoreProvider).read(), isEmpty);
+      await _end(t);
+    });
+
     testWidgets('a refusal books nothing and keeps nothing', (t) async {
       final api = _Api()..failures['POST $tips'] = [_http(422, 'The shift is closed.')];
       await tip(t, api);
@@ -808,8 +821,8 @@ void main() {
     testWidgets('a reserved table shows when and who; arrival opens the order', (t) async {
       final api = _Api()..tables = [_table(booking: _booking)];
       await _pump(t, api, const RestaurantRegister());
-      expect(find.text('Reserved 19:30'), findsOneWidget);
-      expect(find.text('Neema'), findsOneWidget);
+      expect(find.text('Reserved'), findsOneWidget);
+      expect(find.text('19:30 Neema'), findsOneWidget);
       await _tap(t, find.text('Table 2').first);
       expect(find.text('Table 2 is reserved'), findsOneWidget);
       await _tap(t, find.text('They have arrived'));

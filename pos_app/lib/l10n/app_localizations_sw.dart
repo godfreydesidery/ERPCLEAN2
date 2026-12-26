@@ -5373,9 +5373,6 @@ class AppLocalizationsSw extends AppLocalizations {
   String get payCollectTip => 'Bado kupokea kwa bakshishi';
 
   @override
-  String get sessionTipsDeposits => 'Bakshishi na amana za nafasi (taslimu)';
-
-  @override
   String get stepUpServiceChargeTitle => 'Idhini ya meneja — malipo ya huduma';
 
   @override
@@ -5440,9 +5437,6 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get prtTipsDeposits => 'Bakshishi, amana';
-
-  @override
   String get prtMoneyShift => 'Zamu';
 
   @override
@@ -5498,4 +5492,22 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get prtTenderDeposit => 'AMANA YA NAFASI';
+
+  @override
+  String get sessionTips => 'Bakshishi za wahudumu (si mauzo)';
+
+  @override
+  String get sessionTipsCash => 'Bakshishi (taslimu)';
+
+  @override
+  String get sessionDepositsCash => 'Amana za nafasi (taslimu)';
+
+  @override
+  String get prtTipsNotSales => 'Bakshishi (si mauzo)';
+
+  @override
+  String get prtTipsCash => 'Bakshishi (taslimu)';
+
+  @override
+  String get prtDepositsCash => 'Amana za nafasi';
 }

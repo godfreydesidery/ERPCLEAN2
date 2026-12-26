@@ -2734,11 +2734,11 @@ class _TableTile extends StatelessWidget {
               ),
               const Spacer(),
               if (booked != null && free) ...[
-                Text(reservedLabel(booked, context.l10n),
+                Text(context.l10n.bookReserved,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800)),
-                Text(booked.guestName,
+                Text(reservedFor(booked),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
@@ -2763,15 +2763,24 @@ class _TableTile extends StatelessWidget {
                     ),
                   ],
                 ),
-              Text(
-                  booked != null && !free
-                      ? '${reservedLabel(booked, context.l10n)} ${booked.guestName}'
-                      : seats,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontSize: 11,
-                      color: booked != null && !free ? AppColors.danger : AppColors.ink3)),
+              if (booked != null && !free)
+                Row(children: [
+                  Icon(Icons.event_outlined,
+                      size: 13, color: AppColors.danger, semanticLabel: context.l10n.bookReserved),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(reservedFor(booked),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.danger)),
+                  ),
+                ])
+              else
+                Text(seats,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
             ],
           ),
         ),

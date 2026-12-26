@@ -1454,7 +1454,6 @@
   "payTipAmount": "Bakshishi {amount}",
   "payChangeAfterTip": "Chenji ya kutoa, baada ya bakshishi",
   "payCollectTip": "Bado kupokea kwa bakshishi",
-  "sessionTipsDeposits": "Bakshishi na amana za nafasi (taslimu)",
   "stepUpServiceChargeTitle": "Idhini ya meneja — malipo ya huduma",
   "stepUpServiceChargePurpose": "Ondoa malipo ya huduma kwenye oda hii, au yarudishe.",
   "stepUpTipPayoutTitle": "Idhini ya meneja — bakshishi ya mhudumu",
@@ -1473,7 +1472,6 @@
   "prtBillDeliveryFee": "Gharama ya kupeleka",
   "prtBillDeposit": "Amana iliyolipwa",
   "prtBillToPay": "KULIPA {currency}",
-  "prtTipsDeposits": "Bakshishi, amana",
   "prtMoneyShift": "Zamu",
   "prtMoneyAmount": "Kiasi",
   "prtTipPayout": "BAKSHISHI IMELIPWA",
@@ -1492,5 +1490,11 @@
   "prtRiderMoney": "PESA KUTOKA KWA DEREVA",
   "prtRider": "Dereva",
   "prtRiderSignature": "Sahihi ya dereva:",
-  "prtTenderDeposit": "AMANA YA NAFASI"
+  "prtTenderDeposit": "AMANA YA NAFASI",
+  "sessionTips": "Bakshishi za wahudumu (si mauzo)",
+  "sessionTipsCash": "Bakshishi (taslimu)",
+  "sessionDepositsCash": "Amana za nafasi (taslimu)",
+  "prtTipsNotSales": "Bakshishi (si mauzo)",
+  "prtTipsCash": "Bakshishi (taslimu)",
+  "prtDepositsCash": "Amana za nafasi"
 }

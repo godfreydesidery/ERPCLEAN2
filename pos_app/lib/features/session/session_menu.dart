@@ -900,6 +900,10 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
                   currency: app.currency),
               if (x.tenderSubtotals.isNotEmpty)
                 _TenderBreakdown(subtotals: x.tenderSubtotals),
+              if (x.tipsTotal != 0) ...[
+                _ReportRow(context.l10n.sessionTips, x.tipsTotal, currency: app.currency),
+                _TenderBreakdown(subtotals: x.tips),
+              ],
               const Divider(),
               _ReportRow(context.l10n.sessionOpeningFloat, x.openingFloatAmount,
                   currency: app.currency),
@@ -908,8 +912,10 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
                     currency: app.currency),
               _ReportRow(context.l10n.sessionCashSales, x.cashTenderAmount,
                   currency: app.currency),
-              if (x.otherCashTaken != 0)
-                _ReportRow(context.l10n.sessionTipsDeposits, x.otherCashTaken,
+              if (x.cashTips != 0)
+                _ReportRow(context.l10n.sessionTipsCash, x.cashTips, currency: app.currency),
+              if (x.depositCashTaken != 0)
+                _ReportRow(context.l10n.sessionDepositsCash, x.depositCashTaken,
                     currency: app.currency),
               _ReportRow(context.l10n.sessionPayouts, -x.otherPayoutsAmount,
                   currency: app.currency),
@@ -1085,13 +1091,19 @@ class _ZReadSheetState extends ConsumerState<_ZReadSheet> {
               currency: currency),
           if (z.tenderSubtotals.isNotEmpty)
             _TenderBreakdown(subtotals: z.tenderSubtotals),
+          if (z.tipsTotal != 0) ...[
+            _ReportRow(context.l10n.sessionTips, z.tipsTotal, currency: currency),
+            _TenderBreakdown(subtotals: z.tips),
+          ],
           const Divider(),
           _ReportRow(context.l10n.sessionOpeningFloat, z.openingFloatAmount, currency: currency),
           if (z.topUpTotal != 0)
             _ReportRow(context.l10n.sessionFloatAdded, z.topUpTotal, currency: currency),
           _ReportRow(context.l10n.sessionCashSales, z.cashTenderAmount, currency: currency),
-          if (z.otherCashTaken != 0)
-            _ReportRow(context.l10n.sessionTipsDeposits, z.otherCashTaken, currency: currency),
+          if (z.cashTips != 0)
+            _ReportRow(context.l10n.sessionTipsCash, z.cashTips, currency: currency),
+          if (z.depositCashTaken != 0)
+            _ReportRow(context.l10n.sessionDepositsCash, z.depositCashTaken, currency: currency),
           _ReportRow(context.l10n.sessionPayouts, -z.otherPayoutsAmount, currency: currency),
           _PayoutBreakdown(subtotals: z.otherPayoutSubtotals),
           if (z.safeDropTotal != 0)

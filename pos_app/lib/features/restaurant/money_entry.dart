@@ -57,6 +57,11 @@ Future<MoneyResult> sendMoneyEntry(WidgetRef ref, PendingMoney entry) async {
     return (outcome: MoneyOutcome.done, message: null, reply: reply);
   } on ApiException catch (e) {
     if (!_refused(e)) return (outcome: MoneyOutcome.unanswered, message: null, reply: null);
+    // On a second try a conflict can also mean "the first one is still being
+    // recorded", and the ERP does not say which: keep the entry.
+    if (again && e.statusCode == 409) {
+      return (outcome: MoneyOutcome.unanswered, message: serverSentence(e), reply: null);
+    }
     await store.remove(entry.key);
     final said = serverSentence(e);
     // Refused only on the second try: the first one may have been booked.
@@ -270,7 +275,8 @@ mixin MoneyFormMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
       busy = false;
       reply = r.reply;
       _sent = r.outcome == MoneyOutcome.unanswered ? entry : null;
-      _problem = r.outcome == MoneyOutcome.unanswered ? context.l10n.moneyNoAnswer : r.message;
+      _problem = r.message ??
+          (r.outcome == MoneyOutcome.unanswered ? context.l10n.moneyNoAnswer : null);
     });
     return r.outcome == MoneyOutcome.done;
   }
