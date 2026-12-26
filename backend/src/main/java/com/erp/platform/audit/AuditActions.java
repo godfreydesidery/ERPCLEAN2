@@ -391,6 +391,10 @@ public final class AuditActions {
     public static final String APPROVAL_STEP_DECIDE       = "APPROVAL.STEP.DECIDE";
     public static final String APPROVAL_REQUEST_RECALL    = "APPROVAL.REQUEST.RECALL";
     public static final String APPROVAL_REQUEST_CANCEL    = "APPROVAL.REQUEST.CANCEL";
+    // Payments and journals that wait for a second person (ADR-0084 B-1)
+    public static final String PENDING_OPERATION_SUBMIT   = "PENDING.OPERATION.SUBMIT";
+    public static final String PENDING_OPERATION_POST     = "PENDING.OPERATION.POST";
+    public static final String PENDING_OPERATION_CANCEL   = "PENDING.OPERATION.CANCEL";
     // ---- Multi-level BOM (ADR-0026) ----
     public static final String BOM_CREATE          = "BOM.CREATE";
     public static final String BOM_UPDATE          = "BOM.UPDATE";

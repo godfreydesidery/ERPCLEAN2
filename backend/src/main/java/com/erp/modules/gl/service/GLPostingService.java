@@ -18,6 +18,9 @@ public interface GLPostingService {
      */
     JournalEntryDto post(JournalEntryDraft draft);
 
+    /** The checks {@link #post} makes, without posting: throws what it would throw. */
+    void validate(JournalEntryDraft draft);
+
     /**
      * Posts a reversing entry for the given original entry uid (BR-GL-11, ADR-0013 D-3).
      * Swaps debit/credit of every line; sets reversal_of_id; posts into the current open period

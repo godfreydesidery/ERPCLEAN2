@@ -49,10 +49,10 @@ public class ApprovalRequest extends UidEntity {
     @Column(name = "document_uid", nullable = false, length = 26, updatable = false)
     private String documentUid;
 
-    @Column(name = "amount", nullable = false, precision = 19, scale = 4, updatable = false)
+    @Column(name = "amount", nullable = false, precision = 19, scale = 4)
     private BigDecimal amount;
 
-    @Column(name = "currency", nullable = false, length = 3, updatable = false)
+    @Column(name = "currency", nullable = false, length = 3)
     private CurrencyCode currency;
 
     @Enumerated(EnumType.STRING)
@@ -66,7 +66,7 @@ public class ApprovalRequest extends UidEntity {
     private Integer currentStepSequence;
 
     /** True iff no policy matched — terminal APPROVED with no steps (BR-APR-09). */
-    @Column(name = "auto_approved", nullable = false, updatable = false)
+    @Column(name = "auto_approved", nullable = false)
     private boolean autoApproved = false;
 
     /** Trace back to the matched policy id (nullable when auto_approved). */
@@ -81,10 +81,10 @@ public class ApprovalRequest extends UidEntity {
     @Column(name = "summary", length = 500)
     private String summary;
 
-    @Column(name = "submitted_by", nullable = false, updatable = false)
+    @Column(name = "submitted_by", nullable = false)
     private Long submittedBy;
 
-    @Column(name = "submitted_at", nullable = false, updatable = false)
+    @Column(name = "submitted_at", nullable = false)
     private Instant submittedAt = Instant.now();
 
     @Column(name = "resolved_at")
@@ -137,6 +137,28 @@ public class ApprovalRequest extends UidEntity {
         this.summary         = summary;
         this.submittedBy     = submittedBy;
         this.createdBy       = createdBy;
+    }
+
+    /**
+     * Another round for a withdrawn request (ADR-0084 B-2): one document has one request, so it is
+     * the same row with the document as it is now. {@code policyId} null = no policy, auto-approved.
+     */
+    public void reopen(BigDecimal amount, String currency, Long policyId, String policyUid,
+                       String summary, Long submittedBy) {
+        this.amount              = amount;
+        this.currency            = CurrencyCode.of(currency);
+        this.sourcePolicyId      = policyId;
+        this.sourcePolicyUid     = policyUid;
+        this.autoApproved        = policyId == null;
+        this.summary             = summary;
+        this.submittedBy         = submittedBy;
+        this.submittedAt         = Instant.now();
+        this.status              = autoApproved ? ApprovalRequestStatus.APPROVED : ApprovalRequestStatus.PENDING;
+        this.resolvedAt          = autoApproved ? submittedAt : null;
+        this.resolvedBy          = autoApproved ? submittedBy : null;
+        this.currentStepSequence = null;
+        this.updatedAt           = submittedAt;
+        this.updatedBy           = submittedBy;
     }
 
     /** Constructor for an auto-approved (no policy matched) request. Terminal on creation. */

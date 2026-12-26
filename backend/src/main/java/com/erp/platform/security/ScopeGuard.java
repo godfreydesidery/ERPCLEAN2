@@ -87,6 +87,7 @@ import com.erp.modules.stock.repository.VanReconciliationRepository;
 // approvals (ADR-0022)
 import com.erp.modules.approvals.repository.ApprovalPolicyRepository;
 import com.erp.modules.approvals.repository.ApprovalRequestRepository;
+import com.erp.modules.approvals.repository.PendingOperationRepository;
 // documents (ADR-0023)
 import com.erp.modules.documents.repository.DocumentBrandingRepository;
 import com.erp.modules.documents.repository.DocumentTemplateRepository;
@@ -198,6 +199,7 @@ public class ScopeGuard {
     // Approvals repositories (ADR-0022 D-11)
     private final ApprovalPolicyRepository   approvalPolicies;
     private final ApprovalRequestRepository  approvalRequests;
+    private final PendingOperationRepository pendingOperations;
     // documents (ADR-0023)
     private final GeneratedDocumentRepository generatedDocuments;
     private final DocumentTemplateRepository  documentTemplates;
@@ -312,6 +314,7 @@ public class ScopeGuard {
                       // approvals (ADR-0022)
                       ApprovalPolicyRepository approvalPolicies,
                       ApprovalRequestRepository approvalRequests,
+                      PendingOperationRepository pendingOperations,
                       // documents (ADR-0023)
                       GeneratedDocumentRepository generatedDocuments,
                       DocumentTemplateRepository documentTemplates,
@@ -428,6 +431,7 @@ public class ScopeGuard {
         this.salesReturns        = salesReturns;
         this.approvalPolicies    = approvalPolicies;
         this.approvalRequests    = approvalRequests;
+        this.pendingOperations   = pendingOperations;
         // documents (ADR-0023)
         this.generatedDocuments  = generatedDocuments;
         this.documentTemplates   = documentTemplates;
@@ -566,6 +570,7 @@ public class ScopeGuard {
             // approvals (ADR-0022)
             case "approvalpolicy"      -> approvalPolicies.findCompanyIdByUid(uid);
             case "approvalrequest"     -> approvalRequests.findCompanyIdByUid(uid);
+            case "pendingoperation"    -> pendingOperations.findCompanyIdByUid(uid);
             // documents (ADR-0023)
             case "generateddocument"   -> generatedDocuments.findCompanyIdByUid(uid);
             case "documenttemplate"    -> documentTemplates.findCompanyIdByUid(uid);

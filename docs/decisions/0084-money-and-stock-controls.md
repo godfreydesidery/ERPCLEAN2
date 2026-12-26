@@ -75,7 +75,7 @@ document module. Types: `SUPPLIER_PAYMENT`, `PAYMENT_RUN`, `MANUAL_JOURNAL`.
 - `POST .../uid/{uid}/post` once the engine says APPROVED, `POST .../uid/{uid}/cancel` by the maker
 
 Row: `{uid, documentType, summary, amount, currency, status, approvalStatus, approvalRequestUid, createdByName, createdAt, postedUid, postedByName, postedAt, payload}`.
-Every call checks the handler's own permission. With an active policy matching the amount, the normal endpoint answers
+Every call checks the handler's own permission; `GET .../uid/{uid}` also accepts `APPROVALS.DECIDE`, read only, for a request in one of the approver's branches. With an active policy matching the amount, the normal endpoint answers
 409 "needs approval". Posting revalidates everything through the normal service. A rejected request marks the row REJECTED.
 Posting twice returns the first result.
 

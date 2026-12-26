@@ -75,6 +75,7 @@ class ApprovalsEngineIT extends PostgresIntegrationTest {
     @Autowired private UserBranchRepository     userBranches;
     @Autowired private UserRoleService          userRoleService;
     @Autowired private PasswordEncoder          passwordEncoder;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate tx;
 
     private Organisation org;
     private Company      company;
@@ -308,6 +309,63 @@ class ApprovalsEngineIT extends PostgresIntegrationTest {
         ApprovalRequestDto recalled = decisionService.recall(request.uid());
         assertThat(recalled.status()).isEqualTo(ApprovalRequestStatus.RECALLED);
         assertThat(recalled.steps().get(0).status().name()).isEqualTo("SKIPPED");
+    }
+
+    @Test
+    void recalledRequest_isReopenedWithFreshSteps_andOldApprovalsDoNotCount() {
+        asPrincipal(buyerUser);
+        policyService.create(new CreateApprovalPolicyRequest(
+                company.getId(), "PURCHASE_ORDER", "Policy", PolicyBranchScope.COMPANY_WIDE, null,
+                new BigDecimal("1000000"), null, null,
+                List.of(new PolicyStepInputDto(1, "PURCHASING_MANAGER"),
+                        new PolicyStepInputDto(2, "FINANCE_MANAGER"))));
+        ApprovalRequestDto first = engine.submitForApproval(new SubmitForApprovalRequest(
+                "PURCHASE_ORDER", "po-uid-again", new BigDecimal("5000000"), "TZS",
+                company.getId(), branch.getUid(), buyerUser.getId(), "Again"));
+        asPrincipal(pmUser);
+        decisionService.decide(first.uid(), new DecideRequest(DecisionAction.APPROVE, "ok"));
+        asPrincipal(buyerUser);
+        decisionService.recall(first.uid());
+
+        ApprovalRequestDto again = engine.submitForApproval(new SubmitForApprovalRequest(
+                "PURCHASE_ORDER", "po-uid-again", new BigDecimal("9000000"), "TZS",
+                company.getId(), branch.getUid(), buyerUser.getId(), "Again, dearer"));
+
+        assertThat(again.uid()).isEqualTo(first.uid());
+        assertThat(again.status()).isEqualTo(ApprovalRequestStatus.PENDING);
+        assertThat(again.amount()).isEqualByComparingTo("9000000");
+        assertThat(again.steps()).extracting(s -> s.status().name())
+                .containsExactly("APPROVED", "SKIPPED", "PENDING", "PENDING");
+        asPrincipal(pmUser);
+        assertThat(decisionService.decide(first.uid(), new DecideRequest(DecisionAction.APPROVE, "ok"))
+                .status()).isEqualTo(ApprovalRequestStatus.PENDING);
+        asPrincipal(fmUser);
+        assertThat(decisionService.decide(first.uid(), new DecideRequest(DecisionAction.APPROVE, "ok"))
+                .status()).isEqualTo(ApprovalRequestStatus.APPROVED);
+    }
+
+    @Test
+    void settle_closesTheWholeRequest_withTheVerdictGivenOnTheDocument() {
+        asPrincipal(buyerUser);
+        policyService.create(new CreateApprovalPolicyRequest(
+                company.getId(), "PURCHASE_ORDER", "Policy", PolicyBranchScope.COMPANY_WIDE, null,
+                new BigDecimal("1000000"), null, null,
+                List.of(new PolicyStepInputDto(1, "PURCHASING_MANAGER"),
+                        new PolicyStepInputDto(2, "FINANCE_MANAGER"))));
+        engine.submitForApproval(new SubmitForApprovalRequest(
+                "PURCHASE_ORDER", "po-uid-settle", new BigDecimal("5000000"), "TZS",
+                company.getId(), branch.getUid(), buyerUser.getId(), "Settle"));
+
+        asPrincipal(pmUser);
+        tx.executeWithoutResult(s -> engine.settle(
+                "PURCHASE_ORDER", "po-uid-settle", company.getId(), DecisionAction.APPROVE, null));
+
+        ApprovalRequestDto settled = engine.getApprovalState(
+                "PURCHASE_ORDER", "po-uid-settle", company.getId()).orElseThrow();
+        assertThat(settled.status()).isEqualTo(ApprovalRequestStatus.APPROVED);
+        assertThat(settled.resolvedBy()).isEqualTo(pmUser.getId());
+        assertThat(settled.steps()).extracting(s -> s.status().name()).containsExactly("APPROVED", "SKIPPED");
+        assertThat(decisionService.inbox(PageRequest.of(0, 10))).isEmpty();
     }
 
     // ------------------------------------------------------------------

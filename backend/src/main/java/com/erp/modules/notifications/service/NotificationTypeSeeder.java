@@ -72,7 +72,7 @@ public class NotificationTypeSeeder {
                         "Batch {lotNumber} of {productName} expires on {expiryDate}. In stock: {qtyOnHand}.",
                         "/stock/batches"),
                 new TypeSpec("APPROVAL_PENDING",   "Approval Pending",
-                        "PURCHASE.PO.APPROVE", false,
+                        "APPROVALS.DECIDE", false,
                         NotificationSeverity.INFO,
                         "Approval required: {documentType} {documentUid}",
                         "{documentType} submitted by {submittedBy} requires your approval.",

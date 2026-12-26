@@ -562,6 +562,53 @@ class PurchaseOrderServiceImplTest {
     }
 
     @Test
+    void approvePo_byWhoeverSentIt_isRefused_evenAfterSomeoneElseCreatedTheOrder() {
+        PurchaseOrder po = stubPendingApprovalPo(31L, "PO-UID-31", 10L, new BigDecimal("100000000.00"), "APR-UID-1");
+        when(orders.findByUid("PO-UID-31")).thenReturn(Optional.of(po));
+        when(lines.findByPurchaseOrderIdOrderByLineNo(31L)).thenReturn(List.of());
+        when(approvalGate.queryState("PO-UID-31", 10L))
+                .thenReturn(Optional.of(engineState("PO-UID-31", ApprovalRequestStatus.PENDING)));   // sent by user 1
+        ApprovePoRequest req = new ApprovePoRequest("CO-UID-1", null);
+
+        RequestContext.set(new RequestContext.Principal(1L, "submitter", false, 10L, 20L, null));
+        assertThatThrownBy(() -> service.approvePo("PO-UID-31", req))
+                .isInstanceOf(com.erp.platform.common.api.ConflictException.class)
+                .hasMessageStartingWith("Someone else must approve this purchase order.");
+        verify(approvalGate, never()).settle(any(), any(), any());
+        verify(po, never()).setApprovalStatus(PoApprovalStatus.APPROVED);
+
+        // The approver's button closes the request in the inbox too.
+        asNonRootApprover();
+        assertThat(service.approvePo("PO-UID-31", req).approvalStatus()).isEqualTo("APPROVED");
+        verify(approvalGate).settle(po, com.erp.modules.approvals.domain.enums.DecisionAction.APPROVE, null);
+    }
+
+    @Test
+    void approvePo_withoutARequest_theCreatorCountsAsTheSubmitter() {
+        asNonRootApprover();
+        PurchaseOrder po = stubPendingApprovalPo(32L, "PO-UID-32", 10L, new BigDecimal("100000000.00"), null);
+        when(po.getCreatedBy()).thenReturn(8L);
+        when(orders.findByUid("PO-UID-32")).thenReturn(Optional.of(po));
+
+        assertThatThrownBy(() -> service.approvePo("PO-UID-32", new ApprovePoRequest("CO-UID-1", null)))
+                .isInstanceOf(com.erp.platform.common.api.ConflictException.class);
+        verify(po, never()).setApprovalStatus(PoApprovalStatus.APPROVED);
+    }
+
+    @Test
+    void approvePo_afterTheRequestWasWithdrawn_isRefused() {
+        asNonRootApprover();
+        PurchaseOrder po = stubPendingApprovalPo(33L, "PO-UID-33", 10L, new BigDecimal("100000000.00"), "APR-UID-1");
+        when(orders.findByUid("PO-UID-33")).thenReturn(Optional.of(po));
+        when(approvalGate.queryState("PO-UID-33", 10L))
+                .thenReturn(Optional.of(engineState("PO-UID-33", ApprovalRequestStatus.RECALLED)));
+
+        assertThatThrownBy(() -> service.approvePo("PO-UID-33", new ApprovePoRequest("CO-UID-1", null)))
+                .isInstanceOf(IllegalStateException.class);
+        verify(po, never()).setApprovalStatus(PoApprovalStatus.APPROVED);
+    }
+
+    @Test
     void approvePo_orderAlreadyDecided_isRefusedRatherThanOverwritten() {
         asNonRootApprover();
         PurchaseOrder po = stubDraftPo(22L, "PO-UID-22", 10L, new BigDecimal("100000000.00"));

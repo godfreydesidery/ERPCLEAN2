@@ -368,10 +368,9 @@ public class SalesOrderServiceImpl implements SalesOrderService {
 
         Optional<ApprovalRequestDto> existing = approvalEngine.getApprovalState(
                 APPROVAL_DOC_TYPE, order.getUid(), order.getCompanyId());
-        if (existing.isPresent()) {
-            // The approvals engine enforces one lifecycle per document uid (BR-APR-07/08): a
-            // terminal request cannot be reopened, and re-submitting one would surface a raw 409.
-            // Handle each existing state with clear guidance instead.
+        if (existing.isPresent() && !existing.get().status().isWithdrawn()) {
+            // A decided request is final (BR-APR-07/08) and re-submitting one would surface a raw
+            // 409, so each state gets clear guidance. A withdrawn one is reopened by the engine.
             ApprovalRequestStatus st = existing.get().status();
             if (st == ApprovalRequestStatus.PENDING) {
                 // Already awaiting a decision — idempotent no-op, don't double-submit.
@@ -380,7 +379,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
             if (st == ApprovalRequestStatus.APPROVED) {
                 throw new IllegalStateException("This order has already been approved.");
             }
-            // REJECTED / CANCELLED / RECALLED — closed and cannot be reopened for the same order.
+            // REJECTED — closed and cannot be reopened for the same order.
             throw new IllegalStateException(
                     "This order's previous approval is closed and cannot be reopened. "
                             + "Cancel this order and raise a new one to submit for approval again.");
@@ -640,9 +639,9 @@ public class SalesOrderServiceImpl implements SalesOrderService {
 
     /**
      * Approvals-engine gate at confirm (ADR-0022 D-7 seam): a PENDING request blocks confirm
-     * outright, a REJECTED one blocks it permanently. APPROVED, CANCELLED, RECALLED, or never
-     * submitted (empty) all proceed unchanged — backward compatible with orders that never went
-     * through {@link #submitForApproval(String)}.
+     * outright, a REJECTED one blocks it permanently. A CANCELLED, RECALLED or missing request
+     * only gets here for an order under the threshold: above it,
+     * {@link #autoSubmitForApprovalIfOverThreshold} has already sent the order for approval again.
      */
     private void assertApprovalClearance(SalesOrder order) {
         Optional<ApprovalRequestDto> state = approvalEngine.getApprovalState(
@@ -664,8 +663,8 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     /**
      * D-4: automatic amount-threshold approval gate, run BEFORE {@link #assertApprovalClearance}.
      *
-     * <p>When there is NO existing engine request for this order (never submitted, manually or
-     * automatically) and {@link SalesApprovalGate#requiresApproval} says it is over-threshold,
+     * <p>When this order has no engine request, or only a withdrawn one (ADR-0084 B-2: recalling
+     * the request must not free the order), and {@link SalesApprovalGate#requiresApproval} says it is over-threshold,
      * submits it — in its OWN independent transaction (persona UAT I3: {@link
      * SalesApprovalGate#submitIndependent}) so a genuinely policy-matched PENDING request survives
      * even though this method goes on to throw and roll back the enclosing confirm transaction.
@@ -690,7 +689,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     private void autoSubmitForApprovalIfOverThreshold(SalesOrder order) {
         Optional<ApprovalRequestDto> existing = approvalEngine.getApprovalState(
                 APPROVAL_DOC_TYPE, order.getUid(), order.getCompanyId());
-        if (existing.isPresent()) {
+        if (existing.isPresent() && !existing.get().status().isWithdrawn()) {
             return;
         }
 
