@@ -766,7 +766,7 @@
                           <span class="status-tag"
                                 [class.status-tag--info]="pay.tenderType === 'CASH'"
                                 [class.status-tag--ok]="pay.tenderType === 'MOBILE_MONEY'">
-                            {{ pay.tenderType === 'MOBILE_MONEY' ? 'Mobile Money' : pay.tenderType }}
+                            {{ pay.tenderType === 'MOBILE_MONEY' ? 'Mobile Money' : pay.tenderType === 'DEPOSIT' ? 'Booking deposit' : pay.tenderType }}
                           </span>
                         </td>
                         <td class="num">{{ pay.amount }}</td>

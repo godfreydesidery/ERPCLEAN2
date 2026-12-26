@@ -10,7 +10,7 @@ import type { BatchPick, ExpiredStockAction, LineBatchDto } from '../stock/batch
 export type InvoiceStatus = 'DRAFT' | 'FINALISED' | 'VOID';
 export type InvoiceDocumentType = 'INVOICE';
 export type VatStatus = 'STANDARD' | 'ZERO_RATED' | 'EXEMPT';
-export type TenderType = 'CASH' | 'MOBILE_MONEY';
+export type TenderType = 'CASH' | 'MOBILE_MONEY' | 'DEPOSIT';
 
 // ── SalesInvoiceDto ───────────────────────────────────────────────────────────
 
