@@ -6015,5 +6015,116 @@
   "returnPrintSlip": "Print slip",
   "@returnPrintSlip": {
     "description": "where: Return items dialog > done panel button"
+  },
+  "displaySection": "Customer display",
+  "@displaySection": {
+    "description": "where: Setup & diagnostics, customer display. Section heading"
+  },
+  "displayEnable": "A customer display is connected to this till",
+  "@displayEnable": {
+    "description": "where: Setup & diagnostics, customer display. Checkbox"
+  },
+  "displayKind": "Display type",
+  "@displayKind": {
+    "description": "where: Setup & diagnostics, customer display. Dropdown label"
+  },
+  "displayKindNumbers": "Numbers only (LED)",
+  "@displayKindNumbers": {
+    "description": "where: Setup & diagnostics, customer display. Option"
+  },
+  "displayKindText": "Two lines of text",
+  "@displayKindText": {
+    "description": "where: Setup & diagnostics, customer display. Option"
+  },
+  "displayCommands": "Command set",
+  "@displayCommands": {
+    "description": "where: Setup & diagnostics, customer display. Dropdown label, text displays"
+  },
+  "displayCommandsPlain": "Plain text",
+  "@displayCommandsPlain": {
+    "description": "where: Setup & diagnostics, customer display. Option; the other two are product names"
+  },
+  "displayPort": "COM port",
+  "@displayPort": {
+    "description": "where: Setup & diagnostics, customer display. Dropdown label"
+  },
+  "displayPortNone": "— choose —",
+  "@displayPortNone": {
+    "description": "where: Setup & diagnostics, customer display. Option"
+  },
+  "displayNoPorts": "No COM ports found. Plug the display in, install its USB driver if it has one, then open this screen again.",
+  "@displayNoPorts": {
+    "description": "where: Setup & diagnostics, customer display. Hint"
+  },
+  "displayBaud": "Speed (baud)",
+  "@displayBaud": {
+    "description": "where: Setup & diagnostics, customer display. Dropdown label"
+  },
+  "displayLights": "Use the TOTAL and CHANGE lights",
+  "@displayLights": {
+    "description": "where: Setup & diagnostics, customer display. Checkbox, numbers display"
+  },
+  "displayIdleText": "Text between sales",
+  "@displayIdleText": {
+    "description": "where: Setup & diagnostics, customer display. Field label, text displays"
+  },
+  "displayIdleHint": "Empty = the shop's name",
+  "@displayIdleHint": {
+    "description": "where: Setup & diagnostics, customer display. Field hint"
+  },
+  "displayTest": "Test display",
+  "@displayTest": {
+    "description": "where: Setup & diagnostics, customer display. Button"
+  },
+  "displayTestSentNumbers": "Sent to {port}. The display should read 12345.67. If not, try another speed or port.",
+  "@displayTestSentNumbers": {
+    "description": "where: Setup & diagnostics, customer display. Test result",
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "displayTestSentText": "Sent to {port}. The display should show TEST and 12,345.67. If not, try another speed, port or command set.",
+  "@displayTestSentText": {
+    "description": "where: Setup & diagnostics, customer display. Test result",
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "displayTestFailed": "Could not reach the display on {port}. Check the cable and that no other program uses the port.",
+  "@displayTestFailed": {
+    "description": "where: Setup & diagnostics, customer display. Test result",
+    "placeholders": {
+      "port": {
+        "type": "String"
+      }
+    }
+  },
+  "displayChoosePort": "Choose the COM port of the customer display.",
+  "@displayChoosePort": {
+    "description": "where: Setup & diagnostics, customer display. Message"
+  },
+  "poleWelcome": "WELCOME",
+  "@poleWelcome": {
+    "description": "ON THE DISPLAY: 20 characters at most, plain ASCII"
+  },
+  "poleTotal": "TOTAL",
+  "@poleTotal": {
+    "description": "ON THE DISPLAY: keep short, plain ASCII"
+  },
+  "polePaid": "PAID",
+  "@polePaid": {
+    "description": "ON THE DISPLAY: keep short, plain ASCII"
+  },
+  "poleChange": "CHANGE",
+  "@poleChange": {
+    "description": "ON THE DISPLAY: keep short, plain ASCII"
+  },
+  "poleThanks": "THANK YOU",
+  "@poleThanks": {
+    "description": "ON THE DISPLAY: 20 characters at most, plain ASCII"
   }
 }

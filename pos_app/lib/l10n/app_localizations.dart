@@ -7036,6 +7036,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Print slip'**
   String get returnPrintSlip;
+
+  /// where: Setup & diagnostics, customer display. Section heading
+  ///
+  /// In en, this message translates to:
+  /// **'Customer display'**
+  String get displaySection;
+
+  /// where: Setup & diagnostics, customer display. Checkbox
+  ///
+  /// In en, this message translates to:
+  /// **'A customer display is connected to this till'**
+  String get displayEnable;
+
+  /// where: Setup & diagnostics, customer display. Dropdown label
+  ///
+  /// In en, this message translates to:
+  /// **'Display type'**
+  String get displayKind;
+
+  /// where: Setup & diagnostics, customer display. Option
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers only (LED)'**
+  String get displayKindNumbers;
+
+  /// where: Setup & diagnostics, customer display. Option
+  ///
+  /// In en, this message translates to:
+  /// **'Two lines of text'**
+  String get displayKindText;
+
+  /// where: Setup & diagnostics, customer display. Dropdown label, text displays
+  ///
+  /// In en, this message translates to:
+  /// **'Command set'**
+  String get displayCommands;
+
+  /// where: Setup & diagnostics, customer display. Option; the other two are product names
+  ///
+  /// In en, this message translates to:
+  /// **'Plain text'**
+  String get displayCommandsPlain;
+
+  /// where: Setup & diagnostics, customer display. Dropdown label
+  ///
+  /// In en, this message translates to:
+  /// **'COM port'**
+  String get displayPort;
+
+  /// where: Setup & diagnostics, customer display. Option
+  ///
+  /// In en, this message translates to:
+  /// **'— choose —'**
+  String get displayPortNone;
+
+  /// where: Setup & diagnostics, customer display. Hint
+  ///
+  /// In en, this message translates to:
+  /// **'No COM ports found. Plug the display in, install its USB driver if it has one, then open this screen again.'**
+  String get displayNoPorts;
+
+  /// where: Setup & diagnostics, customer display. Dropdown label
+  ///
+  /// In en, this message translates to:
+  /// **'Speed (baud)'**
+  String get displayBaud;
+
+  /// where: Setup & diagnostics, customer display. Checkbox, numbers display
+  ///
+  /// In en, this message translates to:
+  /// **'Use the TOTAL and CHANGE lights'**
+  String get displayLights;
+
+  /// where: Setup & diagnostics, customer display. Field label, text displays
+  ///
+  /// In en, this message translates to:
+  /// **'Text between sales'**
+  String get displayIdleText;
+
+  /// where: Setup & diagnostics, customer display. Field hint
+  ///
+  /// In en, this message translates to:
+  /// **'Empty = the shop\'s name'**
+  String get displayIdleHint;
+
+  /// where: Setup & diagnostics, customer display. Button
+  ///
+  /// In en, this message translates to:
+  /// **'Test display'**
+  String get displayTest;
+
+  /// where: Setup & diagnostics, customer display. Test result
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to {port}. The display should read 12345.67. If not, try another speed or port.'**
+  String displayTestSentNumbers(String port);
+
+  /// where: Setup & diagnostics, customer display. Test result
+  ///
+  /// In en, this message translates to:
+  /// **'Sent to {port}. The display should show TEST and 12,345.67. If not, try another speed, port or command set.'**
+  String displayTestSentText(String port);
+
+  /// where: Setup & diagnostics, customer display. Test result
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the display on {port}. Check the cable and that no other program uses the port.'**
+  String displayTestFailed(String port);
+
+  /// where: Setup & diagnostics, customer display. Message
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the COM port of the customer display.'**
+  String get displayChoosePort;
+
+  /// ON THE DISPLAY: 20 characters at most, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'WELCOME'**
+  String get poleWelcome;
+
+  /// ON THE DISPLAY: keep short, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'TOTAL'**
+  String get poleTotal;
+
+  /// ON THE DISPLAY: keep short, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'PAID'**
+  String get polePaid;
+
+  /// ON THE DISPLAY: keep short, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'CHANGE'**
+  String get poleChange;
+
+  /// ON THE DISPLAY: 20 characters at most, plain ASCII
+  ///
+  /// In en, this message translates to:
+  /// **'THANK YOU'**
+  String get poleThanks;
 }
 
 class _AppLocalizationsDelegate

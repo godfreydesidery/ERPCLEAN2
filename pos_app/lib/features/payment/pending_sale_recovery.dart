@@ -12,6 +12,7 @@ import '../../models/sale.dart';
 import '../../state/pending_sale_store.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
+import '../../services/customer_display/customer_display.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../receipt/receipt_view.dart';
@@ -54,10 +55,12 @@ bool _resolving = false;
 Future<bool> resolvePendingSale(BuildContext context, WidgetRef ref) async {
   if (_resolving) return false;
   _resolving = true;
+  final display = ref.read(customerDisplayProvider);
   try {
     return await _resolvePendingSale(context, ref);
   } finally {
     _resolving = false;
+    display.saleEnded();
   }
 }
 
@@ -126,6 +129,7 @@ Future<bool> _settlePosted(BuildContext context, WidgetRef ref,
     await ref.read(receiptJournalProvider).add(receipt);
   }
   if (!context.mounted) return true;
+  if (receipt != null) ref.read(customerDisplayProvider).paid(receipt);
   showToast(
       context,
       lookup.invoiceNumber == null
@@ -182,6 +186,7 @@ Future<bool> _settleNeverPosted(
     }
     await ref.read(receiptJournalProvider).add(receipt);
     if (!context.mounted) return true;
+    ref.read(customerDisplayProvider).paid(receipt);
     showToast(context, context.l10n.pendingSettled, ok: true);
     await showReceiptSheet(context, ref, receipt);
     return true;
