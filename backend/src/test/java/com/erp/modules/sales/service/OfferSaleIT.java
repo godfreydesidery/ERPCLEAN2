@@ -479,7 +479,7 @@ class OfferSaleIT extends PostgresIntegrationTest {
         asCashier();
         PosSaleRequest late = new PosSaleRequest(sessionUid, customerId, null, "TZS",
                 List.of(line(soap, "1")), null, null, null, null, null, null, null, null, null,
-                null, 1, new BigDecimal("1062"), Instant.now().minusSeconds(3600), null, null);
+                null, null, 1, new BigDecimal("1062"), Instant.now().minusSeconds(3600), null, null);
 
         SalesInvoiceDto again = saleService.processTillSale("pending-1", late);
 
