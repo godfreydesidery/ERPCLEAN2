@@ -23,6 +23,9 @@ export type AdjustmentReason =
   | 'EXPIRY'
   | 'RECEIPT_CORRECTION'
   | 'OPENING_STOCK'
+  /** Written by a write-off only; never offered on an adjustment (ADR-0085 B-1). */
+  | 'WASTE'
+  | 'STAFF_MEAL'
   | 'OTHER';
 
 /** A reason this user may use, and in which direction (ADR-0084 C-1). */

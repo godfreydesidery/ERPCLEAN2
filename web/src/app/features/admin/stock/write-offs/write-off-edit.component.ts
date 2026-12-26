@@ -1,7 +1,9 @@
-import { Component, OnInit, inject, input, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, booleanAttribute, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Observable } from 'rxjs';
+import { Observable, map, switchMap } from 'rxjs';
+import { SessionStore } from '../../../../core/auth/session.store';
 import { AlertService } from '../../../../core/feedback/alert.service';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
 import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
@@ -10,7 +12,7 @@ import { BatchContextService } from '../batches/batch-context.service';
 import { BatchChoiceDto } from '../batches/stock-batch.model';
 import { StockBatchService } from '../batches/stock-batch.service';
 import { StockLocationService } from '../locations/stock-location.service';
-import { WRITE_OFF_REASONS, WriteOffDto, WriteOffReason } from './write-off.model';
+import { KITCHEN_REASONS, WRITE_OFF_REASONS, WriteOffDto, WriteOffReason } from './write-off.model';
 import { WriteOffService } from './write-off.service';
 
 interface LineForm {
@@ -24,7 +26,11 @@ interface LineForm {
   unbatchedQty: number | null;
 }
 
-/** Create or edit a draft write-off. Routes: /admin/stock/write-offs/create and .../uid/:uid/edit. */
+/**
+ * Create or edit a draft write-off. Routes: /admin/stock/write-offs/create, .../uid/:uid/edit, and
+ * /admin/restaurant/waste for the kitchen (Waste or Staff meal only). Someone who may not open the
+ * write-off list has their entry sent for approval at once, since they could not come back to it.
+ */
 @Component({
   selector: 'app-write-off-edit',
   imports: [FormsModule, RouterLink, AppDatePipe, UidPickerComponent],
@@ -38,7 +44,16 @@ export class WriteOffEditComponent implements OnInit {
   private readonly alerts = inject(AlertService);
   private readonly router = inject(Router);
 
+  private readonly session = inject(SessionStore);
+
   readonly uid = input<string>();
+  /** Opened from the restaurant menu. */
+  readonly kitchen = input(false, { transform: booleanAttribute });
+  readonly sendsAtOnce = computed(
+    () => this.kitchen() || !this.session.hasPermission('INVENTORY.EXPIRY.VIEW'),
+  );
+  /** The draft already saved when sending it for approval failed; the next try changes it. */
+  private savedUid: string | null = null;
 
   readonly state = signal<'loading' | 'idle' | 'error' | 'locked'>('idle');
   readonly companyId = signal('');
@@ -50,13 +65,15 @@ export class WriteOffEditComponent implements OnInit {
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
 
-  protected readonly reasons = WRITE_OFF_REASONS;
+  readonly reasons = computed(() => (this.kitchen() ? KITCHEN_REASONS : WRITE_OFF_REASONS));
+  readonly forKitchen = computed(() => this.reason() === 'WASTE' || this.reason() === 'STAFF_MEAL');
   private nextKey = 0;
 
   readonly searchProducts = (q: string): Observable<readonly UidOption[]> =>
     this.context.searchProducts(this.companyId(), q);
 
   ngOnInit(): void {
+    if (this.kitchen()) this.reason.set('WASTE');
     this.context.company().subscribe({
       next: (c) => this.companyId.set(c?.id ?? ''),
       error: () => this.error.set('Could not load the company.'),
@@ -69,7 +86,12 @@ export class WriteOffEditComponent implements OnInit {
           const main = rows.find((l) => l.isDefault);
           if (main && !this.uid() && !this.locationUid()) this.onLocation(main.uid);
         },
-        error: () => this.error.set('Could not load the stock locations.'),
+        error: (err: unknown) =>
+          this.error.set(
+            err instanceof HttpErrorResponse && err.status === 403
+              ? 'You may not see the stock locations. Ask a manager to give you that permission.'
+              : 'Could not load the stock locations.',
+          ),
       });
     }
     const uid = this.uid();
@@ -153,7 +175,12 @@ export class WriteOffEditComponent implements OnInit {
           this.patch(key, { batches: c.batches, unbatchedQty: c.unbatchedQty });
         }
       },
-      error: () => this.error.set('Could not load the batches.'),
+      error: (err: unknown) => {
+        // Without the right to see batches the line is saved with no batch.
+        if (!(err instanceof HttpErrorResponse && err.status === 403)) {
+          this.error.set('Could not load the batches.');
+        }
+      },
     });
   }
 
@@ -172,9 +199,14 @@ export class WriteOffEditComponent implements OnInit {
         quantity: l.quantity.trim().replace(/,/g, ''),
       })),
     };
-    const uid = this.uid();
+    const uid = this.uid() ?? this.savedUid;
     this.saving.set(true);
-    (uid ? this.writeOffs.update(uid, request) : this.writeOffs.create(request)).subscribe({
+    const saved$ = uid ? this.writeOffs.update(uid, request) : this.writeOffs.create(request);
+    if (this.sendsAtOnce()) {
+      this.saveAndSend(saved$);
+      return;
+    }
+    saved$.subscribe({
       next: (doc) => {
         this.saving.set(false);
         this.alerts.success('Write-off saved');
@@ -185,6 +217,29 @@ export class WriteOffEditComponent implements OnInit {
         this.error.set(serverMessage(err, 'Could not save the write-off.'));
       },
     });
+  }
+
+  private saveAndSend(saved$: Observable<WriteOffDto>): void {
+    saved$
+      .pipe(
+        switchMap((doc) => {
+          this.savedUid = doc.uid;
+          return this.writeOffs.submit(doc.uid).pipe(map(() => doc));
+        }),
+      )
+      .subscribe({
+        next: (doc) => {
+          this.saving.set(false);
+          this.savedUid = null;
+          this.alerts.success('Sent for approval', doc.number);
+          this.note.set('');
+          this.lines.set([this.emptyLine()]);
+        },
+        error: (err: unknown) => {
+          this.saving.set(false);
+          this.error.set(serverMessage(err, 'Could not send it for approval. Please try again.'));
+        },
+      });
   }
 
   private problem(): string | null {

@@ -721,7 +721,7 @@
                                               </span>
                                             </td>
                                             <td class="num">{{ m.quantity }}</td>
-                                            <td class="small">{{ m.reasonCode ?? '—' }}</td>
+                                            <td class="small">{{ (m.reasonCode | enumLabel) || '—' }}</td>
                                             <td class="small text-muted">{{ m.note ?? '—' }}</td>
                                             <td class="mono small text-muted">{{ m.sourceDocumentType ?? '—' }}</td>
                                           </tr>

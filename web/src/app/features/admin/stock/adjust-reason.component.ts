@@ -12,6 +12,8 @@ export const ADJUSTMENT_REASON_LABELS: Readonly<Record<AdjustmentReason, string>
   DAMAGE: 'Damaged goods',
   EXPIRY: 'Expired goods',
   SHRINKAGE: 'Missing goods',
+  WASTE: 'Waste',
+  STAFF_MEAL: 'Staff meal',
   OTHER: 'Other',
 };
 

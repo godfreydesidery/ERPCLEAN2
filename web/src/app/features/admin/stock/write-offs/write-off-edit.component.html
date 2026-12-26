@@ -1,8 +1,15 @@
 <section class="admin-page">
   <div class="erp-page-head">
     <div class="erp-page-head__titles">
-      <a class="small text-muted" routerLink="/admin/stock/write-offs">Back to write-offs</a>
-      <h1>{{ uid() ? 'Edit write-off' : 'New write-off' }}</h1>
+      @if (kitchen()) {
+        <h1>Waste and staff meals</h1>
+        <p class="subtitle">Record food that was thrown away or eaten by staff. A manager approves it before stock changes.</p>
+      } @else {
+        @if (!sendsAtOnce()) {
+          <a class="small text-muted" routerLink="/admin/stock/write-offs">Back to write-offs</a>
+        }
+        <h1>{{ uid() ? 'Edit write-off' : 'New write-off' }}</h1>
+      }
     </div>
   </div>
 
@@ -31,7 +38,7 @@
                 <label class="form-label" for="woReasonInput">Reason</label>
                 <select id="woReasonInput" name="woReasonInput" class="form-select form-select-sm"
                         [ngModel]="reason()" (ngModelChange)="reason.set($event)">
-                  @for (r of reasons; track r.value) {
+                  @for (r of reasons(); track r.value) {
                     <option [value]="r.value">{{ r.label }}</option>
                   }
                 </select>
@@ -48,6 +55,9 @@
         <div class="erp-card mb-3">
           <div class="erp-card__head"><h2>Lines</h2></div>
           <div class="erp-card__body">
+            @if (forKitchen()) {
+              <p class="text-muted small">You can choose a dish. Its ingredients are then taken out of stock.</p>
+            }
             @for (line of lines(); track line.key; let i = $index) {
               <fieldset class="row g-2 align-items-start mb-2 border-bottom pb-2">
                 <legend class="visually-hidden">Line {{ i + 1 }}</legend>
@@ -94,8 +104,12 @@
           <p class="text-danger small" role="alert">{{ msg }}</p>
         }
         <div class="d-flex gap-2">
-          <button type="submit" class="btn btn-primary" [disabled]="saving()">Save draft</button>
-          <a class="btn btn-outline-secondary" routerLink="/admin/stock/write-offs">Cancel</a>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">
+            {{ sendsAtOnce() ? 'Send for approval' : 'Save draft' }}
+          </button>
+          @if (!sendsAtOnce()) {
+            <a class="btn btn-outline-secondary" routerLink="/admin/stock/write-offs">Cancel</a>
+          }
         </div>
       </form>
     }
