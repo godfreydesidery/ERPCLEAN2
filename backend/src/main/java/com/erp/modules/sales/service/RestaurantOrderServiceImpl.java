@@ -93,6 +93,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -364,8 +365,21 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         }
     }
 
+    /** A ULID. */
+    private static final Pattern TILL_UID =
+            Pattern.compile("(?i)[0-7][0-9A-HJKMNP-TV-Z]{25}");
+
     @Override
     public RestaurantOrderDto addLine(String uid, AddRestaurantOrderLineRequest req) {
+        String lineUid = tillLineUid(req.uid());
+        if (lineUid != null) {
+            // Asked again after a lost answer: nothing to do, whatever has happened to the line
+            // or the order since.
+            var known = lock(uid);
+            if (isOnOrder(known, lineUid)) {
+                return toDto(known);
+            }
+        }
         var order = lockLive(uid);
         Product product = requireSellable(order.getCompanyId(), req.productId());
         // ADR-0073 D-3: only what this branch sells. Add-ons below are not checked — they come with
@@ -384,10 +398,12 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         short course = req.course() != null ? req.course() : 1;
         boolean held = Boolean.TRUE.equals(req.held());
         Choice choice = resolveChoice(order.getCompanyId(), product, req.modifierOptionUids());
+        List<NewAddOn> addOns = newAddOns(order, lineUid, choice.priced(), req.addOnUids());
         // An add-on the kitchen has run out of is refused too, unlike the branch menu above.
         List<SoldOutService.Wanted> wanted = new ArrayList<>();
         wanted.add(new SoldOutService.Wanted(product.getId(), unit.getId(), qty));
-        choice.priced().forEach(o -> wanted.add(new SoldOutService.Wanted(o.getProductId(), null, qty)));
+        addOns.forEach(a -> wanted.add(
+                new SoldOutService.Wanted(a.option().getProductId(), null, qty)));
         String note = composeNote(choice.instructions(), blankToNull(req.note()));
         Long actor = scope.actorId();
         Instant now = Instant.now();
@@ -398,7 +414,7 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         // no sugar" is not "one tea").
         Set<Long> parents = all.stream().map(RestaurantOrderLine::getParentLineId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());
-        var existing = note != null || !choice.isEmpty() ? null : all.stream()
+        var existing = lineUid != null || note != null || !choice.isEmpty() ? null : all.stream()
                 .filter(l -> l.isPending() && l.getNote() == null && !l.isChild()
                         && !parents.contains(l.getId())
                         && l.getCourse() == course && l.isHeld() == held
@@ -415,13 +431,15 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
             int lineNo = lines.findMaxLineNo(order.getId());
             var line = new RestaurantOrderLine(order, ++lineNo, product.getId(), unit.getId(), qty,
                     note, actor);
+            line.useTillUid(lineUid);
             line.plan(course, held, actor, now);
             line = lines.save(line);
             // Priced add-ons become child lines: priced, taxed and stock-deducted like any line.
-            for (var opt : choice.priced()) {
-                Product addOn = requireSellable(order.getCompanyId(), opt.getProductId());
+            for (var a : addOns) {
+                Product addOn = requireSellable(order.getCompanyId(), a.option().getProductId());
                 var child = new RestaurantOrderLine(order, ++lineNo, addOn.getId(),
                         addOn.getBaseUnit().getId(), qty, null, actor);
+                child.useTillUid(a.uid());
                 child.attachTo(line.getId());
                 child.plan(course, held, actor, now);
                 lines.save(child);
@@ -430,6 +448,56 @@ public class RestaurantOrderServiceImpl implements RestaurantOrderService {
         order.reopenAfterChange();
         touch(order);
         return toDto(order);
+    }
+
+    /** An add-on line to make, with the till's uid for it when it named one. */
+    private record NewAddOn(ModifierOption option, String uid) {}
+
+    /**
+     * The add-on lines to make for the priced choices. One whose uid is already on this order is
+     * not made again.
+     */
+    private List<NewAddOn> newAddOns(RestaurantOrder order, String lineUid,
+                                     List<ModifierOption> priced, Map<String, String> tillUids) {
+        List<NewAddOn> out = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        if (lineUid != null) {
+            seen.add(lineUid);
+        }
+        for (var option : priced) {
+            String addOnUid = tillLineUid(tillUids == null ? null : tillUids.get(option.getUid()));
+            if (addOnUid != null) {
+                if (!seen.add(addOnUid)) {
+                    throw new IllegalArgumentException("The same item reference was sent twice.");
+                }
+                if (isOnOrder(order, addOnUid)) {
+                    continue;
+                }
+            }
+            out.add(new NewAddOn(option, addOnUid));
+        }
+        return out;
+    }
+
+    private static String tillLineUid(String uid) {
+        if (uid == null || uid.isBlank()) {
+            return null;
+        }
+        if (!TILL_UID.matcher(uid).matches()) {
+            throw new IllegalArgumentException("The item reference sent by the till is not valid.");
+        }
+        return uid;
+    }
+
+    private boolean isOnOrder(RestaurantOrder order, String lineUid) {
+        var known = lines.findByCompanyIdAndUidIn(order.getCompanyId(), List.of(lineUid));
+        if (known.isEmpty()) {
+            return false;
+        }
+        if (!known.get(0).getRestaurantOrderId().equals(order.getId())) {
+            throw new IllegalArgumentException("This item is already on another order.");
+        }
+        return true;
     }
 
     /**

@@ -24,6 +24,7 @@ import com.erp.modules.sales.domain.dto.OfflineSyncRequest.OfflineSale;
 import com.erp.modules.sales.domain.dto.OfflineSyncRequest.OfflineTip;
 import com.erp.modules.sales.domain.dto.OfflineSyncResultDto;
 import com.erp.modules.sales.domain.dto.RestaurantOrderDto;
+import com.erp.modules.sales.domain.dto.SaveModifierGroupRequest;
 import com.erp.modules.sales.domain.dto.SetSoldOutRequest;
 import com.erp.modules.sales.domain.dto.UpdateRestaurantSettingsRequest;
 import com.erp.modules.sales.domain.dto.VoidInvoiceRequest;
@@ -39,6 +40,7 @@ import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.security.RequestContext;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.erp.platform.common.domain.Ulid;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -48,6 +50,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
@@ -583,6 +586,124 @@ class RestaurantOfflineIT extends RestaurantItSupport {
         assertThat(result.message()).isNull();
         assertThat(count("restaurant_order_lines WHERE sent_at = created_at")).isZero();
         assertThat(count("restaurant_order_lines")).isEqualTo(1);
+    }
+
+    @Test
+    void aHeldLineSentOffline_isNoLongerHeld() {
+        RestaurantOrderDto order = orders.open(
+                new CreateRestaurantOrderRequest(null, table1.uid(), null, null));
+        var known = orders.addLine(order.uid(), new AddRestaurantOrderLineRequest(
+                tacos.id(), pcsId, BigDecimal.ONE, null, null, null, true)).lines().get(0);
+        var t = new Till();
+        var sentAt = Instant.now().minusSeconds(5).truncatedTo(ChronoUnit.MILLIS);
+        var resent = new OfflineOrderLine(known.uid(), null, tacos.id(), pcsId, BigDecimal.ONE,
+                null, (short) 1, false, sentAt, sentAt, (short) 1, null);
+
+        offline.sync(t.batch(List.of(t.order(order.uid(), null, resent)), List.of()));
+
+        var line = orders.get(order.uid()).lines().get(0);
+        assertThat(line.status()).isEqualTo(RestaurantOrderLineStatus.SENT);
+        assertThat(line.held()).isFalse();
+    }
+
+    @Test
+    void theSameAddSentTwice_addsOneLine_andNeverMerges() {
+        RestaurantOrderDto order = openWith(tacos);
+        String uid = Ulid.next();
+
+        orders.addLine(order.uid(), withUid(tacos, uid));
+        var again = orders.addLine(order.uid(), withUid(tacos, uid));
+
+        assertThat(again.lines()).hasSize(2)
+                .allSatisfy(l -> assertThat(l.quantity()).isEqualByComparingTo("1"));
+        assertThat(again.lines()).extracting(l -> l.uid()).contains(uid);
+        orders.send(order.uid());
+        assertThat(orders.addLine(order.uid(), withUid(tacos, uid)).lines()).hasSize(2);
+        String other = orders.open(new CreateRestaurantOrderRequest(
+                RestaurantOrderType.TAKEAWAY, null, null, null)).uid();
+        assertThatThrownBy(() -> orders.addLine(other, withUid(tacos, uid)))
+                .hasMessage("This item is already on another order.");
+        assertThatThrownBy(() -> orders.addLine(other, withUid(tacos, "not-a-ulid")))
+                .hasMessage("The item reference sent by the till is not valid.");
+    }
+
+    @Test
+    void anOldAddRequest_readsAndMergesAsBefore() throws IOException {
+        var old = mapper.readValue("{\"productId\":\"" + tacos.id() + "\",\"unitId\":\"" + pcsId
+                + "\"}", AddRestaurantOrderLineRequest.class);
+        assertThat(old.uid()).isNull();
+        assertThat(old.addOnUids()).isNull();
+        RestaurantOrderDto order = openWith(tacos);
+
+        var lines = orders.addLine(order.uid(), old).lines();
+
+        assertThat(lines).singleElement()
+                .satisfies(l -> assertThat(l.quantity()).isEqualByComparingTo("2"));
+    }
+
+    @Test
+    void twoLinesOfOne_billAndCountAsOneLineOfTwo() {
+        setRootCtx();
+        soldOut.set(new SetSoldOutRequest(null, tacos.uid(), new BigDecimal("4")));
+        setCashierCtx();
+        String merged = orders.open(new CreateRestaurantOrderRequest(
+                RestaurantOrderType.TAKEAWAY, null, null, null)).uid();
+        orders.addLine(merged, item(tacos));
+        orders.addLine(merged, item(tacos));
+        String split = orders.open(new CreateRestaurantOrderRequest(
+                RestaurantOrderType.TAKEAWAY, null, null, null)).uid();
+        orders.addLine(split, withUid(tacos, Ulid.next()));
+        orders.addLine(split, withUid(tacos, Ulid.next()));
+
+        assertThat(soldOut.list(null)).singleElement()
+                .satisfies(s -> assertThat(s.remaining()).isEqualByComparingTo("0"));
+        var one = orders.bill(merged, new BillRestaurantOrderRequest(customerId, "TZS"));
+        var two = orders.bill(split, new BillRestaurantOrderRequest(customerId, "TZS"));
+        assertThat(one.lines().get(0).quantity()).isEqualByComparingTo("2");
+        assertThat(two.lines()).singleElement()
+                .satisfies(l -> assertThat(l.quantity()).isEqualByComparingTo("2"));
+        assertThat(two.vatTotal()).isEqualByComparingTo("4320");
+        assertThat(two.grossTotal()).isEqualByComparingTo(one.grossTotal());
+    }
+
+    @Test
+    void anAddWhoseAnswerWasLost_thenSyncedOffline_staysOneLineWithItsAddOn() {
+        setRootCtx();
+        ProductDto syrup = menuItem("Syrup extra", "1000", "Drinks");
+        menu.createGroup(new SaveModifierGroupRequest("Extras", (short) 0, null, 2, null,
+                List.of(new SaveModifierGroupRequest.Option(null, "Syrup", syrup.uid(), null)),
+                List.of(latte.uid())));
+        String option = menu.listGroups().get(0).options().get(0).uid();
+        setCashierCtx();
+        String orderUid = orders.open(
+                new CreateRestaurantOrderRequest(null, table1.uid(), null, null)).uid();
+        String uid = Ulid.next();
+        String addOnUid = Ulid.next();
+        var add = new AddRestaurantOrderLineRequest(latte.id(), pcsId, BigDecimal.ONE, null,
+                List.of(option), null, null, uid, Map.of(option, addOnUid, "unknown", "ignored"));
+        orders.addLine(orderUid, add);
+        assertThat(orders.addLine(orderUid, add).lines()).extracting(l -> l.uid())
+                .containsExactlyInAnyOrder(uid, addOnUid);
+        var t = new Till();
+        var sentAt = Instant.now().minusSeconds(5).truncatedTo(ChronoUnit.MILLIS);
+        var parent = new OfflineOrderLine(uid, null, latte.id(), pcsId, BigDecimal.ONE, null,
+                (short) 1, false, sentAt, sentAt, (short) 1, null);
+        var child = new OfflineOrderLine(addOnUid, uid, syrup.id(), pcsId, BigDecimal.ONE, null,
+                (short) 1, false, sentAt, sentAt, (short) 1, null);
+
+        var result = offline.sync(t.batch(List.of(t.order(orderUid, null, parent, child)),
+                List.of())).restaurantOrders().get(0);
+
+        assertThat(result.status()).isEqualTo("SAVED");
+        assertThat(result.message()).isNull();
+        assertThat(orders.get(orderUid).lines()).hasSize(2)
+                .allSatisfy(l -> assertThat(l.status()).isEqualTo(RestaurantOrderLineStatus.SENT));
+        assertThat(orders.addLine(orderUid, add).lines()).hasSize(2);
+    }
+
+    private AddRestaurantOrderLineRequest withUid(ProductDto p, String uid) {
+        return new AddRestaurantOrderLineRequest(p.id(), pcsId, BigDecimal.ONE, null, null, null,
+                null, uid, null);
     }
 
     @Test

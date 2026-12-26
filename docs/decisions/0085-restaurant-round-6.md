@@ -195,7 +195,7 @@ the internet is back."); split, merge, transfer, move table ("Not possible witho
 order, still unsent on the server (not sent, not voided), and the request has `sentAt` (its slip was printed offline; the add's answer was lost, or it was added online just before the outage). It is then
 recorded as sent, with that time, round, sender and station; quantity, price and note stay as the server has them, and a different quantity is named in the order result's `message`. A line already sent or
 voided is untouched (first one wins, no error), as is every line of a cancelled or paid order. Such a line's `created_at` is moved to its `sent_at`, so the mark below covers it without a migration;
-"only N left" then counts it from when it was sent. Lines a phone or the web added meanwhile stay.
+"only N left" then counts it from when it was sent. Its held flag is cleared. Lines a phone or the web added meanwhile stay.
 A paid order with lines or quantities the guest was not billed for: these move to a new open order on the same table (`followOnOrderUid`). A billed line voided meanwhile: the sale posts as charged
 and is flagged; when it was voided as MADE the flag says its stock left twice. After reconnecting, the floor stays locked ("Sending orders") until the sync has answered.
 Lines sent offline are stored with `created_at` = `sent_at`; the station feed and kitchen display leave them out, so no slip prints twice. Their station is kept, the Z-read needs it.
@@ -208,6 +208,11 @@ refuses for it, and synced lines count from the time they were sent. Tips commit
 - `restaurantOrders[]` (at most 200; handled after shifts and before sales): `{clientKey, orderUid?, offlineNumber, orderType, tableUid?, guestCount?, customerName?, notes?, openedAt, waiterUid?,
   waiterUnconfirmed?, billedAt?, billedTotal?, lines[{uid, parentUid?, productId, unitId, quantity, note?, course, held, addedAt, sentAt?, round?, sentByUid?}]}`. A line the server gave
   the till is sent the same way, with its `uid`, `productId`, `unitId` and `quantity` as the server had them, plus `sentAt`, `round`, `sentByUid`. `message` can be set on a `SAVED` order (quantity differs).
+- `POST /api/v1/restaurant/orders/uid/{uid}/lines` (the only request that adds lines online; opening an order takes none) takes two optional fields, so an add whose answer was lost can be repeated, or
+  synced offline, without a second line: `uid` (ULID made by the till) and `addOnUids` (map of modifierOptionUid to line uid, for priced options). A line with a `uid` is never merged into an unsent one.
+  A `uid` already on this order returns the order unchanged, add-ons included, even when the line was changed, sent or voided since, or the order paid; on another order, or not a ULID, it is refused.
+  An option not chosen or not priced is ignored. Without the fields, adding behaves as before. A line removed before sending is gone, so repeating its add puts it back.
+  Two lines of 1 give the same quantities, sold-out count and stock as one line of 2; and the bill groups them into one row with the same VAT. Only the kitchen slip and the order screen show two rows of 1.
 - `sales[].restaurant`: `{clientKey, orderUid?, lines[{uid, quantity}], serviceChargePercent, serviceChargeAmount, tips[{tenderType, amount, reference?}]}`. `sales[].lines` holds the food only;
   `grossTotal` includes the charge; tips are outside `tenders`.
 - The answer gains `restaurantOrders[]`: `{clientKey, orderUid, orderNumber, status: SAVED|REFUSED|DEFERRED, followOnOrderUid?, message?}`. An order missing from the answer is sent again.

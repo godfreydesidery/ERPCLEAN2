@@ -138,6 +138,13 @@ public class RestaurantOrderLine extends UidEntity {
         this.createdBy         = createdBy;
     }
 
+    /** The uid a till made for this line, so that sending the same add again adds nothing. */
+    public void useTillUid(String tillUid) {
+        if (tillUid != null) {
+            setUid(tillUid);
+        }
+    }
+
     /**
      * A NEW line made on a till without internet: the till's own uid, and when it was added there.
      * A line the till had already sent gets its send time, which is how the kitchen feed knows its
@@ -155,6 +162,7 @@ public class RestaurantOrderLine extends UidEntity {
      */
     public void recordSentOffline(short round, Long stationId, Long by, Instant at) {
         markSent(round, stationId, by, at);
+        this.held      = false;
         this.createdAt = at;
         this.updatedBy = by;
         this.updatedAt = Instant.now();
