@@ -175,5 +175,56 @@ minutes run from sent out to delivered. `reservations` rows by day: `{date, book
 
 ## D. Without internet
 
-Designed in detail before it is built, once A to C are merged. One main till per branch (`pos_tills.restaurant_offline_main`) opens orders, prints slips, bills and takes
-payment; other devices show OFFLINE and wait. Each order syncs once, by `offline_client_key`.
+One main till per branch (`pos_tills.restaurant_offline_main`) opens orders, prints slips, bills and takes payment; other devices show "No internet. Use the main till." and wait.
+V141 already holds what this needs: no migration and no permission code. It builds on ADR-0068: the queue, the holding of refused sales and the review stay as they are.
+
+**D-1. The main till.** `PUT /api/v1/pos/tills/uid/{uid}/restaurant-offline` `{main}`, `POS.TILL.MANAGE`. The till must be allowed offline and not be a phone till. Choosing one clears the
+branch's previous one in the same transaction. `PosTillDto` gains `restaurantOfflineMain`; when it is absent (older server) the till keeps today's offline screen.
+Online, the main till saves tables, live orders, stations, category routes, choices, settings and the sold-out list every 20 seconds, also while an order is open.
+
+**D-2. Allowed offline.** Open DINE_IN and TAKEAWAY orders; add to orders already on the till; change or remove items added offline and not yet sent; send slips to printers this till reaches
+(otherwise "{station} has no printer on this till. Tell them yourself."); print the bill; pay by cash, mobile money or card, mixed on one bill, with tips. Walk-in customer only.
+Refused, each with its message: void, cancel, discount and removing the charge ("This needs a manager and the internet."); changing an item from before the outage ("This item can be changed when
+the internet is back."); split, merge, transfer, move table ("Not possible without internet."); deliveries, bookings, tip payout, sold-out changes ("This needs the internet."); using a deposit
+("The deposit cannot be used without internet. Take the full bill and give the deposit back later, or wait.").
+
+**D-3. Numbers and keys.** An order prints as `R-{device}-{000012}`; the server gives its ordinary number at sync. `clientKey` = that number + `|` + a UUID, at most 64 characters, stored in
+`offline_client_key`. The till makes the ULID of each line. Receipts keep `OFF-` numbers, say OFFLINE and carry no fiscal block.
+
+**D-4. The till only adds, it never overwrites.** The server skips a line uid it already has on that order and refuses one that belongs to another. Lines a phone or the web added meanwhile stay.
+A paid order with lines or quantities the guest was not billed for: these move to a new open order on the same table (`followOnOrderUid`). A billed line voided meanwhile: the sale posts as charged
+and is flagged; when it was voided as MADE the flag says its stock left twice. After reconnecting, the floor stays locked ("Sending orders") until the sync has answered.
+Lines sent offline are stored with `created_at` = `sent_at`; the station feed and kitchen display leave them out, so no slip prints twice. Their station is kept, the Z-read needs it.
+
+**D-5. Money.** The cached server price stands and a difference is flagged (ADR-0068). The till applies the cached charge percent to the food total; the server checks the sum and the 30% limit,
+books it with the ordinary charge line and flags a changed percent. The server computes VAT. Sold out: the till counts down from the saved remainder on the same business day only; the sync never
+refuses for it, and synced lines count from the time they were sent. Tips commit with the sale, dated when paid, for the order's waiter. Deposits stay held.
+
+**D-6. Contract.** `POST /api/v1/pos/offline-sync`, all additions optional so older tills are unchanged:
+- `restaurantOrders[]` (at most 200; handled after shifts and before sales): `{clientKey, orderUid?, offlineNumber, orderType, tableUid?, guestCount?, customerName?, notes?, openedAt, waiterUid?,
+  waiterUnconfirmed?, billedAt?, billedTotal?, lines[{uid, parentUid?, productId, unitId, quantity, note?, course, held, addedAt, sentAt?, round?, sentByUid?}]}`.
+- `sales[].restaurant`: `{clientKey, orderUid?, lines[{uid, quantity}], serviceChargePercent, serviceChargeAmount, tips[{tenderType, amount, reference?}]}`. `sales[].lines` holds the food only;
+  `grossTotal` includes the charge; tips are outside `tenders`.
+- The answer gains `restaurantOrders[]`: `{clientKey, orderUid, orderNumber, status: SAVED|REFUSED|DEFERRED, followOnOrderUid?, message?}`. An order missing from the answer is sent again.
+- The order DTO gains `openedOffline`, `offlineNumber`, `offlinePaymentHeld`.
+
+The restaurant block sits inside the sale, so hold, review and "Post sale" keep using `held_request`. Both sides test against `docs/decisions/0085-offline-samples.json` (request, answer and totals).
+
+**D-7. Failures.**
+
+| Case | Result |
+|---|---|
+| Till stops mid-sync | The queue remains and is sent again; keys and line uids prevent repeats |
+| Order saved, sale not | The order is open on the server; the sale stays queued and pays it on retry. Sale, order payment and tips commit together |
+| Online payment got no answer, then paid offline | Same key again; the sync answers `ALREADY_POSTED` |
+| Shift closed before the sync | The sale is held. Until it is posted, pay, settle and cancel of that order are refused: "Payment for this order is waiting for a manager." "Post sale" also books the tips |
+| Price changed | The sale stands, `PRICE_DIFFERENCE` |
+| Order cancelled on the server, then paid offline | Posted on a new order under the client key, flagged |
+| Order cancelled or paid on the server, unpaid items added offline | They go to a new open order on that table |
+| Order already paid elsewhere | Held, never a second sale; a manager checks whether the guest paid twice |
+| Unpaid order refused | Stays on the till with the reason until staff dismiss it |
+
+V114 limits the review kinds, so a bill that differs uses `PRICE_DIFFERENCE` with a clear detail text.
+
+**D-8. Kept simple for now.** Splitting a bill needs the internet; mixed payment types on one bill do not. Waiters cannot be checked offline, so the cashier picks the waiter's name without a PIN and
+the order records it as unconfirmed (`waiterUnconfirmed`, kept in the audit entry).
