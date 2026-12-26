@@ -1,9 +1,14 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, forkJoin } from 'rxjs';
+import { SessionStore } from '../../../core/auth/session.store';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { addDays, businessInstant, businessTime, formatDate, todayLocal } from '../../../shared/date.util';
+import {
+  ManagerApproval,
+  ManagerApprovalDialogComponent,
+} from '../../../shared/manager-approval/manager-approval-dialog.component';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { formatMoney } from '../../../shared/money.util';
 import { serverMessage } from '../../../shared/server-message';
@@ -20,6 +25,8 @@ import {
 import { RestaurantReportService } from './restaurant-report.service';
 import { RestaurantService } from './restaurant.service';
 
+const VOID_PERMISSION = 'RESTAURANT.ORDER.VOID';
+
 interface TableDay {
   name: string;
   bookings: ReservationDto[];
@@ -27,11 +34,19 @@ interface TableDay {
 
 /**
  * Table bookings, one day at a time (ADR-0085 C-1): who comes when, and at which table. Deposits
- * are shown here but taken, used and given back at the till. Gated: RESTAURANT.ORDER.MANAGE.
+ * are shown here but taken, used and given back at the till; the deposit of a guest who did not come
+ * can be kept here. Gated: RESTAURANT.ORDER.MANAGE. Someone without RESTAURANT.ORDER.VOID needs a
+ * manager to approve keeping a deposit.
  */
 @Component({
   selector: 'app-restaurant-bookings',
-  imports: [FormsModule, ModalComponent, RestaurantBranchComponent, RestaurantStateComponent],
+  imports: [
+    FormsModule,
+    ManagerApprovalDialogComponent,
+    ModalComponent,
+    RestaurantBranchComponent,
+    RestaurantStateComponent,
+  ],
   templateUrl: './restaurant-bookings.component.html',
 })
 export class RestaurantBookingsComponent {
@@ -39,6 +54,7 @@ export class RestaurantBookingsComponent {
   private readonly reports = inject(RestaurantReportService);
   private readonly alerts = inject(AlertService);
   private readonly confirmDialog = inject(ConfirmService);
+  private readonly session = inject(SessionStore);
 
   readonly branch = injectBranchChoice();
   readonly day = signal(todayLocal());
@@ -85,9 +101,16 @@ export class RestaurantBookingsComponent {
   readonly cancelling = signal<ReservationDto | null>(null);
   readonly cancelReason = signal('');
 
+  // ── Keep the deposit ────────────────────────────────────────────────────────
+  readonly keeping = signal<ReservationDto | null>(null);
+  readonly keepReason = signal('');
+  /** A manager is being asked; the reason form waits behind it. */
+  readonly approving = signal(false);
+
   readonly busy = signal(false);
   readonly error = signal<string | null>(null);
 
+  protected readonly voidPermission = VOID_PERMISSION;
   protected readonly money = formatMoney;
   protected readonly time = businessTime;
   protected readonly dayLabel = formatDate;
@@ -223,7 +246,7 @@ export class RestaurantBookingsComponent {
     );
   }
 
-  // ── Seat, cancel, did not come ──────────────────────────────────────────────
+  // ── Seat, cancel, did not come, keep the deposit ────────────────────────────
 
   startSeat(b: ReservationDto): void {
     this.error.set(null);
@@ -277,6 +300,34 @@ export class RestaurantBookingsComponent {
     this.run(this.restaurant.noShowReservation(b.uid), 'Booking closed', b.guestName, () => undefined);
   }
 
+  startKeep(b: ReservationDto): void {
+    this.error.set(null);
+    this.keepReason.set('');
+    this.approving.set(false);
+    this.keeping.set(b);
+  }
+
+  keepDeposit(): void {
+    if (this.busy()) return;
+    const missing = !this.keepReason().trim();
+    this.error.set(missing ? 'Give a reason.' : null);
+    if (missing) return;
+    if (this.session.hasPermission(VOID_PERMISSION)) this.sendKeep();
+    else this.approving.set(true);
+  }
+
+  onApproved(approval: ManagerApproval): void {
+    this.approving.set(false);
+    this.sendKeep(approval.authoriserUid);
+  }
+
+  private sendKeep(authorisedByUid?: string): void {
+    const b = this.keeping();
+    if (!b) return;
+    const request = { reason: this.keepReason().trim(), ...(authorisedByUid ? { authorisedByUid } : {}) };
+    this.run(this.restaurant.keepDeposit(b.uid, request), 'Deposit kept', b.guestName, () => this.keeping.set(null));
+  }
+
   private run(call: Observable<unknown>, done: string, detail: string, then: () => void): void {
     this.busy.set(true);
     this.error.set(null);
@@ -290,7 +341,7 @@ export class RestaurantBookingsComponent {
       error: (err: unknown) => {
         this.busy.set(false);
         const message = serverMessage(err, 'Could not save. Please try again.');
-        if (this.formOpen() || this.seating() || this.cancelling()) this.error.set(message);
+        if (this.formOpen() || this.seating() || this.cancelling() || this.keeping()) this.error.set(message);
         else this.alerts.error('Not saved', message);
       },
     });

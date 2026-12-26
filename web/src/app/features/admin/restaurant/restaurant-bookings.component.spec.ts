@@ -16,8 +16,8 @@ const BOOKING: ReservationDto = {
   deposits: [{ uid: 'D1', entryType: 'TAKEN', tenderType: 'CASH', amount: 20000 }],
 };
 
-function open(bookings: ReservationDto[] = [BOOKING]) {
-  const http = screenBed(['RESTAURANT.ORDER.MANAGE']);
+function open(bookings: ReservationDto[] = [BOOKING], extra: string[] = []) {
+  const http = screenBed(['RESTAURANT.ORDER.MANAGE', ...extra]);
   const fixture = TestBed.createComponent(RestaurantBookingsComponent);
   fixture.detectChanges();
   const reload = () => {
@@ -98,5 +98,45 @@ describe('RestaurantBookingsComponent (ADR-0085 C-1)', () => {
     await c.noShow(BOOKING);
     expect(confirmDialog.confirm).toHaveBeenCalled();
     answer(http, '/restaurant/reservations/uid/B1/no-show', {}, 'POST');
+  });
+
+  const MISSED: ReservationDto = { ...BOOKING, status: 'NO_SHOW' };
+  const KEEP = '/restaurant/reservations/uid/B1/deposits/keep';
+  const keepButtons = (fixture: { nativeElement: unknown }) =>
+    (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button[aria-label^="Keep deposit"]');
+
+  it('keeps the deposit of a guest who did not come, with a reason', async () => {
+    const { http, fixture, c } = open(
+      [MISSED, BOOKING, { ...MISSED, uid: 'B3', depositHeld: 0 }],
+      ['RESTAURANT.ORDER.VOID'],
+    );
+    const buttons = keepButtons(fixture);
+    expect(buttons).toHaveLength(1);
+    buttons[0].click();
+    fixture.detectChanges();
+    await assertA11y(fixture);
+    c.keepDeposit();
+    expect(c.error()).toBe('Give a reason.');
+    c.keepReason.set('Did not call');
+    c.keepDeposit();
+    expect(answer(http, KEEP, {}, 'POST').body).toStrictEqual({ reason: 'Did not call' });
+    expect(c.keeping()).toBeNull();
+  }, 20_000);
+
+  it('asks a manager to approve keeping a deposit, and shows a refusal on the form', () => {
+    const { http, fixture, c } = open([MISSED]);
+    c.startKeep(MISSED);
+    c.keepReason.set('Did not call');
+    c.keepDeposit();
+    http.expectNone(`/api/v1${KEEP}`);
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('Manager approval needed');
+    c.onApproved({ authoriserUid: 'M1', authoriserName: 'Juma' });
+    const call = http.expectOne(`/api/v1${KEEP}`);
+    expect(call.request.body).toEqual({ reason: 'Did not call', authorisedByUid: 'M1' });
+    call.flush({ errors: ['The deposit was already given back.'] }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    expect(textOf(fixture)).toContain('The deposit was already given back.');
+    expect(c.keepReason()).toBe('Did not call');
   });
 });

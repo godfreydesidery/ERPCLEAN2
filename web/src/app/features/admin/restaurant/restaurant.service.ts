@@ -262,6 +262,11 @@ export class RestaurantService {
   noShowReservation(uid: string): Observable<unknown> {
     return this.http.post<unknown>(`${this.base}/reservations/uid/${uid}/no-show`, {});
   }
+
+  /** The guest did not come and the held deposit is not given back (ADR-0085 C-2). */
+  keepDeposit(uid: string, request: { reason: string; authorisedByUid?: string }): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/reservations/uid/${uid}/deposits/keep`, request);
+  }
 }
 
 /** The filters that are set, as query parameters. */

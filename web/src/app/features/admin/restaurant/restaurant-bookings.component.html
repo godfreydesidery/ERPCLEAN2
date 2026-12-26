@@ -116,6 +116,9 @@
                       <button type="button" class="btn btn-sm btn-outline-danger" (click)="startCancel(b)" [disabled]="busy()"
                               [attr.aria-label]="'Cancel booking of ' + b.guestName">Cancel</button>
                     </div>
+                  } @else if (b.status === 'NO_SHOW' && b.depositHeld > 0) {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="startKeep(b)" [disabled]="busy()"
+                            [attr.aria-label]="'Keep deposit of ' + b.guestName">Keep deposit</button>
                   }
                 </td>
               </tr>
@@ -240,5 +243,30 @@
         </form>
       }
     </app-modal>
+  }
+
+  @if (keeping(); as b) {
+    @if (approving()) {
+      <app-manager-approval-dialog [permissionCode]="voidPermission" title="Manager approval needed"
+                                   reason="A manager must approve keeping this deposit."
+                                   (approved)="onApproved($event)" (cancelled)="approving.set(false)" />
+    } @else {
+      <app-modal [title]="'Keep deposit of ' + b.guestName" size="sm" [busy]="busy()" (closed)="keeping.set(null)">
+        <form (ngSubmit)="keepDeposit()" aria-label="Keep the deposit">
+          <p>
+            {{ money(b.depositHeld) }} {{ b.currency }} will be kept by the restaurant. It can no longer be given back
+            or used on a bill.
+          </p>
+          <label class="form-label" for="keepDepositReason">Reason</label>
+          <input id="keepDepositReason" name="keepDepositReason" class="form-control" maxlength="255"
+                 [ngModel]="keepReason()" (ngModelChange)="keepReason.set($event)" />
+          @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
+          <div class="app-modal__actions">
+            <button type="button" class="btn btn-outline-secondary" (click)="keeping.set(null)" [disabled]="busy()">Close</button>
+            <button type="submit" class="btn btn-danger" [disabled]="busy()">Keep deposit</button>
+          </div>
+        </form>
+      </app-modal>
+    }
   }
 </section>
