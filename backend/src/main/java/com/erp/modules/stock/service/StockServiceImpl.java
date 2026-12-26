@@ -6,6 +6,7 @@ import com.erp.modules.costing.service.DimensionResolver;
 import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.service.ProductService;
 import com.erp.modules.stock.domain.dto.AdjustStockRequest;
+import com.erp.modules.stock.domain.dto.BatchChoice;
 import com.erp.modules.stock.domain.dto.OpeningBalanceRequest;
 import com.erp.modules.stock.domain.dto.SetOpeningValuationRequest;
 import com.erp.modules.stock.domain.dto.SetReorderLevelRequest;
@@ -31,6 +32,7 @@ import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -165,6 +167,9 @@ public class StockServiceImpl implements StockService {
                     + " is not tracked by IMEI / serial number. Remove the numbers.");
         }
 
+        BatchChoice batch = batchOf(product, request.lotNumber(), request.manufactureDate(),
+                request.expiryDate());
+
         // FIX C (adversarial review): resolve avg_cost BEFORE posting so the movement row
         // carries unit_cost_amount + value_amount immediately (columns are immutable/updatable=false
         // on the entity — they cannot be patched after the fact). If avg_cost is null (no cost
@@ -194,7 +199,12 @@ public class StockServiceImpl implements StockService {
         // (no on-hand row yet) — which is what a location-unaware caller means by "the branch".
         Long locationId = target.locationId();
 
-        String movementUid = posting.post(
+        String movementUid = batch != null ? posting.post(
+                product.companyId(), principal.branchId(), locationId, product.id(), qty,
+                MovementType.ADJUSTMENT, null, null, null, request.reasonCode().name(),
+                request.note(), Instant.now(), principal.userId(), avgCostNow, movementValue,
+                dimTag.costCentreValueId(), dimTag.departmentValueId(), null, null, batch)
+                : posting.post(
                 product.companyId(),
                 principal.branchId(),
                 locationId,
@@ -248,6 +258,25 @@ public class StockServiceImpl implements StockService {
         return StockMovementDto.from(movement);
     }
 
+    /** The batch named on an adjustment or opening balance (ADR-0083); null when none was. */
+    private static BatchChoice batchOf(ProductDto product, String lotNumber, LocalDate manufactured,
+                                       LocalDate expires) {
+        if (lotNumber == null || lotNumber.isBlank()) {
+            if (expires != null || manufactured != null) {
+                throw new IllegalArgumentException("Enter the batch number for these dates.");
+            }
+            return null;
+        }
+        if (!product.lotTracked()) {
+            throw new IllegalArgumentException(product.name()
+                    + " is not tracked by batch. Remove the batch number.");
+        }
+        StockBatchService.lotProblem(lotNumber).ifPresent(problem -> {
+            throw new IllegalArgumentException(problem);
+        });
+        return new BatchChoice(lotNumber.trim(), manufactured, expires);
+    }
+
     @Override
     public StockMovementDto openingBalance(OpeningBalanceRequest request) {
         RequestContext.Principal principal = RequestContext.get();
@@ -288,10 +317,17 @@ public class StockServiceImpl implements StockService {
             baseCost = productCost(product);
         }
 
+        BatchChoice batch = batchOf(product, request.lotNumber(), request.manufactureDate(),
+                request.expiryDate());
+
         // ADR-0028 D-3: resolve the branch's default location for location-unaware callers.
         Long locationId = locationResolver.defaultLocationId(product.companyId(), principal.branchId());
 
-        String movementUid = posting.post(
+        String movementUid = batch != null ? posting.post(
+                product.companyId(), principal.branchId(), locationId, product.id(), qty,
+                MovementType.OPENING_BALANCE, null, null, null, null, request.note(), Instant.now(),
+                principal.userId(), null, null, null, null, null, null, batch)
+                : posting.post(
                 product.companyId(),
                 principal.branchId(),
                 locationId,

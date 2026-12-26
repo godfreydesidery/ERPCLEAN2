@@ -59,12 +59,14 @@ public record UpdateProductRequest(
         /**
          * Planning fields to clear explicitly (PRD-05): any of {@code reorderLevel},
          * {@code reorderQty}, {@code safetyStock}, {@code minStock}, {@code maxStock},
-         * {@code leadTimeDays}, {@code preferredSupplierId}, {@code warrantyMonths}. Unknown names
+         * {@code leadTimeDays}, {@code preferredSupplierId}, {@code warrantyMonths}, {@code nearExpiryDays}. Unknown names
          * are ignored.
          */
         List<String> clearFields,
         /** #488: warranty per unit sold, 1 to 120 months (null = unchanged; clear by name above). */
-        Integer warrantyMonths
+        Integer warrantyMonths,
+        /** ADR-0083: days before expiry to warn, 1 to 730 (null = unchanged; clear by name above). */
+        Integer nearExpiryDays
 ) {
 
     /** Back-compatible form predating {@code warrantyMonths} — left unchanged. */
@@ -82,7 +84,7 @@ public record UpdateProductRequest(
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, category, brand, manufacturer,
                 hsCode, imageUrl, notes, lotTracked, serialTracked, expiryTracked, clearFields,
-                null);
+                null, null);
     }
 
     /** Back-compatible form predating PRD-03/04/05 — the new attributes are left unchanged. */

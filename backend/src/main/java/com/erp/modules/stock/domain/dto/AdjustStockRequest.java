@@ -41,8 +41,22 @@ public record AdjustStockRequest(
          * serial number. Required on a decrease (unless it only removes units that have no number);
          * optional on an increase (they can be registered afterwards). Omitted for other products.
          */
-        java.util.List<String> serialNumbers
+        java.util.List<String> serialNumbers,
+        /** ADR-0083: the batch to take from or add to. Null = automatic going out, no batch coming in. */
+        @jakarta.validation.constraints.Size(max = 60) String lotNumber,
+        /** Used only when stock is added to a batch that is new here. */
+        java.time.LocalDate manufactureDate,
+        java.time.LocalDate expiryDate
 ) {
+
+    /** Back-compatible form predating batches. */
+    public AdjustStockRequest(String productUid, BigDecimal quantity, AdjustmentReason reasonCode,
+                              String note, String costCentreValueUid, String departmentValueUid,
+                              String locationUid, String unitUid,
+                              java.util.List<String> serialNumbers) {
+        this(productUid, quantity, reasonCode, note, costCentreValueUid, departmentValueUid,
+                locationUid, unitUid, serialNumbers, null, null, null);
+    }
 
     /** Shape before serial numbers. */
     public AdjustStockRequest(String productUid, BigDecimal quantity, AdjustmentReason reasonCode,

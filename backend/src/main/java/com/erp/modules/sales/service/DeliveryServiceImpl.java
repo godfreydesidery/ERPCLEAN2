@@ -90,6 +90,7 @@ public class DeliveryServiceImpl implements DeliveryService {
     private final CurrencyMinorUnits         minorUnits;
     /** ADR-0078: the IMEI / serial numbers delivered. Does nothing for untracked products. */
     private final SoldSerialService          soldSerials;
+    private final SoldBatchService           soldBatches;
     /** ADR-0082: records an exempt customer's certificate on the invoice. */
     private final InvoiceBuyerSnapshot       buyerSnapshot;
     private final VatFacts                   vatFacts;
@@ -111,11 +112,13 @@ public class DeliveryServiceImpl implements DeliveryService {
                                NegativeStockGuard negativeStockGuard,
                                CurrencyMinorUnits minorUnits,
                                SoldSerialService soldSerials,
+                               SoldBatchService soldBatches,
                                InvoiceBuyerSnapshot buyerSnapshot,
                                VatFacts vatFacts) {
         this.buyerSnapshot = buyerSnapshot;
         this.vatFacts = vatFacts;
         this.soldSerials       = soldSerials;
+        this.soldBatches       = soldBatches;
         this.deliveries        = deliveries;
         this.deliveryLines     = deliveryLines;
         this.salesOrders       = salesOrders;
@@ -172,6 +175,7 @@ public class DeliveryServiceImpl implements DeliveryService {
         Delivery saved = deliveries.save(delivery);
 
         List<DeliveryLine> savedLines = new ArrayList<>();
+        List<SoldBatchService.Pick> picks = new ArrayList<>();
         List<DeliveryConfirmedPayload.LineItem> payloadLines = new ArrayList<>();
         short lineNo = 1;
 
@@ -265,7 +269,9 @@ public class DeliveryServiceImpl implements DeliveryService {
                     dl.getId(),
                     soldSerials.sellOnDelivery(dl, product, lineReq.serialNumbers(),
                             saved.getDeliveryDate())));
+            picks.add(new SoldBatchService.Pick(lineReq.batches(), lineReq.expiredAuthorisedByUid()));
         }
+        soldBatches.sellOnDelivery(savedLines, picks);   // ADR-0083
 
         // Publish DELIVERY.CONFIRMED in the SAME transaction (ADR-0021 D-6)
         outbox.publish(
@@ -584,14 +590,14 @@ public class DeliveryServiceImpl implements DeliveryService {
         }
         Map<Long, List<SoldSerialDto>> serials = soldSerials.onDeliveryLines(d.getCompanyId(),
                 lines.stream().map(DeliveryLine::getId).toList());
-        return DeliveryDto.from(d, lines.stream().map(l -> {
+        return DeliveryDto.from(d, soldBatches.describeDelivery(d.getCompanyId(), lines.stream().map(l -> {
             SalesOrderLine sol = solById.get(l.getSalesOrderLineId());
             DeliveryLineDto dto = sol == null ? DeliveryLineDto.from(l)
                     : DeliveryLineDto.from(l,
                             SalesLineUnits.toLineUnit(sol, l.getQtyDeliveredBase()),
                             SalesLineUnits.factorToBase(sol));
             return serials.containsKey(l.getId()) ? dto.withSerials(serials.get(l.getId())) : dto;
-        }).toList());
+        }).toList()));
     }
 
     private Long actorId() {

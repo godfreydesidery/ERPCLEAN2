@@ -165,8 +165,20 @@ public record PosSaleRequest(
              * till too old to send it is refused with a message that says so. Any other product
              * omits it.
              */
-            @Size(max = 500) List<String> serialNumbers
+            @Size(max = 500) List<String> serialNumbers,
+            /** ADR-0083: the batches picked, in base units; null or empty = automatic. */
+            @Valid @Size(max = 50) List<LineBatchRequest> batches,
+            /** ADR-0083: the manager who allowed an expired batch, after a step-up. */
+            @Size(max = 26) String expiredAuthorisedByUid
     ) {
+
+        /** Back-compat: a till line with no batches named. */
+        public LineItem(Long productId, Long unitId, BigDecimal quantity, BigDecimal unitPrice,
+                        BigDecimal lineDiscountAmount, String discountAuthorisedByUid,
+                        BigDecimal saleAmount, List<String> serialNumbers) {
+            this(productId, unitId, quantity, unitPrice, lineDiscountAmount,
+                    discountAuthorisedByUid, saleAmount, serialNumbers, null, null);
+        }
 
         /** Back-compat: a till line with no IMEI / serial numbers. */
         public LineItem(Long productId, Long unitId, BigDecimal quantity, BigDecimal unitPrice,

@@ -61,7 +61,9 @@ public record CreateProductRequest(
         // → sold at every branch, including branches opened later (the behaviour before).
         String soldOnlyAtBranchUid,
         /** #488 — optional: warranty per unit sold, 1 to 120 months; null = none. */
-        Integer warrantyMonths
+        Integer warrantyMonths,
+        /** ADR-0083: days before expiry to warn, 1 to 730; null = the company's setting. */
+        Integer nearExpiryDays
 ) {
 
     /** Back-compatible form predating {@code warrantyMonths} — no warranty. */
@@ -79,7 +81,7 @@ public record CreateProductRequest(
                 vatStatus, reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, category, brand, manufacturer,
                 hsCode, imageUrl, notes, lotTracked, serialTracked, expiryTracked,
-                soldOnlyAtBranchUid, null);
+                soldOnlyAtBranchUid, null, null);
     }
 
     /** Back-compatible form predating {@code soldOnlyAtBranchUid} — the item is sold everywhere. */

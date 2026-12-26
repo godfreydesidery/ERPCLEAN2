@@ -46,8 +46,19 @@ public record SalesInvoiceLineDto(
         // ADR-0078: the product is tracked by IMEI / serial number, so the line needs one per unit.
         boolean serialTracked,
         /** The units on this line and their warranty; empty for any other product. */
-        List<SoldSerialDto> serials
+        List<SoldSerialDto> serials,
+        // ADR-0083: the batches sold on the line; empty when none (or not decided yet on a draft).
+        List<SaleLineBatchDto> batches
 ) {
+
+    /** This line with the batches sold on it. */
+    public SalesInvoiceLineDto withBatches(List<SaleLineBatchDto> sold) {
+        return new SalesInvoiceLineDto(id, uid, invoiceId, companyId, branchId, lineNo, productId,
+                productCode, productName, unitId, unitName, quantity, qtyInBase, requestedQuantity,
+                listPriceAmount, unitPriceAmount, priceOverridden, overriddenBy, lineDiscountAmount,
+                lineDiscountPercent, vatStatus, vatRate, netAmount, vatAmount, grossAmount,
+                priceInclusive, currency, createdAt, createdBy, qtyReturned, serialTracked, serials, sold);
+    }
 
     /** ADR-0078: this line with its units filled in. */
     public SalesInvoiceLineDto withSerials(boolean tracked, List<SoldSerialDto> units) {
@@ -55,7 +66,8 @@ public record SalesInvoiceLineDto(
                 productCode, productName, unitId, unitName, quantity, qtyInBase, requestedQuantity,
                 listPriceAmount, unitPriceAmount, priceOverridden, overriddenBy, lineDiscountAmount,
                 lineDiscountPercent, vatStatus, vatRate, netAmount, vatAmount, grossAmount,
-                priceInclusive, currency, createdAt, createdBy, qtyReturned, tracked, units);
+                priceInclusive, currency, createdAt, createdBy, qtyReturned, tracked, units,
+                batches);
     }
 
     /** ADR-0072: this line with how much of it has been returned filled in. */
@@ -65,7 +77,7 @@ public record SalesInvoiceLineDto(
                 listPriceAmount, unitPriceAmount, priceOverridden, overriddenBy, lineDiscountAmount,
                 lineDiscountPercent, vatStatus, vatRate, netAmount, vatAmount, grossAmount,
                 priceInclusive, currency, createdAt, createdBy,
-                returned == null ? BigDecimal.ZERO : returned, serialTracked, serials);
+                returned == null ? BigDecimal.ZERO : returned, serialTracked, serials, batches);
     }
 
     public static SalesInvoiceLineDto from(SalesInvoiceLine l) {
@@ -101,6 +113,7 @@ public record SalesInvoiceLineDto(
                 l.getCreatedBy(),
                 BigDecimal.ZERO,
                 false,
+                List.of(),
                 List.of()
         );
     }

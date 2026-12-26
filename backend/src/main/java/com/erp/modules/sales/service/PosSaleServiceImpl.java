@@ -334,7 +334,7 @@ public class PosSaleServiceImpl implements PosSaleService {
                         product.getUid(), unit.getUid(),
                         line.quantity(), line.lineDiscountAmount(), null,
                         line.discountAuthorisedByUid(), null, line.saleAmount(),
-                        line.serialNumbers());
+                        line.serialNumbers(), line.batches(), line.expiredAuthorisedByUid());
                 invoiceService.addLine(invoiceUid, lineReq);
             }
 
@@ -793,6 +793,9 @@ public class PosSaleServiceImpl implements PosSaleService {
     private static String refusalCodeOf(RuntimeException ex) {
         if (ex instanceof com.erp.modules.sales.domain.exception.CreditLimitException credit) {
             return credit.getCode();       // G-44: the till offers a manager step-up
+        }
+        if (ex instanceof com.erp.modules.sales.domain.exception.ExpiredStockException expired) {
+            return expired.getCode();      // ADR-0083: the same step-up, for expired stock
         }
         return ex instanceof com.erp.modules.sales.domain.exception.DiscountApprovalException discount
                 ? discount.getCode().name()

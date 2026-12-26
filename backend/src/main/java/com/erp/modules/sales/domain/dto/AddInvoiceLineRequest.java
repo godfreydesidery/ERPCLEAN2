@@ -1,5 +1,6 @@
 package com.erp.modules.sales.domain.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -49,8 +50,21 @@ public record AddInvoiceLineRequest(
         // Mirrors the dedicated override endpoint, which refuses signum() <= 0.
         @Positive BigDecimal unitPriceOverride,
         BigDecimal saleAmount,
-        @Size(max = 500) List<String> serialNumbers
+        @Size(max = 500) List<String> serialNumbers,
+        /** ADR-0083: the batches picked, in base units; null or empty = earliest expiry first. */
+        @Valid @Size(max = 50) List<LineBatchRequest> batches,
+        /** ADR-0083: the manager who allowed an expired batch, after a step-up. */
+        @Size(max = 26) String expiredAuthorisedByUid
 ) {
+
+    /** Back-compat: a line with no batches named. */
+    public AddInvoiceLineRequest(String productUid, String unitUid, BigDecimal quantity,
+                                 BigDecimal lineDiscountAmount, BigDecimal lineDiscountPercent,
+                                 String discountAuthorisedByUid, BigDecimal unitPriceOverride,
+                                 BigDecimal saleAmount, List<String> serialNumbers) {
+        this(productUid, unitUid, quantity, lineDiscountAmount, lineDiscountPercent,
+                discountAuthorisedByUid, unitPriceOverride, saleAmount, serialNumbers, null, null);
+    }
 
     /** Back-compat: every field up to the sale amount, no IMEI / serial numbers. */
     public AddInvoiceLineRequest(String productUid, String unitUid, BigDecimal quantity,

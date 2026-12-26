@@ -39,8 +39,22 @@ public record PayRestaurantOrderRequest(
          */
         Boolean onAccount,
         /** G-44 — manager step-up for {@code SALES.CREDIT.OVERRIDE}; see {@link PosSaleRequest}. */
-        @Size(max = 26) String creditAuthorisedByUid
+        @Size(max = 26) String creditAuthorisedByUid,
+        /** ADR-0083 — manager who allows the expired items on this bill ({@code SALES.EXPIRED.OVERRIDE}). */
+        @Size(max = 26) String expiredAuthorisedByUid
 ) {
+
+    /** Back-compat: a payment predating batches. */
+    public PayRestaurantOrderRequest(String sessionUid, Long customerId, String currency,
+                                     List<PosSaleRequest.PosTender> tenders, BigDecimal tenderedAmount,
+                                     BigDecimal expectedTotal, Boolean ageVerified,
+                                     Boolean belowCostApproved, BigDecimal discountPercent,
+                                     BigDecimal discountAmount, String discountAuthorisedByUid,
+                                     Boolean onAccount, String creditAuthorisedByUid) {
+        this(sessionUid, customerId, currency, tenders, tenderedAmount, expectedTotal, ageVerified,
+                belowCostApproved, discountPercent, discountAmount, discountAuthorisedByUid,
+                onAccount, creditAuthorisedByUid, null);
+    }
 
     /** Back-compat: a payment with an order discount but nothing on account (pre-G-44). */
     public PayRestaurantOrderRequest(String sessionUid, Long customerId, String currency,

@@ -9,6 +9,7 @@ import com.erp.modules.sales.domain.dto.MarkInvoiceExportRequest;
 import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
+import com.erp.modules.sales.domain.dto.SetLineBatchesRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoicePaymentDto;
 import com.erp.modules.sales.domain.dto.CreateTaxRateRequest;
 import com.erp.modules.sales.domain.dto.TaxRateDto;
@@ -108,6 +109,9 @@ public interface SalesInvoiceService {
 
     /** ADR-0078: replaces the IMEI / serial numbers on a draft line; an empty list clears them. */
     SalesInvoiceLineDto setLineSerials(String invoiceUid, String lineUid, List<String> serialNumbers);
+
+    /** Picks the batches of a draft line; none = automatic (ADR-0083). */
+    SalesInvoiceLineDto setLineBatches(String invoiceUid, String lineUid, SetLineBatchesRequest req);
 
     void removeLine(String invoiceUid, String lineUid);
 

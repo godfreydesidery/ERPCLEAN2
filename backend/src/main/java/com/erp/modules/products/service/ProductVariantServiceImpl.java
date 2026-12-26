@@ -453,7 +453,8 @@ public class ProductVariantServiceImpl implements ProductVariantService {
                 s.isPurchasable(), s.getPreferredSupplierId(), s.getRestrictedKind(),
                 s.getCategory(), s.getBrand(), s.getManufacturer(), s.getHsCode(), s.getImageUrl(),
                 s.getNotes(), s.isLotTracked(), s.isSerialTracked(), s.isExpiryTracked(), null,
-                s.getWarrantyMonths() == null ? null : s.getWarrantyMonths().intValue());
+                s.getWarrantyMonths() == null ? null : s.getWarrantyMonths().intValue(),
+                s.getNearExpiryDays());
     }
 
     private static CreateProductRequest fromSettings(GenerateVariantsRequest.Settings s,

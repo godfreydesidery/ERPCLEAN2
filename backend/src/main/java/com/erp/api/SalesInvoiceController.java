@@ -8,6 +8,7 @@ import com.erp.modules.sales.domain.dto.MarkInvoiceExportRequest;
 import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
+import com.erp.modules.sales.domain.dto.SetLineBatchesRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoicePaymentDto;
 import com.erp.modules.sales.domain.dto.SetLineSerialsRequest;
 import com.erp.modules.sales.domain.dto.UpdateInvoiceLineRequest;
@@ -167,6 +168,14 @@ public class SalesInvoiceController {
     public SalesInvoiceLineDto setLineSerials(@PathVariable String uid, @PathVariable String lineUid,
                                               @Valid @RequestBody SetLineSerialsRequest request) {
         return salesInvoiceService.setLineSerials(uid, lineUid, request.serialNumbers());
+    }
+
+    /** ADR-0083: the batches of a DRAFT line, replacing any there; none = automatic. */
+    @PutMapping("/uid/{uid}/lines/{lineUid}/batches")
+    @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.CREATE')")
+    public SalesInvoiceLineDto setLineBatches(@PathVariable String uid, @PathVariable String lineUid,
+                                              @Valid @RequestBody SetLineBatchesRequest request) {
+        return salesInvoiceService.setLineBatches(uid, lineUid, request);
     }
 
     @DeleteMapping("/uid/{uid}/lines/{lineUid}")

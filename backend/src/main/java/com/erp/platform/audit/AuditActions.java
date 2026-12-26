@@ -208,6 +208,7 @@ public final class AuditActions {
 
     // -- Stock module (ADR-0010 D-12; target_type = plural table names) -------
     public static final String STOCK_ADJUST      = "STOCK.ADJUST";
+    public static final String STOCK_BATCH_ASSIGN = "STOCK.BATCH.ASSIGN";
     public static final String STOCK_OPENING     = "STOCK.OPENING";
     public static final String STOCK_REORDER_SET = "STOCK.REORDER.SET";
 
@@ -278,6 +279,8 @@ public final class AuditActions {
     // -- Manager-authorised discount policy (K7; target_type = sales_invoice_lines) --
     /** An over-ceiling line discount was approved by a named manager (APPROVE mode). */
     public static final String SALES_DISCOUNT_OVERRIDE = "SALES.DISCOUNT.OVERRIDE";
+    /** ADR-0083: a named manager allowed an expired batch to be sold. */
+    public static final String SALES_EXPIRED_OVERRIDE = "SALES.EXPIRED.OVERRIDE";
     /** An over-ceiling line discount was allowed without approval (WARN mode). */
     public static final String SALES_DISCOUNT_WARNING  = "SALES.DISCOUNT.WARNING";
 

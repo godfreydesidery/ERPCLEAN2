@@ -187,7 +187,7 @@ class ProductVariantIT extends PostgresIntegrationTest {
         ProductDto source = productService.create(new CreateProductRequest(company.getUid(), null,
                 "Old phone", null, ProductType.GOODS, true, true, pcs.uid(), null, null, null, null,
                 null, null, null, null, null, null, null, "Phones", "Acme", null, null, null, null,
-                null, true, null, branch.getUid(), 12));
+                null, true, null, branch.getUid(), 12, null));
         productService.addBulkPack(source.uid(),
                 new CreateBulkPackRequest(box.uid(), new BigDecimal("10")));
         productService.addBarcode(source.uid(), new AddBarcodeRequest("111", true));

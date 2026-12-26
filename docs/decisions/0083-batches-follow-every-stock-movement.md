@@ -80,8 +80,17 @@ All under `/api/v1`. Ids are strings on the wire. `lotNumber` null means stock w
 - Sales settings gain `expiredStockAction`, `allowBatchChoice`, `nearExpiryDays`; products gain `nearExpiryDays`.
 - A sale line (web draft line, POS sale line, delivery line) accepts `batches: [{ lotNumber, quantity }]` (base units; null or empty =
   automatic) and `expiredAuthorisedByUid`. The line returns `batches: [{ lotNumber, expiryDate, quantity, expired }]`.
+- `PUT /sales-invoices/uid/{uid}/lines/{lineUid}/batches` (`SALES.INVOICE.CREATE`) `{ batches, expiredAuthorisedByUid }` changes the
+  batches of a draft line; no batches = automatic.
+- Paying a restaurant order accepts `expiredAuthorisedByUid` for the whole bill.
+- A till sale refused for an expired batch carries `errorCode` `EXPIRED_STOCK_APPROVAL_REQUIRED` or `EXPIRED_STOCK_BLOCKED`.
 - An expired batch without approval is refused with the text "has expired" in the message; the till offers the manager step-up
   (`POST /auth/verify-authority`, permission `SALES.EXPIRED.OVERRIDE`), then resends.
+
+### Other stock movements
+- `POST` adjust stock and opening balance accept `lotNumber`, `manufactureDate`, `expiryDate` (dates only matter for a batch that is
+  new at the location). A transfer line accepts and returns `lotNumber`; one product may take several lines only when each names a
+  different batch. Sending more than the batch holds is refused.
 
 ### Alert
 `NEAR_EXPIRY` in the notification inbox, once per batch when it enters the window and once when it expires, to holders of
