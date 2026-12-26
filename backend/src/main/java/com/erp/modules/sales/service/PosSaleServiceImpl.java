@@ -225,7 +225,8 @@ public class PosSaleServiceImpl implements PosSaleService {
                 }
             }
         }
-        return processSale(idempotencyKey, req);
+        // Only the restaurant payment may add a charge line; a till never does (ADR-0085 A-3).
+        return processSale(idempotencyKey, req.billExtras() == null ? req : req.withBillExtras(null));
     }
 
     @Override
@@ -336,6 +337,12 @@ public class PosSaleServiceImpl implements PosSaleService {
                         line.discountAuthorisedByUid(), null, line.saleAmount(),
                         line.serialNumbers(), line.batches(), line.expiredAuthorisedByUid());
                 invoiceService.addLine(invoiceUid, lineReq);
+            }
+            // ADR-0085 A-3: the service charge / delivery fee of a restaurant bill.
+            if (req.billExtras() != null) {
+                for (var extra : req.billExtras()) {
+                    invoiceService.addBillExtraLine(invoiceUid, extra);
+                }
             }
 
             // 10 — Settle the sale (re-read totals after lines). Multi-tender when provided

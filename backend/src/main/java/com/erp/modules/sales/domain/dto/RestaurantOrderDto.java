@@ -43,5 +43,15 @@ public record RestaurantOrderDto(
         /** When it was transferred to them; null while the opener still holds it. */
         Instant waiterSince,
         /** Who is at the table, as typed (a person or a company); null when not given. */
-        String customerName
+        String customerName,
+        /** ADR-0085 A-3: the percentage a live order is charged now; 0 when none, or once closed. */
+        BigDecimal serviceChargePercent,
+        /** What the paid bill carried; null while the order is live (the quote or bill has it). */
+        BigDecimal serviceChargeAmount,
+        boolean serviceChargeRemoved,
+        BigDecimal deliveryFeeAmount,
+        /** A booking deposit that could still be used on this order; 0 when there is none. */
+        BigDecimal depositAvailable,
+        /** The printed bill less the deposit; null while no bill stands, 0 once closed. */
+        BigDecimal amountDue
 ) {}

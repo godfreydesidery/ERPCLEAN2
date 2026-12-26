@@ -9,6 +9,7 @@ import com.erp.modules.products.domain.entity.UnitOfMeasure;
 import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.products.repository.UnitOfMeasureRepository;
 import com.erp.modules.products.service.PriceResolutionService;
+import com.erp.modules.sales.domain.dto.BillExtra;
 import com.erp.modules.sales.domain.entity.SalesInvoice;
 import com.erp.modules.sales.domain.entity.SalesInvoiceLine;
 import com.erp.platform.common.api.NotFoundException;
@@ -44,6 +45,7 @@ class RestaurantBillCalculator {
                       BigDecimal quantity, BigDecimal unitGross, BigDecimal net, BigDecimal vat,
                       BigDecimal gross, BigDecimal raw) {}
 
+    /** {@code lines} is the food only; the totals include whatever the server added to the bill. */
     record Priced(List<PricedLine> lines, BigDecimal net, BigDecimal vat, BigDecimal gross) {}
 
     private final PriceResolutionService prices;
@@ -83,6 +85,15 @@ class RestaurantBillCalculator {
      * @param currency   the sale's currency code
      */
     Priced price(Long companyId, Long branchId, Long customerId, String currency, List<Item> items) {
+        return price(companyId, branchId, customerId, currency, items, List.of());
+    }
+
+    /**
+     * @param extras the service charge and delivery fee (ADR-0085 A-3), each priced as the invoice
+     *               prices it: one unit at its amount, VAT included, no price list, no discount
+     */
+    Priced price(Long companyId, Long branchId, Long customerId, String currency, List<Item> items,
+                 List<BillExtra> extras) {
         var invoice = new SalesInvoice(companyId, branchId, customerId, null, currency, null);
         var customer = LinePriceResolver.pricingCustomer(customers, companyId, customerId);
         var businessDate = calendar.today(companyId);
@@ -114,11 +125,28 @@ class RestaurantBillCalculator {
             lines.add(line);
             productNames.add(product.getName());
         }
+        int foodLines = lines.size();
+        for (BillExtra extra : extras) {
+            Product product = products.findByCompanyIdAndId(companyId, extra.productId())
+                    .orElseThrow(() -> new NotFoundException(
+                            "The item this charge is sold as was not found."));
+            LineVatPolicy.LineVat vat = lineVat.of(companyId, product.getVatStatus(),
+                    LineVatPolicy.reliefOf(customer));
+            var line = new SalesInvoiceLine(invoice, ++lineNo,
+                    product.getId(), product.getCode(), product.getName(),
+                    product.getBaseUnit().getId(), product.getBaseUnit().getName(),
+                    BigDecimal.ONE, BigDecimal.ONE,
+                    extra.grossAmount(), extra.grossAmount(),
+                    vat.status(), vat.rate(), null);
+            line.setPriceInclusive(true);
+            line.setPriceSource(extra.kind());
+            lines.add(line);
+        }
 
         totals.recompute(invoice, lines);
 
-        List<PricedLine> priced = new ArrayList<>(lines.size());
-        for (int i = 0; i < lines.size(); i++) {
+        List<PricedLine> priced = new ArrayList<>(foodLines);
+        for (int i = 0; i < foodLines; i++) {
             SalesInvoiceLine l = lines.get(i);
             BigDecimal unitGross = l.getQuantity().signum() == 0
                     ? BigDecimal.ZERO

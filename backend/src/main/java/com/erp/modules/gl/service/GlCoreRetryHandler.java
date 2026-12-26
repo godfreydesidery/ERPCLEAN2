@@ -60,12 +60,15 @@ public class GlCoreRetryHandler implements GlPostingRetryHandler {
                     decimal(a, "vat"), a.path("cashSale").asBoolean(false), tenders(a),
                     r.postingDate(), longValue(a, "costCentreValueId"),
                     longValue(a, "departmentValueId"), longValue(a, "projectId"),
-                    longValue(a, "projectTaskId"));
+                    longValue(a, "projectTaskId"),
+                    // Absent on failures stored before ADR-0085, and on sales without a charge.
+                    decimal(a, GLPostingSafeInvoker.SERVICE_CHARGE_NET));
             case SALE_RETURN -> invoker.postSaleReturnInNewTx(r.companyId(), r.branchId(),
                     r.sourceRef(), text(a, "returnNumber"), text(a, "currency"),
                     decimal(a, "gross"), decimal(a, "net"), decimal(a, "vat"), r.postingDate(),
                     longValue(a, "costCentreValueId"), longValue(a, "departmentValueId"),
-                    longValue(a, "projectId"), longValue(a, "projectTaskId"));
+                    longValue(a, "projectId"), longValue(a, "projectTaskId"),
+                    decimal(a, GLPostingSafeInvoker.SERVICE_CHARGE_NET));
             case JOURNAL_DRAFT -> {
                 JournalEntryDraft d = mapper.convertValue(a.path("draft"), JournalEntryDraft.class);
                 yield invoker.postInNewTx(new JournalEntryDraft(d.companyId(), d.branchId(),
