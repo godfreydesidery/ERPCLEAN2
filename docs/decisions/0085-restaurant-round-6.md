@@ -191,7 +191,11 @@ the internet is back."); split, merge, transfer, move table ("Not possible witho
 **D-3. Numbers and keys.** An order prints as `R-{device}-{000012}`; the server gives its ordinary number at sync. `clientKey` = that number + `|` + a UUID, at most 64 characters, stored in
 `offline_client_key`. The till makes the ULID of each line. Receipts keep `OFF-` numbers, say OFFLINE and carry no fiscal block.
 
-**D-4. The till only adds, it never overwrites.** The server skips a line uid it already has on that order and refuses one that belongs to another. Lines a phone or the web added meanwhile stay.
+**D-4. The till only adds, it never overwrites.** The server does not add again a line uid it already has on that order, and refuses one that belongs to another. One case changes a known line: it is on this
+order, still unsent on the server (not sent, not voided), and the request has `sentAt` (its slip was printed offline; the add's answer was lost, or it was added online just before the outage). It is then
+recorded as sent, with that time, round, sender and station; quantity, price and note stay as the server has them, and a different quantity is named in the order result's `message`. A line already sent or
+voided is untouched (first one wins, no error), as is every line of a cancelled or paid order. Such a line's `created_at` is moved to its `sent_at`, so the mark below covers it without a migration;
+"only N left" then counts it from when it was sent. Lines a phone or the web added meanwhile stay.
 A paid order with lines or quantities the guest was not billed for: these move to a new open order on the same table (`followOnOrderUid`). A billed line voided meanwhile: the sale posts as charged
 and is flagged; when it was voided as MADE the flag says its stock left twice. After reconnecting, the floor stays locked ("Sending orders") until the sync has answered.
 Lines sent offline are stored with `created_at` = `sent_at`; the station feed and kitchen display leave them out, so no slip prints twice. Their station is kept, the Z-read needs it.
@@ -202,7 +206,8 @@ refuses for it, and synced lines count from the time they were sent. Tips commit
 
 **D-6. Contract.** `POST /api/v1/pos/offline-sync`, all additions optional so older tills are unchanged:
 - `restaurantOrders[]` (at most 200; handled after shifts and before sales): `{clientKey, orderUid?, offlineNumber, orderType, tableUid?, guestCount?, customerName?, notes?, openedAt, waiterUid?,
-  waiterUnconfirmed?, billedAt?, billedTotal?, lines[{uid, parentUid?, productId, unitId, quantity, note?, course, held, addedAt, sentAt?, round?, sentByUid?}]}`.
+  waiterUnconfirmed?, billedAt?, billedTotal?, lines[{uid, parentUid?, productId, unitId, quantity, note?, course, held, addedAt, sentAt?, round?, sentByUid?}]}`. A line the server gave
+  the till is sent the same way, with its `uid`, `productId`, `unitId` and `quantity` as the server had them, plus `sentAt`, `round`, `sentByUid`. `message` can be set on a `SAVED` order (quantity differs).
 - `sales[].restaurant`: `{clientKey, orderUid?, lines[{uid, quantity}], serviceChargePercent, serviceChargeAmount, tips[{tenderType, amount, reference?}]}`. `sales[].lines` holds the food only;
   `grossTotal` includes the charge; tips are outside `tenders`.
 - The answer gains `restaurantOrders[]`: `{clientKey, orderUid, orderNumber, status: SAVED|REFUSED|DEFERRED, followOnOrderUid?, message?}`. An order missing from the answer is sent again.

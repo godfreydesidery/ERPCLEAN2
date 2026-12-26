@@ -42,8 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Saves the restaurant orders a main till took without internet (ADR-0085 D-4). The till only adds:
- * a line the server already has is skipped, nothing is overwritten, and what phones or the web added
- * meanwhile stays. One transaction per order.
+ * a line the server already has is not added again, nothing is overwritten, and what phones or the
+ * web added meanwhile stays. The one change to a known line: still unsent here but sent by the till,
+ * it is recorded as sent. One transaction per order.
  *
  * <p>Nothing here asks whether an item is sold out or still on the menu: the food was served.
  */
@@ -55,6 +56,14 @@ class RestaurantOfflineOrders {
      * go now — a later one when the base was cancelled or paid; {@code nextKey} names the next.
      */
     record Found(RestaurantOrder base, RestaurantOrder current, String nextKey) {}
+
+    /**
+     * @param added  lines the server does not have
+     * @param toSend lines it holds as unsent on this order, which the till has since sent
+     */
+    private record Incoming(List<OfflineOrderLine> added, List<Unsent> toSend) {}
+
+    private record Unsent(RestaurantOrderLine line, OfflineOrderLine sent) {}
 
     private static final int MAX_KEY = 64;
 
@@ -120,7 +129,8 @@ class RestaurantOfflineOrders {
             throw new IllegalArgumentException("That order was not found on the server.");
         }
         List<OfflineOrderLine> wanted = req.lines() == null ? List.of() : req.lines();
-        List<OfflineOrderLine> added = unknown(till, found.current(), wanted);
+        Incoming incoming = compare(till, found.current(), wanted);
+        List<OfflineOrderLine> added = incoming.added();
 
         RestaurantOrder base = found.base();
         RestaurantOrder target = found.current();
@@ -145,11 +155,17 @@ class RestaurantOfflineOrders {
             }
         }
 
+        // A cancelled or paid order is left as it is: only a live one has lines still to send.
+        List<Unsent> toSend = found.current() != null && found.current().getStatus().isLive()
+                ? incoming.toSend() : List.of();
+        List<String> differences = List.of();
+        if (!added.isEmpty() || !toSend.isEmpty()) {
+            differences = apply(till, target, added, toSend, actorId);
+        }
         if (!added.isEmpty()) {
-            add(till, target, added, actorId);
             target.reopenAfterChange();
         }
-        if (opened || !added.isEmpty()) {
+        if (opened || !added.isEmpty() || !toSend.isEmpty()) {
             target.setUpdatedAt(Instant.now());
             target.setUpdatedBy(actorId);
             Map<String, Object> detail = new LinkedHashMap<>();
@@ -157,6 +173,8 @@ class RestaurantOfflineOrders {
             detail.put("offlineNumber", req.offlineNumber() == null ? "" : req.offlineNumber());
             detail.put("tillUid", till.getUid());
             detail.put("items", String.valueOf(added.size()));
+            detail.put("sentOffline", String.valueOf(toSend.size()));
+            detail.put("differences", String.join(" ", differences));
             detail.put("waiterUnconfirmed", String.valueOf(Boolean.TRUE.equals(req.waiterUnconfirmed())));
             detail.put("waiterUid", req.waiterUid() == null ? "" : req.waiterUid());
             audit.record(AuditEvent.of(opened ? AuditActions.RESTAURANT_ORDER_OPEN
@@ -167,7 +185,8 @@ class RestaurantOfflineOrders {
             markBilled(target, req);
         }
         return new RestaurantOrderResult(req.clientKey(), base.getUid(), base.getOrderNumber(),
-                "SAVED", followOnUid, null);
+                "SAVED", followOnUid,
+                differences.isEmpty() ? null : String.join(" ", differences));
     }
 
     /** Finds, and locks, the order a till means. */
@@ -199,13 +218,13 @@ class RestaurantOfflineOrders {
     }
 
     /**
-     * The lines the server does not have yet. One it has elsewhere is skipped when it is plainly the
+     * What the till's lines mean to the server. One it has elsewhere is skipped when it is plainly the
      * same line (moved by a split, a merge or a payment), and refused when it is another item.
      */
-    private List<OfflineOrderLine> unknown(PosTill till, RestaurantOrder current,
-                                           List<OfflineOrderLine> wanted) {
+    private Incoming compare(PosTill till, RestaurantOrder current,
+                             List<OfflineOrderLine> wanted) {
         if (wanted.isEmpty()) {
-            return List.of();
+            return new Incoming(List.of(), List.of());
         }
         Set<String> uids = new HashSet<>();
         for (var l : wanted) {
@@ -217,6 +236,7 @@ class RestaurantOfflineOrders {
                 .findByCompanyIdAndUidIn(till.getCompanyId(), uids).stream()
                 .collect(Collectors.toMap(RestaurantOrderLine::getUid, Function.identity()));
         List<OfflineOrderLine> added = new ArrayList<>();
+        List<Unsent> toSend = new ArrayList<>();
         for (var l : wanted) {
             RestaurantOrderLine has = known.get(l.uid());
             if (has == null) {
@@ -229,8 +249,13 @@ class RestaurantOfflineOrders {
                 throw new IllegalArgumentException(
                         "An item of this order is already on another order.");
             }
+            // Already sent or voided: the first one wins.
+            if (here && has.isPending() && l.sentAt() != null
+                    && has.getProductId().equals(l.productId())) {
+                toSend.add(new Unsent(has, l));
+            }
         }
-        return added;
+        return new Incoming(added, toSend);
     }
 
     private RestaurantOrder newOrder(PosTill till, OfflineRestaurantOrder req, String key,
@@ -269,24 +294,54 @@ class RestaurantOfflineOrders {
         return orders.saveAndFlush(order);
     }
 
-    private void add(PosTill till, RestaurantOrder order, List<OfflineOrderLine> added,
-                     Long actorId) {
+    /**
+     * Adds the new lines and records the known unsent ones as sent.
+     *
+     * @return where a sent line differs from what the till had
+     */
+    private List<String> apply(PosTill till, RestaurantOrder order, List<OfflineOrderLine> added,
+                               List<Unsent> toSend, Long actorId) {
         Long companyId = till.getCompanyId();
         var existing = lines.findByRestaurantOrderIdOrderByLineNoAsc(order.getId());
         Map<String, RestaurantOrderLine> byUid = new HashMap<>();
         existing.forEach(l -> byUid.put(l.getUid(), l));
         int lineNo = lines.findMaxLineNo(order.getId());
         var router = RestaurantStationRouter.load(stations, routes, companyId, till.getBranchId());
-        Map<String, Short> rounds = rounds(added, lines.findMaxFireRound(order.getId()));
+        var sending = new ArrayList<>(added);
+        toSend.forEach(u -> sending.add(u.sent()));
+        Map<String, Short> rounds = rounds(sending, lines.findMaxFireRound(order.getId()));
         Map<String, Long> senders = new HashMap<>();
+        Function<OfflineOrderLine, Long> senderOf = l -> senders.computeIfAbsent(
+                l.sentByUid() == null ? "" : l.sentByUid(),
+                uid -> verified(companyId, uid, actorId));
+
+        List<String> differences = new ArrayList<>();
+        // Items first, so an add-on follows its item's station.
+        for (var u : toSend.stream()
+                .sorted(java.util.Comparator.comparing((Unsent x) -> x.line().isChild())).toList()) {
+            RestaurantOrderLine line = u.line();
+            Product product = productOf(companyId, line.getProductId());
+            RestaurantOrderLine parent = existing.stream()
+                    .filter(p -> p.getId().equals(line.getParentLineId()))
+                    .findFirst().orElse(null);
+            line.recordSentOffline(rounds.get(roundKey(u.sent())),
+                    stationFor(router, product, parent, line.isChild()),
+                    senderOf.apply(u.sent()), past(u.sent().sentAt()));
+            lines.saveAndFlush(line);
+            if (line.getQuantity().compareTo(u.sent().quantity()) != 0) {
+                differences.add(product.getName() + ": the till had "
+                        + u.sent().quantity().stripTrailingZeros().toPlainString()
+                        + ", the server has "
+                        + line.getQuantity().stripTrailingZeros().toPlainString()
+                        + " and kept it.");
+            }
+        }
 
         // Items first, so an add-on can follow its item.
         var ordered = new ArrayList<>(added);
         ordered.sort(java.util.Comparator.comparing((OfflineOrderLine l) -> l.parentUid() != null));
         for (var l : ordered) {
-            Product product = products.findByCompanyIdAndId(companyId, l.productId())
-                    .orElseThrow(() -> new IllegalArgumentException(
-                            "An item on this order no longer exists."));
+            Product product = productOf(companyId, l.productId());
             var unit = units.findByCompanyIdAndId(companyId, l.unitId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "A unit on this order no longer exists."));
@@ -318,16 +373,27 @@ class RestaurantOfflineOrders {
                 line.attachTo(parent.getId());
             }
             if (sentAt != null) {
-                Long station = parent != null && parent.getPrepStationId() != null
-                        ? parent.getPrepStationId()
-                        : router.stationFor(parent == null ? product.getCategory() : null);
-                Long sender = senders.computeIfAbsent(
-                        l.sentByUid() == null ? "" : l.sentByUid(),
-                        uid -> verified(companyId, uid, actorId));
-                line.markSent(rounds.get(roundKey(l)), station, sender, sentAt);
+                line.markSent(rounds.get(roundKey(l)),
+                        stationFor(router, product, parent, l.parentUid() != null),
+                        senderOf.apply(l), sentAt);
             }
             byUid.put(l.uid(), lines.saveAndFlush(line));
         }
+        return differences;
+    }
+
+    private Product productOf(Long companyId, Long productId) {
+        return products.findByCompanyIdAndId(companyId, productId)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "An item on this order no longer exists."));
+    }
+
+    /** An add-on goes where its item went. */
+    private static Long stationFor(RestaurantStationRouter router, Product product,
+                                   RestaurantOrderLine parent, boolean child) {
+        return parent != null && parent.getPrepStationId() != null
+                ? parent.getPrepStationId()
+                : router.stationFor(child ? null : product.getCategory());
     }
 
     private static String roundKey(OfflineOrderLine l) {

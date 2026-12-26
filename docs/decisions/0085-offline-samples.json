@@ -8,7 +8,7 @@
   "samples": [
     {
       "name": "newOrderSentBilledPaidOffline",
-      "about": "An order opened, sent, billed and paid without internet: 10% service charge, cash, cash tip.",
+      "about": "An order opened, sent, billed and paid without internet: 10% service charge, cash, cash tip. As shop tills do (ADR-0068), the cash tender is the cash kept, not what the guest handed over.",
       "request": {
         "tillUid": "01J0TILL000000000000000001",
         "sessions": [],
@@ -88,7 +88,7 @@
             "tenders": [
               {
                 "tenderType": "CASH",
-                "amount": 25000,
+                "amount": 23364,
                 "reference": null
               }
             ],
@@ -155,8 +155,8 @@
         "net": 19800,
         "vat": 3564,
         "gross": 23364,
-        "tendered": 25000,
-        "change": 1636,
+        "tendered": 23364,
+        "change": 0,
         "tips": 2000,
         "cashIntoDrawer": 25364
       }

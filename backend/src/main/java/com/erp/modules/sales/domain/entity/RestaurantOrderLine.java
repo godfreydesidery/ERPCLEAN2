@@ -110,7 +110,8 @@ public class RestaurantOrderLine extends UidEntity {
     @Column(name = "ready_by")
     private Long readyBy;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    /** Updatable only for {@link #recordSentOffline}. */
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
     @Column(name = "created_by", updatable = false)
@@ -145,6 +146,18 @@ public class RestaurantOrderLine extends UidEntity {
     public void recordOffline(String tillUid, Instant addedAt) {
         setUid(tillUid);
         this.createdAt = addedAt;
+    }
+
+    /**
+     * A line the server still held as unsent, whose slip the till printed without internet. Its
+     * {@code createdAt} moves to the send time: that is what {@link #wasSentOffline()} reads, so no
+     * station prints it again, and "only N left" counts it from when it was sent.
+     */
+    public void recordSentOffline(short round, Long stationId, Long by, Instant at) {
+        markSent(round, stationId, by, at);
+        this.createdAt = at;
+        this.updatedBy = by;
+        this.updatedAt = Instant.now();
     }
 
     /** True when the till had sent it to the kitchen itself, without internet. */

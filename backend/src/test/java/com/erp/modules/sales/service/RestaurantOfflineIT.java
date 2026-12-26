@@ -12,6 +12,7 @@ import com.erp.modules.sales.domain.dto.BillRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.CancelRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.CloseSessionRequest;
 import com.erp.modules.sales.domain.dto.CreatePosTillRequest;
+import com.erp.modules.sales.domain.dto.CreatePrepStationRequest;
 import com.erp.modules.sales.domain.dto.CreateRestaurantOrderRequest;
 import com.erp.modules.sales.domain.dto.CreateRestaurantTableRequest;
 import com.erp.modules.sales.domain.dto.OfflineSyncRequest;
@@ -28,6 +29,7 @@ import com.erp.modules.sales.domain.dto.UpdateRestaurantSettingsRequest;
 import com.erp.modules.sales.domain.dto.VoidInvoiceRequest;
 import com.erp.modules.sales.domain.dto.VoidRestaurantOrderLineRequest;
 import com.erp.modules.sales.domain.enums.OfflineReviewStatus;
+import com.erp.modules.sales.domain.enums.RestaurantOrderLineStatus;
 import com.erp.modules.sales.domain.enums.RestaurantOrderStatus;
 import com.erp.modules.sales.domain.enums.RestaurantOrderType;
 import com.erp.modules.sales.domain.enums.RestaurantVoidOutcome;
@@ -526,6 +528,78 @@ class RestaurantOfflineIT extends RestaurantItSupport {
         assertThat(result.restaurantOrders().get(0).status()).isEqualTo("DEFERRED");
         assertThat(result.sales().get(0).status()).isEqualTo("DEFERRED");
         assertThat(count("restaurant_orders")).isZero();
+    }
+
+    @Test
+    void aLineTheServerHoldsUnsent_isRecordedAsSent_onceAndWithoutANewSlip() {
+        RestaurantOrderDto order = openWith(tacos);
+        var known = orders.get(order.uid()).lines().get(0);
+        Instant since = Instant.now().minusSeconds(600);
+        setRootCtx();
+        soldOut.set(new SetSoldOutRequest(null, tacos.uid(), BigDecimal.ZERO));
+        setCashierCtx();
+        var t = new Till();
+        var sentAt = Instant.now().minusSeconds(5).truncatedTo(ChronoUnit.MILLIS);
+        var resent = new OfflineOrderLine(known.uid(), null, tacos.id(), pcsId, new BigDecimal("3"),
+                "extra", (short) 1, false, sentAt, sentAt, (short) 1, null);
+        var batch = t.batch(List.of(t.order(order.uid(), null, resent)), List.of());
+
+        var first = offline.sync(batch).restaurantOrders().get(0);
+
+        assertThat(first.status()).isEqualTo("SAVED");
+        assertThat(first.message()).contains("the till had 3", "the server has 1");
+        var line = orders.get(order.uid()).lines().get(0);
+        assertThat(line.status()).isEqualTo(RestaurantOrderLineStatus.SENT);
+        assertThat(line.quantity()).isEqualByComparingTo("1");
+        assertThat(line.note()).isNull();
+        assertThat(count("restaurant_order_lines")).isEqualTo(1);
+        assertThat(count("restaurant_order_lines WHERE sent_at = created_at"
+                + " AND prep_station_id IS NOT NULL")).isEqualTo(1);
+        setRootCtx();
+        assertThat(orders.stationSlips(kitchen.uid(), since).slips()).isEmpty();
+        assertThat(kitchenDisplay.tickets(kitchen.uid())).isEmpty();
+        setCashierCtx();
+
+        var again = offline.sync(batch).restaurantOrders().get(0);
+        assertThat(again.status()).isEqualTo("SAVED");
+        assertThat(again.message()).isNull();
+        assertThat(count("restaurant_order_lines WHERE sent_at = created_at")).isEqualTo(1);
+    }
+
+    @Test
+    void aLineAnotherDeviceSentMeanwhile_keepsItsOwnSend() {
+        RestaurantOrderDto order = openWith(tacos);
+        orders.send(order.uid());
+        var known = orders.get(order.uid()).lines().get(0);
+        var t = new Till();
+        var sentAt = Instant.now().minusSeconds(5).truncatedTo(ChronoUnit.MILLIS);
+        var resent = new OfflineOrderLine(known.uid(), null, tacos.id(), pcsId, new BigDecimal("2"),
+                null, (short) 1, false, sentAt, sentAt, (short) 1, null);
+
+        var result = offline.sync(t.batch(List.of(t.order(order.uid(), null, resent)), List.of()))
+                .restaurantOrders().get(0);
+
+        assertThat(result.status()).isEqualTo("SAVED");
+        assertThat(result.message()).isNull();
+        assertThat(count("restaurant_order_lines WHERE sent_at = created_at")).isZero();
+        assertThat(count("restaurant_order_lines")).isEqualTo(1);
+    }
+
+    @Test
+    void cashHandedOverWithChange_givesTheSameDrawerAsCashKept() {
+        var t = new Till();
+        var a = t.line(tacos, "1", true);
+        var sale = t.sale("OFF-T1-1", "15576", "1416", List.of(), a);
+        var handed = new OfflineSale(sale.idempotencyKey(), sale.offlineNumber(), sale.soldAt(),
+                sale.sessionUid(), null, sale.customerId(), sale.currency(), sale.lines(),
+                List.of(new OfflineSyncRequest.Tender(TenderType.CASH, new BigDecimal("20000"), null)),
+                sale.grossTotal(), null, null, null, sale.restaurant());
+        BigDecimal before = expectedCash();
+
+        var result = offline.sync(t.batch(List.of(t.order(a)), List.of(handed)));
+
+        assertThat(result.sales().get(0).status()).isEqualTo("POSTED");
+        assertThat(expectedCash().subtract(before)).isEqualByComparingTo("15576");
     }
 
     @Test
