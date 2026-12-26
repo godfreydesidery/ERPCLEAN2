@@ -297,6 +297,27 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    public Page<ProductDto> listAlso(Long companyId, String q, String category, boolean soldHere,
+                                     java.util.Collection<Long> alsoIds, Pageable pageable) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        String cat = category == null || category.isBlank() ? null : category.trim();
+        return products.searchAlso(companyId, q, cat, soldHere ? activeBranchId() : null, alsoIds,
+                pageable).map(ProductDto::from);
+    }
+
+    @Override
+    public void requireBatchTracking(Long companyId, Long productId) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        Product p = products.findByCompanyIdAndId(companyId, productId)
+                .orElseThrow(() -> new NotFoundException("Product not found."));
+        if (!p.isLotTracked()) {
+            applyTracking(p, true, null, null);
+            products.save(p);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<String> listCategoriesSoldHere(Long companyId) {
         Long branchId = activeBranchId();
         if (branchId == null) {

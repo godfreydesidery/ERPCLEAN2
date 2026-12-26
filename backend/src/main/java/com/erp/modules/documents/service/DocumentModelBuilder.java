@@ -91,7 +91,9 @@ public class DocumentModelBuilder {
         if (inv.customerName() != null) meta.add(new MetaPair("Customer", inv.customerName()));
         if (inv.currency() != null) meta.add(new MetaPair("Currency", inv.currency()));
         if (inv.agentName() != null) meta.add(new MetaPair("Agent", inv.agentName()));
-        if (inv.notes() != null) meta.add(new MetaPair("Notes", inv.notes()));
+        // ADR-0087: patient text old tills put in the notes never prints.
+        String notes = com.erp.platform.common.domain.PatientNotes.strip(inv.notes());
+        if (notes != null) meta.add(new MetaPair("Notes", notes));
 
         String relief = vatReliefNote(inv);
         if (relief != null) meta.add(new MetaPair("VAT", relief));

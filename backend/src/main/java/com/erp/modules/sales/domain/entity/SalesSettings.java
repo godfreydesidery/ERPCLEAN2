@@ -1,5 +1,6 @@
 package com.erp.modules.sales.domain.entity;
 
+import com.erp.modules.sales.domain.enums.PrescriptionAction;
 import com.erp.modules.sales.domain.enums.BelowCostAction;
 import com.erp.modules.sales.domain.enums.DiscountApprovalAction;
 import com.erp.modules.sales.domain.enums.ExpiredStockAction;
@@ -132,6 +133,17 @@ public class SalesSettings extends UidEntity {
     @Column(name = "pos_allow_self_reconcile", nullable = false)
     @Setter
     private boolean posAllowSelfReconcile = false;
+
+    /** What the counter does about prescription medicines (V147, ADR-0087). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "prescription_action", nullable = false, length = 10)
+    @Setter
+    private PrescriptionAction prescriptionAction = PrescriptionAction.OFF;
+
+    /** A second person for every controlled-medicine sale (V147). */
+    @Column(name = "controlled_second_person", nullable = false)
+    @Setter
+    private boolean controlledSecondPerson = false;
 
     @Column(name = "currency", nullable = false, length = 3)
     @Setter

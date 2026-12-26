@@ -759,4 +759,15 @@ public final class AuditActions {
     public static final String RESTAURANT_DELIVERY_RETURNED  = "RESTAURANT.DELIVERY.RETURNED";
     public static final String MODIFIER_GROUP_CREATE     = "RESTAURANT.MODIFIER.CREATE";
     public static final String MODIFIER_GROUP_UPDATE     = "RESTAURANT.MODIFIER.UPDATE";
+
+    /** Pharmacy (ADR-0087). Details never carry patient data. */
+    public static final String PHARMACY_MEDICINE_CLASSIFY     = "PHARMACY.MEDICINE.CLASSIFY";
+    public static final String PHARMACY_PATIENT_CREATE        = "PHARMACY.PATIENT.CREATE";
+    public static final String PHARMACY_PATIENT_UPDATE        = "PHARMACY.PATIENT.UPDATE";
+    public static final String PHARMACY_PATIENT_HISTORY_VIEW  = "PHARMACY.PATIENT.HISTORY_VIEW";
+    public static final String PHARMACY_PRESCRIPTION_RECORD   = "PHARMACY.PRESCRIPTION.RECORD";
+    public static final String PHARMACY_PRESCRIPTION_UPDATE   = "PHARMACY.PRESCRIPTION.UPDATE";
+    public static final String PHARMACY_PRESCRIPTION_CANCEL   = "PHARMACY.PRESCRIPTION.CANCEL";
+    public static final String PHARMACY_DISPENSE              = "PHARMACY.DISPENSE";
+    public static final String PHARMACY_CONTROLLED_CHECK      = "PHARMACY.CONTROLLED.CHECK";
 }

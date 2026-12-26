@@ -48,6 +48,16 @@ public interface ProductService {
      */
     Page<ProductDto> listSoldHere(Long companyId, String q, String category, Pageable pageable);
 
+    /**
+     * A search for {@code q} that also returns {@code alsoIds}, the products whose generic name
+     * matched (ADR-0087). Same company scope, category and branch rules as the plain lists.
+     */
+    Page<ProductDto> listAlso(Long companyId, String q, String category, boolean soldHere,
+                              java.util.Collection<Long> alsoIds, Pageable pageable);
+
+    /** Switches batch tracking on, for a medicine that must be kept by batch (ADR-0087). */
+    void requireBatchTracking(Long companyId, Long productId);
+
     /** {@link #listCategories} counting only the items sold at the caller's active branch. */
     List<String> listCategoriesSoldHere(Long companyId);
 

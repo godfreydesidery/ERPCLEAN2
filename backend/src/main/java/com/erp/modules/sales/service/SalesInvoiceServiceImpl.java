@@ -471,6 +471,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                     offline ? inv.getFinalisedAt() : Instant.now()));
         }
 
+        // ADR-0087: prescription medicines. An offline sale is handled by its sync, never refused.
+        if (issuesStock && !offline && dispensing != null) {
+            dispensing.finalised(dispensed(inv, lineList, Instant.now()), safeReq.dispensing());
+        }
+
         buyerSnapshot.stamp(inv);
 
         // Recompute totals one final time and freeze
@@ -818,6 +823,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         inv.setUpdatedAt(Instant.now());
         inv.setUpdatedBy(actorId());
 
+        if (dispensing != null) {
+            dispensing.voided(inv.getCompanyId(), inv.getUid());
+        }
+
         // ADR-0076 (G-15): a late offline sale's cash reclass is reversed with the void.
         lateSaleVoidReversal.reverseIfLate(inv);
 
@@ -856,6 +865,23 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_VOID, "sales_invoices",
                         inv.getId(), inv.getUid())
                 .detail(detail));
+    }
+
+    /** ADR-0087; a setter so hand-built services keep compiling. */
+    private DispensingRules dispensing;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDispensing(DispensingRules dispensing) {
+        this.dispensing = dispensing;
+    }
+
+    private static com.erp.modules.sales.domain.dto.DispensedSaleDto dispensed(
+            SalesInvoice inv, List<SalesInvoiceLine> lineList, Instant soldAt) {
+        return new com.erp.modules.sales.domain.dto.DispensedSaleDto(inv.getCompanyId(),
+                inv.getBranchId(), inv.getId(), inv.getUid(), soldAt, lineList.stream()
+                .map(l -> new com.erp.modules.sales.domain.dto.DispensedSaleDto.Line(l.getId(),
+                        l.getProductId(), l.getProductName(), l.getQtyInBase()))
+                .toList());
     }
 
     @Override
@@ -2196,9 +2222,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             }
         }
         String postedGlEntryUid = resolvePostedGlEntryUid(inv);
-        return SalesInvoiceDto.from(inv, customerName, agentName, routeUid, routeCode, routeName,
+        return withoutPatientNotes(SalesInvoiceDto.from(inv, customerName, agentName, routeUid, routeCode, routeName,
                 postedGlEntryUid, createdByName, customerUid)
-                .withFinalisedByName(finaliserNameOf(inv));
+                .withFinalisedByName(finaliserNameOf(inv)));
     }
 
     /**
@@ -2208,6 +2234,16 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
      * + the invoice uid (see {@code SaleVoidingHandler}, which finds the same entry to reverse it).
      * Defensive: never throws — null when unposted (DRAFT/VOID) or not found.
      */
+    /** ADR-0087: patient text in old notes is shown only to those who may see patients. */
+    private SalesInvoiceDto withoutPatientNotes(SalesInvoiceDto dto) {
+        String shown = com.erp.platform.common.domain.PatientNotes.strip(dto.notes());
+        if (java.util.Objects.equals(shown, dto.notes()) || permissionResolver.hasPermission(
+                RequestContext.get(), "PHARMACY.PRESCRIPTION.VIEW", System.currentTimeMillis())) {
+            return dto;
+        }
+        return dto.withNotes(shown);
+    }
+
     private String resolvePostedGlEntryUid(SalesInvoice inv) {
         if (inv.getStatus() != InvoiceStatus.FINALISED) {
             return null;

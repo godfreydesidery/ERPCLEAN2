@@ -424,7 +424,7 @@ public class PosSaleServiceImpl implements PosSaleService {
             // G-44: a manager's approval to go over the credit limit travels to finalise, which is
             // where the limit is checked and where the approval is re-verified.
             invoiceService.finalise(invoiceUid, new FinaliseInvoiceRequest(
-                    null, belowCostApproved, req.creditAuthorisedByUid()));
+                    null, belowCostApproved, req.creditAuthorisedByUid(), req.dispensing()));
 
             // 12 — Stamp the created invoice onto the idempotency marker (same TX as the sale, so a
             // concurrent duplicate sees it the instant this transaction commits — ADR-0042 D-1).
@@ -864,6 +864,9 @@ public class PosSaleServiceImpl implements PosSaleService {
         }
         if (ex instanceof com.erp.modules.sales.domain.exception.ExpiredStockException expired) {
             return expired.getCode();      // ADR-0083: the same step-up, for expired stock
+        }
+        if (ex instanceof com.erp.modules.sales.domain.exception.DispensingException dispensing) {
+            return dispensing.getCode();   // ADR-0087: the till asks for what is missing
         }
         return ex instanceof com.erp.modules.sales.domain.exception.DiscountApprovalException discount
                 ? discount.getCode().name()

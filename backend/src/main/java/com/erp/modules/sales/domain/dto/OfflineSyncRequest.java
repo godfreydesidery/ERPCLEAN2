@@ -71,8 +71,21 @@ public record OfflineSyncRequest(
             @Size(max = 26) String rungByUid,
             /** ADR-0085 D-6: set when the sale pays a restaurant order. */
             @JsonInclude(JsonInclude.Include.NON_NULL)
-            @Valid OfflineRestaurant restaurant
+            @Valid OfflineRestaurant restaurant,
+            // ADR-0087: a prescription typed at the till; unvalidated, a sale is never refused.
+            @JsonInclude(JsonInclude.Include.NON_NULL)
+            OfflinePrescriptionDto prescription
     ) {
+        public OfflineSale(String idempotencyKey, String offlineNumber, Instant soldAt,
+                           String sessionUid, String sessionClientKey, Long customerId,
+                           String currency, List<Line> lines, List<Tender> tenders,
+                           BigDecimal grossTotal, Boolean ageVerified, String notes,
+                           String rungByUid, OfflineRestaurant restaurant) {
+            this(idempotencyKey, offlineNumber, soldAt, sessionUid, sessionClientKey, customerId,
+                    currency, lines, tenders, grossTotal, ageVerified, notes, rungByUid,
+                    restaurant, null);
+        }
+
         /** Back-compat: a shop sale. */
         public OfflineSale(String idempotencyKey, String offlineNumber, Instant soldAt,
                            String sessionUid, String sessionClientKey, Long customerId,
@@ -96,7 +109,7 @@ public record OfflineSyncRequest(
         public OfflineSale withLines(List<Line> replaced) {
             return new OfflineSale(idempotencyKey, offlineNumber, soldAt, sessionUid,
                     sessionClientKey, customerId, currency, replaced, tenders, grossTotal,
-                    ageVerified, notes, rungByUid, restaurant);
+                    ageVerified, notes, rungByUid, restaurant, prescription);
         }
     }
 

@@ -543,7 +543,7 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
         return new PosOfflineReviewDto(r.getUid(), r.getKind(), r.getStatus(), r.getOfflineNumber(),
                 r.getDetail(), tillNames.get(r.getPosTillId()),
                 inv == null ? null : inv.getUid(), inv == null ? null : inv.getInvoiceNumber(),
-                r.getHeldRequest(), r.getCreatedAt(),
+                shownHeld(r.getHeldRequest()), r.getCreatedAt(),
                 r.getAcknowledgedBy() == null ? null : userNames.get(r.getAcknowledgedBy()),
                 r.getAcknowledgedAt(), r.getAcknowledgeNote(),
                 postable, postable ? heldCash(r.getHeldRequest()) : null,
@@ -552,6 +552,28 @@ public class PosOfflineSyncServiceImpl implements PosOfflineSyncService {
     }
 
     /** The held sale with the numbers a manager entered, line by line. */
+    /** ADR-0087: the typed prescription and old patient notes only for those who may see patients. */
+    private String shownHeld(String heldRequest) {
+        if (heldRequest == null || permissions.hasPermission(RequestContext.get(),
+                "PHARMACY.PRESCRIPTION.VIEW", System.currentTimeMillis())) {
+            return heldRequest;
+        }
+        try {
+            var tree = json.readTree(heldRequest);
+            if (!(tree instanceof com.fasterxml.jackson.databind.node.ObjectNode node)) {
+                return null;
+            }
+            node.remove("prescription");
+            if (node.hasNonNull("notes")) {
+                node.put("notes", com.erp.platform.common.domain.PatientNotes.strip(
+                        node.get("notes").asText()));
+            }
+            return json.writeValueAsString(node);
+        } catch (JsonProcessingException ex) {
+            return null;
+        }
+    }
+
     private static OfflineSale withSerials(OfflineSale sale, PostHeldSaleRequest request) {
         if (request == null || request.lines() == null || request.lines().isEmpty()) {
             return sale;

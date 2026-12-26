@@ -11,5 +11,7 @@ public enum OfflineReviewKind {
     /** Posted, with a line at or below average cost while the company's below-cost policy is on. */
     BELOW_COST,
     /** NOT posted: something offline selling never permits; kept with the sale as rung. */
-    HELD
+    HELD,
+    /** A prescription medicine sold without internet with no prescription (ADR-0087). */
+    NO_PRESCRIPTION
 }

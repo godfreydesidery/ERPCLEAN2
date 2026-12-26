@@ -90,7 +90,9 @@ public record PosSaleRequest(
         /** ADR-0085 A-3: set by the server for a restaurant bill; never read from a request body. */
         @JsonIgnore List<BillExtra> billExtras,
         /** ADR-0085 C-2: the booking deposit used on this bill; set by the server, never by a request. */
-        @JsonIgnore BigDecimal depositAmount
+        @JsonIgnore BigDecimal depositAmount,
+        /** ADR-0087: what the dispenser says about the medicines; null for every other sale. */
+        @Valid SaleDispensingDto dispensing
 ) {
 
     /** Every field a client may send. */
@@ -101,14 +103,26 @@ public record PosSaleRequest(
                           Boolean onAccount, String creditAuthorisedByUid) {
         this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
                 ageVerified, belowCostApproved, capturedAt, onAccount, creditAuthorisedByUid, null,
-                null);
+                null, null);
     }
 
     /** The same sale with exactly these server-only parts, which only the restaurant payment has. */
+    /** A request with the parts the server itself fills and no dispensing details. */
+    public PosSaleRequest(String sessionUid, Long customerId, Long agentId, String currency,
+                          List<LineItem> lines, List<PosTender> tenders,
+                          BigDecimal tenderedAmount, String notes, Boolean ageVerified,
+                          Boolean belowCostApproved, java.time.Instant capturedAt,
+                          Boolean onAccount, String creditAuthorisedByUid,
+                          List<BillExtra> billExtras, BigDecimal depositAmount) {
+        this(sessionUid, customerId, agentId, currency, lines, tenders, tenderedAmount, notes,
+                ageVerified, belowCostApproved, capturedAt, onAccount, creditAuthorisedByUid,
+                billExtras, depositAmount, null);
+    }
+
     public PosSaleRequest withServerParts(List<BillExtra> extras, BigDecimal deposit) {
         return new PosSaleRequest(sessionUid, customerId, agentId, currency, lines, tenders,
                 tenderedAmount, notes, ageVerified, belowCostApproved, capturedAt, onAccount,
-                creditAuthorisedByUid, extras, deposit);
+                creditAuthorisedByUid, extras, deposit, dispensing);
     }
 
     /** Back-compat: every field up to {@code capturedAt}, no sale on account (pre-G-44 callers). */

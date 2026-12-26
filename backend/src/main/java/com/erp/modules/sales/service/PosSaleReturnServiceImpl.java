@@ -174,6 +174,14 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
     // Return
     // -------------------------------------------------------------------------
 
+    /** ADR-0087; a setter so hand-built services keep compiling. */
+    private DispensingRules dispensing;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDispensing(DispensingRules dispensing) {
+        this.dispensing = dispensing;
+    }
+
     @Override
     public PosSaleReturnDto returnItems(String invoiceUid, String idempotencyKey,
                                         PosSaleReturnRequest request) {
@@ -321,6 +329,13 @@ public class PosSaleReturnServiceImpl implements PosSaleReturnService {
                     s.qtyBase(), p.disposition(),
                     // ADR-0078: the units that came back; null for a line sold without numbers.
                     soldSerials.releaseReturned(p.sold(), s.qtyBase(), p.serials(), ret.getUid())));
+        }
+
+        if (dispensing != null) {
+            dispensing.returned(companyId, ret.getUid(), picked.stream()
+                    .map(p -> new com.erp.modules.sales.domain.dto.DispensedSaleDto.Returned(
+                            p.sold().getId(), p.slice().qtyBase()))
+                    .toList());
         }
 
         // The cash leaves the drawer: a REFUND payout lowers expected cash at cash-up.

@@ -88,6 +88,18 @@ public record SalesInvoiceDto(
 ) {
 
     /** This DTO with the finalising user's display name filled in (resolved by the service). */
+    /** The same invoice showing other notes (ADR-0087). */
+    public SalesInvoiceDto withNotes(String shown) {
+        return new SalesInvoiceDto(id, uid, companyId, branchId, documentType, invoiceNumber, status,
+                postedGlEntryUid, customerId, customerName, agentId, agentName, currency,
+                customerPoNumber, paymentTermsId, docDiscountAmount, docDiscountPercent,
+                netTotalAmount, vatTotalAmount, grossTotalAmount, taxSummary, finalisedAt,
+                finalisedBy, voidedAt, voidedBy, voidReason, shown, shipToAddressId, billToAddressId,
+                shipToAddressText, billToAddressText, routeId, routeUid, routeCode, routeName,
+                posSessionId, createdByName, version, createdAt, createdBy, updatedAt, updatedBy,
+                customerUid, soldOffline, offlineNumber, hasReturns, returnedGross, finalisedByName, buyerName, buyerTin, buyerVrn, buyerAddress, vatReliefKind,
+                vatReliefRef);
+    }
     public SalesInvoiceDto withFinalisedByName(String name) {
         return new SalesInvoiceDto(id, uid, companyId, branchId, documentType, invoiceNumber, status,
                 postedGlEntryUid, customerId, customerName, agentId, agentName, currency,

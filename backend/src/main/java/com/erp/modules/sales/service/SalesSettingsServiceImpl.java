@@ -118,6 +118,13 @@ public class SalesSettingsServiceImpl implements SalesSettingsService {
         if (req.posAllowSelfReconcile() != null) {
             s.setPosAllowSelfReconcile(req.posAllowSelfReconcile());
         }
+        // V147: absent = leave alone.
+        if (req.prescriptionAction() != null) {
+            s.setPrescriptionAction(req.prescriptionAction());
+        }
+        if (req.controlledSecondPerson() != null) {
+            s.setControlledSecondPerson(req.controlledSecondPerson());
+        }
         if (req.currency() != null && !req.currency().isBlank()) {
             s.setCurrency(CurrencyCode.ofNullable(req.currency()));
         }

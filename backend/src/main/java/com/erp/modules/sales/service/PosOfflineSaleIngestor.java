@@ -1,5 +1,6 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.sales.domain.dto.DispensedSaleDto;
 import com.erp.modules.gl.domain.dto.FiscalPeriodDto;
 import com.erp.modules.gl.domain.enums.PeriodStatus;
 import com.erp.modules.gl.service.FiscalCalendarService;
@@ -127,6 +128,14 @@ public class PosOfflineSaleIngestor {
         this.calendar = calendar;
         this.numberGen = numberGen;
         this.audit = audit;
+    }
+
+    /** ADR-0087; a setter so hand-built ingestors keep compiling. */
+    private DispensingRules dispensing;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDispensing(DispensingRules dispensing) {
+        this.dispensing = dispensing;
     }
 
     // -------------------------------------------------------------------------
@@ -369,6 +378,20 @@ public class PosOfflineSaleIngestor {
                     OfflineReviewKind.CLOSED_PERIOD,
                     "Sold on " + soldOn + ", in a closed accounting period. The posting waits in the"
                     + " GL posting exceptions until the period is reopened.", actor));
+        }
+
+        // ADR-0087: the sale stands; a missing prescription is only listed, naming no patient.
+        String noRx = dispensing == null ? null : dispensing.offline(new DispensedSaleDto(companyId,
+                till.getBranchId(), invoice.getId(), invoice.getUid(), sale.soldAt(),
+                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId()).stream()
+                        .map(l -> new DispensedSaleDto.Line(l.getId(), l.getProductId(),
+                                l.getProductName(), l.getQtyInBase()))
+                        .toList()), sale.prescription());
+        if (noRx != null) {
+            flags.add(OfflineReviewKind.NO_PRESCRIPTION.name());
+            reviews.save(PosOfflineReview.flagged(companyId, till.getBranchId(), till.getId(),
+                    sessionId, invoice.getId(), sale.offlineNumber(),
+                    OfflineReviewKind.NO_PRESCRIPTION, noRx, actor));
         }
 
         Map<String, Object> detail = new LinkedHashMap<>();
