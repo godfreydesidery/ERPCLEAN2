@@ -28,6 +28,8 @@ import {
   UpdatePosTillRequest,
   XReadDto,
   ZReadDto,
+  PosQuoteDto,
+  PosQuoteRequest,
 } from './models/pos.model';
 
 export interface PagedRows<T> {
@@ -259,6 +261,21 @@ export class PosService {
    * revenue, VAT, COGS and stock issue. That is the shape of the doubled sales-report quantities
    * reported from the field, and it is why this parameter is not optional here.
    */
+  /** ADR-0086: whether the company has offers switched on. */
+  offersSwitch(companyId: string): Observable<{ offersEnabled: boolean }> {
+    return this.http.get<{ offersEnabled: boolean }>(`${environment.apiBaseUrl}/pos/offers`, {
+      params: new HttpParams().set('companyId', companyId),
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
+  /** ADR-0086: the server's price for the basket; records nothing. */
+  quote(request: PosQuoteRequest): Observable<PosQuoteDto> {
+    return this.http.post<PosQuoteDto>(`${this.saleBase}/quote`, request, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
   processSale(request: PosSaleRequest, idempotencyKey: string): Observable<SalesInvoiceDto> {
     return this.http.post<SalesInvoiceDto>(this.saleBase, request, {
       headers: { 'Idempotency-Key': idempotencyKey },

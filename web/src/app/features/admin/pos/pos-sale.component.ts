@@ -2,10 +2,10 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { normaliseAmount, parseAmount } from '../../../shared/money.util';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
@@ -23,7 +23,16 @@ import { ProductService } from '../products/product.service';
 import { SalesService } from '../sales/sales.service';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { SalesInvoiceDto } from '../models/sales.model';
-import { PosSessionDto, PosSaleLineRequest, PosSaleRequest } from './models/pos.model';
+import {
+  BillDiscountReason,
+  BillDiscountRequest,
+  PosQuoteDto,
+  PosQuoteLine,
+  PosQuoteRequest,
+  PosSessionDto,
+  PosSaleLineRequest,
+  PosSaleRequest,
+} from './models/pos.model';
 import { PosService } from './pos.service';
 import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
@@ -72,6 +81,17 @@ interface SaleLine {
   /** Raw entry, one number per line. */
   serialsText?: string;
 }
+
+const BILL = 'BILL';
+
+export const BILL_DISCOUNT_REASONS: readonly { value: BillDiscountReason; label: string }[] = [
+  { value: 'DAMAGED', label: 'Damaged goods' },
+  { value: 'LOYAL_CUSTOMER', label: 'Loyal customer' },
+  { value: 'BULK_BUY', label: 'Buying a lot' },
+  { value: 'PRICE_MATCH', label: 'Matching another price' },
+  { value: 'ROUNDING', label: 'Rounding off' },
+  { value: 'OTHER', label: 'Other' },
+];
 
 let _lineCounter = 0;
 function nextLineId(): string { return `line-${++_lineCounter}`; }
@@ -185,15 +205,96 @@ export class PosSaleComponent {
   // ── Line items ─────────────────────────────────────────────────────────────
   readonly lines = signal<SaleLine[]>([]);
 
+  // ── Offers and bill discount (ADR-0086) ────────────────────────────────────
+  /** The company switch. Off: the screen prices and sends exactly as before. */
+  readonly offersOn = signal(false);
+  readonly billKind = signal<'PERCENT' | 'AMOUNT'>('PERCENT');
+  readonly billValue = signal('');
+  readonly billReason = signal<BillDiscountReason | ''>('');
+  readonly billAuthoriser = signal<ManagerApproval | null>(null);
+  protected readonly billReasons = BILL_DISCOUNT_REASONS;
+  /** Bumped to ask for a new quote of an unchanged basket. */
+  private readonly quoteRound = signal(0);
+  private readonly quoted = signal<{ key: string; quote: PosQuoteDto | null } | null>(null);
+
+  private readonly billDiscount = computed<BillDiscountRequest | undefined>(() => {
+    const value = parseAmount(this.billValue()) ?? 0;
+    const reason = this.billReason();
+    if (!(value > 0) || !reason) return undefined;
+    return {
+      ...(this.billKind() === 'PERCENT' ? { percent: value } : { amount: value }),
+      reason,
+      ...(this.billAuthoriser() ? { authorisedByUid: this.billAuthoriser()!.authoriserUid } : {}),
+    };
+  });
+
+  /** What to price, or null while the basket is not complete. */
+  private readonly quoteInput = computed<{ key: string; request: PosQuoteRequest } | null>(() => {
+    if (!this.offersOn()) return null;
+    const sessionUid = this.selectedSessionUid().trim();
+    const customer = this.customers().find((c) => c.uid === this.selectedCustomerUid());
+    const lines = this.lines();
+    if (!sessionUid || !customer || lines.length === 0) return null;
+    if (lines.some((l) => !l.productId || !l.unitId || !(+l.quantity > 0) || l.priceState !== 'ok')) return null;
+    const request: PosQuoteRequest = {
+      sessionUid,
+      customerId: customer.id,
+      currency: this.currency().trim(),
+      lines: this.saleLines(),
+      ...(this.billDiscount() ? { billDiscount: this.billDiscount() } : {}),
+    };
+    return { key: JSON.stringify([this.quoteRound(), request]), request };
+  });
+
+  /** The quote of the basket on screen, or null while there is none. */
+  readonly quote = computed<PosQuoteDto | null>(() => {
+    const input = this.quoteInput();
+    const q = this.quoted();
+    return input && q?.key === input.key && q.quote?.offersEnabled ? q.quote : null;
+  });
+
+  readonly quoteFailed = computed(() => {
+    const input = this.quoteInput();
+    const q = this.quoted();
+    return !!input && q?.key === input.key && q.quote === null;
+  });
+
+  readonly quotePending = computed(() => !!this.quoteInput() && this.quoted()?.key !== this.quoteInput()!.key);
+
+  quoteLine(index: number): PosQuoteLine | null {
+    return this.quote()?.lines[index] ?? null;
+  }
+
+  setBillKind(kind: 'PERCENT' | 'AMOUNT'): void {
+    this.billKind.set(kind);
+    this.billAuthoriser.set(null);
+  }
+
+  setBillValue(value: string): void {
+    this.billValue.set(value);
+    this.billAuthoriser.set(null);
+  }
+
+  requestBillApproval(): void {
+    this.approvalLineId.set(BILL);
+  }
+
+  private clearBillDiscount(): void {
+    this.billKind.set('PERCENT');
+    this.billValue.set('');
+    this.billReason.set('');
+    this.billAuthoriser.set(null);
+  }
+
   // ── Derived totals ─────────────────────────────────────────────────────────
   /** Net subtotal (pre-VAT), kept for the line/subtotal display. */
-  readonly subtotal = computed<number>(() =>
-    this.lines().reduce((sum, l) => sum + this.lineNet(l), 0),
+  readonly subtotal = computed<number>(
+    () => this.quote()?.net ?? this.lines().reduce((sum, l) => sum + this.lineNet(l), 0),
   );
 
   /** VAT-inclusive total — what the customer actually pays (matches the server gross). */
-  readonly grossTotal = computed<number>(() =>
-    this.lines().reduce((sum, l) => sum + this.lineGross(l), 0),
+  readonly grossTotal = computed<number>(
+    () => this.quote()?.gross ?? this.lines().reduce((sum, l) => sum + this.lineGross(l), 0),
   );
 
   readonly vatTotal = computed<number>(() => this.grossTotal() - this.subtotal());
@@ -252,6 +353,12 @@ export class PosSaleComponent {
 
   /** One plain sentence naming what the supervisor is being asked to approve. */
   readonly approvalReason = computed(() => {
+    if (this.approvalLineId() === BILL) {
+      const value = parseAmount(this.billValue()) ?? 0;
+      return this.billKind() === 'PERCENT'
+        ? `A discount of ${value}% off the whole bill needs a supervisor's approval.`
+        : `A discount of ${value.toFixed(2)} off the whole bill needs a supervisor's approval.`;
+    }
     const line = this.lines().find((l) => l.id === this.approvalLineId());
     if (!line) return '';
     const product = line.productName || 'this item';
@@ -269,6 +376,22 @@ export class PosSaleComponent {
   private readonly productSearch$ = new Subject<string>();
 
   constructor() {
+    toObservable(this.quoteInput)
+      .pipe(
+        distinctUntilChanged((a, b) => a?.key === b?.key),
+        debounceTime(400),
+        switchMap((input) =>
+          input
+            ? this.posService.quote(input.request).pipe(
+                map((quote) => ({ key: input.key, quote })),
+                catchError(() => of({ key: input.key, quote: null })),
+              )
+            : of(null),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((result) => this.quoted.set(result));
+
     this.customerSearch$
       .pipe(
         debounceTime(300),
@@ -333,6 +456,12 @@ export class PosSaleComponent {
   }
 
   private loadOptions(companyId: string): void {
+    // A failure leaves offers off: the till then prices as it did before.
+    this.offersOn.set(false);
+    this.posService.offersSwitch(companyId).subscribe({
+      next: (r) => this.offersOn.set(r?.offersEnabled === true),
+      error: () => this.offersOn.set(false),
+    });
     // Load open sessions
     this.sessionsLoaded.set(false);
     // Only OPEN sessions matter for checkout — filter server-side so a fresh session isn't
@@ -416,12 +545,28 @@ export class PosSaleComponent {
     ]);
   }
 
+  private saleLines(): PosSaleLineRequest[] {
+    return this.lines().map((l) => ({
+      productId: l.productId,
+      unitId: l.unitId,
+      // type="number" emits a JS number; coerce before sending so the payload is always a string.
+      quantity: String(l.quantity ?? ''),
+      unitPrice: l.unitPrice,
+      lineDiscountAmount: +l.lineDiscountAmount > 0 ? String(l.lineDiscountAmount) : undefined,
+      // K7: only ever sent when a supervisor actually approved THIS line. The server re-resolves
+      // the uid and requires that user to genuinely hold the override in the invoice's company.
+      discountAuthorisedByUid: l.discountAuthorisedByUid || undefined,
+      ...(l.serialTracked ? { serialNumbers: parseSerials(l.serialsText) } : {}),
+    }));
+  }
+
   onLineSerialsChange(lineId: string, serialsText: string): void {
     this.lines.update((ls) => ls.map((l) => (l.id === lineId ? { ...l, serialsText } : l)));
   }
 
   removeLine(lineId: string): void {
     this.lines.update((ls) => ls.filter((l) => l.id !== lineId));
+    this.billAuthoriser.set(null);
     // A prompt open for a line that no longer exists would approve nothing.
     if (this.approvalLineId() === lineId) this.approvalLineId.set(null);
   }
@@ -545,6 +690,7 @@ export class PosSaleComponent {
   onLineFieldChange(lineId: string, field: 'quantity' | 'lineDiscountAmount', value: number | string | null): void {
     // type="number" emits a JS number; coerce so SaleLine string fields never hold a raw number.
     const str = value === null || value === undefined ? '' : String(value);
+    this.billAuthoriser.set(null);
     this.lines.update((ls) =>
       ls.map((l) =>
         l.id === lineId
@@ -593,6 +739,7 @@ export class PosSaleComponent {
   onApprovalGranted(approval: ManagerApproval): void {
     const lineId = this.approvalLineId();
     if (!lineId) return;
+    if (lineId === BILL) this.billAuthoriser.set(approval);
     this.lines.update((ls) =>
       ls.map((l) =>
         l.id === lineId
@@ -706,6 +853,19 @@ export class PosSaleComponent {
     // LUI-04: the tender field is free text so "10,000" can be typed; normalise it here.
     const tendered = normaliseAmount(this.tenderedAmount()) ?? '';
 
+    if (this.quotePending()) {
+      this.formError.set('Offer prices are still being checked. Try again in a moment.');
+      return;
+    }
+    const quote = this.quote();
+    if (this.offersOn() && (parseAmount(this.billValue()) ?? 0) > 0) {
+      if (!this.billReason()) { this.formError.set('Choose why you are giving the discount on the bill.'); return; }
+      if (!quote) {
+        this.formError.set('The bill discount cannot be checked now. Remove it, or try again.');
+        return;
+      }
+    }
+
     const validationError = this.validateSaleForm(sessionUid, customerUid, agentUid, curr, tendered);
     if (validationError) { this.formError.set(validationError); return; }
 
@@ -717,27 +877,22 @@ export class PosSaleComponent {
     const agent = this.agents().find((a) => a.uid === agentUid);
     if (!agent) { this.formError.set('Could not resolve agent. Re-select from the list.'); return; }
 
-    const saleLines: PosSaleLineRequest[] = this.lines().map((l) => ({
-      productId: l.productId,
-      unitId: l.unitId,
-      // type="number" emits a JS number; coerce before sending so the payload is always a string.
-      quantity: String(l.quantity ?? ''),
-      unitPrice: l.unitPrice,
-      lineDiscountAmount: +l.lineDiscountAmount > 0 ? String(l.lineDiscountAmount) : undefined,
-      // K7: only ever sent when a supervisor actually approved THIS line. The server re-resolves
-      // the uid and requires that user to genuinely hold the override in the invoice's company.
-      discountAuthorisedByUid: l.discountAuthorisedByUid || undefined,
-      ...(l.serialTracked ? { serialNumbers: parseSerials(l.serialsText) } : {}),
-    }));
-
     const request: PosSaleRequest = {
       sessionUid,
       customerId: customer.id,
       agentId: agent.id,
       currency: curr,
-      lines: saleLines,
+      lines: this.saleLines(),
       tenderedAmount: tendered,
       notes: this.saleNotes().trim() || undefined,
+      ...(quote
+        ? {
+            offersVersion: 1,
+            expectedTotal: quote.gross,
+            pricedAt: quote.pricedAt,
+            ...(this.billDiscount() ? { billDiscount: this.billDiscount() } : {}),
+          }
+        : {}),
     };
 
     this.submitting.set(true);
@@ -751,6 +906,15 @@ export class PosSaleComponent {
       },
       error: (err: unknown) => {
         this.formError.set(this.messageFrom(err, 'Could not process sale.'));
+        const code = err instanceof HttpErrorResponse ? err.error?.data?.errorCode : undefined;
+        if (code === 'PRICE_CHANGED') {
+          this.quoteRound.update((n) => n + 1);
+          this.formError.set('The price changed. Check the new total, then complete the sale again.');
+        } else if (code === 'OFFERS_OFF') {
+          this.offersOn.set(false);
+          this.clearBillDiscount();
+          this.formError.set('Offers have been switched off. Check the total, then complete the sale again.');
+        }
         // K7 reactive path: the client cannot know a company's discount ceiling until the policy
         // endpoint exists, so if the SERVER refuses for want of an approval, offer the button on the
         // discounted lines. Adds an affordance only — it never blocks or changes what was sent.
@@ -781,6 +945,8 @@ export class PosSaleComponent {
     this.formError.set(null);
     this.approvalLineId.set(null);
     this.serverAskedForApproval.set(false);
+    this.clearBillDiscount();
+    this.quoted.set(null);
     // Refresh open sessions
     const cId = this.selectedCompanyId();
     if (cId) {

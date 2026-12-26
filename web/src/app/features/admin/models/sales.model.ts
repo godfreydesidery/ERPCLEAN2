@@ -66,6 +66,12 @@ export interface SalesInvoiceDto {
   createdBy: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
+  /** ADR-0086. Both amounts include VAT; absent from older servers. */
+  billDiscountAmount?: number | string | null;
+  billDiscountReason?: string | null;
+  offerSavingAmount?: number | string | null;
+  pointsEarned?: number | string | null;
+  pointsBalance?: number | string | null;
 }
 
 // ── SalesInvoiceLineDto ───────────────────────────────────────────────────────
@@ -118,6 +124,10 @@ export interface SalesInvoiceLineDto {
   serials?: SoldSerialDto[];
   /** ADR-0083: the batches on this line. */
   batches?: LineBatchDto[];
+  /** ADR-0086: the offer on this line, if any. */
+  promotionId?: string | null;
+  promotionName?: string | null;
+  promotionDiscountAmount?: number | string | null;
 }
 
 /** ADR-0078: a unit on a sale or delivery line and the warranty given on it. */
@@ -330,6 +340,8 @@ export interface SalesSettingsDto {
   /** ADR-0087: what a sale of a prescription medicine asks for. Absent on an older server. */
   prescriptionAction?: 'OFF' | 'RECORD' | 'REQUIRE';
   controlledSecondPerson?: boolean;
+  /** ADR-0086: the company's offers switch. Absent on an older server. */
+  offersEnabled?: boolean;
 }
 
 /**
@@ -371,6 +383,8 @@ export interface UpdateSalesSettingsRequest {
   posCountByDenomination?: boolean;
   posVarianceTolerance?: number;
   posAllowSelfReconcile?: boolean;
+  /** ADR-0086. Absent = unchanged. */
+  offersEnabled?: boolean;
   /** ADR-0087. Absent = unchanged. */
   prescriptionAction?: 'OFF' | 'RECORD' | 'REQUIRE';
   controlledSecondPerson?: boolean;

@@ -88,6 +88,7 @@ function makeBed(opts: { canSell?: boolean; processSaleImpl?: () => any } = {}) 
         provide: PosService,
         useValue: {
           listSessions: vi.fn(() => of(emptySessionPage())),
+          offersSwitch: vi.fn(() => of({ offersEnabled: false })),
           processSale: vi.fn(processSaleImpl ?? (() => of(stubInvoice))),
         },
       },

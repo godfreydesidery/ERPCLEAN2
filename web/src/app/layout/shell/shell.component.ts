@@ -297,6 +297,7 @@ export class ShellComponent {
         { label: 'Tax Rates', route: '/admin/tax-rates', icon: 'bi-percent', available: true, permission: 'TAXRATE.VIEW' },
         { label: 'Blanket Orders', route: '/admin/blanket-orders', icon: 'bi-file-earmark-ruled', available: true, permission: 'SALES.BLANKET.VIEW' },
         { label: 'Standing Orders', route: '/admin/standing-orders', icon: 'bi-arrow-repeat', available: true, permission: 'SALES.STANDING.VIEW' },
+        { label: 'Offers', route: '/admin/offers', icon: 'bi-tag', available: true, permission: 'SALES.PRICING.RULE.VIEW', keywords: ['discount', 'promotion', 'buy 2 get 1', 'special price', 'ofa', 'punguzo'] },
         { label: 'Pricing Rules', route: '/admin/pricing-rules', icon: 'bi-tags-fill', available: true, permission: 'SALES.PRICING.RULE.VIEW' },
         { label: 'Sales Settings', route: '/admin/sales-settings', icon: 'bi-gear', available: true, permission: 'SALES.SETTINGS.MANAGE' },
       ],
@@ -475,6 +476,7 @@ export class ShellComponent {
         },
         { label: 'Account Ledger', route: '/admin/reporting/account-ledger', icon: 'bi-journal-text', available: true, permission: 'REPORT.LEDGER.VIEW' },
         { label: 'Sales Report', route: '/admin/reports/sales', icon: 'bi-receipt-cutoff', available: true, permission: 'SALES.INVOICE.VIEW' },
+        { label: 'Offers Report', route: '/admin/reports/offers', icon: 'bi-tag', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['offers', 'promotions', 'savings given', 'discount report'] },
         // K-2026-08-30 #2. Keywords carry the words a shopkeeper uses — they ask for "profit",
         // "gross profit" or "margin report", never for "profitability".
         {
