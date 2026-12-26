@@ -1,6 +1,8 @@
 import '../core/api/api_client.dart';
+import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../models/restaurant.dart';
+import '../state/pending_money_store.dart';
 
 /// Restaurant orders (ERP ADR-0065). Order → send (slips per station) → bill →
 /// pay (an ordinary POS sale). Every call works in the till's active branch.
@@ -47,7 +49,10 @@ class RestaurantService {
 
   /// The order priced as it would be paid, with an optional discount. Read-only.
   Future<RestaurantQuote> quote(String uid,
-          {String? customerId, required String currency, double? percent, double? amount}) async =>
+          {String? customerId,
+          required String currency,
+          double? percent,
+          double? amount}) async =>
       RestaurantQuote.fromJson(asMap(await _api.post('$_orders/uid/$uid/quote', body: {
         'customerId': ?customerId,
         'currency': currency,
@@ -62,15 +67,25 @@ class RestaurantService {
   /// [waiterUid]: the waiter signed in on this shared till (ADR-0066 D-8); the
   /// server re-verifies it and records them as the order's server.
   /// [customerName]: whose table it is, printed on the bill; blank = none.
+  /// [delivery] makes it a delivery order (ADR-0085 C-4).
   Future<RestaurantOrder> open(
-          {String? tableUid, int? guestCount, String? waiterUid, String? customerName}) async =>
+          {String? tableUid,
+          int? guestCount,
+          String? waiterUid,
+          String? customerName,
+          DeliveryInfo? delivery}) async =>
       RestaurantOrder.fromJson(asMap(await _api.post(_orders, body: {
-        'orderType': tableUid == null ? 'TAKEAWAY' : 'DINE_IN',
+        'orderType': delivery != null
+            ? 'DELIVERY'
+            : tableUid == null
+                ? 'TAKEAWAY'
+                : 'DINE_IN',
         'tableUid': ?tableUid,
         'guestCount': ?guestCount,
         'waiterUid': ?waiterUid,
         if (customerName != null && customerName.trim().isNotEmpty)
           'customerName': customerName.trim(),
+        'delivery': ?delivery?.toJson(),
       })));
 
   /// Sets whose table it is; '' removes the name.
@@ -166,20 +181,25 @@ class RestaurantService {
   /// Voids a SENT item. [authorisedByUid] is a manager step-up, when the cashier
   /// may not void alone. [quantity] null voids the whole line.
   Future<OrderWithSlips> voidItem(String uid, String lineUid,
-          {required String reason, double? quantity, String? authorisedByUid}) async =>
+          {required String reason,
+          double? quantity,
+          String? authorisedByUid,
+          VoidOutcome? outcome}) async =>
       OrderWithSlips.fromJson(asMap(await _api.post(
           '$_orders/uid/$uid/lines/uid/$lineUid/void',
           body: {
             'reason': reason,
             'quantity': ?quantity,
             'authorisedByUid': ?authorisedByUid,
+            'outcome': ?outcome?.wire,
           })));
 
   Future<OrderWithSlips> cancel(String uid,
-          {String? reason, String? authorisedByUid}) async =>
+          {String? reason, String? authorisedByUid, VoidOutcome? outcome}) async =>
       OrderWithSlips.fromJson(asMap(await _api.post('$_orders/uid/$uid/cancel', body: {
         'reason': ?reason,
         'authorisedByUid': ?authorisedByUid,
+        'outcome': ?outcome?.wire,
       })));
 
   /// Moves the chosen items (line uid → quantity) onto a new check at the same
@@ -227,4 +247,166 @@ class RestaurantService {
           {required String idempotencyKey}) async =>
       RestaurantPayment.fromJson(asMap(await _api.post('$_orders/uid/$uid/pay',
           body: body, idempotencyKey: idempotencyKey, xRequestId: idempotencyKey)));
+
+  // ================================================================ round 6 (ADR-0085)
+  //
+  // Each read below answers null when this server does not have the feature
+  // (404), or this user may not use it (403): the till then hides it. Any other
+  // failure is thrown, so a weak line does not hide what was there a moment ago.
+
+  Future<T?> _ifOffered<T>(Future<dynamic> Function() read, T? Function(dynamic data) parse) async {
+    try {
+      return parse(await read());
+    } on ApiException catch (e) {
+      if (e.isNotFound || e.isForbidden || e.statusCode == 405) return null;
+      rethrow;
+    }
+  }
+
+  static List<T>? _listOrNull<T>(dynamic data, T Function(Map<String, dynamic>) item) =>
+      data is List ? asList(data, item) : null;
+
+  // ---------------------------------------------------------------- sold out (A-1)
+
+  static const _soldOut = '$_base/sold-out';
+
+  Future<List<SoldOutMark>?> listSoldOut() =>
+      _ifOffered(() => _api.get(_soldOut), (d) => _listOrNull(d, SoldOutMark.fromJson));
+
+  /// [limitQty] 0 = sold out, N = only N left from now. Again replaces it.
+  Future<void> markSoldOut(String productUid, double limitQty) =>
+      _api.put(_soldOut, body: {'productUid': productUid, 'limitQty': limitQty});
+
+  Future<void> clearSoldOut(String productUid) =>
+      _api.delete('$_soldOut/product/uid/$productUid');
+
+  // ---------------------------------------------------------------- charges (A-2, A-3)
+
+  Future<RestaurantSettings?> settings() =>
+      _ifOffered(() => _api.get('$_base/settings'), RestaurantSettings.parse);
+
+  Future<void> removeServiceCharge(String uid, {required String reason, String? authorisedByUid}) =>
+      _api.post('$_orders/uid/$uid/service-charge/remove',
+          body: {'reason': reason, 'authorisedByUid': ?authorisedByUid});
+
+  Future<void> restoreServiceCharge(String uid,
+          {required String reason, String? authorisedByUid}) =>
+      _api.post('$_orders/uid/$uid/service-charge/restore',
+          body: {'reason': reason, 'authorisedByUid': ?authorisedByUid});
+
+  // ---------------------------------------------------------------- tips (A-5)
+
+  static String tipsPath(String orderUid) => '$_orders/uid/$orderUid/tips';
+  static String tipPayoutPath(String sessionUid) => '/pos/sessions/uid/$sessionUid/tips/payout';
+
+  /// The tips on an order that still stand.
+  Future<List<RestaurantTip>?> listTips(String orderUid) => _ifOffered(
+      () => _api.get(tipsPath(orderUid)),
+      (d) => _listOrNull(d, RestaurantTip.fromJson)?.where((t) => !t.voided).toList());
+
+  Future<void> voidTip(String tipUid, {required String reason, String? authorisedByUid}) =>
+      _api.post('$_base/tips/uid/$tipUid/void',
+          body: {'reason': reason, 'authorisedByUid': ?authorisedByUid});
+
+  /// Every waiter with tips not paid out yet.
+  Future<List<TipBalance>?> tipBalances(String sessionUid) => _ifOffered(
+      () => _api.get('/pos/sessions/uid/$sessionUid/tips/balances'),
+      (d) => _listOrNull(d, TipBalance.fromJson));
+
+  /// Books a money entry under its own key; the same key again never books twice.
+  Future<dynamic> sendMoney(PendingMoney m) =>
+      _api.post(m.path, body: m.body, idempotencyKey: m.key, xRequestId: m.key);
+
+  // ---------------------------------------------------------------- bookings (C-1, C-2)
+
+  static const _reservations = '$_base/reservations';
+  static String depositsPath(String uid) => '$_reservations/uid/$uid/deposits';
+
+  static String _day(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// The branch's bookings on [day], by time.
+  Future<List<Reservation>?> listReservations(DateTime day) => _ifOffered(
+      () => _api.get(_reservations, query: {'from': _day(day), 'to': _day(day)}),
+      (d) => _listOrNull(d, Reservation.fromJson)
+        ?..sort((a, b) => (a.from ?? DateTime(0)).compareTo(b.from ?? DateTime(0))));
+
+  Future<Reservation> getReservation(String uid) async =>
+      Reservation.fromJson(asMap(await _api.get('$_reservations/uid/$uid')));
+
+  /// Adds a booking, or changes [uid].
+  Future<Reservation> saveReservation({
+    String? uid,
+    required String guestName,
+    String? guestPhone,
+    required int partySize,
+    required DateTime from,
+    required DateTime until,
+    required List<String> tableUids,
+    String? note,
+  }) async {
+    final body = {
+      'guestName': guestName.trim(),
+      if ((guestPhone ?? '').trim().isNotEmpty) 'guestPhone': guestPhone!.trim(),
+      'partySize': partySize,
+      'reservedFrom': from.toUtc().toIso8601String(),
+      'reservedUntil': until.toUtc().toIso8601String(),
+      'tableUids': tableUids,
+      if ((note ?? '').trim().isNotEmpty) 'note': note!.trim(),
+    };
+    return Reservation.fromJson(asMap(uid == null
+        ? await _api.post(_reservations, body: body)
+        : await _api.put('$_reservations/uid/$uid', body: body)));
+  }
+
+  /// The guests are here: opens the order at [tableUid] (null = the booked one).
+  Future<RestaurantOrder> seatReservation(String uid, {String? tableUid, String? waiterUid}) async =>
+      RestaurantOrder.fromJson(asMap(await _api.post('$_reservations/uid/$uid/seat',
+          body: {'tableUid': ?tableUid, 'waiterUid': ?waiterUid})));
+
+  Future<void> cancelReservation(String uid, String reason) =>
+      _api.post('$_reservations/uid/$uid/cancel', body: {'reason': reason});
+
+  Future<void> noShowReservation(String uid) =>
+      _api.post('$_reservations/uid/$uid/no-show', body: const <String, dynamic>{});
+
+  // ---------------------------------------------------------------- riders and deliveries (C-3, C-4)
+
+  static const _riders = '$_base/riders';
+  static String settlePath(String riderUid) => '$_riders/uid/$riderUid/settle';
+
+  Future<List<Rider>?> listRiders() =>
+      _ifOffered(() => _api.get(_riders), (d) => _listOrNull(d, Rider.fromJson));
+
+  Future<void> saveRider({String? uid, required String name, String? phone, bool active = true}) {
+    final body = {
+      'name': name.trim(),
+      if ((phone ?? '').trim().isNotEmpty) 'phone': phone!.trim(),
+      'status': active ? 'ACTIVE' : 'INACTIVE',
+    };
+    return uid == null ? _api.post(_riders, body: body) : _api.put('$_riders/uid/$uid', body: body);
+  }
+
+  Future<RestaurantOrder> changeDelivery(String uid, DeliveryInfo d) async {
+    await _api.put('$_orders/uid/$uid/delivery', body: d.toJson());
+    return get(uid);
+  }
+
+  Future<RestaurantOrder> _deliveryStep(String uid, String step, Map<String, dynamic> body) async {
+    await _api.post('$_orders/uid/$uid/delivery/$step', body: body);
+    return get(uid);
+  }
+
+  Future<RestaurantOrder> deliveryOut(String uid, {String? riderUid}) =>
+      _deliveryStep(uid, 'out', {'riderUid': ?riderUid});
+
+  Future<RestaurantOrder> deliveryDelivered(String uid) =>
+      _deliveryStep(uid, 'delivered', const {});
+
+  Future<RestaurantOrder> deliveryReturned(String uid, String reason) =>
+      _deliveryStep(uid, 'returned', {'reason': reason});
+
+  /// Money the riders carry for orders they took out.
+  Future<List<RiderOwing>?> ridersOwing() => _ifOffered(
+      () => _api.get('$_riders/owing'), (d) => _listOrNull(d, RiderOwing.fromJson));
 }
