@@ -1,6 +1,6 @@
 # Taking Payment
 
-This chapter covers the moment of truth at the till: turning a basket of items into money in the drawer (or on the card terminal) and a receipt in the customer's hand. It explains the **Payment** screen, the four ways a customer can pay, how to take a simple cash sale, how to split one sale across several payments, and — importantly — what to do when you are not sure whether a payment went through.
+This chapter covers the moment of truth at the till: turning a basket of items into money in the drawer (or on the card terminal) and a receipt in the customer's hand. It explains the **Payment** screen, the ways a customer can pay, how to take a simple cash sale, how to split one sale across several payments, how to sell on account and take a debt payment, how points and gift vouchers work, and — importantly — what to do when you are not sure whether a payment went through.
 
 Everything here works the same way in all three OrbixPOS modes — Supermarket, Pharmacy and Restaurant. The register differs, but the **Payment** screen is identical, because all three share one payment, receipt and session flow.
 
@@ -29,6 +29,7 @@ Before the **Payment** screen opens, the till may stop you with one of these:
 | What appears | Why | What to do |
 |---|---|---|
 | An **Unfinished sale** dialog | An earlier sale on this till was interrupted before the till knew whether it went through. It must be settled first, so the same customer is never charged twice. | Press **Check sale** — see **An unfinished sale from before** below. |
+| The **Medicines in this sale** window | The basket has a medicine that needs a prescription or a second person. | Complete what it asks, then press **Continue** (Chapter 4). |
 | **Select a customer before completing the sale.** and the **Customer** list | Every sale needs a customer, and this basket has none (usually because your company's walk-in customer could not be found). | Pick the customer — usually the walk-in / cash customer — from the list. You can search by name, code or phone. If you close the list without choosing, the Payment screen does not open. |
 
 > You cannot open **Payment** with an empty basket — the **PAY** button is dimmed and does nothing until at least one line is on the ticket.
@@ -44,18 +45,20 @@ The **Payment** screen has two halves.
 | Area | What it shows |
 | --- | --- |
 | **AMOUNT DUE** | A large highlighted figure at the top, labelled **AMOUNT DUE** with the currency in brackets (for example **AMOUNT DUE (TZS)**). This is the basket total the customer must cover. |
-| Tender-type buttons | A row of four buttons — **Cash**, **Mobile**, **Cheque**, **Card** — used to choose how the *next* payment is being made. The selected one is highlighted. |
+| Payment-type buttons | **Cash**, **Mobile**, **Cheque**, **Card** and **Complimentary** — used to choose how the *next* payment is being made. The selected one is highlighted. **Voucher** and **Points** appear below them when the office has switched them on. |
+| Customer account | For a named customer: what they owe, their limit and what is still available, with the switch **Put the unpaid rest on account**. |
 | Tender list | The space below the buttons lists each payment you have added so far. Until you add one it reads *"Quick-cash or add a tender →"*. |
-| **Total / Paid / Change** | A short summary at the bottom: **Total** (the amount due), **Paid** (the payments you have added so far), and **Change** (shown only when the customer has handed over more than the total). |
+| **Total / Paid / Remaining / Change** | A short summary at the bottom: **Total** (the amount due), **Paid** (the payments you have added so far), **Remaining** (what is left to pay) or **On account** (what the customer will owe), and **Change** (shown only when the customer has handed over more than the total). When they apply it also shows **You saved** (offers), the service charge, the delivery fee, **Booking deposit**, **To pay now** and **Tip**. |
 
 ### The right half — the amount box and number pad
 
 | Control | What it does |
 | --- | --- |
 | Amount box | A dark box at the top where the amount you are entering appears. It shows a faint **0** until you enter something. The cursor is already in it, so you can **type the amount on the keyboard** — digits and one decimal point, no commas (type `10000`, not `10,000`). Pressing **Enter** here is the same as pressing **Complete sale**. |
-| Quick-cash buttons | A grid of suggested amounts: **Exact** (the exact total) and the total rounded up to common notes — for a total of 12,500 the buttons are **Exact**, **13,000**, **14,000**, **15,000** and **20,000**. One tap fills the amount box. |
+| Quick-cash buttons | A grid of suggested amounts: **Exact** and a few round amounts above it. **Exact** is always **what is left to pay**: the whole total at first, and only the rest after you have added a payment, a voucher, points or a deposit. For 12,500 left to pay, the others are **13,000**, **14,000**, **15,000** and **20,000**. One tap fills the amount box. |
 | Number pad | Keys **0**–**9** for typing an amount by touch or mouse. **C** clears the amount box; the backspace key (⌫) deletes the last digit. The pad and the keyboard edit the same box. |
-| **Split bill** | Opens a form for paying one bill several ways at once — an amount for **Cash**, **Mobile**, **Cheque**, **Card** and **Complimentary** — and completes the sale when the bill is covered (see split payments below). On a restaurant order the **÷2 ÷3 ÷4** buttons sit beside it. |
+| **Discount** / **Bill discount** | Takes money off the whole bill. **Discount** is on restaurant orders; **Bill discount** is on other sales, when the office has switched offers on. See **Bill discount** below. |
+| **Split bill** | Opens a form for paying one bill several ways at once — an amount for **Cash**, **Mobile**, **Cheque**, **Card** and **Complimentary** — and completes the sale when the bill is covered (see split payments below). On a restaurant order the **÷2 ÷3 ÷4** buttons sit beside it and divide what is left to pay. |
 | **Add tender** | Records the amount in the box as one payment of the selected type, and adds it to the tender list. If the box is empty, it adds the **remaining balance** as that type. Use this for split payments (see below). |
 | **Complete sale** | The big green button (it also shows the total) that finishes the sale, sends it to the server, and shows the receipt. |
 
@@ -65,9 +68,9 @@ The **Payment** screen has two halves.
 
 ---
 
-## The four tender types
+## The payment types
 
-**What a tender is.** A *tender* is one way of paying — the form the money takes. OrbixPOS accepts four:
+**What a tender is.** A *tender* is one way of paying — the form the money takes. These are always there:
 
 | Tender | Button label | What it means |
 | --- | --- | --- |
@@ -75,14 +78,34 @@ The **Payment** screen has two halves.
 | Mobile money | **Mobile** | A mobile-money transfer (for example M-Pesa, Tigo Pesa or Airtel Money), confirmed on the customer's or the shop's phone. |
 | Cheque | **Cheque** | A bank cheque. |
 | Card | **Card** | A debit or credit card, processed on your separate card terminal. |
+| Give-away | **Complimentary** | Nothing is paid. The till asks who it was given to; a name is required, and a manager approves. |
 
-**Why there are four.** Customers do not all pay the same way, and one customer may use more than one method for a single basket. Recording the method per payment means the receipt and the books show exactly how the money arrived — and only **Cash** counts towards the cash expected in your drawer.
+These appear only for some shops and customers:
+
+| Way to pay | When it is there |
+| --- | --- |
+| **On account** | The customer has a credit account and the till is online. See **Selling on account** below. |
+| **Voucher** | The office has switched gift vouchers on. |
+| **Points** | The office has switched points on, and a named customer is on the sale. |
+
+**Why there are several.** Customers do not all pay the same way, and one customer may use more than one method for a single basket. Recording the method per payment means the receipt and the books show exactly how the money arrived — and only **Cash** counts towards the cash expected in your drawer.
 
 **How it works.** Click a tender-type button to select it; it highlights. Whatever you do next (enter an amount, press **Add tender**, or press **Complete sale**) applies to that type. **Cash** is selected when the screen opens.
 
-> **Card data is never typed into OrbixPOS.** When the customer pays by **Card**, you run the card on your external card terminal (the physical card machine beside the till). OrbixPOS only records *that* a card payment of a given amount was taken — it never asks for, stores, or shows a card number, PIN, or CVV.
+> **Card data is never typed into OrbixPOS.** When the customer pays by **Card**, you run the card on your external card terminal (the physical card machine beside the till). OrbixPOS only records *that* a card payment of a given amount was taken — it never asks for, stores, or shows a card number, PIN, or CVV. The approval number it asks for is the short number on the card machine's slip, not the card number.
 
 > **Confirm mobile money before you complete.** OrbixPOS does not send a payment request to the customer's phone. Wait until the transfer is confirmed on the phone, then record it as **Mobile**.
+
+---
+
+## References for mobile money and card
+
+When a payment is **Mobile** or **Card**, the till asks for its number before it completes the sale. The number helps the office to find the payment later.
+
+- **Mobile:** the **Mobile money reference** box opens. Type the transaction number from the message on the phone. It is **required**. Check that the message is new and the amount is right.
+- **Card:** the **Card approval number** box opens. Type the approval number from the card machine's slip, or press **Skip** if there is none.
+
+If you close the mobile money box, you see *Sale not completed — no payment reference. Press Complete sale when you have it.* Nothing was charged.
 
 ---
 
@@ -114,7 +137,7 @@ If the customer pays the whole basket by **Card**, **Mobile** or **Cheque**:
 1. Press **PAY**.
 2. Click the tender type (for example **Mobile**).
 3. Take the payment on the card terminal or confirm it on the phone, for the exact total.
-4. Press **Complete sale**. With nothing entered, the whole total is recorded under the type you selected — it is never silently recorded as cash.
+4. Press **Complete sale**, and type the reference if the till asks for it. With nothing entered, the whole total is recorded under the type you selected — it is never silently recorded as cash.
 
 If you do enter an amount, it must be the full total; for part-payments use **Add tender** (next section).
 
@@ -160,6 +183,97 @@ To take a split payment one payment at a time with **Add tender**:
 | *"Tendered … is less than the total …."* when you press **Complete sale** | The payments you added do not yet cover the **Total**. Add another tender for the shortfall, then press **Complete sale** again. |
 | You added the wrong amount or wrong type | Click the **×** on that row in the tender list to remove it, then add it again correctly. |
 | The customer changes their mind about how to pay | Remove the tenders with **×** and start the payment again, or close the **Payment** screen (the **×** at the top, or **Esc**) to return to the basket. |
+
+---
+
+## Selling on account (credit)
+
+**What it is.** The customer takes the goods now and pays later. It works only for a **named customer with a credit account**, and only while the till is online.
+
+1. Choose the customer before you press **PAY**. The **Payment** screen shows what they **owe**, what is **overdue**, their **limit** and what is still **available**.
+2. If they pay a part now, add that payment.
+3. Turn on **Put the unpaid rest on account** (*Take part payment now, or none — the rest is owed.*). The summary shows the rest as **On account**.
+4. Press **Complete sale**. Read the question **Put it on account?** to the customer, then press **Put on account**.
+5. The receipt shows **ON ACCOUNT** with a line for the customer's signature. Keep the signed copy if your shop asks for it.
+
+| What you see | What to do |
+| --- | --- |
+| *This customer has no credit account, so they pay in full.* | Take full payment. The office opens accounts. |
+| *This customer's account is on hold. Take full payment.* | The office has stopped credit for this customer. No manager can approve it at the till. |
+| **Get manager approval to go over the limit** on a red banner | The sale takes the customer over their credit limit. A manager approves in **Manager approval — over credit limit**, or the customer pays more now. |
+
+### Taking a debt payment
+
+1. Put the customer on the sale screen, or choose them in the window. Open **☰ → Customer account**. It shows the balance.
+2. Press **Take payment**. Type the **Amount paid (TZS)** and choose cash, mobile or card. For mobile money and card, type the reference: here it is required for **both**.
+3. Confirm. You see *Payment … recorded*, with what the customer still owes, and a **payment receipt** prints.
+
+The payment clears the **oldest** unpaid invoices first. Anything over what is owed stays on the account for next time. You need an open shift, and cash goes into your drawer. If there is no answer, press **Take payment** again: it is never recorded twice.
+
+---
+
+## Bill discount
+
+A bill discount takes money off the whole sale. On a restaurant order it is on the **Discount** row; on other sales it is on the **Bill discount** row, which shows only when the office has switched offers on.
+
+1. Press **Add** on the row, before you take any payment.
+2. Choose **Percent (%)** or **Amount (TZS)** and type it.
+3. Choose the **Reason**, for example **Damaged goods** or **Loyal customer**, and press **Apply**.
+
+The new total shows at once. Offers and line discounts come off first. If you had already added payments, they are removed, because the total has changed: take them again. If the discount is more than you may give alone, the till asks for a manager.
+
+If you see *The price changed. The new total is …. Take the payment again.*, an offer or a price changed while you were at the payment screen. Tell the customer the new total and start the payment again.
+
+---
+
+## Points and gift vouchers
+
+*Points and vouchers are off until the office switches them on. Each can be on without the other. Both need the internet.*
+
+### Paying with points
+
+A customer earns points on what they buy and can spend them later as money.
+
+1. Put the **named customer** on the sale. The walk-in customer cannot hold points.
+2. On the **Payment** screen, read the line under **Points**: how many points the customer has and what they are worth.
+3. Press **Points**. **Points to use** already shows the most that can be used. Lower it if the customer wants, check **Worth …**, and press **Use points**.
+4. Take the rest in any other way. **Exact** shows what is left.
+
+The receipt shows the points used, the points earned and the new balance. If the till says *Use at least … points* or *No more than … points can be used here*, type a number inside that limit.
+
+### Paying with a gift voucher
+
+1. Press **Voucher**.
+2. Scan or type the **Voucher code** and press **Use voucher**.
+3. The till uses as much of the voucher as the sale needs and says what is left on it. If the voucher does not cover the sale, take the rest in another way.
+
+Money left on a voucher stays on it for next time. It is not given as cash. The receipt shows the last 4 characters of the code and what is left.
+
+| What you see | What to do |
+| --- | --- |
+| *No voucher has that code. Check it and try again.* | Read the code again, character by character. |
+| *This voucher ended on ….* / *This voucher was cancelled.* / *Nothing is left on this voucher.* | It cannot be used. Take another payment; send questions to the office. |
+| *This voucher is already on this payment.* | You scanned it twice. Nothing to do. |
+| *The voucher could not be checked. Try again.* | Check the connection and try again. |
+
+### Selling a gift voucher
+
+A gift voucher is **not** a sale of goods: it has no VAT and does not show in sales. The customer pays now, and the voucher is used later.
+
+1. Open **☰ → Sell a gift voucher**. You need an open shift.
+2. Type the amount and choose how it is **Paid by**: cash, mobile money or card. Mobile money needs its reference.
+3. Press **Sell voucher**. The **New voucher** window shows the code, the amount and **Valid until …**, and the voucher prints.
+4. Give the paper to the customer. **The code is shown only now**: if it did not print, press **Print again** or write it down. Then press **Customer has it**.
+
+If the server does not answer, press **Send again** in the **Finish this first** box. Do not sell a second voucher: the first may already be recorded.
+
+> **Treat a voucher like cash.** Anyone who has the code can spend it.
+
+---
+
+## Restaurant: deposit, service charge and tip
+
+For a restaurant order the summary also shows the **service charge**, the **delivery fee** and any **booking deposit**. Leave **Use the booking deposit** on to take the deposit off; **To pay now** is the rest. If the deposit is larger than the bill, the part not used stays held, to be given back under **Bookings**. A **Tip** is added on its own row and does not change the bill. All of these are explained in Chapter 4.
 
 ---
 
@@ -214,6 +328,16 @@ If the server definitely refuses the sale — for example the session has been c
 1. Read the reason.
 2. Fix the cause (close the Payment screen to change the basket if needed).
 3. Press **Complete sale** again.
+
+The banner can offer a button that solves the problem:
+
+| Button on the banner | When | Who can approve |
+| --- | --- | --- |
+| **Get manager approval for the discount** | The discount is more than you may give alone. | A sales or branch manager |
+| **Get manager approval to go over the limit** | A sale on account passes the customer's credit limit. | A sales or branch manager |
+| **Get manager approval to sell expired stock** | A batch in the sale is past its expiry date, and your company allows approval. | A sales or branch manager |
+| **Check the medicines** | A prescription, a reason or a second person is missing. | See Chapter 4 |
+| **No connection — finish this sale offline** | The server cannot be reached, and this till may sell offline. | No approval (Chapter 9) |
 
 If the refusal is about a **discount** above what a cashier may give alone, the banner also offers **Get manager approval for the discount**. A manager types their username and password in the **Manager approval — discount** dialog; the till then retries the same sale with the approval attached and shows **Approved by …** with the manager's name.
 
@@ -297,6 +421,12 @@ The full set of receipt actions — printing, gift receipts, reprints and refund
 | Take exact cash | Press **Complete sale** (no need to enter anything). |
 | Take cash and give change | Enter the cash given (keyboard, pad, or a quick-cash button), check **Change**, press **Complete sale** or **Enter**. |
 | Take one card / mobile / cheque payment | Click the tender type, take the payment for the exact total, press **Complete sale**. |
+| Record a mobile money or card payment | Take the payment, press **Complete sale**, type the reference. |
+| Sell on account | Choose the customer first; on the Payment screen turn on **Put the unpaid rest on account**. |
+| Take a debt payment | **☰ → Customer account → Take payment**. |
+| Take money off the whole bill | **Add** on the **Bill discount** (or **Discount**) row. |
+| Use points or a gift voucher | **Points** or **Voucher** on the Payment screen, then take the rest. |
+| Sell a gift voucher | **☰ → Sell a gift voucher**. |
 | Split across methods | Pick a type, enter the amount, press **Add tender**; repeat (an empty box adds the remaining balance); press **Complete sale**. |
 | Remove a payment you added | Click the **×** on its row in the tender list. |
 | Sell an age-restricted item | Press **Complete sale**, check ID, then **Age verified**. |
