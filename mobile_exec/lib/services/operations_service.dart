@@ -71,6 +71,7 @@ class SessionRow {
     required this.openedAt,
     required this.status,
     required this.openingFloat,
+    this.cashierId,
     this.expectedCash,
     this.sessionNumber = '',
     this.branchName,
@@ -86,6 +87,7 @@ class SessionRow {
         uid: asStrOr(j['uid']),
         tillName: asStrOr(j['tillName']),
         cashierName: asStrOr(j['cashierName']),
+        cashierId: asStr(j['cashierId']),
         openedAt: asStrOr(j['openedAt']),
         status: asStrOr(j['status']),
         openingFloat: asNumOr(j['openingFloatAmount']),
@@ -103,6 +105,9 @@ class SessionRow {
   final String uid;
   final String tillName;
   final String cashierName;
+
+  /// The cashier's numeric user id (`Session.userId`).
+  final String? cashierId;
   final String openedAt;
   final String status;
   final double openingFloat;
@@ -327,6 +332,23 @@ class OperationsService {
   }
 
   // -- till sessions -------------------------------------------------------
+
+  /// The signed-in user's own open shift, on whatever till and branch of the
+  /// company: the server allows one at a time. Needs POS.SESSION.VIEW. Null
+  /// when there is none, or when the app cannot tell which is theirs.
+  Future<SessionRow?> myOpenSession() async {
+    final companyId = session.companyId;
+    final me = session.userId;
+    if (companyId == null || me == null) return null;
+    final res = await session.api.get('/pos/sessions', query: {
+      'companyId': companyId,
+      'status': 'OPEN',
+      'size': 200,
+    });
+    return asList(res, SessionRow.fromJson)
+        .where((s) => s.isOpen && s.cashierId == me)
+        .firstOrNull;
+  }
 
   /// Open tills at the active branch.
   ///

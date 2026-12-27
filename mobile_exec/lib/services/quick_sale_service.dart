@@ -576,24 +576,37 @@ class QuickSaleService {
   /// the product's base unit), for [customerUid] in [currency]. Null when the
   /// item has no price here.
   Future<QsPrice?> price(String productUid,
+          {String? unitUid, String? customerUid, String? currency}) async =>
+      (await prices([productUid],
+          unitUid: unitUid,
+          customerUid: customerUid,
+          currency: currency))[productUid];
+
+  /// [price] for up to 200 items in one read. An item with no price here is
+  /// left out.
+  Future<Map<String, QsPrice>> prices(List<String> productUids,
       {String? unitUid, String? customerUid, String? currency}) async {
     final res = await _api.post('/product-prices/resolve', body: {
-      'productUids': [productUid],
+      'productUids': productUids.take(200).toList(),
       'unitUid': ?unitUid,
       'customerUid': ?customerUid,
       'currency': ?currency,
     });
+    final found = <String, QsPrice>{};
     for (final row in res is List ? res : const []) {
       if (row is! Map) continue;
       final m = row.cast<String, dynamic>();
-      if (asStr(m['productUid']) != productUid) continue;
+      final uid = asStr(m['productUid']);
       final amount = asNum(m['amount']);
-      if (asStr(m['status'])?.toUpperCase() != 'RESOLVED' || amount == null) {
-        return null;
+      if (uid == null ||
+          amount == null ||
+          asStr(m['status'])?.toUpperCase() != 'RESOLVED') {
+        continue;
       }
-      return QsPrice(amount: amount, vatInclusive: asBool(m['vatInclusive']));
+      found[uid] =
+          QsPrice(amount: amount, vatInclusive: asBool(m['vatInclusive']));
     }
-    return null;
+    return found;
   }
 
   /// Active customers matching [q], from the server (never a preloaded list).

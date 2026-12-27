@@ -90,6 +90,11 @@ String exactQty(num v) {
   return s == '-0' ? '0' : s;
 }
 
+/// "1 sale", "2 sales", "1,200 sales". [many] for a plural that is not just
+/// an added s ("branches").
+String countOf(num n, String one, [String? many]) =>
+    '${qty(n)} ${n == 1 ? one : many ?? '${one}s'}';
+
 /// A number for an INPUT FIELD: "2400", "1.5" — never grouped.
 ///
 /// Seeding a numeric field with "2,400" looks right and then fails to parse,

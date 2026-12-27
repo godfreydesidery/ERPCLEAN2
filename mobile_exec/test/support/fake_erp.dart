@@ -36,9 +36,11 @@ class FakeErp {
   Iterable<Call> to(String path) => calls.where((c) => c.path == path);
 
   /// [answer] gives the `data` for a call, a [Refuse], or null for the usual
-  /// sign-in answers and an empty list for everything else.
+  /// sign-in answers and an empty list for everything else. [userId] is the
+  /// numeric id the token carries.
   static Future<FakeErp> start({
     required List<String> permissions,
+    String? userId,
     FutureOr<Object?> Function(Call call)? answer,
   }) async {
     HttpOverrides.global = null;
@@ -89,7 +91,9 @@ class FakeErp {
     });
     SharedPreferences.setMockInitialValues(<String, Object>{
       'hq.base_host': 'http://127.0.0.1:${server.port}',
-      'hq.access_token': 'access-1',
+      'hq.access_token': userId == null
+          ? 'access-1'
+          : 'h.${base64Url.encode(utf8.encode(jsonEncode({'sub': userId})))}.s',
       'hq.access_expires': DateTime.now()
           .toUtc()
           .add(const Duration(minutes: 10))

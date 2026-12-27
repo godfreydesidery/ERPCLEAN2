@@ -7,6 +7,7 @@ import '../app/app_scope.dart';
 import '../app/format.dart';
 import '../app/theme.dart';
 import '../core/api/api_exception.dart';
+import '../services/operations_service.dart';
 import '../services/quick_sale_service.dart';
 import '../services/receipt_printer.dart';
 import '../widgets/branch_picker.dart';
@@ -61,6 +62,18 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
   bool _searching = false;
   String? _searchError;
 
+  /// Prices for [_results], filled in after the rows show. An item that is not
+  /// in here shows no price.
+  Map<String, QsPrice> _prices = const {};
+  int _priceSeq = 0;
+
+  /// The user's own shift still open on another till: the server refuses a
+  /// second one. Null when there is none or the app cannot tell.
+  SessionRow? _elsewhere;
+
+  /// Why the server refused to start a shift.
+  String? _startRefusal;
+
   /// The key of a sale whose outcome is unknown (the connection dropped). The
   /// basket is locked until it is settled: sending it again under the same
   /// key can never charge twice.
@@ -111,9 +124,14 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         _units = r[0] as Map<String, QsUnit>;
         _vat = r[1] as Map<String, double>;
       }
+      final elsewhere = status.canSell && !status.ready
+          ? await _shiftElsewhere()
+          : null;
       if (!mounted) return;
       setState(() {
         _status = status;
+        _elsewhere = elsewhere;
+        if (status.ready) _startRefusal = null;
         _customer ??= status.walkInCustomerId == null
             ? null
             : QsCustomer(
@@ -137,22 +155,37 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
 
   // ------------------------------------------------------------- the shift
 
+  Future<SessionRow?> _shiftElsewhere() async {
+    final scope = AppScope.of(context);
+    if (!scope.session.can('POS.SESSION.VIEW')) return null;
+    try {
+      return await scope.operations.myOpenSession();
+    } catch (_) {
+      // Starting a shift still says why it is refused.
+      return null;
+    }
+  }
+
   Future<void> _startSelling(double openingFloat) async {
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _startRefusal = null;
+    });
     try {
       await svc.openShift(openingFloat: openingFloat);
       _units = const {};
       await _load();
     } on ApiException catch (e) {
-      _toast(e.message, bad: true);
+      // Kept on the screen: it names the till that is still open.
+      if (mounted) setState(() => _startRefusal = e.message);
       await _load();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _closeMyTill() async {
-    final uid = _status?.sessionUid;
+  Future<void> _closeMyTill([String? otherShift]) async {
+    final uid = otherShift ?? _status?.sessionUid;
     if (uid == null) return;
     final session = AppScope.of(context).session;
     if (!session.can('POS.SESSION.CLOSE')) {
@@ -168,9 +201,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       setState(() => _busy = false);
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => CloseTillScreen(session: shift, read: read),
+          builder: (_) =>
+              CloseTillScreen(session: shift, read: read, ownTill: true),
         ),
       );
+      _startRefusal = null;
       if (mounted) await _load();
     } on ApiException catch (e) {
       _toast(
@@ -238,6 +273,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         _results = rows;
         _searching = false;
       });
+      unawaited(_loadPrices());
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -245,6 +281,41 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         _searching = false;
       });
     }
+  }
+
+  /// One price read for the rows on screen, asked exactly as [_add] asks when
+  /// an item goes into the basket. The rows never wait for it, and when it
+  /// fails they simply show no price.
+  Future<void> _loadPrices() async {
+    final seq = ++_priceSeq;
+    if (_prices.isNotEmpty) setState(() => _prices = const {});
+    final open = _browsing || _search.text.trim().isNotEmpty;
+    if (!open || _results.isEmpty) return;
+    try {
+      final found = await svc.prices(
+        [for (final p in _results) p.uid],
+        customerUid: _customerUidForPricing,
+        currency: _currency,
+      );
+      // A slow answer for an older search or customer is dropped.
+      if (!mounted || seq != _priceSeq) return;
+      setState(() => _prices = found);
+    } catch (_) {
+      // No price is better than a wrong one.
+    }
+  }
+
+  /// "2 PCS + 1 CTN" of [p] already in the basket; null when there is none.
+  String? _inBasket(QsProduct p) {
+    final byUnit = <String, double>{};
+    for (final l in _lines) {
+      if (l.product.uid != p.uid) continue;
+      byUnit[l.unitCode] = (byUnit[l.unitCode] ?? 0) + l.quantity;
+    }
+    if (byUnit.isEmpty) return null;
+    return [
+      for (final e in byUnit.entries) '${exactQty(e.value)} ${e.key}',
+    ].join(' + ');
   }
 
   Future<void> _scan() async {
@@ -506,6 +577,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       _customer = picked;
       _basketChanged();
     });
+    unawaited(_loadPrices());
     await _repriceAll();
   }
 
@@ -814,20 +886,25 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       backgroundColor: HqColors.bg,
       appBar: AppBar(
         titleSpacing: widget.home ? 20 : 0,
+        // Room for the shift total on a line of its own.
+        toolbarHeight: (status?.ready ?? false) ? 72 : null,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Quick sale', style: HqText.title),
-            Text(
-              [
-                session.activeBranch?.name,
-                if (status?.ready ?? false)
-                  '${status!.salesCount} sales · ${_money(status.salesTotal)}',
-              ].whereType<String>().join(' · '),
-              style: HqText.tiny,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
+            if (session.activeBranch?.name case final branch?)
+              Text(
+                branch,
+                style: HqText.tiny,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            if (status?.ready ?? false)
+              Amount(
+                '${countOf(status!.salesCount, 'sale')} · '
+                '${_money(status.salesTotal)}',
+                style: HqText.tiny,
+              ),
           ],
         ),
         actions: [
@@ -912,6 +989,13 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         tillName: status.tillName,
         busy: _busy,
         onStart: _startSelling,
+        openElsewhere: _elsewhere?.tillName,
+        refusal: _startRefusal,
+        onCloseOther:
+            _elsewhere != null &&
+                AppScope.of(context).session.can('POS.SESSION.CLOSE')
+            ? () => _closeMyTill(_elsewhere!.uid)
+            : null,
       );
     }
     return _sellingBody();
@@ -1045,6 +1129,8 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, i) {
         final p = _results[i];
+        final price = _prices[p.uid];
+        final inBasket = _inBasket(p);
         return Material(
           color: HqColors.panel,
           borderRadius: BorderRadius.circular(HqRadii.sm),
@@ -1074,9 +1160,40 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
                           '${p.code} · ${p.baseUnitCode}',
                           style: HqText.tiny,
                         ),
+                        if (inBasket != null)
+                          Text(
+                            '$inBasket in the basket',
+                            style: HqText.tiny.copyWith(
+                              color: HqColors.brand,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                       ],
                     ),
                   ),
+                  if (price != null) ...[
+                    const SizedBox(width: 10),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 120),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Amount(
+                            _money(price.amount),
+                            alignment: Alignment.centerRight,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: HqColors.ink,
+                            ),
+                          ),
+                          if (!price.vatInclusive)
+                            const Text('+ VAT', style: HqText.tiny),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   const Icon(
                     Icons.add_circle_outline_rounded,
                     color: HqColors.brand,
@@ -1308,8 +1425,19 @@ class _StartPanel extends StatefulWidget {
     required this.tillName,
     required this.busy,
     required this.onStart,
+    this.openElsewhere,
+    this.refusal,
+    this.onCloseOther,
   });
 
+  /// The till the user's own shift is still open on.
+  final String? openElsewhere;
+
+  /// The server's reason for the last refused start.
+  final String? refusal;
+
+  /// Null when the user may not close a till.
+  final VoidCallback? onCloseOther;
   final String? tillName;
   final bool busy;
   final Future<void> Function(double openingFloat) onStart;
@@ -1329,6 +1457,7 @@ class _StartPanelState extends State<_StartPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final openElsewhere = widget.openElsewhere;
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
       children: [
@@ -1338,6 +1467,45 @@ class _StartPanelState extends State<_StartPanel> {
             children: [
               const Text('Start selling', style: HqText.title),
               const SizedBox(height: 6),
+              if (openElsewhere != null || widget.refusal != null) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(13),
+                  margin: const EdgeInsets.only(top: 6, bottom: 12),
+                  decoration: BoxDecoration(
+                    color: HqColors.warnSoft,
+                    borderRadius: BorderRadius.circular(HqRadii.sm),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        openElsewhere == null
+                            ? widget.refusal!
+                            : 'Your shift is still open on $openElsewhere. '
+                                  'Close it before you start selling here.',
+                        style: HqText.body.copyWith(color: HqColors.ink),
+                      ),
+                      if (openElsewhere != null) ...[
+                        const SizedBox(height: 10),
+                        if (widget.onCloseOther == null)
+                          const Text(
+                            'Ask your manager to close it.',
+                            style: HqText.body,
+                          )
+                        else
+                          OutlinedButton(
+                            onPressed: widget.busy ? null : widget.onCloseOther,
+                            child: Text(
+                              'Close $openElsewhere',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
               Text(
                 widget.tillName == null
                     ? 'This phone gets its own till the first time you start. '
@@ -1503,11 +1671,7 @@ class QuickSaleChargeBar extends StatelessWidget {
                 children: [
                   Amount(total, style: HqText.tileValue),
                   Text(
-                    lines == 0
-                        ? 'Basket is empty'
-                        : lines == 1
-                        ? '1 item'
-                        : '$lines items',
+                    lines == 0 ? 'Basket is empty' : countOf(lines, 'item'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: HqText.tiny,

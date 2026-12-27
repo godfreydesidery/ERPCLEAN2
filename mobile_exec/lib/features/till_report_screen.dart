@@ -194,19 +194,23 @@ class _ReadPanel extends StatelessWidget {
             HqCard(
               child: Column(
                 children: [
-                  FigureRow(
-                    label: 'Opening float',
-                    value: tzs(read.openingFloat),
-                  ),
-                  const Divider(height: 14),
-                  FigureRow(label: 'Cash sales', value: tzs(read.cashTender)),
-                  const Divider(height: 14),
-                  FigureRow(
-                    label: 'Paid out',
-                    value: tzs(read.payoutsNet),
-                    valueColor: read.payoutsNet > 0 ? HqColors.bad : null,
-                  ),
-                  const Divider(height: 16, thickness: 1.4),
+                  // A blind counter would only have to add these up.
+                  if (read.expectedKnown) ...[
+                    FigureRow(
+                      label: 'Opening float',
+                      value: tzs(read.openingFloat),
+                    ),
+                    const Divider(height: 14),
+                    FigureRow(
+                        label: 'Cash sales', value: tzs(read.cashTender)),
+                    const Divider(height: 14),
+                    FigureRow(
+                      label: 'Paid out',
+                      value: tzs(read.payoutsNet),
+                      valueColor: read.payoutsNet > 0 ? HqColors.bad : null,
+                    ),
+                    const Divider(height: 16, thickness: 1.4),
+                  ],
                   FigureRow(
                     label: 'Cash the drawer should hold',
                     value:
@@ -408,10 +412,11 @@ ExportDoc xReadDoc(TillRead read) => ExportDoc(
       totals: [
         DocTotal('Invoices', Cell.number(read.invoiceCount.toDouble())),
         DocTotal('Total sales', Cell.money(read.totalSales)),
-        DocTotal('Opening float', Cell.money(read.openingFloat)),
-        DocTotal('Cash sales', Cell.money(read.cashTender)),
-        DocTotal('Paid out', Cell.money(read.payoutsNet)),
-        if (read.expectedKnown)
+        if (read.expectedKnown) ...[
+          DocTotal('Opening float', Cell.money(read.openingFloat)),
+          DocTotal('Cash sales', Cell.money(read.cashTender)),
+          DocTotal('Paid out', Cell.money(read.payoutsNet)),
           DocTotal('Cash the drawer should hold', Cell.money(read.expectedCash)),
+        ],
       ],
     );
