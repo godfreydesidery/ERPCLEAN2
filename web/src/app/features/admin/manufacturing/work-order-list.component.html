@@ -79,6 +79,7 @@
                                 [search]="searchProducts"
                                 placeholder="Select finished product" [required]="true"
                                 name="newProductUid" />
+                <app-lookup-notice [state]="productsState()" what="product" />
               </div>
 
               <!-- Planned qty -->
@@ -100,6 +101,7 @@
                 <app-uid-picker [(ngModel)]="newBranchUid" [options]="branchOptions()"
                                 placeholder="Select branch" [required]="true"
                                 name="newBranchUid" />
+                <app-lookup-notice [state]="branchesState()" what="branch" />
               </div>
 
               <!-- BOM UID -->

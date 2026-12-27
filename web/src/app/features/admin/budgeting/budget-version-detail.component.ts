@@ -21,6 +21,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatDate } from '../../../shared/date.util';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -29,7 +30,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-budget-version-detail',
-  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './budget-version-detail.component.html',
   styleUrl: './budget-version-detail.component.scss',
 })
@@ -43,7 +44,11 @@ export class BudgetVersionDetailComponent {
 
   // ── Picker options ────────────────────────────────────────────────────────
   readonly accountOptions = signal<UidOption[]>([]);
+  /** Why the account list could not be loaded, or null. */
+  readonly accountsState = signal<LookupFailure | null>(null);
   readonly fiscalPeriodOptions = signal<UidOption[]>([]);
+  /** Why the fiscal period list could not be loaded, or null. */
+  readonly periodsState = signal<LookupFailure | null>(null);
   readonly budgetVersionOptions = signal<UidOption[]>([]);
 
   /** Route input bound via withComponentInputBinding. */
@@ -111,15 +116,17 @@ export class BudgetVersionDetailComponent {
             if (!company) return;
             const companyId = company.id;
             // Load accounts
+            this.accountsState.set(null);
             this.glService.listAllActiveAccounts(companyId).subscribe({
               next: (accounts) => {
                 this.accountOptions.set(
                   accounts.map((a) => ({ uid: a.uid, label: a.name, hint: a.accountCode })),
                 );
               },
-              error: () => {},
+              error: (err: unknown) => this.accountsState.set(lookupFailure(err)),
             });
             // Load fiscal periods
+            this.periodsState.set(null);
             this.glService.listPeriods(companyId).subscribe({
               next: (periods) => {
                 this.fiscalPeriodOptions.set(
@@ -130,7 +137,7 @@ export class BudgetVersionDetailComponent {
                   })),
                 );
               },
-              error: () => {},
+              error: (err: unknown) => this.periodsState.set(lookupFailure(err)),
             });
           },
           error: () => {},

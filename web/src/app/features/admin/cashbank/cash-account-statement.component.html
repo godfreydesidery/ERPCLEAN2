@@ -30,6 +30,7 @@
           <option [value]="acc.uid">{{ acc.code }} — {{ acc.name }} ({{ acc.accountType | enumLabel }})</option>
         }
       </select>
+      <app-lookup-notice [state]="accountsState()" what="account" />
 
       @if (selectedAccountUid()) {
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="refresh()"

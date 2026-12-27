@@ -23,6 +23,7 @@ import { ReferencePickerComponent } from '../reference-picker/reference-picker.c
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -33,7 +34,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-loan-list',
-  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent, CurrencySelectComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './loan-list.component.html',
   styleUrl: './loan-list.component.scss',
 })
@@ -56,6 +57,8 @@ export class LoanListComponent {
 
   // ── Employee picker options ────────────────────────────────────────────────
   readonly employeeOptions = signal<UidOption[]>([]);
+  /** Why the employee list could not be loaded, or null. */
+  readonly employeesState = signal<LookupFailure | null>(null);
   /** Map from employee uid → employee id (numeric string), for request building. */
   private readonly employeeIdByUid = new Map<string, string>();
 
@@ -130,6 +133,7 @@ export class LoanListComponent {
   }
 
   private loadEmployeeOptions(companyId: string): void {
+    this.employeesState.set(null);
     this.hrService.listEmployees(companyId, 0, 500).subscribe({
       next: ({ rows }) => {
         this.employeeIdByUid.clear();
@@ -144,7 +148,7 @@ export class LoanListComponent {
             })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.employeesState.set(lookupFailure(err)),
     });
   }
 

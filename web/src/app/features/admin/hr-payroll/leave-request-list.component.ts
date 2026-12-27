@@ -21,6 +21,7 @@ import { ReferencePickerComponent } from '../reference-picker/reference-picker.c
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -31,7 +32,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-leave-request-list',
-  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
   templateUrl: './leave-request-list.component.html',
   styleUrl: './leave-request-list.component.scss',
 })
@@ -53,6 +54,8 @@ export class LeaveRequestListComponent {
 
   // ── Employee picker options ────────────────────────────────────────────────
   readonly employeeOptions = signal<UidOption[]>([]);
+  /** Why the employee list could not be loaded, or null. */
+  readonly employeesState = signal<LookupFailure | null>(null);
 
   // ── Submit form (needs employee uid) ─────────────────────────────────────────
   readonly showCreateForm = signal(false);
@@ -124,6 +127,7 @@ export class LeaveRequestListComponent {
   }
 
   private loadEmployeeOptions(companyId: string): void {
+    this.employeesState.set(null);
     this.hrService.listEmployees(companyId, 0, 500).subscribe({
       next: ({ rows }) => {
         this.employeeOptions.set(
@@ -136,7 +140,7 @@ export class LeaveRequestListComponent {
             })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.employeesState.set(lookupFailure(err)),
     });
   }
 

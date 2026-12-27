@@ -13,9 +13,10 @@ import { PurchaseRequisitionService } from './purchase-requisition.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
 @Component({
   selector: 'app-requisition-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [LookupNoticeComponent, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './requisition-detail.component.html',
   styleUrl: './requisition-detail.component.scss',
 })
@@ -51,6 +52,8 @@ export class RequisitionDetailComponent {
 
   /** Supplier options for the convert form (loaded once the requisition's company is known). */
   readonly supplierOptions = signal<UidOption[]>([]);
+  /** Why the supplier list could not be loaded, or null. */
+  readonly suppliersState = signal<LookupFailure | null>(null);
   /** PURCHASE_ORDER branch: single supplier + optional currency override. */
   readonly convertSupplierUid = signal('');
   readonly convertCurrency = signal('');
@@ -98,6 +101,7 @@ export class RequisitionDetailComponent {
 
   /** Loads active suppliers for the requisition's company — feeds the Convert form pickers. */
   private loadSuppliers(companyId: string): void {
+    this.suppliersState.set(null);
     this.supplierService.list(companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => {
         this.supplierOptions.set(
@@ -106,7 +110,7 @@ export class RequisitionDetailComponent {
             .map((s) => ({ uid: s.uid, label: s.displayName, hint: s.code })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.suppliersState.set(lookupFailure(err)),
     });
   }
 

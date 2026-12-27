@@ -44,6 +44,7 @@
                 <option [value]="acc.uid">{{ acc.code }} — {{ acc.name }}</option>
               }
             </select>
+            <app-lookup-notice [state]="accountsState()" what="bank account" />
           </div>
 
           <div class="erp-field">

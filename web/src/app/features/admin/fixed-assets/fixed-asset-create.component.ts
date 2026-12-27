@@ -18,6 +18,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 
 /**
  * Register a new fixed asset (DRAFT). Route: /admin/fixed-assets/create
@@ -25,7 +26,7 @@ import { todayLocal } from '../../../shared/date.util';
  */
 @Component({
   selector: 'app-fixed-asset-create',
-  imports: [RequiredFieldsDirective, ReferencePickerComponent, FormsModule, RouterLink, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, ReferencePickerComponent, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './fixed-asset-create.component.html',
   styleUrl: './fixed-asset-create.component.scss',
 })
@@ -48,6 +49,8 @@ export class FixedAssetCreateComponent {
 
   // ── Branch picker ─────────────────────────────────────────────────────────────
   readonly branchOptions = signal<UidOption[]>([]);
+  /** Why the branch list could not be loaded, or null. */
+  readonly branchesState = signal<LookupFailure | null>(null);
   /** Map from branch uid → branch id (numeric string), for RegisterAssetRequest.branchId. */
   private readonly branchIdByUid = new Map<string, string>();
   /** The picker model is bound to branch UID; the request uses branchId derived from it. */
@@ -106,6 +109,7 @@ export class FixedAssetCreateComponent {
   }
 
   private loadBranchOptions(companyUid: string): void {
+    this.branchesState.set(null);
     this.branchService.list(companyUid).subscribe({
       next: (branches) => {
         this.branchIdByUid.clear();
@@ -123,7 +127,7 @@ export class FixedAssetCreateComponent {
           if (defaultBranch) this.fBranchUid.set(defaultBranch.uid);
         }
       },
-      error: () => {},
+      error: (err: unknown) => this.branchesState.set(lookupFailure(err)),
     });
   }
 

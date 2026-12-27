@@ -88,6 +88,7 @@
                       [required]="true"
                       [disabled]="saving()"
                       (ngModelChange)="onProductPicked(i, $event)" />
+                    <app-lookup-notice [state]="productsState()" what="product" />
                   </td>
                   <td data-label="Unit">
                     <label class="visually-hidden" [for]="'unit-' + i">
@@ -179,6 +180,7 @@
               [options]="availableSupplierOptions()"
               placeholder="Select supplier to add"
               [disabled]="saving()" />
+            <app-lookup-notice [state]="suppliersState()" what="supplier" />
           </div>
           <button type="button" class="btn btn-outline-secondary"
                   (click)="addSupplier()"

@@ -17,6 +17,7 @@ import { CreateRfqRequest } from './models/rfq.model';
 import { RfqService } from './rfq.service';
 import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
 import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
 
 /** One editable line on the create form. */
 interface RfqLineEntry {
@@ -42,7 +43,7 @@ interface RfqLineEntry {
  */
 @Component({
   selector: 'app-rfq-create',
-  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './rfq-create.component.html',
   styleUrl: './rfq-create.component.scss',
 })
@@ -64,7 +65,11 @@ export class RfqCreateComponent {
 
   // ── Options for pickers ───────────────────────────────────────────────────
   readonly productOptions = signal<UidOption[]>([]);
+  /** Why the product list could not be loaded, or null. */
+  readonly productsState = signal<LookupFailure | null>(null);
   readonly supplierOptions = signal<UidOption[]>([]);
+  /** Why the supplier list could not be loaded, or null. */
+  readonly suppliersState = signal<LookupFailure | null>(null);
 
   /** Raw models for id resolution. */
   private productMap = new Map<string, string>(); // uid → id
@@ -135,12 +140,13 @@ export class RfqCreateComponent {
    * it is reached by typing, which goes to the server via searchProducts.
    */
   private loadProductsAndUnits(companyId: string): void {
+    this.productsState.set(null);
     this.productService.list(companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => {
         this.productMap = new Map(rows.map((p) => [p.uid, p.id]));
         this.productOptions.set(rows.map((p) => ({ uid: p.uid, label: p.name, hint: p.code })));
       },
-      error: () => {},
+      error: (err: unknown) => this.productsState.set(lookupFailure(err)),
     });
     // unitMap is still populated so we can resolve unit id from uid after
     // listProductUnits returns (which gives uid but not id directly).
@@ -165,6 +171,7 @@ export class RfqCreateComponent {
     );
 
   private loadSuppliers(companyId: string): void {
+    this.suppliersState.set(null);
     this.supplierService.list(companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => {
         this.supplierOptions.set(
@@ -175,7 +182,7 @@ export class RfqCreateComponent {
           })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.suppliersState.set(lookupFailure(err)),
     });
   }
 

@@ -103,6 +103,7 @@
                                       [options]="accountOptions()" placeholder="Select account"
                                       [required]="true" [name]="'accUid' + $index"
                                       [id]="'accUid' + $index" />
+                      <app-lookup-notice [state]="accountsState()" what="account" />
                     </div>
                     <div class="col-sm-3">
                       <label class="form-label small text-muted mb-1" [for]="'perUid' + $index">
@@ -113,6 +114,7 @@
                                       [options]="fiscalPeriodOptions()" placeholder="Select period"
                                       [required]="true" [name]="'perUid' + $index"
                                       [id]="'perUid' + $index" />
+                      <app-lookup-notice [state]="periodsState()" what="fiscal period" />
                     </div>
                     <div class="col-sm-2">
                       <label class="form-label small text-muted mb-1" [for]="'amt' + $index">
@@ -158,6 +160,7 @@
                     <app-uid-picker [(ngModel)]="fSpreadAccountUid" [options]="accountOptions()"
                                     placeholder="Select account" [required]="true"
                                     name="fSpreadAccUid" [id]="'fSpreadAccUid'" />
+                    <app-lookup-notice [state]="accountsState()" what="account" />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fAnnualAmt">

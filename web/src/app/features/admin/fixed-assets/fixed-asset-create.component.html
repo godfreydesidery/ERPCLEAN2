@@ -68,6 +68,7 @@
               <app-uid-picker [(ngModel)]="fBranchUid" [options]="branchOptions()"
                               placeholder="Select branch" [required]="true"
                               name="fBranchUid" id="fBranchUid" />
+              <app-lookup-notice [state]="branchesState()" what="branch" />
             </div>
 
             <!-- Name -->

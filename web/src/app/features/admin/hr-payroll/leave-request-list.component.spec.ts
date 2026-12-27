@@ -1,7 +1,8 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { SessionStore } from '../../../core/auth/session.store';
 import { todayLocal } from '../../../shared/date.util';
 import { CompanyService } from '../company/company.service';
@@ -10,7 +11,7 @@ import { ReferenceOptionsService } from '../reference-picker/reference-options.s
 import { HrPayrollService } from './hr-payroll.service';
 import { LeaveRequestListComponent } from './leave-request-list.component';
 
-function open() {
+function open(employees: Observable<unknown> = of({ rows: [] })) {
   const submitLeaveRequest = vi.fn(() => of({ employeeName: 'A B' }));
   TestBed.configureTestingModule({
     imports: [LeaveRequestListComponent],
@@ -24,7 +25,7 @@ function open() {
         provide: HrPayrollService,
         useValue: {
           submitLeaveRequest,
-          listEmployees: () => of({ rows: [] }),
+          listEmployees: () => employees,
           listLeaveRequests: () => of({
             rows: [], meta: { page: 0, size: 20, totalElements: 0, totalPages: 0, hasNext: false },
           }),
@@ -59,5 +60,15 @@ describe('LeaveRequestListComponent — new leave request', () => {
     c.fDays.set('2');
     c.submit();
     expect(submitLeaveRequest).toHaveBeenCalledWith('EMP1', expect.objectContaining({ leaveTypeId: '5', days: '2' }));
+  });
+
+  it('says the employee list is not open to this user instead of an empty picker', () => {
+    const { form } = open(throwError(() => new HttpErrorResponse({ status: 403 })));
+    expect(form.textContent).toContain("You don't have access to the employee list.");
+  });
+
+  it('says nothing under the picker when the list loads', () => {
+    const { form } = open();
+    expect(form.textContent).not.toContain('employee list');
   });
 });

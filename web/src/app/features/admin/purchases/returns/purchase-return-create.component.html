@@ -44,6 +44,7 @@
               placeholder="Select goods receipt"
               [required]="true"
               (ngModelChange)="onGrPick($event)" />
+            <app-lookup-notice [state]="receiptsState()" what="goods receipt" />
           </div>
 
           <!-- Reason -->

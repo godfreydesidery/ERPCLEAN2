@@ -64,6 +64,7 @@
               <app-uid-picker [(ngModel)]="fEmployeeUid" [options]="employeeOptions()"
                               placeholder="Select employee" [required]="true"
                               name="lnEmpUid" [ariaLabelledby]="'lnEmpLabel'" />
+              <app-lookup-notice [state]="employeesState()" what="employee" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lnPrincipal">

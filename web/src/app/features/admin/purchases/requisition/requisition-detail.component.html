@@ -294,6 +294,7 @@
                       [options]="availableConvertSupplierOptions()"
                       placeholder="Select supplier to add"
                       [disabled]="actionBusy()" />
+                    <app-lookup-notice [state]="suppliersState()" what="supplier" />
                   </div>
                   <button type="button" class="btn btn-outline-secondary"
                           (click)="addConvertSupplier()"
@@ -320,6 +321,7 @@
                     placeholder="Select supplier"
                     [required]="true"
                     [disabled]="actionBusy()" />
+                  <app-lookup-notice [state]="suppliersState()" what="supplier" />
                 </div>
                 <div class="erp-field mb-2" style="max-width:320px">
                   <label class="form-label small text-muted mb-1" for="convertCurrency">

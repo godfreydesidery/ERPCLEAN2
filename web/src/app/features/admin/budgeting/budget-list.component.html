@@ -90,6 +90,7 @@
                               placeholder="Select fiscal year"
                               [required]="true"
                               [disabled]="saving()" />
+              <app-lookup-notice [state]="fiscalYearsState()" what="fiscal year" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fInitialLabel">Version label (optional)</label>

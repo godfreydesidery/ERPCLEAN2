@@ -171,6 +171,7 @@
                     placeholder="Select supplier"
                     [required]="true"
                     [disabled]="capturing()" />
+                  <app-lookup-notice [state]="suppliersState()" what="supplier" />
                 </div>
                 <div class="erp-field">
                   <label class="form-label small text-muted mb-1" for="captureValidUntil">

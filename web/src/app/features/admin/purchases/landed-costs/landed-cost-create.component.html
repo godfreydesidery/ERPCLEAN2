@@ -66,6 +66,7 @@
               [search]="searchGr"
               placeholder="Select receipt to add"
               (ngModelChange)="pickedGrUid.set($event)" />
+            <app-lookup-notice [state]="receiptsState()" what="goods receipt" />
           </div>
           <button type="button" class="btn btn-outline-secondary align-self-end"
                   (click)="addGr()" [disabled]="!pickedGrUid()">

@@ -24,6 +24,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 import { formatMoney } from '../../../shared/money.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -39,7 +40,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-cheque-register',
-  imports: [RequiredFieldsDirective, AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './cheque-register.component.html',
   styleUrl: './cheque-register.component.scss',
 })
@@ -64,6 +65,8 @@ export class ChequeRegisterComponent {
 
   // ── Bank accounts for picker ───────────────────────────────────────────────
   readonly bankAccounts = signal<CashBankAccountDto[]>([]);
+  /** Why the bank account list could not be loaded, or null. */
+  readonly accountsState = signal<LookupFailure | null>(null);
 
   // ── Register form ──────────────────────────────────────────────────────────
   readonly showForm = signal(false);
@@ -137,9 +140,10 @@ export class ChequeRegisterComponent {
   }
 
   private loadBankAccounts(companyId: string): void {
+    this.accountsState.set(null);
     this.cashbankService.listAllAccounts(companyId).subscribe({
       next: (list) => this.bankAccounts.set(list.filter((a) => a.accountType === 'BANK')),
-      error: () => {},
+      error: (err: unknown) => this.accountsState.set(lookupFailure(err)),
     });
   }
 

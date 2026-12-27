@@ -169,6 +169,7 @@
                               [(ngModel)]="fCustomerUid"
                               [options]="customerOptions()"
                               placeholder="Select customer" />
+              <app-lookup-notice [state]="customersState()" what="customer" />
             </div>
             <div class="erp-field">
               <label for="fManagerUid">Manager (optional)</label>
@@ -176,6 +177,7 @@
                               [(ngModel)]="fManagerUid"
                               [options]="userOptions()"
                               placeholder="Select user" />
+              <app-lookup-notice [state]="usersState()" what="user" />
             </div>
           </div>
 
@@ -562,6 +564,7 @@
                                       [search]="searchProducts"
                                       placeholder="Select product"
                                       [required]="true" />
+                      <app-lookup-notice [state]="productsState()" what="product" />
                     </div>
                     <div class="erp-field">
                       <label [for]="'lineQty' + i">

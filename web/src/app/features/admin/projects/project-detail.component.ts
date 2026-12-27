@@ -40,6 +40,7 @@ import { ReferencePickerComponent } from '../reference-picker/reference-picker.c
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const DEFAULT_TS_SIZE = 20;
@@ -58,7 +59,7 @@ const DEFAULT_TS_SIZE = 20;
  */
 @Component({
   selector: 'app-project-detail',
-  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -143,8 +144,14 @@ export class ProjectDetailComponent {
 
   // ── Picker option lists ────────────────────────────────────────────────────
   readonly pickerCustomers = signal<CustomerModel[]>([]);
+  /** Why the customer list could not be loaded, or null. */
+  readonly customersState = signal<LookupFailure | null>(null);
   readonly pickerUsers = signal<User[]>([]);
+  /** Why the user list could not be loaded, or null. */
+  readonly usersState = signal<LookupFailure | null>(null);
   readonly pickerProducts = signal<ProductModel[]>([]);
+  /** Why the product list could not be loaded, or null. */
+  readonly productsState = signal<LookupFailure | null>(null);
   /** Company whose catalogue backs the product picker — kept so searchProducts can scope its query. */
   private readonly pickerCompanyId = signal('');
 
@@ -260,23 +267,26 @@ export class ProjectDetailComponent {
       error: () => undefined,
     });
     // Users are not scoped to company
+    this.usersState.set(null);
     this.userService.list().subscribe({
       next: (rows) => this.pickerUsers.set(rows),
-      error: () => undefined,
+      error: (err: unknown) => this.usersState.set(lookupFailure(err)),
     });
   }
 
   private loadPickerOptions(companyId: string): void {
     this.pickerCompanyId.set(companyId);
+    this.customersState.set(null);
     this.customerService.list(companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => this.pickerCustomers.set(rows),
-      error: () => undefined,
+      error: (err: unknown) => this.customersState.set(lookupFailure(err)),
     });
     // A SEED for the product picker, not the catalogue — everything past this first page is
     // reached by typing, which goes to the server via searchProducts.
+    this.productsState.set(null);
     this.productService.list(companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => this.pickerProducts.set(rows),
-      error: () => undefined,
+      error: (err: unknown) => this.productsState.set(lookupFailure(err)),
     });
   }
 

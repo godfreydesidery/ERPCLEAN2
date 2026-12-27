@@ -13,6 +13,7 @@ import { GlService } from '../gl/gl.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -22,7 +23,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-departmental-actuals-report',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [LookupNoticeComponent, EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './departmental-actuals-report.component.html',
   styleUrl: './departmental-actuals-report.component.scss',
 })
@@ -41,6 +42,8 @@ export class DepartmentalActualsReportComponent {
 
   // ── Picker options ────────────────────────────────────────────────────────
   readonly fiscalYearOptions = signal<UidOption[]>([]);
+  /** Why the fiscal year list could not be loaded, or null. */
+  readonly fiscalYearsState = signal<LookupFailure | null>(null);
 
   // ── Report params ─────────────────────────────────────────────────────────
   readonly fFiscalYearUid = signal('');
@@ -85,11 +88,12 @@ export class DepartmentalActualsReportComponent {
   }
 
   private loadFiscalYears(companyId: string): void {
+    this.fiscalYearsState.set(null);
     this.glService.listFiscalYears(companyId).subscribe({
       next: (list) => this.fiscalYearOptions.set(
         list.map((fy) => ({ uid: fy.uid, label: fy.yearCode, hint: fy.status })),
       ),
-      error: () => {},
+      error: (err: unknown) => this.fiscalYearsState.set(lookupFailure(err)),
     });
   }
 

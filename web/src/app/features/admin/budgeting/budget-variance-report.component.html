@@ -58,6 +58,7 @@
                                 [options]="fiscalYearOptions()"
                                 placeholder="Select fiscal year"
                                 [required]="true" />
+                <app-lookup-notice [state]="fiscalYearsState()" what="fiscal year" />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="fFromPeriod">From Period</label>
