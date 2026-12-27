@@ -221,7 +221,7 @@
                   VAT is taken off every line and the sale is reported as zero-rated. To undo this,
                   cancel the draft and start again.
                 </p>
-                <form (ngSubmit)="submitExport()" aria-label="Export sale">
+                <form appRequiredFields (ngSubmit)="submitExport()" aria-label="Export sale">
                   <div class="row g-2 align-items-end">
                     <div class="col-sm-7">
                       <label class="form-label small text-muted mb-1" for="exportReference">
@@ -263,7 +263,7 @@
                     be undone.
                   </p>
                 }
-                <form (ngSubmit)="submitVoid()" aria-label="Void invoice">
+                <form appRequiredFields (ngSubmit)="submitVoid()" aria-label="Void invoice">
                   <div class="row g-2 align-items-end">
                     <div class="col-sm-7">
                       <label class="form-label small text-muted mb-1" for="voidReason">
@@ -553,7 +553,7 @@
 
         <!-- Add line form (DRAFT only) -->
         @if (isDraft() && canCreate()) {
-          <form (ngSubmit)="addLine()" aria-label="Add invoice line">
+          <form appRequiredFields (ngSubmit)="addLine()" aria-label="Add invoice line">
             <h3 class="erp-section-title" style="font-size:0.875rem">Add Line</h3>
             <div class="row g-2 align-items-start mb-2">
               <!-- Product picker -->
@@ -561,7 +561,7 @@
                 <label class="form-label small text-muted mb-1" for="lineProductSearch">
                   Product <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="lineProductSearch" name="lineProductSearch" type="search" role="combobox"
+                <input id="lineProductSearch" required name="lineProductSearch" type="search" role="combobox"
                        class="form-control form-control-sm"
                        placeholder="Search product…"
                        [ngModel]="productSearchQ()"
@@ -610,7 +610,7 @@
                 } @else if (lineUnitsState() === 'error') {
                   <p class="small text-danger mb-0" role="alert">Could not load units.</p>
                 } @else {
-                  <select id="lineUnit" name="lineUnit" class="form-select form-select-sm"
+                  <select id="lineUnit" required name="lineUnit" class="form-select form-select-sm"
                           [ngModel]="newLineUnitUid()" (ngModelChange)="onLineUnitChange($event)"
                           [disabled]="addingLine() || !selectedProduct()">
                     @if (!selectedProduct()) {
@@ -631,7 +631,7 @@
                 <label class="form-label small text-muted mb-1" for="lineQty">
                   Quantity <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="lineQty" name="lineQty" type="text" class="form-control form-control-sm"
+                <input id="lineQty" required name="lineQty" type="text" class="form-control form-control-sm"
                        placeholder="e.g. 1"
                        [ngModel]="newLineQty()"
                        (ngModelChange)="newLineQty.set($event); clearDiscountApproval()"
@@ -832,7 +832,7 @@
 
         <!-- Add payment form (DRAFT only, SALES.INVOICE.SETTLE) -->
         @if (isDraft() && canSettle()) {
-          <form (ngSubmit)="addPayment()" aria-label="Record payment">
+          <form appRequiredFields (ngSubmit)="addPayment()" aria-label="Record payment">
             <h3 class="erp-section-title" style="font-size:0.875rem">Record Payment</h3>
             <div class="row g-2 align-items-end mb-2">
               <div class="col-sm-3">
@@ -850,7 +850,7 @@
                 <label class="form-label small text-muted mb-1" for="payAmount">
                   Amount <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="payAmount" name="payAmount" type="text" class="form-control form-control-sm"
+                <input id="payAmount" required name="payAmount" type="text" class="form-control form-control-sm"
                        placeholder="e.g. 5000"
                        [ngModel]="newPaymentAmount()" (ngModelChange)="newPaymentAmount.set($event)"
                        [disabled]="addingPayment()" autocomplete="off" />

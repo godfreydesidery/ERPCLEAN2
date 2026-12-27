@@ -22,6 +22,7 @@ import { SalesOrdersService } from './sales-orders.service';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { BranchStockComponent } from '../stock/branch-stock.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -31,7 +32,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-quotation-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, BranchStockComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, BranchStockComponent],
   templateUrl: './quotation-detail.component.html',
   styleUrl: './quotation-detail.component.scss',
 })

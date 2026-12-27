@@ -29,6 +29,7 @@ import { EmptyListComponent } from '../../../shared/empty-list/empty-list.compon
 import { UserNamesService } from '../user/user-names.service';
 import { CustomerService } from '../parties/customer.service';
 import { todayLocal } from '../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -40,7 +41,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-document-list',
-  imports: [EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
   templateUrl: './document-list.component.html',
   styleUrl: './document-list.component.scss',
 })

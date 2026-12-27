@@ -59,14 +59,14 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New quotation" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createQuoteForm" (ngSubmit)="create()" aria-label="Create quotation">
+          <form appRequiredFields id="createQuoteForm" (ngSubmit)="create()" aria-label="Create quotation">
             <div class="erp-form-grid">
               <!-- Customer picker -->
               <div class="erp-field position-relative">
                 <label for="customerSearch">
                   Customer <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="customerSearch" name="customerSearch" type="search"
+                <input id="customerSearch" required name="customerSearch" type="search"
                        class="form-control"
                        placeholder="Search by name or code…"
                        [ngModel]="customerSearchQ()"
@@ -116,7 +116,7 @@
                 <label for="newQuoteDate">
                   Quote Date <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newQuoteDate" name="newQuoteDate" type="date" class="form-control"
+                <input id="newQuoteDate" required name="newQuoteDate" type="date" class="form-control"
                        [ngModel]="newQuoteDate()" (ngModelChange)="newQuoteDate.set($event)"
                        [disabled]="saving()" />
               </div>
@@ -126,7 +126,7 @@
                 <label for="newValidUntil">
                   Valid Until <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newValidUntil" name="newValidUntil" type="date" class="form-control"
+                <input id="newValidUntil" required name="newValidUntil" type="date" class="form-control"
                        [ngModel]="newValidUntil()" (ngModelChange)="newValidUntil.set($event)"
                        [disabled]="saving()" />
               </div>

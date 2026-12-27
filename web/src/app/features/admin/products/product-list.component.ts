@@ -25,6 +25,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -37,7 +38,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-product-list',
-  imports: [EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './product-list.component.html',
   styleUrl: './product-list.component.scss',
 })
@@ -259,7 +260,7 @@ export class ProductListComponent {
     const baseUnitUid = this.newBaseUnitUid();
 
     if (!companyId || !name) {
-      this.formError.set('Company and name are required.');
+      this.formError.set('Name is required.');
       return;
     }
     if (!baseUnitUid) {

@@ -165,7 +165,7 @@ export class RouteListComponent {
     const companyId = this.selectedCompanyId();
     const name = this.newName().trim();
     if (!companyId || !name) {
-      this.formError.set('Company and route name are required.');
+      this.formError.set('Route name is required.');
       return;
     }
     const company = this.companies().find((c) => c.id === companyId);

@@ -9,7 +9,7 @@
 
   <!-- Create form — shown only to ROLE.ADMIN holders -->
   @if (canAdmin()) {
-    <form class="create-form card card-body mb-3" (ngSubmit)="create()" aria-label="Create role">
+    <form appRequiredFields class="create-form card card-body mb-3" (ngSubmit)="create()" aria-label="Create role">
       <div class="row g-2 align-items-end">
         <div class="col-sm-2">
           <label class="form-label small text-muted mb-1" for="roleCode">Code</label>

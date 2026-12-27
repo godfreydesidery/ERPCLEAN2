@@ -73,7 +73,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New customer" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createCustomerForm"
+      <form appRequiredFields id="createCustomerForm"
             (ngSubmit)="create()" aria-label="Create customer">
         <div>
           <!-- Row 1: core fields -->

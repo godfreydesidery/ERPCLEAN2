@@ -53,7 +53,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New price list" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createPriceListForm" (ngSubmit)="create()" aria-label="Create price list">
+          <form appRequiredFields id="createPriceListForm" (ngSubmit)="create()" aria-label="Create price list">
             <div class="row g-2 align-items-end">
               <div class="col-sm-3">
                 <label class="form-label small text-muted mb-1" for="newCode">

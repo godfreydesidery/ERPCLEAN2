@@ -20,6 +20,7 @@ import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-pi
 import { todayLocal } from '../../../shared/date.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** Per-line entry state for the return form. */
 interface ReturnLineEntry {
@@ -51,7 +52,7 @@ type LoadState = 'idle' | 'loading' | 'error';
  */
 @Component({
   selector: 'app-sales-return-create',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './sales-return-create.component.html',
   styleUrl: './sales-return-create.component.scss',
 })

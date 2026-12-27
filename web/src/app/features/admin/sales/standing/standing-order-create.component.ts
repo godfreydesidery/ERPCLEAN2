@@ -23,6 +23,7 @@ import {
 } from './standing-order.model';
 import { StandingOrderService } from './standing-order.service';
 import { todayLocal } from '../../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 interface LineEntry {
   productUid: string;
@@ -44,7 +45,7 @@ interface LineEntry {
  */
 @Component({
   selector: 'app-standing-order-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './standing-order-create.component.html',
   styleUrl: './standing-order-create.component.scss',
 })

@@ -121,13 +121,13 @@
               <h2>Edit Policy</h2>
             </div>
             <div class="erp-card__body">
-              <form (ngSubmit)="save()" aria-label="Edit approval policy">
+              <form appRequiredFields (ngSubmit)="save()" aria-label="Edit approval policy">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label for="fDocumentType">
                       Document Type <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <select id="fDocumentType" name="fDocumentType" class="form-select"
+                    <select id="fDocumentType" required name="fDocumentType" class="form-select"
                             [ngModel]="fDocumentType()" (ngModelChange)="fDocumentType.set($event)"
                             [disabled]="saving()">
                       @for (o of documentTypes(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
@@ -137,7 +137,7 @@
                     <label for="fName">
                       Policy Name <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="fName" name="fName" type="text" class="form-control"
+                    <input id="fName" required name="fName" type="text" class="form-control"
                            [ngModel]="fName()" (ngModelChange)="fName.set($event)"
                            [disabled]="saving()" autocomplete="off" />
                   </div>
@@ -174,7 +174,7 @@
                     <label for="fMinAmount">
                       Min Amount (TZS) <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="fMinAmount" name="fMinAmount" type="number" class="form-control"
+                    <input id="fMinAmount" required name="fMinAmount" type="number" class="form-control"
                            min="0" step="0.01"
                            [ngModel]="fMinAmount()" (ngModelChange)="fMinAmount.set('' + $event)"
                            [disabled]="saving()" />
@@ -207,7 +207,7 @@
                     <div class="d-flex gap-2 align-items-center mb-1">
                       <span class="status-tag status-tag--neutral" style="min-width:2rem;justify-content:center">{{ step.sequence }}</span>
                       <input type="text" class="form-control form-control-sm"
-                             [id]="'fStepRole_' + i"
+                             [id]="'fStepRole_' + i" required
                              [name]="'fStepRole_' + i"
                              [attr.aria-label]="'Step ' + step.sequence + ' approver role code'"
                              placeholder="Approver role code"

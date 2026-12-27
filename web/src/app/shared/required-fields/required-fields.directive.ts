@@ -94,7 +94,7 @@ export class RequiredFieldsDirective implements OnInit, AfterViewChecked, OnDest
   private mark(c: Control): void {
     if (this.messages.has(c)) return;
     const text = this.label(c)?.textContent || c.getAttribute('aria-label') || '';
-    const name = text.replace(/\*|\(required\)/gi, '').replace(/\s+/g, ' ').trim();
+    const name = text.replace(/\*|\(required[^)]*\)/gi, '').replace(/\s+/g, ' ').trim();
     const msg = this.form.ownerDocument.createElement('div');
     msg.id = `required-field-${++nextId}`;
     msg.className = 'invalid-feedback d-block';

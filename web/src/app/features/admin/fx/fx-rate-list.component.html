@@ -35,7 +35,7 @@
   @if (showCreateForm()) {
     <app-modal title="New exchange rate" size="lg" [busy]="creating()" (closed)="cancelCreate()">
       <div>
-        <form aria-label="Add exchange rate" (ngSubmit)="submitCreate()">
+        <form appRequiredFields aria-label="Add exchange rate" (ngSubmit)="submitCreate()">
           @if (createError()) {
             <div class="alert alert-danger py-2" role="alert">{{ createError() }}</div>
           }

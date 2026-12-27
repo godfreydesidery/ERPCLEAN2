@@ -34,7 +34,7 @@
             <small class="text-muted">Last updated: {{ b.updatedAt | appDate }}</small>
           </div>
           <div class="erp-card__body">
-            <form (ngSubmit)="save()" aria-label="Edit document branding">
+            <form appRequiredFields (ngSubmit)="save()" aria-label="Edit document branding">
               <fieldset [disabled]="saving() || !canManage()">
                 <legend class="visually-hidden">Branding fields</legend>
 
@@ -44,7 +44,7 @@
                     <label for="fDisplayName">
                       Display Name <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="fDisplayName" name="fDisplayName" type="text" class="form-control"
+                    <input id="fDisplayName" required name="fDisplayName" type="text" class="form-control"
                            [ngModel]="fDisplayName()" (ngModelChange)="fDisplayName.set($event)"
                            autocomplete="organization" />
                   </div>

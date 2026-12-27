@@ -25,6 +25,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 import { todayLocal } from '../../../shared/date.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -35,7 +36,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-sales-order-list',
-  imports: [EmptyListComponent, AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './sales-order-list.component.html',
   styleUrl: './sales-order-list.component.scss',
 })

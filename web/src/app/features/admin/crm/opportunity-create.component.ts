@@ -13,6 +13,7 @@ import { CrmService } from './crm.service';
 import { CreateOpportunityRequest, LeadDto, PipelineStageDto } from './models/crm.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * Opportunity create screen. Route: /admin/crm/opportunities/create
@@ -20,7 +21,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
  */
 @Component({
   selector: 'app-opportunity-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './opportunity-create.component.html',
   styleUrl: './opportunity-create.component.scss',
 })

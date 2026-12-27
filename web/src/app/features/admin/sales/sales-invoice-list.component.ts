@@ -29,6 +29,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; status: string; page: number }
@@ -40,7 +41,7 @@ interface LoadTrigger { q: string; status: string; page: number }
  */
 @Component({
   selector: 'app-sales-invoice-list',
-  imports: [EmptyListComponent, ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './sales-invoice-list.component.html',
   styleUrl: './sales-invoice-list.component.scss',
 })

@@ -42,7 +42,7 @@
         <h2>Role Details</h2>
       </div>
       <div class="erp-card__body">
-        <form (ngSubmit)="saveDetails()" aria-label="Edit role details">
+        <form appRequiredFields (ngSubmit)="saveDetails()" aria-label="Edit role details">
           <div class="row g-2 align-items-end">
             <div class="col-sm-3">
               <label class="form-label small text-muted mb-1" for="editCode">Code</label>

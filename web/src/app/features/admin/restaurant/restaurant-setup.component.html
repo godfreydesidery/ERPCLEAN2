@@ -108,12 +108,12 @@
             </div>
           }
 
-          <form (ngSubmit)="saveStation()" aria-label="Prep station">
+          <form appRequiredFields (ngSubmit)="saveStation()" aria-label="Prep station">
             <h3 class="h6">{{ stationEditUid() ? 'Edit station' : 'Add a station' }}</h3>
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label class="form-label" for="stationName">Name <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="stationName" name="stationName" type="text" class="form-control" maxlength="60"
+                <input id="stationName" required name="stationName" type="text" class="form-control" maxlength="60"
                        placeholder="e.g. Kitchen" autocomplete="off"
                        [ngModel]="stationName()" (ngModelChange)="stationName.set($event)" />
               </div>
@@ -448,12 +448,12 @@
             </div>
           }
 
-          <form (ngSubmit)="saveTable()" aria-label="Table">
+          <form appRequiredFields (ngSubmit)="saveTable()" aria-label="Table">
             <h3 class="h6">{{ tableEditUid() ? 'Edit table' : 'Add a table' }}</h3>
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label class="form-label" for="tableName">Name <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="tableName" name="tableName" type="text" class="form-control" maxlength="40"
+                <input id="tableName" required name="tableName" type="text" class="form-control" maxlength="40"
                        placeholder="e.g. T1" autocomplete="off"
                        [ngModel]="tableName()" (ngModelChange)="tableName.set($event)" />
               </div>

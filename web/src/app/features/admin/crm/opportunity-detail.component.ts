@@ -26,6 +26,7 @@ import { ActivityPanelComponent } from './activity/activity-panel.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -35,7 +36,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-opportunity-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, ActivityPanelComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, ActivityPanelComponent],
   templateUrl: './opportunity-detail.component.html',
   styleUrl: './opportunity-detail.component.scss',
 })

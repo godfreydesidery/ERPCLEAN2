@@ -47,7 +47,7 @@
       <div class="erp-card mb-3">
         <div class="erp-card__head"><h2>Change Rule</h2></div>
         <div class="erp-card__body">
-          <form (ngSubmit)="preview()" aria-label="Mass price change form">
+          <form appRequiredFields (ngSubmit)="preview()" aria-label="Mass price change form">
             <fieldset [disabled]="previewing() || applying()">
               <legend class="visually-hidden">Price change fields</legend>
               <div class="erp-form-grid">
@@ -76,7 +76,7 @@
                   <label for="mpcValue">
                     {{ changeTypeLabel() }} <span class="text-danger" aria-hidden="true">*</span>
                   </label>
-                  <input id="mpcValue" name="mpcValue" type="text" class="form-control" inputmode="decimal"
+                  <input id="mpcValue" required name="mpcValue" type="text" class="form-control" inputmode="decimal"
                          [ngModel]="value()" (ngModelChange)="onValueChange($event)"
                          [placeholder]="changeTypePlaceholder()" autocomplete="off" />
                 </div>

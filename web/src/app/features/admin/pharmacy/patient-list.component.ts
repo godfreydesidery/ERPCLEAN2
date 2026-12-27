@@ -14,11 +14,12 @@ import { PatientDto, PatientStatus } from './pharmacy.model';
 import { injectPharmacyCompany } from './pharmacy-company';
 import { PharmacyService } from './pharmacy.service';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** Patient search. Gated: PHARMACY.PRESCRIPTION.VIEW; adding and changing need `.RECORD`. */
 @Component({
   selector: 'app-patient-list',
-  imports: [EmptyListComponent, FormsModule, RouterLink, ModalComponent, PaginatorComponent, RestaurantStateComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, FormsModule, RouterLink, ModalComponent, PaginatorComponent, RestaurantStateComponent],
   template: `
     <section class="admin-page">
       <header class="erp-page-head">
@@ -87,11 +88,11 @@ import { EmptyListComponent } from '../../../shared/empty-list/empty-list.compon
 
       @if (formOpen()) {
         <app-modal [title]="editing() ? 'Change patient' : 'New patient'" size="md" [busy]="saving()" (closed)="formOpen.set(false)">
-          <form (ngSubmit)="save()" aria-label="Patient">
+          <form appRequiredFields (ngSubmit)="save()" aria-label="Patient">
             <div class="row g-2">
               <div class="col-12">
                 <label class="form-label" for="patientName">Full name <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="patientName" name="patientName" class="form-control" maxlength="200" autocomplete="off"
+                <input id="patientName" required name="patientName" class="form-control" maxlength="200" autocomplete="off"
                        [ngModel]="name()" (ngModelChange)="name.set($event)" />
               </div>
               <div class="col-12 col-sm-6">

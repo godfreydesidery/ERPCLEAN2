@@ -63,14 +63,14 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New sales order" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createSoForm" (ngSubmit)="create()" aria-label="Create sales order">
+          <form appRequiredFields id="createSoForm" (ngSubmit)="create()" aria-label="Create sales order">
             <div class="erp-form-grid">
               <!-- Customer picker -->
               <div class="erp-field position-relative">
                 <label for="customerSearch">
                   Customer <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="customerSearch" name="customerSearch" type="search"
+                <input id="customerSearch" required name="customerSearch" type="search"
                        class="form-control"
                        placeholder="Search by name or code…"
                        [ngModel]="customerSearchQ()"
@@ -120,7 +120,7 @@
                 <label for="newOrderDate">
                   Order Date <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newOrderDate" name="newOrderDate" type="date" class="form-control"
+                <input id="newOrderDate" required name="newOrderDate" type="date" class="form-control"
                        [ngModel]="newOrderDate()" (ngModelChange)="newOrderDate.set($event)"
                        [disabled]="saving()" />
               </div>

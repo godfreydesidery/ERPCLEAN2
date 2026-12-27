@@ -53,7 +53,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New lead" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createLeadForm"
+      <form appRequiredFields id="createLeadForm"
             (ngSubmit)="create()" aria-label="Create lead">
         <div>
           <div class="row g-2 mb-2">
@@ -61,7 +61,7 @@
               <label class="form-label small text-muted mb-1" for="newDisplayName">
                 Name <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="newDisplayName" name="newDisplayName" type="text" class="form-control"
+              <input id="newDisplayName" required name="newDisplayName" type="text" class="form-control"
                      placeholder="Lead / contact name"
                      [ngModel]="newDisplayName()" (ngModelChange)="newDisplayName.set($event)"
                      [disabled]="saving()" autocomplete="off" />

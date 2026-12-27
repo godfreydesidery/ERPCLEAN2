@@ -21,6 +21,7 @@ import { ActivityPanelComponent } from './activity/activity-panel.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -30,7 +31,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-lead-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent, ActivityPanelComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent, ActivityPanelComponent],
   templateUrl: './lead-detail.component.html',
   styleUrl: './lead-detail.component.scss',
 })

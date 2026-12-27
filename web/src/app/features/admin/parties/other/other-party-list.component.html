@@ -73,7 +73,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New party" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createOtherPartyForm"
+      <form appRequiredFields id="createOtherPartyForm"
             (ngSubmit)="create()" aria-label="Create other party">
         <div>
           <!-- Row 1: core fields -->

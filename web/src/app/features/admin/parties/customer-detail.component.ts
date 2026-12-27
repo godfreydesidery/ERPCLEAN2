@@ -34,10 +34,11 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 import { CustomerPointsComponent } from '../sales/rewards/customer-points.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 @Component({
   selector: 'app-customer-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, ModalComponent, CustomerPointsComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, ModalComponent, CustomerPointsComponent],
   templateUrl: './customer-detail.component.html',
   styleUrl: './customer-detail.component.scss',
 })

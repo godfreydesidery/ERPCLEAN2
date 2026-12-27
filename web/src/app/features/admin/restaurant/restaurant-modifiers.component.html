@@ -62,11 +62,11 @@
         </button>
         @if (editing()) {
           <app-modal [title]="editUid() ? 'Edit choice' : 'Add a choice'" size="lg" [busy]="saving()" (closed)="cancel()">
-          <form (ngSubmit)="save()" aria-label="Choice">
+          <form appRequiredFields (ngSubmit)="save()" aria-label="Choice">
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label class="form-label" for="modName">Name <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="modName" name="modName" type="text" class="form-control" maxlength="60"
+                <input id="modName" required name="modName" type="text" class="form-control" maxlength="60"
                        placeholder="e.g. Milk" autocomplete="off"
                        [ngModel]="name()" (ngModelChange)="name.set($event)" />
               </div>

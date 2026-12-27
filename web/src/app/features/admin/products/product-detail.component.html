@@ -84,7 +84,7 @@
         <h2>Details</h2>
       </div>
       <div class="erp-card__body">
-        <form (ngSubmit)="save()" aria-label="Edit product">
+        <form appRequiredFields (ngSubmit)="save()" aria-label="Edit product">
           <div class="row g-3">
 
             <!-- Name -->
@@ -430,14 +430,14 @@
         }
 
         @if (canManage()) {
-          <form class="border-top pt-3" (ngSubmit)="addBarcode()" aria-label="Add barcode">
+          <form appRequiredFields class="border-top pt-3" (ngSubmit)="addBarcode()" aria-label="Add barcode">
             <p class="erp-section-title">Add Barcode</p>
             <div class="row g-2 align-items-end">
               <div class="col-sm-4">
                 <label class="form-label small text-muted mb-1" for="newBarcode">
                   Barcode value <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newBarcode" name="newBarcode" type="text" class="form-control"
+                <input id="newBarcode" required name="newBarcode" type="text" class="form-control"
                        [ngModel]="newBarcode()" (ngModelChange)="newBarcode.set($event)"
                        [disabled]="addingBarcode()" autocomplete="off" />
               </div>
@@ -609,7 +609,7 @@
         }
 
         @if (canManage()) {
-          <form class="border-top pt-3" (ngSubmit)="addBulkPack()" aria-label="Add bulk pack">
+          <form appRequiredFields class="border-top pt-3" (ngSubmit)="addBulkPack()" aria-label="Add bulk pack">
             <p class="erp-section-title">Add Bulk Pack</p>
             <p class="form-text mt-0">
               A bulk pack lets you buy or sell this product in a bigger container while stock stays
@@ -632,7 +632,7 @@
                     <a routerLink="/admin/units">Create units first</a>
                   </p>
                 } @else {
-                  <select id="newBulkPackUnit" name="newBulkPackUnit" class="form-select"
+                  <select id="newBulkPackUnit" required name="newBulkPackUnit" class="form-select"
                           [ngModel]="newBulkPackUnitUid()" (ngModelChange)="newBulkPackUnitUid.set($event)"
                           [disabled]="addingBulkPack()">
                     <option value="">— select unit —</option>
@@ -647,7 +647,7 @@
                   How many {{ baseUnitLabel() }} make one {{ newBulkPackUnitLabel() }}?
                   <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newBulkPackFactor" name="newBulkPackFactor" type="number" class="form-control"
+                <input id="newBulkPackFactor" required name="newBulkPackFactor" type="number" class="form-control"
                        min="0.000001" step="any" inputmode="decimal"
                        placeholder="e.g. 12"
                        aria-describedby="newBulkPackFactorHelp"
@@ -780,7 +780,7 @@
         }
 
         @if (canManage()) {
-          <form class="border-top pt-3" (ngSubmit)="setPrice()" aria-label="Set product price">
+          <form appRequiredFields class="border-top pt-3" (ngSubmit)="setPrice()" aria-label="Set product price">
             <p class="erp-section-title">Set Price</p>
             @switch (priceListsState()) {
               @case ('loading') {
@@ -797,7 +797,7 @@
                     <label class="form-label small text-muted mb-1" for="newPriceList">
                       Price list <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <select id="newPriceList" name="newPriceList" class="form-select"
+                    <select id="newPriceList" required name="newPriceList" class="form-select"
                             [ngModel]="newPriceListUid()" (ngModelChange)="newPriceListUid.set($event)"
                             [disabled]="settingPrice()">
                       <option value="">— select price list —</option>
@@ -821,7 +821,7 @@
                     <label class="form-label small text-muted mb-1" for="newPriceAmount">
                       Amount <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="newPriceAmount" name="newPriceAmount" type="text" class="form-control"
+                    <input id="newPriceAmount" required name="newPriceAmount" type="text" class="form-control"
                            placeholder="e.g. 5000.00"
                            [ngModel]="newPriceAmount()" (ngModelChange)="newPriceAmount.set($event)"
                            [disabled]="settingPrice()" autocomplete="off" />
@@ -954,14 +954,14 @@
         }
 
         @if (canManage()) {
-          <form class="border-top pt-3" (ngSubmit)="addComponent()" aria-label="Add component">
+          <form appRequiredFields class="border-top pt-3" (ngSubmit)="addComponent()" aria-label="Add component">
             <p class="erp-section-title">Add Component</p>
             <div class="row g-2 align-items-end">
               <div class="col-sm-5">
                 <label class="form-label small text-muted mb-1" for="componentSearch">
                   Search product <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="componentSearch" name="componentSearch" type="search" class="form-control"
+                <input id="componentSearch" required name="componentSearch" type="search" class="form-control"
                        placeholder="Type to search…"
                        [ngModel]="componentSearchQ()" (ngModelChange)="onComponentSearchChange($event)"
                        [disabled]="addingComponent()" autocomplete="off" />
@@ -991,7 +991,7 @@
                 <label class="form-label small text-muted mb-1" for="newComponentQty">
                   Quantity <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newComponentQty" name="newComponentQty" type="text" class="form-control"
+                <input id="newComponentQty" required name="newComponentQty" type="text" class="form-control"
                        placeholder="e.g. 2"
                        [ngModel]="newComponentQuantity()" (ngModelChange)="newComponentQuantity.set($event)"
                        [disabled]="addingComponent()" autocomplete="off" />
@@ -1128,7 +1128,7 @@
         }
 
         @if (canAssign()) {
-          <form class="border-top pt-3" (ngSubmit)="assign()" aria-label="Associate a branch with this product">
+          <form appRequiredFields class="border-top pt-3" (ngSubmit)="assign()" aria-label="Associate a branch with this product">
             <p class="erp-section-title">Associate Branch</p>
 
             @switch (companiesState()) {
@@ -1161,7 +1161,7 @@
                         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading…
                       </div>
                     } @else {
-                      <select id="assignBranch" name="assignBranch" class="form-select"
+                      <select id="assignBranch" required name="assignBranch" class="form-select"
                               [ngModel]="selectedBranchUid()"
                               (ngModelChange)="selectedBranchUid.set($event)"
                               [disabled]="assigning() || !selectedCompanyUid()">

@@ -73,6 +73,23 @@ describe('Prescription screens (ADR-0087)', () => {
     expect(saved).toBe('RX1');
   }, 30_000);
 
+  it('W21: marks every missing field when saved empty', async () => {
+    screenBed([VIEW, RECORD]);
+    const fixture = TestBed.createComponent(PrescriptionFormComponent);
+    fixture.componentRef.setInput('companyId', '10');
+    fixture.detectChanges();
+    const form = (fixture.nativeElement as HTMLElement).querySelector('form')!;
+    const wanted = [...form.querySelectorAll<HTMLInputElement>('input, select, textarea')].filter(
+      (c) => !c.disabled && (c.required || c.getAttribute('aria-required') === 'true') && !c.value.trim(),
+    );
+    expect(wanted.length).toBeGreaterThan(1);
+
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    expect(wanted.every((c) => c.getAttribute('aria-invalid') === 'true')).toBe(true);
+    expect(form.querySelectorAll('.invalid-feedback').length).toBe(wanted.length);
+  });
+
   it('changes one with its patient and items filled in', async () => {
     const http = screenBed([VIEW, RECORD]);
     const fixture = TestBed.createComponent(PrescriptionFormComponent);

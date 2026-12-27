@@ -77,7 +77,7 @@
           <h2>Make a PDF</h2>
         </div>
         <div class="erp-card__body">
-          <form id="renderDocForm" (ngSubmit)="submitRender()" aria-label="Make a PDF">
+          <form appRequiredFields id="renderDocForm" (ngSubmit)="submitRender()" aria-label="Make a PDF">
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label for="newDocType">
@@ -118,7 +118,7 @@
                   <label for="newAsAt">
                     Balance as at <span class="text-danger" aria-hidden="true">*</span>
                   </label>
-                  <input id="newAsAt" name="newAsAt" type="date" class="form-control"
+                  <input id="newAsAt" required name="newAsAt" type="date" class="form-control"
                          [ngModel]="newAsAt()" (ngModelChange)="newAsAt.set($event)"
                          [disabled]="rendering()" />
                 </div>

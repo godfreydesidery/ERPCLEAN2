@@ -61,7 +61,7 @@
         <h2>Details</h2>
       </div>
       <div class="erp-card__body">
-        <form (ngSubmit)="save()" aria-label="Edit supplier">
+        <form appRequiredFields (ngSubmit)="save()" aria-label="Edit supplier">
           <div class="row g-3">
             <div class="col-sm-6">
               <label class="form-label small text-muted mb-1" for="fDisplayName">Display name <span aria-hidden="true" class="text-danger">*</span></label>
@@ -303,7 +303,7 @@
         }
 
         @if (canAssign()) {
-          <form class="border-top pt-3" (ngSubmit)="assign()" aria-label="Associate a branch with this supplier">
+          <form appRequiredFields class="border-top pt-3" (ngSubmit)="assign()" aria-label="Associate a branch with this supplier">
             <p class="erp-section-title mb-2">Associate Branch</p>
             @switch (companiesState()) {
               @case ('loading') {
@@ -332,7 +332,7 @@
                         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading…
                       </div>
                     } @else {
-                      <select id="assignBranch" name="assignBranch" class="form-select"
+                      <select id="assignBranch" required name="assignBranch" class="form-select"
                               [ngModel]="selectedBranchUid()" (ngModelChange)="selectedBranchUid.set($event)"
                               [disabled]="assigning() || !selectedCompanyUid()">
                         <option value="">— select branch —</option>

@@ -263,7 +263,7 @@
 
         <!-- Edit form (OPEN only) -->
         @if (canEdit()) {
-          <form class="erp-card mb-4" (ngSubmit)="save()" aria-label="Edit opportunity">
+          <form appRequiredFields class="erp-card mb-4" (ngSubmit)="save()" aria-label="Edit opportunity">
             <div class="erp-card__head">
               <h2 class="h6 mb-0">Opportunity Details</h2>
             </div>
@@ -273,7 +273,7 @@
                   <label class="form-label small text-muted mb-1" for="fTitle">
                     Title <span class="text-danger" aria-hidden="true">*</span>
                   </label>
-                  <input id="fTitle" name="fTitle" type="text" class="form-control"
+                  <input id="fTitle" required name="fTitle" type="text" class="form-control"
                          [ngModel]="fTitle()" (ngModelChange)="fTitle.set($event)"
                          [disabled]="saving()" autocomplete="off" />
                 </div>

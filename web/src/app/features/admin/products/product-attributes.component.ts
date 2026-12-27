@@ -9,11 +9,12 @@ import { CompanyService } from '../company/company.service';
 import { Company } from '../models/company.model';
 import { OrganisationService } from '../organisation/organisation.service';
 import { AttributeValue, ProductAttribute, ProductVariantService, VariantStatus, reasonFrom } from './product-variant.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** What products vary by (Colour, Storage) and the choices for each (#489). */
 @Component({
   selector: 'app-product-attributes',
-  imports: [FormsModule, RouterLink, ModalComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, ModalComponent],
   templateUrl: './product-attributes.component.html',
 })
 export class ProductAttributesComponent {

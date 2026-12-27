@@ -13,7 +13,7 @@
       <h2>Grant a Role</h2>
     </div>
     <div class="erp-card__body">
-      <form (ngSubmit)="grant()" aria-label="Grant role to user">
+      <form appRequiredFields (ngSubmit)="grant()" aria-label="Grant role to user">
 
         @switch (rolesState()) {
           @case ('loading') {

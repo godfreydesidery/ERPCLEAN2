@@ -49,7 +49,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New unit of measure" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createUomForm" (ngSubmit)="create()" aria-label="Create unit of measure">
+          <form appRequiredFields id="createUomForm" (ngSubmit)="create()" aria-label="Create unit of measure">
             <div class="row g-2 align-items-end">
               <div class="col-sm-3">
                 <label class="form-label small text-muted mb-1" for="newCode">

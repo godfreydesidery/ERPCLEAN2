@@ -27,6 +27,7 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { SalesSettingsService } from './settings/sales-settings.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -39,7 +40,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-order-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, BranchStockComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, BranchStockComponent],
   templateUrl: './sales-order-detail.component.html',
   styleUrl: './sales-order-detail.component.scss',
 })

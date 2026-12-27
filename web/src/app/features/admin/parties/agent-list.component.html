@@ -70,7 +70,7 @@
 
     @if (showCreateForm()) {
       <app-modal title="New agent" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createAgentForm"
+      <form appRequiredFields id="createAgentForm"
             (ngSubmit)="create()" aria-label="Create agent">
         <div>
           <!-- Row 1: core fields -->
@@ -96,7 +96,7 @@
                       [ngModel]="newAgentKind()" (ngModelChange)="onNewAgentKindChange($event)"
                       [disabled]="saving()">
                 <option value="EXTERNAL">External</option>
-                <option value="INTERNAL">Internal (IAM user)</option>
+                <option value="INTERNAL">Internal (one of our users)</option>
               </select>
             </div>
           </div>

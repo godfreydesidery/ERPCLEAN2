@@ -133,7 +133,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New product" size="xl" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createProductForm" (ngSubmit)="create()" aria-label="Create product">
+          <form appRequiredFields id="createProductForm" (ngSubmit)="create()" aria-label="Create product">
 
             <!-- Row 1: code (optional), name, type, base unit, submit -->
             <div class="row g-2 align-items-end mb-2">

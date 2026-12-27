@@ -34,7 +34,7 @@
 
     @if (showCreateForm()) {
     <app-modal title="New company" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-    <form class="create-form" (ngSubmit)="create()" aria-label="Create company">
+    <form appRequiredFields class="create-form" (ngSubmit)="create()" aria-label="Create company">
       <div class="row g-2 align-items-end">
         <div class="col-sm-4">
           <label class="form-label small text-muted mb-1" for="companyCode">Code</label>

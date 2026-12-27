@@ -22,6 +22,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 type IdleLoadState = 'idle' | 'loading' | 'error';
 
@@ -37,7 +38,7 @@ type IdleLoadState = 'idle' | 'loading' | 'error';
  */
 @Component({
   selector: 'app-user-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './user-detail.component.html',
   styleUrl: './user-detail.component.scss',
 })

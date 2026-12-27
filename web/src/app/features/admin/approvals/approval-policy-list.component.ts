@@ -27,6 +27,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -37,7 +38,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-approval-policy-list',
-  imports: [EmptyListComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './approval-policy-list.component.html',
   styleUrl: './approval-policy-list.component.scss',
 })

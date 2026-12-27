@@ -24,6 +24,7 @@ import { CASH_DENOMINATIONS } from '../../../shared/cash-denominations';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe, enumLabel } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** Payment types counted beside the cash; blank = not counted. */
 const OTHER_TENDERS: readonly { type: PosTenderType; label: string }[] = [
@@ -39,7 +40,7 @@ const OTHER_TENDERS: readonly { type: PosTenderType; label: string }[] = [
  */
 @Component({
   selector: 'app-pos-session-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, PosSessionSafeComponent, RouterLink],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, PosSessionSafeComponent, RouterLink],
   templateUrl: './pos-session-detail.component.html',
   styleUrl: './pos-session-detail.component.scss',
 })

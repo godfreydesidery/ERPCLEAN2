@@ -32,6 +32,7 @@ import {
   linesNamedIn,
 } from './expired-approval';
 import { todayLocal } from '../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 interface DeliveryLineEntry {
   line: SalesOrderLineDto;
@@ -62,7 +63,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-delivery-create',
-  imports: [FormsModule, RouterLink, DecimalPipe, SerialNumbersComponent, LineBatchesComponent, ManagerApprovalDialogComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, DecimalPipe, SerialNumbersComponent, LineBatchesComponent, ManagerApprovalDialogComponent],
   templateUrl: './delivery-create.component.html',
   styleUrl: './delivery-create.component.scss',
 })

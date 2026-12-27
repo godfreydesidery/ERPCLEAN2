@@ -225,10 +225,10 @@
             <div class="erp-card erp-card--overflow-visible mt-2 mb-3" style="max-width:480px">
               <div class="erp-card__head"><h2>{{ hasAgent() ? 'Change Agent' : 'Assign Agent' }}</h2></div>
               <div class="erp-card__body">
-                <form (ngSubmit)="submitAgent()" aria-label="Set sales order agent">
+                <form appRequiredFields (ngSubmit)="submitAgent()" aria-label="Set sales order agent">
                   <div class="erp-field mb-3 position-relative">
                     <label for="agentSearch">Agent <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input id="agentSearch" name="agentSearch" type="search" class="form-control"
+                    <input id="agentSearch" required name="agentSearch" type="search" class="form-control"
                            placeholder="Search by name or code…"
                            [ngModel]="agentSearchQ()"
                            (ngModelChange)="onAgentSearchChange($event)"
@@ -361,14 +361,14 @@
           <div class="erp-card erp-card--overflow-visible mb-3">
             <div class="erp-card__head"><h3>Add Line</h3></div>
             <div class="erp-card__body">
-              <form (ngSubmit)="addLine()" aria-label="Add line to order">
+              <form appRequiredFields (ngSubmit)="addLine()" aria-label="Add line to order">
                 <div class="row g-2 align-items-start">
                   <!-- Product picker -->
                   <div class="col-sm-6 col-lg-3 position-relative">
                     <label class="form-label small text-muted mb-1" for="lineProductSearch">
                       Product <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="lineProductSearch" name="lineProductSearch" type="search"
+                    <input id="lineProductSearch" required name="lineProductSearch" type="search"
                            class="form-control form-control-sm"
                            placeholder="Search by name or code…"
                            [ngModel]="productSearchQ()"
@@ -415,7 +415,7 @@
                     } @else if (lineUnitsState() === 'error') {
                       <p class="small text-danger mb-0" role="alert">Could not load units.</p>
                     } @else {
-                      <select id="lineUnit" name="lineUnit" class="form-select form-select-sm"
+                      <select id="lineUnit" required name="lineUnit" class="form-select form-select-sm"
                               [ngModel]="newLineUnitUid()"
                               (ngModelChange)="newLineUnitUid.set($event)"
                               [disabled]="addingLine() || !selectedProduct()">
@@ -437,7 +437,7 @@
                     <label class="form-label small text-muted mb-1" for="lineQty">
                       Qty <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="lineQty" name="lineQty" type="number" min="0.001" step="any"
+                    <input id="lineQty" required name="lineQty" type="number" min="0.001" step="any"
                            class="form-control form-control-sm"
                            [ngModel]="newLineQty()" (ngModelChange)="newLineQty.set($event)"
                            [disabled]="addingLine()" />

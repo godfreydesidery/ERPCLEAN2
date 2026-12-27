@@ -26,6 +26,7 @@ import { PricingRuleService } from './pricing-rule.service';
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 type Tab = 'tiers' | 'customer-prices';
 
 /**
@@ -37,7 +38,7 @@ type Tab = 'tiers' | 'customer-prices';
  */
 @Component({
   selector: 'app-pricing-rules',
-  imports: [AppDatePipe, LookupNoticeComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, LookupNoticeComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './pricing-rules.component.html',
   styleUrl: './pricing-rules.component.scss',
 })

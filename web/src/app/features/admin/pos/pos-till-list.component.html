@@ -71,13 +71,13 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal [title]="editing() ? 'Edit till' : 'New POS till'" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createTillForm" (ngSubmit)="submitForm()" [attr.aria-label]="editing() ? 'Edit till' : 'Create POS till'">
+          <form appRequiredFields id="createTillForm" (ngSubmit)="submitForm()" [attr.aria-label]="editing() ? 'Edit till' : 'Create POS till'">
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label class="form-label" for="newTillName">
                   Till Name <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newTillName" name="newTillName" type="text" class="form-control"
+                <input id="newTillName" required name="newTillName" type="text" class="form-control"
                        placeholder="e.g. Counter 1"
                        [ngModel]="newName()" (ngModelChange)="newName.set($event)"
                        [disabled]="saving()" autocomplete="off" />

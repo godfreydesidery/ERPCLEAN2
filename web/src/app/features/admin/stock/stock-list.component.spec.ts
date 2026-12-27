@@ -203,6 +203,7 @@ describe('StockListComponent', () => {
 
     comp.openAdjustForm(STUB_ON_HAND_ROW);
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     comp.adjustQty.set('10');
     comp.adjustReason.set('COUNT_CORRECTION');
     comp.adjustNote.set('Test note');
@@ -224,6 +225,7 @@ describe('StockListComponent', () => {
     await vi.runAllTimersAsync();
     comp.openAdjustForm(STUB_ON_HAND_ROW);
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
 
     comp.adjustQty.set('5');
     expect(comp.reasonChoices()).toEqual(['COUNT_CORRECTION', 'OPENING_STOCK']);
@@ -318,6 +320,7 @@ describe('StockListComponent', () => {
 
     comp.openAdjustForm(STUB_ON_HAND_ROW); // row.quantity = '100'
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     comp.setAdjustMode('absolute');
     comp.adjustNewQty.set('120');
     comp.adjustReason.set('COUNT_CORRECTION');
@@ -339,6 +342,7 @@ describe('StockListComponent', () => {
 
     comp.openAdjustForm(STUB_ON_HAND_ROW); // row.quantity = '100'
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     comp.setAdjustMode('absolute');
     comp.adjustNewQty.set('70');
 
@@ -357,6 +361,7 @@ describe('StockListComponent', () => {
 
     comp.openAdjustForm(STUB_ON_HAND_ROW); // row.quantity = '100'
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     comp.setAdjustMode('absolute');
     comp.adjustNewQty.set('100'); // same as current
 
@@ -412,6 +417,7 @@ describe('StockListComponent', () => {
     comp.toggleAdjustForm();
     fixture.detectChanges();
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     fixture.detectChanges();
     // ngModel registers with its parent form in a microtask — let it attach before typing.
     await vi.runAllTimersAsync();
@@ -436,6 +442,7 @@ describe('StockListComponent', () => {
     comp.toggleAdjustForm();
     comp.setAdjustMode('absolute');
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     comp.adjustCurrentQty.set('100');
     fixture.detectChanges();
     // ngModel registers with its parent form in a microtask — let it attach before typing.
@@ -460,6 +467,7 @@ describe('StockListComponent', () => {
 
     comp.openAdjustForm(STUB_ON_HAND_ROW); // row.quantity = '100'
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     comp.setAdjustMode('absolute');
     fixture.detectChanges();
     // ngModel registers with its parent form in a microtask — let it attach before typing.
@@ -483,6 +491,7 @@ describe('StockListComponent', () => {
 
     comp.openAdjustForm({ ...STUB_ON_HAND_ROW, locationUid: 'LOC-BACK' });
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     comp.adjustQty.set('-2');
     comp.submitAdjust();
     await vi.runAllTimersAsync();
@@ -518,6 +527,7 @@ describe('StockListComponent', () => {
 
     comp.openAdjustForm(STUB_ON_HAND_ROW); // current 100 pieces
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+    comp.adjustProductQ.set('P001 — Test Product');
     comp.adjustUnits.set([
       { unitUid: '', code: 'PCS', name: 'Pieces', factor: 1 },
       { unitUid: 'CTN-UID', code: 'CTN', name: 'Carton', factor: 12 },

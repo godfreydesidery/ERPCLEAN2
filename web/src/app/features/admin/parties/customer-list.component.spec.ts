@@ -136,6 +136,24 @@ describe('CustomerListComponent — BR-PARTY-04 client-side guard', () => {
     expect(createSpy).not.toHaveBeenCalled();
   });
 
+  it('W21: marks every missing field, says which, and moves to the first one', async () => {
+    const fixture = TestBed.createComponent(CustomerListComponent);
+    const comp = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.autoDetectChanges();
+    await vi.runAllTimersAsync();
+    comp.showCreateForm.set(true);
+    comp.newPartyType.set('BUSINESS');
+    await vi.runAllTimersAsync();
+
+    el.querySelector('#createCustomerForm')!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    const messages = [...el.querySelectorAll('#createCustomerForm .invalid-feedback')].map((m) => m.textContent);
+    expect(messages).toEqual(['Display name is required.', 'TIN is required.']);
+    expect(el.querySelector('#newDisplayName')!.getAttribute('aria-invalid')).toBe('true');
+    expect(createSpy).not.toHaveBeenCalled();
+  });
+
   it('calls create when partyType=BUSINESS and TIN is provided', async () => {
     const fixture = TestBed.createComponent(CustomerListComponent);
     const comp = fixture.componentInstance;
