@@ -128,6 +128,9 @@ extension FakeErpTester on WidgetTester {
       await Future<void>.delayed(const Duration(milliseconds: 25));
       await pump(const Duration(milliseconds: 200));
     }
+    if (f.evaluate().isEmpty != gone) {
+      debugPrint([for (final t in widgetList<Text>(find.byType(Text))) t.data].join(" / "));
+    }
     expect(f, gone ? findsNothing : findsWidgets);
     await pump(const Duration(milliseconds: 400));
   }

@@ -334,8 +334,8 @@ class DashboardScreen extends StatelessWidget {
                 SectionLabel(
                   text: 'NEEDS ATTENTION',
                   trailing: data.onHandTruncated
-                      ? 'AT LEAST ${data.attention.length} ITEMS'
-                      : '${data.attention.length} ITEMS',
+                      ? 'AT LEAST ${countOf(data.attention.length, 'ITEM', 'ITEMS')}'
+                      : countOf(data.attention.length, 'ITEM', 'ITEMS'),
                 ),
                 const SizedBox(height: 10),
                 _LowStockCard(
@@ -362,10 +362,11 @@ class DashboardScreen extends StatelessWidget {
 
   static String _expiryTitle(ExpiryReport r) {
     final n = r.batches.length;
-    final more = r.truncated ? '+' : '';
+    final batches =
+        r.truncated ? '$n+ batches' : countOf(n, 'batch', 'batches');
     return r.expiredCount > 0
-        ? '$n$more batches expired or expiring'
-        : '$n$more batches expiring soon';
+        ? '$batches expired or expiring'
+        : '$batches expiring soon';
   }
 
   static String _clock() {
@@ -495,23 +496,10 @@ class _SalesHero extends StatelessWidget {
       margin: margin
           ? [
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _HeroFigure(
-                      label: 'Gross margin today',
-                      value: _margin(today),
-                    ),
-                  ),
-                  Container(width: 1, height: 30, color: HqOnDark.hairline),
-                  Expanded(
-                    child: _HeroFigure(
-                      label: 'Gross margin this month',
-                      value: m == null ? '—' : _margin(m),
-                    ),
-                  ),
-                ],
-              ),
+              HeroFigures([
+                ('Gross margin today', _margin(today)),
+                ('Gross margin this month', m == null ? '—' : _margin(m)),
+              ]),
               if (partial) ...[
                 const SizedBox(height: 8),
                 const Text(
@@ -559,65 +547,12 @@ class _SalesHero extends StatelessWidget {
           const SizedBox(height: 16),
           const Divider(height: 1, color: HqOnDark.hairline),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _HeroFigure(
-                  label: 'This month',
-                  value: month == null ? '—' : tzs(month!.total),
-                ),
-              ),
-              Container(width: 1, height: 30, color: HqOnDark.hairline),
-              Expanded(
-                child: _HeroFigure(
-                  label: 'Items sold today',
-                  value: today.qtySold.toStringAsFixed(0),
-                ),
-              ),
-              Container(width: 1, height: 30, color: HqOnDark.hairline),
-              Expanded(
-                child: _HeroFigure(
-                  label: 'VAT today',
-                  value: tzs(today.vat),
-                ),
-              ),
-            ],
-          ),
+          HeroFigures([
+            ('This month', month == null ? '—' : tzs(month!.total)),
+            ('Items sold today', qty(today.qtySold)),
+            ('VAT today', tzs(today.vat)),
+          ]),
           ...margin,
-        ],
-      ),
-    );
-  }
-}
-
-class _HeroFigure extends StatelessWidget {
-  const _HeroFigure({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10.5, color: HqOnDark.tertiary),
-          ),
-          const SizedBox(height: 3),
-          Amount(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
         ],
       ),
     );
@@ -703,7 +638,9 @@ class _StockCard extends StatelessWidget {
   String _footer(ValuationResult? v) {
     final parts = <String>[
       if (itemCount != null)
-        '${groupDigits(itemCount!)}${itemCountPartial ? '+' : ''} items on hand',
+        itemCountPartial
+            ? '${groupDigits(itemCount!)}+ items on hand'
+            : '${countOf(itemCount!, 'item')} on hand',
     ];
     final profit = v?.potentialProfit;
     if (profit != null) parts.add('profit on shelf ${tzs(profit)}');
@@ -792,7 +729,7 @@ class _LowStockCard extends StatelessWidget {
                       children: [
                         Text(
                           rows[i].name,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 14,
@@ -818,7 +755,7 @@ class _LowStockCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   Text(
-                    rows[i].quantity.toStringAsFixed(0),
+                    qty(rows[i].quantity),
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,

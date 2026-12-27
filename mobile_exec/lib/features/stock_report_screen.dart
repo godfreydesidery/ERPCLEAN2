@@ -144,7 +144,7 @@ class _StockReportScreenState extends State<StockReportScreen> {
             ],
         ],
         totals: [
-          DocTotal('Items', Cell.number(view.rows.length.toDouble())),
+          DocTotal('Stock lines', Cell.number(view.rows.length.toDouble())),
           DocTotal('Low stock',
               Cell.number(view.rows.where((r) => r.low).length.toDouble())),
           DocTotal('Below zero',
@@ -209,8 +209,8 @@ class _StockReportScreenState extends State<StockReportScreen> {
                             children: [
                               Expanded(
                                 child: StatTile(
-                                  label: 'Items',
-                                  value: '${all.length}',
+                                  label: 'Stock lines',
+                                  value: groupDigits(all.length),
                                 ),
                               ),
                               const SizedBox(width: 12),
@@ -329,7 +329,7 @@ class _ItemRow extends StatelessWidget {
                 children: [
                   Text(
                     row.productName.isEmpty ? row.productCode : row.productName,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,

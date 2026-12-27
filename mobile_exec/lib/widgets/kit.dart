@@ -919,7 +919,7 @@ class FigureRow extends StatelessWidget {
           const SizedBox(width: 12),
           // Shrinks rather than wrapping: a full amount is much wider than the
           // abbreviated one this row was sized for.
-          Flexible(
+          Expanded(
             child: Amount(
               value,
               alignment: Alignment.centerRight,
@@ -948,7 +948,10 @@ const _months = <String>[
 String formatDay(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
 /// "1 Aug – 19 Aug 2026", collapsing the year when both ends share it.
+///
+/// One day is a single date: "27 Dec 2026".
 String formatRange(DateTimeRange r) {
+  if (DateUtils.isSameDay(r.start, r.end)) return formatDay(r.end);
   final sameYear = r.start.year == r.end.year;
   final start = sameYear
       ? '${r.start.day} ${_months[r.start.month - 1]}'
@@ -956,22 +959,9 @@ String formatRange(DateTimeRange r) {
   return '$start \u2013 ${formatDay(r.end)}';
 }
 
-/// The date-range bar the client asked for: shows the period in force and
-/// opens a picker to change it. Mockup — changing it relabels the report.
-class DateRangeBar extends StatelessWidget {
-  const DateRangeBar({
-    super.key,
-    required this.range,
-    required this.onChanged,
-    this.label = 'Period',
-  });
-
-  final DateTimeRange range;
-  final ValueChanged<DateTimeRange> onChanged;
-  final String label;
-
-  Future<void> _pick(BuildContext context) async {
-    final picked = await showDateRangePicker(
+/// Asks for a first and last day. Null when dismissed.
+Future<DateTimeRange?> pickPeriod(BuildContext context, DateTimeRange range) =>
+    showDateRangePicker(
       context: context,
       initialDateRange: range,
       firstDate: DateTime(2020),
@@ -990,6 +980,98 @@ class DateRangeBar extends StatelessWidget {
         child: child!,
       ),
     );
+
+/// The periods every sales report offers, in this order.
+enum ReportPeriod {
+  today('Today'),
+  yesterday('Yesterday'),
+  thisWeek('This week'),
+  last7Days('Last 7 days'),
+  thisMonth('This month'),
+  lastMonth('Last month'),
+  thisYear('This year'),
+  custom('Custom');
+
+  const ReportPeriod(this.label);
+
+  final String label;
+
+  /// The days this period covers. [custom] has none of its own: today.
+  DateTimeRange range([DateTime? now]) {
+    final n = now ?? DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    DateTime back(int days) => DateTime(n.year, n.month, n.day - days);
+    return switch (this) {
+      yesterday => DateTimeRange(start: back(1), end: back(1)),
+      thisWeek => DateTimeRange(start: back(n.weekday - 1), end: today),
+      last7Days => DateTimeRange(start: back(6), end: today),
+      thisMonth => DateTimeRange(start: DateTime(n.year, n.month), end: today),
+      // Day 0 of this month is the last day of the previous one.
+      lastMonth => DateTimeRange(
+          start: DateTime(n.year, n.month - 1), end: DateTime(n.year, n.month, 0)),
+      thisYear => DateTimeRange(start: DateTime(n.year), end: today),
+      _ => DateTimeRange(start: today, end: today),
+    };
+  }
+}
+
+/// The period buttons and the dates they stand for. "Custom" asks for the
+/// dates.
+class PeriodBar extends StatelessWidget {
+  const PeriodBar({
+    super.key,
+    required this.period,
+    required this.range,
+    required this.onChanged,
+  });
+
+  final ReportPeriod period;
+  final DateTimeRange range;
+  final void Function(ReportPeriod period, DateTimeRange range) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        FilterChipsRow(
+          options: [for (final p in ReportPeriod.values) p.label],
+          selected: period.index,
+          onSelected: (i) async {
+            final p = ReportPeriod.values[i];
+            if (p != ReportPeriod.custom) {
+              onChanged(p, p.range());
+              return;
+            }
+            final picked = await pickPeriod(context, range);
+            if (picked != null) onChanged(p, picked);
+          },
+        ),
+        const SizedBox(height: 10),
+        DateRangeBar(
+          range: range,
+          onChanged: (r) => onChanged(ReportPeriod.custom, r),
+        ),
+      ],
+    );
+  }
+}
+
+/// The date-range bar the client asked for: shows the period in force and
+/// opens a picker to change it. Mockup — changing it relabels the report.
+class DateRangeBar extends StatelessWidget {
+  const DateRangeBar({
+    super.key,
+    required this.range,
+    required this.onChanged,
+    this.label = 'Period',
+  });
+
+  final DateTimeRange range;
+  final ValueChanged<DateTimeRange> onChanged;
+  final String label;
+
+  Future<void> _pick(BuildContext context) async {
+    final picked = await pickPeriod(context, range);
     if (picked != null) onChanged(picked);
   }
 

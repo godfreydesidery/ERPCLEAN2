@@ -202,7 +202,7 @@ class _AccountRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(a.name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                         fontSize: 14,
@@ -217,7 +217,7 @@ class _AccountRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Flexible(
+          Expanded(
             child: Amount(
               moneyIn(a.balance, a.currency),
               alignment: Alignment.centerRight,
