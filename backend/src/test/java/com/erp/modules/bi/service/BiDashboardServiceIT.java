@@ -714,6 +714,37 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         assertThat(d.inventory().stockValue()).isEqualByComparingTo("6000");
     }
 
+    @Test
+    void branchManager_isRefusedEveryCompanyWidePanelAskedForDirectly() {
+        dashboardAs(managerOf(branchA, branchA.getId()));
+        Long id = companyA.getId();
+        LocalDate day = LocalDate.now();
+
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call
+                : java.util.List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                        () -> dashboardService.financeSummary(id, day.withDayOfMonth(1), day),
+                        () -> dashboardService.workingCapital(id),
+                        () -> dashboardService.inventorySummary(id),
+                        () -> dashboardService.revenueTrend(id),
+                        () -> dashboardService.netProfitTrend(id))) {
+            assertThatThrownBy(call).isInstanceOf(ForbiddenException.class)
+                    .hasMessageContaining("whole company");
+        }
+    }
+
+    @Test
+    void managerOfTheWholeCompany_mayAskForEveryPanelDirectly() {
+        dashboardAs(managerOf(branchA, null));
+        Long id = companyA.getId();
+        LocalDate day = LocalDate.now();
+
+        assertThat(dashboardService.financeSummary(id, day.withDayOfMonth(1), day)).isNotNull();
+        assertThat(dashboardService.workingCapital(id)).isNotNull();
+        assertThat(dashboardService.inventorySummary(id)).isNotNull();
+        assertThat(dashboardService.revenueTrend(id)).isNotNull();
+        assertThat(dashboardService.netProfitTrend(id)).isNotNull();
+    }
+
     /** 10 at 400 in branch A, 5 at 400 in a second branch. */
     private Branch twoBranchesWithStock() {
         Branch other = branches.save(new Branch(companyA, "BIITA2", "BI IT Second"));

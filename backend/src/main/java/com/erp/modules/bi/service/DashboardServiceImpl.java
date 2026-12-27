@@ -240,13 +240,26 @@ public class DashboardServiceImpl implements DashboardService {
                 !groupWide && (canFinance || canOps), branchStock);
     }
 
+    /**
+     * For the panels that cover the whole company: refuses a caller who works in some branches only,
+     * so asking for one panel directly gives no more than the dashboard does (ruling 2026-10-10).
+     */
+    private void assertSeesWholeCompany(Long companyId) {
+        RequestContext.Principal principal = RequestContext.get();
+        scopeGuard.assertCanActIn(principal, companyId);
+        if (!branchGuard.seesWholeCompany(principal, companyId)) {
+            throw new ForbiddenException("These figures cover the whole company. Ask your "
+                    + "administrator for access to the whole company.");
+        }
+    }
+
     // =========================================================================
     // Finance panel (F-1..F-4)
     // =========================================================================
 
     @Override
     public FinanceSummaryDto financeSummary(Long companyId, LocalDate from, LocalDate to) {
-        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        assertSeesWholeCompany(companyId);
         requireCompanyExists(companyId);
         return buildFinance(companyId, from, to);
     }
@@ -325,7 +338,7 @@ public class DashboardServiceImpl implements DashboardService {
 
     @Override
     public WorkingCapitalDto workingCapital(Long companyId) {
-        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        assertSeesWholeCompany(companyId);
         requireCompanyExists(companyId);
         return buildWorkingCapital(companyId);
     }
@@ -351,7 +364,7 @@ public class DashboardServiceImpl implements DashboardService {
 
     @Override
     public InventorySummaryDto inventorySummary(Long companyId) {
-        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        assertSeesWholeCompany(companyId);
         requireCompanyExists(companyId);
         return buildInventory(companyId);
     }
@@ -448,14 +461,14 @@ public class DashboardServiceImpl implements DashboardService {
 
     @Override
     public TrendDto revenueTrend(Long companyId) {
-        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        assertSeesWholeCompany(companyId);
         String currency = requireCompanyExists(companyId).getBaseCurrency();
         return buildTrend(companyId, "Revenue", currency != null ? currency : "TZS", false);
     }
 
     @Override
     public TrendDto netProfitTrend(Long companyId) {
-        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        assertSeesWholeCompany(companyId);
         String currency = requireCompanyExists(companyId).getBaseCurrency();
         return buildTrend(companyId, "Net Profit", currency != null ? currency : "TZS", true);
     }
