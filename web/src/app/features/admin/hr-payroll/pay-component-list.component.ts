@@ -12,6 +12,7 @@ import { CreatePayComponentRequest, PayComponentBasis, PayComponentDto, PayCompo
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 /**
  * Pay-components list (non-paginated) with inline create.
  * Route: /admin/hr/pay-components
@@ -19,7 +20,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-pay-component-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
+  imports: [ReferencePickerComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './pay-component-list.component.html',
   styleUrl: './pay-component-list.component.scss',
 })
@@ -120,7 +121,7 @@ export class PayComponentListComponent {
 
     if (!code) { this.formError.set('Code is required.'); return; }
     if (!name) { this.formError.set('Name is required.'); return; }
-    if (!glAccountId) { this.formError.set('GL Account ID is required.'); return; }
+    if (!glAccountId) { this.formError.set('Account is required.'); return; }
 
     this.saving.set(true);
     this.formError.set(null);

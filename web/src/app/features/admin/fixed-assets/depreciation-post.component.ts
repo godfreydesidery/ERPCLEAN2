@@ -13,6 +13,7 @@ import { FiscalPeriodDto } from '../gl/models/gl.model';
 import { GlService } from '../gl/gl.service';
 import { FixedAssetsService } from './fixed-assets.service';
 import { DepreciationRunDto, DepreciationRunPreviewDto, RunDepreciationRequest } from './models/fixed-assets.model';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 
 /**
  * Depreciation preview + post screen. Route: /admin/depreciation-runs/post
@@ -22,7 +23,7 @@ import { DepreciationRunDto, DepreciationRunPreviewDto, RunDepreciationRequest }
  */
 @Component({
   selector: 'app-depreciation-post',
-  imports: [FormsModule, RouterLink, DecimalPipe],
+  imports: [ReferencePickerComponent, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './depreciation-post.component.html',
   styleUrl: './depreciation-post.component.scss',
 })
@@ -108,7 +109,7 @@ export class DepreciationPostComponent {
     const companyId = this.selectedCompanyId();
     const fiscalPeriodUid = this.fFiscalPeriodUid().trim();
     if (!companyId) { this.previewError.set('Select a company.'); return; }
-    if (!fiscalPeriodUid) { this.previewError.set('Fiscal period UID is required.'); return; }
+    if (!fiscalPeriodUid) { this.previewError.set('Accounting period is required.'); return; }
 
     this.previewing.set(true);
     this.previewError.set(null);
@@ -132,7 +133,7 @@ export class DepreciationPostComponent {
     const postingDate = this.fPostingDate().trim();
 
     if (!companyId) { this.postError.set('Select a company.'); return; }
-    if (!fiscalPeriodUid) { this.postError.set('Fiscal period UID is required.'); return; }
+    if (!fiscalPeriodUid) { this.postError.set('Accounting period is required.'); return; }
     if (!postingDate) { this.postError.set('Posting date is required.'); return; }
     const ok = await this.confirmDialog.confirm({
       title: 'Post this depreciation run?',

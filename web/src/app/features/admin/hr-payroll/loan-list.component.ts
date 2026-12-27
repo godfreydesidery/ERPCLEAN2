@@ -19,6 +19,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -29,7 +30,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-loan-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent, CurrencySelectComponent],
+  imports: [ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './loan-list.component.html',
   styleUrl: './loan-list.component.scss',
 })
@@ -191,10 +192,10 @@ export class LoanListComponent {
     const startDate = this.fStartDate().trim();
 
     if (!employeeUid) { this.formError.set('Employee is required.'); return; }
-    if (!employeeId) { this.formError.set('Could not resolve employee ID — please re-select the employee.'); return; }
+    if (!employeeId) { this.formError.set('Choose the employee again.'); return; }
     if (!principalAmount || parseFloat(principalAmount) <= 0) { this.formError.set('Principal amount must be positive.'); return; }
     if (!installmentAmount || parseFloat(installmentAmount) <= 0) { this.formError.set('Installment amount must be positive.'); return; }
-    if (!glAccountId) { this.formError.set('GL Account ID is required.'); return; }
+    if (!glAccountId) { this.formError.set('Loan account is required.'); return; }
     if (!startDate) { this.formError.set('Start date is required.'); return; }
 
     this.saving.set(true);

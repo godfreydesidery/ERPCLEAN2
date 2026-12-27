@@ -194,7 +194,7 @@ export class BudgetVersionDetailComponent {
       const lines = this.directLines();
       if (lines.length === 0) { this.upsertError.set('Add at least one line.'); return; }
       const invalid = lines.some((l) => !l.accountUid.trim() || !l.fiscalPeriodUid.trim() || !l.amount.trim());
-      if (invalid) { this.upsertError.set('Each line needs account UID, period UID and amount.'); return; }
+      if (invalid) { this.upsertError.set('Each line needs an account, a period and an amount.'); return; }
       const lineInputs: LineInputDto[] = lines.map((l) => ({
         accountUid: l.accountUid.trim(),
         fiscalPeriodUid: l.fiscalPeriodUid.trim(),
@@ -204,12 +204,12 @@ export class BudgetVersionDetailComponent {
       request = { mode: 'DIRECT', lines: lineInputs };
 
     } else if (mode === 'ANNUAL_SPREAD') {
-      if (!this.fSpreadAccountUid().trim()) { this.upsertError.set('Account UID is required.'); return; }
+      if (!this.fSpreadAccountUid().trim()) { this.upsertError.set('Account is required.'); return; }
       if (!this.fAnnualAmount().trim()) { this.upsertError.set('Annual amount is required.'); return; }
       request = { mode: 'ANNUAL_SPREAD', accountUid: this.fSpreadAccountUid().trim(), annualAmount: this.fAnnualAmount().trim() };
 
     } else {
-      if (!this.fSeedVersionUid().trim()) { this.upsertError.set('Seed version UID is required.'); return; }
+      if (!this.fSeedVersionUid().trim()) { this.upsertError.set('Budget version to copy from is required.'); return; }
       request = { mode: 'SEED', seedFromVersionUid: this.fSeedVersionUid().trim() };
     }
 

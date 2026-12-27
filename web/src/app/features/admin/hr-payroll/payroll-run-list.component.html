@@ -94,11 +94,11 @@
                      [disabled]="saving()" />
             </div>
             <div class="erp-field">
-              <label class="form-label" for="prBranchId">Branch ID</label>
-              <input id="prBranchId" name="prBranchId" type="text" class="form-control"
-                     placeholder="Optional"
-                     [ngModel]="fBranchId()" (ngModelChange)="fBranchId.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <label class="form-label" for="prBranchId">Branch</label>
+              <app-reference-picker id="prBranchId" name="prBranchId" kind="branch" valueKey="id"
+                                    [companyId]="selectedCompanyId()"
+                                    [ngModel]="fBranchId()" (ngModelChange)="fBranchId.set($event)"
+                                    placeholder="All branches" [disabled]="saving()" />
             </div>
           </div>
 

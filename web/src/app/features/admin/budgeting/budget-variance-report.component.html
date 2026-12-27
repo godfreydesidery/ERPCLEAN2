@@ -82,11 +82,11 @@
                 </select>
               </div>
               <div class="erp-field">
-                <label class="form-label" for="fCostCentreUid">Cost Centre UID (optional)</label>
-                <input id="fCostCentreUid" name="fCostCentreUid" type="text" class="form-control"
-                       placeholder="Leave blank for all"
-                       [ngModel]="fCostCentreUid()" (ngModelChange)="fCostCentreUid.set($event)"
-                       autocomplete="off" />
+                <label class="form-label" for="fCostCentreUid">Cost centre (optional)</label>
+                <app-reference-picker id="fCostCentreUid" name="fCostCentreUid" kind="costCentre" valueKey="uid"
+                                      [companyId]="selectedCompanyId()"
+                                      [ngModel]="fCostCentreUid()" (ngModelChange)="fCostCentreUid.set($event)"
+                                      placeholder="All cost centres" />
               </div>
             </div>
             <div class="mt-3">

@@ -386,12 +386,12 @@
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label for="tsUserId">
-                      User ID <span class="text-danger" aria-hidden="true">*</span>
+                      Staff member <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="tsUserId" name="tsUserId" type="text" class="form-control form-control-sm"
-                           placeholder="Numeric user ID"
-                           [ngModel]="tsUserId()" (ngModelChange)="tsUserId.set($event)"
-                           [disabled]="savingTs()" autocomplete="off" />
+                    <app-reference-picker id="tsUserId" name="tsUserId" kind="user" valueKey="id"
+                                          [companyId]="''"
+                                          [ngModel]="tsUserId()" (ngModelChange)="tsUserId.set($event)"
+                                          [required]="true" [disabled]="savingTs()" />
                   </div>
                   <div class="erp-field">
                     <label for="tsWorkDate">

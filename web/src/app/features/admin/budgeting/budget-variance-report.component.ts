@@ -11,6 +11,7 @@ import { BudgetingService } from './budgeting.service';
 import { AccountType, VarianceReportDto } from './models/budgeting.model';
 import { GlService } from '../gl/gl.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -20,7 +21,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-budget-variance-report',
-  imports: [FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [ReferencePickerComponent, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './budget-variance-report.component.html',
   styleUrl: './budget-variance-report.component.scss',
 })

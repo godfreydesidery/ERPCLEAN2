@@ -104,11 +104,11 @@
 
               <!-- BOM UID -->
               <div class="erp-field">
-                <label for="newBomUid">BOM UID (optional)</label>
-                <input id="newBomUid" name="newBomUid" type="text" class="form-control"
-                       placeholder="pin specific BOM…"
-                       [ngModel]="newBomUid()" (ngModelChange)="newBomUid.set($event)"
-                       [disabled]="saving()" autocomplete="off" />
+                <label for="newBomUid">Recipe (optional)</label>
+                <app-reference-picker id="newBomUid" name="newBomUid" kind="recipe" valueKey="uid"
+                                      [companyId]="selectedCompanyId()" [parentUid]="newProductUid()"
+                                      [ngModel]="newBomUid()" (ngModelChange)="newBomUid.set($event)"
+                                      placeholder="Active recipe" [disabled]="saving()" />
               </div>
 
               <!-- Planned date -->

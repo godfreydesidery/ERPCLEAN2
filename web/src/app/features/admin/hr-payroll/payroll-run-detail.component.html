@@ -221,12 +221,12 @@
               <div class="erp-form-grid">
                 <div class="erp-field">
                   <label class="form-label" for="dCashAcct">
-                    Cash / Bank Account UID <span class="text-danger" aria-hidden="true">*</span>
+                    Cash or bank account <span class="text-danger" aria-hidden="true">*</span>
                   </label>
-                  <input id="dCashAcct" name="dCashAcct" type="text" class="form-control"
-                         placeholder="Account uid"
-                         [ngModel]="fCashBankAccountUid()" (ngModelChange)="fCashBankAccountUid.set($event)"
-                         [disabled]="disbursing()" autocomplete="off" />
+                  <app-reference-picker id="dCashAcct" name="dCashAcct" kind="cashAccount" valueKey="uid"
+                                        [companyId]="r.companyId"
+                                        [ngModel]="fCashBankAccountUid()" (ngModelChange)="fCashBankAccountUid.set($event)"
+                                        [required]="true" [disabled]="disbursing()" />
                 </div>
                 <div class="erp-field">
                   <label class="form-label" for="dTxnDate">

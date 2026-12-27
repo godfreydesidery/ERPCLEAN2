@@ -194,10 +194,11 @@
                            [disabled]="saving()" autocomplete="off" />
                   </div>
                   <div class="erp-field">
-                    <label class="form-label" for="fCostCentreId">Cost Centre ID</label>
-                    <input id="fCostCentreId" name="fCostCentreId" type="text" class="form-control"
-                           [ngModel]="fCostCentreId()" (ngModelChange)="fCostCentreId.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                    <label class="form-label" for="fCostCentreId">Cost centre</label>
+                    <app-reference-picker id="fCostCentreId" name="fCostCentreId" kind="costCentre" valueKey="id"
+                                          [companyId]="a.companyId"
+                                          [ngModel]="fCostCentreId()" (ngModelChange)="fCostCentreId.set($event)"
+                                          placeholder="None" [disabled]="saving()" />
                   </div>
                 </div>
                 <div class="d-flex gap-2 mt-3">
@@ -268,10 +269,11 @@
               <form (ngSubmit)="transfer()" aria-label="Transfer asset">
                 <div class="erp-form-grid">
                   <div class="erp-field">
-                    <label class="form-label" for="fTransferBranchId">New Branch ID</label>
-                    <input id="fTransferBranchId" name="fTransferBranchId" type="text" class="form-control"
-                           [ngModel]="fTransferBranchId()" (ngModelChange)="fTransferBranchId.set($event)"
-                           [disabled]="transferring()" autocomplete="off" />
+                    <label class="form-label" for="fTransferBranchId">New branch</label>
+                    <app-reference-picker id="fTransferBranchId" name="fTransferBranchId" kind="branch" valueKey="id"
+                                          [companyId]="a.companyId"
+                                          [ngModel]="fTransferBranchId()" (ngModelChange)="fTransferBranchId.set($event)"
+                                          placeholder="No change" [disabled]="transferring()" />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fTransferLocation">New Location</label>
@@ -280,10 +282,11 @@
                            [disabled]="transferring()" autocomplete="off" />
                   </div>
                   <div class="erp-field">
-                    <label class="form-label" for="fTransferCostCentreId">New Cost Centre ID</label>
-                    <input id="fTransferCostCentreId" name="fTransferCostCentreId" type="text" class="form-control"
-                           [ngModel]="fTransferCostCentreId()" (ngModelChange)="fTransferCostCentreId.set($event)"
-                           [disabled]="transferring()" autocomplete="off" />
+                    <label class="form-label" for="fTransferCostCentreId">New cost centre</label>
+                    <app-reference-picker id="fTransferCostCentreId" name="fTransferCostCentreId" kind="costCentre" valueKey="id"
+                                          [companyId]="a.companyId"
+                                          [ngModel]="fTransferCostCentreId()" (ngModelChange)="fTransferCostCentreId.set($event)"
+                                          placeholder="No change" [disabled]="transferring()" />
                   </div>
                 </div>
                 <div class="d-flex gap-2 mt-3">

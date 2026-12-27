@@ -90,12 +90,12 @@
             </div>
             <div class="erp-field">
               <label class="form-label" for="lnGl">
-                GL Account ID <span class="text-danger" aria-hidden="true">*</span>
+                Loan account <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="lnGl" name="lnGl" type="text" class="form-control"
-                     placeholder="Numeric id"
-                     [ngModel]="fGlAccountId()" (ngModelChange)="fGlAccountId.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <app-reference-picker id="lnGl" name="lnGl" kind="account" valueKey="id"
+                                    [companyId]="selectedCompanyId()"
+                                    [ngModel]="fGlAccountId()" (ngModelChange)="fGlAccountId.set($event)"
+                                    [required]="true" [disabled]="saving()" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lnStart">

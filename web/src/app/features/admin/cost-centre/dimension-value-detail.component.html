@@ -119,11 +119,11 @@
                          [disabled]="saving()" autocomplete="off" />
                 </div>
                 <div class="erp-field">
-                  <label class="form-label" for="fParentUid">Parent UID (blank = no change)</label>
-                  <input id="fParentUid" name="fParentUid" type="text" class="form-control mono"
-                         placeholder="Leave blank to keep current parent"
-                         [ngModel]="fParentUid()" (ngModelChange)="fParentUid.set($event)"
-                         [disabled]="saving() || fClearParent()" autocomplete="off" />
+                  <label class="form-label" for="fParentUid">Parent</label>
+                  <app-reference-picker id="fParentUid" name="fParentUid" kind="dimensionValue" valueKey="uid"
+                                        [companyId]="v.companyId" [parentUid]="v.dimensionUid" [excludeUid]="v.uid"
+                                        [ngModel]="fParentUid()" (ngModelChange)="fParentUid.set($event)"
+                                        placeholder="No change" [disabled]="saving() || fClearParent()" />
                 </div>
                 <div class="erp-field full">
                   <div class="form-check">

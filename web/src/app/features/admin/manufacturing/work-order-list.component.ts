@@ -25,6 +25,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -37,7 +38,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-work-order-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './work-order-list.component.html',
   styleUrl: './work-order-list.component.scss',
 })
@@ -243,7 +244,7 @@ export class WorkOrderListComponent {
     const branchUid = this.newBranchUid().trim();
 
     if (!productUid) {
-      this.formError.set('Finished product UID is required.');
+      this.formError.set('Finished product is required.');
       return;
     }
     if (!plannedQty || isNaN(Number(plannedQty)) || Number(plannedQty) <= 0) {
@@ -251,7 +252,7 @@ export class WorkOrderListComponent {
       return;
     }
     if (!branchUid) {
-      this.formError.set('Branch UID is required.');
+      this.formError.set('Branch is required.');
       return;
     }
 

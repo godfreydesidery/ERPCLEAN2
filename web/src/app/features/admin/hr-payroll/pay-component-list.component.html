@@ -99,12 +99,12 @@
             </div>
             <div class="erp-field">
               <label class="form-label" for="pcGlAcct">
-                GL Account ID <span class="text-danger" aria-hidden="true">*</span>
+                Account <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="pcGlAcct" name="pcGlAcct" type="text" class="form-control"
-                     placeholder="Numeric id"
-                     [ngModel]="fGlAccountId()" (ngModelChange)="fGlAccountId.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <app-reference-picker id="pcGlAcct" name="pcGlAcct" kind="account" valueKey="id"
+                                    [companyId]="selectedCompanyId()"
+                                    [ngModel]="fGlAccountId()" (ngModelChange)="fGlAccountId.set($event)"
+                                    [required]="true" [disabled]="saving()" />
             </div>
           </div>
 

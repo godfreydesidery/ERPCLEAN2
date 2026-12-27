@@ -11,6 +11,7 @@ import { AccountDto } from '../gl/models/gl.model';
 import { GlService } from '../gl/gl.service';
 import { HrPayrollService } from './hr-payroll.service';
 import { CreatePayComponentRequest, PayComponentBasis, PayComponentDto, PayComponentKind } from './models/hr-payroll.model';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 
 /**
  * Pay-component detail + edit + deactivate screen.
@@ -18,7 +19,7 @@ import { CreatePayComponentRequest, PayComponentBasis, PayComponentDto, PayCompo
  */
 @Component({
   selector: 'app-pay-component-detail',
-  imports: [FormsModule, RouterLink],
+  imports: [ReferencePickerComponent, FormsModule, RouterLink],
   templateUrl: './pay-component-detail.component.html',
   styleUrl: './pay-component-detail.component.scss',
 })
@@ -111,7 +112,7 @@ export class PayComponentDetailComponent {
 
     if (!code) { this.saveError.set('Code is required.'); return; }
     if (!name) { this.saveError.set('Name is required.'); return; }
-    if (!glAccountId) { this.saveError.set('GL Account ID is required.'); return; }
+    if (!glAccountId) { this.saveError.set('Account is required.'); return; }
 
     this.saving.set(true);
     this.saveError.set(null);

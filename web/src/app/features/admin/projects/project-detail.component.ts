@@ -36,6 +36,7 @@ import { ProductModel } from '../models/product.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const DEFAULT_TS_SIZE = 20;
@@ -54,7 +55,7 @@ const DEFAULT_TS_SIZE = 20;
  */
 @Component({
   selector: 'app-project-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -467,7 +468,7 @@ export class ProjectDetailComponent {
     const userId = this.tsUserId().trim();
     const workDate = this.tsWorkDate().trim();
     const hours = this.tsHours().trim();
-    if (!userId) { this.tsFormError.set('User ID is required.'); return; }
+    if (!userId) { this.tsFormError.set('Staff member is required.'); return; }
     if (!workDate) { this.tsFormError.set('Work date is required.'); return; }
     if (!hours) { this.tsFormError.set('Hours is required.'); return; }
 

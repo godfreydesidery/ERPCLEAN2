@@ -28,6 +28,7 @@ import { ManufacturingService } from './manufacturing.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -44,7 +45,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-work-order-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [ReferencePickerComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './work-order-detail.component.html',
   styleUrl: './work-order-detail.component.scss',
 })

@@ -111,12 +111,12 @@
             </div>
             <div class="erp-field full">
               <label class="form-label" for="newParentUid">
-                Parent UID (optional — leave blank for root)
+                Parent (optional)
               </label>
-              <input id="newParentUid" name="newParentUid" type="text" class="form-control"
-                     placeholder="Parent value UID"
-                     [ngModel]="newParentUid()" (ngModelChange)="newParentUid.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <app-reference-picker id="newParentUid" name="newParentUid" kind="dimensionValue" valueKey="uid"
+                                    [companyId]="selectedCompanyId()" [parentUid]="selectedDimensionUid()"
+                                    [ngModel]="newParentUid()" (ngModelChange)="newParentUid.set($event)"
+                                    placeholder="No parent" [disabled]="saving()" />
             </div>
           </div>
           @if (formError(); as msg) {

@@ -18,6 +18,7 @@ import {
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 interface LoadTrigger { page: number }
 
 /**
@@ -26,7 +27,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-asset-category-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink],
+  imports: [ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink],
   templateUrl: './asset-category-list.component.html',
   styleUrl: './asset-category-list.component.scss',
 })
@@ -159,9 +160,9 @@ export class AssetCategoryListComponent {
     if (!code) { this.formError.set('Code is required.'); return; }
     if (!name) { this.formError.set('Name is required.'); return; }
     if (!lifePeriods || lifePeriods < 1) { this.formError.set('Life periods must be at least 1.'); return; }
-    if (!assetAccountId) { this.formError.set('Asset account ID is required.'); return; }
-    if (!accumDepAccountId) { this.formError.set('Accumulated depreciation account ID is required.'); return; }
-    if (!depExpenseAccountId) { this.formError.set('Depreciation expense account ID is required.'); return; }
+    if (!assetAccountId) { this.formError.set('Asset account is required.'); return; }
+    if (!accumDepAccountId) { this.formError.set('Accumulated depreciation account is required.'); return; }
+    if (!depExpenseAccountId) { this.formError.set('Depreciation expense account is required.'); return; }
     if (method === 'REDUCING_BALANCE' && !this.newReducingRate().trim()) {
       this.formError.set('Reducing rate is required for Reducing Balance method.');
       return;

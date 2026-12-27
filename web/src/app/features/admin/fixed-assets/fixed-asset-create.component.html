@@ -158,10 +158,11 @@
 
             <!-- Cost centre ID -->
             <div class="erp-field">
-              <label class="form-label" for="fCostCentreId">Cost Centre ID</label>
-              <input id="fCostCentreId" name="fCostCentreId" type="text" class="form-control"
-                     [ngModel]="fCostCentreId()" (ngModelChange)="fCostCentreId.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <label class="form-label" for="fCostCentreId">Cost centre</label>
+              <app-reference-picker id="fCostCentreId" name="fCostCentreId" kind="costCentre" valueKey="id"
+                                    [companyId]="selectedCompanyId()"
+                                    [ngModel]="fCostCentreId()" (ngModelChange)="fCostCentreId.set($event)"
+                                    placeholder="None" [disabled]="saving()" />
             </div>
           </div>
 

@@ -15,6 +15,7 @@ import {
   RegisterAssetRequest,
 } from './models/fixed-assets.model';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 
 /**
  * Register a new fixed asset (DRAFT). Route: /admin/fixed-assets/create
@@ -22,7 +23,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
  */
 @Component({
   selector: 'app-fixed-asset-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [ReferencePickerComponent, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './fixed-asset-create.component.html',
   styleUrl: './fixed-asset-create.component.scss',
 })
@@ -163,7 +164,7 @@ export class FixedAssetCreateComponent {
 
     if (!categoryId) { this.formError.set('Category is required.'); return; }
     if (!branchUid) { this.formError.set('Branch is required.'); return; }
-    if (!branchId) { this.formError.set('Could not resolve branch ID — please re-select the branch.'); return; }
+    if (!branchId) { this.formError.set('Choose the branch again.'); return; }
     if (!name) { this.formError.set('Asset name is required.'); return; }
     if (!acquisitionCost || isNaN(Number(acquisitionCost))) { this.formError.set('Acquisition cost is required.'); return; }
     if (!lifePeriods || lifePeriods < 1) { this.formError.set('Life periods must be at least 1.'); return; }

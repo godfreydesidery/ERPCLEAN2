@@ -17,6 +17,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -27,7 +28,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-leave-request-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
+  imports: [ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
   templateUrl: './leave-request-list.component.html',
   styleUrl: './leave-request-list.component.scss',
 })
@@ -182,7 +183,7 @@ export class LeaveRequestListComponent {
     const days = this.fDays().trim();
 
     if (!employeeUid) { this.formError.set('Employee is required.'); return; }
-    if (!leaveTypeId) { this.formError.set('Leave type ID is required.'); return; }
+    if (!leaveTypeId) { this.formError.set('Leave type is required.'); return; }
     if (!fromDate) { this.formError.set('From date is required.'); return; }
     if (!toDate) { this.formError.set('To date is required.'); return; }
     if (!days || parseFloat(days) <= 0) { this.formError.set('Days must be a positive number.'); return; }

@@ -22,6 +22,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -33,7 +34,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-dimension-value-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [ReferencePickerComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './dimension-value-list.component.html',
   styleUrl: './dimension-value-list.component.scss',
 })

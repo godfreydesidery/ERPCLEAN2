@@ -82,22 +82,25 @@
                     </div>
                   }
                   <div class="erp-field">
-                    <label class="form-label" for="fAssetAccountId">Asset Account ID <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input id="fAssetAccountId" name="fAssetAccountId" type="text" class="form-control"
-                           [ngModel]="fAssetAccountId()" (ngModelChange)="fAssetAccountId.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                    <label class="form-label" for="fAssetAccountId">Asset account <span class="text-danger" aria-hidden="true">*</span></label>
+                    <app-reference-picker id="fAssetAccountId" name="fAssetAccountId" kind="account" valueKey="id"
+                                          [companyId]="cat.companyId"
+                                          [ngModel]="fAssetAccountId()" (ngModelChange)="fAssetAccountId.set($event)"
+                                          [required]="true" [disabled]="saving()" />
                   </div>
                   <div class="erp-field">
-                    <label class="form-label" for="fAccumDepAccountId">Accum Dep Account ID <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input id="fAccumDepAccountId" name="fAccumDepAccountId" type="text" class="form-control"
-                           [ngModel]="fAccumDepAccountId()" (ngModelChange)="fAccumDepAccountId.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                    <label class="form-label" for="fAccumDepAccountId">Accumulated depreciation account <span class="text-danger" aria-hidden="true">*</span></label>
+                    <app-reference-picker id="fAccumDepAccountId" name="fAccumDepAccountId" kind="account" valueKey="id"
+                                          [companyId]="cat.companyId"
+                                          [ngModel]="fAccumDepAccountId()" (ngModelChange)="fAccumDepAccountId.set($event)"
+                                          [required]="true" [disabled]="saving()" />
                   </div>
                   <div class="erp-field">
-                    <label class="form-label" for="fDepExpenseAccountId">Dep Expense Account ID <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input id="fDepExpenseAccountId" name="fDepExpenseAccountId" type="text" class="form-control"
-                           [ngModel]="fDepExpenseAccountId()" (ngModelChange)="fDepExpenseAccountId.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                    <label class="form-label" for="fDepExpenseAccountId">Depreciation expense account <span class="text-danger" aria-hidden="true">*</span></label>
+                    <app-reference-picker id="fDepExpenseAccountId" name="fDepExpenseAccountId" kind="account" valueKey="id"
+                                          [companyId]="cat.companyId"
+                                          [ngModel]="fDepExpenseAccountId()" (ngModelChange)="fDepExpenseAccountId.set($event)"
+                                          [required]="true" [disabled]="saving()" />
                   </div>
                 </div>
                 <div class="d-flex gap-2 mt-3">

@@ -52,12 +52,12 @@
         <div class="erp-form-grid">
           <div class="erp-field">
             <label class="form-label" for="fFiscalPeriodUid">
-              Fiscal Period UID <span class="text-danger" aria-hidden="true">*</span>
+              Accounting period <span class="text-danger" aria-hidden="true">*</span>
             </label>
-            <input id="fFiscalPeriodUid" name="fFiscalPeriodUid" type="text" class="form-control"
-                   placeholder="e.g. abc123"
-                   [ngModel]="fFiscalPeriodUid()" (ngModelChange)="fFiscalPeriodUid.set($event)"
-                   [disabled]="previewing() || posting()" autocomplete="off" />
+            <app-reference-picker id="fFiscalPeriodUid" name="fFiscalPeriodUid" kind="fiscalPeriod" valueKey="uid"
+                                  [companyId]="selectedCompanyId()"
+                                  [ngModel]="fFiscalPeriodUid()" (ngModelChange)="fFiscalPeriodUid.set($event)"
+                                  [required]="true" [disabled]="previewing() || posting()" />
           </div>
           <div class="erp-field">
             <label class="form-label" for="fPostingDate">

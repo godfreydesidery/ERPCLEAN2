@@ -151,10 +151,11 @@
                            [disabled]="saving()" />
                   </div>
                   <div class="erp-field">
-                    <label for="fBomUid">BOM UID (override)</label>
-                    <input id="fBomUid" name="fBomUid" type="text" class="form-control"
-                           [ngModel]="fBomUid()" (ngModelChange)="fBomUid.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                    <label for="fBomUid">Recipe (optional)</label>
+                    <app-reference-picker id="fBomUid" name="fBomUid" kind="recipe" valueKey="uid"
+                                          [companyId]="w.companyId" [parentId]="w.finishedProductId"
+                                          [ngModel]="fBomUid()" (ngModelChange)="fBomUid.set($event)"
+                                          placeholder="Active recipe" [disabled]="saving()" />
                   </div>
                   <!-- Branch: picker self-labels via placeholder -->
                   <div class="erp-field">
@@ -214,15 +215,15 @@
                 <p class="small text-muted mb-2">
                   Pins the bill of materials this order will use and sets the status to RELEASED.
                   No stock or ledger effect, and no component lines yet — those are created when
-                  you issue components. Optionally pin a specific BOM UID.
+                  you issue components. Choose a recipe only to use one other than the active one.
                 </p>
                 <div class="d-flex gap-2 align-items-end flex-wrap">
                   <div class="erp-field" style="max-width:280px">
-                    <label for="releaseBomUid">BOM UID (optional override)</label>
-                    <input id="releaseBomUid" name="releaseBomUid" type="text" class="form-control form-control-sm"
-                           placeholder="leave blank for active BOM"
-                           [ngModel]="releaseBomUid()" (ngModelChange)="releaseBomUid.set($event)"
-                           [disabled]="releasing()" autocomplete="off" />
+                    <label for="releaseBomUid">Recipe (optional)</label>
+                    <app-reference-picker id="releaseBomUid" name="releaseBomUid" kind="recipe" valueKey="uid"
+                                          [companyId]="w.companyId" [parentId]="w.finishedProductId"
+                                          [ngModel]="releaseBomUid()" (ngModelChange)="releaseBomUid.set($event)"
+                                          placeholder="Active recipe" [disabled]="releasing()" />
                   </div>
                   <button type="button" class="btn btn-warning"
                           (click)="release()" [disabled]="releasing()">
