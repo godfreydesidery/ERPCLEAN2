@@ -17,10 +17,7 @@ import { of, throwError } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { AgentService } from '../parties/agent.service';
-import { CompanyService } from '../company/company.service';
-import { OrganisationService } from '../organisation/organisation.service';
 import { ProductService } from '../products/product.service';
-import { SalesSettingsService } from './settings/sales-settings.service';
 import { SalesOrdersService } from './sales-orders.service';
 import { SalesOrderDetailComponent } from './sales-order-detail.component';
 import { SalesOrderDto, SalesOrderLineDto } from '../models/sales-orders.model';
@@ -76,7 +73,8 @@ function makeBed(opts: {
   permissions?: string[];
   approvalOn?: boolean;
 } = {}) {
-  const { order = agentlessOrder, lines = [], setAgentImpl, submitForApprovalImpl, canCreate = true } = opts;
+  const { lines = [], setAgentImpl, submitForApprovalImpl, canCreate = true } = opts;
+  const order: SalesOrderDto = { ...(opts.order ?? agentlessOrder), approvalEnabled: opts.approvalOn ?? true };
   const sessionStore = makeSessionStore(canCreate);
   if (opts.permissions) sessionStore.hasPermission = vi.fn((c?: string) => opts.permissions!.includes(c ?? '')) as never;
 
@@ -96,9 +94,6 @@ function makeBed(opts: {
           submitForApproval: vi.fn(submitForApprovalImpl ?? (() => of({ ...order, approvalStatus: 'PENDING' as const }))),
         },
       },
-      { provide: OrganisationService, useValue: { current: vi.fn(() => of({ uid: 'ORG1' })) } },
-      { provide: CompanyService, useValue: { list: vi.fn(() => of([{ id: '10', uid: 'CO1' }])) } },
-      { provide: SalesSettingsService, useValue: { getByCompany: vi.fn(() => of({ soApprovalEnabled: opts.approvalOn ?? true })) } },
       {
         provide: ProductService,
         useValue: {
@@ -356,18 +351,16 @@ describe('SalesOrderDetailComponent — submit for approval', () => {
     expect(comp.canSubmitForApprovalNow()).toBe(false);
   });
 
-  it('when the setting cannot be read, offers it only to those who may not confirm (W25)', async () => {
-    makeBed({ order: draftOrder, permissions: ['SALES.ORDER.CREATE', 'SALES.ORDER.CONFIRM'] });
-    let comp = createComponent();
-    await vi.runAllTimersAsync();
-    expect((TestBed.inject(SalesSettingsService) as any).getByCompany).not.toHaveBeenCalled();
-    expect(comp.canSubmitForApprovalNow()).toBe(false);
-
-    TestBed.resetTestingModule();
-    makeBed({ order: draftOrder, permissions: ['SALES.ORDER.CREATE'] });
-    comp = createComponent();
-    await vi.runAllTimersAsync();
-    expect(comp.canSubmitForApprovalNow()).toBe(true);
+  it('goes by the order alone, whether or not the user may confirm (W25)', async () => {
+    for (const permissions of [['SALES.ORDER.CREATE'], ['SALES.ORDER.CREATE', 'SALES.ORDER.CONFIRM']]) {
+      for (const approvalOn of [true, false]) {
+        TestBed.resetTestingModule();
+        makeBed({ order: draftOrder, permissions, approvalOn });
+        const comp = createComponent();
+        await vi.runAllTimersAsync();
+        expect(comp.canSubmitForApprovalNow()).toBe(approvalOn);
+      }
+    }
   });
 
   it('hides "Submit for Approval" once the order is not DRAFT', async () => {

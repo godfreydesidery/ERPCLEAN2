@@ -60,6 +60,10 @@ String receiptText(QsReceipt r, {int width = 32}) {
       }
     }
     if (l.discount > 0) pair('  less discount', _money(l.discount));
+    if (l.offer case final offer?) {
+      final saving = _money(offer.saving);
+      pair('  ${_cut(offer.name, width - saving.length - 3)}', saving);
+    }
   }
   out.writeln(rule);
   pair('TOTAL ${r.currency}', _money(r.total));

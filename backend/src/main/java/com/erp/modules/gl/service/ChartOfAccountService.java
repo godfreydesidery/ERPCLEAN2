@@ -12,7 +12,8 @@ public interface ChartOfAccountService {
 
     AccountDto getByUid(String uid);
 
-    Page<AccountDto> list(Long companyId, Pageable pageable);
+    /** The company's accounts; {@code q} (optional) keeps those whose code or name contains it. */
+    Page<AccountDto> list(Long companyId, String q, Pageable pageable);
 
     AccountDto update(String uid, UpdateAccountRequest req);
 

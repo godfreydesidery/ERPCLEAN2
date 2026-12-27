@@ -988,8 +988,11 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                 .getApprovalState(APPROVAL_DOC_TYPE, o.getUid(), o.getCompanyId())
                 .map(r -> r.status().name())
                 .orElse(null);
+        // An order without lines cannot be submitted, and list rows carry none: no need to ask.
+        Boolean approvalEnabled = lines.isEmpty()
+                ? null : salesApprovalGate.isEnabled(o.getCompanyId());
         return SalesOrderDto.from(o, lines, customerName, customerCode, agentName,
-                branchName, branchCode, approvalStatus);
+                branchName, branchCode, approvalStatus, approvalEnabled);
     }
 
     private Long requireBranchId(RequestContext.Principal ctx) {

@@ -21,6 +21,13 @@ export interface ApprovalPolicyStepDto {
   approverRoleCode: string;
 }
 
+/** A role an approval step can name. */
+export interface ApproverRoleDto {
+  code: string;
+  name: string;
+  active: boolean;
+}
+
 export interface ApprovalPolicyDto {
   id: string;
   uid: string;

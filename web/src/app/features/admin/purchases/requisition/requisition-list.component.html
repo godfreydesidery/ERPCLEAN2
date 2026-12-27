@@ -117,10 +117,10 @@
                         {{ r.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="small text-muted">{{ (r.requiredByDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small text-muted">{{ (r.requiredByDate | appDate) || '—' }}</td>
                     <td class="small text-muted">{{ r.costCentreCode ?? '—' }}</td>
                     <td class="small">{{ r.lines.length }}</td>
-                    <td class="small text-muted">{{ r.createdAt | appDate }}</td>
+                    <td class="text-nowrap small text-muted">{{ r.createdAt | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/purchase-requisitions/uid', r.uid]"

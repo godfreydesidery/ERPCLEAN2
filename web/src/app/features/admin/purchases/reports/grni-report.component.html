@@ -193,7 +193,7 @@
                     <td class="mono">
                       <a [routerLink]="['/admin/goods-receipts/uid', row.grnUid]">{{ row.grnNumber }}</a>
                     </td>
-                    <td class="small">{{ (row.receivedDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small">{{ (row.receivedDate | appDate) || '—' }}</td>
                     <td>{{ row.supplierName }}</td>
                     <td class="small">{{ row.branchName }}</td>
                     <td class="mono">{{ row.productCode }}</td>

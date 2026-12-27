@@ -94,8 +94,8 @@
                   </td>
                   <td class="num">{{ d.attemptNo }}</td>
                   <td class="text-muted">{{ d.suppressionReason ? (d.suppressionReason | enumLabel) : '—' }}</td>
-                  <td class="text-muted">{{ (d.recipientUserId && userNames().get(d.recipientUserId)) || '—' }}</td>
-                  <td class="text-muted">{{ d.attemptedAt | appDate:'datetime' }}</td>
+                  <td class="text-muted">{{ d.recipientName || '—' }}</td>
+                  <td class="text-nowrap text-muted">{{ d.attemptedAt | appDate:'datetime' }}</td>
                   <td [class.text-danger]="d.error">{{ d.error ?? '—' }}</td>
                 </tr>
               }

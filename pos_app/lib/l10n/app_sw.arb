@@ -1689,13 +1689,13 @@
   "ptsPayTitle": "Lipa kwa pointi",
   "ptsToUse": "Pointi za kutumia",
   "ptsUse": "Tumia pointi",
-  "ptsHas": "Mteja ana pointi {points}, thamani yake {amount}.",
-  "ptsHasTooFew": "Mteja ana pointi {points}. Kiwango cha chini cha kutumia ni {min}.",
+  "ptsHas": "Mteja ana {count, plural, other{pointi}} {points}, thamani yake {amount}.",
+  "ptsHasTooFew": "Mteja ana {count, plural, other{pointi}} {points}. Kiwango cha chini cha kutumia ni {min}.",
   "ptsNeedCustomer": "Chagua mteja ili kutumia pointi.",
   "ptsWorth": "Thamani {amount}",
   "ptsEnter": "Weka idadi ya pointi.",
-  "ptsTooMany": "Pointi zisizidi {points} zinaweza kutumika hapa.",
-  "ptsAtLeast": "Tumia angalau pointi {points}.",
+  "ptsTooMany": "Hapa zinaweza kutumika {count, plural, other{pointi}} zisizozidi {points}.",
+  "ptsAtLeast": "Tumia angalau {count, plural, other{pointi}} {points}.",
   "ptsReturned": "Imerudishwa kwa pointi",
   "ptsTakenBack": "Pointi zilizoondolewa"
 }

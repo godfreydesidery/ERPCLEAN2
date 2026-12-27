@@ -293,7 +293,7 @@
                   <td class="mono">{{ o.orderNumber }}</td>
                   <td>{{ o.table ?? 'Takeaway' }}</td>
                   <td>{{ o.waiter }}</td>
-                  <td>{{ o.openedAt | appDate:'datetime' }}</td>
+                  <td class="text-nowrap">{{ o.openedAt | appDate:'datetime' }}</td>
                   <td>{{ o.state === 'BILLED' ? 'Bill printed' : 'Open' }}</td>
                   <td class="num">{{ fmtMoney(o.billedAmount) }}</td>
                 </tr>

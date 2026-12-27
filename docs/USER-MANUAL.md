@@ -1906,7 +1906,7 @@ Click the **Edit** (pencil) icon on a row to change the name and the **Incl. VAT
 
 The standard price list gives every buyer one price per product. **Pricing Rules** lets you record two kinds of exception: a lower unit price for bigger orders (price tiers), and a particular customer's own negotiated price (customer prices). Both live on a single screen with two tabs — **Price Tiers** and **Customer Prices**.
 
-> **Note — price tiers need offers to be switched on.** Sales use price tiers only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings** (chapter 01). While it is off you can record tiers, but no sale is priced from them. The **Price Tiers** tab may still show the older message *Not applied to sales yet*.
+> **Note — price tiers need offers to be switched on.** Sales use price tiers only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings** (chapter 01). While it is off you can record tiers, but no sale is priced from them.
 
 **Why it exists.** Wholesale and distribution businesses rarely charge one flat price. A buyer who takes ten cartons expects a better rate than one who buys a single unit, and a key account may have a contract price agreed for the year. Capturing these rules as data — rather than relying on staff to remember and key them in by hand — keeps pricing consistent and auditable.
 
@@ -2956,7 +2956,7 @@ Navigate to **Sales › Pricing Rules** (`/admin/pricing-rules`).
 
 **Why pricing rules exist.** Manual price overrides by sales staff are error-prone and hard to trace. A salesperson might give a loyal customer a special price one day and forget it the next. Customer prices record the business's agreements in the system so that the correct price is applied automatically and consistently every time.
 
-> **Note — price tiers need offers to be switched on.** Price tiers (quantity prices) apply to sales only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings**. While it is off, they are saved but not used. The **Price Tiers** tab may still say *Not applied to sales yet*; go by the setting, not by that message. Customer prices always apply.
+> **Note — price tiers need offers to be switched on.** Price tiers (quantity prices) apply to sales only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings**. While it is off, they are saved but not used. Customer prices always apply.
 
 **How a line is priced.** When a product line is added to any sales document (quotation, order, invoice, or POS sale), the system uses the first price it finds in this order:
 

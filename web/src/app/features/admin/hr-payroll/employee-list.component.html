@@ -205,7 +205,7 @@
                         <span class="status-tag__dot" aria-hidden="true"></span>{{ e.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="text-muted">{{ e.hireDate | appDate }}</td>
+                    <td class="text-nowrap text-muted">{{ e.hireDate | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/hr/employees/uid', e.uid]"

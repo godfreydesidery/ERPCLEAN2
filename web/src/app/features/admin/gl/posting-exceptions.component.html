@@ -347,7 +347,7 @@
               <tbody>
                 @for (e of rows(); track e.uid) {
                   <tr>
-                    <td class="small">{{ (e.postingDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small">{{ (e.postingDate | appDate) || '—' }}</td>
                     <td class="small">{{ sourceLabel(e.sourceType) }}</td>
                     <td class="small mono">{{ documentLabel(e) }}</td>
                     <td class="num mono small">{{ e.amount != null ? money(e.amount) : '—' }}</td>

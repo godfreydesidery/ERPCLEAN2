@@ -8,8 +8,6 @@ import { GeneratedDocumentDto } from './models/documents.model';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { UserNamesService } from '../user/user-names.service';
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 /**
@@ -35,7 +33,6 @@ export class DocumentDetailComponent {
   readonly state = signal<LoadState>('loading');
   readonly saveError = signal<string | null>(null);
   readonly downloading = signal(false);
-  readonly userNames = toSignal(inject(UserNamesService).byId(), { initialValue: new Map<string, string>() });
   protected readonly fileSize = fileSize;
 
   readonly canRender = computed(() => this.session.hasPermission('DOCUMENT.RENDER'));

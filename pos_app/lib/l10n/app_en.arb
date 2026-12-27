@@ -8297,9 +8297,12 @@
   "ptsPayTitle": "Pay with points",
   "ptsToUse": "Points to use",
   "ptsUse": "Use points",
-  "ptsHas": "Customer has {points} points, worth {amount}.",
+  "ptsHas": "Customer has {points} {count, plural, =1{point} other{points}}, worth {amount}.",
   "@ptsHas": {
     "placeholders": {
+      "count": {
+        "type": "int"
+      },
       "points": {
         "type": "String"
       },
@@ -8308,9 +8311,12 @@
       }
     }
   },
-  "ptsHasTooFew": "Customer has {points} points. The least that can be used is {min}.",
+  "ptsHasTooFew": "Customer has {points} {count, plural, =1{point} other{points}}. The least that can be used is {min}.",
   "@ptsHasTooFew": {
     "placeholders": {
+      "count": {
+        "type": "int"
+      },
       "points": {
         "type": "String"
       },
@@ -8329,17 +8335,23 @@
     }
   },
   "ptsEnter": "Enter how many points.",
-  "ptsTooMany": "No more than {points} points can be used here.",
+  "ptsTooMany": "No more than {points} {count, plural, =1{point} other{points}} can be used here.",
   "@ptsTooMany": {
     "placeholders": {
+      "count": {
+        "type": "int"
+      },
       "points": {
         "type": "String"
       }
     }
   },
-  "ptsAtLeast": "Use at least {points} points.",
+  "ptsAtLeast": "Use at least {points} {count, plural, =1{point} other{points}}.",
   "@ptsAtLeast": {
     "placeholders": {
+      "count": {
+        "type": "int"
+      },
       "points": {
         "type": "String"
       }

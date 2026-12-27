@@ -14,5 +14,7 @@ public record DropshipFulfilledPayload(
         Long productId,
         BigDecimal qtyBase,
         BigDecimal supplierUnitCost,
-        String currency
+        String currency,
+        /** For the journal's description. Null on events published before #563 W19. */
+        String salesOrderNumber
 ) {}

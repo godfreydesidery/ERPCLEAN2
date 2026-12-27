@@ -178,7 +178,7 @@
                     <td class="mono">
                       <a [routerLink]="['/admin/purchase-orders/uid', row.orderUid]">{{ row.orderNumber }}</a>
                     </td>
-                    <td class="small">{{ (row.orderDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small">{{ (row.orderDate | appDate) || '—' }}</td>
                     <td class="small">
                       {{ (row.expectedDate | appDate) || '—' }}
                       @if (row.overdue) { <span class="status-tag status-tag--warn ms-1">Late</span> }

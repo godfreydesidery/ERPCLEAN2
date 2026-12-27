@@ -139,7 +139,7 @@
                         <td class="mono">{{ g.roleCode }}</td>
                         <td class="small">{{ companyName()(g.companyUid) }}</td>
                         <td class="small text-muted">{{ g.branchUid ? branchName()(g.branchUid) : '—' }}</td>
-                        <td class="small">{{ g.grantedAt | appDate:'datetime' }}</td>
+                        <td class="text-nowrap small">{{ g.grantedAt | appDate:'datetime' }}</td>
                         <td>
                           <button type="button" class="btn btn-sm btn-outline-danger"
                                   [disabled]="revokeUid() !== null"

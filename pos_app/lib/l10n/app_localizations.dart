@@ -10248,14 +10248,14 @@ abstract class AppLocalizations {
   /// No description provided for @ptsHas.
   ///
   /// In en, this message translates to:
-  /// **'Customer has {points} points, worth {amount}.'**
-  String ptsHas(String points, String amount);
+  /// **'Customer has {points} {count, plural, =1{point} other{points}}, worth {amount}.'**
+  String ptsHas(int count, String points, String amount);
 
   /// No description provided for @ptsHasTooFew.
   ///
   /// In en, this message translates to:
-  /// **'Customer has {points} points. The least that can be used is {min}.'**
-  String ptsHasTooFew(String points, String min);
+  /// **'Customer has {points} {count, plural, =1{point} other{points}}. The least that can be used is {min}.'**
+  String ptsHasTooFew(int count, String points, String min);
 
   /// No description provided for @ptsNeedCustomer.
   ///
@@ -10278,14 +10278,14 @@ abstract class AppLocalizations {
   /// No description provided for @ptsTooMany.
   ///
   /// In en, this message translates to:
-  /// **'No more than {points} points can be used here.'**
-  String ptsTooMany(String points);
+  /// **'No more than {points} {count, plural, =1{point} other{points}} can be used here.'**
+  String ptsTooMany(int count, String points);
 
   /// No description provided for @ptsAtLeast.
   ///
   /// In en, this message translates to:
-  /// **'Use at least {points} points.'**
-  String ptsAtLeast(String points);
+  /// **'Use at least {points} {count, plural, =1{point} other{points}}.'**
+  String ptsAtLeast(int count, String points);
 
   /// No description provided for @ptsReturned.
   ///

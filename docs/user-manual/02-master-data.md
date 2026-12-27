@@ -731,7 +731,7 @@ Click the **Edit** (pencil) icon on a row to change the name and the **Incl. VAT
 
 The standard price list gives every buyer one price per product. **Pricing Rules** lets you record two kinds of exception: a lower unit price for bigger orders (price tiers), and a particular customer's own negotiated price (customer prices). Both live on a single screen with two tabs — **Price Tiers** and **Customer Prices**.
 
-> **Note — price tiers need offers to be switched on.** Sales use price tiers only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings** (chapter 01). While it is off you can record tiers, but no sale is priced from them. The **Price Tiers** tab may still show the older message *Not applied to sales yet*.
+> **Note — price tiers need offers to be switched on.** Sales use price tiers only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings** (chapter 01). While it is off you can record tiers, but no sale is priced from them.
 
 **Why it exists.** Wholesale and distribution businesses rarely charge one flat price. A buyer who takes ten cartons expects a better rate than one who buys a single unit, and a key account may have a contract price agreed for the year. Capturing these rules as data — rather than relying on staff to remember and key them in by hand — keeps pricing consistent and auditable.
 

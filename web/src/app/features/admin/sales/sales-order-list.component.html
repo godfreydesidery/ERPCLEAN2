@@ -286,7 +286,7 @@
                         <span class="text-muted small" aria-hidden="true">—</span>
                       }
                     </td>
-                    <td>{{ o.orderDate | appDate }}</td>
+                    <td class="text-nowrap">{{ o.orderDate | appDate }}</td>
                     <td class="num">{{ o.currency }} {{ +o.grossTotalAmount | number:'1.2-2' }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"

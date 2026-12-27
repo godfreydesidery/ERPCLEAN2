@@ -143,7 +143,7 @@ public class IssueToProjectServiceImpl implements IssueToProjectService {
                     company.getId(), branch.getId(), null /* default location */, product.getId(),
                     qty.negate(), MovementType.ISSUE_TO_PROJECT,
                     null, "PROJECT_ISSUE", issueUid,
-                    null, req.reason() != null ? req.reason() : "Issue to project " + req.projectUid(),
+                    null, req.reason() != null ? req.reason() : "Issue to project " + issueNumber,
                     Instant.now(), principal.userId(),
                     unitCost, issuedValue.compareTo(BigDecimal.ZERO) > 0 ? issuedValue : null,
                     null, null,

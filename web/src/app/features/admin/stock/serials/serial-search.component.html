@@ -63,7 +63,7 @@
                     @for (sale of unit.sales; track $index) {
                       <tr>
                         <td><a [routerLink]="saleLink(sale)">{{ sale.documentNumber ?? 'View' }}</a></td>
-                        <td>{{ (sale.soldOn | appDate) || '—' }}</td>
+                        <td class="text-nowrap">{{ (sale.soldOn | appDate) || '—' }}</td>
                         <td>{{ sale.branchName }}</td>
                         <td>{{ sale.customerName ?? '—' }}</td>
                         <td>

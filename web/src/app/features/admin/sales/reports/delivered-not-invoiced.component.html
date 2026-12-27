@@ -129,7 +129,7 @@
                     <td class="mono">
                       <a [routerLink]="['/admin/deliveries/uid', row.deliveryUid]">{{ row.deliveryNumber }}</a>
                     </td>
-                    <td class="small">{{ (row.deliveryDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small">{{ (row.deliveryDate | appDate) || '—' }}</td>
                     <td class="mono">
                       @if (row.orderUid) {
                         <a [routerLink]="['/admin/sales-orders/uid', row.orderUid]">{{ row.orderNumber }}</a>

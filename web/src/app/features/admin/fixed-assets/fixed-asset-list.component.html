@@ -111,7 +111,7 @@
                     <td class="small">{{ asset.depreciationMethod === 'STRAIGHT_LINE' ? 'SL' : 'RB' }}</td>
                     <td class="num mono">{{ +asset.acquisitionCost | number:'1.2-2' }}</td>
                     <td class="num mono">{{ +asset.nbv | number:'1.2-2' }}</td>
-                    <td class="small text-muted">{{ asset.acquisitionDate | appDate }}</td>
+                    <td class="text-nowrap small text-muted">{{ asset.acquisitionDate | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/fixed-assets/uid', asset.uid]"

@@ -103,7 +103,7 @@
                     <tr>
                       <td class="mono">{{ row.countNumber }}</td>
                       <td>{{ row.cashBankAccountName ?? '—' }}</td>
-                      <td>{{ row.businessDate | appDate }}</td>
+                      <td class="text-nowrap">{{ row.businessDate | appDate }}</td>
                       <td class="num mono">{{ row.currency }} {{ fmtMoney(row.expectedAmount) }}</td>
                       <td class="num mono">{{ row.currency }} {{ fmtMoney(row.countedAmount) }}</td>
                       <td class="num mono"

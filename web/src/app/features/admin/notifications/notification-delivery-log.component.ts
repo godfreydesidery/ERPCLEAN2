@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, map, merge, skip, Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
@@ -11,7 +11,6 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
-import { UserNamesService } from '../user/user-names.service';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
@@ -37,7 +36,6 @@ export class NotificationDeliveryLogComponent {
   readonly state = signal<'loading' | 'idle' | 'error' | 'forbidden'>('idle');
   readonly currentPage = signal(0);
   /** User id to name; the log carries the id only (W19). */
-  readonly userNames = toSignal(inject(UserNamesService).byId(), { initialValue: new Map<string, string>() });
 
   // ── Filters ──────────────────────────────────────────────────────────────────
   readonly filterChannel = signal('');

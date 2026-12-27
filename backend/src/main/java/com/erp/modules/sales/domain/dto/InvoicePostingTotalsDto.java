@@ -67,7 +67,9 @@ public record InvoicePostingTotalsDto(
          */
         Long paymentTermsId,
         /** ADR-0085 A-4: the part of the net that is service charge; null when there is none. */
-        BigDecimal serviceChargeNetAmount
+        BigDecimal serviceChargeNetAmount,
+        /** The number printed on the invoice, for the journal's description. Null when not known. */
+        String invoiceNumber
 ) {
 
     /** An invoice without a service charge. */
@@ -82,6 +84,6 @@ public record InvoicePostingTotalsDto(
         this(invoiceUid, status, currency, customerId, isCashSale, netTotalAmount, vatTotalAmount,
                 grossTotalAmount, finalisedAt, outstandingAmount, costCentreValueId,
                 departmentValueId, projectId, projectTaskId, fxRate, baseGrossTotalAmount, rateAt,
-                paymentTermsId, null);
+                paymentTermsId, null, null);
     }
 }

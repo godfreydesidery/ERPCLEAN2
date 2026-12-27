@@ -55,6 +55,11 @@ public record SalesOrderDto(
          * nothing is persisted on the SalesOrder entity itself (the engine is the source of truth).
          */
         String approvalStatus,
+        /**
+         * Whether the company has order approval switched on, so the order page offers "Submit for
+         * Approval" only where it applies (#563 W25). Null on list rows, where it is not looked up.
+         */
+        Boolean approvalEnabled,
         List<SalesOrderLineDto> lines
 ) {
     /**
@@ -62,7 +67,8 @@ public record SalesOrderDto(
      */
     public static SalesOrderDto from(SalesOrder o, List<SalesOrderLineDto> lines,
                                      String customerName, String customerCode, String agentName,
-                                     String branchName, String branchCode, String approvalStatus) {
+                                     String branchName, String branchCode, String approvalStatus,
+                                     Boolean approvalEnabled) {
         return new SalesOrderDto(
                 o.getId(), o.getUid(),
                 o.getCompanyId(), o.getBranchId(), branchName, branchCode,
@@ -83,6 +89,7 @@ public record SalesOrderDto(
                 o.getShipToAddressId(), o.getBillToAddressId(),
                 o.getShipToAddressText(), o.getBillToAddressText(),
                 approvalStatus,
+                approvalEnabled,
                 lines);
     }
 }

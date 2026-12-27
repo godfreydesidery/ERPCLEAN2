@@ -20,6 +20,8 @@ public record GeneratedDocumentDto(
         Integer      byteSize,
         String       mimeType,
         Long         generatedBy,
+        /** Who printed it, by name: for people who may not read the user list (#563 W19). */
+        String       generatedByName,
         Instant      generatedAt,
         /**
          * Convenience link for the download endpoint. MUST stay byte-identical to the route
@@ -43,13 +45,13 @@ public record GeneratedDocumentDto(
     /** Suffix of the same route. */
     private static final String DOWNLOAD_PATH_SUFFIX = "/download";
 
-    public static GeneratedDocumentDto from(GeneratedDocument g) {
+    public static GeneratedDocumentDto from(GeneratedDocument g, String generatedByName) {
         return new GeneratedDocumentDto(
                 g.getId(), g.getUid(), g.getCompanyId(), g.getBranchId(),
                 g.getDocumentNumber(), g.getDocumentType(),
                 g.getSourceType(), g.getSourceUid(), g.getSourceParams(),
                 g.getBrandingId(), g.getContentHash(), g.getByteSize(),
-                g.getMimeType(), g.getGeneratedBy(), g.getGeneratedAt(),
+                g.getMimeType(), g.getGeneratedBy(), generatedByName, g.getGeneratedAt(),
                 downloadUrlFor(g.getUid()));
     }
 

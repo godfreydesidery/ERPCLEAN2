@@ -137,8 +137,8 @@
                   <tr>
                     <td class="mono fw-semibold">{{ inv.documentNo }}</td>
                     <td>{{ customerDisplay(inv) }}</td>
-                    <td>{{ inv.invoiceDate | appDate }}</td>
-                    <td>{{ (inv.dueDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap">{{ inv.invoiceDate | appDate }}</td>
+                    <td class="text-nowrap">{{ (inv.dueDate | appDate) || '—' }}</td>
                     <td class="num">{{ fmtMoney(inv.originalAmount) }}</td>
                     <td class="num fw-semibold"
                         [class.text-danger]="+(inv.outstandingAmount) > 0">

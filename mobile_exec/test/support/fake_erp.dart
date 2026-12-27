@@ -14,9 +14,12 @@ import 'package:orbix_hq/core/session.dart';
 
 /// An answer other than 200.
 class Refuse {
-  const Refuse(this.status, [this.message = 'Refused']);
+  const Refuse(this.status, [this.message = 'Refused', this.data]);
   final int status;
   final String message;
+
+  /// What the envelope's `data` carries beside the message.
+  final Object? data;
 }
 
 class Call {
@@ -81,7 +84,7 @@ class FakeErp {
         if (refused != null) req.response.statusCode = refused.status;
         req.response.headers.contentType = ContentType.json;
         req.response.write(jsonEncode({
-          'data': refused == null ? data : null,
+          'data': refused == null ? data : refused.data,
           'errors': [if (refused != null) refused.message],
         }));
         await req.response.close();

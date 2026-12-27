@@ -45,6 +45,7 @@
                             [(ngModel)]="branchUid"
                             [options]="branchOptions()"
                             placeholder="All branches" />
+            <app-lookup-notice [state]="branchesFailure()" what="branch" />
           </div>
           <div class="col-auto">
             <button type="button" class="btn btn-primary"

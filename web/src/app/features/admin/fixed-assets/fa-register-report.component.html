@@ -34,6 +34,7 @@
                             [(ngModel)]="categoryUid"
                             [options]="categoryOptions()"
                             placeholder="All categories" />
+            <app-lookup-notice [state]="categoriesFailure()" what="asset category" />
           </div>
           <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="far-status">
@@ -55,6 +56,7 @@
                             [(ngModel)]="branchUid"
                             [options]="branchOptions()"
                             placeholder="All branches" />
+            <app-lookup-notice [state]="branchesFailure()" what="branch" />
           </div>
           <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="far-location">
@@ -71,6 +73,7 @@
                             [(ngModel)]="costCentreUid"
                             [options]="costCentres()"
                             placeholder="All cost centres" />
+            <app-lookup-notice [state]="costCentresFailure()" what="cost centre" />
           </div>
           <div class="col-auto">
             <button type="button" class="btn btn-primary"
@@ -183,7 +186,7 @@
                       <td>{{ row.categoryName }}</td>
                       <td>{{ row.branchName ?? '—' }}</td>
                       <td>{{ row.location ?? '—' }}</td>
-                      <td>{{ row.acquisitionDate | appDate }}</td>
+                      <td class="text-nowrap">{{ row.acquisitionDate | appDate }}</td>
                       <td class="num mono">{{ fmtMoney(row.cost) }}</td>
                       <td class="num mono">{{ fmtMoney(row.accumulatedDepreciation) }}</td>
                       <td class="num mono">

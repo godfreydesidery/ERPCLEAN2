@@ -492,7 +492,7 @@
                     <tbody>
                       @for (ts of timesheets(); track ts.uid) {
                         <tr>
-                          <td class="small">{{ ts.workDate | appDate }}</td>
+                          <td class="text-nowrap small">{{ ts.workDate | appDate }}</td>
                           <td class="small">{{ userDisplayName(ts.userId) }}</td>
                           <td class="num">{{ +ts.hours | number:'1.2-2' }}</td>
                           <td>

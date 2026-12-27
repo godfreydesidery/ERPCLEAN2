@@ -141,7 +141,7 @@ public class SalesPostingHandler implements DomainEventHandler {
                 totals.costCentreValueId(), totals.departmentValueId(),
                 totals.projectId(), totals.projectTaskId(),
                 // ADR-0085 A-4: the service charge is credited to its own income account.
-                totals.serviceChargeNetAmount());
+                totals.serviceChargeNetAmount(), totals.invoiceNumber());
         log.debug("SalesPostingHandler: GL posting attempted for invoice uid={} company={}",
                 payload.invoiceUid(), companyId);
     }

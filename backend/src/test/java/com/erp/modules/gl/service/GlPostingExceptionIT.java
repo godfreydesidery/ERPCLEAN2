@@ -160,7 +160,7 @@ class GlPostingExceptionIT extends PostgresIntegrationTest {
         attempt(() -> invoker.postSaleWithTendersInNewTx(company.getId(), branch.getId(),
                 invoiceUid, "TZS", new BigDecimal("129.80"), new BigDecimal("110.00"),
                 new BigDecimal("19.80"), true, List.of(), closedDate, null, null, null, null,
-                new BigDecimal("10.00")));
+                new BigDecimal("10.00"), "SI-0042"));
         attempt(() -> invoker.postSaleReturnInNewTx(company.getId(), branch.getId(), returnUid,
                 "RET-1", "TZS", new BigDecimal("129.80"), new BigDecimal("110.00"),
                 new BigDecimal("19.80"), closedDate, null, null, null, null,

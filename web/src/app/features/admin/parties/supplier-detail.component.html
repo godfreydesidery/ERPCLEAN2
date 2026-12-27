@@ -279,7 +279,7 @@
                     @for (pb of branches(); track pb.branchId) {
                       <tr>
                         <td>{{ branchDisplay(pb.branchId) }}</td>
-                        <td class="small text-muted">{{ (pb.assignedAt | appDate:'datetime') || '—' }}</td>
+                        <td class="text-nowrap small text-muted">{{ (pb.assignedAt | appDate:'datetime') || '—' }}</td>
                         @if (canAssign()) {
                           <td>
                             <button type="button" class="btn btn-sm btn-outline-danger"

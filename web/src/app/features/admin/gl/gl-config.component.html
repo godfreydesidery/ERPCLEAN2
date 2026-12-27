@@ -6,6 +6,13 @@
         Choose the ledger account each kind of transaction posts to: sales, purchases, stock and others.
       </p>
     </div>
+    @if (canManage() && unsetKeys().length > 0) {
+      <div class="erp-page-head__actions">
+        <button type="button" class="btn btn-primary" (click)="openAddForm()" [disabled]="setting()">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Posting Account
+        </button>
+      </div>
+    }
   </header>
 
   @if (!canManage()) {
@@ -51,13 +58,32 @@
         <div class="erp-card mb-3">
           <div class="erp-card__head">
             <h2>
-              Set Posting Account —
-              <span class="text-primary">{{ ledgerLabel(setConfigKey()) }}</span>
+              @if (adding()) {
+                Add Posting Account
+              } @else {
+                Set Posting Account —
+                <span class="text-primary">{{ ledgerLabel(setConfigKey()) }}</span>
+              }
             </h2>
           </div>
           <div class="erp-card__body">
             <form appRequiredFields class="erp-form-grid"
                   (ngSubmit)="saveConfig()" aria-label="Set posting account">
+              @if (adding()) {
+                <div class="erp-field">
+                  <label class="form-label" for="setKeyPicker">
+                    Used for <span class="text-danger" aria-hidden="true">*</span>
+                  </label>
+                  <select id="setKeyPicker" name="setKeyPicker" class="form-select"
+                          [ngModel]="setConfigKey()" (ngModelChange)="setConfigKey.set($event)"
+                          required [disabled]="setting()">
+                    <option value="">— select a use —</option>
+                    @for (k of unsetKeys(); track k) {
+                      <option [value]="k">{{ ledgerLabel(k) }}</option>
+                    }
+                  </select>
+                </div>
+              }
               <div class="erp-field">
                 <label class="form-label" for="setAccountPicker">
                   Account <span class="text-danger" aria-hidden="true">*</span>

@@ -6,7 +6,7 @@
 Writes docs/ORBIXHQ-QUICK-SALE-GUIDE.docx (and .pdf when Microsoft Word is on this machine).
 The words are in this file; the pictures are in docs/orbixhq-user-manual/quick-sale-guide/ and
 come from an empty demo shop, never from a customer's system. The full explanation is
-docs/orbixhq-user-manual/quick-sale.md: keep the two in step.
+docs/orbixhq-user-manual/02-quick-sale.md: keep the two in step.
 
 Requires: python-docx (pip install python-docx).
 """
@@ -146,7 +146,7 @@ def main():
             table.rows[0]._tr.get_or_add_trPr().append(repeat)
     note = rich(doc.add_paragraph(),
                 '**Use the main till, not the phone, for:** returning goods, selling on credit, '
-                'one sale paid in two ways, offers, points and gift vouchers, medicines that '
+                'one sale paid in two ways, points and gift vouchers, medicines that '
                 'need a prescription, and any sale that needs a fiscal (EFD) receipt. The phone '
                 'receipt is not a fiscal receipt.')
     note.paragraph_format.space_before = Pt(8)

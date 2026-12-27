@@ -31,6 +31,7 @@ function makeBed(getPolicyImpl: () => any) {
         provide: ApprovalsService,
         useValue: {
           getPolicyByUid: vi.fn(getPolicyImpl),
+          listApproverRoles: vi.fn(() => of([{ code: 'FINANCE_MGR', name: 'Finance manager', active: true }])),
           updatePolicy: vi.fn(() => of(samplePolicy())),
           deactivatePolicy: vi.fn(() => of({ ...samplePolicy(), status: 'INACTIVE', active: false })),
         },

@@ -157,7 +157,7 @@
               <tbody>
                 @for (row of r.rows; track $index) {
                   <tr>
-                    <td>{{ row.date | appDate }}</td>
+                    <td class="text-nowrap">{{ row.date | appDate }}</td>
                     <td>{{ row.cashierName }}</td>
                     <td>{{ row.currency }}</td>
                     <td class="num">{{ fmtAmount(row.cash) }}</td>

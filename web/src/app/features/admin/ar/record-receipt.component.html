@@ -329,8 +329,8 @@
                       @for (row of allocationRows(); track row.invoice.uid; let i = $index) {
                         <tr [class]="allocationRowClass(row)">
                           <td class="mono fw-semibold">{{ row.invoice.documentNo }}</td>
-                          <td>{{ row.invoice.invoiceDate | appDate }}</td>
-                          <td>{{ (row.invoice.dueDate | appDate) || '—' }}</td>
+                          <td class="text-nowrap">{{ row.invoice.invoiceDate | appDate }}</td>
+                          <td class="text-nowrap">{{ (row.invoice.dueDate | appDate) || '—' }}</td>
                           <td class="num">{{ fmtMoney(row.invoice.originalAmount) }}</td>
                           <td class="num fw-semibold">{{ fmtMoney(row.invoice.outstandingAmount) }}</td>
                           <td>

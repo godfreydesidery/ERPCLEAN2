@@ -61,13 +61,14 @@
     @if (activeTab() === 'tiers') {
       <div role="tabpanel" aria-label="Price Tiers">
 
-        <!-- PRD-02: tiers are stored but the selling-price resolver does not apply them yet. -->
-        <div class="alert alert-warning d-flex align-items-start gap-2 mb-3" role="note">
-          <i class="bi bi-exclamation-triangle mt-1" aria-hidden="true"></i>
+        <!-- ADR-0086: tiers apply together with offers, on the same setting. -->
+        <div class="alert alert-info d-flex align-items-start gap-2 mb-3" role="note">
+          <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
           <div>
-            <strong>Not applied to sales yet.</strong>
-            Quantity-break tiers are saved here, but invoices, orders, quotations and the till do not
-            use them yet. Customer prices (next tab) and each customer's default price list are applied.
+            <strong>Price tiers need offers to be switched on.</strong>
+            Sales use these quantity prices only when "Use offers at the till and on invoices" is on
+            in Sales Settings. While it is off, tiers are saved but not used. Customer prices (next
+            tab) always apply.
           </div>
         </div>
 
@@ -428,8 +429,8 @@
                         <td class="small">{{ productLabel(cp.productId) }}</td>
                         <td class="num mono">{{ +cp.unitPriceAmount | number:'1.2-2' }}</td>
                         <td class="small">{{ cp.currency }}</td>
-                        <td class="small text-muted">{{ (cp.effectiveFrom | appDate) || '—' }}</td>
-                        <td class="small text-muted">{{ (cp.effectiveTo | appDate) || '—' }}</td>
+                        <td class="text-nowrap small text-muted">{{ (cp.effectiveFrom | appDate) || '—' }}</td>
+                        <td class="text-nowrap small text-muted">{{ (cp.effectiveTo | appDate) || '—' }}</td>
                         <td>
                           <span class="status-tag"
                                 [class.status-tag--ok]="cp.status === 'ACTIVE'"

@@ -694,7 +694,7 @@ Navigate to **Sales › Pricing Rules** (`/admin/pricing-rules`).
 
 **Why pricing rules exist.** Manual price overrides by sales staff are error-prone and hard to trace. A salesperson might give a loyal customer a special price one day and forget it the next. Customer prices record the business's agreements in the system so that the correct price is applied automatically and consistently every time.
 
-> **Note — price tiers need offers to be switched on.** Price tiers (quantity prices) apply to sales only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings**. While it is off, they are saved but not used. The **Price Tiers** tab may still say *Not applied to sales yet*; go by the setting, not by that message. Customer prices always apply.
+> **Note — price tiers need offers to be switched on.** Price tiers (quantity prices) apply to sales only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings**. While it is off, they are saved but not used. Customer prices always apply.
 
 **How a line is priced.** When a product line is added to any sales document (quotation, order, invoice, or POS sale), the system uses the first price it finds in this order:
 

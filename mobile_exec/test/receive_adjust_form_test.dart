@@ -19,6 +19,14 @@ const _products = [
   },
 ];
 
+/// What the adjustment form sent.
+final _posted = <Map<String, dynamic>>[];
+
+Object _post(Call c) {
+  _posted.add(Map<String, dynamic>.from(c.body as Map));
+  return const <String, Object>{};
+}
+
 Map<String, Object> _row(String code, String place, num quantity) => {
       'uid': '$code-$place',
       'productCode': code,
@@ -40,6 +48,7 @@ void main() {
     required Future<void> Function() check,
   }) async {
     tester.phone();
+    _posted.clear();
     await tester.runAsync(() async {
       final erp = await FakeErp.start(
         permissions: permissions,
@@ -51,6 +60,7 @@ void main() {
                 {'locationUid': 'L-$p', 'locationCode': p.toUpperCase()},
               {'locationUid': 'L-Road', 'locationCode': 'TRANSIT-MAIN'},
             ],
+          '/stock/adjustments' => _post(c),
           '/stock/adjustments/reasons' => [
               {
                 'code': 'COUNT_CORRECTION',
@@ -103,12 +113,47 @@ void main() {
     });
   });
 
-  testWidgets('an item in two places shows no single figure', (tester) async {
+  testWidgets('an item in two places asks which one and adjusts it there',
+      (tester) async {
     await adjust(tester, rows: [_row('A1', 'Shop', 12), _row('A1', 'Store', 5)],
         check: () async {
       await tester.until(find.textContaining('more than one place'));
       expect(find.text('On hand now'), findsNothing);
+
+      FilledButton post() => tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Post adjustment'));
+      await tester.tap(find.text('+1'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Why is the quantity changing?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Why is the quantity changing?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stock count correction').last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.text('Post adjustment'), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(post().onPressed, isNull, reason: 'no place picked yet');
+
+      await tester.scrollUntilVisible(find.textContaining('Which one?'), -200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.textContaining('Which one?'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Store: 5 PCS').last);
+      await tester.pumpAndSettle();
+      expect(find.text('On hand now'), findsOneWidget);
+      expect(find.text('5 PCS'), findsOneWidget);
+      expect(find.text('6 PCS'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Post adjustment'), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(post().onPressed, isNotNull);
+      await tester.tap(find.text('Post adjustment'));
+      await tester.until(find.text('Adjustment posted'));
+      expect(find.textContaining('Store'), findsWidgets);
     });
+    final sent = _posted.single;
+    expect(sent['locationUid'], 'L-Store');
+    expect(sent['quantity'], 1);
   });
 
   testWidgets('no figure when stock could not be read', (tester) async {

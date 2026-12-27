@@ -194,8 +194,8 @@
                         {{ doc.documentType | enumLabel }}
                       </span>
                     </td>
-                    <td class="text-muted">{{ doc.generatedAt | appDate:'datetime' }}</td>
-                    <td class="text-muted">{{ userNames().get(doc.generatedBy) ?? '—' }}</td>
+                    <td class="text-nowrap text-muted">{{ doc.generatedAt | appDate:'datetime' }}</td>
+                    <td class="text-muted">{{ doc.generatedByName || '—' }}</td>
                     <td class="num">{{ fileSize(doc.byteSize) }}</td>
                     <td>
                       <div class="d-flex gap-1">

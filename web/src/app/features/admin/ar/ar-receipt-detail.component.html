@@ -201,8 +201,8 @@
                           @for (row of applyRows(); track row.invoice.uid) {
                             <tr>
                               <td class="mono fw-semibold">{{ row.invoice.documentNo }}</td>
-                              <td>{{ row.invoice.invoiceDate | appDate }}</td>
-                              <td>{{ (row.invoice.dueDate | appDate) || '—' }}</td>
+                              <td class="text-nowrap">{{ row.invoice.invoiceDate | appDate }}</td>
+                              <td class="text-nowrap">{{ (row.invoice.dueDate | appDate) || '—' }}</td>
                               <td class="num">{{ fmtMoney(row.invoice.outstandingAmount) }}</td>
                               <td>
                                 <label [for]="'apply_' + row.invoice.uid" class="visually-hidden">

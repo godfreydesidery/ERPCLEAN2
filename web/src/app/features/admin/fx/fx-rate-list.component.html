@@ -180,7 +180,7 @@
                   <td class="mono fw-semibold">{{ row.fromCurrency }}</td>
                   <td class="mono fw-semibold">{{ row.toCurrency }}</td>
                   <td class="num">{{ fmtRate(row.rate) }}</td>
-                  <td>{{ row.effectiveDate | appDate }}</td>
+                  <td class="text-nowrap">{{ row.effectiveDate | appDate }}</td>
                   <td>
                     @if (row.rateType) {
                       <span class="status-tag"

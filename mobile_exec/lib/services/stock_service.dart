@@ -42,16 +42,33 @@ class StockRow {
 
 /// The stock a manual adjustment will act on.
 class AdjustTarget {
-  const AdjustTarget(this.quantity, {this.locationName});
+  const AdjustTarget(this.quantity, {this.locationName}) : places = const [];
 
   /// Held in more than one place of the branch: the server refuses an
-  /// adjustment that does not name the place.
-  const AdjustTarget.several()
+  /// adjustment that does not name the place, so the user picks one of
+  /// [places].
+  const AdjustTarget.several(this.places)
       : quantity = null,
         locationName = null;
 
   final double? quantity;
   final String? locationName;
+
+  /// Empty unless the item is held in more than one place.
+  final List<AdjustPlace> places;
+}
+
+/// One place of the branch that holds the item.
+class AdjustPlace {
+  const AdjustPlace({
+    required this.uid,
+    required this.name,
+    required this.quantity,
+  });
+
+  final String uid;
+  final String name;
+  final double quantity;
 }
 
 /// A stock-valuation row from `/stock/reports/stock-value`.
@@ -441,7 +458,17 @@ class StockService {
           if (!transit.contains(r.locationUid)) r,
       ];
     }
-    if (held.length > 1) return const AdjustTarget.several();
+    if (held.length > 1) {
+      return AdjustTarget.several([
+        for (final r in held)
+          if (r.locationUid != null)
+            AdjustPlace(
+              uid: r.locationUid!,
+              name: r.locationName ?? 'Unnamed place',
+              quantity: r.quantity,
+            ),
+      ]);
+    }
     if (held.isEmpty) return const AdjustTarget(0);
     return AdjustTarget(held.single.quantity,
         locationName: held.single.locationName);
@@ -467,18 +494,31 @@ class StockService {
     return (rows: all, truncated: true);
   }
 
+  /// What the branch holds of the items matching [search], by item code, over
+  /// all its places, as the till counts it. Needs STOCK.VIEW.
+  Future<Map<String, double>> onHandByCode(String search) async {
+    final held = <String, double>{};
+    for (final r in (await _onHandHere(search: search, maxPages: 2)).rows) {
+      held.update(r.productCode, (q) => q + r.quantity,
+          ifAbsent: () => r.quantity);
+    }
+    return held;
+  }
+
   /// Signed delta — positive adds, negative removes.
   Future<void> adjust({
     required String productUid,
     required double quantity,
     required String reasonCode,
     String? note,
+    String? locationUid,
   }) async {
     await session.api.post('/stock/adjustments', body: {
       'productUid': productUid,
       'quantity': quantity,
       'reasonCode': reasonCode,
       if (note != null && note.isNotEmpty) 'note': note,
+      'locationUid': ?locationUid,
     });
   }
 

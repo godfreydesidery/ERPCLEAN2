@@ -18,6 +18,7 @@ import { ExportFormat } from './models/reporting.model';
 import { ReportingService } from './reporting.service';
 import { downloadBlob } from './reporting.utils';
 import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
@@ -40,7 +41,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-profitability-report',
-  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
+  imports: [LookupNoticeComponent, AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './profitability-report.component.html',
   styleUrl: './profitability-report.component.scss',
 })
@@ -60,6 +61,8 @@ export class ProfitabilityReportComponent implements OnInit {
   readonly toDate = signal(this.today());
   readonly branchUid = signal('');
   readonly branchOptions = signal<UidOption[]>([]);
+  /** Why the branch list is empty, when it could not be read (#563 W22). */
+  readonly branchesFailure = signal<LookupFailure | null>(null);
 
   // ── Report data ────────────────────────────────────────────────────────────
   readonly report = signal<ProfitabilityReportDto | null>(null);
@@ -159,7 +162,7 @@ export class ProfitabilityReportComponent implements OnInit {
                       .filter((b) => b.status === 'ACTIVE')
                       .map((b) => ({ uid: b.uid, label: b.name, hint: b.code })),
                   ),
-                error: () => this.branchOptions.set([]),
+                error: (err: unknown) => this.branchesFailure.set(lookupFailure(err)),
               });
               return;
             }
@@ -170,7 +173,7 @@ export class ProfitabilityReportComponent implements OnInit {
                     .filter((b) => b.companyUid === companyUid)
                     .map((b) => ({ uid: b.branchUid, label: b.branchName, hint: b.branchCode })),
                 ),
-              error: () => this.branchOptions.set([]),
+              error: (err: unknown) => this.branchesFailure.set(lookupFailure(err)),
             });
           },
           error: () => undefined,

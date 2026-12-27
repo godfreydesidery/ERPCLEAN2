@@ -370,11 +370,12 @@ public class ApDebitNoteServiceImpl implements ApDebitNoteService {
 
     /**
      * The reason a purchase-return debit note is raised with:
-     * {@code "Purchase return PR-0001 [<return uid>]: <reason>"} (PurchaseReturnServiceImpl). The
-     * number is lifted out for the reference block and the internal uid is dropped from the print.
+     * {@code "Purchase return PR-0001: <reason>"} (PurchaseReturnServiceImpl); notes raised before
+     * #563 also carry the return's uid in brackets after the number. The number is lifted out for
+     * the reference block and that uid is dropped from the print.
      */
     private static final Pattern RETURN_REASON =
-            Pattern.compile("^Purchase return (\\S+) \\[[0-9A-Z]{26}\\]");
+            Pattern.compile("^Purchase return (\\S+?)(?: \\[[0-9A-Z]{26}\\])?:");
     private static final Pattern BRACKETED_UID = Pattern.compile(" \\[[0-9A-Z]{26}\\]");
 
     @Override
