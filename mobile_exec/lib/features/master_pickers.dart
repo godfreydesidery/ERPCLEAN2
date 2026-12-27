@@ -120,7 +120,7 @@ class _SupplierSheetState extends State<_SupplierSheet> {
                   contentPadding: EdgeInsets.zero,
                   title: Text(
                     shown[i].name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 15,

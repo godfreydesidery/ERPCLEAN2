@@ -27,9 +27,15 @@ class HqField extends StatelessWidget {
     this.maxLines = 1,
     this.readOnly = false,
     this.onTap,
+    this.onChanged,
+    this.inputFormatters,
     this.required = false,
   });
 
+  final ValueChanged<String>? onChanged;
+
+  /// Replaces the digits-only rule a number keyboard gets by itself.
+  final List<TextInputFormatter>? inputFormatters;
   final String label;
   final String? hint;
   final TextEditingController? controller;
@@ -55,14 +61,16 @@ class HqField extends StatelessWidget {
           maxLines: maxLines,
           readOnly: readOnly,
           onTap: onTap,
+          onChanged: onChanged,
           style: const TextStyle(
             fontSize: 15,
             color: HqColors.ink,
             fontWeight: FontWeight.w500,
           ),
-          inputFormatters: keyboardType == TextInputType.number
-              ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
-              : null,
+          inputFormatters: inputFormatters ??
+              (keyboardType == TextInputType.number
+                  ? <TextInputFormatter>[FilteringTextInputFormatter.digitsOnly]
+                  : null),
           decoration: InputDecoration(
             hintText: hint,
             hintStyle: const TextStyle(color: HqColors.ink3, fontSize: 15),

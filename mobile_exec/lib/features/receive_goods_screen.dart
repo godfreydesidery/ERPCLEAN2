@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
 import '../app/app_scope.dart';
 import '../app/format.dart';
 import '../app/theme.dart';
 import '../core/api/api_exception.dart';
+import '../core/json.dart';
 import '../services/catalog_service.dart';
 import '../services/operations_service.dart';
 import '../widgets/async_view.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
+import 'master_pickers.dart';
 import 'product_picker.dart';
 import 'serial_numbers.dart';
 import 'unit_picker.dart';
@@ -44,71 +47,19 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
 
   double get _total => _lines.fold<double>(0, (a, l) => a + l.total);
 
-  bool get _ready =>
-      _supplier != null &&
-      _lines.isNotEmpty &&
-      _lines.every((l) => l.qty > 0) &&
-      !_busy;
+  /// What still has to be filled in, for the line under the button.
+  List<String> get _missing => [
+        if (_supplier == null) 'choose a supplier',
+        if (_lines.isEmpty) 'add an item',
+        for (final l in _lines)
+          if (l.qty <= 0) 'type how many ${l.productName}',
+      ];
+
+  bool get _ready => _missing.isEmpty && !_busy;
 
   Future<void> _pickSupplier() async {
-    final suppliers = await AppScope.of(context).catalog.suppliers();
-    if (!mounted) return;
-    final chosen = await showModalBottomSheet<SupplierItem>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: const BoxDecoration(
-          color: HqColors.panel,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Choose a supplier', style: HqText.title),
-              const SizedBox(height: 8),
-              if (suppliers.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  child: Text(
-                    'No suppliers yet. Create one from Operations first.',
-                    style: HqText.body,
-                  ),
-                )
-              else
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: suppliers.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (context, i) => ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        suppliers[i].name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: HqColors.ink,
-                        ),
-                      ),
-                      subtitle: suppliers[i].phone == null
-                          ? null
-                          : Text(suppliers[i].phone!, style: HqText.tiny),
-                      onTap: () => Navigator.of(context).pop(suppliers[i]),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (chosen != null) setState(() => _supplier = chosen);
+    final chosen = await pickSupplier(context);
+    if (chosen != null && mounted) setState(() => _supplier = chosen);
   }
 
   /// The units [p] can be received in, fetched once per product.
@@ -216,35 +167,6 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
     });
   }
 
-  Future<void> _editCost(int i) async {
-    final controller =
-        TextEditingController(text: _lines[i].unitCost.toStringAsFixed(0));
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Cost per ${_lines[i].unit}'),
-        content: TextField(
-          controller: controller,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          decoration: const InputDecoration(suffixText: 'TZS'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(controller.text),
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-    final v = double.tryParse(saved ?? '');
-    if (v != null) setState(() => _lines[i].unitCost = v);
-  }
-
   Future<void> _submit() async {
     for (final l in _lines) {
       if (l.serialsMissing) await _editSerials(l);
@@ -350,7 +272,7 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
                           (_unitsByProduct[_lines[i].productUid]?.length ?? 1) >
                               1,
                       onQty: (q) => setState(() => _lines[i].qty = q),
-                      onCost: () => _editCost(i),
+                      onCost: (c) => setState(() => _lines[i].unitCost = c),
                       onUnit: () => _changeUnit(i),
                       onSerials: () => _editSerials(_lines[i]),
                       onRemove: () => setState(() => _lines.removeAt(i)),
@@ -386,6 +308,14 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
                         )
                       : const Text('Receive into stock'),
                 ),
+                if (_missing.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Still needed: ${_missing.join(', ')}.',
+                    style: HqText.tiny,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
             ),
     );
@@ -451,7 +381,7 @@ class _SupplierTile extends StatelessWidget {
                   Expanded(
                     child: Text(
                       supplier?.name ?? 'Tap to choose a supplier',
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 15,
@@ -515,7 +445,7 @@ class _EmptyLines extends StatelessWidget {
   }
 }
 
-class _LineCard extends StatelessWidget {
+class _LineCard extends StatefulWidget {
   const _LineCard({
     super.key,
     required this.line,
@@ -532,13 +462,38 @@ class _LineCard extends StatelessWidget {
   /// False when the product has no pack sizes — there is nothing to swap to.
   final bool canChangeUnit;
   final ValueChanged<double> onQty;
-  final VoidCallback onCost;
+  final ValueChanged<double> onCost;
   final VoidCallback onUnit;
   final VoidCallback onSerials;
   final VoidCallback onRemove;
 
   @override
+  State<_LineCard> createState() => _LineCardState();
+}
+
+class _LineCardState extends State<_LineCard> {
+  late final _cost = TextEditingController(text: _shown(widget.line.unitCost));
+
+  static String _shown(double cost) => cost == 0 ? '' : plainNumber(cost);
+
+  @override
+  void didUpdateWidget(_LineCard old) {
+    super.didUpdateWidget(old);
+    // Changing the unit clears the cost; the box must follow.
+    if (asNumOr(_cost.text) != widget.line.unitCost) {
+      _cost.text = _shown(widget.line.unitCost);
+    }
+  }
+
+  @override
+  void dispose() {
+    _cost.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final line = widget.line;
     return HqCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,7 +503,7 @@ class _LineCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   line.productName,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14.5,
@@ -558,81 +513,61 @@ class _LineCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                onPressed: onRemove,
+                tooltip: 'Remove this item',
+                onPressed: widget.onRemove,
                 icon: const Icon(Icons.close_rounded, size: 19),
                 color: HqColors.ink3,
                 visualDensity: VisualDensity.compact,
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: onCost,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            line.unitCost == 0
-                                ? 'Set cost per ${line.unit}'
-                                : '${tzs(line.unitCost)} per ${line.unit}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: line.unitCost == 0
-                                  ? HqColors.warn
-                                  : HqColors.ink2,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        const Icon(Icons.edit_outlined,
-                            size: 14, color: HqColors.ink3),
-                      ],
+          if (widget.canChangeUnit)
+            InkWell(
+              onTap: widget.onUnit,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      line.unit,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: HqColors.brand,
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 3),
+                    const Icon(Icons.swap_horiz_rounded,
+                        size: 15, color: HqColors.brand),
+                  ],
                 ),
               ),
-              if (canChangeUnit)
-                InkWell(
-                  onTap: onUnit,
-                  borderRadius: BorderRadius.circular(6),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 4, horizontal: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          line.unit,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: HqColors.brand,
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        const Icon(Icons.swap_horiz_rounded,
-                            size: 15, color: HqColors.brand),
-                      ],
-                    ),
-                  ),
-                ),
+            ),
+          const SizedBox(height: 8),
+          HqField(
+            label: 'Cost per ${line.unit}',
+            controller: _cost,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'^\d{0,12}(\.\d{0,2})?')),
             ],
+            hint: 'What the supplier charges',
+            suffixText: 'TZS',
+            helper: line.unitCost == 0
+                ? 'With no cost typed it is received at zero cost.'
+                : null,
+            onChanged: (v) {
+              final cost = asNumOr(v);
+              widget.onCost(cost < 0 ? 0 : cost);
+            },
           ),
           if (line.serialTracked)
             SerialCount(
               entered: line.serialNumbers.length,
               needed: line.qtyInBase.ceil(),
-              onTap: onSerials,
+              onTap: widget.onSerials,
             ),
           // What the line actually adds to stock. Without this the owner
           // receiving cartons has no way to check the piece count that lands.
@@ -652,7 +587,7 @@ class _LineCard extends StatelessWidget {
                   value: line.qty,
                   allowDecimals: line.decimals,
                   unit: line.unit,
-                  onChanged: onQty,
+                  onChanged: widget.onQty,
                 ),
               ),
               const SizedBox(width: 14),
