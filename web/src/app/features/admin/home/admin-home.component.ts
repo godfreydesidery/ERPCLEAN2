@@ -29,6 +29,10 @@ interface LaunchCard {
   readonly icon: string;
   /** The requirePermission() code on the target route in admin.routes.ts. */
   readonly permCode: string;
+  /** A second permission that opens the same route (its guard accepts either). */
+  readonly orCode?: string;
+  /** Also needed for the card to be useful to this user, e.g. the kitchen's own waste form. */
+  readonly alsoNeeds?: string;
 }
 
 /**
@@ -40,22 +44,88 @@ const ALL_LAUNCH_CARDS: readonly LaunchCard[] = [
   // ── Executive / BI ────────────────────────────────────────────────────────
   {
     label: 'Dashboard',
-    description: 'Finance KPIs — Revenue, OpEx, Net Profit, Working Capital at a glance.',
+    description: 'Sales, costs, profit and stock at a glance.',
     route: '/admin/dashboard',
     icon: 'bi-speedometer2',
     permCode: 'BI.VIEW',
   },
+  // ── Daily work by role (W23) ──────────────────────────────────────────────
+  {
+    label: 'Kitchen display',
+    description: 'See the orders to prepare and mark them ready.',
+    route: '/admin/restaurant/kitchen',
+    icon: 'bi-fire',
+    permCode: 'RESTAURANT.KITCHEN.MANAGE',
+  },
+  {
+    label: 'Restaurant orders',
+    description: 'Open tables and orders, and what is ready to serve.',
+    route: '/admin/restaurant/orders',
+    icon: 'bi-journal-text',
+    permCode: 'RESTAURANT.ORDER.MANAGE',
+  },
+  {
+    label: 'Table bookings',
+    description: 'Today\'s bookings, and seat guests who arrive.',
+    route: '/admin/restaurant/bookings',
+    icon: 'bi-calendar-check',
+    permCode: 'RESTAURANT.ORDER.MANAGE',
+  },
+  {
+    label: 'Sold out today',
+    description: 'Items that cannot be ordered today, and how many are left.',
+    route: '/admin/restaurant/sold-out',
+    icon: 'bi-slash-circle',
+    permCode: 'RESTAURANT.KITCHEN.MANAGE',
+    orCode: 'RESTAURANT.ORDER.MANAGE',
+  },
+  {
+    label: 'Kitchen waste',
+    description: 'Record food thrown away or eaten by staff.',
+    route: '/admin/restaurant/waste',
+    icon: 'bi-trash3',
+    permCode: 'STOCK.WRITEOFF.CREATE',
+    alsoNeeds: 'RESTAURANT.KITCHEN.MANAGE',
+  },
+  {
+    label: 'Prescriptions',
+    description: 'Record prescriptions and see what is still to be given out.',
+    route: '/admin/pharmacy/prescriptions',
+    icon: 'bi-prescription2',
+    permCode: 'PHARMACY.PRESCRIPTION.VIEW',
+  },
+  {
+    label: 'Patients',
+    description: 'Find a patient and see their medicine history.',
+    route: '/admin/pharmacy/patients',
+    icon: 'bi-person-vcard',
+    permCode: 'PHARMACY.PRESCRIPTION.VIEW',
+  },
+  {
+    label: 'Sales to check',
+    description: 'Prescription medicines sold that a pharmacist must check.',
+    route: '/admin/pharmacy/sales-to-check',
+    icon: 'bi-clipboard-check',
+    permCode: 'PHARMACY.PRESCRIPTION.VIEW',
+  },
+  {
+    label: 'Approvals',
+    description: 'Requests waiting for your decision.',
+    route: '/admin/approvals/inbox',
+    icon: 'bi-inbox',
+    permCode: 'APPROVALS.DECIDE',
+  },
   // ── Sales ─────────────────────────────────────────────────────────────────
   {
     label: 'Sales orders',
-    description: 'View and manage customer orders across the O2C flow.',
+    description: 'View and manage customer orders.',
     route: '/admin/sales-orders',
     icon: 'bi-cart-check',
     permCode: 'SALES.ORDER.VIEW',
   },
   {
     label: 'POS sell',
-    description: 'Open the point-of-sale terminal to ring up a sale.',
+    description: 'Open the till screen and make a sale.',
     route: '/admin/pos/sell',
     icon: 'bi-upc-scan',
     permCode: 'POS.SALE.CREATE',
@@ -66,6 +136,27 @@ const ALL_LAUNCH_CARDS: readonly LaunchCard[] = [
     route: '/admin/customers',
     icon: 'bi-person-lines-fill',
     permCode: 'CUSTOMER.VIEW',
+  },
+  {
+    label: 'Till sessions',
+    description: 'Open and close shifts, and check the cash.',
+    route: '/admin/pos/sessions',
+    icon: 'bi-cash-stack',
+    permCode: 'POS.SESSION.VIEW',
+  },
+  {
+    label: 'Till health',
+    description: 'Which tills are working and which have sales waiting.',
+    route: '/admin/pos/till-health',
+    icon: 'bi-heart-pulse',
+    permCode: 'POS.TILL.VIEW',
+  },
+  {
+    label: 'Offline sales review',
+    description: 'Sales made without internet that need a manager.',
+    route: '/admin/pos/offline-review',
+    icon: 'bi-wifi-off',
+    permCode: 'POS.OFFLINE.REVIEW',
   },
   // ── Purchasing ────────────────────────────────────────────────────────────
   {
@@ -99,7 +190,7 @@ const ALL_LAUNCH_CARDS: readonly LaunchCard[] = [
   },
   {
     label: 'Stock count',
-    description: 'Run physical / cycle counts to reconcile inventory.',
+    description: 'Count the shelves and correct the stock.',
     route: '/admin/stock-counts',
     icon: 'bi-clipboard2-check',
     permCode: 'STOCK.COUNT.VIEW',
@@ -114,28 +205,28 @@ const ALL_LAUNCH_CARDS: readonly LaunchCard[] = [
   // ── Finance ───────────────────────────────────────────────────────────────
   {
     label: 'Record receipt',
-    description: 'Post a customer payment against an AR invoice.',
+    description: 'Record money received from a customer.',
     route: '/admin/ar/receipts/record',
     icon: 'bi-cash-coin',
     permCode: 'AR.RECEIPT.RECORD',
   },
   {
     label: 'Record payment',
-    description: 'Post a supplier payment against an AP bill.',
+    description: 'Record money paid to a supplier.',
     route: '/admin/ap/payments/record',
     icon: 'bi-send-check',
     permCode: 'AP.PAYMENT.RUN',
   },
   {
     label: 'Enter supplier bill',
-    description: 'Capture a supplier invoice for accounts payable.',
+    description: 'Enter an invoice received from a supplier.',
     route: '/admin/ap/supplier-bills/enter',
     icon: 'bi-receipt',
     permCode: 'AP.BILL.ENTER',
   },
   {
     label: 'Post journal',
-    description: 'Enter a manual General Ledger journal entry.',
+    description: 'Enter a journal in the accounts by hand.',
     route: '/admin/gl/journals/post',
     icon: 'bi-journal-bookmark',
     permCode: 'GL.POST',
@@ -167,7 +258,10 @@ export class AdminHomeComponent {
    * permCode the session already holds, so every rendered card is navigable.
    */
   readonly launchCards = computed<readonly LaunchCard[]>(() =>
-    ALL_LAUNCH_CARDS.filter((c) => this.session.hasPermission(c.permCode)),
+    ALL_LAUNCH_CARDS.filter((c) =>
+      (this.session.hasPermission(c.permCode) || (!!c.orCode && this.session.hasPermission(c.orCode)))
+      && (!c.alsoNeeds || this.session.hasPermission(c.alsoNeeds)),
+    ),
   );
 
   /** Root-only system bootstrap / configuration entry points (ordered as a setup flow). */
@@ -196,7 +290,7 @@ export class AdminHomeComponent {
     {
       step: 4,
       label: 'Audit log',
-      description: 'Review the append-only trail of configuration and access changes.',
+      description: 'See who changed settings and access, and when.',
       route: '/admin/audit',
       icon: 'bi-clipboard-data',
     },

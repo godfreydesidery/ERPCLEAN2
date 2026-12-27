@@ -199,3 +199,29 @@ describe('AdminHomeComponent', () => {
     expect(cards.map((c) => c.label)).not.toContain('Work orders');
   });
 });
+
+describe('AdminHomeComponent — kitchen, pharmacy, shift and approval staff (W23)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  function labels(perms: string[]): string[] {
+    makeBed(makeSession(perms));
+    const fixture = TestBed.createComponent(AdminHomeComponent);
+    fixture.detectChanges();
+    const out = fixture.componentInstance.launchCards().map((c) => c.label);
+    TestBed.resetTestingModule();
+    return out;
+  }
+
+  it('gives each of these jobs its own cards', () => {
+    expect(labels(['RESTAURANT.KITCHEN.MANAGE', 'STOCK.WRITEOFF.CREATE']))
+      .toEqual(expect.arrayContaining(['Kitchen display', 'Sold out today', 'Kitchen waste']));
+    expect(labels(['PHARMACY.PRESCRIPTION.VIEW'])).toEqual(['Prescriptions', 'Patients', 'Sales to check']);
+    expect(labels(['POS.SESSION.VIEW'])).toEqual(['Till sessions']);
+    expect(labels(['APPROVALS.DECIDE'])).toEqual(['Approvals']);
+  });
+
+  it('shows Sold out today to a waiter, but Kitchen waste only to the kitchen', () => {
+    expect(labels(['RESTAURANT.ORDER.MANAGE'])).toContain('Sold out today');
+    expect(labels(['STOCK.WRITEOFF.CREATE'])).not.toContain('Kitchen waste');
+  });
+});
