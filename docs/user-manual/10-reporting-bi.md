@@ -314,13 +314,23 @@ The dashboard is a composite view of key performance indicators drawn from Finan
 
 Root users see everything. A custom role sees exactly the panels whose permission it has been granted (see the panel list below).
 
+**If you work in some branches only.** The table is for a role granted for the whole company. If your role is granted for one or more branches, the dashboard shows only what belongs to your branches:
+
+- **Sales, including VAT**, with the number of invoices;
+- **Stock value (at cost)**, and how many items have no cost and are not counted;
+- **Stock at selling price**, and how many items have no selling price and are not counted (*Not priced* when none has a price).
+
+You need the matching permission for each figure. A note explains the rest: *These are the figures of the branches you work in. Finance, cash, working capital and profit cover the whole company, so they are not shown to you. If you need them, ask your administrator for access to the whole company.*
+
+**To see the company-wide figures**, an administrator opens **Administration › Users**, clicks **Assignments** for the person, and under **Grant Role** grants the role with **Branch** left on **— All branches (company-wide) —**. The person then opens the dashboard again.
+
 ---
 
 ### Filters at the top of the page
 
 - **Company** — a selector appears only if your organisation has more than one company; switching company reloads its branches, resets **Branch** to "All branches", and re-fetches the dashboard. With a single company it is selected automatically and no selector is shown.
 - **Branch** — **All branches** (the default) or one branch, shown as `code — name`. The dashboard re-fetches as soon as you change it. Only the **CRM** panel and the **Sales by Branch** panel are narrowed by this filter. The Finance, Cash Position, Working Capital, Inventory, and Revenue and net profit panels are anchored to the GL at company level and always show company-wide figures — each of those panels carries a **Group-wide** tag, and while a branch is selected a short note under its heading reminds you: *Group-wide — not affected by the branch filter above.* The two panels that *do* follow the filter show a **This branch** tag instead.
-- **The list offers only the branches you are assigned to** (in **Administration › Users**, branch assignments); root users see every branch of the company. If an assignment is removed while you have the page open and you then pick that branch, a yellow banner at the top explains: *You are not assigned to that branch. Choose a branch you work in, or clear the branch filter to see the whole company.* Choose one of your branches, or **All branches**.
+- **The list offers only the branches you are assigned to** (in **Administration › Users**, branch assignments); root users see every branch of the company. If an assignment is removed while you have the page open and you then pick that branch, a yellow banner at the top explains: *You are not assigned to that branch. Choose a branch you work in, or clear the branch filter to see the whole company.* Choose one of your branches, or **All branches**. For a person limited to some branches, **All branches** means all of their own branches.
 - **From / To dates** — the reporting date range. **From** defaults to the first day of the current month and **To** defaults to today. Changing a date does **not** refresh on its own: click the circular **Refresh dashboard** button (the arrow-clockwise icon beside the To date) to re-fetch all panels.
 
 **The scope line.** Once the data loads, a row of three grey tags appears under the filters, showing what the server actually filtered to: the **company name**, **Branch: …** (the branch name, or *All branches*), and the **period** (for example `2026-10-01 – 2026-10-02`). Read these tags rather than the pickers when you want to be sure what a figure covers. If they ever read *Branch: Unknown branch*, the branch you chose does not belong to this company, and the branch-filtered panels will be empty — choose the branch again.

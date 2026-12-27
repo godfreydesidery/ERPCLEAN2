@@ -1,6 +1,6 @@
 # Receipts and Refunds
 
-This chapter explains what happens after you take payment: the receipt that OrbixPOS shows you and what each line on it means, how to print it, how to give a customer a price-free **gift receipt**, how to find and reprint an earlier receipt, and how to refund a whole sale with a manager's approval when something has gone wrong. It also explains — clearly — what OrbixPOS does **not** let you do, and what to use instead.
+This chapter explains what happens after you take payment: the receipt that OrbixPOS shows you and what each line on it means, how to print it, how to give a customer a price-free **gift receipt**, how to find and reprint an earlier receipt, how to refund a whole sale with a manager's approval, and how to take back or exchange single items. It also explains — clearly — what OrbixPOS does **not** let you do, and what to use instead.
 
 If you have not yet read the chapters on ringing a sale and taking payment, read those first. This chapter picks up the moment the sale is finished and the receipt appears.
 
@@ -38,8 +38,11 @@ The slip is laid out top to bottom like a paper till roll:
 | **TAX A-18%** | The VAT charged on standard-rated items, at the rate shown. |
 | **TOTAL TAX:** | All VAT on the sale. |
 | **TOTAL INCL OF TAX:** | The total the customer owed, with the currency (for example `TZS 25,000.00`). |
-| Tender lines | One line per way the customer paid — **CASH**, **CARD**, **MOBILE MONEY** or **CHEQUE** — with the amount. A split payment shows several. |
+| Tender lines | One line per way the customer paid — **CASH**, **CARD**, **MOBILE MONEY**, **CHEQUE**, **VOUCHER** or **POINTS** — with the amount. A split payment shows several. |
+| **ON ACCOUNT** | What the customer still owes for this sale, with a line for their signature. |
 | **CHANGE** | Shown only when change was given. |
+| **YOU SAVED:** | What the offers and quantity prices took off, when your shop uses them. |
+| Points and voucher lines | What is left on a voucher, the points earned and the points balance, when your shop uses them. |
 | *Thank you!* | The footer. |
 
 **The tax letters.** Each item row ends with a letter that tells you how VAT was applied to it:
@@ -57,6 +60,10 @@ The slip is laid out top to bottom like a paper till roll:
 
 An item sold by IMEI / serial number prints its number (**IMEI/SN**) under the line and, when it has a warranty, **Warranty until** with the last day covered. The customer should keep this receipt.
 
+An item sold from a batch prints its **batch number** and **expiry date** under the line. A restaurant receipt also shows the service charge and the delivery fee when there are any. If items came back later, a reprint shows the goods returned.
+
+> **Language.** The receipt prints in English or Swahili, whichever is chosen under **☰ → Language** on this till (Chapter 1).
+
 ### 1.2 A sample receipt
 
 This is what a receipt looks like on 80 mm paper (48 characters wide). The company, address and numbers are examples; yours will show your own. On 58 mm paper the same information is squeezed into 32 characters, so long names and large amounts wrap onto extra lines.
@@ -64,7 +71,7 @@ This is what a receipt looks like on 80 mm paper (48 characters wide). The compa
 ```text
              SAMPLE SUPERMARKET LTD
              Plot 00, Market Street
-               Moshi, Kilimanjaro
+                  Town, Region
                     Tanzania
              Tel: +255 27 275 0000
                 TIN: 123-456-789
@@ -157,19 +164,21 @@ Sometimes a customer comes back later — they lost the slip, the printer jammed
 | **Today's sales** › **Earlier sales** | The ERP server | You want a sale rung at this branch on **any earlier day**, by receipt number or customer name. Needs a network connection. |
 | **Recent receipts** | This till only | You want a sale that was rung **on this till**, and you may be offline. Works without the network. |
 
+> **A second print is marked COPY.** Only the first print straight after the sale is the original. Every later print shows `*** COPY ***`: a second press of **Print**, and anything printed from **Today's sales** or **Recent receipts**. This stops one sale from being used for two returns or two claims. Ask for the original, or check the sale on the till, before you take goods back.
+
 > **The CASHIER line on a reprint.** A reprint prints the name of the cashier who **rang** the sale, not the person reprinting it. If you reprint a colleague's receipt, their name appears on the **CASHIER:** line, not yours. On a reprint of an older receipt — one saved on the till before OrbixPOS 1.5.4 — the till may not know who rang it; it then leaves the **CASHIER:** line off rather than print the wrong name. The ERP still records who really made the sale.
 
 ### 4.1 Today's sales (look up on the ERP)
 
 1. Press **☰** to open the **Session** panel.
 2. Press **Today's sales** (*Look up & reprint a receipt*).
-3. OrbixPOS fetches **today's** till sales at **this branch** from the ERP — every sale since midnight on the till's clock, from any till and any cashier at the branch, newest first (up to the latest 100). Each row shows the receipt number, the time and the name of the cashier who rang it, and the total.
+3. OrbixPOS fetches **today's** till sales at **this branch** from the ERP — every sale since midnight on the till's clock, from any till and any cashier at the branch, newest first. It shows the latest 100; press **Load earlier sales** at the bottom for the ones before. Each row shows the receipt number, the time and the name of the cashier who rang it, and the total.
 4. Tap the sale you want. The full receipt loads and the receipt screen opens.
 5. Press **Print** (or **Gift receipt** then **Print**) as normal.
 
 > **Note.** **Today's sales** needs the network. If the connection is down, use **Recent receipts** instead. If the list shows *No sales at this branch today.*, nothing has been sold at this branch since midnight. A sale from an earlier day is not listed — press **Earlier sales** at the bottom of the box. A sale that has been **reversed** stays in the list, marked **· Reversed** after its receipt number, so a refund never makes a sale disappear from the day; it reprints with the header **Sale reversed** and the `*** REVERSED ***` stamp. If you do not see **Today's sales** in the menu at all, your account is not allowed to look up sales; ask your supervisor.
 
-**A sale from an earlier day.** Type the receipt number (or scan it) in the search box and press **Enter**. If it was not sold today, OrbixPOS looks through earlier days and opens it. You can also press **Earlier sales** and type a receipt number or a customer's name; each result shows its date. Only till sales of **this branch** are listed.
+**A sale from an earlier day.** Type the receipt number (or scan it) in the search box and press **Enter**. If it was not sold today, OrbixPOS looks through earlier days and opens it. You can also press **Earlier sales**, type a receipt number or a customer's name and press **Enter**; each result shows its date. If nothing is found you see *No sale at this branch matches …*: check the number, and ask whether it was bought at another branch. Only till sales of **this branch** are listed.
 
 ### 4.2 Recent receipts (this till, works offline)
 
@@ -250,7 +259,9 @@ In every refused case the sale is left untouched.
 
 **The rules.**
 
-- The refund is **always cash from the drawer**, whatever the customer paid with (cash, card, mobile money). Your drawer's expected cash drops by the refund automatically — do **not** record a cash payout for it.
+- The refund is **cash from the drawer**, whether the customer paid by cash, card or mobile money. Your drawer's expected cash drops by the refund automatically — do **not** record a cash payout for it.
+- **Money paid by voucher or points never comes back as cash.** It goes back to a voucher or to the customer's points first; only the rest is cash. Points earned on the returned goods are taken back.
+- Your company may also let you give the whole refund as a voucher: turn on **Give the refund as a voucher** in the box.
 - **Who can do it** is exactly as for **Refund / reverse** (section 5): a cashier on a sale from **their own** open shift, with a manager's approval at the till; a supervisor with the invoice-void right on any sale while their own shift is open, with no second approval.
 - **A sale from an earlier shift** can be returned too, if your company allows it (section 6.3).
 - It needs the **network** — there is no item return while the till is selling offline.
@@ -259,17 +270,17 @@ In every refused case the sale is left untouched.
 
 ### 6.1 How to return items
 
-1. Open the sale's receipt — straight after the sale, or from **Today's sales** or **Recent receipts** (section 4). For a restaurant, open the paid bill from **Paid today**.
+1. Open the sale's receipt — straight after the sale, or from **Today's sales** or **Recent receipts** (section 4). For a restaurant, open the paid bill under **Orders → Completed today**.
 2. Press **Return items** (beside **Refund / reverse**). It shows under the same conditions (section 5.2), plus the till must be online.
 3. The **Return items** box lists every item on the sale with how many were **sold**, **returned** and **left**. An item that has already gone back completely shows **Fully returned** and cannot be ticked.
 4. **Tick** each item coming back. The quantity starts at everything that is left; use **−** / **+** or type the number. You cannot enter more than is left. Items sold by weight or measure (sold in a fraction, e.g. 1.5 kg) take a fraction; items sold in whole units are returned in whole units.
    For an item sold with an IMEI / serial number, **tick each unit that came back**. Check it against the number on the phone.
 5. Type the **Reason** (for example "damaged bottle"). It is required.
-6. Check the **Estimated cash refund**. It is an estimate — the ERP works out the exact amount (to the cent, including any discount and VAT on the line).
+6. Check the **Estimated cash refund** (or **Estimated refund**, when part of it goes back to a voucher or points). It is an estimate — the ERP works out the exact amount (to the cent, including any discount and VAT on the line).
 7. Press **Return & refund**.
    - **A cashier:** a **Manager approval — item return** box opens. The manager types their username and password and presses **Approve**. If they cancel, you see *Not approved — nothing was returned.*
    - **A supervisor:** confirm with **Return & refund**.
-8. On success the box shows, in large type, **Give the customer TZS … in cash from the drawer**, with the refund number (for example **PRT-0001**) and who approved it. **Give the customer exactly that amount** — it is the ERP's figure, not the estimate.
+8. On success the box shows, in large type, **Give the customer TZS … in cash from the drawer**, with the refund number (for example **PRT-0001**) and who approved it. **Give the customer exactly that amount** — it is the ERP's figure, not the estimate. If it says **No cash to give back**, everything went back to a voucher or points: give no money. If a **New voucher** is shown, give the customer its code. It is shown only once.
 9. A **refund slip** prints automatically (titled `*** REFUND ***`: refund number, original receipt number, items and quantities, amounts, total refunded, reason, cashier, approver, date and time, and a line for the customer's signature). Press **Print slip** for another copy (marked `REFUND - COPY`), then **Done**.
 
 Back on the receipt, a yellow strip shows **Returned: TZS …** with each refund (number, time, amount) and a printer button to **reprint its slip**. **Today's sales** marks the sale **Items returned**.
@@ -314,7 +325,7 @@ Use this when the customer wants other goods instead of money.
 
 Everything is saved in one step. If the new sale is refused, for example because an item is out of stock, nothing is returned either and the basket stays on the till. If ERP does not answer, press **Retry**. Do not give any cash and do not sell the basket again until you know the result.
 
-An exchange cannot be put on a customer's account or given as complimentary.
+An exchange cannot be put on a customer's account or given as complimentary. A sale that was paid with a voucher or points cannot be exchanged: use **Return items**, then ring the new goods as a new sale. If a medicine or an expired batch in the new basket needs approval, the box asks for it, as at payment.
 
 ---
 
@@ -349,6 +360,9 @@ Earlier versions of OrbixPOS let a cashier hand cash back as a **Refund** *cash 
 | A customer brings back something bought on an earlier day | **☰** › **Today's sales**, type the receipt number, press **Enter**. If **Return items** shows, use it (section 6.3). |
 | A customer wants another item instead of money | Ring the new item, open the old receipt, **Return items** › **Exchange for the basket** (section 6.5). |
 | The goods came back broken | Tick the item and press **Damaged** (section 6.4). |
+| The receipt says `*** COPY ***` | It is not the first print. The sale is real, but it may already have been returned: check it on the till. |
+| **No cash to give back** after a return | The sale was paid with a voucher or points. The value went back there. |
+| A customer wants cash for a gift voucher | The till cannot do this. Send them to the office. |
 | You need another copy of a refund slip | Open the sale's receipt; in the **Returned** strip press the printer button beside the refund. |
 | You must hand cash back but there is no reversible sale | Ask the back office for a sales return — there is no till refund payout (section 7). |
 | The item area shows `(line detail not loaded)` | Totals are still correct. Reprint from **Today's sales** to pull the full breakdown. |

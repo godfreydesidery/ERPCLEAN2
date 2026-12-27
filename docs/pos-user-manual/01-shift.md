@@ -76,6 +76,7 @@ The app creates the session and takes you to the register. The button shows a bu
 |---|---|
 | **Pick a till first.** | You pressed **Open session** without selecting a till tile. Tap a free till, then try again. |
 | **This till already has an OPEN session.** | Someone opened a shift on that till a moment ago. Tap **Refresh**, then pick a free till. |
+| **You already have a shift open on …. Close it before you open another.** | One person can have only one open shift, so that one person answers for each drawer. Go back to the till named in the message, count that drawer and close the shift, or ask a supervisor to close it. |
 | **You do not have permission for this action.** | Your account is not allowed to open a shift. Ask your administrator to check your role. |
 | An amber strip: "We couldn't check whether you already have a shift open. If your till shows as in use, open it again from the list below." | The till could not look up your open shift when you signed in. If one of the tiles shows **· Your shift**, tap it and choose **Resume shift**. You can close the strip with its **×**. |
 
@@ -166,7 +167,7 @@ On a narrow screen the store and session chips are left out; the session number 
 
 ## The session menu
 
-**What it is.** The session menu is a side panel that holds every shift-level action that is not part of ringing a sale: drawer reports, cash payouts, till expenses, sales look-ups, offline sales, and closing or reconciling the drawer.
+**What it is.** The session menu is a side panel that holds every shift-level action that is not part of ringing a sale: drawer reports, money in and out of the drawer, till expenses, customer accounts, sales look-ups, offline sales, the language, and closing or reconciling the drawer.
 
 **How to open it.** On the register's top bar, tap the **Session menu** button — the ☰ icon near your avatar on the right. The **Session** panel slides in from the right. Tap the **✕** at its top (tooltip "Close the session menu"), or tap the dimmed area beside it, to close it again.
 
@@ -186,14 +187,21 @@ Below the facts is the list of actions. **You only see the actions your account 
 | **Offline sales** | How many offline sales are waiting to be sent, the last sync, sales the server held, and the offline switch. See Chapter 9. | Tills allowed to sell offline (and any till that still holds offline sales). Not shown to waiters. |
 | **Change my PIN** | Sets or changes your own 4-digit sign-in PIN (see Chapter 4). | Waiters. |
 | **X-read** | A mid-shift drawer report. Resets nothing. A cashier's X-read leaves out the expected cash. | Anyone working the till. A cashier without permission to view sessions needs a manager's approval each time. |
-| **Cash payout** | Records cash leaving the drawer (a paid-out, for example a drop to the safe). Reason required; a manager approves it at the till. | Cashiers allowed to open shifts. Only while the session is OPEN. |
+| **Cash payout** | Records cash leaving the drawer (a paid-out). Reason required; a manager approves it at the till. | Cashiers allowed to open shifts. Only while the session is OPEN. |
+| **Safe drop** | Moves cash from the drawer to the safe. A manager approves it. | The same people, when the office has set up a safe for this till. |
+| **Add float** | Moves cash from the safe into the drawer, for example when you run out of change. A manager approves it. | As **Safe drop**. |
 | **Till expense** | Records cash paid out of the drawer for a business expense, under a category (transport, cleaning, …). A manager approves it at the till. | Anyone allowed to record till expenses (the standard Cashier role is). Only while the session is OPEN. |
+| **Pay waiter's tips** | Hands a waiter their tips from the drawer (see Chapter 4). | Restaurant tills. Needs the server. |
+| **Sold out today** | Marks what the kitchen has finished, or how many are left (see Chapter 4). | Kitchen and restaurant managers. |
+| **Sell a gift voucher** | Takes money now for a voucher to be spent later (see Chapter 5). | Cashiers, when the office has switched vouchers on. |
+| **Customer account** | Shows what a customer owes and takes a debt payment (see Chapter 5). | Anyone allowed to see customer accounts. Not shown to waiters. Needs the server. |
 | **Today's sales** | Lists today's sales at this branch, reprints a receipt, and opens it for a refund or item return. | Anyone allowed to view sales invoices (the standard Cashier role is). |
 | **Sales dashboard** | This branch's sales for today, yesterday, the last 7 days, this month or chosen dates (see below). Also on the **Open shift** screen, without a shift. | Anyone allowed to view sales invoices. |
 | **Add a product** | Creates a new product from the till: name, price, department, unit, VAT, track stock, barcode and code (see Chapter 3). | Anyone allowed to manage products (usually purchasing staff and administrators). |
 | **Recent receipts** | Reprints a receipt saved on **this device** (works offline). | Everyone. |
+| **Language** | Chooses English or Swahili for the screen and for the receipts of this till (see Chapter 1). | Everyone. |
 | **Close session** | Count the drawer; the server computes the variance. | Anyone allowed to close sessions. Only while OPEN. |
-| **Reconcile (Z-read)** | Posts the variance to the accounts and finalises the session. | **Supervisors only.** Only after the session is CLOSED. |
+| **Reconcile (Z-read)** | Posts the variance to the accounts and finalises the session. | **Supervisors only.** Only after the session is CLOSED. You cannot confirm your own shift unless the office allows it. |
 | **Z-read (reprint)** | Shows and reprints the final figures again. | Anyone working the till (a manager's approval may be needed). Only after the session is RECONCILED. |
 | **Session reports** | Past shifts of this till (or the branch): the full report, a Z-read copy and the items sold. | Anyone allowed to view sessions. Needs the server. |
 
@@ -228,9 +236,9 @@ The till stays signed in as you throughout — the dialog says "You stay signed 
 | **That user is not allowed to approve this action.** | The password was right, but that person may not approve this — or the person signed in at the till tried to approve their own action. The approver must be a **different person** who holds the supervisor right for this action. |
 | **Too many failed approval attempts. Please wait a moment and try again.** | Several wrong attempts in a row. Wait, then try again. |
 
-For drawer reports, cash payouts and till expenses, the approver must be someone allowed to reconcile tills (a supervisor or branch manager). If a report is still refused after approval, the till shows **That approval was not accepted. Ask a supervisor who can reconcile the till.** The full list of actions that need a manager is in the *For Supervisors and Store Managers* chapter (Chapter 8).
+For drawer reports, cash payouts, safe drops, added float and till expenses, the approver must be someone allowed to reconcile tills (a supervisor or branch manager). If a report is still refused after approval, the till shows **That approval was not accepted. Ask a supervisor who can reconcile the till.** The full list of actions that need a manager is in the *For Supervisors and Store Managers* chapter (Chapter 8).
 
-> **Cash leaving the drawer always has a second name on it.** Every **Cash payout** and **Till expense** asks for a manager's approval before it is recorded, and the manager who approved it is named on the record. If you are yourself allowed to reconcile tills (a supervisor or branch manager working a till), you are not asked — the payout is recorded in your own name.
+> **Cash leaving the drawer always has a second name on it.** Every **Cash payout**, **Safe drop**, **Add float** and **Till expense** asks for a manager's approval before it is recorded, and the manager who approved it is named on the record. If you are yourself allowed to reconcile tills (a supervisor or branch manager working a till), you are not asked — the payout is recorded in your own name.
 
 ---
 
@@ -259,9 +267,12 @@ For drawer reports, cash payouts and till expenses, the approver must be someone
    | **Opening float** | The cash you declared at open. |
    | **Cash sales** | The cash part of your sales — the only part that ends up in the drawer. |
    | **Payouts** | Cash that has left the drawer, shown as a negative, with a line for each type — **Paid out**, **Expense**, and **Refund** (cash given back for returned items) — with how many of each, for example **Paid out (2)**. |
-   | **Expected cash** | What the server says should be in the drawer right now: float + cash sales − payouts. **Shown only to a supervisor** (someone allowed to reconcile the till) or when a manager approved this X-read at the till. A cashier counts the drawer *blind* — without knowing the figure — so the count is honest. |
+   | **Float added** / **Safe drops** | Cash moved from the safe into the drawer, and from the drawer to the safe. |
+   | **Waiters' tips (not in sales)** / **Tips in cash** | Restaurant tips. They are not sales, but tips left in cash are in the drawer. |
+   | **Booking deposits in cash** | Deposits taken for restaurant bookings. |
+   | **Expected cash** | What the server says should be in the drawer right now: float + float added + cash sales − payouts − safe drops, with cash tips and deposits counted too. **Shown only to a supervisor** (someone allowed to reconcile the till) or when a manager approved this X-read at the till. A cashier counts the drawer *blind* — without knowing the figure — so the count is honest. |
 
-   The footer shows how many invoices have been rung (for example `23 invoices`) and the reminder "An X-read does not close the shift and resets nothing."
+   Lines that do not apply to your shift are left out. The footer shows how many invoices have been rung (for example `23 invoices`) and the reminder "An X-read does not close the shift and resets nothing."
 4. To print it, tap **Print** (on a Windows till or an Android device; not on the web version). You see **Printed.** — or **No receipt printer set — configure one in Setup.** if no printer is set up.
 5. Tap **Close** to dismiss the report. Nothing has changed — your shift is still open.
 
@@ -271,9 +282,11 @@ For drawer reports, cash payouts and till expenses, the approver must be someone
 
 ## Recording a cash payout
 
-**What it is.** A *cash payout* (a **Paid out**) records money physically leaving the drawer during the shift that is not change on a sale and not a business expense — for example a drop to the safe. It reduces the cash the server expects in the drawer, and it is booked to the ledger as an expense against the drawer, filed under the reason you type — so the reason matters.
+**What it is.** A *cash payout* (a **Paid out**) records money physically leaving the drawer during the shift that is not change on a sale, not a drop to the safe and not a business expense. It reduces the cash the server expects in the drawer, and it is booked to the ledger as an expense against the drawer, filed under the reason you type — so the reason matters.
 
 > **A cash payout is never a refund.** To give a customer their money back, open the sale in **Today's sales** (or its receipt) and use **Return items** or **Refund / reverse** — see Chapter 6. That puts the stock back and corrects the sales and VAT figures; a payout does none of that. The **Cash payout** box says so at the top.
+
+> Putting cash in the safe is a **Safe drop**, not a cash payout. A payout is booked as an expense; a safe drop is still the shop's money, only in another place. If **Safe drop** is not in your menu, no safe is set up for this till: ask your supervisor how to record it.
 
 > Paying for something the business needs out of the till — transport, cleaning, a small repair — is a **till expense**, not a cash payout. Use **Till expense** (see **Recording a till expense** below) so the cost is filed under the right category.
 
@@ -285,7 +298,7 @@ For drawer reports, cash payouts and till expenses, the approver must be someone
 
 1. Open the **Session menu** and tap **Cash payout** ("Cash paid out of the drawer — manager approves").
 2. In **Amount (TZS)**, type how much cash is leaving, digits only. It must be greater than zero.
-3. In **Reason (required)**, type what the cash is for — for example `drawer-to-safe drop`. A few words at least.
+3. In **Reason (required)**, type what the cash is for — for example `given to the owner`. A few words at least.
 4. Tap **Record**. The **Manager approval — cash payout** prompt opens: the manager types their own username and password and taps **Approve**.
 5. Count out and remove the cash from the drawer.
 
@@ -298,6 +311,23 @@ You will see **Payout recorded.** (or **Payout recorded and posted to the ledger
 | **That manager is not authorised to approve cash out of the till.** | The person who approved may not settle the till. Ask a manager who can reconcile the till. |
 | **Cash payout** is faded with "Only while the session is open" | The shift has already been closed or reconciled — payouts are only allowed while OPEN. |
 | A message saying the session is not OPEN | Same cause: the shift was closed. |
+
+---
+
+## Safe drop and Add float
+
+**What they are.** A **Safe drop** moves cash from your drawer to the shop's safe, so that too much money does not sit in the drawer. **Add float** moves cash from the safe to your drawer, usually because you have run out of change. Neither is a sale or an expense: the money only changes place.
+
+You see both rows only when the office has set up a safe for this till. The shift must be **OPEN** and the till online.
+
+1. For a safe drop, count the cash and put it in the safe. For added float, take the cash from the safe and put it in the drawer.
+2. Open the **Session menu** and tap **Safe drop** or **Add float**.
+3. Type the **Amount (TZS)**. A **Note (optional)** can say more.
+4. Tap **Record**. A manager approves in the **Manager approval — safe drop** or **Manager approval — add float** box (not asked if you may yourself reconcile the till).
+
+You see *Safe drop recorded: …* or *Float added: …*. The cash expected in your drawer changes by the same amount, and both show on the X-read and the Z-read.
+
+> **If the server does not answer**, a **Finish this first** box says the entry may or may not be recorded. Press **Send again**. It is never recorded twice. **Later** leaves it for now, but you are asked again before the next such entry. **Remove it** needs a manager.
 
 ---
 
@@ -344,7 +374,7 @@ The expense appears on the **X-read** and **Z-read** as its own **Expense** line
 
 **How it works.** You enter the counted cash; OrbixPOS sends it to the server. The server computes:
 
-- **Expected cash** = opening float + cash sales − payouts
+- **Expected cash** = opening float + float added + cash sales − payouts − safe drops (cash tips and booking deposits are counted too)
 - **Variance** = counted cash − expected cash
 
 A **positive** variance means the drawer is **over** (more cash than expected); a **negative** variance means it is **short** (less cash than expected); **zero** means it balances exactly.
@@ -356,18 +386,23 @@ A **positive** variance means the drawer is **over** (more cash than expected); 
 3. The till may stop you first with one of these:
    - **Sync before closing** — the shift still has offline sales that have not reached the server ("Close it once they have synced, so the Z-report includes them."). Tap **Sync now**, wait until they have gone, and try again. See Chapter 9.
    - **N restaurant orders are still open** — it lists the tables and takeaways, and says "They stay open for the next shift and are paid from any till. Close this session anyway?" Tap **Back** to go and settle them, or **Close session** to carry on; the orders are not lost.
-4. In the **Close session** dialog ("Count the drawer and enter the cash total."), type the figure into **Counted cash (TZS)**, digits only.
+4. In the **Close session** dialog, enter what you counted. Which boxes you see depends on how the office set up your company:
+   - **One total** ("Count the drawer and enter the cash total."): type the figure into **Counted cash (TZS)**, digits only.
+   - **By notes and coins** ("Count the notes and coins in the drawer. Enter how many of each."): type **how many** of each note and coin you have, not their value. The till adds them up and shows **Cash counted**.
+   - **Mobile money total (TZS), optional** and **Card total (TZS), optional**: type the totals from the mobile money phone and the card machine. Leave a box empty if you did not check it. Do not type 0 unless the total really is zero.
 5. Tap **Close session**.
 
 The dialog now reads **Session closed** and shows the result:
 
 | Line | What it means |
 |---|---|
-| **Expected** | What the server expected to be in the drawer. A note explains: "Expected = float + cash sales − payouts (cash tenders only; card & mobile money settle separately)." |
+| **Expected** | What the server expected to be in the drawer. A note under it shows how it was worked out: float + float added + cash sales − payouts − safe drops. Card and mobile money are not in it. |
 | **Counted** | The figure you entered. |
 | **Variance** | Counted − expected. Shown in **green** when the drawer balances or is over, and in **red** when it is short. |
 
-**Expected** and **Variance** are shown only to someone allowed to reconcile the till. A cashier sees just the **Counted** figure and the note "Session closed. A supervisor will check the count and settle the drawer." — the supervisor sees the result when they reconcile.
+If you also counted mobile money or card, a **Counted and system** part shows each payment type: what was counted, what the system has, and the difference.
+
+**Expected** and **Variance** are shown only to someone allowed to reconcile the till. In the same way, a cashier sees only what they counted in **Counted and system**. A cashier sees just the **Counted** figure and the note "Session closed. A supervisor will check the count and settle the drawer." — the supervisor sees the result when they reconcile.
 
 Under the variance, a note reminds the supervisor: *"Reconcile (Z-read) posts this variance — supervisor."*
 
@@ -375,8 +410,8 @@ Under the variance, a note reminds the supervisor: *"Reconcile (Z-read) posts th
 
 **What next.** The session is now CLOSED and no more sales can be rung on it.
 
-- If you are a supervisor allowed to reconcile, carry straight on with **Reconcile (Z-read)** below.
-- If not, open the **Session menu** and **Sign out**. A supervisor reconciles your closed session in the ERP (the **POS Sessions** screen). When you or the next cashier sign in, the **Open shift** screen appears and the till is free.
+- If you may reconcile **and** your company lets people confirm their own shift, carry straight on with **Reconcile (Z-read)** below.
+- In every other case, open the **Session menu** and **Sign out**. A supervisor reconciles your closed session in the ERP (the **POS Sessions** screen). When you or the next cashier sign in, the **Open shift** screen appears and the till is free.
 
 | What you see | What to do |
 |---|---|
@@ -396,16 +431,19 @@ Under the variance, a note reminds the supervisor: *"Reconcile (Z-read) posts th
 
 **When it happens.** Once, after the session has been **CLOSED**, by a supervisor (a user allowed to reconcile). Cashiers without that right do not see **Reconcile (Z-read)** in their menu at all.
 
+**Not your own shift.** The person who worked the shift cannot confirm it. If you try, you see *You cannot confirm your own shift. Ask a supervisor to confirm it.* A small shop with only one person can ask the office to allow it.
+
 **How it works.** The supervisor confirms, and the server posts a balanced entry for any non-zero variance (an **over** to cash-over, a **short** to cash-short), then returns the Z-read. If the variance is exactly zero, nothing is posted. **This cannot be undone.**
 
-> In OrbixPOS, **Reconcile (Z-read)** works on the session that is open on this till under the signed-in account — typically a supervisor who worked the till themselves. To reconcile a cashier's session, a supervisor normally uses the **POS Sessions** screen in the ERP.
+> In OrbixPOS, **Reconcile (Z-read)** works on the shift of the person signed in on this till, so it is useful only where people may confirm their own shift. To reconcile a cashier's session, a supervisor uses the **POS Sessions** screen in the ERP.
 
 ### Step by step (supervisor)
 
 1. Make sure the session has already been **closed** (its status reads **CLOSED**). Until then the menu row is faded with "Close the session first".
 2. Open the **Session menu** and tap **Reconcile (Z-read)** ("Post the variance — this is final").
 3. Read the **Reconcile session** confirmation: *"This finalises the session and posts the cash variance to the general ledger. This cannot be undone — but the Z-read can be reprinted afterwards, so nothing is lost if the paper jams."*
-4. Tap **Reconcile** to proceed, or **Cancel** to back out.
+4. If the cash did not match, the box shows **Cash difference: …** and asks why. When it says **Reason for the difference (required)**, the difference is larger than your company allows without one: type at least 3 letters. The reason is kept with the shift.
+5. Tap **Reconcile** to proceed, or **Cancel** to back out.
 
 The dialog now shows the **Z-read** report:
 
@@ -415,6 +453,8 @@ The dialog now shows the **Z-read** report:
 | **Opening float** | The cash declared at open. |
 | **Cash sales** | The cash part of the sales. |
 | **Payouts** | Cash paid out, as a negative, with a line per payout type (**Paid out**, **Expense**, **Refund** for returned items). |
+| **Float added** / **Safe drops** | Cash moved between the safe and the drawer. |
+| Tips and deposits | Restaurants only: waiters' tips and booking deposits, which are not sales. |
 | **Expected** | The expected drawer cash. |
 | **Counted** | The cash counted at close. |
 | **Variance** | Counted − expected (red if short). |
@@ -432,15 +472,19 @@ The paper Z-read carries the same drawer figures, with the session number, cashi
 | **DEPARTMENTS** | Sales per kitchen or bar station the items were sent to. Items never sent to a station (for example counter sales) show as **Unassigned**. |
 | **TEAM MEMBERS** | Sales per waiter — or the cashier, for counter sales — with how many sales each one made, for example *Asha (14)*. |
 
-Each section adds up to the shift's total sales. A section with nothing in it is left out, and every line fits 58 mm and 80 mm paper. The Z-read ends with signature lines for the **Cashier** and the **Manager**, and *\*\*\* NOT A FISCAL RECEIPT \*\*\**. These sales sections appear on the printed Z-read; the on-screen Z-read shows the drawer figures.
+It also prints **COUNTED AND SYSTEM** (each payment type that was counted, beside the system's figure), and the number and value of voided sales and of returns.
 
-5. To print the Z-read, tap **Print** (on a Windows till or an Android device). Printing a Z-read is a manager's job, and since you are allowed to reconcile tills (a Branch Manager is, by default), you are that manager: it prints straight away, with no approval dialog. (A cashier who prints a Z-read *reprint* is asked for a manager's approval instead — see **Reprinting the Z-read** below.)
-6. Tap **Finish shift**. The session is RECONCILED and OrbixPOS returns you to the **Open shift** screen, ready for the next shift.
+Each sales section adds up to the shift's total sales. A section with nothing in it is left out, and every line fits 58 mm and 80 mm paper. The Z-read ends with signature lines for the **Cashier** and the **Manager**, and *\*\*\* NOT A FISCAL RECEIPT \*\*\**. These sales sections appear on the printed Z-read; the on-screen Z-read shows the drawer figures.
+
+6. To print the Z-read, tap **Print** (on a Windows till or an Android device). Printing a Z-read is a manager's job, and since you are allowed to reconcile tills (a Branch Manager is, by default), you are that manager: it prints straight away, with no approval dialog. (A cashier who prints a Z-read *reprint* is asked for a manager's approval instead — see **Reprinting the Z-read** below.)
+7. Tap **Finish shift**. The session is RECONCILED and OrbixPOS returns you to the **Open shift** screen, ready for the next shift.
 
 | What you see | What to do |
 |---|---|
 | **Reconcile (Z-read)** is not in the menu | Your account cannot reconcile. Ask a supervisor. |
 | **Session must be CLOSED before reconciliation.** | The session has not been counted yet. Close it first. |
+| **You cannot confirm your own shift. Ask a supervisor to confirm it.** | Leave the shift closed and sign out. A supervisor confirms it in the ERP. |
+| **Give the reason for the cash difference (at least 3 letters).** | Type why the drawer was short or over, then tap **Reconcile** again. |
 | An error about missing accounts setup | The cash-over/short accounts are not set up on the server, so the reconcile is refused rather than posting an incomplete entry. Ask your administrator to complete the accounts setup, then try again. |
 
 > Once a session is RECONCILED it is final and locked. To keep selling, open a fresh session (a new shift) on the till.
@@ -477,11 +521,11 @@ Work through this every time you finish a shift:
 
 1. **Finish open work.** Complete or clear any sale in progress, recall and finish or clear any sale on hold, and answer any **Unfinished sale** prompt. In a restaurant, check which tables are still open — they carry over to the next shift, but make sure none is forgotten.
 2. **Send offline sales.** If the till sold offline, make sure **Offline sales** shows nothing waiting — a shift with unsent offline sales cannot be closed.
-3. **Record any last payouts and expenses.** If you removed cash for a safe drop, record it via **Cash payout** (money back to a customer goes through **Return items** or **Refund / reverse**, never a payout); if you paid a business cost from the till, record it via **Till expense** — so the expected figure is right.
+3. **Record any last payouts and expenses.** If you put cash in the safe, record it with **Safe drop**. Record other cash taken out with **Cash payout** (money back to a customer goes through **Return items** or **Refund / reverse**, never a payout); if you paid a business cost from the till, record it via **Till expense** — so the expected figure is right.
 4. **(Optional) Run an X-read.** **Session menu → X-read** to check the sales and payouts so far. A cashier's X-read does not show the expected cash: count the drawer *blind* and let the supervisor compare.
 5. **Count the drawer.** Count all cash, including the opening float. Count twice.
-6. **Close the session.** **Session menu → Close session**, enter **Counted cash**, tap **Close session**, then **Done**. A supervisor also sees the **Variance** here (green = balanced/over, red = short); a cashier sees only the counted figure.
-7. **Reconcile (supervisor).** A supervisor runs **Reconcile (Z-read) → Reconcile**, prints the Z-read (no approval needed — the supervisor is the manager), and taps **Finish shift** — or reconciles the session later in the ERP.
+6. **Close the session.** **Session menu → Close session**, enter what you counted (one total, or the notes and coins), tap **Close session**, then **Done**. A supervisor also sees the **Variance** here (green = balanced/over, red = short); a cashier sees only the counted figure.
+7. **Reconcile (supervisor).** A supervisor, not the person who worked the shift, reconciles the session in the ERP and gives a reason for any large difference. Where people may confirm their own shift, use **Reconcile (Z-read) → Reconcile** on the till, print the Z-read and tap **Finish shift**.
 8. **Hand over the cash** per your branch's procedure, then **Sign out** (from the **Session menu** or the **Open shift** screen).
 
 > Reprinting a receipt — from **Today's sales** or **Recent receipts** — never creates a new sale, never changes your drawer figures, and never opens the cash drawer. The drawer opens only on the first print of a sale's own receipt — see Chapter 6.

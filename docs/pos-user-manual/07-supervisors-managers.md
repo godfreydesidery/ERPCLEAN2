@@ -27,7 +27,10 @@ The table shows what the **standard** roles can do. If your administrator has ch
 | Open a shift and ring sales | Yes | No | No |
 | Record a **cash payout** (paid-out only) | Yes, with a manager's approval | No | No |
 | Record a **till expense** (by category) | Yes, with a manager's approval | No | No |
-| **Approve** a cash payout or till expense at a cashier's till | No | No | Yes |
+| **Approve** a cash payout, safe drop, added float, till expense or payment of tips | No | No | Yes |
+| **Approve** a sale over the credit limit, expired stock or a complimentary | No | Yes | Yes |
+| **Approve** removing a service charge, voiding sent items, or giving back or keeping a booking deposit | No | Yes | Yes |
+| **Sell a gift voucher** (when switched on) | Yes | Yes | Yes |
 | See the **expected cash** on the X-read and the variance at close | No | No | Yes |
 | **Close** a session (count the drawer) | Own shift | No | Yes — any session, in the ERP web app |
 | Open the **X-read** and **Z-read (reprint)** without an approval | Yes | Yes | Yes |
@@ -38,11 +41,13 @@ The table shows what the **standard** roles can do. If your administrator has ch
 | **Print** a Z-read without an approval | No | No | Yes |
 | **Approve** printing a Z-read, or an X-read for a cashier without report rights | No | No | Yes |
 | **Approve** leaving an unfinished sale unresolved | No | Yes | Yes |
-| **Reconcile (Z-read)** — post the variance to the books | No | No | Yes |
+| **Reconcile (Z-read)** — post the variance to the books | No | No | Yes, but not for their own shift unless the office allows it |
 | **Create** tills (**New till**) | No | No | Yes |
 | Sell age-restricted items without the age confirmation (**Override without check**) | No | No | Yes |
 
 > **A manager usually approves at the cashier's till rather than running one.** The standard Sales Manager and Branch Manager roles do not include opening a shift or ringing sales. A manager who also works a till needs the Cashier role as well — ask your administrator.
+
+For a pharmacy there are two more standard roles. A **Dispenser** sells, records prescriptions and can be the second person for a controlled medicine. A **Pharmacist** can do that too, and can also accept a reason to sell **without** a prescription. The Sales Manager and Branch Manager roles do not include these rights.
 
 If you expect an action and it is not there, your account does not hold the permission for it. That is a deliberate control, not a fault. Ask your administrator to grant it if your job genuinely needs it.
 
@@ -75,18 +80,35 @@ The rules the ERP enforces every time:
 | **Refund / reverse** a sale (when a cashier starts it) | **Manager approval — refund** | the invoice-void permission | Sales Manager, Branch Manager |
 | **Return items** from a sale (when a cashier starts it) | **Manager approval — item return** | the invoice-void permission | Sales Manager, Branch Manager |
 | **Exchange** items for a new sale (when a cashier starts it) | **Manager approval — item return** | the invoice-void permission | Sales Manager, Branch Manager |
-| A line discount above the company's limit | **Manager approval — discount** | the discount-override permission | Sales Manager, Branch Manager |
+| A line discount or bill discount above the company's limit | **Manager approval — discount** | the discount-override permission | Sales Manager, Branch Manager |
 | Opening the **X-read** for a cashier whose role has no report rights | **Manager approval — X-read** | the session-reconcile permission | Branch Manager |
 | Opening the **Z-read (reprint)** for a cashier whose role has no report rights | **Manager approval — Z-read** | the session-reconcile permission | Branch Manager |
 | **Printing** a Z-read (any copy) when the person signed in does not hold the session-reconcile permission — for example a cashier printing a reprint | **Manager approval — Z-read** | the session-reconcile permission | Branch Manager |
 | **Leave unresolved…** on an unfinished sale whose outcome is unknown | **Manager approval — leave a sale unresolved** | the invoice-void permission | Sales Manager, Branch Manager |
 | Recording a **Cash payout** | **Manager approval — cash payout** | the session-reconcile permission | Branch Manager |
 | Recording a **Till expense** | **Manager approval — till expense** | the session-reconcile permission | Branch Manager |
+| Recording a **Safe drop** | **Manager approval — safe drop** | the session-reconcile permission | Branch Manager |
+| Recording **Add float** | **Manager approval — add float** | the session-reconcile permission | Branch Manager |
+| Paying a waiter's tips | **Manager approval — waiter's tips** | the session-reconcile permission | Branch Manager |
+| Removing a money entry whose result is unknown | **Manager approval — remove an unknown entry** | the session-reconcile permission | Branch Manager |
+| Giving goods away as **Complimentary** | **Manager approval — complimentary** | the discount-override permission | Sales Manager, Branch Manager |
+| A sale on account over the customer's limit | **Manager approval — over credit limit** | the credit-override permission | Sales Manager, Branch Manager |
+| Selling a batch past its expiry date | **Manager approval — expired stock** | the expired-stock permission | Sales Manager, Branch Manager |
+| Voiding a sent item or cancelling a sent order | **Manager approval — void** | the order-void permission | Sales Manager, Branch Manager |
+| Moving a table to another waiter | **Manager approval — move table** | the order-void permission | Sales Manager, Branch Manager |
+| Removing the service charge | **Manager approval — service charge** | the order-void permission | Sales Manager, Branch Manager |
+| Giving a booking deposit back, or keeping it | **Manager approval — give deposit back** / **keep deposit** | the order-void permission | Sales Manager, Branch Manager |
+| Switching to offline while the server still answers | **Manager approval — sell offline** | the offline-switch permission | Sales Manager, Branch Manager |
+| Selling a medicine without a prescription | **Pharmacist approval** | the prescription-override permission | Pharmacist |
+| Controlled medicine | **Second person** | the second-person permission | Pharmacist, Dispenser |
 
 Notes on the table:
 
 - **Returns of an earlier day.** If your company allows them, the cash comes from the drawer of the till that takes the goods, on today's shift, even when a supervisor does it. Check the receipt date and the goods before you approve, and make sure broken goods are marked **Damaged**.
 - **Refunds.** A supervisor who holds the invoice-void permission and is running a till shift themselves is not asked for a second approval when they reverse a sale. A cashier may only refund sales from **their own** open shift, even with an approval — on a colleague's sale the **Refund / reverse** button does not appear at all, so you will not be called over to approve a refund the ERP would then refuse. To reverse such a sale, either the cashier who rang it does so from their own shift (with your approval), or you do it yourself from a till where **your own** shift is open. See the *Receipts and Refunds* chapter (Chapter 6).
+- **Credit.** Look at what the customer owes and what is overdue before you approve. An account **on hold** cannot be approved at the till at all.
+- **Expired stock.** Your company chooses in the ERP: a manager may approve, or it is always refused. For food and medicine, refuse.
+- **Voucher and points refunds.** Money paid by voucher or points never comes back as cash. Do not agree to a cash payout instead.
 - **Discounts.** The discount limit is set per company in the ERP and is **off** unless your administrator switches it on. The till does not know the limit; the ERP checks it when the sale is completed. See the *Selling — Supermarket* chapter (Chapter 3).
 - **Drawer reports.** By default the Cashier role *can* read its own X-read and Z-read, so the report approvals only appear if your shop has removed that right from cashiers. **Printing** a Z-read is a manager's job. A user who holds the session-reconcile permission (a Branch Manager, by default) prints it straight away with no approval box — they *are* the manager the box would ask for, so a shop with only one manager on duty can still print its Z-read. Anyone else, such as a cashier printing a **Z-read (reprint)**, sees the **Manager approval — Z-read** box and needs a Branch Manager to approve.
 - **Cash payouts and till expenses.** Every payout and expense needs a manager who can settle the till, and the approver is named on the record. A user who holds the session-reconcile permission and works a till themselves is not asked; the entry is recorded in their own name. An older till (1.5.x) records payouts and expenses without asking — update every till to 1.6.0.
@@ -106,7 +128,7 @@ Notes on the table:
 - The Cashier role holds the permission to **close** a session but **not** to **reconcile** it. A cashier counts and closes their own drawer, and the **Reconcile (Z-read)** row never appears in their menu.
 - The Branch Manager role holds the reconcile permission. **In practice the branch manager reconciles a cashier's session in the ERP web app**, on the **POS Sessions** screen. In OrbixPOS, **Reconcile (Z-read)** only appears for the person who closed the session on that till during the same sign-in — once the cashier signs out, the session can no longer be reached from the till.
 
-> **Note.** The standard Branch Manager role can close **and** reconcile a session, so one person *can* do both. Good practice — and usually store policy — is still that a manager reconciles a drawer they did **not** count.
+> **You cannot confirm your own shift.** The ERP refuses it: *You cannot confirm your own shift. Ask a supervisor to confirm it.* Another person with the reconcile permission must do it. A shop with only one manager can have the office switch this rule off.
 
 > **Reconciling is final.** It posts the variance to the general ledger and **cannot be undone**, and a reconciled session cannot be reopened or edited. Always confirm the counted figure with the cashier before you reconcile.
 
@@ -122,9 +144,11 @@ When the cashier closes the session (**☰** › **Close session** › type the 
 
 | Line | Meaning |
 |---|---|
-| **Expected** | What the ERP calculates *should* be in the drawer. Under it: *Expected = float + cash sales − payouts (cash tenders only; card & mobile money settle separately).* |
+| **Expected** | What the ERP calculates *should* be in the drawer. Under it: float + float added + cash sales − payouts − safe drops. Card and mobile money are not in it. |
 | **Counted** | What the cashier counted and typed in. |
 | **Variance** | Counted minus Expected. A green panel means the drawer balances or is over; a red panel means it is short. |
+
+If your company counts by payment type, a **Counted and system** part shows cash, mobile money and card side by side, with the difference for each. A difference in mobile money or card usually means a wrong payment type on a sale; look for it before you reconcile.
 
 The panel ends with *Reconcile (Z-read) posts this variance — supervisor.* The cashier presses **Done**, then signs out (**☰** › **Sign out**). The session is now **CLOSED** and waiting for you.
 
@@ -133,16 +157,16 @@ The panel ends with *Reconcile (Z-read) posts this variance — supervisor.* The
 1. Confirm the counted figure with the cashier.
 2. In the ERP web app, open **POS Sessions**. Filter by status **Closed** to see sessions waiting for you.
 3. Open the session and check the figures.
-4. Press **Reconcile** and confirm. The session moves to **RECONCILED** and the variance is posted.
+4. Press **Reconcile** and confirm. If the cash was short or over by more than your company allows, you must give the reason; it is kept with the shift. The session moves to **RECONCILED** and the variance is posted.
 5. The **Z-Read (Final Shift Report)** for the session is shown on the same page.
 
 ### Reconciling in OrbixPOS (when you ran and closed the shift yourself)
 
-If your account holds the reconcile permission and you closed the session on this till yourself, without signing out:
+This works only where the office lets people confirm their own shift. If it does, your account holds the reconcile permission, and you closed the session on this till yourself without signing out:
 
 1. Open the session menu (**☰**). **Reconcile (Z-read)** shows *Post the variance — this is final* (before the session is closed it reads *Close the session first*).
 2. Tap it. A **Reconcile session** box says: *This finalises the session and posts the cash variance to the general ledger. This cannot be undone — but the Z-read can be reprinted afterwards, so nothing is lost if the paper jams.*
-3. Tap **Reconcile**.
+3. If it asks for the reason for the cash difference, type it. Then tap **Reconcile**.
 4. The **Z-read** appears. Read it top to bottom:
 
    | Z-read line | What it tells you |
@@ -151,7 +175,8 @@ If your account holds the reconcile permission and you closed the session on thi
    | **Opening float** | The cash the drawer started with. |
    | **Cash sales** | The cash part of the takings. |
    | **Payouts** | Cash paid out of the drawer (shown as a deduction), with a split such as *Refund (1)*, *Paid out (2)* and *Expense (1)*. Till expenses have their own **Expense** line. |
-   | **Expected** | Float + cash sales − payouts. |
+   | **Float added** / **Safe drops** | Cash moved between the safe and the drawer. |
+   | **Expected** | Float + float added + cash sales − payouts − safe drops (cash tips and booking deposits are counted too). |
    | **Counted** | What was counted at close. |
    | **Variance** | Counted − Expected. Shown in red if the drawer was short. |
    | **N invoices** | How many sales the shift rang. |
@@ -167,7 +192,7 @@ After reconciling on the till, **☰** › **Z-read (reprint)** (*The final figu
 
 ### Session reports — past shifts at the till
 
-**☰** › **Session reports** (*Past shifts: report, Z-read copy, items sold*) lists the sessions of the last 30 days, newest first: session number, status (*Open*, *Closed*, *Reconciled*), when it opened, the cashier and its sales. It starts on **This till**; tap **Branch** to see every till at the branch you may see. It needs the permission to view sessions (`POS.SESSION.VIEW`) and the server — the row is hidden from users without that permission and greyed out while the till is offline.
+**☰** › **Session reports** (*Past shifts: report, Z-read copy, items sold*) lists the sessions of the last 30 days, newest first: session number, status (*Open*, *Closed*, *Reconciled*), when it opened, the cashier and its sales. It starts on **This till**; tap **Branch** to see every till at the branch you may see. It needs the permission to view sessions and the server — the row is hidden from users without that permission and greyed out while the till is offline.
 
 Tap a session to open its report: the status, till, cashier and times; **Net sales** with discounts, VAT and the number of paid sales; **Payment types**; **Departments**; **Waiters** (bills, guests and items voided, with their sales); how many **Items sold**; and the **Bills still open at close** — table orders not yet paid when the session closed, which are *not* in its sales. A session that is not yet reconciled is marked *Provisional*.
 
@@ -201,18 +226,26 @@ On an ERP that does not have session reports yet, the list says *This server doe
 4. Read the report: **Sales (all tenders)** with the **By tender** split, **Opening float**, **Cash sales**, **Payouts** (as a deduction, with the split by type), **Expected cash**, and the number of invoices. **Expected cash** is shown only to someone who holds the session-reconcile permission, or when such a manager approved the X-read at the till. A cashier reading their own X-read does not see it — so they count the drawer *blind*, and their count cannot be bent to match the figure. It ends with *An X-read does not close the shift and resets nothing.*
 5. Tap **Print** for a paper copy (no approval is needed to print an X-read), or **Close**. The shift carries on unchanged.
 
+The X-read also shows **Float added**, **Safe drops**, tips and booking deposits when the shift had any.
+
 An X-read works while the session is open or closed. Once it is reconciled, use the Z-read instead.
 
 ### Cash payout — recording cash that leaves the drawer
 
-**What it is.** A record of money taken *out* of the drawer mid-shift — a **Paid out**, for example a drop to the safe. There is no longer a **Refund** payout: money goes back to a customer only through **Refund / reverse** on the sale. A business expense paid from the drawer is recorded separately, as a **Till expense** (below). Any cash that leaves the drawer must be recorded, or the expected cash — and therefore the variance — will be wrong at close.
+**What it is.** A record of money taken *out* of the drawer mid-shift — a **Paid out**. Cash that goes to the safe is **not** a payout: use **Safe drop** (below). There is no longer a **Refund** payout: money goes back to a customer only through **Refund / reverse** on the sale. A business expense paid from the drawer is recorded separately, as a **Till expense** (below). Any cash that leaves the drawer must be recorded, or the expected cash — and therefore the variance — will be wrong at close.
 
 1. Open the session menu (**☰**).
 2. Tap **Cash payout** (*Cash paid out of the drawer — manager approves*). It is only available while the shift is open.
 3. Enter the **Amount (TZS)** and the **Reason (required)** — a few words saying what the cash is for. *A paid-out is booked to the ledger as an expense against the drawer, so the reason is what the entry is filed under.*
 4. Tap **Record**. A **Manager approval — cash payout** box opens; a Branch Manager types their own username and password and taps **Approve** (you are not asked if you hold the session-reconcile permission yourself). OrbixPOS confirms *Payout recorded.* or *Payout recorded and posted to the ledger.*
 
-> **No refund payouts.** A refund payout took cash out of the drawer on a typed reason alone, with no stock, sales or VAT reversed. To give money back, use **Refund / reverse** on the sale; when that is not possible at the till — a return from a shift that has already closed, or only some items coming back — record a sales return in the ERP web app. A till still on 1.5.x may show a **Refund** choice: the ERP refuses it for anyone who may not reverse sales (*A cash refund needs a supervisor…*). See the *Receipts and Refunds* chapter (Chapter 6).
+> **No refund payouts.** A refund payout took cash out of the drawer on a typed reason alone, with no stock, sales or VAT reversed. To give money back, use **Refund / reverse** on the sale; for only some items use **Return items**. When neither is possible at the till, record a sales return in the ERP web app. A till still on 1.5.x may show a **Refund** choice: the ERP refuses it for anyone who may not reverse sales (*A cash refund needs a supervisor…*). See the *Receipts and Refunds* chapter (Chapter 6).
+
+### Safe drop and Add float — moving cash to and from the safe
+
+**Safe drop** moves cash from the drawer to the safe. **Add float** brings cash from the safe to the drawer. Both are in the session menu, need a Branch Manager's approval, and show on their own lines on the X-read and Z-read. They are not expenses; the books show the money moving from the till to the safe or back.
+
+The two rows appear only when a safe is set on the till in the ERP (**POS Tills**). Do a safe drop when the drawer holds more than your shop is comfortable with, and count the cash together with the cashier.
 
 ### Till expense — business costs paid from the drawer
 
@@ -326,6 +359,22 @@ Three company-level settings also affect every till. Check them once when a shop
 | The company's **address, phone, TIN and VRN** on the company record | Those lines are left off the receipt. |
 | A **receipt printer** chosen on each till (**Server setup** on the sign-in screen: tap the version text seven times) | **Print** shows *No receipt printer set — configure one in Setup.* |
 
+### What the office can switch on for the tills
+
+These are set in the ERP web app, mostly under **Sales → Sales Settings**, for the whole company unless the table says otherwise. If a cashier says a button is missing, look here first.
+
+| Setting | What it changes at the till |
+|---|---|
+| A **safe** on the till | **Safe drop** and **Add float** appear (each till). |
+| **Count notes and coins when closing a shift** | **Close session** asks how many of each note and coin. |
+| **Cash difference allowed without a reason** | A larger difference needs a reason. |
+| **Let cashiers confirm their own shift** | Off by default. Switch it on only for a one-person shop. |
+| **Use offers at the till and on invoices**, and points and gift vouchers under **Sales → Points and Vouchers** | Off by default. The buttons appear only when they are on. |
+| **Expired stock** and **Let cashiers choose the batch** | A manager approves or it is always refused; whether the cashier may choose the batch. |
+| **Prescription medicines** and **Two people for every controlled medicine sale** | No check, allow and list for the pharmacist, or require a prescription; and whether controlled medicines need a second person. |
+| Service charge and delivery fee, under **Point of Sale → Restaurant Setup** | Restaurant tools in Chapter 4. |
+| **Offline selling** and the restaurant's **main till** | Off by default (each till). See Chapter 9. |
+
 ### What it looks like when a cashier is not provisioned
 
 | What you see | What to do |
@@ -365,7 +414,7 @@ When every till's session is **RECONCILED**, the store's cash is accounted for t
 
 > **Tip.** On a till, the session's status is at the top of the session menu (the **Status** field: OPEN, CLOSED or RECONCILED).
 
-> **Note.** Once a session is reconciled it is **final** — it cannot be reopened or edited, and you cannot top up a float mid-shift (the float is set only when the session is opened). If a reconciled session genuinely needs correcting, that is an accounting task for your administrator in the ERP.
+> **Note.** Once a session is reconciled it is **final** — it cannot be reopened or edited, and no cash can be added to it or taken from it. (While a shift is still open, use **Add float** and **Safe drop**.) If a reconciled session genuinely needs correcting, that is an accounting task for your administrator in the ERP.
 
 ---
 
@@ -390,11 +439,13 @@ The waiter is whoever holds the table when it is paid (see *Whose table is it?* 
 | Create a till | **Open shift** screen → **New till**, or ERP web **POS Tills** | Branch Manager |
 | Retire a till | ERP web app → **POS Tills** → **Deactivate** | Branch Manager / administrator |
 | Mid-shift drawer check | Session menu (**☰**) → **X-read** | Cashier (or with a Branch Manager's approval) |
+| Move cash to or from the safe | Session menu → **Safe drop** / **Add float** | Cashier, with a Branch Manager's approval |
+| Take a customer's debt payment | Session menu → **Customer account** → **Take payment** | Cashier |
 | Record cash leaving the drawer | Session menu → **Cash payout** | Cashier |
 | Record a business expense paid from the till | Session menu → **Till expense** | Cashier |
 | Review / reprint a sale | Session menu → **Today's sales** or **Recent receipts** | Anyone signed in |
 | Close (count) a drawer | Session menu → **Close session** | Cashier (own shift) |
 | Free a till a cashier left open | ERP web app → **POS Sessions** → **Close Session** | Branch Manager |
 | Restaurant sales, waiters, pending bills, flash report | ERP web app → **Point of Sale** → **Restaurant Dashboard** / **Restaurant Reports** | Managers with sales-report access |
-| Reconcile (post the variance) | ERP web app → **POS Sessions** → **Reconcile** (or on the till, for your own shift) | Branch Manager |
+| Reconcile (post the variance) | ERP web app → **POS Sessions** → **Reconcile** (on the till only where people may confirm their own shift) | Branch Manager, not the person who worked the shift |
 | Set up a cashier to sell | ERP web app | Administrator |

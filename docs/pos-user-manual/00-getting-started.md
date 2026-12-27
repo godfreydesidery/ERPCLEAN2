@@ -8,7 +8,7 @@ You do not need to read it cover to cover before your first shift. A cashier can
 
 ## What OrbixPOS Is
 
-**What it is.** OrbixPOS is the front-of-counter till program. You use it to scan or pick items, take a customer's payment (cash, card, mobile money, cheque, a split of several, or a complimentary give-away), and hand over a printed receipt. In a restaurant it also runs the floor: tables, kitchen and bar slips, and bills. It is the screen you will spend your whole shift on.
+**What it is.** OrbixPOS is the front-of-counter till program. You use it to scan or pick items, take a customer's payment (cash, card, mobile money, cheque, a split of several, on account, or a complimentary give-away; also gift vouchers and points where the shop uses them), and hand over a printed receipt. In a restaurant it also runs the floor: tables, kitchen and bar slips, and bills. It is the screen you will spend your whole shift on.
 
 **Why it exists.** A shop needs a fast, reliable till that any cashier can pick up in minutes. OrbixPOS is built for exactly that: a clean, scanner-first counter screen that does the ringing and the paying, and leaves the bookkeeping to the central system behind it.
 
@@ -55,7 +55,7 @@ A phone held sideways shows the controls beside the basket instead. Everything e
 
 *This section is for the person who sets up the till.*
 
-**What it is.** OrbixPOS for Windows comes as an installer named like `OrbixPOS-1.15.0+38-setup.exe`. The same version also comes as a zip (`OrbixPOS-1.15.0+38-windows.zip`) for a PC where the installer cannot be used; both hold the same program.
+**What it is.** OrbixPOS for Windows comes as an installer named like `OrbixPOS-<version>-setup.exe`. The same version also comes as a zip (`OrbixPOS-<version>-windows.zip`) for a PC where the installer cannot be used; both hold the same program.
 
 **Before you start.** Install the receipt printer in Windows first, using the driver that came with it (or the one your supplier recommends), and print a Windows test page so you know the printer itself works. Make sure the till PC is connected to the same network as the ERP server.
 
@@ -71,6 +71,9 @@ To upgrade to a new version:
 1. Ask the cashier to finish the sale in progress and close OrbixPOS. An open shift is kept.
 2. Run the new version's setup.exe. It replaces the installed version: do **not** uninstall first. If OrbixPOS is still open, the installer asks you to close it.
 3. Start OrbixPOS again. Your server setup, printer setup, sign-in and certificate files are kept.
+4. Check the server address (next note).
+
+> **An updated till keeps its OLD server address.** The new version does not change it. If your ERP server has moved, the till still looks for the old one, and shows *Cannot reach the ERP* or signs in to the wrong server. After every update, tap the version text at the bottom of the sign-in screen **seven times** to open **Server setup**, compare **ERP host** with the address your administrator gave you, press **Test connection**, then **Save**. This is the same on Windows and Android.
 
 A till that was set up from the zip before the installer existed is upgraded the same way: the installer finds the old copy through its shortcut and installs over it, in the same folder.
 
@@ -90,7 +93,7 @@ A till that was set up from the zip before the installer existed is upgraded the
 
 *This section is for the person who sets up the device.*
 
-**What it is.** OrbixPOS for Android is delivered as one app file named like `OrbixPOS-1.14.1+37-android.apk`. It runs on Android POS devices (Sunmi, iMin, Telpo and similar), Android tablets and phones.
+**What it is.** OrbixPOS for Android is delivered as one app file named like `OrbixPOS-<version>-android.apk`. It runs on Android POS devices (Sunmi, iMin, Telpo and similar), Android tablets and phones.
 
 **Before you start.** If the device will print, pair the printer first in Android's **Bluetooth** settings — a built-in printer of an Android POS device is usually already listed there (for example as *InnerPrinter*). Make sure the device is on the same network (Wi-Fi) as the ERP server.
 
@@ -101,7 +104,7 @@ To install:
 3. Open **OrbixPOS**. The first time, Android asks to allow **Nearby devices** — answer **Allow**, or printing cannot reach the Bluetooth printer.
 4. Carry on with **First-Run Setup** below: tap the version text at the bottom of the sign-in screen seven times to open **Server setup**.
 
-To upgrade, install the new APK over the old one. Your server setup, printer setup and sign-in are kept. The version shows at the bottom of the sign-in screen and of the **Session** menu.
+To upgrade, install the new APK over the old one. Your server setup, printer setup and sign-in are kept, **including the old server address**: check it in **Server setup** as described in the note above. The version shows at the bottom of the sign-in screen and of the **Session** menu.
 
 > **A plain `http://` server works on Android too**, for example `http://192.168.1.10:8081` on the shop's own network.
 
@@ -318,7 +321,7 @@ From left to right, the top bar contains:
 - **The session chip** — a green pill reading **Session** followed by your session number (for example `POS-0001`). It confirms your till session is open. If it shows a dash (**—**) instead of a number, the till reopened your shift without being able to load its details — see the *Starting and Ending a Shift* chapter (Chapter 2).
 - For a waiter, a **Waiter · Orders only** chip instead; for a kitchen login, **Kitchen printer · Prints slips**.
 - **The mode switcher** — a pill-shaped switch in the centre showing the business modes (**🛒 Supermarket**, **💊 Pharmacy**, **🍽 Restaurant**). The mode you are in is highlighted. On a narrow screen it is a drop-down showing the current mode (tooltip **Change mode**). A till set to *Restaurant only* shows only **🍽 Restaurant**, and a waiter or kitchen login has no mode switcher at all.
-- **The session menu button** — the **☰** icon toward the right (tooltip **Session menu**). Tap it to open the **Session** panel that slides in from the right. This holds the shift actions — **Offline sales**, **X-read**, **Cash payout**, **Till expense**, **Today's sales**, **Sales dashboard**, **Add a product**, **Recent receipts**, **Close session**, **Reconcile (Z-read)** and **Z-read (reprint)**, plus **Change my PIN** for a waiter — each one only if your account is allowed to use it. These are covered in Chapter 2.
+- **The session menu button** — the **☰** icon toward the right (tooltip **Session menu**). Tap it to open the **Session** panel that slides in from the right. This holds the shift actions — **Offline sales**, **X-read**, **Cash payout**, **Safe drop**, **Add float**, **Till expense**, **Customer account**, **Sell a gift voucher**, **Today's sales**, **Recent receipts**, **Language**, **Close session** and more — each one only if your account is allowed to use it and your shop uses it. These are covered in Chapter 2.
 - **Your avatar** — a small round badge on the far right showing your initials, so you can see at a glance who is signed in.
 
 On a screen narrower than a full till (a tablet held upright, a phone), the branch and session chips are left out to make room.
@@ -331,13 +334,24 @@ On a screen narrower than a full till (a tablet held upright, a phone), the bran
 
 > The **Session** panel (opened from **☰**) also has its own **Sign out** button at the bottom.
 
+### English or Swahili
+
+The till can work in English or Swahili. The receipt can use a different language from the screen.
+
+1. Open the **☰** menu and tap **Language** (*Screen and receipt language*). On newer tills you can also tap **Screen and receipt language** on the sign-in screen, before anyone signs in.
+2. Under **Screen language**, choose **English** or **Kiswahili**.
+3. Under **Receipt language**, choose **Same as the screen**, **English** or **Kiswahili**. Receipts, kitchen and bar slips, bills and shift reports print in this language.
+4. Tap **Save**. You see *Language changed.*
+
+The choice belongs to **this till**, not to you: the next person who signs in sees the same language. It also works offline. Product names, and some messages that come from the ERP, stay as they were written. This manual uses the English labels.
+
 ---
 
 ## The Three Business Modes
 
 **What they are.** OrbixPOS comes in three flavours of sell screen — called **business modes** — each tuned for a different kind of shop. The way you take payment, print receipts, and run your session is identical in all three; only the *register* (how you add items to the sale) changes.
 
-**Why they exist.** A grocery cashier wants to scan barcodes fast; a pharmacy needs patient and prescription details; a restaurant works in tables and order tickets. One till would feel wrong for all three, so OrbixPOS gives each its own register while keeping everything else the same — so the skills you learn in one mode carry straight over.
+**Why they exist.** A grocery cashier wants to scan barcodes fast; a pharmacy needs prescriptions and medicine checks; a restaurant works in tables and order tickets. One till would feel wrong for all three, so OrbixPOS gives each its own register while keeping everything else the same — so the skills you learn in one mode carry straight over.
 
 **When you choose a mode.** You pick a mode when you open your shift (covered in the next chapter), and you can switch between modes during your shift using the switcher in the top bar — as long as you are not in the middle of a sale.
 
@@ -346,7 +360,7 @@ On a screen narrower than a full till (a tablet held upright, a phone), the bran
 | Mode | Best for | What the register looks like |
 |---|---|---|
 | **🛒 Supermarket** | Fast, scanner-first grocery checkout | A wide, Excel-style grid of sale lines on the left with a number pad on the right. You scan or type a code and the item drops in; you can adjust quantity and discount inline. Category buttons let you browse by department. |
-| **💊 Pharmacy** | Dispensing with prescriptions | A patient/prescriber header (patient, prescriber, prescription number) above a dispensing line table, with the running totals down the side. |
+| **💊 Pharmacy** | Dispensing with prescriptions | A **Customer** tile and, where it is used, a **Prescription** button above a dispensing line table, with the running totals down the side. |
 | **🍽 Restaurant** | Table service | The floor of tables and takeaways; orders stay open on the ERP, **Send** prints kitchen and bar slips, **Bill** prints the bill, **PAY** closes the order. |
 
 > **Restaurant-only tills.** A manager can set a till to *Restaurant only* (in the restaurant **Settings**, Chapter 4). That till then shows only the Restaurant register, for everyone who signs in on it, and a new shift opens in Restaurant mode.
@@ -386,7 +400,7 @@ Now that you can connect the till, sign in, read the screen, and choose a mode, 
 
 - **Opening your shift** — picking a till, entering your opening float, and getting back into a shift that is still open (Chapter 2).
 - **Ringing a sale** — adding items in each mode, and running the restaurant floor (Chapters 3 and 4).
-- **Taking payment** — cash, card, mobile money, cheque, complimentary and split payments, and what to do when you are not sure a sale went through (Chapter 5).
+- **Taking payment** — cash, card, mobile money, cheque, on account, vouchers, points, complimentary and split payments, and what to do when you are not sure a sale went through (Chapter 5).
 - **Receipts** — printing, gift receipts, reprints, refunds and item returns (Chapter 6).
 - **Troubleshooting** — every message, its cause, and the fix (Chapter 7).
 - **Supervisors and managers** — approvals, reconciling, tills and staff set-up (Chapter 8).

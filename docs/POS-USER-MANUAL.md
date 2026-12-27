@@ -26,6 +26,7 @@ _ERPCLEAN2 — modular-monolith ERP (Spring Boot + Angular + PostgreSQL). Genera
     - [Manager approval](#manager-approval)
     - [X-read — a mid-shift drawer report](#x-read--a-mid-shift-drawer-report)
     - [Recording a cash payout](#recording-a-cash-payout)
+    - [Safe drop and Add float](#safe-drop-and-add-float)
     - [Recording a till expense](#recording-a-till-expense)
     - [Closing the session](#closing-the-session)
     - [Reconcile / Z-read (supervisor only)](#reconcile--z-read-supervisor-only)
@@ -49,10 +50,15 @@ _ERPCLEAN2 — modular-monolith ERP (Spring Boot + Angular + PostgreSQL). Genera
 5. [Taking Payment](#taking-payment)
     - [Opening the Payment screen](#opening-the-payment-screen)
     - [What you see on the Payment screen](#what-you-see-on-the-payment-screen)
-    - [The four tender types](#the-four-tender-types)
+    - [The payment types](#the-payment-types)
+    - [References for mobile money and card](#references-for-mobile-money-and-card)
     - [Task: a simple cash sale](#task-a-simple-cash-sale)
     - [Task: a single non-cash payment](#task-a-single-non-cash-payment)
     - [Task: split or multi-tender payment](#task-split-or-multi-tender-payment)
+    - [Selling on account (credit)](#selling-on-account-credit)
+    - [Bill discount](#bill-discount)
+    - [Points and gift vouchers](#points-and-gift-vouchers)
+    - [Restaurant: deposit, service charge and tip](#restaurant-deposit-service-charge-and-tip)
     - [The change preview](#the-change-preview)
     - [Completing the sale](#completing-the-sale)
     - ["Did that go through?" — the safe retry](#did-that-go-through--the-safe-retry)
@@ -76,6 +82,7 @@ _ERPCLEAN2 — modular-monolith ERP (Spring Boot + Angular + PostgreSQL). Genera
     - [A sale is refused or its outcome is unclear](#a-sale-is-refused-or-its-outcome-is-unclear)
     - [Scanning and search problems](#scanning-and-search-problems)
     - [Printer and cash drawer problems](#printer-and-cash-drawer-problems)
+    - [Customer display problems](#customer-display-problems)
     - [Reprinting a receipt (and why it never makes a new sale)](#reprinting-a-receipt-and-why-it-never-makes-a-new-sale)
     - [Good habits that prevent problems](#good-habits-that-prevent-problems)
     - [Quick reference — symptom to fix](#quick-reference--symptom-to-fix)
@@ -97,6 +104,7 @@ _ERPCLEAN2 — modular-monolith ERP (Spring Boot + Angular + PostgreSQL). Genera
     - [Going offline](#going-offline)
     - [What you can do offline](#what-you-can-do-offline)
     - [What you cannot do offline](#what-you-cannot-do-offline)
+    - [The restaurant's main till](#the-restaurants-main-till)
     - [Opening a shift while offline](#opening-a-shift-while-offline)
     - [If the till restarts during an outage](#if-the-till-restarts-during-an-outage)
     - [When the server is back](#when-the-server-is-back)
@@ -115,7 +123,7 @@ You do not need to read it cover to cover before your first shift. A cashier can
 
 ## What OrbixPOS Is
 
-**What it is.** OrbixPOS is the front-of-counter till program. You use it to scan or pick items, take a customer's payment (cash, card, mobile money, cheque, a split of several, or a complimentary give-away), and hand over a printed receipt. In a restaurant it also runs the floor: tables, kitchen and bar slips, and bills. It is the screen you will spend your whole shift on.
+**What it is.** OrbixPOS is the front-of-counter till program. You use it to scan or pick items, take a customer's payment (cash, card, mobile money, cheque, a split of several, on account, or a complimentary give-away; also gift vouchers and points where the shop uses them), and hand over a printed receipt. In a restaurant it also runs the floor: tables, kitchen and bar slips, and bills. It is the screen you will spend your whole shift on.
 
 **Why it exists.** A shop needs a fast, reliable till that any cashier can pick up in minutes. OrbixPOS is built for exactly that: a clean, scanner-first counter screen that does the ringing and the paying, and leaves the bookkeeping to the central system behind it.
 
@@ -162,7 +170,7 @@ A phone held sideways shows the controls beside the basket instead. Everything e
 
 *This section is for the person who sets up the till.*
 
-**What it is.** OrbixPOS for Windows comes as an installer named like `OrbixPOS-1.15.0+38-setup.exe`. The same version also comes as a zip (`OrbixPOS-1.15.0+38-windows.zip`) for a PC where the installer cannot be used; both hold the same program.
+**What it is.** OrbixPOS for Windows comes as an installer named like `OrbixPOS-<version>-setup.exe`. The same version also comes as a zip (`OrbixPOS-<version>-windows.zip`) for a PC where the installer cannot be used; both hold the same program.
 
 **Before you start.** Install the receipt printer in Windows first, using the driver that came with it (or the one your supplier recommends), and print a Windows test page so you know the printer itself works. Make sure the till PC is connected to the same network as the ERP server.
 
@@ -178,6 +186,9 @@ To upgrade to a new version:
 1. Ask the cashier to finish the sale in progress and close OrbixPOS. An open shift is kept.
 2. Run the new version's setup.exe. It replaces the installed version: do **not** uninstall first. If OrbixPOS is still open, the installer asks you to close it.
 3. Start OrbixPOS again. Your server setup, printer setup, sign-in and certificate files are kept.
+4. Check the server address (next note).
+
+> **An updated till keeps its OLD server address.** The new version does not change it. If your ERP server has moved, the till still looks for the old one, and shows *Cannot reach the ERP* or signs in to the wrong server. After every update, tap the version text at the bottom of the sign-in screen **seven times** to open **Server setup**, compare **ERP host** with the address your administrator gave you, press **Test connection**, then **Save**. This is the same on Windows and Android.
 
 A till that was set up from the zip before the installer existed is upgraded the same way: the installer finds the old copy through its shortcut and installs over it, in the same folder.
 
@@ -197,7 +208,7 @@ A till that was set up from the zip before the installer existed is upgraded the
 
 *This section is for the person who sets up the device.*
 
-**What it is.** OrbixPOS for Android is delivered as one app file named like `OrbixPOS-1.14.1+37-android.apk`. It runs on Android POS devices (Sunmi, iMin, Telpo and similar), Android tablets and phones.
+**What it is.** OrbixPOS for Android is delivered as one app file named like `OrbixPOS-<version>-android.apk`. It runs on Android POS devices (Sunmi, iMin, Telpo and similar), Android tablets and phones.
 
 **Before you start.** If the device will print, pair the printer first in Android's **Bluetooth** settings — a built-in printer of an Android POS device is usually already listed there (for example as *InnerPrinter*). Make sure the device is on the same network (Wi-Fi) as the ERP server.
 
@@ -208,7 +219,7 @@ To install:
 3. Open **OrbixPOS**. The first time, Android asks to allow **Nearby devices** — answer **Allow**, or printing cannot reach the Bluetooth printer.
 4. Carry on with **First-Run Setup** below: tap the version text at the bottom of the sign-in screen seven times to open **Server setup**.
 
-To upgrade, install the new APK over the old one. Your server setup, printer setup and sign-in are kept. The version shows at the bottom of the sign-in screen and of the **Session** menu.
+To upgrade, install the new APK over the old one. Your server setup, printer setup and sign-in are kept, **including the old server address**: check it in **Server setup** as described in the note above. The version shows at the bottom of the sign-in screen and of the **Session** menu.
 
 > **A plain `http://` server works on Android too**, for example `http://192.168.1.10:8081` on the shop's own network.
 
@@ -302,9 +313,45 @@ Then check it:
 
 Restaurant kitchen and bar printers are not set here; they are chosen in the restaurant's **Settings** on the floor (see the *Selling — Pharmacy and Restaurant* chapter, Chapter 4).
 
+### Setting up a customer display
+
+**What it is.** A small display that faces the customer and shows the amounts as you sell. OrbixPOS can use one on a **Windows** till, connected by a serial (COM) cable or a USB cable that Windows shows as a COM port. On Android and the web version this section does not appear. It is off until you switch it on, and it is set for each till separately.
+
+> **New: test it first.** OrbixPOS uses the commands published for common displays, but not every make and model has been tried. Always use **Test display** before opening the till with it. A display wired *through the receipt printer* is not supported: it needs its own cable to the till.
+
+**Before you start.** Plug the display in. If it has a USB cable and came with a driver, install the driver first. To see its port, open Windows **Device Manager → Ports (COM & LPT)**.
+
+1. In **Setup & diagnostics**, under **Customer display**, tick **A customer display is connected to this till**.
+2. Choose the settings:
+
+| Setting | What to choose |
+|---|---|
+| **Display type** | **Numbers only (LED)** if it can show digits but no letters. **Two lines of text** if it shows words. |
+| **Command set** (text only) | Start with **CD5220**. If the display's manual says ESC/POS or Epson, choose **ESC/POS**. **Plain text** is for a display that understands neither. |
+| **COM port** | The port the display is on, for example **COM3**. |
+| **Speed (baud)** | Usually **2400** for numbers only and **9600** for text. The display's manual or a label underneath gives the right one. |
+| **Use the TOTAL and CHANGE lights** (numbers only) | Leave it ticked. Untick it if the display has no such lights and shows odd digits. |
+| **Text between sales** (text only) | What to show when nobody is being served. Leave it empty for the shop's name. |
+
+3. Tap **Test display** and **look at the display**. A numbers display should read **12345.67**. A text display should show **TEST 1234567890** and **12,345.67** below it.
+4. If it is blank or shows rubbish, change the speed and test again, then the port, then (for text) the command set.
+
+"Sent to COM3" means the port took the message. Only the display itself can tell you that it is right.
+
+What the customer sees:
+
+| Moment | Two lines of text | Numbers only |
+|---|---|---|
+| Nobody being served | The shop's name and WELCOME | 0 |
+| You add or change an item | The item, quantity, price and line total | The total so far |
+| Payment screen open | TOTAL | The total |
+| Sale completed | PAID and CHANGE | The change |
+
+The change stays for a few seconds, or until you scan the next item. The words are in the till's screen language. The display never shows customer names, debts or the cashier's name.
+
 ### Saving
 
-Tap **Save**. The dialog closes and the host and printer settings are stored on this device together. Tap **Cancel** instead to leave everything unchanged.
+Tap **Save**. The dialog closes and the host, printer and customer display settings are stored on this device together. Tap **Cancel** instead to leave everything unchanged.
 
 > **Save does not check the connection.** The dialog lets you save an address that failed its test. Always get a green **Reachable — ERP is UP.** before you save.
 
@@ -389,7 +436,7 @@ From left to right, the top bar contains:
 - **The session chip** — a green pill reading **Session** followed by your session number (for example `POS-0001`). It confirms your till session is open. If it shows a dash (**—**) instead of a number, the till reopened your shift without being able to load its details — see the *Starting and Ending a Shift* chapter (Chapter 2).
 - For a waiter, a **Waiter · Orders only** chip instead; for a kitchen login, **Kitchen printer · Prints slips**.
 - **The mode switcher** — a pill-shaped switch in the centre showing the business modes (**🛒 Supermarket**, **💊 Pharmacy**, **🍽 Restaurant**). The mode you are in is highlighted. On a narrow screen it is a drop-down showing the current mode (tooltip **Change mode**). A till set to *Restaurant only* shows only **🍽 Restaurant**, and a waiter or kitchen login has no mode switcher at all.
-- **The session menu button** — the **☰** icon toward the right (tooltip **Session menu**). Tap it to open the **Session** panel that slides in from the right. This holds the shift actions — **Offline sales**, **X-read**, **Cash payout**, **Till expense**, **Today's sales**, **Sales dashboard**, **Add a product**, **Recent receipts**, **Close session**, **Reconcile (Z-read)** and **Z-read (reprint)**, plus **Change my PIN** for a waiter — each one only if your account is allowed to use it. These are covered in Chapter 2.
+- **The session menu button** — the **☰** icon toward the right (tooltip **Session menu**). Tap it to open the **Session** panel that slides in from the right. This holds the shift actions — **Offline sales**, **X-read**, **Cash payout**, **Safe drop**, **Add float**, **Till expense**, **Customer account**, **Sell a gift voucher**, **Today's sales**, **Recent receipts**, **Language**, **Close session** and more — each one only if your account is allowed to use it and your shop uses it. These are covered in Chapter 2.
 - **Your avatar** — a small round badge on the far right showing your initials, so you can see at a glance who is signed in.
 
 On a screen narrower than a full till (a tablet held upright, a phone), the branch and session chips are left out to make room.
@@ -402,13 +449,24 @@ On a screen narrower than a full till (a tablet held upright, a phone), the bran
 
 > The **Session** panel (opened from **☰**) also has its own **Sign out** button at the bottom.
 
+### English or Swahili
+
+The till can work in English or Swahili. The receipt can use a different language from the screen.
+
+1. Open the **☰** menu and tap **Language** (*Screen and receipt language*). On newer tills you can also tap **Screen and receipt language** on the sign-in screen, before anyone signs in.
+2. Under **Screen language**, choose **English** or **Kiswahili**.
+3. Under **Receipt language**, choose **Same as the screen**, **English** or **Kiswahili**. Receipts, kitchen and bar slips, bills and shift reports print in this language.
+4. Tap **Save**. You see *Language changed.*
+
+The choice belongs to **this till**, not to you: the next person who signs in sees the same language. It also works offline. Product names, and some messages that come from the ERP, stay as they were written. This manual uses the English labels.
+
 ---
 
 ## The Three Business Modes
 
 **What they are.** OrbixPOS comes in three flavours of sell screen — called **business modes** — each tuned for a different kind of shop. The way you take payment, print receipts, and run your session is identical in all three; only the *register* (how you add items to the sale) changes.
 
-**Why they exist.** A grocery cashier wants to scan barcodes fast; a pharmacy needs patient and prescription details; a restaurant works in tables and order tickets. One till would feel wrong for all three, so OrbixPOS gives each its own register while keeping everything else the same — so the skills you learn in one mode carry straight over.
+**Why they exist.** A grocery cashier wants to scan barcodes fast; a pharmacy needs prescriptions and medicine checks; a restaurant works in tables and order tickets. One till would feel wrong for all three, so OrbixPOS gives each its own register while keeping everything else the same — so the skills you learn in one mode carry straight over.
 
 **When you choose a mode.** You pick a mode when you open your shift (covered in the next chapter), and you can switch between modes during your shift using the switcher in the top bar — as long as you are not in the middle of a sale.
 
@@ -417,7 +475,7 @@ On a screen narrower than a full till (a tablet held upright, a phone), the bran
 | Mode | Best for | What the register looks like |
 |---|---|---|
 | **🛒 Supermarket** | Fast, scanner-first grocery checkout | A wide, Excel-style grid of sale lines on the left with a number pad on the right. You scan or type a code and the item drops in; you can adjust quantity and discount inline. Category buttons let you browse by department. |
-| **💊 Pharmacy** | Dispensing with prescriptions | A patient/prescriber header (patient, prescriber, prescription number) above a dispensing line table, with the running totals down the side. |
+| **💊 Pharmacy** | Dispensing with prescriptions | A **Customer** tile and, where it is used, a **Prescription** button above a dispensing line table, with the running totals down the side. |
 | **🍽 Restaurant** | Table service | The floor of tables and takeaways; orders stay open on the ERP, **Send** prints kitchen and bar slips, **Bill** prints the bill, **PAY** closes the order. |
 
 > **Restaurant-only tills.** A manager can set a till to *Restaurant only* (in the restaurant **Settings**, Chapter 4). That till then shows only the Restaurant register, for everyone who signs in on it, and a new shift opens in Restaurant mode.
@@ -457,7 +515,7 @@ Now that you can connect the till, sign in, read the screen, and choose a mode, 
 
 - **Opening your shift** — picking a till, entering your opening float, and getting back into a shift that is still open (Chapter 2).
 - **Ringing a sale** — adding items in each mode, and running the restaurant floor (Chapters 3 and 4).
-- **Taking payment** — cash, card, mobile money, cheque, complimentary and split payments, and what to do when you are not sure a sale went through (Chapter 5).
+- **Taking payment** — cash, card, mobile money, cheque, on account, vouchers, points, complimentary and split payments, and what to do when you are not sure a sale went through (Chapter 5).
 - **Receipts** — printing, gift receipts, reprints, refunds and item returns (Chapter 6).
 - **Troubleshooting** — every message, its cause, and the fix (Chapter 7).
 - **Supervisors and managers** — approvals, reconciling, tills and staff set-up (Chapter 8).
@@ -543,6 +601,7 @@ The app creates the session and takes you to the register. The button shows a bu
 |---|---|
 | **Pick a till first.** | You pressed **Open session** without selecting a till tile. Tap a free till, then try again. |
 | **This till already has an OPEN session.** | Someone opened a shift on that till a moment ago. Tap **Refresh**, then pick a free till. |
+| **You already have a shift open on …. Close it before you open another.** | One person can have only one open shift, so that one person answers for each drawer. Go back to the till named in the message, count that drawer and close the shift, or ask a supervisor to close it. |
 | **You do not have permission for this action.** | Your account is not allowed to open a shift. Ask your administrator to check your role. |
 | An amber strip: "We couldn't check whether you already have a shift open. If your till shows as in use, open it again from the list below." | The till could not look up your open shift when you signed in. If one of the tiles shows **· Your shift**, tap it and choose **Resume shift**. You can close the strip with its **×**. |
 
@@ -633,7 +692,7 @@ On a narrow screen the store and session chips are left out; the session number 
 
 ## The session menu
 
-**What it is.** The session menu is a side panel that holds every shift-level action that is not part of ringing a sale: drawer reports, cash payouts, till expenses, sales look-ups, offline sales, and closing or reconciling the drawer.
+**What it is.** The session menu is a side panel that holds every shift-level action that is not part of ringing a sale: drawer reports, money in and out of the drawer, till expenses, customer accounts, sales look-ups, offline sales, the language, and closing or reconciling the drawer.
 
 **How to open it.** On the register's top bar, tap the **Session menu** button — the ☰ icon near your avatar on the right. The **Session** panel slides in from the right. Tap the **✕** at its top (tooltip "Close the session menu"), or tap the dimmed area beside it, to close it again.
 
@@ -653,14 +712,21 @@ Below the facts is the list of actions. **You only see the actions your account 
 | **Offline sales** | How many offline sales are waiting to be sent, the last sync, sales the server held, and the offline switch. See Chapter 9. | Tills allowed to sell offline (and any till that still holds offline sales). Not shown to waiters. |
 | **Change my PIN** | Sets or changes your own 4-digit sign-in PIN (see Chapter 4). | Waiters. |
 | **X-read** | A mid-shift drawer report. Resets nothing. A cashier's X-read leaves out the expected cash. | Anyone working the till. A cashier without permission to view sessions needs a manager's approval each time. |
-| **Cash payout** | Records cash leaving the drawer (a paid-out, for example a drop to the safe). Reason required; a manager approves it at the till. | Cashiers allowed to open shifts. Only while the session is OPEN. |
+| **Cash payout** | Records cash leaving the drawer (a paid-out). Reason required; a manager approves it at the till. | Cashiers allowed to open shifts. Only while the session is OPEN. |
+| **Safe drop** | Moves cash from the drawer to the safe. A manager approves it. | The same people, when the office has set up a safe for this till. |
+| **Add float** | Moves cash from the safe into the drawer, for example when you run out of change. A manager approves it. | As **Safe drop**. |
 | **Till expense** | Records cash paid out of the drawer for a business expense, under a category (transport, cleaning, …). A manager approves it at the till. | Anyone allowed to record till expenses (the standard Cashier role is). Only while the session is OPEN. |
+| **Pay waiter's tips** | Hands a waiter their tips from the drawer (see Chapter 4). | Restaurant tills. Needs the server. |
+| **Sold out today** | Marks what the kitchen has finished, or how many are left (see Chapter 4). | Kitchen and restaurant managers. |
+| **Sell a gift voucher** | Takes money now for a voucher to be spent later (see Chapter 5). | Cashiers, when the office has switched vouchers on. |
+| **Customer account** | Shows what a customer owes and takes a debt payment (see Chapter 5). | Anyone allowed to see customer accounts. Not shown to waiters. Needs the server. |
 | **Today's sales** | Lists today's sales at this branch, reprints a receipt, and opens it for a refund or item return. | Anyone allowed to view sales invoices (the standard Cashier role is). |
 | **Sales dashboard** | This branch's sales for today, yesterday, the last 7 days, this month or chosen dates (see below). Also on the **Open shift** screen, without a shift. | Anyone allowed to view sales invoices. |
 | **Add a product** | Creates a new product from the till: name, price, department, unit, VAT, track stock, barcode and code (see Chapter 3). | Anyone allowed to manage products (usually purchasing staff and administrators). |
 | **Recent receipts** | Reprints a receipt saved on **this device** (works offline). | Everyone. |
+| **Language** | Chooses English or Swahili for the screen and for the receipts of this till (see Chapter 1). | Everyone. |
 | **Close session** | Count the drawer; the server computes the variance. | Anyone allowed to close sessions. Only while OPEN. |
-| **Reconcile (Z-read)** | Posts the variance to the accounts and finalises the session. | **Supervisors only.** Only after the session is CLOSED. |
+| **Reconcile (Z-read)** | Posts the variance to the accounts and finalises the session. | **Supervisors only.** Only after the session is CLOSED. You cannot confirm your own shift unless the office allows it. |
 | **Z-read (reprint)** | Shows and reprints the final figures again. | Anyone working the till (a manager's approval may be needed). Only after the session is RECONCILED. |
 | **Session reports** | Past shifts of this till (or the branch): the full report, a Z-read copy and the items sold. | Anyone allowed to view sessions. Needs the server. |
 
@@ -695,9 +761,9 @@ The till stays signed in as you throughout — the dialog says "You stay signed 
 | **That user is not allowed to approve this action.** | The password was right, but that person may not approve this — or the person signed in at the till tried to approve their own action. The approver must be a **different person** who holds the supervisor right for this action. |
 | **Too many failed approval attempts. Please wait a moment and try again.** | Several wrong attempts in a row. Wait, then try again. |
 
-For drawer reports, cash payouts and till expenses, the approver must be someone allowed to reconcile tills (a supervisor or branch manager). If a report is still refused after approval, the till shows **That approval was not accepted. Ask a supervisor who can reconcile the till.** The full list of actions that need a manager is in the *For Supervisors and Store Managers* chapter (Chapter 8).
+For drawer reports, cash payouts, safe drops, added float and till expenses, the approver must be someone allowed to reconcile tills (a supervisor or branch manager). If a report is still refused after approval, the till shows **That approval was not accepted. Ask a supervisor who can reconcile the till.** The full list of actions that need a manager is in the *For Supervisors and Store Managers* chapter (Chapter 8).
 
-> **Cash leaving the drawer always has a second name on it.** Every **Cash payout** and **Till expense** asks for a manager's approval before it is recorded, and the manager who approved it is named on the record. If you are yourself allowed to reconcile tills (a supervisor or branch manager working a till), you are not asked — the payout is recorded in your own name.
+> **Cash leaving the drawer always has a second name on it.** Every **Cash payout**, **Safe drop**, **Add float** and **Till expense** asks for a manager's approval before it is recorded, and the manager who approved it is named on the record. If you are yourself allowed to reconcile tills (a supervisor or branch manager working a till), you are not asked — the payout is recorded in your own name.
 
 ---
 
@@ -726,9 +792,12 @@ For drawer reports, cash payouts and till expenses, the approver must be someone
    | **Opening float** | The cash you declared at open. |
    | **Cash sales** | The cash part of your sales — the only part that ends up in the drawer. |
    | **Payouts** | Cash that has left the drawer, shown as a negative, with a line for each type — **Paid out**, **Expense**, and **Refund** (cash given back for returned items) — with how many of each, for example **Paid out (2)**. |
-   | **Expected cash** | What the server says should be in the drawer right now: float + cash sales − payouts. **Shown only to a supervisor** (someone allowed to reconcile the till) or when a manager approved this X-read at the till. A cashier counts the drawer *blind* — without knowing the figure — so the count is honest. |
+   | **Float added** / **Safe drops** | Cash moved from the safe into the drawer, and from the drawer to the safe. |
+   | **Waiters' tips (not in sales)** / **Tips in cash** | Restaurant tips. They are not sales, but tips left in cash are in the drawer. |
+   | **Booking deposits in cash** | Deposits taken for restaurant bookings. |
+   | **Expected cash** | What the server says should be in the drawer right now: float + float added + cash sales − payouts − safe drops, with cash tips and deposits counted too. **Shown only to a supervisor** (someone allowed to reconcile the till) or when a manager approved this X-read at the till. A cashier counts the drawer *blind* — without knowing the figure — so the count is honest. |
 
-   The footer shows how many invoices have been rung (for example `23 invoices`) and the reminder "An X-read does not close the shift and resets nothing."
+   Lines that do not apply to your shift are left out. The footer shows how many invoices have been rung (for example `23 invoices`) and the reminder "An X-read does not close the shift and resets nothing."
 4. To print it, tap **Print** (on a Windows till or an Android device; not on the web version). You see **Printed.** — or **No receipt printer set — configure one in Setup.** if no printer is set up.
 5. Tap **Close** to dismiss the report. Nothing has changed — your shift is still open.
 
@@ -738,9 +807,11 @@ For drawer reports, cash payouts and till expenses, the approver must be someone
 
 ## Recording a cash payout
 
-**What it is.** A *cash payout* (a **Paid out**) records money physically leaving the drawer during the shift that is not change on a sale and not a business expense — for example a drop to the safe. It reduces the cash the server expects in the drawer, and it is booked to the ledger as an expense against the drawer, filed under the reason you type — so the reason matters.
+**What it is.** A *cash payout* (a **Paid out**) records money physically leaving the drawer during the shift that is not change on a sale, not a drop to the safe and not a business expense. It reduces the cash the server expects in the drawer, and it is booked to the ledger as an expense against the drawer, filed under the reason you type — so the reason matters.
 
 > **A cash payout is never a refund.** To give a customer their money back, open the sale in **Today's sales** (or its receipt) and use **Return items** or **Refund / reverse** — see Chapter 6. That puts the stock back and corrects the sales and VAT figures; a payout does none of that. The **Cash payout** box says so at the top.
+
+> Putting cash in the safe is a **Safe drop**, not a cash payout. A payout is booked as an expense; a safe drop is still the shop's money, only in another place. If **Safe drop** is not in your menu, no safe is set up for this till: ask your supervisor how to record it.
 
 > Paying for something the business needs out of the till — transport, cleaning, a small repair — is a **till expense**, not a cash payout. Use **Till expense** (see **Recording a till expense** below) so the cost is filed under the right category.
 
@@ -752,7 +823,7 @@ For drawer reports, cash payouts and till expenses, the approver must be someone
 
 1. Open the **Session menu** and tap **Cash payout** ("Cash paid out of the drawer — manager approves").
 2. In **Amount (TZS)**, type how much cash is leaving, digits only. It must be greater than zero.
-3. In **Reason (required)**, type what the cash is for — for example `drawer-to-safe drop`. A few words at least.
+3. In **Reason (required)**, type what the cash is for — for example `given to the owner`. A few words at least.
 4. Tap **Record**. The **Manager approval — cash payout** prompt opens: the manager types their own username and password and taps **Approve**.
 5. Count out and remove the cash from the drawer.
 
@@ -765,6 +836,23 @@ You will see **Payout recorded.** (or **Payout recorded and posted to the ledger
 | **That manager is not authorised to approve cash out of the till.** | The person who approved may not settle the till. Ask a manager who can reconcile the till. |
 | **Cash payout** is faded with "Only while the session is open" | The shift has already been closed or reconciled — payouts are only allowed while OPEN. |
 | A message saying the session is not OPEN | Same cause: the shift was closed. |
+
+---
+
+## Safe drop and Add float
+
+**What they are.** A **Safe drop** moves cash from your drawer to the shop's safe, so that too much money does not sit in the drawer. **Add float** moves cash from the safe to your drawer, usually because you have run out of change. Neither is a sale or an expense: the money only changes place.
+
+You see both rows only when the office has set up a safe for this till. The shift must be **OPEN** and the till online.
+
+1. For a safe drop, count the cash and put it in the safe. For added float, take the cash from the safe and put it in the drawer.
+2. Open the **Session menu** and tap **Safe drop** or **Add float**.
+3. Type the **Amount (TZS)**. A **Note (optional)** can say more.
+4. Tap **Record**. A manager approves in the **Manager approval — safe drop** or **Manager approval — add float** box (not asked if you may yourself reconcile the till).
+
+You see *Safe drop recorded: …* or *Float added: …*. The cash expected in your drawer changes by the same amount, and both show on the X-read and the Z-read.
+
+> **If the server does not answer**, a **Finish this first** box says the entry may or may not be recorded. Press **Send again**. It is never recorded twice. **Later** leaves it for now, but you are asked again before the next such entry. **Remove it** needs a manager.
 
 ---
 
@@ -811,7 +899,7 @@ The expense appears on the **X-read** and **Z-read** as its own **Expense** line
 
 **How it works.** You enter the counted cash; OrbixPOS sends it to the server. The server computes:
 
-- **Expected cash** = opening float + cash sales − payouts
+- **Expected cash** = opening float + float added + cash sales − payouts − safe drops (cash tips and booking deposits are counted too)
 - **Variance** = counted cash − expected cash
 
 A **positive** variance means the drawer is **over** (more cash than expected); a **negative** variance means it is **short** (less cash than expected); **zero** means it balances exactly.
@@ -823,18 +911,23 @@ A **positive** variance means the drawer is **over** (more cash than expected); 
 3. The till may stop you first with one of these:
    - **Sync before closing** — the shift still has offline sales that have not reached the server ("Close it once they have synced, so the Z-report includes them."). Tap **Sync now**, wait until they have gone, and try again. See Chapter 9.
    - **N restaurant orders are still open** — it lists the tables and takeaways, and says "They stay open for the next shift and are paid from any till. Close this session anyway?" Tap **Back** to go and settle them, or **Close session** to carry on; the orders are not lost.
-4. In the **Close session** dialog ("Count the drawer and enter the cash total."), type the figure into **Counted cash (TZS)**, digits only.
+4. In the **Close session** dialog, enter what you counted. Which boxes you see depends on how the office set up your company:
+   - **One total** ("Count the drawer and enter the cash total."): type the figure into **Counted cash (TZS)**, digits only.
+   - **By notes and coins** ("Count the notes and coins in the drawer. Enter how many of each."): type **how many** of each note and coin you have, not their value. The till adds them up and shows **Cash counted**.
+   - **Mobile money total (TZS), optional** and **Card total (TZS), optional**: type the totals from the mobile money phone and the card machine. Leave a box empty if you did not check it. Do not type 0 unless the total really is zero.
 5. Tap **Close session**.
 
 The dialog now reads **Session closed** and shows the result:
 
 | Line | What it means |
 |---|---|
-| **Expected** | What the server expected to be in the drawer. A note explains: "Expected = float + cash sales − payouts (cash tenders only; card & mobile money settle separately)." |
+| **Expected** | What the server expected to be in the drawer. A note under it shows how it was worked out: float + float added + cash sales − payouts − safe drops. Card and mobile money are not in it. |
 | **Counted** | The figure you entered. |
 | **Variance** | Counted − expected. Shown in **green** when the drawer balances or is over, and in **red** when it is short. |
 
-**Expected** and **Variance** are shown only to someone allowed to reconcile the till. A cashier sees just the **Counted** figure and the note "Session closed. A supervisor will check the count and settle the drawer." — the supervisor sees the result when they reconcile.
+If you also counted mobile money or card, a **Counted and system** part shows each payment type: what was counted, what the system has, and the difference.
+
+**Expected** and **Variance** are shown only to someone allowed to reconcile the till. In the same way, a cashier sees only what they counted in **Counted and system**. A cashier sees just the **Counted** figure and the note "Session closed. A supervisor will check the count and settle the drawer." — the supervisor sees the result when they reconcile.
 
 Under the variance, a note reminds the supervisor: *"Reconcile (Z-read) posts this variance — supervisor."*
 
@@ -842,8 +935,8 @@ Under the variance, a note reminds the supervisor: *"Reconcile (Z-read) posts th
 
 **What next.** The session is now CLOSED and no more sales can be rung on it.
 
-- If you are a supervisor allowed to reconcile, carry straight on with **Reconcile (Z-read)** below.
-- If not, open the **Session menu** and **Sign out**. A supervisor reconciles your closed session in the ERP (the **POS Sessions** screen). When you or the next cashier sign in, the **Open shift** screen appears and the till is free.
+- If you may reconcile **and** your company lets people confirm their own shift, carry straight on with **Reconcile (Z-read)** below.
+- In every other case, open the **Session menu** and **Sign out**. A supervisor reconciles your closed session in the ERP (the **POS Sessions** screen). When you or the next cashier sign in, the **Open shift** screen appears and the till is free.
 
 | What you see | What to do |
 |---|---|
@@ -863,16 +956,19 @@ Under the variance, a note reminds the supervisor: *"Reconcile (Z-read) posts th
 
 **When it happens.** Once, after the session has been **CLOSED**, by a supervisor (a user allowed to reconcile). Cashiers without that right do not see **Reconcile (Z-read)** in their menu at all.
 
+**Not your own shift.** The person who worked the shift cannot confirm it. If you try, you see *You cannot confirm your own shift. Ask a supervisor to confirm it.* A small shop with only one person can ask the office to allow it.
+
 **How it works.** The supervisor confirms, and the server posts a balanced entry for any non-zero variance (an **over** to cash-over, a **short** to cash-short), then returns the Z-read. If the variance is exactly zero, nothing is posted. **This cannot be undone.**
 
-> In OrbixPOS, **Reconcile (Z-read)** works on the session that is open on this till under the signed-in account — typically a supervisor who worked the till themselves. To reconcile a cashier's session, a supervisor normally uses the **POS Sessions** screen in the ERP.
+> In OrbixPOS, **Reconcile (Z-read)** works on the shift of the person signed in on this till, so it is useful only where people may confirm their own shift. To reconcile a cashier's session, a supervisor uses the **POS Sessions** screen in the ERP.
 
 ### Step by step (supervisor)
 
 1. Make sure the session has already been **closed** (its status reads **CLOSED**). Until then the menu row is faded with "Close the session first".
 2. Open the **Session menu** and tap **Reconcile (Z-read)** ("Post the variance — this is final").
 3. Read the **Reconcile session** confirmation: *"This finalises the session and posts the cash variance to the general ledger. This cannot be undone — but the Z-read can be reprinted afterwards, so nothing is lost if the paper jams."*
-4. Tap **Reconcile** to proceed, or **Cancel** to back out.
+4. If the cash did not match, the box shows **Cash difference: …** and asks why. When it says **Reason for the difference (required)**, the difference is larger than your company allows without one: type at least 3 letters. The reason is kept with the shift.
+5. Tap **Reconcile** to proceed, or **Cancel** to back out.
 
 The dialog now shows the **Z-read** report:
 
@@ -882,6 +978,8 @@ The dialog now shows the **Z-read** report:
 | **Opening float** | The cash declared at open. |
 | **Cash sales** | The cash part of the sales. |
 | **Payouts** | Cash paid out, as a negative, with a line per payout type (**Paid out**, **Expense**, **Refund** for returned items). |
+| **Float added** / **Safe drops** | Cash moved between the safe and the drawer. |
+| Tips and deposits | Restaurants only: waiters' tips and booking deposits, which are not sales. |
 | **Expected** | The expected drawer cash. |
 | **Counted** | The cash counted at close. |
 | **Variance** | Counted − expected (red if short). |
@@ -899,15 +997,19 @@ The paper Z-read carries the same drawer figures, with the session number, cashi
 | **DEPARTMENTS** | Sales per kitchen or bar station the items were sent to. Items never sent to a station (for example counter sales) show as **Unassigned**. |
 | **TEAM MEMBERS** | Sales per waiter — or the cashier, for counter sales — with how many sales each one made, for example *Asha (14)*. |
 
-Each section adds up to the shift's total sales. A section with nothing in it is left out, and every line fits 58 mm and 80 mm paper. The Z-read ends with signature lines for the **Cashier** and the **Manager**, and *\*\*\* NOT A FISCAL RECEIPT \*\*\**. These sales sections appear on the printed Z-read; the on-screen Z-read shows the drawer figures.
+It also prints **COUNTED AND SYSTEM** (each payment type that was counted, beside the system's figure), and the number and value of voided sales and of returns.
 
-5. To print the Z-read, tap **Print** (on a Windows till or an Android device). Printing a Z-read is a manager's job, and since you are allowed to reconcile tills (a Branch Manager is, by default), you are that manager: it prints straight away, with no approval dialog. (A cashier who prints a Z-read *reprint* is asked for a manager's approval instead — see **Reprinting the Z-read** below.)
-6. Tap **Finish shift**. The session is RECONCILED and OrbixPOS returns you to the **Open shift** screen, ready for the next shift.
+Each sales section adds up to the shift's total sales. A section with nothing in it is left out, and every line fits 58 mm and 80 mm paper. The Z-read ends with signature lines for the **Cashier** and the **Manager**, and *\*\*\* NOT A FISCAL RECEIPT \*\*\**. These sales sections appear on the printed Z-read; the on-screen Z-read shows the drawer figures.
+
+6. To print the Z-read, tap **Print** (on a Windows till or an Android device). Printing a Z-read is a manager's job, and since you are allowed to reconcile tills (a Branch Manager is, by default), you are that manager: it prints straight away, with no approval dialog. (A cashier who prints a Z-read *reprint* is asked for a manager's approval instead — see **Reprinting the Z-read** below.)
+7. Tap **Finish shift**. The session is RECONCILED and OrbixPOS returns you to the **Open shift** screen, ready for the next shift.
 
 | What you see | What to do |
 |---|---|
 | **Reconcile (Z-read)** is not in the menu | Your account cannot reconcile. Ask a supervisor. |
 | **Session must be CLOSED before reconciliation.** | The session has not been counted yet. Close it first. |
+| **You cannot confirm your own shift. Ask a supervisor to confirm it.** | Leave the shift closed and sign out. A supervisor confirms it in the ERP. |
+| **Give the reason for the cash difference (at least 3 letters).** | Type why the drawer was short or over, then tap **Reconcile** again. |
 | An error about missing accounts setup | The cash-over/short accounts are not set up on the server, so the reconcile is refused rather than posting an incomplete entry. Ask your administrator to complete the accounts setup, then try again. |
 
 > Once a session is RECONCILED it is final and locked. To keep selling, open a fresh session (a new shift) on the till.
@@ -944,11 +1046,11 @@ Work through this every time you finish a shift:
 
 1. **Finish open work.** Complete or clear any sale in progress, recall and finish or clear any sale on hold, and answer any **Unfinished sale** prompt. In a restaurant, check which tables are still open — they carry over to the next shift, but make sure none is forgotten.
 2. **Send offline sales.** If the till sold offline, make sure **Offline sales** shows nothing waiting — a shift with unsent offline sales cannot be closed.
-3. **Record any last payouts and expenses.** If you removed cash for a safe drop, record it via **Cash payout** (money back to a customer goes through **Return items** or **Refund / reverse**, never a payout); if you paid a business cost from the till, record it via **Till expense** — so the expected figure is right.
+3. **Record any last payouts and expenses.** If you put cash in the safe, record it with **Safe drop**. Record other cash taken out with **Cash payout** (money back to a customer goes through **Return items** or **Refund / reverse**, never a payout); if you paid a business cost from the till, record it via **Till expense** — so the expected figure is right.
 4. **(Optional) Run an X-read.** **Session menu → X-read** to check the sales and payouts so far. A cashier's X-read does not show the expected cash: count the drawer *blind* and let the supervisor compare.
 5. **Count the drawer.** Count all cash, including the opening float. Count twice.
-6. **Close the session.** **Session menu → Close session**, enter **Counted cash**, tap **Close session**, then **Done**. A supervisor also sees the **Variance** here (green = balanced/over, red = short); a cashier sees only the counted figure.
-7. **Reconcile (supervisor).** A supervisor runs **Reconcile (Z-read) → Reconcile**, prints the Z-read (no approval needed — the supervisor is the manager), and taps **Finish shift** — or reconciles the session later in the ERP.
+6. **Close the session.** **Session menu → Close session**, enter what you counted (one total, or the notes and coins), tap **Close session**, then **Done**. A supervisor also sees the **Variance** here (green = balanced/over, red = short); a cashier sees only the counted figure.
+7. **Reconcile (supervisor).** A supervisor, not the person who worked the shift, reconciles the session in the ERP and gives a reason for any large difference. Where people may confirm their own shift, use **Reconcile (Z-read) → Reconcile** on the till, print the Z-read and tap **Finish shift**.
 8. **Hand over the cash** per your branch's procedure, then **Sign out** (from the **Session menu** or the **Open shift** screen).
 
 > Reprinting a receipt — from **Today's sales** or **Recent receipts** — never creates a new sale, never changes your drawer figures, and never opens the cash drawer. The drawer opens only on the first print of a sale's own receipt — see Chapter 6.
@@ -981,11 +1083,27 @@ Before you can sell, you must be signed in and have an **open shift** (a cash se
 | Line grid | Left, below the search bar | One row per basket line, with the columns **# · CODE · ITEM · UNIT · QTY · PRICE · DISC · TOTAL** and two action columns. |
 | Total card | Top-right | The big running total under **TOTAL (TZS)**, the line and item counts, and the reminder *preview — ERP is authoritative*. |
 | Customer chip | Right, under the total | Shows who the sale is for. Tap to change. |
-| **× Qty** / **− Disc** toggle | Right, mid-panel | Chooses what the number pad will set on the selected line. |
+| **× Qty** / **= Amount** / **− Disc** toggle | Right, mid-panel | Chooses what the number pad will set on the selected line. |
 | **Approve discount…** | Right, under the toggle | Appears only when the selected line has a discount. See section 3.5. |
-| Number box and keys | Right, lower | The number you are keying, the digits **0–9**, the **.** key, a backspace key, plus **Clear** and **Set qty** / **Set disc**. |
+| Number box and keys | Right, lower | The number you are keying, the digits **0–9**, the **.** key, a backspace key, plus **Clear** and **Set qty** / **Set amount** / **Set disc**. |
 | **Hold** / **Recall** keys | Right, under the number pad | Put the basket aside and bring it back later. See section 6a. |
 | **PAY** button | Bottom-right, dark blue | Shows the preview total and opens payment for the basket. |
+
+### Keyboard keys
+
+On a Windows till you can work without the mouse. These keys do the same as the buttons:
+
+| Key | What it does |
+|---|---|
+| **F2** | Go to the search bar |
+| **F4** | Key a quantity for the selected line |
+| **F6** | Change the unit of the selected line |
+| **F7** | Recall a sale on hold |
+| **F8** | Void the selected line, or bring it back |
+| **F9** | Put the sale on hold |
+| **F12** | **PAY** |
+
+The keys do nothing while a window is open on top of the register. On the Pharmacy register only **F2** and **F12** work.
 
 > **Tip.** When the basket is empty the grid shows a shopping-cart icon and the words **Scan or search to add items**. That is your cue that nothing has been added yet.
 
@@ -995,8 +1113,8 @@ Before you can sell, you must be signed in and have an **open shift** (a cash se
 
 There are several ways to put a product in the basket, and the search bar handles all of them. You do not pick a method — you just scan or type, and the till works out what you meant:
 
-1. If what you entered **looks like a barcode** (only digits, at least 6 of them), the till first asks the ERP for that barcode.
-2. Otherwise — or if no barcode matches — the till **searches** the product list on the ERP server. An exact product **code** match is added straight away; a single match is added straight away; several matches open a list for you to choose from.
+1. The till first looks for a **barcode** that matches what you entered, short barcodes and barcodes with letters included.
+2. If no barcode matches, the till **searches** the product list on the ERP server. An exact product **code** match is added straight away; a single match is added straight away; several matches open a list for you to choose from.
 
 Products and prices are read from the ERP. The prices in the basket are always read fresh; the prices shown in the search list are refreshed after every sale and at least every five minutes. So a price change made in the back office reaches the till within a few minutes, without restarting it.
 
@@ -1030,7 +1148,7 @@ You can also change a line to a pack by hand — see section 3.4.
 
 **How it works.** Scan the scale label exactly as you would any barcode. The item is added as its **own** line with the weighed quantity already filled in (for example 1.250 kg). It is never merged into another line, because each weighed pack is different.
 
-> **Price labels are not accepted.** Some scales print a label with the **price** built in instead of the weight. The till refuses these and shows *Price-embedded labels aren't supported yet — enter [product] manually.* Nothing is added. Search for the product by name or code instead and key the quantity yourself (section 3.3).
+> **Labels with a price.** Some scales print the **price** in the barcode instead of the weight. Scan them the same way. The line totals exactly the price on the label, and the till works out the weight from today's price. If the price has changed since the label was printed, the customer still pays what the label says. This works for goods sold by weight, volume or length. An item sold in whole pieces is refused, so key its quantity instead.
 
 > **Tip.** If a scale label is wrong, weigh the item again and scan the new label, then remove the old line (see section 3.7).
 
@@ -1057,6 +1175,16 @@ If you type and press **Enter** before the list has appeared, the till adds the 
 
 > **"No match" and "Can't reach the ERP" are different.** *No match for "…"* means the ERP answered and has no such product. If the till could not reach the ERP at all — the network dropped for a moment — you see **Can't reach the ERP — check the connection.** instead. The product may well exist: check the network cable or Wi-Fi and scan again.
 
+#### Items in several colours or sizes
+
+When an item comes in several colours or sizes, the list shows it **once**, with the words **Several options**.
+
+1. Tap the row, or press **Enter** on it. A window opens with every colour and size sold at your branch, each with its price and stock.
+2. Tap a value at the top, for example *Blue*, to shorten the list.
+3. Tap the one the customer wants. It goes into the basket.
+
+Scanning the barcode, or typing the full code, still adds that exact item without asking. This also works while the till is offline. The Pharmacy and Restaurant registers ask which one in the same way. If a choice at the top leaves nothing, you see *None like that. Change the choice above.*
+
 ### 2.5 Type an exact code
 
 **What it is.** Keying in a product's exact code and pressing Enter — the fastest add when you know the code.
@@ -1066,6 +1194,16 @@ If you type and press **Enter** before the list has appeared, the till adds the 
 3. Press **Enter** (or tap the blue **+** button at the right end of the bar). The item is added.
 
 > **What the + button does.** Tapping **+** sends whatever is in the search bar through the same barcode → search steps described at the start of this section. If the search list is already showing for what you typed, **Enter** adds the highlighted row instead.
+
+### 2.6 Phones and other items with an IMEI
+
+Some items are sold by their **IMEI / serial number**. The ERP must know exactly which one the customer takes.
+
+1. Scan the IMEI itself: the phone goes into the sale with its number. Or add the item as usual, and the **IMEI / serial number** box opens.
+2. Scan or type the number of each unit and press **Add number** until all are entered. For a phone with two IMEIs, use IMEI 1.
+3. The line shows how many are entered, for example **IMEI 1/2**. Tap it to add or change a number.
+
+You cannot take payment until every unit has its number. If the till says a number *is not in stock*, check that you scanned the right one; if it is right, ask your manager to register it in the ERP. These items cannot be sold by amount or while the till is offline.
 
 ---
 
@@ -1106,7 +1244,26 @@ Each row in the grid is one **line** — one product, in one unit, with a quanti
 2. Key the quantity — on the on-screen keys, or by typing on the keyboard (the number box is ready for typing as soon as you tap the cell). Use **.** for a decimal, for example `1.250` for a weighed item.
 3. Press **Set qty** (or **Enter** on the keyboard). The line's **QTY** and **TOTAL** update, and the cursor goes back to the search bar for the next scan.
 
-> **Note.** A quantity of zero or less is not allowed — the till sets it to 1 instead. To take the item off the sale entirely, remove or void the line (section 3.7).
+> **Note.** The largest quantity on one line is 9,999; this stops a barcode scanned into the quantity box from becoming a quantity. A quantity of zero or less is not allowed — the till sets it to 1 instead. To take the item off the sale entirely, remove or void the line (section 3.7).
+
+#### Selling by money amount ("sugar for 500")
+
+**What it is.** The customer says how much money they want to spend, not how much they want to buy. You key the money and the till works out the quantity.
+
+1. Add the item, for example loose sugar, and tap its line.
+2. Tap **= Amount** on the toggle.
+3. Key the money, for example `500`, and press **Set amount** (or **Enter**). The **QTY** changes to what that money buys, and the **TOTAL** shows what the customer pays.
+4. Weigh out the quantity shown and take payment as usual.
+
+The toggle goes back to **× Qty** by itself, so the next number you key is a quantity again. Setting a quantity on the line later turns it back into an ordinary line. Scanning the same item again starts a new line. It also works while the till is offline.
+
+**Good to know:**
+
+- It works only for items sold in fractions, such as kilograms or litres. For others you see *[unit] is sold in whole numbers only.*
+- It cannot be used with a discount. Setting an amount removes the line's discount; setting a discount turns the line back to a quantity.
+- If your prices are kept without VAT, the total may differ from the amount by one shilling. The till shows the real total before payment; charge that.
+- It is on the Supermarket register only, not on the Pharmacy register.
+- The ERP server must be updated before the tills. Ask your administrator if you are not sure.
 
 ### 3.4 Selling by the pack (changing the unit)
 
@@ -1149,9 +1306,40 @@ If you already know a discount will need approval and the manager is standing ne
 
 > **Changing the discount cancels the approval.** If you edit the discount after it was approved, the approval is dropped and must be given again for the new amount. The manager must be a different person from the cashier and must hold the discount-override right (see the *For Supervisors and Store Managers* chapter, Chapter 8).
 
+### 3.5a Offers, quantity prices and the bill discount
+
+*Offers are off until the office switches them on and sets them up. If your shop does not use them, skip this part.*
+
+**Offers.** You do nothing: scan as usual, and the till takes the offer off by itself. An offer can be a lower price, money or a percentage off, a lower price for a larger quantity, or free goods when enough are bought. The line shows the offer's name and what it saves.
+
+- One item gets **one** offer, the best one for the customer.
+- An item sold at the customer's **own** price gets no offer.
+- A free item must be in the basket. Scan it like any other item; the offer then takes its price off.
+- Offers can be only for some days, hours or branches. If an offer starts or ends while the basket is open, the total changes and the till asks you to take the payment again.
+
+**Quantity prices.** When the office has set a lower price for a larger quantity, the price on the line changes by itself as soon as the quantity is large enough.
+
+**Bill discount.** This takes money off the whole bill. You give it on the **Payment** screen, with a reason (see Chapter 5). A line discount and a bill discount come off **after** the offers.
+
+### 3.5b Batches and expiry dates
+
+For items kept in batches, the ERP takes the batch with the **earliest expiry date first**. Take the goods from the shelf in the same order.
+
+If your company lets the cashier choose the batch, a small bar under the line shows it, for example *Batch A12 · Expires 31 Mar 2027*, with a mark when it **Expires soon**, is **Expired**, or has **Not enough**.
+
+1. If the pack in your hand is from another batch, tap the bar.
+2. In the **Batch** window, tap the batch printed on the pack. **Automatic** (*Earliest expiry first*) lets the ERP choose again.
+
+A batch can be sold up to and including its expiry date. After that, your company decides:
+
+- **A manager may approve it.** The payment screen refuses the sale and shows **Get manager approval to sell expired stock**.
+- **It cannot be sold at all.** Take the item out of the sale, put the pack aside and tell your supervisor.
+
+The batch number and expiry date print on the receipt. A line sold by **= Amount** cannot have its batch chosen.
+
 ### 3.6 Clearing the number box
 
-If you mistype a number before pressing **Set qty** / **Set disc**, press **Clear** to empty the number box, or use the backspace key (bottom-right of the digits, or the Backspace key on the keyboard) to delete one digit at a time.
+If you mistype a number before pressing **Set qty** / **Set amount** / **Set disc**, press **Clear** to empty the number box, or use the backspace key (bottom-right of the digits, or the Backspace key on the keyboard) to delete one digit at a time.
 
 ### 3.7 Void versus remove — two different columns
 
@@ -1202,6 +1390,8 @@ To go back to an anonymous sale, open the picker again and choose the walk-in en
 
 > **If the chip says "Select customer".** No walk-in customer could be found for your company (or your account cannot read the customer list). When you press **PAY** the till shows *Select a customer before completing the sale.* and opens the picker for you. Choose a customer to carry on. Ask your administrator to set up a walk-in customer so this does not happen on every sale.
 
+> **What the customer owes.** For a customer with an account, the till shows **Owes**, **Overdue**, **Limit** and **Available**. **ON HOLD** means the office has stopped more credit: the customer must pay in full. To see the account or take a debt payment, use **Customer account** in the **☰** menu (Chapter 5).
+
 > **Tip.** You can set the customer before or after adding items — the items stay, and their prices are updated for the customer you choose.
 
 > **Every new sale starts on the walk-in customer.** After a sale is paid, the next basket goes back to the walk-in customer automatically, so a named customer is never carried onto the next shopper's sale.
@@ -1240,7 +1430,7 @@ When everything is in the basket, you take payment.
 
 1. Press the dark blue **PAY** button at the bottom-right (it shows the preview total). It is disabled while the basket is empty or every line is voided.
 2. If no customer is set, the till asks you to pick one first (section 5).
-3. The **Payment** screen opens. This is where you choose how the customer pays — **Cash**, **Mobile** (mobile money), **Cheque**, **Card**, or a split across several — and press **Complete sale**.
+3. The **Payment** screen opens. This is where you choose how the customer pays — **Cash**, **Mobile** (mobile money), **Cheque**, **Card**, on account, or a split across several — and press **Complete sale**.
 4. If the basket has any age-restricted items, the **Age-restricted items** check (section 4) appears here before the sale can complete.
 5. When the sale completes, the basket clears and the **Sale complete** receipt opens so you can print it.
 
@@ -1258,9 +1448,11 @@ Taking payment, change, split tenders, and what to do when the outcome of a sale
 | A scan or search shows **No match for "…"**. | The code is not in this company's product list, or the barcode did not read cleanly. Try searching by name, or type the exact product code and press Enter. |
 | A scan or search shows **Can't reach the ERP — check the connection.** | The till could not reach the ERP for a moment — this does **not** mean the product is missing. Check the network, then scan again. |
 | The prices changed after you picked the customer. | Correct — the basket is priced for the chosen customer, who may have their own prices. |
-| *Price-embedded labels aren't supported yet — enter … manually.* | The scale label carries a price, not a weight. Search for the product and key the quantity instead. |
+| *… is sold in whole …, so its price label cannot be used. Enter the quantity.* | The scale label carries a price, but the item is sold in pieces. Search for the product and key the quantity. |
+| *The label for … has no price on it. …* | The price on the scale label reads zero. Weigh the item again and scan the new label. |
 | A search row says *no price*, or a line's **PRICE** stays a dash (—). | The product has no selling price in the ERP for this unit. Do not sell it until your supervisor or administrator sets a price — the ERP may refuse the sale. |
-| You typed a number and nothing changed on the line. | Press **Set qty** / **Set disc** (or Enter) to apply it. If you see *Select a line first.*, tap the line, then try again. |
+| *Enter an amount greater than zero.* / *… has no price yet, so it cannot be sold by amount.* / *…: that amount is too small to sell.* | You are on **= Amount**. Key a larger amount, or tap **× Qty** and key the quantity. An item with no price needs a price in the ERP first. |
+| You typed a number and nothing changed on the line. | Press **Set qty** / **Set amount** / **Set disc** (or Enter) to apply it. If you see *Select a line first.*, tap the line, then try again. |
 | A line is greyed out with a line through it. | It is **voided** — it will not be charged. Tap its **V** tick box to bring it back, or its **×** to remove it for good. |
 | The same product scanned twice but only one row appears. | That is correct for ordinary items — the quantity went up by one on the existing row. Check the **QTY** column. |
 | A carton was rung as one piece (or the other way round). | Tap the line's **UNIT** cell and pick the right unit in **Sell by**. Then check the quantity — it is not converted. |
@@ -1269,6 +1461,11 @@ Taking payment, change, split tenders, and what to do when the outcome of a sale
 | **PAY** is greyed out. | The basket is empty (or every line is voided). Add at least one item. |
 | *Select a customer before completing the sale.* | Choose a customer in the picker that opens (the walk-in entry is fine for a cash sale). |
 | Adding an item shows *"…: no usable unit configured."* | The product has no sellable unit set up. Ask your supervisor or administrator to fix the product's unit of measure; it cannot be sold until then. |
+| *… is sold out.* or *Only … left of ….* | The kitchen has marked it finished. Offer something else, or lower the quantity. |
+| *Batch … has expired … A manager must approve the sale.* | Check the date on the pack. Choose a good batch, or have a manager press **Get manager approval to sell expired stock**. |
+| *Batch … has expired … It cannot be sold.* | Take the item out of the sale and tell your supervisor. |
+| *Batch … has only … in stock here.* | Tap the batch bar and choose **Automatic**, or lower the quantity. |
+| An offer did not come off. | It may be for another day, hour, branch or quantity, or the customer has their own price. Ask your supervisor; do not give a discount instead without asking. |
 | The age-check box blocked the sale. | Verify the customer's age from photo ID. Press **Age verified** to continue, or **Cancel** and remove the restricted item. |
 | The payment screen refused the sale because of a discount. | Press **Get manager approval for the discount** and have a manager approve it, or reduce the discount. |
 
@@ -1278,11 +1475,11 @@ Taking payment, change, split tenders, and what to do when the outcome of a sale
 
 # Selling — Pharmacy and Restaurant
 
-This chapter covers OrbixPOS's two other tills: the **Pharmacy** register (a dispensing counter with a patient and prescription header) and the **Restaurant** register (table service and takeaway, with orders kept on the ERP, kitchen and bar slips, and a bill before payment). It also covers how to **switch between modes** — and the guard that stops you switching in the middle of a sale.
+This chapter covers OrbixPOS's two other tills: the **Pharmacy** register (a dispensing counter, with prescriptions and medicine checks) and the **Restaurant** register (table service and takeaway, with orders kept on the ERP, kitchen and bar slips, and a bill before payment). It also covers how to **switch between modes** — and the guard that stops you switching in the middle of a sale.
 
 If you work a supermarket checkout, see the previous chapter, *Selling — Supermarket* (Chapter 3). The way you take payment, print the receipt, and open and close your shift is **the same in all three modes** — only the part of the screen where you build the basket changes.
 
-> **Read this first.** The Pharmacy and Restaurant registers ring real sales: payment, receipts, stock and the cash drawer work exactly as in the supermarket. The Pharmacy register has fewer tools than the supermarket till (no number pad, line discounts or void tick box, no prescription records). The Restaurant register works differently: orders stay open on the ERP while the table eats, slips go to the kitchen and bar, and the bill is printed before payment. The limits are listed at the end of each section so you are never surprised. If your shop is a supermarket, use the **Supermarket** register.
+> **Read this first.** The Pharmacy and Restaurant registers ring real sales: payment, receipts, stock and the cash drawer work exactly as in the supermarket. The Pharmacy register has fewer tools than the supermarket till (no number pad, line discounts, void tick box or hold). The Restaurant register works differently: orders stay open on the ERP while the table eats, slips go to the kitchen and bar, and the bill is printed before payment. The limits are listed at the end of each section so you are never surprised. If your shop is a supermarket, use the **Supermarket** register.
 
 > **Before you read on.** A "register" (also called a "till mode") is the central selling screen. OrbixPOS has three of them. You pick one when you open your shift. Nothing in this chapter changes prices, tax or totals: the on-screen total is always a **preview**, and the ERP server works out the real figures for the receipt.
 
@@ -1313,43 +1510,25 @@ To clear an unwanted sale, remove each line with the **✕** on every line. Once
 
 ## 2. The Pharmacy register
 
-The Pharmacy register is for a dispensing counter. A **patient and prescription header** runs across the top, a **search box** sits below it, and a **dispensing line table** fills the main area. A summary panel with the **PAY** button is fixed down the right-hand side.
+The Pharmacy register is for a dispensing counter. A **Customer** tile and, where your shop uses prescriptions, a **Prescription** button run across the top. A **search box** sits below them, and a **dispensing line table** fills the main area. A summary panel with the **PAY** button is fixed down the right-hand side.
 
-> **What "dispensing" means here.** Dispensing is simply ringing up the medicines and goods a customer is collecting. OrbixPOS records *what* was sold and *to whom*; it does not replace a pharmacist's checks, and it keeps no prescription register. The patient, prescriber and prescription number are saved with the sale as a note — they do **not** change the price.
+> **The pharmacy rules are off until the office switches them on.** Your office can leave prescription checks **off**, ask you to **record** the prescription, or **require** it. It also decides which medicines need a prescription and which are controlled. Where the rules are off, sell as in section 2.2 and skip 2.4 to 2.6. The till helps you follow the rules; it does not replace the pharmacist's own checks.
 
-### 2.1 The patient / prescription header
+### 2.1 The customer
 
-**What it is.** The bar across the top, with three parts left to right: a **Patient** tile, a **Prescriber** box, and an **Rx #** box.
+Leave the tile on **Walk-in** for a casual customer. For a registered customer:
 
-**When you fill it in.** At the start of the sale, before or while you add the medicines. Leave any part blank if you do not have it (for an over-the-counter sale, leave **Prescriber** and **Rx #** empty).
-
-**How it works.** When you press **PAY**, OrbixPOS writes one note onto the sale in the form `Patient: <name> | Prescriber: <name> | Rx: <number>`, using only the parts you filled in. The note is kept with the sale in the ERP, where the back office can look it up. **It is not printed on the receipt.**
-
-#### Set the patient
-
-1. Tap the **Patient** tile.
-2. The **Customer** picker opens. Type a name, code or phone number in the **Search name / code / phone…** box.
-3. Tap the patient in the list. A tick marks the one currently selected.
-4. The picker closes and the **Patient** tile shows the chosen name. If medicines are already on the sale, their prices are read again **for this patient** — a registered customer may have their own prices.
+1. Tap the **Customer** tile.
+2. Type a name, code or phone number in the **Search name / code / phone…** box and tap the customer in the list.
+3. The tile shows the chosen name. If medicines are already on the sale, their prices are read again **for this customer**, who may have their own prices.
 
 After each sale the tile goes back to **Walk-in** by itself, so the next customer never inherits the last one's name or prices.
 
-> **Walk-in is fine.** If the customer is not registered, leave the tile on **Walk-in**. A walk-in patient is not written into the note; only a named, registered patient is.
-
-> **If you are asked to select a customer at PAY.** The **Patient** tile reads **Walk-in** even when the till could not find your company's walk-in customer. In that case, pressing **PAY** shows *Select a customer before completing the sale.* and opens the picker — choose the walk-in entry or the patient to carry on.
-
-#### Type the prescriber and Rx number
-
-1. Click the **Prescriber** box and type the prescriber's name.
-2. Click the **Rx #** box and type the prescription number from the paper script.
-
-Both are free text.
-
-> **The header clears when you leave the payment screen.** As soon as the payment screen closes, OrbixPOS empties **Prescriber** and **Rx #** and puts the cursor back in the search box. This happens **even if you closed the payment screen without completing the sale** — if you go back to finish the sale, type the prescriber and Rx number again before you press **PAY**.
+> **If you are asked to select a customer at PAY.** The till could not find your company's walk-in customer. Pressing **PAY** shows *Select a customer before completing the sale.* and opens the picker. Choose the walk-in entry or the customer to carry on.
 
 ### 2.2 Adding medicines to the sale
 
-**What it is.** The **Scan or search a drug…** box, under the header, is how every line gets onto the table.
+**What it is.** The **Scan or search a drug…** box (key **F2**) is how every line gets onto the table.
 
 1. Make sure the cursor is in the **Scan or search a drug…** box (click it if not).
 2. **Scan** the pack's barcode, **or** type the product code or part of the name and press **Enter**.
@@ -1360,13 +1539,15 @@ OrbixPOS finds your item like this:
 | What you scan or type | What happens |
 |---|---|
 | A barcode | The product is added. A box or carton barcode set up for the product rings that pack. A scale label with a weight sets the quantity. |
-| A scale label with a **price** in it | Refused: *Price-embedded labels aren't supported yet — enter [product] manually.* |
+| A scale label with a **price** in it | The line totals exactly the price on the label. The quantity follows from today's price. |
 | An exact product code | That product is added. |
-| Part of a name or code | The **first** match is added — there is no list to choose from. |
+| Part of a name or code | The **first** match is added. (If you typed a generic name, a list opens; see below.) If that item comes in several sizes or strengths, a window asks which one. |
 | Something with no match | *No match for "…"*. Nothing is added. |
 | Anything, while the network is down | **Can't reach the ERP — check the connection.** Nothing is added. The product may exist — check the network and try again. |
 
-> **Check what was added when you search by name.** Unlike the supermarket till, the pharmacy box does not show a list of matches — it adds the first one it finds. Typing `para` may add a different paracetamol from the one you meant. Look at the new line, and if it is wrong, remove it (**✕**) and type more of the name, or scan or type the exact code.
+> **Check what was added when you search by name.** The till adds the first match. Typing `para` may add a different paracetamol from the one you meant. Look at the new line; if it is wrong, remove it (**✕**) and scan the pack or type more of the name.
+
+**Searching by the medicine's generic name.** When you type the name of the medicine itself instead of a brand, the till shows a list, **Medicines for "…"**, with every brand, its price and its stock. Check the name, the strength and the stock, then tap the right one.
 
 ### 2.3 The dispensing line table
 
@@ -1382,7 +1563,15 @@ Small warnings on a line:
 1. Tap **–** to lower the quantity by one (it never goes below 1; to take the item off, use **✕**).
 2. Tap **+** to raise it by one.
 
-There is no number pad in this mode, so for a large quantity tap **+** repeatedly — or sell by the box (next).
+For a larger quantity, tap the quantity itself (it is underlined), type the number and confirm.
+
+#### Offer an equal medicine
+
+Under some medicines you see **Equal medicines**. Tap it to list other brands with the **same medicine, strength and form**, with their price and stock. It is useful when the brand is out of stock or too expensive. Tap one to change the line. If a prescription is used and it does not allow another brand, choose the prescription again after the change. Always tell the customer that the brand is different.
+
+#### Batch and expiry
+
+The earliest expiry goes first. Where your company allows it, tap the batch bar under the line to choose the batch in your hand. Expired stock needs a manager or is refused. Batches work exactly as in the supermarket (Chapter 3, section 3.5b), and the batch prints on the receipt.
 
 #### Sell by the box or strip
 
@@ -1392,23 +1581,66 @@ Tap the code-and-unit line under the medicine's name (it has a small drop-down a
 
 Tap the **✕** at the right-hand end of the line. To abandon the whole sale, remove each line in turn.
 
-### 2.4 The running total and PAY
+### 2.4 Using a prescription
+
+A line can carry a mark: **Needs prescription** or **Controlled**. For these medicines, choose the prescription first.
+
+**A prescription that is already recorded:**
+
+1. Press **Prescription**. The **Find a prescription** window opens.
+2. Type the prescription number or the patient's name and tap the right one. Check the patient, the date and **Valid until**.
+3. For each medicine you see how much is **Allowed**, **Given** and **Left**, and how much you can give now. Tap **Give** to put it in the basket.
+4. Tap **Use this prescription**. The button now shows the prescription's number.
+
+**A new paper prescription:** in the same window, press **Record a new prescription**.
+
+1. Use **Find the patient**, or **New patient** for a first visit (name, and a phone number if you have it).
+2. Fill in the **Prescriber**, the **Date written** and, if the paper has them, the number on the paper, the hospital, **Valid until** and the **Repeats**.
+3. Under **Medicines**, press **Add a medicine** for each one, with the quantity. Tick **Another brand is allowed** only if the paper allows it.
+4. Press **Save**.
+
+You may give part now and the rest another day: the prescription remembers what is left. If it is a repeat, *Next supply from …* shows the first day you can give it again.
+
+> **If saving gets no answer**, search for the patient or prescription before you save again, so that it is not recorded twice.
+
+### 2.5 No prescription, and controlled medicines
+
+If something is missing when you press **PAY**, the **Medicines in this sale** window opens and lists each medicine and what it needs. **Continue** works only when everything is complete.
+
+- **Choose the prescription**: press **Prescription**. If your login may not open prescriptions, ask a pharmacist.
+- **Without a prescription**: tick it and type the reason. A pharmacist then types their own username and password in **Pharmacist approval**. They are not asked if they are the one selling.
+- **Controlled medicine**: where the rule is on, it is **never** sold without a prescription. Your company may also ask for a **Second person**: a different member of staff who checks the medicine and the quantity with you and types their own username and password. You can also record who collected it, in **Collected by (optional)** and **Their ID number (optional)**.
+
+The names, the reason and the prescription are kept with the sale.
+
+| What you see | What to do |
+|---|---|
+| *Choose the prescription, or give a reason that a pharmacist accepts.* | Do one of the two, then press **Continue**. |
+| *Choose the prescription. A controlled medicine is never sold without one.* | Find or record the prescription, or take the medicine out of the sale. |
+| *Give a smaller quantity, or choose another prescription.* | The prescription does not allow this much. |
+| *The next supply is not due yet…* | It is too early for this repeat. Tell the customer the date. |
+| *Check the prescription or choose another one.* | It is cancelled, out of date, or for something else. |
+
+### 2.6 When there is no internet
+
+On a till that may sell offline, medicines without a mark sell as usual. For a medicine that needs a prescription, a **Prescription details** window asks for what is on the paper; the patient and the prescriber are needed. It is kept locked on this till until it is sent. Where your company only records prescriptions, **Sell without the details** is also there. **Controlled medicines cannot be sold offline.**
+
+### 2.7 The running total and PAY
 
 The panel on the right lists **Items** and **Lines**, then **Total (TZS)**, the reminder **preview — ERP is authoritative**, and the **PAY** button showing the preview amount.
 
 1. Check the lines and the **Total** with the customer.
-2. Tap **PAY**. (It is disabled while the table is empty.)
+2. Tap **PAY** (or press **F12**). It is disabled while the table is empty.
 3. The payment screen opens. Choose how the customer is paying and complete the sale — see the *Taking Payment* chapter (Chapter 5).
 
-When the sale is complete, the table clears and the cursor returns to the search box for the next patient.
+When the sale is complete, the table clears and the cursor returns to the search box for the next customer.
 
-### 2.5 What the Pharmacy register does not do
+### 2.8 What the Pharmacy register does not do
 
-- No list of search matches — a name search adds the first match (section 2.2).
-- No line discounts, no void tick box, no number pad and no typing a quantity; quantities change one at a time with **–** / **+**.
+- No line discounts, no void tick box and no number pad.
+- No selling by money amount (**= Amount**) — use the Supermarket register.
 - No **Hold** / **Recall** — putting a sale on hold is on the Supermarket register only.
-- No prescription register, no batch or expiry selection, no dosage labels.
-- The patient, prescriber and Rx number are saved as a note on the sale but are not printed on the receipt.
+- No dosage labels.
 
 ---
 
@@ -1434,12 +1666,13 @@ When you open the Restaurant register you see the **Floor**: one tile per table 
 - **Free** — no open order.
 - **Occupied** — an order is open. A small number on the tile means more than one order is open at that table (for example two groups at a long table).
 - **Bill printed** — the bill has been printed and the table is waiting to pay.
+- **Reserved** — a booking is due at this table soon (3.13).
 
 An occupied table also shows **who is serving it** (the waiter who opened the order), so the cashier knows whose bill it is at a glance.
 
 On the right (above the tables on a tablet) is the **Open orders** list: every order not yet paid, tables and takeaways, each with its waiter, the number of items, and the bill amount once printed. Orders whose bill is printed come first. When more than one waiter has orders open, choose a name in **All waiters** to see only that waiter's orders. Tap an order to open it.
 
-Along the top are **Settings** (3.10), **Refresh** (reloads the floor — useful when another till has opened or paid an order) and **New takeaway**.
+Along the top are **Settings** (3.10), **Refresh** (reloads the floor — useful when another till has opened or paid an order) and **New takeaway**. Below them, **Tables** and **Orders** change the view: tables, or every order as a card, split into **Pending** and **Completed today**. Beside these are **New delivery**, **Deliveries**, **Bookings** and **Sold out today**, for those your restaurant uses. On a narrow screen they are behind the **⋮** button.
 
 If the floor says **No tables are set up for this branch**, a manager has not added tables yet; takeaway still works. If it says **Restaurant orders are not enabled for your login**, ask a manager to give you the restaurant permission.
 
@@ -1457,6 +1690,7 @@ The order screen shows the **menu** on the left and the **order** on the right (
 The menu tiles show each item's name and **price** (VAT included). Type in **Search the menu…** to find an item by name or code.
 
 - **Tap** a tile to add one. Tap again to add another.
+- A tile marked **Several options** asks which size or kind.
 - **Long-press** a tile to add it with **choices** (for example *Milk: oat*, *No sugar*), a **course**, **Hold until fired**, or a **note for the kitchen**. Items that must have a choice (a manager sets these up as *modifiers*) open the choices on a normal tap.
 - A choice with a price is added as its own line under the item (shown as **+ Extra cheese**), so the bill shows what it cost.
 
@@ -1480,7 +1714,7 @@ To send starters now and mains later, give the mains **Course 2** (tap the cours
 
 ### 3.6 Change or void a sent item
 
-A sent item cannot be edited — the kitchen already has it. Tap **Void** on the line, choose how many and a reason (**Wrong item**, **Customer changed mind**, **Food ready**…). If your login may not void, a manager approves it on the till with their own sign-in. A **VOID** slip prints at the station so they stop making it, and the item comes off the bill.
+A sent item cannot be edited — the kitchen already has it. Tap **Void** on the line, choose how many and a reason (**Wrong item**, **Customer changed mind**, **Food ready**…). If your login may not void, a manager approves it on the till with their own sign-in. The till then asks **Was the food cooked?** Answer honestly: **Yes, already made** counts it as wasted; **No, not made** does not. A **VOID** slip prints at the station so they stop making it, and the item comes off the bill.
 
 ### 3.7 Bill and pay
 
@@ -1496,7 +1730,7 @@ All four are under **More** (⋮) in the order header.
 - **Split the bill…** — choose items (and how many of each) to move to a **new check** at the same table; each check is billed and paid on its own. To split one amount equally instead, use **÷2 ÷3 ÷4** at payment.
 - **Merge another order into this…** — tables pushed together, or a takeaway that sat down: the other order's items move into this one.
 - **Move to another table** — the whole order moves; the old table is free.
-- **Cancel order** — closes the order without a sale. If anything was already sent, it needs a reason and the void permission (or a manager's approval), and VOID slips print at the stations.
+- **Cancel order** — closes the order without a sale. If anything was already sent, it needs a reason and the void permission (or a manager's approval), the till asks whether the food was cooked, and VOID slips print at the stations.
 
 ### 3.9 Waiters
 
@@ -1534,9 +1768,66 @@ A manager also sets **Who is serving?** and **Team service** here (3.9), and **R
 
 These settings are kept on this device only.
 
-### 3.11 What the Restaurant register does not do
+### 3.11 Service charge
 
-- Line discounts and pack units are not available on restaurant orders.
+*Only where the office has set a service charge.*
+
+The till adds it to the bill by itself, as a percentage of the food and drinks after any discount. The office chooses whether it is for tables, takeaways or both; deliveries never have it. The order shows *Includes service charge …%* and the bill prints it on its own line.
+
+If a table should not pay it, open **More → Remove service charge** and say why. A manager approves. If the bill was already printed, print it again. **More → Put service charge back** adds it again.
+
+### 3.12 Tips
+
+*Only where the restaurant uses tips.* A tip belongs to the **waiter**. It is not part of the bill and it is not a sale.
+
+- **With the payment:** on the **Payment** screen press **Add** beside **Tip**, type the tip under cash, mobile or card, and **Save**. The screen shows the change to give after the tip.
+- **After the payment:** in **Orders**, under **Completed today**, press **Tip** on the paid order. This works while your shift is open. A tip typed wrongly can be taken off in the same window, with a reason and a manager.
+- If the tip looks too large, the till asks whether it is right. Read the figure again.
+
+**Paying the waiter.** Open **☰ → Pay waiter's tips**, choose the **Waiter**, check the amount and press **Pay out**. A manager approves. Take the cash from the drawer; a slip prints for the waiter to sign. You cannot pay more than is waiting for that waiter.
+
+### 3.13 Bookings and deposits
+
+Press **Bookings** on the floor. The list shows one day; the arrows go to the day before or after.
+
+1. Press **New booking**. Type the guest's name, the phone, the number of people, the date, the time and how long they will stay. Choose the table, or leave it empty and choose when they arrive. **Save**.
+2. To take money in advance, open **⋮** on the booking and press **Take a deposit**. You need an open shift. A slip prints for the guest.
+3. When the guests come, press **They have arrived**. The order opens at their table.
+4. At payment, leave **Use the booking deposit** on. The till takes the deposit off the bill, and **To pay now** shows the rest.
+
+About an hour before a booking, its table shows **Reserved**. If you tap it for other guests, the till warns you; **Seat others here** goes ahead anyway.
+
+**If the guests do not come,** press **Did not come**. The deposit stays until you choose **Give the deposit back** (cash from the drawer) or **Keep the deposit**. Both need a manager. To cancel a booking that has a deposit, give the deposit back first.
+
+### 3.14 Deliveries and riders
+
+*Only where the restaurant uses deliveries.*
+
+1. Press **New delivery**. Type the customer's name, phone and address, check the delivery fee, and choose the rider or **Choose later**. Press **Start order**.
+2. Add the items and press **Send**, as for any order.
+3. When the food leaves, open **Deliveries** and press **Send out**. If no rider was chosen, the till asks **Which rider?**
+4. When the rider reports back, press **Delivered**. If the food came back, choose **It came back** and say why.
+5. When the rider brings the money, press **Money from rider**, choose the rider, tick the orders and check **To collect**. Choose how the money came and press **Record**. The orders are paid and a slip prints for the signature.
+
+The delivery fee is on the bill as its own line. To change the address, fee or rider, use **Delivery details**. A manager adds riders under **Riders**. A delivery cannot be split, merged or moved to a table.
+
+### 3.15 Sold out today
+
+When the kitchen has finished something, mark it so that no till sells it.
+
+1. Open **Sold out today**, on the floor or in the **☰** menu.
+2. Find the item. Mark it **Sold out**, or type how many are left and press **Sell only this many**. The till counts down by itself.
+3. If it is ready again, press **Available again**.
+
+The menu shows **Sold out** or, for example, **3 left** on the item. The list clears by itself for the next business day. Everybody can read the list; only kitchen staff and managers can change it.
+
+### 3.16 When there is no internet
+
+Restaurant orders work offline only on **one main till**, chosen by the office, and only if it may sell offline. Every other device shows *No internet. Use the main till.* What the main till can do is in the *Selling Offline* chapter (Chapter 9).
+
+### 3.17 What the Restaurant register does not do
+
+- Line discounts and pack units are not available on restaurant orders. A discount on the whole order is given on the **Payment** screen.
 - Table layout, stations, routing and choices are set up in the ERP, not on the till.
 - The till cannot print to a printer it cannot reach: a network printer must be on the same network, and a USB printer must be on this computer or on a PC running OrbixPOS with **Print ALL slips here** ticked.
 
@@ -1548,17 +1839,20 @@ These settings are kept on this device only.
 | Task | Pharmacy | Restaurant |
 |---|---|---|
 | Add an item | Scan, or type in **Scan or search a drug…** and press **Enter** (adds the first match) | Tap a tile; long-press for choices, course, hold or a note |
-| Find an item | Type a code or name; check the line that was added | Type in **Search the menu…**; the grid updates |
-| Set who/where the sale is for | Tap the **Patient** tile (customer picker); type **Prescriber** and **Rx #** | Tap a table on the **Floor**, or **New takeaway** |
-| Change a quantity | **–** / **+** on the line | **–** / **+** before sending; **Void** after |
+| Find an item | Type a code, a name or the generic name; check the line that was added | Type in **Search the menu…**; the grid updates |
+| Set who/where the sale is for | Tap the **Customer** tile; press **Prescription** when one is needed | Tap a table on the **Floor**, or **New takeaway** |
+| Change a quantity | **–** / **+** on the line, or tap the quantity and type it | **–** / **+** before sending; **Void** after |
 | Sell by box/pack | Tap the unit under the name → **Sell by** | Not available |
 | Remove a line | **✕** at the end of the line | **✕** before sending; **Void** after (a VOID slip prints) |
 | Fire the order to the kitchen | — | **Send (N)**; held courses with **Fire (N)** |
 | Print the bill | — | **Bill** (this till's receipt printer) |
 | Take payment | **PAY** (right-hand panel) | **PAY** (bottom of the order); **Split bill** for several payment types, **÷2 ÷3 ÷4** to split evenly |
+| Take a booking | — | **Bookings → New booking** |
+| Send food to a customer's home | — | **New delivery**, then **Deliveries** |
+| Mark an item finished | — | **Sold out today** |
 | Switch register | Top-bar switcher — only when the sale is empty | Top-bar switcher — open orders stay on the ERP |
 
-> **One more reminder.** The patient/prescriber/Rx details are saved as a **note** on the sale for the back office; they are not printed on the receipt and do not change the price. The ERP server is always the authority on price, VAT and totals.
+> **One more reminder.** The ERP server is always the authority on price, VAT and totals.
 
 ---
 
@@ -1568,7 +1862,7 @@ These settings are kept on this device only.
 
 # Taking Payment
 
-This chapter covers the moment of truth at the till: turning a basket of items into money in the drawer (or on the card terminal) and a receipt in the customer's hand. It explains the **Payment** screen, the four ways a customer can pay, how to take a simple cash sale, how to split one sale across several payments, and — importantly — what to do when you are not sure whether a payment went through.
+This chapter covers the moment of truth at the till: turning a basket of items into money in the drawer (or on the card terminal) and a receipt in the customer's hand. It explains the **Payment** screen, the ways a customer can pay, how to take a simple cash sale, how to split one sale across several payments, how to sell on account and take a debt payment, how points and gift vouchers work, and — importantly — what to do when you are not sure whether a payment went through.
 
 Everything here works the same way in all three OrbixPOS modes — Supermarket, Pharmacy and Restaurant. The register differs, but the **Payment** screen is identical, because all three share one payment, receipt and session flow.
 
@@ -1597,6 +1891,7 @@ Before the **Payment** screen opens, the till may stop you with one of these:
 | What appears | Why | What to do |
 |---|---|---|
 | An **Unfinished sale** dialog | An earlier sale on this till was interrupted before the till knew whether it went through. It must be settled first, so the same customer is never charged twice. | Press **Check sale** — see **An unfinished sale from before** below. |
+| The **Medicines in this sale** window | The basket has a medicine that needs a prescription or a second person. | Complete what it asks, then press **Continue** (Chapter 4). |
 | **Select a customer before completing the sale.** and the **Customer** list | Every sale needs a customer, and this basket has none (usually because your company's walk-in customer could not be found). | Pick the customer — usually the walk-in / cash customer — from the list. You can search by name, code or phone. If you close the list without choosing, the Payment screen does not open. |
 
 > You cannot open **Payment** with an empty basket — the **PAY** button is dimmed and does nothing until at least one line is on the ticket.
@@ -1612,18 +1907,20 @@ The **Payment** screen has two halves.
 | Area | What it shows |
 | --- | --- |
 | **AMOUNT DUE** | A large highlighted figure at the top, labelled **AMOUNT DUE** with the currency in brackets (for example **AMOUNT DUE (TZS)**). This is the basket total the customer must cover. |
-| Tender-type buttons | A row of four buttons — **Cash**, **Mobile**, **Cheque**, **Card** — used to choose how the *next* payment is being made. The selected one is highlighted. |
+| Payment-type buttons | **Cash**, **Mobile**, **Cheque**, **Card** and **Complimentary** — used to choose how the *next* payment is being made. The selected one is highlighted. **Voucher** and **Points** appear below them when the office has switched them on. |
+| Customer account | For a named customer: what they owe, their limit and what is still available, with the switch **Put the unpaid rest on account**. |
 | Tender list | The space below the buttons lists each payment you have added so far. Until you add one it reads *"Quick-cash or add a tender →"*. |
-| **Total / Paid / Change** | A short summary at the bottom: **Total** (the amount due), **Paid** (the payments you have added so far), and **Change** (shown only when the customer has handed over more than the total). |
+| **Total / Paid / Remaining / Change** | A short summary at the bottom: **Total** (the amount due), **Paid** (the payments you have added so far), **Remaining** (what is left to pay) or **On account** (what the customer will owe), and **Change** (shown only when the customer has handed over more than the total). When they apply it also shows **You saved** (offers), the service charge, the delivery fee, **Booking deposit**, **To pay now** and **Tip**. |
 
 ### The right half — the amount box and number pad
 
 | Control | What it does |
 | --- | --- |
 | Amount box | A dark box at the top where the amount you are entering appears. It shows a faint **0** until you enter something. The cursor is already in it, so you can **type the amount on the keyboard** — digits and one decimal point, no commas (type `10000`, not `10,000`). Pressing **Enter** here is the same as pressing **Complete sale**. |
-| Quick-cash buttons | A grid of suggested amounts: **Exact** (the exact total) and the total rounded up to common notes — for a total of 12,500 the buttons are **Exact**, **13,000**, **14,000**, **15,000** and **20,000**. One tap fills the amount box. |
+| Quick-cash buttons | A grid of suggested amounts: **Exact** and a few round amounts above it. **Exact** is always **what is left to pay**: the whole total at first, and only the rest after you have added a payment, a voucher, points or a deposit. For 12,500 left to pay, the others are **13,000**, **14,000**, **15,000** and **20,000**. One tap fills the amount box. |
 | Number pad | Keys **0**–**9** for typing an amount by touch or mouse. **C** clears the amount box; the backspace key (⌫) deletes the last digit. The pad and the keyboard edit the same box. |
-| **Split bill** | Opens a form for paying one bill several ways at once — an amount for **Cash**, **Mobile**, **Cheque**, **Card** and **Complimentary** — and completes the sale when the bill is covered (see split payments below). On a restaurant order the **÷2 ÷3 ÷4** buttons sit beside it. |
+| **Discount** / **Bill discount** | Takes money off the whole bill. **Discount** is on restaurant orders; **Bill discount** is on other sales, when the office has switched offers on. See **Bill discount** below. |
+| **Split bill** | Opens a form for paying one bill several ways at once — an amount for **Cash**, **Mobile**, **Cheque**, **Card** and **Complimentary** — and completes the sale when the bill is covered (see split payments below). On a restaurant order the **÷2 ÷3 ÷4** buttons sit beside it and divide what is left to pay. |
 | **Add tender** | Records the amount in the box as one payment of the selected type, and adds it to the tender list. If the box is empty, it adds the **remaining balance** as that type. Use this for split payments (see below). |
 | **Complete sale** | The big green button (it also shows the total) that finishes the sale, sends it to the server, and shows the receipt. |
 
@@ -1633,9 +1930,9 @@ The **Payment** screen has two halves.
 
 ---
 
-## The four tender types
+## The payment types
 
-**What a tender is.** A *tender* is one way of paying — the form the money takes. OrbixPOS accepts four:
+**What a tender is.** A *tender* is one way of paying — the form the money takes. These are always there:
 
 | Tender | Button label | What it means |
 | --- | --- | --- |
@@ -1643,14 +1940,34 @@ The **Payment** screen has two halves.
 | Mobile money | **Mobile** | A mobile-money transfer (for example M-Pesa, Tigo Pesa or Airtel Money), confirmed on the customer's or the shop's phone. |
 | Cheque | **Cheque** | A bank cheque. |
 | Card | **Card** | A debit or credit card, processed on your separate card terminal. |
+| Give-away | **Complimentary** | Nothing is paid. The till asks who it was given to; a name is required, and a manager approves. |
 
-**Why there are four.** Customers do not all pay the same way, and one customer may use more than one method for a single basket. Recording the method per payment means the receipt and the books show exactly how the money arrived — and only **Cash** counts towards the cash expected in your drawer.
+These appear only for some shops and customers:
+
+| Way to pay | When it is there |
+| --- | --- |
+| **On account** | The customer has a credit account and the till is online. See **Selling on account** below. |
+| **Voucher** | The office has switched gift vouchers on. |
+| **Points** | The office has switched points on, and a named customer is on the sale. |
+
+**Why there are several.** Customers do not all pay the same way, and one customer may use more than one method for a single basket. Recording the method per payment means the receipt and the books show exactly how the money arrived — and only **Cash** counts towards the cash expected in your drawer.
 
 **How it works.** Click a tender-type button to select it; it highlights. Whatever you do next (enter an amount, press **Add tender**, or press **Complete sale**) applies to that type. **Cash** is selected when the screen opens.
 
-> **Card data is never typed into OrbixPOS.** When the customer pays by **Card**, you run the card on your external card terminal (the physical card machine beside the till). OrbixPOS only records *that* a card payment of a given amount was taken — it never asks for, stores, or shows a card number, PIN, or CVV.
+> **Card data is never typed into OrbixPOS.** When the customer pays by **Card**, you run the card on your external card terminal (the physical card machine beside the till). OrbixPOS only records *that* a card payment of a given amount was taken — it never asks for, stores, or shows a card number, PIN, or CVV. The approval number it asks for is the short number on the card machine's slip, not the card number.
 
 > **Confirm mobile money before you complete.** OrbixPOS does not send a payment request to the customer's phone. Wait until the transfer is confirmed on the phone, then record it as **Mobile**.
+
+---
+
+## References for mobile money and card
+
+When a payment is **Mobile** or **Card**, the till asks for its number before it completes the sale. The number helps the office to find the payment later.
+
+- **Mobile:** the **Mobile money reference** box opens. Type the transaction number from the message on the phone. It is **required**. Check that the message is new and the amount is right.
+- **Card:** the **Card approval number** box opens. Type the approval number from the card machine's slip, or press **Skip** if there is none.
+
+If you close the mobile money box, you see *Sale not completed — no payment reference. Press Complete sale when you have it.* Nothing was charged.
 
 ---
 
@@ -1682,7 +1999,7 @@ If the customer pays the whole basket by **Card**, **Mobile** or **Cheque**:
 1. Press **PAY**.
 2. Click the tender type (for example **Mobile**).
 3. Take the payment on the card terminal or confirm it on the phone, for the exact total.
-4. Press **Complete sale**. With nothing entered, the whole total is recorded under the type you selected — it is never silently recorded as cash.
+4. Press **Complete sale**, and type the reference if the till asks for it. With nothing entered, the whole total is recorded under the type you selected — it is never silently recorded as cash.
 
 If you do enter an amount, it must be the full total; for part-payments use **Add tender** (next section).
 
@@ -1728,6 +2045,97 @@ To take a split payment one payment at a time with **Add tender**:
 | *"Tendered … is less than the total …."* when you press **Complete sale** | The payments you added do not yet cover the **Total**. Add another tender for the shortfall, then press **Complete sale** again. |
 | You added the wrong amount or wrong type | Click the **×** on that row in the tender list to remove it, then add it again correctly. |
 | The customer changes their mind about how to pay | Remove the tenders with **×** and start the payment again, or close the **Payment** screen (the **×** at the top, or **Esc**) to return to the basket. |
+
+---
+
+## Selling on account (credit)
+
+**What it is.** The customer takes the goods now and pays later. It works only for a **named customer with a credit account**, and only while the till is online.
+
+1. Choose the customer before you press **PAY**. The **Payment** screen shows what they **owe**, what is **overdue**, their **limit** and what is still **available**.
+2. If they pay a part now, add that payment.
+3. Turn on **Put the unpaid rest on account** (*Take part payment now, or none — the rest is owed.*). The summary shows the rest as **On account**.
+4. Press **Complete sale**. Read the question **Put it on account?** to the customer, then press **Put on account**.
+5. The receipt shows **ON ACCOUNT** with a line for the customer's signature. Keep the signed copy if your shop asks for it.
+
+| What you see | What to do |
+| --- | --- |
+| *This customer has no credit account, so they pay in full.* | Take full payment. The office opens accounts. |
+| *This customer's account is on hold. Take full payment.* | The office has stopped credit for this customer. No manager can approve it at the till. |
+| **Get manager approval to go over the limit** on a red banner | The sale takes the customer over their credit limit. A manager approves in **Manager approval — over credit limit**, or the customer pays more now. |
+
+### Taking a debt payment
+
+1. Put the customer on the sale screen, or choose them in the window. Open **☰ → Customer account**. It shows the balance.
+2. Press **Take payment**. Type the **Amount paid (TZS)** and choose cash, mobile or card. Mobile money needs its reference. For card, type the approval number from the slip if there is one; tills on version 1.18.0 or older insist on it.
+3. Confirm. You see *Payment … recorded*, with what the customer still owes, and a **payment receipt** prints.
+
+The payment clears the **oldest** unpaid invoices first. Anything over what is owed stays on the account for next time. You need an open shift, and cash goes into your drawer. If there is no answer, press **Take payment** again: it is never recorded twice.
+
+---
+
+## Bill discount
+
+A bill discount takes money off the whole sale. On a restaurant order it is on the **Discount** row; on other sales it is on the **Bill discount** row, which shows only when the office has switched offers on.
+
+1. Press **Add** on the row, before you take any payment.
+2. Choose **Percent (%)** or **Amount (TZS)** and type it.
+3. Choose the **Reason**, for example **Damaged goods** or **Loyal customer**, and press **Apply**.
+
+The new total shows at once. Offers and line discounts come off first. If you had already added payments, they are removed, because the total has changed: take them again. If the discount is more than you may give alone, the till asks for a manager.
+
+If you see *The price changed. The new total is …. Take the payment again.*, an offer or a price changed while you were at the payment screen. Tell the customer the new total and start the payment again.
+
+---
+
+## Points and gift vouchers
+
+*Points and vouchers are off until the office switches them on. Each can be on without the other. Both need the internet.*
+
+### Paying with points
+
+A customer earns points on what they buy and can spend them later as money.
+
+1. Put the **named customer** on the sale. The walk-in customer cannot hold points.
+2. On the **Payment** screen, read the line under **Points**: how many points the customer has and what they are worth.
+3. Press **Points**. **Points to use** already shows the most that can be used. Lower it if the customer wants, check **Worth …**, and press **Use points**.
+4. Take the rest in any other way. **Exact** shows what is left.
+
+The receipt shows the points used, the points earned and the new balance. If the till says *Use at least … points* or *No more than … points can be used here*, type a number inside that limit.
+
+### Paying with a gift voucher
+
+1. Press **Voucher**.
+2. Scan or type the **Voucher code** and press **Use voucher**.
+3. The till uses as much of the voucher as the sale needs and says what is left on it. If the voucher does not cover the sale, take the rest in another way.
+
+Money left on a voucher stays on it for next time. It is not given as cash. The receipt shows the last 4 characters of the code and what is left.
+
+| What you see | What to do |
+| --- | --- |
+| *No voucher has that code. Check it and try again.* | Read the code again, character by character. |
+| *This voucher ended on ….* / *This voucher was cancelled.* / *Nothing is left on this voucher.* | It cannot be used. Take another payment; send questions to the office. |
+| *This voucher is already on this payment.* | You scanned it twice. Nothing to do. |
+| *The voucher could not be checked. Try again.* | Check the connection and try again. |
+
+### Selling a gift voucher
+
+A gift voucher is **not** a sale of goods: it has no VAT and does not show in sales. The customer pays now, and the voucher is used later.
+
+1. Open **☰ → Sell a gift voucher**. You need an open shift.
+2. Type the amount and choose how it is **Paid by**: cash, mobile money or card. Mobile money needs its reference.
+3. Press **Sell voucher**. The **New voucher** window shows the code, the amount and **Valid until …**, and the voucher prints.
+4. Give the paper to the customer. **The code is shown only now**: if it did not print, press **Print again** or write it down. Then press **Customer has it**.
+
+If the server does not answer, press **Send again** in the **Finish this first** box. Do not sell a second voucher: the first may already be recorded.
+
+> **Treat a voucher like cash.** Anyone who has the code can spend it.
+
+---
+
+## Restaurant: deposit, service charge and tip
+
+For a restaurant order the summary also shows the **service charge**, the **delivery fee** and any **booking deposit**. Leave **Use the booking deposit** on to take the deposit off; **To pay now** is the rest. If the deposit is larger than the bill, the part not used stays held, to be given back under **Bookings**. A **Tip** is added on its own row and does not change the bill. All of these are explained in Chapter 4.
 
 ---
 
@@ -1782,6 +2190,16 @@ If the server definitely refuses the sale — for example the session has been c
 1. Read the reason.
 2. Fix the cause (close the Payment screen to change the basket if needed).
 3. Press **Complete sale** again.
+
+The banner can offer a button that solves the problem:
+
+| Button on the banner | When | Who can approve |
+| --- | --- | --- |
+| **Get manager approval for the discount** | The discount is more than you may give alone. | A sales or branch manager |
+| **Get manager approval to go over the limit** | A sale on account passes the customer's credit limit. | A sales or branch manager |
+| **Get manager approval to sell expired stock** | A batch in the sale is past its expiry date, and your company allows approval. | A sales or branch manager |
+| **Check the medicines** | A prescription, a reason or a second person is missing. | See Chapter 4 |
+| **No connection — finish this sale offline** | The server cannot be reached, and this till may sell offline. | No approval (Chapter 9) |
 
 If the refusal is about a **discount** above what a cashier may give alone, the banner also offers **Get manager approval for the discount**. A manager types their username and password in the **Manager approval — discount** dialog; the till then retries the same sale with the approval attached and shows **Approved by …** with the manager's name.
 
@@ -1865,6 +2283,12 @@ The full set of receipt actions — printing, gift receipts, reprints and refund
 | Take exact cash | Press **Complete sale** (no need to enter anything). |
 | Take cash and give change | Enter the cash given (keyboard, pad, or a quick-cash button), check **Change**, press **Complete sale** or **Enter**. |
 | Take one card / mobile / cheque payment | Click the tender type, take the payment for the exact total, press **Complete sale**. |
+| Record a mobile money or card payment | Take the payment, press **Complete sale**, type the reference. |
+| Sell on account | Choose the customer first; on the Payment screen turn on **Put the unpaid rest on account**. |
+| Take a debt payment | **☰ → Customer account → Take payment**. |
+| Take money off the whole bill | **Add** on the **Bill discount** (or **Discount**) row. |
+| Use points or a gift voucher | **Points** or **Voucher** on the Payment screen, then take the rest. |
+| Sell a gift voucher | **☰ → Sell a gift voucher**. |
 | Split across methods | Pick a type, enter the amount, press **Add tender**; repeat (an empty box adds the remaining balance); press **Complete sale**. |
 | Remove a payment you added | Click the **×** on its row in the tender list. |
 | Sell an age-restricted item | Press **Complete sale**, check ID, then **Age verified**. |
@@ -1878,7 +2302,7 @@ The full set of receipt actions — printing, gift receipts, reprints and refund
 
 # Receipts and Refunds
 
-This chapter explains what happens after you take payment: the receipt that OrbixPOS shows you and what each line on it means, how to print it, how to give a customer a price-free **gift receipt**, how to find and reprint an earlier receipt, and how to refund a whole sale with a manager's approval when something has gone wrong. It also explains — clearly — what OrbixPOS does **not** let you do, and what to use instead.
+This chapter explains what happens after you take payment: the receipt that OrbixPOS shows you and what each line on it means, how to print it, how to give a customer a price-free **gift receipt**, how to find and reprint an earlier receipt, how to refund a whole sale with a manager's approval, and how to take back or exchange single items. It also explains — clearly — what OrbixPOS does **not** let you do, and what to use instead.
 
 If you have not yet read the chapters on ringing a sale and taking payment, read those first. This chapter picks up the moment the sale is finished and the receipt appears.
 
@@ -1916,8 +2340,11 @@ The slip is laid out top to bottom like a paper till roll:
 | **TAX A-18%** | The VAT charged on standard-rated items, at the rate shown. |
 | **TOTAL TAX:** | All VAT on the sale. |
 | **TOTAL INCL OF TAX:** | The total the customer owed, with the currency (for example `TZS 25,000.00`). |
-| Tender lines | One line per way the customer paid — **CASH**, **CARD**, **MOBILE MONEY** or **CHEQUE** — with the amount. A split payment shows several. |
+| Tender lines | One line per way the customer paid — **CASH**, **CARD**, **MOBILE MONEY**, **CHEQUE**, **VOUCHER** or **POINTS** — with the amount. A split payment shows several. |
+| **ON ACCOUNT** | What the customer still owes for this sale, with a line for their signature. |
 | **CHANGE** | Shown only when change was given. |
+| **YOU SAVED:** | What the offers and quantity prices took off, when your shop uses them. |
+| Points and voucher lines | What is left on a voucher, the points earned and the points balance, when your shop uses them. |
 | *Thank you!* | The footer. |
 
 **The tax letters.** Each item row ends with a letter that tells you how VAT was applied to it:
@@ -1933,6 +2360,12 @@ The slip is laid out top to bottom like a paper till roll:
 
 > **Tip.** If the item area shows `(line detail not loaded)` instead of the products, the totals are still correct and the sale is still recorded — only the itemised breakdown could not be fetched at that moment. Reprint it from **Today's sales** (section 4.1) to pull the full detail from the ERP.
 
+An item sold by IMEI / serial number prints its number (**IMEI/SN**) under the line and, when it has a warranty, **Warranty until** with the last day covered. The customer should keep this receipt.
+
+An item sold from a batch prints its **batch number** and **expiry date** under the line. A restaurant receipt also shows the service charge and the delivery fee when there are any. If items came back later, a reprint shows the goods returned.
+
+> **Language.** The receipt prints in English or Swahili, whichever is chosen under **☰ → Language** on this till (Chapter 1).
+
 ### 1.2 A sample receipt
 
 This is what a receipt looks like on 80 mm paper (48 characters wide). The company, address and numbers are examples; yours will show your own. On 58 mm paper the same information is squeezed into 32 characters, so long names and large amounts wrap onto extra lines.
@@ -1940,7 +2373,7 @@ This is what a receipt looks like on 80 mm paper (48 characters wide). The compa
 ```text
              SAMPLE SUPERMARKET LTD
              Plot 00, Market Street
-               Moshi, Kilimanjaro
+                  Town, Region
                     Tanzania
              Tel: +255 27 275 0000
                 TIN: 123-456-789
@@ -2023,14 +2456,17 @@ When you are done with the receipt, press **Done** (or the **✕** in the top-ri
 
 ## 4. Reprinting an earlier receipt
 
-Sometimes a customer comes back later — they lost the slip, the printer jammed, or they need a copy. OrbixPOS gives you two ways to find an earlier receipt. Both are in the **Session** menu (press the **☰** button in the top bar).
+Sometimes a customer comes back later — they lost the slip, the printer jammed, or they need a copy. OrbixPOS gives you three ways to find an earlier receipt. They are in the **Session** menu (press the **☰** button in the top bar).
 
 **The golden rule:** reprinting **never creates a new sale**. It shows the same finalised sale again. The customer is not charged a second time, stock is not touched, and no new receipt number is created. You can reprint a receipt as many times as you need.
 
 | Source | Where it looks | Use it when |
 |---|---|---|
 | **Today's sales** | The ERP server | You want a sale rung **today at this branch**, even one rung on a different till or by a different cashier. Needs a network connection. |
+| **Today's sales** › **Earlier sales** | The ERP server | You want a sale rung at this branch on **any earlier day**, by receipt number or customer name. Needs a network connection. |
 | **Recent receipts** | This till only | You want a sale that was rung **on this till**, and you may be offline. Works without the network. |
+
+> **A second print is marked COPY.** Only the first print straight after the sale is the original. Every later print shows `*** COPY ***`: a second press of **Print**, and anything printed from **Today's sales** or **Recent receipts**. This stops one sale from being used for two returns or two claims. Ask for the original, or check the sale on the till, before you take goods back.
 
 > **The CASHIER line on a reprint.** A reprint prints the name of the cashier who **rang** the sale, not the person reprinting it. If you reprint a colleague's receipt, their name appears on the **CASHIER:** line, not yours. On a reprint of an older receipt — one saved on the till before OrbixPOS 1.5.4 — the till may not know who rang it; it then leaves the **CASHIER:** line off rather than print the wrong name. The ERP still records who really made the sale.
 
@@ -2038,11 +2474,13 @@ Sometimes a customer comes back later — they lost the slip, the printer jammed
 
 1. Press **☰** to open the **Session** panel.
 2. Press **Today's sales** (*Look up & reprint a receipt*).
-3. OrbixPOS fetches **today's** till sales at **this branch** from the ERP — every sale since midnight on the till's clock, from any till and any cashier at the branch, newest first (up to the latest 100). Each row shows the receipt number, the time and the name of the cashier who rang it, and the total.
+3. OrbixPOS fetches **today's** till sales at **this branch** from the ERP — every sale since midnight on the till's clock, from any till and any cashier at the branch, newest first. It shows the latest 100; press **Load earlier sales** at the bottom for the ones before. Each row shows the receipt number, the time and the name of the cashier who rang it, and the total.
 4. Tap the sale you want. The full receipt loads and the receipt screen opens.
 5. Press **Print** (or **Gift receipt** then **Print**) as normal.
 
-> **Note.** **Today's sales** needs the network. If the connection is down, use **Recent receipts** instead. If the list shows *No sales at this branch today.*, nothing has been sold at this branch since midnight. A sale from an earlier day is not listed — find it under **Recent receipts** on the till that rang it, or ask the back office. A sale that has been **reversed** stays in the list, marked **· Reversed** after its receipt number, so a refund never makes a sale disappear from the day; it reprints with the header **Sale reversed** and the `*** REVERSED ***` stamp. If you do not see **Today's sales** in the menu at all, your account is not allowed to look up sales; ask your supervisor.
+> **Note.** **Today's sales** needs the network. If the connection is down, use **Recent receipts** instead. If the list shows *No sales at this branch today.*, nothing has been sold at this branch since midnight. A sale from an earlier day is not listed — press **Earlier sales** at the bottom of the box. A sale that has been **reversed** stays in the list, marked **· Reversed** after its receipt number, so a refund never makes a sale disappear from the day; it reprints with the header **Sale reversed** and the `*** REVERSED ***` stamp. If you do not see **Today's sales** in the menu at all, your account is not allowed to look up sales; ask your supervisor.
+
+**A sale from an earlier day.** Type the receipt number (or scan it) in the search box and press **Enter**. If it was not sold today, OrbixPOS looks through earlier days and opens it. You can also press **Earlier sales**, type a receipt number or a customer's name and press **Enter**; each result shows its date. If nothing is found you see *No sale at this branch matches …*: check the number, and ask whether it was bought at another branch. Only till sales of **this branch** are listed.
 
 ### 4.2 Recent receipts (this till, works offline)
 
@@ -2123,24 +2561,28 @@ In every refused case the sale is left untouched.
 
 **The rules.**
 
-- The refund is **always cash from the drawer**, whatever the customer paid with (cash, card, mobile money). Your drawer's expected cash drops by the refund automatically — do **not** record a cash payout for it.
+- The refund is **cash from the drawer**, whether the customer paid by cash, card or mobile money. Your drawer's expected cash drops by the refund automatically — do **not** record a cash payout for it.
+- **Money paid by voucher or points never comes back as cash.** It goes back to a voucher or to the customer's points first; only the rest is cash. Points earned on the returned goods are taken back.
+- Your company may also let you give the whole refund as a voucher: turn on **Give the refund as a voucher** in the box.
 - **Who can do it** is exactly as for **Refund / reverse** (section 5): a cashier on a sale from **their own** open shift, with a manager's approval at the till; a supervisor with the invoice-void right on any sale while their own shift is open, with no second approval.
+- **A sale from an earlier shift** can be returned too, if your company allows it (section 6.3).
 - It needs the **network** — there is no item return while the till is selling offline.
 - **Once any item has been returned, Refund / reverse disappears** from that sale. Return the remaining items with **Return items** instead.
 - The refund slip is **not a fiscal receipt**.
 
 ### 6.1 How to return items
 
-1. Open the sale's receipt — straight after the sale, or from **Today's sales** or **Recent receipts** (section 4). For a restaurant, open the paid bill from **Paid today**.
+1. Open the sale's receipt — straight after the sale, or from **Today's sales** or **Recent receipts** (section 4). For a restaurant, open the paid bill under **Orders → Completed today**.
 2. Press **Return items** (beside **Refund / reverse**). It shows under the same conditions (section 5.2), plus the till must be online.
 3. The **Return items** box lists every item on the sale with how many were **sold**, **returned** and **left**. An item that has already gone back completely shows **Fully returned** and cannot be ticked.
 4. **Tick** each item coming back. The quantity starts at everything that is left; use **−** / **+** or type the number. You cannot enter more than is left. Items sold by weight or measure (sold in a fraction, e.g. 1.5 kg) take a fraction; items sold in whole units are returned in whole units.
+   For an item sold with an IMEI / serial number, **tick each unit that came back**. Check it against the number on the phone.
 5. Type the **Reason** (for example "damaged bottle"). It is required.
-6. Check the **Estimated cash refund**. It is an estimate — the ERP works out the exact amount (to the cent, including any discount and VAT on the line).
+6. Check the **Estimated cash refund** (or **Estimated refund**, when part of it goes back to a voucher or points). It is an estimate — the ERP works out the exact amount (to the cent, including any discount and VAT on the line).
 7. Press **Return & refund**.
    - **A cashier:** a **Manager approval — item return** box opens. The manager types their username and password and presses **Approve**. If they cancel, you see *Not approved — nothing was returned.*
    - **A supervisor:** confirm with **Return & refund**.
-8. On success the box shows, in large type, **Give the customer TZS … in cash from the drawer**, with the refund number (for example **PRT-0001**) and who approved it. **Give the customer exactly that amount** — it is the ERP's figure, not the estimate.
+8. On success the box shows, in large type, **Give the customer TZS … in cash from the drawer**, with the refund number (for example **PRT-0001**) and who approved it. **Give the customer exactly that amount** — it is the ERP's figure, not the estimate. If it says **No cash to give back**, everything went back to a voucher or points: give no money. If a **New voucher** is shown, give the customer its code. It is shown only once.
 9. A **refund slip** prints automatically (titled `*** REFUND ***`: refund number, original receipt number, items and quantities, amounts, total refunded, reason, cashier, approver, date and time, and a line for the customer's signature). Press **Print slip** for another copy (marked `REFUND - COPY`), then **Done**.
 
 Back on the receipt, a yellow strip shows **Returned: TZS …** with each refund (number, time, amount) and a printer button to **reprint its slip**. **Today's sales** marks the sale **Items returned**.
@@ -2151,7 +2593,41 @@ Back on the receipt, a yellow strip shows **Returned: TZS …** with each refund
 
 The box shows the reason instead of the item list, for example when the sale was already reversed, every item has already been returned, the shift that rang the sale is closed, the sale was complimentary, or it was not paid in full at the till (a credit sale). The ERP also re-checks when you press **Return & refund** and may refuse with a message such as *Only 2 of Widget can still be returned.* or *This refund needs a supervisor's approval…* — nothing is refunded in that case.
 
-> **A return for a sale from a shift that has already closed** cannot be done at the till; send the customer to the back office for a sales return.
+### 6.3 A sale from an earlier shift or day
+
+Your company decides whether tills may take items back after the shift that sold them has closed, and for how many days. If it does:
+
+1. Find the receipt (**☰** › **Today's sales**, type the number, press **Enter**).
+2. If **Return items** shows on it, carry on as in section 6.1. A manager still approves.
+3. Give the cash from **your** drawer. The refund counts on **your** shift today. The old shift does not change.
+
+You need an open shift of your own, at the branch that made the sale. **Refund / reverse** is not offered to a cashier here: to give everything back, tick every item.
+
+If **Return items** does not show, or the box says *This sale is too old to return at the till…*, the till cannot take the goods back. Send the customer to the back office.
+
+### 6.4 Goods that come back damaged
+
+Tick the item, then press **Damaged** under it. The customer gets the same money, but the item goes to the branch's quarantine location and cannot be sold again.
+
+If you see *This branch has no quarantine location for damaged goods…*, ask your administrator to add one. Do not return broken goods as normal ones: the till would sell them to the next customer.
+
+### 6.5 Exchanging items
+
+Use this when the customer wants other goods instead of money.
+
+1. **Ring the new items first**, as for any sale, but do not press **Pay**.
+2. Open the old receipt (**☰** › **Today's sales**) and press **Return items**.
+3. Tick the items coming back and type the reason.
+4. Press **Exchange for the basket**. A box shows what the old items are worth, what the new ones cost, and the difference:
+   - **Customer pays** — choose **Cash**, **Mobile** or **Card**. For cash, type what you received and the box shows the change.
+   - **Customer receives** — the new items cost less. You will give the difference in cash.
+   - *Even exchange. No money changes hands.*
+5. Press **Confirm exchange**. If you are a cashier, a manager approves.
+6. Give the customer the cash shown, if any. The refund slip prints. Press **New receipt** to print the receipt of the new sale.
+
+Everything is saved in one step. If the new sale is refused, for example because an item is out of stock, nothing is returned either and the basket stays on the till. If ERP does not answer, press **Retry**. Do not give any cash and do not sell the basket again until you know the result.
+
+An exchange cannot be put on a customer's account or given as complimentary. A sale that was paid with a voucher or points cannot be exchanged: use **Return items**, then ring the new goods as a new sale. If a medicine or an expired batch in the new basket needs approval, the box asks for it, as at payment.
 
 ---
 
@@ -2178,11 +2654,17 @@ Earlier versions of OrbixPOS let a cashier hand cash back as a **Refund** *cash 
 | *No receipt printer set — configure one in Setup.* | A printer has not been chosen for this till. Set it in **Server setup** on the sign-in screen — tap the version text at the bottom seven times (usually an administrator's job). |
 | The company address, TIN or VRN is missing from the receipt | It has not been filled in on the company record in the ERP. Ask your administrator. |
 | You need to undo a whole sale and the shift is still open | On the receipt, press **Refund / reverse**, enter a reason, press **Continue**, and have a manager approve it. |
-| **Refund / reverse** is missing | Items of the sale were already returned (use **Return items**), the shift on this till is already closed (the back office must handle it), the sale was already reversed, the sale was rung on a colleague's shift (a cashier can only reverse their own — ask a supervisor), or your account has no refund rights (ask a supervisor). |
+| **Refund / reverse** is missing | Items of the sale were already returned (use **Return items**), the shift that made the sale is already closed (try **Return items**, section 6.3, or the back office), the sale was already reversed, the sale was rung on a colleague's shift (a cashier can only reverse their own — ask a supervisor), or your account has no refund rights (ask a supervisor). |
 | *You can only reverse sales rung on your own till session.* | It is a colleague's sale. Ask a supervisor to reverse it. (Rare — normally the button is not shown on a colleague's sale.) |
 | *Not approved — the sale stands.* | The approval was cancelled. Nothing changed. |
 | Customer wants to return just one item from a bigger sale | On the receipt press **Return items**, tick the item and quantity, enter a reason, have a manager approve, and give the cash shown (section 6). |
 | *The ERP did not answer…* after **Return & refund** | Do not hand over cash yet. Press **Retry** — it never refunds twice (section 6.1). |
+| A customer brings back something bought on an earlier day | **☰** › **Today's sales**, type the receipt number, press **Enter**. If **Return items** shows, use it (section 6.3). |
+| A customer wants another item instead of money | Ring the new item, open the old receipt, **Return items** › **Exchange for the basket** (section 6.5). |
+| The goods came back broken | Tick the item and press **Damaged** (section 6.4). |
+| The receipt says `*** COPY ***` | It is not the first print. The sale is real, but it may already have been returned: check it on the till. |
+| **No cash to give back** after a return | The sale was paid with a voucher or points. The value went back there. |
+| A customer wants cash for a gift voucher | The till cannot do this. Send them to the office. |
 | You need another copy of a refund slip | Open the sale's receipt; in the **Returned** strip press the printer button beside the refund. |
 | You must hand cash back but there is no reversible sale | Ask the back office for a sales return — there is no till refund payout (section 7). |
 | The item area shows `(line detail not loaded)` | Totals are still correct. Reprint from **Today's sales** to pull the full breakdown. |
@@ -2190,7 +2672,7 @@ Earlier versions of OrbixPOS let a cashier hand cash back as a **Refund** *cash 
 > **Remember the four rules of this chapter:**
 > 1. The receipt is built from the **finalised sale** — the ERP's official record. It is an ordinary sales receipt, **not** a TRA fiscal receipt.
 > 2. **Reprinting never creates a new sale** and never charges the customer.
-> 3. Refunds at the till are **whole-sale only**, only while the shift is open, and always **approved by a manager** (or done by one).
+> 3. Refunds at the till are always **approved by a manager** (or done by one). A whole sale can be reversed only while its shift is open; items can be returned later only if your company allows it.
 > 4. For anything else, reverse-and-re-ring, or ask the back office for a sales return.
 
 ---
@@ -2246,6 +2728,8 @@ At the end of the chapter, **Quick reference — symptom to fix** lists every pr
 | **Could not reach the ERP at this host.** (red) | No ERP answered at that address. | Work through the checklist below. |
 
 5. When the result is green, click **Save**. To leave without changing anything, click **Cancel**.
+
+> **Just after an update?** An updated till keeps its **old** server address. If the server has moved, change the **ERP host** here on every till, one by one.
 
 ### If "Test connection" stays red
 
@@ -2321,6 +2805,11 @@ At the end of the chapter, **Quick reference — symptom to fix** lists every pr
 | The **Session** chip shows **—**, and the menu says "Shift figures unavailable — reconnect to refresh." | Your shift was reopened without its details (no permission to view sessions, or the network was down at that moment). | You can keep selling. The figures come back once the till can read the session; ask a supervisor if your account should be allowed to view sessions. |
 | After **Close session**, you are still on the register and sales are refused | The session is CLOSED — no more sales can go on it. | If you are a supervisor, carry on with **Reconcile (Z-read)**. Otherwise **Sign out**; when you sign in again, the **Open shift** screen lets you start a new shift. |
 | **Session must be CLOSED before reconciliation.** | You tried to reconcile an open session. | Close it (count the drawer) first. |
+| **You already have a shift open on ….** when you open a shift | One person can have only one open shift. | Close the shift on the till named in the message first. |
+| **You cannot confirm your own shift. Ask a supervisor to confirm it.** | The person who worked a shift may not confirm its cash. | A supervisor confirms it in the ERP. A one-person shop can ask the office to allow it. |
+| **Give the reason for the cash difference (at least 3 letters).** | The drawer was short or over by more than your company allows without a reason. | Type what happened, then **Reconcile**. |
+| **Safe drop** and **Add float** are missing from the menu | No safe is set up for this till. | Ask your manager to set the safe on the till in the ERP. |
+| **Finish this first** | An earlier entry (a safe drop, deposit, tip, voucher or debt payment) got no answer. | Press **Send again**. It is never recorded twice. |
 | A message that the session "has been reconciled — open its Z-read for the final figures" | X-read is not available after reconciling. | Use **Z-read (reprint)** instead. |
 | **Enter the counted cash.** / **Count the drawer and enter the cash total.** | The count field was empty. | Type the counted amount. |
 | **Enter an amount.** / **Say what the cash is for (at least a few words).** | A cash payout or till expense is missing its amount or reason. | Fill in both. |
@@ -2340,7 +2829,7 @@ At the end of the chapter, **Quick reference — symptom to fix** lists every pr
 **How it shows.**
 
 - **Hidden actions.** An action your account may not use is simply **not shown** — for example **Reconcile (Z-read)** is missing from a cashier's Session menu, and **New till** is missing from the Open shift screen. That is by design, not a fault.
-- **Manager approval.** Some actions stay visible but ask a manager to approve at the till: a **Manager approval — …** dialog asks for the manager's username and password (X-read for a cashier who may not view sessions, printing the Z-read for someone who may not reconcile, a cashier's refund, large discounts, leaving an unfinished sale unresolved). A supervisor who holds the right for the action is not asked — they are the manager the dialog looks for.
+- **Manager approval.** Some actions stay visible but ask a manager to approve at the till: a **Manager approval — …** dialog asks for the manager's username and password (X-read for a cashier who may not view sessions, printing the Z-read for someone who may not reconcile, a cashier's refund, large discounts, cash in or out of the drawer, credit over the limit, expired stock, leaving an unfinished sale unresolved). A supervisor who holds the right for the action is not asked — they are the manager the dialog looks for.
 - **A refusal.** You click something and see **You do not have permission for this action.**
 
 | What you see | What to do |
@@ -2409,6 +2898,44 @@ The big green button changes to **Retry this sale**. If the server did give a re
 | A discount is larger than you may give | Press **Get manager approval for the discount** on the banner; a manager approves in the dialog and the sale retries. |
 | **No sales agent could be determined for this sale…** | See **"No sales agent could be determined"** below. |
 | The payments do not cover the total | The server's total is higher than the payments you added. Add a tender for the difference. |
+| The customer's credit limit has been reached | Take more money now, or press **Get manager approval to go over the limit**. |
+| *Batch … has expired … A manager must approve the sale.* | Look at the pack. Take one with a good date, or press **Get manager approval to sell expired stock**. |
+| *Batch … has expired … It cannot be sold.* | Take it out of the sale and tell your supervisor. |
+| *Batch … has only … in stock here.* | Choose **Automatic** or another batch, or lower the quantity. |
+| *… is sold out.* / *Only … left of ….* | The kitchen has finished it. Offer something else, or lower the quantity. |
+| A medicine needs a prescription, a reason or a second person | Press **Check the medicines** and complete the window (Chapter 4). |
+
+### Messages about payments, points, vouchers and customer accounts
+
+| What you see | What to do |
+|---|---|
+| *Sale not completed — no payment reference. Press Complete sale when you have it.* | Get the transaction number from the mobile money message, press **Complete sale** and type it. |
+| *The price changed. The new total is …. Take the payment again.* | An offer or a price changed. Tell the customer the new total and take the payment again. |
+| *The price could not be checked. Try again.* | The connection dropped for a moment. Wait and try again. |
+| *Remove the bill discount: it needs internet.* | The till is offline. Remove the discount, or wait for the connection. |
+| *Points and vouchers need internet.* | Take another payment, or wait. |
+| *Choose the customer to use points.* | Close the payment screen, choose the named customer and press **PAY** again. |
+| *Use at least … points.* / *No more than … points can be used here.* | Type a number inside the limit. |
+| *No voucher has that code. Check it and try again.* | Read the code again. If it still fails, send the customer to the office. |
+| *This voucher ended on ….* / *… was cancelled.* / *Nothing is left on this voucher.* | It cannot be used. Take another payment. |
+| *This customer has no credit account, so they pay in full.* | Take full payment. The office opens credit accounts. |
+| *This customer's account is on hold. Take full payment.* | The office stopped credit. No approval at the till can change it. |
+| *Choose a named customer to see their account.* | The sale is on the walk-in customer. Choose the person first. |
+| *Credit and debt payments need the till to be online.* | Wait for the connection. |
+
+### Messages in the restaurant and the pharmacy
+
+| What you see | What to do |
+|---|---|
+| *No internet. Use the main till.* | Only the main till works with orders now. Take the order there. |
+| *This needs the internet.* / *Not possible without internet.* | Wait for the connection. |
+| **Orders the server did not take** | An order made offline was refused. Open **Details**, read the reason and call a manager. |
+| *Give the deposit back first, then cancel.* | A booking with a deposit cannot be cancelled. Use **Give the deposit back**, then cancel it. |
+| *Only … is waiting for this waiter.* / *No tips are waiting to be paid.* | You typed more than the waiter's tips, or they have been paid already. |
+| *No rider has money to bring.* | All deliveries are paid, or they were not marked as sent out. |
+| *You cannot open prescriptions. Ask a pharmacist.* | Your login has no right to prescriptions. |
+| *The next supply is not due yet…* | It is too early for this repeat. |
+| *… is a controlled medicine. It cannot be sold without internet.* | Take it out of the sale. |
 
 **"… is not sold at this branch."** when completing a sale or adding to a restaurant order: the item is not on this branch's menu (usually a till that had not refreshed yet). Remove it from the sale. If it should be sold here, ask a manager to turn it on for your branch. Prices also follow your branch: an item can cost more or less here than at another branch.
 
@@ -2459,7 +2986,7 @@ The big green button changes to **Retry this sale**. If the server did give a re
 | **Can't reach the ERP — check the connection.** after a scan or search | The till could not reach the ERP at that moment; the product may well exist. Check the network cable or Wi-Fi and try again. If it keeps happening, see **Cannot reach the server**. |
 | A drop-down list of items appears | Several products matched. Click the right one (or use the arrow keys and **Enter**). |
 | The item is found by name, but its barcode always says no match | The barcode is not registered against the product in the ERP — sometimes it was typed into the product's code instead of its barcodes. Tell your supervisor; master-data staff need to add the barcode to the product. Meanwhile, add the item by name. |
-| **Price-embedded labels aren't supported yet — enter … manually.** | The label carries a price inside the barcode, which the till cannot use. Search for the item by name and enter the quantity. |
+| **… is sold in whole …, so its price label cannot be used.** | The label carries a price, but the item is set up to sell in pieces. Search for the item by name and key the quantity. If it should sell by weight, ask your administrator to set its unit to kilograms. |
 | Still nothing for an item on the shelf | The product may not be in the catalogue. Tell your supervisor. |
 | **This item is not sold at this branch.** | The item exists, but your branch does not sell it — each branch can have its own menu. The till only shows this branch's items. If it should be sold here, a manager ticks **Sold here** for your branch in Product Master (or OrbixHQ, Edit item). |
 
@@ -2485,27 +3012,47 @@ The big green button changes to **Retry this sale**. If the server did give a re
 
 ## Printer and cash drawer problems
 
-Printing works on the **Windows** till only. The printer, paper width, print mode and drawer option are set in **Setup & diagnostics** on the sign-in screen (see Chapter 1). To change them mid-shift, sign out (your shift stays open), change them, **Save**, and sign in again.
+A **Windows** till prints to the printer chosen in Setup. An **Android** device prints to a printer that is paired by Bluetooth. The web version cannot print. The printer, paper width, print mode and drawer option are set in **Setup & diagnostics** on the sign-in screen (see Chapter 1). To change them mid-shift, sign out (your shift stays open), change them, **Save**, and sign in again.
 
 | What you see | Cause | What to do |
 |---|---|---|
 | **No receipt printer set — configure one in Setup.** | No printer is chosen in Setup. | Sign out → **Server setup** (tap the version text seven times) → choose the **Printer** → **Test print** → **Save** → sign in. The sale itself is complete; reprint it afterwards. |
 | **Choose a printer first.** (on **Test print**) | The **Printer** box is **— none —**. | Pick the receipt printer from the list. |
-| **No printers detected (Windows desktop only).** | No printer is installed in Windows, or you are on the web or Android version. | Install the printer in Windows (with its driver), then close and reopen **Server setup** so the list refreshes. Web and Android cannot print. |
+| **No printers detected (Windows desktop only).** | No printer is installed in Windows, or you are on the web version. | Install the printer in Windows (with its driver), then close and reopen **Server setup** so the list refreshes. On an Android device, pair the printer in Android's **Bluetooth** settings and allow **Nearby devices** (Chapter 1). |
 | **Cannot open printer "…". Is it installed and online?** | The printer was removed or renamed in Windows, or is switched off. | Switch it on and check its cable. If it was reinstalled under a new name, choose it again in Setup. |
 | **Printer "…" did not accept the job (offline or out of paper?).** | The printer is offline, out of paper, or its cover is open. | Load paper, close the cover, switch it on, then press **Print** again. |
 | **Printer "…" did not start the page.** / **Failed to send the receipt to "…".** | The printer stopped part-way. | Check the printer, clear any stuck jobs in Windows, and print again. |
 | **Could not print the receipt.** / **Could not print the report.** / **Could not print the test receipt.** | An unexpected printing problem. | Try **Test print** in Setup. If it fails too, restart the printer and the till PC. |
-| **Receipt printing is only available on the Windows desktop app.** | You are on the web or Android version. | Print from a Windows till, or reprint later from **Recent receipts** / **Today's sales** there. |
+| **Receipt printing is only available on the Windows desktop app.** | You are on the web version. | Print from a Windows till or an Android device, or reprint later from **Recent receipts** / **Today's sales** there. |
 | The receipt prints strange symbols, stray letters at the start, or a page of rubbish | **Thermal (ESC/POS + cut)** mode is sending printer commands to a printer that does not understand them (an office laser or inkjet printer, for example). | Set **Print mode** to **Plain text**. If the printer still prints nothing useful, it cannot take raw text through its driver — ask your supplier for a receipt printer, or install it with the Windows "Generic / Text Only" driver. |
 | Lines wrap, totals break onto two lines, or the receipt looks squashed into the left half | The **Paper width** setting does not match the paper. | Choose **80 mm · 48 cols** or **58 mm · 32 cols** to match the roll, then **Test print**. |
 | Accented letters or symbols print as **?** | Receipts print plain letters, digits and punctuation only. | Expected. Names with special characters print with **?** in their place. |
+| The receipt prints in the wrong language | The till's **Receipt language** is set to the other one. | **☰ → Language**, choose it and **Save**. It is set on each till. |
+| The receipt says `*** COPY ***` | It is not the first print of that sale. | Nothing is wrong. Only the first print, straight after the sale, has no mark. |
 | The paper is not cut | **Plain text** mode does not cut, or the printer has no cutter. | Use **Thermal (ESC/POS + cut)** with a thermal printer that has a cutter. |
 | The cash drawer does not open after a sale | The drawer option is off, the mode is **Plain text**, the drawer cable is not in the printer's drawer port, or you did not press **Print**. | Tick **Open cash drawer after printing** with **Thermal (ESC/POS + cut)** mode, check the cable, and **Test print**. The drawer opens only when a sale's receipt prints — use the drawer key if you are not printing. |
 | The drawer does not open on a reprint, a gift receipt, a second copy or a reversed sale | By design. The drawer opens only once per sale: on the first print of the sale's own receipt, straight after the sale. A reprint from **Today's sales** or **Recent receipts**, a gift receipt, a second copy and a reversed sale put no money in, so the drawer stays shut. Drawer reports (X-read, Z-read) never open it either. | Nothing to fix. If you genuinely need the drawer open, use the drawer key and follow your branch's cash-handling rules. |
-| There is no **Print** button on the X-read or Z-read | You are on the web or Android version. | Use a Windows till to print reports. |
+| There is no **Print** button on the X-read or Z-read | You are on the web version. | Use a Windows till or an Android device to print reports. |
 
 > A printing problem never affects the sale. The sale is already complete on the server, and the receipt is saved on this device — reprint it from **Recent receipts** or **Today's sales** once the printer is fixed.
+
+---
+
+## Customer display problems
+
+A customer display works on the **Windows** till only and is set in **Setup & diagnostics** (see Chapter 1). To change it mid-shift, sign out (your shift stays open), change it, **Save**, and sign in again.
+
+| What you see | Cause | What to do |
+|---|---|---|
+| The display is blank, or stops during the day | It has no power, its cable is loose, or it was switched on after the till. | Check the power and cable, then add an item. OrbixPOS tries again by itself every few seconds; there is no need to restart it. |
+| **Could not reach the display on COM….** (on **Test display**) | The port is wrong, unplugged, or used by another program. | Check the cable and the port in Windows **Device Manager**. Close the display maker's own test program and any old till program. |
+| The test is sent but the display stays blank | Wrong port, speed or command set. | Try **2400** and **9600** first, then the other speeds, then the other ports. On a text display also try the other **Command set** choices. |
+| The display shows rubbish or odd digits | Wrong speed or type. | Change **Speed (baud)**. On a numbers display, untick **Use the TOTAL and CHANGE lights** and test again. |
+| **No COM ports found…** | Windows does not see the display. | Plug it in, install its USB driver, then open Setup again. |
+| The port changed after moving the USB cable | Windows gives each USB socket its own COM number. | Choose the new port in Setup, or put the cable back in the old socket. |
+| A numbers display goes blank during a sale | An item has no price yet, or the amount is too long for 8 digits. | Read the total from the till's screen. The display never shows part of an amount. |
+
+> A display problem never affects the sale. The till does not wait for the display, so keep selling and fix it when the queue is gone. The amounts on the till's screen are the ones to go by.
 
 ---
 
@@ -2520,7 +3067,7 @@ A reprint prints the name of the cashier who **rang** the sale on its **CASHIER:
 
 **Why it matters.** Customers ask for a second copy; a receipt jams; you need to confirm a sale posted. Reprinting only re-shows or re-prints an existing receipt. It can **never** post a new sale or charge anyone again.
 
-> **Refunds.** OrbixPOS reverses a **whole** sale (the **Refund / reverse** button on a receipt, while the session is open; a cashier needs a manager's approval). A cashier sees the button only on sales rung on their own open shift — on a colleague's sale it is not shown, so ask a supervisor. To give back only some items, use **Return items** on the receipt (chosen items and quantities, refunded in cash, same manager approval); after an item return, **Refund / reverse** is no longer offered for that sale. There is no cash refund payout at the till; anything the till cannot reverse goes to the back office as a sales return. See Chapter 6.
+> **Refunds.** OrbixPOS reverses a **whole** sale (the **Refund / reverse** button on a receipt, while the session is open; a cashier needs a manager's approval). A cashier sees the button only on sales rung on their own open shift — on a colleague's sale it is not shown, so ask a supervisor. To give back only some items, use **Return items** on the receipt (chosen items and quantities, same manager approval; the money is cash, except what was paid by voucher or points, which goes back there); after an item return, **Refund / reverse** is no longer offered for that sale. There is no cash refund payout at the till; anything the till cannot reverse goes to the back office as a sales return. See Chapter 6.
 
 ---
 
@@ -2577,6 +3124,9 @@ If a message stops you, read it and match it to a table in this chapter. If it i
 | Yellow **No answer from the ERP…** banner / **Retry this sale** | Network blip mid-sale. | Press **Retry this sale** — never re-ring as a new sale. |
 | **The ERP said: …** under the yellow banner | The server gave a reason it could not be sure about. | Retry once; if the same reason returns, fix it (supervisor). |
 | Red banner **Nothing was charged. Fix it and try again.** | Server definitely refused the sale. | Fix the reason shown, press **Complete sale** again. |
+| **Finish this first** | A money entry got no answer. | **Send again** — it is never recorded twice. |
+| **You cannot confirm your own shift…** | The cashier may not confirm their own cash. | A supervisor confirms it in the ERP. |
+| A till cannot connect just after an update | It kept its old server address. | **Server setup** → correct **ERP host** → **Test connection** → **Save**. |
 | **Unfinished sale** dialog | An earlier sale was interrupted. | **Check sale**, then follow what it says. |
 | **This basket is too old to complete. Nothing was charged — ring it again.** | The sale waited too long. | Ring it again. |
 | **Select a customer before completing the sale.** | No walk-in customer found. | Pick the walk-in customer; tell your supervisor if it repeats. |
@@ -2593,6 +3143,7 @@ If a message stops you, read it and match it to a table in this chapter. If it i
 | **Cannot open printer "…"** / **did not accept the job** | Printer off, offline, out of paper, renamed. | Check power, paper, cable; reselect it in Setup. |
 | Receipt prints rubbish or symbols | Thermal mode on a non-thermal printer. | **Print mode → Plain text**, or use a proper receipt printer. |
 | Lines wrap or look squashed | Wrong paper width. | Match **Paper width** to the roll. |
+| Customer display blank or showing rubbish | Cable, port, speed or type. | Keep selling; later **Server setup → Customer display → Test display**. |
 | Cash drawer does not open after a sale | Option off, plain mode, cable, or no print. | Tick the drawer option in thermal mode; check the cable; press **Print**. |
 | Cash drawer does not open on a reprint or gift receipt | By design — it opens only on the first print of a sale's own receipt. | Nothing to fix; use the drawer key if needed. |
 | **Refund / reverse** missing on a colleague's sale | A cashier can reverse only sales from their own open shift. | Ask a supervisor to reverse it. |
@@ -2631,7 +3182,10 @@ The table shows what the **standard** roles can do. If your administrator has ch
 | Open a shift and ring sales | Yes | No | No |
 | Record a **cash payout** (paid-out only) | Yes, with a manager's approval | No | No |
 | Record a **till expense** (by category) | Yes, with a manager's approval | No | No |
-| **Approve** a cash payout or till expense at a cashier's till | No | No | Yes |
+| **Approve** a cash payout, safe drop, added float, till expense or payment of tips | No | No | Yes |
+| **Approve** a sale over the credit limit, expired stock or a complimentary | No | Yes | Yes |
+| **Approve** removing a service charge, voiding sent items, or giving back or keeping a booking deposit | No | Yes | Yes |
+| **Sell a gift voucher** (when switched on) | Yes | Yes | Yes |
 | See the **expected cash** on the X-read and the variance at close | No | No | Yes |
 | **Close** a session (count the drawer) | Own shift | No | Yes — any session, in the ERP web app |
 | Open the **X-read** and **Z-read (reprint)** without an approval | Yes | Yes | Yes |
@@ -2642,11 +3196,13 @@ The table shows what the **standard** roles can do. If your administrator has ch
 | **Print** a Z-read without an approval | No | No | Yes |
 | **Approve** printing a Z-read, or an X-read for a cashier without report rights | No | No | Yes |
 | **Approve** leaving an unfinished sale unresolved | No | Yes | Yes |
-| **Reconcile (Z-read)** — post the variance to the books | No | No | Yes |
+| **Reconcile (Z-read)** — post the variance to the books | No | No | Yes, but not for their own shift unless the office allows it |
 | **Create** tills (**New till**) | No | No | Yes |
 | Sell age-restricted items without the age confirmation (**Override without check**) | No | No | Yes |
 
 > **A manager usually approves at the cashier's till rather than running one.** The standard Sales Manager and Branch Manager roles do not include opening a shift or ringing sales. A manager who also works a till needs the Cashier role as well — ask your administrator.
+
+For a pharmacy there are two more standard roles. A **Dispenser** sells, records prescriptions and can be the second person for a controlled medicine. A **Pharmacist** can do that too, and can also accept a reason to sell **without** a prescription. The Sales Manager and Branch Manager roles do not include these rights.
 
 If you expect an action and it is not there, your account does not hold the permission for it. That is a deliberate control, not a fault. Ask your administrator to grant it if your job genuinely needs it.
 
@@ -2678,17 +3234,36 @@ The rules the ERP enforces every time:
 |---|---|---|---|
 | **Refund / reverse** a sale (when a cashier starts it) | **Manager approval — refund** | the invoice-void permission | Sales Manager, Branch Manager |
 | **Return items** from a sale (when a cashier starts it) | **Manager approval — item return** | the invoice-void permission | Sales Manager, Branch Manager |
-| A line discount above the company's limit | **Manager approval — discount** | the discount-override permission | Sales Manager, Branch Manager |
+| **Exchange** items for a new sale (when a cashier starts it) | **Manager approval — item return** | the invoice-void permission | Sales Manager, Branch Manager |
+| A line discount or bill discount above the company's limit | **Manager approval — discount** | the discount-override permission | Sales Manager, Branch Manager |
 | Opening the **X-read** for a cashier whose role has no report rights | **Manager approval — X-read** | the session-reconcile permission | Branch Manager |
 | Opening the **Z-read (reprint)** for a cashier whose role has no report rights | **Manager approval — Z-read** | the session-reconcile permission | Branch Manager |
 | **Printing** a Z-read (any copy) when the person signed in does not hold the session-reconcile permission — for example a cashier printing a reprint | **Manager approval — Z-read** | the session-reconcile permission | Branch Manager |
 | **Leave unresolved…** on an unfinished sale whose outcome is unknown | **Manager approval — leave a sale unresolved** | the invoice-void permission | Sales Manager, Branch Manager |
 | Recording a **Cash payout** | **Manager approval — cash payout** | the session-reconcile permission | Branch Manager |
 | Recording a **Till expense** | **Manager approval — till expense** | the session-reconcile permission | Branch Manager |
+| Recording a **Safe drop** | **Manager approval — safe drop** | the session-reconcile permission | Branch Manager |
+| Recording **Add float** | **Manager approval — add float** | the session-reconcile permission | Branch Manager |
+| Paying a waiter's tips | **Manager approval — waiter's tips** | the session-reconcile permission | Branch Manager |
+| Removing a money entry whose result is unknown | **Manager approval — remove an unknown entry** | the session-reconcile permission | Branch Manager |
+| Giving goods away as **Complimentary** | **Manager approval — complimentary** | the discount-override permission | Sales Manager, Branch Manager |
+| A sale on account over the customer's limit | **Manager approval — over credit limit** | the credit-override permission | Sales Manager, Branch Manager |
+| Selling a batch past its expiry date | **Manager approval — expired stock** | the expired-stock permission | Sales Manager, Branch Manager |
+| Voiding a sent item or cancelling a sent order | **Manager approval — void** | the order-void permission | Sales Manager, Branch Manager |
+| Moving a table to another waiter | **Manager approval — move table** | the order-void permission | Sales Manager, Branch Manager |
+| Removing the service charge | **Manager approval — service charge** | the order-void permission | Sales Manager, Branch Manager |
+| Giving a booking deposit back, or keeping it | **Manager approval — give deposit back** / **keep deposit** | the order-void permission | Sales Manager, Branch Manager |
+| Switching to offline while the server still answers | **Manager approval — sell offline** | the offline-switch permission | Sales Manager, Branch Manager |
+| Selling a medicine without a prescription | **Pharmacist approval** | the prescription-override permission | Pharmacist |
+| Controlled medicine | **Second person** | the second-person permission | Pharmacist, Dispenser |
 
 Notes on the table:
 
+- **Returns of an earlier day.** If your company allows them, the cash comes from the drawer of the till that takes the goods, on today's shift, even when a supervisor does it. Check the receipt date and the goods before you approve, and make sure broken goods are marked **Damaged**.
 - **Refunds.** A supervisor who holds the invoice-void permission and is running a till shift themselves is not asked for a second approval when they reverse a sale. A cashier may only refund sales from **their own** open shift, even with an approval — on a colleague's sale the **Refund / reverse** button does not appear at all, so you will not be called over to approve a refund the ERP would then refuse. To reverse such a sale, either the cashier who rang it does so from their own shift (with your approval), or you do it yourself from a till where **your own** shift is open. See the *Receipts and Refunds* chapter (Chapter 6).
+- **Credit.** Look at what the customer owes and what is overdue before you approve. An account **on hold** cannot be approved at the till at all.
+- **Expired stock.** Your company chooses in the ERP: a manager may approve, or it is always refused. For food and medicine, refuse.
+- **Voucher and points refunds.** Money paid by voucher or points never comes back as cash. Do not agree to a cash payout instead.
 - **Discounts.** The discount limit is set per company in the ERP and is **off** unless your administrator switches it on. The till does not know the limit; the ERP checks it when the sale is completed. See the *Selling — Supermarket* chapter (Chapter 3).
 - **Drawer reports.** By default the Cashier role *can* read its own X-read and Z-read, so the report approvals only appear if your shop has removed that right from cashiers. **Printing** a Z-read is a manager's job. A user who holds the session-reconcile permission (a Branch Manager, by default) prints it straight away with no approval box — they *are* the manager the box would ask for, so a shop with only one manager on duty can still print its Z-read. Anyone else, such as a cashier printing a **Z-read (reprint)**, sees the **Manager approval — Z-read** box and needs a Branch Manager to approve.
 - **Cash payouts and till expenses.** Every payout and expense needs a manager who can settle the till, and the approver is named on the record. A user who holds the session-reconcile permission and works a till themselves is not asked; the entry is recorded in their own name. An older till (1.5.x) records payouts and expenses without asking — update every till to 1.6.0.
@@ -2708,7 +3283,7 @@ Notes on the table:
 - The Cashier role holds the permission to **close** a session but **not** to **reconcile** it. A cashier counts and closes their own drawer, and the **Reconcile (Z-read)** row never appears in their menu.
 - The Branch Manager role holds the reconcile permission. **In practice the branch manager reconciles a cashier's session in the ERP web app**, on the **POS Sessions** screen. In OrbixPOS, **Reconcile (Z-read)** only appears for the person who closed the session on that till during the same sign-in — once the cashier signs out, the session can no longer be reached from the till.
 
-> **Note.** The standard Branch Manager role can close **and** reconcile a session, so one person *can* do both. Good practice — and usually store policy — is still that a manager reconciles a drawer they did **not** count.
+> **You cannot confirm your own shift.** The ERP refuses it: *You cannot confirm your own shift. Ask a supervisor to confirm it.* Another person with the reconcile permission must do it. A shop with only one manager can have the office switch this rule off.
 
 > **Reconciling is final.** It posts the variance to the general ledger and **cannot be undone**, and a reconciled session cannot be reopened or edited. Always confirm the counted figure with the cashier before you reconcile.
 
@@ -2724,9 +3299,11 @@ When the cashier closes the session (**☰** › **Close session** › type the 
 
 | Line | Meaning |
 |---|---|
-| **Expected** | What the ERP calculates *should* be in the drawer. Under it: *Expected = float + cash sales − payouts (cash tenders only; card & mobile money settle separately).* |
+| **Expected** | What the ERP calculates *should* be in the drawer. Under it: float + float added + cash sales − payouts − safe drops. Card and mobile money are not in it. |
 | **Counted** | What the cashier counted and typed in. |
 | **Variance** | Counted minus Expected. A green panel means the drawer balances or is over; a red panel means it is short. |
+
+If your company counts by payment type, a **Counted and system** part shows cash, mobile money and card side by side, with the difference for each. A difference in mobile money or card usually means a wrong payment type on a sale; look for it before you reconcile.
 
 The panel ends with *Reconcile (Z-read) posts this variance — supervisor.* The cashier presses **Done**, then signs out (**☰** › **Sign out**). The session is now **CLOSED** and waiting for you.
 
@@ -2735,16 +3312,16 @@ The panel ends with *Reconcile (Z-read) posts this variance — supervisor.* The
 1. Confirm the counted figure with the cashier.
 2. In the ERP web app, open **POS Sessions**. Filter by status **Closed** to see sessions waiting for you.
 3. Open the session and check the figures.
-4. Press **Reconcile** and confirm. The session moves to **RECONCILED** and the variance is posted.
+4. Press **Reconcile** and confirm. If the cash was short or over by more than your company allows, you must give the reason; it is kept with the shift. The session moves to **RECONCILED** and the variance is posted.
 5. The **Z-Read (Final Shift Report)** for the session is shown on the same page.
 
 ### Reconciling in OrbixPOS (when you ran and closed the shift yourself)
 
-If your account holds the reconcile permission and you closed the session on this till yourself, without signing out:
+This works only where the office lets people confirm their own shift. If it does, your account holds the reconcile permission, and you closed the session on this till yourself without signing out:
 
 1. Open the session menu (**☰**). **Reconcile (Z-read)** shows *Post the variance — this is final* (before the session is closed it reads *Close the session first*).
 2. Tap it. A **Reconcile session** box says: *This finalises the session and posts the cash variance to the general ledger. This cannot be undone — but the Z-read can be reprinted afterwards, so nothing is lost if the paper jams.*
-3. Tap **Reconcile**.
+3. If it asks for the reason for the cash difference, type it. Then tap **Reconcile**.
 4. The **Z-read** appears. Read it top to bottom:
 
    | Z-read line | What it tells you |
@@ -2753,7 +3330,8 @@ If your account holds the reconcile permission and you closed the session on thi
    | **Opening float** | The cash the drawer started with. |
    | **Cash sales** | The cash part of the takings. |
    | **Payouts** | Cash paid out of the drawer (shown as a deduction), with a split such as *Refund (1)*, *Paid out (2)* and *Expense (1)*. Till expenses have their own **Expense** line. |
-   | **Expected** | Float + cash sales − payouts. |
+   | **Float added** / **Safe drops** | Cash moved between the safe and the drawer. |
+   | **Expected** | Float + float added + cash sales − payouts − safe drops (cash tips and booking deposits are counted too). |
    | **Counted** | What was counted at close. |
    | **Variance** | Counted − Expected. Shown in red if the drawer was short. |
    | **N invoices** | How many sales the shift rang. |
@@ -2769,7 +3347,7 @@ After reconciling on the till, **☰** › **Z-read (reprint)** (*The final figu
 
 ### Session reports — past shifts at the till
 
-**☰** › **Session reports** (*Past shifts: report, Z-read copy, items sold*) lists the sessions of the last 30 days, newest first: session number, status (*Open*, *Closed*, *Reconciled*), when it opened, the cashier and its sales. It starts on **This till**; tap **Branch** to see every till at the branch you may see. It needs the permission to view sessions (`POS.SESSION.VIEW`) and the server — the row is hidden from users without that permission and greyed out while the till is offline.
+**☰** › **Session reports** (*Past shifts: report, Z-read copy, items sold*) lists the sessions of the last 30 days, newest first: session number, status (*Open*, *Closed*, *Reconciled*), when it opened, the cashier and its sales. It starts on **This till**; tap **Branch** to see every till at the branch you may see. It needs the permission to view sessions and the server — the row is hidden from users without that permission and greyed out while the till is offline.
 
 Tap a session to open its report: the status, till, cashier and times; **Net sales** with discounts, VAT and the number of paid sales; **Payment types**; **Departments**; **Waiters** (bills, guests and items voided, with their sales); how many **Items sold**; and the **Bills still open at close** — table orders not yet paid when the session closed, which are *not* in its sales. A session that is not yet reconciled is marked *Provisional*.
 
@@ -2803,18 +3381,26 @@ On an ERP that does not have session reports yet, the list says *This server doe
 4. Read the report: **Sales (all tenders)** with the **By tender** split, **Opening float**, **Cash sales**, **Payouts** (as a deduction, with the split by type), **Expected cash**, and the number of invoices. **Expected cash** is shown only to someone who holds the session-reconcile permission, or when such a manager approved the X-read at the till. A cashier reading their own X-read does not see it — so they count the drawer *blind*, and their count cannot be bent to match the figure. It ends with *An X-read does not close the shift and resets nothing.*
 5. Tap **Print** for a paper copy (no approval is needed to print an X-read), or **Close**. The shift carries on unchanged.
 
+The X-read also shows **Float added**, **Safe drops**, tips and booking deposits when the shift had any.
+
 An X-read works while the session is open or closed. Once it is reconciled, use the Z-read instead.
 
 ### Cash payout — recording cash that leaves the drawer
 
-**What it is.** A record of money taken *out* of the drawer mid-shift — a **Paid out**, for example a drop to the safe. There is no longer a **Refund** payout: money goes back to a customer only through **Refund / reverse** on the sale. A business expense paid from the drawer is recorded separately, as a **Till expense** (below). Any cash that leaves the drawer must be recorded, or the expected cash — and therefore the variance — will be wrong at close.
+**What it is.** A record of money taken *out* of the drawer mid-shift — a **Paid out**. Cash that goes to the safe is **not** a payout: use **Safe drop** (below). There is no longer a **Refund** payout: money goes back to a customer only through **Refund / reverse** on the sale. A business expense paid from the drawer is recorded separately, as a **Till expense** (below). Any cash that leaves the drawer must be recorded, or the expected cash — and therefore the variance — will be wrong at close.
 
 1. Open the session menu (**☰**).
 2. Tap **Cash payout** (*Cash paid out of the drawer — manager approves*). It is only available while the shift is open.
 3. Enter the **Amount (TZS)** and the **Reason (required)** — a few words saying what the cash is for. *A paid-out is booked to the ledger as an expense against the drawer, so the reason is what the entry is filed under.*
 4. Tap **Record**. A **Manager approval — cash payout** box opens; a Branch Manager types their own username and password and taps **Approve** (you are not asked if you hold the session-reconcile permission yourself). OrbixPOS confirms *Payout recorded.* or *Payout recorded and posted to the ledger.*
 
-> **No refund payouts.** A refund payout took cash out of the drawer on a typed reason alone, with no stock, sales or VAT reversed. To give money back, use **Refund / reverse** on the sale; when that is not possible at the till — a return from a shift that has already closed, or only some items coming back — record a sales return in the ERP web app. A till still on 1.5.x may show a **Refund** choice: the ERP refuses it for anyone who may not reverse sales (*A cash refund needs a supervisor…*). See the *Receipts and Refunds* chapter (Chapter 6).
+> **No refund payouts.** A refund payout took cash out of the drawer on a typed reason alone, with no stock, sales or VAT reversed. To give money back, use **Refund / reverse** on the sale; for only some items use **Return items**. When neither is possible at the till, record a sales return in the ERP web app. A till still on 1.5.x may show a **Refund** choice: the ERP refuses it for anyone who may not reverse sales (*A cash refund needs a supervisor…*). See the *Receipts and Refunds* chapter (Chapter 6).
+
+### Safe drop and Add float — moving cash to and from the safe
+
+**Safe drop** moves cash from the drawer to the safe. **Add float** brings cash from the safe to the drawer. Both are in the session menu, need a Branch Manager's approval, and show on their own lines on the X-read and Z-read. They are not expenses; the books show the money moving from the till to the safe or back.
+
+The two rows appear only when a safe is set on the till in the ERP (**POS Tills**). Do a safe drop when the drawer holds more than your shop is comfortable with, and count the cash together with the cashier.
 
 ### Till expense — business costs paid from the drawer
 
@@ -2928,6 +3514,22 @@ Three company-level settings also affect every till. Check them once when a shop
 | The company's **address, phone, TIN and VRN** on the company record | Those lines are left off the receipt. |
 | A **receipt printer** chosen on each till (**Server setup** on the sign-in screen: tap the version text seven times) | **Print** shows *No receipt printer set — configure one in Setup.* |
 
+### What the office can switch on for the tills
+
+These are set in the ERP web app, mostly under **Sales → Sales Settings**, for the whole company unless the table says otherwise. If a cashier says a button is missing, look here first.
+
+| Setting | What it changes at the till |
+|---|---|
+| A **safe** on the till | **Safe drop** and **Add float** appear (each till). |
+| **Count notes and coins when closing a shift** | **Close session** asks how many of each note and coin. |
+| **Cash difference allowed without a reason** | A larger difference needs a reason. |
+| **Let cashiers confirm their own shift** | Off by default. Switch it on only for a one-person shop. |
+| **Use offers at the till and on invoices**, and points and gift vouchers under **Sales → Points and Vouchers** | Off by default. The buttons appear only when they are on. |
+| **Expired stock** and **Let cashiers choose the batch** | A manager approves or it is always refused; whether the cashier may choose the batch. |
+| **Prescription medicines** and **Two people for every controlled medicine sale** | No check, allow and list for the pharmacist, or require a prescription; and whether controlled medicines need a second person. |
+| Service charge and delivery fee, under **Point of Sale → Restaurant Setup** | Restaurant tools in Chapter 4. |
+| **Offline selling** and the restaurant's **main till** | Off by default (each till). See Chapter 9. |
+
 ### What it looks like when a cashier is not provisioned
 
 | What you see | What to do |
@@ -2967,7 +3569,7 @@ When every till's session is **RECONCILED**, the store's cash is accounted for t
 
 > **Tip.** On a till, the session's status is at the top of the session menu (the **Status** field: OPEN, CLOSED or RECONCILED).
 
-> **Note.** Once a session is reconciled it is **final** — it cannot be reopened or edited, and you cannot top up a float mid-shift (the float is set only when the session is opened). If a reconciled session genuinely needs correcting, that is an accounting task for your administrator in the ERP.
+> **Note.** Once a session is reconciled it is **final** — it cannot be reopened or edited, and no cash can be added to it or taken from it. (While a shift is still open, use **Add float** and **Safe drop**.) If a reconciled session genuinely needs correcting, that is an accounting task for your administrator in the ERP.
 
 ---
 
@@ -2992,13 +3594,15 @@ The waiter is whoever holds the table when it is paid (see *Whose table is it?* 
 | Create a till | **Open shift** screen → **New till**, or ERP web **POS Tills** | Branch Manager |
 | Retire a till | ERP web app → **POS Tills** → **Deactivate** | Branch Manager / administrator |
 | Mid-shift drawer check | Session menu (**☰**) → **X-read** | Cashier (or with a Branch Manager's approval) |
+| Move cash to or from the safe | Session menu → **Safe drop** / **Add float** | Cashier, with a Branch Manager's approval |
+| Take a customer's debt payment | Session menu → **Customer account** → **Take payment** | Cashier |
 | Record cash leaving the drawer | Session menu → **Cash payout** | Cashier |
 | Record a business expense paid from the till | Session menu → **Till expense** | Cashier |
 | Review / reprint a sale | Session menu → **Today's sales** or **Recent receipts** | Anyone signed in |
 | Close (count) a drawer | Session menu → **Close session** | Cashier (own shift) |
 | Free a till a cashier left open | ERP web app → **POS Sessions** → **Close Session** | Branch Manager |
 | Restaurant sales, waiters, pending bills, flash report | ERP web app → **Point of Sale** → **Restaurant Dashboard** / **Restaurant Reports** | Managers with sales-report access |
-| Reconcile (post the variance) | ERP web app → **POS Sessions** → **Reconcile** (or on the till, for your own shift) | Branch Manager |
+| Reconcile (post the variance) | ERP web app → **POS Sessions** → **Reconcile** (on the till only where people may confirm their own shift) | Branch Manager, not the person who worked the shift |
 | Set up a cashier to sell | ERP web app | Administrator |
 
 ---
@@ -3013,7 +3617,7 @@ When the till cannot reach the ERP server — the internet is down, the router h
 
 ## Is this till allowed to sell offline?
 
-A manager decides this for each till in the ERP (**POS › Tills**, the **Offline selling** switch). Every till starts with it **off**. On a till where it is off, nothing in this chapter applies: when the server cannot be reached the till behaves as before and you wait for the connection.
+A manager decides this for each till in the ERP (**POS › Tills**, the **Offline selling** switch). Every till starts with it **off**. On a till where it is off, nothing in this chapter applies: when the server cannot be reached you wait for the connection. Your manager can tell you which tills may sell offline.
 
 ---
 
@@ -3036,6 +3640,8 @@ with how many sales are waiting, how old the prices are ("prices as of 07:40"), 
 - Ring **quick sales** to the **walk-in customer**, at the prices the till last received from the server.
 - Take **cash**, **mobile money** and **card** — and split a sale between them. For mobile money and card you **must** type the reference (the transaction number from the customer's message, or the card terminal's approval number); the sale will not complete without it.
 - Give change for cash as usual.
+- Sell items with batches. You cannot choose the batch; take the earliest expiry date from the shelf.
+- Simple price offers still come off, where your shop uses offers.
 - Print and reprint receipts. Every offline receipt shows `*** OFFLINE SALE ***` and an offline receipt number such as `OFF-T2K7-000153`.
 - Open a shift if none is open (see below) and keep selling in the same shift after a restart.
 
@@ -3043,12 +3649,28 @@ with how many sales are waiting, how old the prices are ("prices as of 07:40"), 
 
 These need the server and wait until it is back:
 
-- discounts, complimentary, refunds and reversals (anything that needs a manager's approval);
-- credit sales and sales to a named customer;
-- restaurant orders (the restaurant screen says so and offers the quick-sale screen);
+- discounts (also the bill discount), complimentary, refunds, returns and reversals, and anything else that needs a manager's approval;
+- credit sales, debt payments and sales to a named customer;
+- points and gift vouchers, using them or selling them;
+- cash payouts, safe drops, added float and till expenses;
+- controlled medicines. A medicine that needs a prescription can be sold if you type the details from the paper (Chapter 4);
+- phones and other items sold by **IMEI / serial number**, because the number must be checked first;
+- restaurant orders, except on the main till (next section);
 - **closing your shift** while it still has offline sales waiting to be sent.
 
 **After 24 hours** of offline selling without reaching the server, the till stops taking new sales until it has sent the ones it holds.
+
+---
+
+## The restaurant's main till
+
+The office can choose **one** till as the restaurant's **main till**. When the internet is down, only that till can work with orders. Every other till and tablet shows *No internet. Use the main till.*, so waiters bring their orders there.
+
+**On the main till you can** open a table or takeaway, add items, send slips to the kitchen and bar, print the bill, and take cash, mobile money or card, with a tip. Slips print only on printers this till can reach. For the others, the till says **Tell them now**: tell the station by voice.
+
+**You cannot** void or change what was sent before the internet went down, cancel an order, give a discount, remove the service charge, split, merge or move orders, or work with deliveries, bookings and deposits, tips to be paid out, or the sold-out list. The till says *This needs the internet.* or *Not possible without internet.*
+
+Orders made offline have a number that starts with **R-**. When the internet is back, the till shows *Sending orders* and sends them by itself. Wait until it has finished before you use the other tills for the same tables. If the server did not take something, **Details** shows the order and the reason: show it to a manager.
 
 ---
 
@@ -3100,6 +3722,8 @@ Look at each item and **Acknowledge** it, with a note if you like. Nothing on th
 | "No connection — switch to offline?" | The till cannot reach the server | Accept it if the till is allowed offline; otherwise wait |
 | Red OFFLINE banner | You are selling offline | Sell as usual: cash, mobile money or card, walk-in only |
 | "A mobile money or card payment needs its reference" | The reference box is empty | Type the transaction or approval number |
+| "No internet. Use the main till." | This device cannot work with restaurant orders now | Take the order to the main till |
+| "… is a controlled medicine. It cannot be sold without internet." | The rule needs the server | Take it out of the sale |
 | Close shift refused | Offline sales are still waiting | Wait until they are sent (Offline sales shows the count) |
 | "Sign in online" on the banner | The server is back after an offline sign-in | Sign in normally; the sales then go |
 | Offline selling stopped after 24 hours | Too long without the server | Get the connection back; the till sends its sales and then sells again |

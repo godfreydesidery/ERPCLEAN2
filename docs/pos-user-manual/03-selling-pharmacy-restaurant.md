@@ -1,10 +1,10 @@
 # Selling — Pharmacy and Restaurant
 
-This chapter covers OrbixPOS's two other tills: the **Pharmacy** register (a dispensing counter with a patient and prescription header) and the **Restaurant** register (table service and takeaway, with orders kept on the ERP, kitchen and bar slips, and a bill before payment). It also covers how to **switch between modes** — and the guard that stops you switching in the middle of a sale.
+This chapter covers OrbixPOS's two other tills: the **Pharmacy** register (a dispensing counter, with prescriptions and medicine checks) and the **Restaurant** register (table service and takeaway, with orders kept on the ERP, kitchen and bar slips, and a bill before payment). It also covers how to **switch between modes** — and the guard that stops you switching in the middle of a sale.
 
 If you work a supermarket checkout, see the previous chapter, *Selling — Supermarket* (Chapter 3). The way you take payment, print the receipt, and open and close your shift is **the same in all three modes** — only the part of the screen where you build the basket changes.
 
-> **Read this first.** The Pharmacy and Restaurant registers ring real sales: payment, receipts, stock and the cash drawer work exactly as in the supermarket. The Pharmacy register has fewer tools than the supermarket till (no number pad, line discounts or void tick box, no prescription records). The Restaurant register works differently: orders stay open on the ERP while the table eats, slips go to the kitchen and bar, and the bill is printed before payment. The limits are listed at the end of each section so you are never surprised. If your shop is a supermarket, use the **Supermarket** register.
+> **Read this first.** The Pharmacy and Restaurant registers ring real sales: payment, receipts, stock and the cash drawer work exactly as in the supermarket. The Pharmacy register has fewer tools than the supermarket till (no number pad, line discounts, void tick box or hold). The Restaurant register works differently: orders stay open on the ERP while the table eats, slips go to the kitchen and bar, and the bill is printed before payment. The limits are listed at the end of each section so you are never surprised. If your shop is a supermarket, use the **Supermarket** register.
 
 > **Before you read on.** A "register" (also called a "till mode") is the central selling screen. OrbixPOS has three of them. You pick one when you open your shift. Nothing in this chapter changes prices, tax or totals: the on-screen total is always a **preview**, and the ERP server works out the real figures for the receipt.
 
@@ -35,43 +35,25 @@ To clear an unwanted sale, remove each line with the **✕** on every line. Once
 
 ## 2. The Pharmacy register
 
-The Pharmacy register is for a dispensing counter. A **patient and prescription header** runs across the top, a **search box** sits below it, and a **dispensing line table** fills the main area. A summary panel with the **PAY** button is fixed down the right-hand side.
+The Pharmacy register is for a dispensing counter. A **Customer** tile and, where your shop uses prescriptions, a **Prescription** button run across the top. A **search box** sits below them, and a **dispensing line table** fills the main area. A summary panel with the **PAY** button is fixed down the right-hand side.
 
-> **What "dispensing" means here.** Dispensing is simply ringing up the medicines and goods a customer is collecting. OrbixPOS records *what* was sold and *to whom*; it does not replace a pharmacist's checks, and it keeps no prescription register. The patient, prescriber and prescription number are saved with the sale as a note — they do **not** change the price.
+> **The pharmacy rules are off until the office switches them on.** Your office can leave prescription checks **off**, ask you to **record** the prescription, or **require** it. It also decides which medicines need a prescription and which are controlled. Where the rules are off, sell as in section 2.2 and skip 2.4 to 2.6. The till helps you follow the rules; it does not replace the pharmacist's own checks.
 
-### 2.1 The patient / prescription header
+### 2.1 The customer
 
-**What it is.** The bar across the top, with three parts left to right: a **Patient** tile, a **Prescriber** box, and an **Rx #** box.
+Leave the tile on **Walk-in** for a casual customer. For a registered customer:
 
-**When you fill it in.** At the start of the sale, before or while you add the medicines. Leave any part blank if you do not have it (for an over-the-counter sale, leave **Prescriber** and **Rx #** empty).
-
-**How it works.** When you press **PAY**, OrbixPOS writes one note onto the sale in the form `Patient: <name> | Prescriber: <name> | Rx: <number>`, using only the parts you filled in. The note is kept with the sale in the ERP, where the back office can look it up. **It is not printed on the receipt.**
-
-#### Set the patient
-
-1. Tap the **Patient** tile.
-2. The **Customer** picker opens. Type a name, code or phone number in the **Search name / code / phone…** box.
-3. Tap the patient in the list. A tick marks the one currently selected.
-4. The picker closes and the **Patient** tile shows the chosen name. If medicines are already on the sale, their prices are read again **for this patient** — a registered customer may have their own prices.
+1. Tap the **Customer** tile.
+2. Type a name, code or phone number in the **Search name / code / phone…** box and tap the customer in the list.
+3. The tile shows the chosen name. If medicines are already on the sale, their prices are read again **for this customer**, who may have their own prices.
 
 After each sale the tile goes back to **Walk-in** by itself, so the next customer never inherits the last one's name or prices.
 
-> **Walk-in is fine.** If the customer is not registered, leave the tile on **Walk-in**. A walk-in patient is not written into the note; only a named, registered patient is.
-
-> **If you are asked to select a customer at PAY.** The **Patient** tile reads **Walk-in** even when the till could not find your company's walk-in customer. In that case, pressing **PAY** shows *Select a customer before completing the sale.* and opens the picker — choose the walk-in entry or the patient to carry on.
-
-#### Type the prescriber and Rx number
-
-1. Click the **Prescriber** box and type the prescriber's name.
-2. Click the **Rx #** box and type the prescription number from the paper script.
-
-Both are free text.
-
-> **The header clears when you leave the payment screen.** As soon as the payment screen closes, OrbixPOS empties **Prescriber** and **Rx #** and puts the cursor back in the search box. This happens **even if you closed the payment screen without completing the sale** — if you go back to finish the sale, type the prescriber and Rx number again before you press **PAY**.
+> **If you are asked to select a customer at PAY.** The till could not find your company's walk-in customer. Pressing **PAY** shows *Select a customer before completing the sale.* and opens the picker. Choose the walk-in entry or the customer to carry on.
 
 ### 2.2 Adding medicines to the sale
 
-**What it is.** The **Scan or search a drug…** box, under the header, is how every line gets onto the table.
+**What it is.** The **Scan or search a drug…** box (key **F2**) is how every line gets onto the table.
 
 1. Make sure the cursor is in the **Scan or search a drug…** box (click it if not).
 2. **Scan** the pack's barcode, **or** type the product code or part of the name and press **Enter**.
@@ -84,11 +66,13 @@ OrbixPOS finds your item like this:
 | A barcode | The product is added. A box or carton barcode set up for the product rings that pack. A scale label with a weight sets the quantity. |
 | A scale label with a **price** in it | The line totals exactly the price on the label. The quantity follows from today's price. |
 | An exact product code | That product is added. |
-| Part of a name or code | The **first** match is added. If that item comes in several sizes or strengths, a window asks which one. |
+| Part of a name or code | The **first** match is added. (If you typed a generic name, a list opens; see below.) If that item comes in several sizes or strengths, a window asks which one. |
 | Something with no match | *No match for "…"*. Nothing is added. |
 | Anything, while the network is down | **Can't reach the ERP — check the connection.** Nothing is added. The product may exist — check the network and try again. |
 
-> **Check what was added when you search by name.** Unlike the supermarket till, the pharmacy box does not show a list of matches — it adds the first one it finds. Typing `para` may add a different paracetamol from the one you meant. Look at the new line, and if it is wrong, remove it (**✕**) and type more of the name, or scan or type the exact code.
+> **Check what was added when you search by name.** The till adds the first match. Typing `para` may add a different paracetamol from the one you meant. Look at the new line; if it is wrong, remove it (**✕**) and scan the pack or type more of the name.
+
+**Searching by the medicine's generic name.** When you type the name of the medicine itself instead of a brand, the till shows a list, **Medicines for "…"**, with every brand, its price and its stock. Check the name, the strength and the stock, then tap the right one.
 
 ### 2.3 The dispensing line table
 
@@ -104,7 +88,15 @@ Small warnings on a line:
 1. Tap **–** to lower the quantity by one (it never goes below 1; to take the item off, use **✕**).
 2. Tap **+** to raise it by one.
 
-There is no number pad in this mode, so for a large quantity tap **+** repeatedly — or sell by the box (next).
+For a larger quantity, tap the quantity itself (it is underlined), type the number and confirm.
+
+#### Offer an equal medicine
+
+Under some medicines you see **Equal medicines**. Tap it to list other brands with the **same medicine, strength and form**, with their price and stock. It is useful when the brand is out of stock or too expensive. Tap one to change the line. If a prescription is used and it does not allow another brand, choose the prescription again after the change. Always tell the customer that the brand is different.
+
+#### Batch and expiry
+
+The earliest expiry goes first. Where your company allows it, tap the batch bar under the line to choose the batch in your hand. Expired stock needs a manager or is refused. Batches work exactly as in the supermarket (Chapter 3, section 3.5b), and the batch prints on the receipt.
 
 #### Sell by the box or strip
 
@@ -114,24 +106,66 @@ Tap the code-and-unit line under the medicine's name (it has a small drop-down a
 
 Tap the **✕** at the right-hand end of the line. To abandon the whole sale, remove each line in turn.
 
-### 2.4 The running total and PAY
+### 2.4 Using a prescription
+
+A line can carry a mark: **Needs prescription** or **Controlled**. For these medicines, choose the prescription first.
+
+**A prescription that is already recorded:**
+
+1. Press **Prescription**. The **Find a prescription** window opens.
+2. Type the prescription number or the patient's name and tap the right one. Check the patient, the date and **Valid until**.
+3. For each medicine you see how much is **Allowed**, **Given** and **Left**, and how much you can give now. Tap **Give** to put it in the basket.
+4. Tap **Use this prescription**. The button now shows the prescription's number.
+
+**A new paper prescription:** in the same window, press **Record a new prescription**.
+
+1. Use **Find the patient**, or **New patient** for a first visit (name, and a phone number if you have it).
+2. Fill in the **Prescriber**, the **Date written** and, if the paper has them, the number on the paper, the hospital, **Valid until** and the **Repeats**.
+3. Under **Medicines**, press **Add a medicine** for each one, with the quantity. Tick **Another brand is allowed** only if the paper allows it.
+4. Press **Save**.
+
+You may give part now and the rest another day: the prescription remembers what is left. If it is a repeat, *Next supply from …* shows the first day you can give it again.
+
+> **If saving gets no answer**, search for the patient or prescription before you save again, so that it is not recorded twice.
+
+### 2.5 No prescription, and controlled medicines
+
+If something is missing when you press **PAY**, the **Medicines in this sale** window opens and lists each medicine and what it needs. **Continue** works only when everything is complete.
+
+- **Choose the prescription**: press **Prescription**. If your login may not open prescriptions, ask a pharmacist.
+- **Without a prescription**: tick it and type the reason. A pharmacist then types their own username and password in **Pharmacist approval**. They are not asked if they are the one selling.
+- **Controlled medicine**: where the rule is on, it is **never** sold without a prescription. Your company may also ask for a **Second person**: a different member of staff who checks the medicine and the quantity with you and types their own username and password. You can also record who collected it, in **Collected by (optional)** and **Their ID number (optional)**.
+
+The names, the reason and the prescription are kept with the sale.
+
+| What you see | What to do |
+|---|---|
+| *Choose the prescription, or give a reason that a pharmacist accepts.* | Do one of the two, then press **Continue**. |
+| *Choose the prescription. A controlled medicine is never sold without one.* | Find or record the prescription, or take the medicine out of the sale. |
+| *Give a smaller quantity, or choose another prescription.* | The prescription does not allow this much. |
+| *The next supply is not due yet…* | It is too early for this repeat. Tell the customer the date. |
+| *Check the prescription or choose another one.* | It is cancelled, out of date, or for something else. |
+
+### 2.6 When there is no internet
+
+On a till that may sell offline, medicines without a mark sell as usual. For a medicine that needs a prescription, a **Prescription details** window asks for what is on the paper; the patient and the prescriber are needed. It is kept locked on this till until it is sent. Where your company only records prescriptions, **Sell without the details** is also there. **Controlled medicines cannot be sold offline.**
+
+### 2.7 The running total and PAY
 
 The panel on the right lists **Items** and **Lines**, then **Total (TZS)**, the reminder **preview — ERP is authoritative**, and the **PAY** button showing the preview amount.
 
 1. Check the lines and the **Total** with the customer.
-2. Tap **PAY**. (It is disabled while the table is empty.)
+2. Tap **PAY** (or press **F12**). It is disabled while the table is empty.
 3. The payment screen opens. Choose how the customer is paying and complete the sale — see the *Taking Payment* chapter (Chapter 5).
 
-When the sale is complete, the table clears and the cursor returns to the search box for the next patient.
+When the sale is complete, the table clears and the cursor returns to the search box for the next customer.
 
-### 2.5 What the Pharmacy register does not do
+### 2.8 What the Pharmacy register does not do
 
-- No list of search matches — a name search adds the first match (section 2.2).
-- No line discounts, no void tick box, no number pad and no typing a quantity; quantities change one at a time with **–** / **+**.
+- No line discounts, no void tick box and no number pad.
 - No selling by money amount (**= Amount**) — use the Supermarket register.
 - No **Hold** / **Recall** — putting a sale on hold is on the Supermarket register only.
-- No prescription register, no batch or expiry selection, no dosage labels.
-- The patient, prescriber and Rx number are saved as a note on the sale but are not printed on the receipt.
+- No dosage labels.
 
 ---
 
@@ -157,12 +191,13 @@ When you open the Restaurant register you see the **Floor**: one tile per table 
 - **Free** — no open order.
 - **Occupied** — an order is open. A small number on the tile means more than one order is open at that table (for example two groups at a long table).
 - **Bill printed** — the bill has been printed and the table is waiting to pay.
+- **Reserved** — a booking is due at this table soon (3.13).
 
 An occupied table also shows **who is serving it** (the waiter who opened the order), so the cashier knows whose bill it is at a glance.
 
 On the right (above the tables on a tablet) is the **Open orders** list: every order not yet paid, tables and takeaways, each with its waiter, the number of items, and the bill amount once printed. Orders whose bill is printed come first. When more than one waiter has orders open, choose a name in **All waiters** to see only that waiter's orders. Tap an order to open it.
 
-Along the top are **Settings** (3.10), **Refresh** (reloads the floor — useful when another till has opened or paid an order) and **New takeaway**.
+Along the top are **Settings** (3.10), **Refresh** (reloads the floor — useful when another till has opened or paid an order) and **New takeaway**. Below them, **Tables** and **Orders** change the view: tables, or every order as a card, split into **Pending** and **Completed today**. Beside these are **New delivery**, **Deliveries**, **Bookings** and **Sold out today**, for those your restaurant uses. On a narrow screen they are behind the **⋮** button.
 
 If the floor says **No tables are set up for this branch**, a manager has not added tables yet; takeaway still works. If it says **Restaurant orders are not enabled for your login**, ask a manager to give you the restaurant permission.
 
@@ -180,6 +215,7 @@ The order screen shows the **menu** on the left and the **order** on the right (
 The menu tiles show each item's name and **price** (VAT included). Type in **Search the menu…** to find an item by name or code.
 
 - **Tap** a tile to add one. Tap again to add another.
+- A tile marked **Several options** asks which size or kind.
 - **Long-press** a tile to add it with **choices** (for example *Milk: oat*, *No sugar*), a **course**, **Hold until fired**, or a **note for the kitchen**. Items that must have a choice (a manager sets these up as *modifiers*) open the choices on a normal tap.
 - A choice with a price is added as its own line under the item (shown as **+ Extra cheese**), so the bill shows what it cost.
 
@@ -203,7 +239,7 @@ To send starters now and mains later, give the mains **Course 2** (tap the cours
 
 ### 3.6 Change or void a sent item
 
-A sent item cannot be edited — the kitchen already has it. Tap **Void** on the line, choose how many and a reason (**Wrong item**, **Customer changed mind**, **Food ready**…). If your login may not void, a manager approves it on the till with their own sign-in. A **VOID** slip prints at the station so they stop making it, and the item comes off the bill.
+A sent item cannot be edited — the kitchen already has it. Tap **Void** on the line, choose how many and a reason (**Wrong item**, **Customer changed mind**, **Food ready**…). If your login may not void, a manager approves it on the till with their own sign-in. The till then asks **Was the food cooked?** Answer honestly: **Yes, already made** counts it as wasted; **No, not made** does not. A **VOID** slip prints at the station so they stop making it, and the item comes off the bill.
 
 ### 3.7 Bill and pay
 
@@ -219,7 +255,7 @@ All four are under **More** (⋮) in the order header.
 - **Split the bill…** — choose items (and how many of each) to move to a **new check** at the same table; each check is billed and paid on its own. To split one amount equally instead, use **÷2 ÷3 ÷4** at payment.
 - **Merge another order into this…** — tables pushed together, or a takeaway that sat down: the other order's items move into this one.
 - **Move to another table** — the whole order moves; the old table is free.
-- **Cancel order** — closes the order without a sale. If anything was already sent, it needs a reason and the void permission (or a manager's approval), and VOID slips print at the stations.
+- **Cancel order** — closes the order without a sale. If anything was already sent, it needs a reason and the void permission (or a manager's approval), the till asks whether the food was cooked, and VOID slips print at the stations.
 
 ### 3.9 Waiters
 
@@ -257,9 +293,66 @@ A manager also sets **Who is serving?** and **Team service** here (3.9), and **R
 
 These settings are kept on this device only.
 
-### 3.11 What the Restaurant register does not do
+### 3.11 Service charge
 
-- Line discounts and pack units are not available on restaurant orders.
+*Only where the office has set a service charge.*
+
+The till adds it to the bill by itself, as a percentage of the food and drinks after any discount. The office chooses whether it is for tables, takeaways or both; deliveries never have it. The order shows *Includes service charge …%* and the bill prints it on its own line.
+
+If a table should not pay it, open **More → Remove service charge** and say why. A manager approves. If the bill was already printed, print it again. **More → Put service charge back** adds it again.
+
+### 3.12 Tips
+
+*Only where the restaurant uses tips.* A tip belongs to the **waiter**. It is not part of the bill and it is not a sale.
+
+- **With the payment:** on the **Payment** screen press **Add** beside **Tip**, type the tip under cash, mobile or card, and **Save**. The screen shows the change to give after the tip.
+- **After the payment:** in **Orders**, under **Completed today**, press **Tip** on the paid order. This works while your shift is open. A tip typed wrongly can be taken off in the same window, with a reason and a manager.
+- If the tip looks too large, the till asks whether it is right. Read the figure again.
+
+**Paying the waiter.** Open **☰ → Pay waiter's tips**, choose the **Waiter**, check the amount and press **Pay out**. A manager approves. Take the cash from the drawer; a slip prints for the waiter to sign. You cannot pay more than is waiting for that waiter.
+
+### 3.13 Bookings and deposits
+
+Press **Bookings** on the floor. The list shows one day; the arrows go to the day before or after.
+
+1. Press **New booking**. Type the guest's name, the phone, the number of people, the date, the time and how long they will stay. Choose the table, or leave it empty and choose when they arrive. **Save**.
+2. To take money in advance, open **⋮** on the booking and press **Take a deposit**. You need an open shift. A slip prints for the guest.
+3. When the guests come, press **They have arrived**. The order opens at their table.
+4. At payment, leave **Use the booking deposit** on. The till takes the deposit off the bill, and **To pay now** shows the rest.
+
+About an hour before a booking, its table shows **Reserved**. If you tap it for other guests, the till warns you; **Seat others here** goes ahead anyway.
+
+**If the guests do not come,** press **Did not come**. The deposit stays until you choose **Give the deposit back** (cash from the drawer) or **Keep the deposit**. Both need a manager. To cancel a booking that has a deposit, give the deposit back first.
+
+### 3.14 Deliveries and riders
+
+*Only where the restaurant uses deliveries.*
+
+1. Press **New delivery**. Type the customer's name, phone and address, check the delivery fee, and choose the rider or **Choose later**. Press **Start order**.
+2. Add the items and press **Send**, as for any order.
+3. When the food leaves, open **Deliveries** and press **Send out**. If no rider was chosen, the till asks **Which rider?**
+4. When the rider reports back, press **Delivered**. If the food came back, choose **It came back** and say why.
+5. When the rider brings the money, press **Money from rider**, choose the rider, tick the orders and check **To collect**. Choose how the money came and press **Record**. The orders are paid and a slip prints for the signature.
+
+The delivery fee is on the bill as its own line. To change the address, fee or rider, use **Delivery details**. A manager adds riders under **Riders**. A delivery cannot be split, merged or moved to a table.
+
+### 3.15 Sold out today
+
+When the kitchen has finished something, mark it so that no till sells it.
+
+1. Open **Sold out today**, on the floor or in the **☰** menu.
+2. Find the item. Mark it **Sold out**, or type how many are left and press **Sell only this many**. The till counts down by itself.
+3. If it is ready again, press **Available again**.
+
+The menu shows **Sold out** or, for example, **3 left** on the item. The list clears by itself for the next business day. Everybody can read the list; only kitchen staff and managers can change it.
+
+### 3.16 When there is no internet
+
+Restaurant orders work offline only on **one main till**, chosen by the office, and only if it may sell offline. Every other device shows *No internet. Use the main till.* What the main till can do is in the *Selling Offline* chapter (Chapter 9).
+
+### 3.17 What the Restaurant register does not do
+
+- Line discounts and pack units are not available on restaurant orders. A discount on the whole order is given on the **Payment** screen.
 - Table layout, stations, routing and choices are set up in the ERP, not on the till.
 - The till cannot print to a printer it cannot reach: a network printer must be on the same network, and a USB printer must be on this computer or on a PC running OrbixPOS with **Print ALL slips here** ticked.
 
@@ -271,17 +364,20 @@ These settings are kept on this device only.
 | Task | Pharmacy | Restaurant |
 |---|---|---|
 | Add an item | Scan, or type in **Scan or search a drug…** and press **Enter** (adds the first match) | Tap a tile; long-press for choices, course, hold or a note |
-| Find an item | Type a code or name; check the line that was added | Type in **Search the menu…**; the grid updates |
-| Set who/where the sale is for | Tap the **Patient** tile (customer picker); type **Prescriber** and **Rx #** | Tap a table on the **Floor**, or **New takeaway** |
-| Change a quantity | **–** / **+** on the line | **–** / **+** before sending; **Void** after |
+| Find an item | Type a code, a name or the generic name; check the line that was added | Type in **Search the menu…**; the grid updates |
+| Set who/where the sale is for | Tap the **Customer** tile; press **Prescription** when one is needed | Tap a table on the **Floor**, or **New takeaway** |
+| Change a quantity | **–** / **+** on the line, or tap the quantity and type it | **–** / **+** before sending; **Void** after |
 | Sell by box/pack | Tap the unit under the name → **Sell by** | Not available |
 | Remove a line | **✕** at the end of the line | **✕** before sending; **Void** after (a VOID slip prints) |
 | Fire the order to the kitchen | — | **Send (N)**; held courses with **Fire (N)** |
 | Print the bill | — | **Bill** (this till's receipt printer) |
 | Take payment | **PAY** (right-hand panel) | **PAY** (bottom of the order); **Split bill** for several payment types, **÷2 ÷3 ÷4** to split evenly |
+| Take a booking | — | **Bookings → New booking** |
+| Send food to a customer's home | — | **New delivery**, then **Deliveries** |
+| Mark an item finished | — | **Sold out today** |
 | Switch register | Top-bar switcher — only when the sale is empty | Top-bar switcher — open orders stay on the ERP |
 
-> **One more reminder.** The patient/prescriber/Rx details are saved as a **note** on the sale for the back office; they are not printed on the receipt and do not change the price. The ERP server is always the authority on price, VAT and totals.
+> **One more reminder.** The ERP server is always the authority on price, VAT and totals.
 
 ---
 
