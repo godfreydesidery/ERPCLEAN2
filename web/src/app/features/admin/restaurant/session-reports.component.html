@@ -27,7 +27,8 @@
           @if (branchOptions().length > 1) {
             <div class="col-sm-6 col-lg-2">
               <label class="form-label" for="sr-branch">Branch <span class="text-muted small">(optional)</span></label>
-              <app-uid-picker id="sr-branch" name="sr-branch" [(ngModel)]="branchUid"
+              <app-uid-picker id="sr-branch" name="sr-branch" [ngModel]="branchUid()"
+                              (ngModelChange)="onBranchChange($event)"
                               [options]="branchOptions()" placeholder="All branches" />
             </div>
           }
