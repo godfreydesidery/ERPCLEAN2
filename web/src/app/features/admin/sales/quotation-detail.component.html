@@ -211,7 +211,7 @@
               <form (ngSubmit)="addLine()" aria-label="Add line to quotation">
                 <div class="row g-2 align-items-start">
                   <!-- Product picker -->
-                  <div class="col-sm-4 position-relative">
+                  <div class="col-sm-6 col-lg-3 position-relative">
                     <label class="form-label small text-muted mb-1" for="lineProductSearch">
                       Product <span class="text-danger" aria-hidden="true">*</span>
                     </label>
@@ -250,7 +250,7 @@
                   </div>
 
                   <!-- Unit (product-scoped: populated only after a product is selected) -->
-                  <div class="col-sm-2">
+                  <div class="col-sm-6 col-lg-3">
                     <label class="form-label small text-muted mb-1" for="lineUnit">
                       Unit <span class="text-danger" aria-hidden="true">*</span>
                     </label>
@@ -280,7 +280,7 @@
                   </div>
 
                   <!-- Qty -->
-                  <div class="col-sm-1">
+                  <div class="col-4 col-lg-1">
                     <label class="form-label small text-muted mb-1" for="lineQty">
                       Qty <span class="text-danger" aria-hidden="true">*</span>
                     </label>
@@ -291,7 +291,7 @@
                   </div>
 
                   <!-- Unit price (auto-resolved from the price list; override optional) -->
-                  <div class="col-sm-2">
+                  <div class="col-4 col-lg-2">
                     <label class="form-label small text-muted mb-1" for="lineUnitPrice">Price Override</label>
                     <input id="lineUnitPrice" name="lineUnitPrice" type="number" min="0" step="any"
                            class="form-control form-control-sm"
@@ -312,7 +312,7 @@
                   </div>
 
                   <!-- Discount % -->
-                  <div class="col-sm-1">
+                  <div class="col-4 col-lg-1">
                     <label class="form-label small text-muted mb-1" for="lineDiscountPct">Disc %</label>
                     <input id="lineDiscountPct" name="lineDiscountPct" type="number" min="0" max="100" step="any"
                            class="form-control form-control-sm"
@@ -321,14 +321,14 @@
                   </div>
 
                   <!-- Add button -->
-                  <div class="col-sm-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-sm btn-primary w-100" [disabled]="addingLine()">
+                  <div class="col-12 col-lg-2 pt-lg-4">
+                    <button type="submit" class="btn btn-sm btn-primary text-nowrap" [disabled]="addingLine()">
                       @if (addingLine()) {
                         <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                       } @else {
-                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
                       }
-                      <span class="visually-hidden">Add line</span>
+                      Add line
                     </button>
                   </div>
                 </div>

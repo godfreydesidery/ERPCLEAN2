@@ -4,7 +4,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, EMPTY, Subject, switchMap } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { AgentModel } from '../models/party.model';
@@ -23,6 +23,9 @@ import { baseToUnit, lineFactor } from './line-units';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { BranchStockComponent } from '../stock/branch-stock.component';
+import { CompanyService } from '../company/company.service';
+import { OrganisationService } from '../organisation/organisation.service';
+import { SalesSettingsService } from './settings/sales-settings.service';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -44,6 +47,9 @@ export class SalesOrderDetailComponent {
   private readonly productService = inject(ProductService);
   private readonly agentService = inject(AgentService);
   private readonly alerts = inject(AlertService);
+  private readonly organisationService = inject(OrganisationService);
+  private readonly companyService = inject(CompanyService);
+  private readonly salesSettings = inject(SalesSettingsService);
   protected readonly session = inject(SessionStore);
 
   readonly uid = input.required<string>();
@@ -77,6 +83,11 @@ export class SalesOrderDetailComponent {
   // ── Submit for Approval ────────────────────────────────────────────────────────
   readonly submittingForApproval = signal(false);
   readonly submitForApprovalError = signal<string | null>(null);
+  /**
+   * Whether the company has order approval switched on. Null = not known: the setting can be read
+   * only by those who manage sales settings.
+   */
+  readonly approvalEnabled = signal<boolean | null>(null);
 
   // ── Confirm ───────────────────────────────────────────────────────────────────
   readonly confirming = signal(false);
@@ -142,7 +153,11 @@ export class SalesOrderDetailComponent {
    */
   readonly canSubmitForApprovalNow = computed(() => {
     if (!this.isDraft() || !this.canCreate()) return false;
-    return this.order()?.approvalStatus == null;
+    if (this.order()?.approvalStatus != null) return false;
+    // W25: only when approval applies. When that is not known, a user who may confirm does not need
+    // it (confirming sends an order that needs approval for approval by itself); one who may not
+    // confirm keeps it, as the only way forward.
+    return this.approvalEnabled() ?? !this.canConfirm();
   });
 
   /**
@@ -230,8 +245,23 @@ export class SalesOrderDetailComponent {
       next: (o) => {
         this.order.set(o);
         this.orderState.set('idle');
+        this.loadApprovalSetting(o);
       },
       error: () => this.orderState.set('error'),
+    });
+  }
+
+  private loadApprovalSetting(o: SalesOrderDto): void {
+    if (o.status !== 'DRAFT' || !this.session.hasPermission('SALES.SETTINGS.MANAGE')) return;
+    this.organisationService.current().pipe(
+      switchMap((org) => this.companyService.list(org.uid)),
+      switchMap((companies) => {
+        const company = companies.find((c) => c.id === o.companyId);
+        return company ? this.salesSettings.getByCompany(company.uid) : EMPTY;
+      }),
+    ).subscribe({
+      next: (s) => this.approvalEnabled.set(s.soApprovalEnabled),
+      error: () => undefined, // stays "not known"
     });
   }
 
@@ -248,6 +278,11 @@ export class SalesOrderDetailComponent {
    */
   inLineUnit(line: SalesOrderLineDto, baseQty: string | number | null | undefined): number {
     return baseToUnit(baseQty, lineFactor(line));
+  }
+
+  /** Some of what is still to deliver has no stock reserved for it: the only case shown in red (W24). */
+  notAllReserved(line: SalesOrderLineDto): boolean {
+    return +line.openQtyBase > +line.qtyReservedBase;
   }
 
   loadLines(): void {
@@ -407,6 +442,8 @@ export class SalesOrderDetailComponent {
       error: (err: unknown) => {
         this.confirmError.set(this.messageFrom(err, 'Could not confirm order.'));
         this.confirming.set(false);
+        // A refused confirm may have sent the order for approval: show its new state.
+        this.refetchOrder();
       },
     });
   }
