@@ -182,6 +182,28 @@ describe('ProductDetailComponent — Prices: unit select + table rendering', () 
   });
 });
 
+// ── Way to the full form, the only place that switches lot, serial and expiry tracking ──
+
+describe('ProductDetailComponent — full product form link', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  const link = (el: HTMLElement) => el.querySelector('a[href="/admin/products/master/uid/PUID1"]');
+
+  it('opens this product in the full form', async () => {
+    makeBed();
+    const fixture = await createDetail();
+    expect(link(fixture.nativeElement)?.textContent?.trim()).toBe('Full product form');
+  });
+
+  it('is not offered to someone who may not change products', async () => {
+    makeBed();
+    vi.mocked(TestBed.inject(SessionStore).hasPermission).mockReturnValue(false);
+    const fixture = await createDetail();
+    expect(link(fixture.nativeElement)).toBeNull();
+  });
+});
+
 // ── 2 + 3. setPrice() unitUid threading ─────────────────────────────────────────
 
 describe('ProductDetailComponent — setPrice() unitUid threading', () => {
