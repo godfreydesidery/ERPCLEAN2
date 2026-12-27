@@ -325,11 +325,11 @@ void _tenderBreakdown(List<String> lines, List<TenderSubtotal> subtotals,
 /// forgot to mention it".
 void _payouts(List<String> lines, double totalNet,
     List<PayoutSubtotal> subtotals, int width, AppLocalizations t) {
-  _row(lines, t.prtPayouts, '-${formatAmount(totalNet)}', width);
+  _row(lines, t.prtPayouts, formatAmount(-totalNet), width);
   for (final s in subtotals) {
     final name = s.payoutType.labelIn(t);
     final label = s.count == 0 ? '  $name' : '  $name (${s.count})';
-    lines.add(leftRight(label, '-${formatAmount(s.amount)}', width));
+    lines.add(leftRight(label, formatAmount(-s.amount), width));
   }
 }
 
@@ -358,7 +358,7 @@ void _tips(List<String> lines, List<TenderSubtotal> tips, double total, int widt
 /// leave it out, so it is never deducted twice.
 void _safeDrops(List<String> lines, double amount, int width, AppLocalizations t) {
   if (amount == 0) return;
-  _row(lines, t.prtSafeDrops, '-${formatAmount(amount)}', width);
+  _row(lines, t.prtSafeDrops, formatAmount(-amount), width);
 }
 
 /// Counted beside the system's figure for each payment type (ERP ADR-0084 A-4).

@@ -193,7 +193,9 @@ class AppController extends Notifier<AppData> {
     } catch (e) {
       debugPrint('POS start-up failed: $e');
       if (state.phase == AppPhase.booting) {
-        state = state.copyWith(phase: AppPhase.login, error: startupFailedMessage);
+        // The message sends the cashier to Server setup, so its button must show.
+        state = state.copyWith(
+            phase: AppPhase.login, error: startupFailedMessage, serverUnreachable: true);
       }
     }
   }
@@ -680,7 +682,7 @@ class AppController extends Notifier<AppData> {
     try {
       final s = await ref.read(sessionServiceProvider).getByUid(uid);
       // Closed or replaced while this was being read: the newer copy stays.
-      if (!identical(state.shift, before)) return;
+      if (!identical(state.shift, before) || s.uid != uid) return;
       state = state.copyWith(shift: s);
     } catch (_) {/* keep last-known on a transient read error */}
   }

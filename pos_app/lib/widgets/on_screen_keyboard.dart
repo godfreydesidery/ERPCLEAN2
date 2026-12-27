@@ -1,7 +1,69 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app/theme.dart';
 import '../l10n/l10n.dart';
+
+/// Whether pop-ups offer our own keys: Android brings its own keyboard up.
+bool get offersOnScreenKeys => defaultTargetPlatform != TargetPlatform.android;
+
+/// Types [t] at the caret of [c], over whatever is selected.
+void typeInto(TextEditingController c, String t) {
+  final text = c.text;
+  final sel = c.selection;
+  final start = sel.isValid ? sel.start : text.length;
+  final end = sel.isValid ? sel.end : text.length;
+  c.value = TextEditingValue(
+    text: text.replaceRange(start, end, t),
+    selection: TextSelection.collapsed(offset: start + t.length),
+  );
+}
+
+/// Backspace in [c]: the selection, or the character before the caret.
+void backspaceIn(TextEditingController c) {
+  final sel = c.selection;
+  if (sel.isValid && !sel.isCollapsed) return typeInto(c, '');
+  final at = sel.isValid ? sel.start : c.text.length;
+  if (at == 0) return;
+  c.value = TextEditingValue(
+      text: c.text.replaceRange(at - 1, at, ''),
+      selection: TextSelection.collapsed(offset: at - 1));
+}
+
+/// Number keys for a pop-up that asks for a quantity. Like [OnScreenKeyboard],
+/// a key counts as a tap in the field, so the field keeps its focus.
+class OnScreenNumberPad extends StatelessWidget {
+  const OnScreenNumberPad({super.key, required this.controller, this.decimals = true});
+  final TextEditingController controller;
+
+  /// False where only whole numbers make sense: no decimal point.
+  final bool decimals;
+
+  @override
+  Widget build(BuildContext context) => TextFieldTapRegion(
+        child: ExcludeFocus(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final row in const ['789', '456', '123', '.0<'])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(children: [
+                  for (final k in row.split(''))
+                    k == '<'
+                        ? _Key(
+                            icon: Icons.backspace_outlined,
+                            semantics: context.l10n.uiKeyBackspace,
+                            height: 42,
+                            onTap: () => backspaceIn(controller))
+                        : _Key(
+                            label: k,
+                            height: 42,
+                            onTap: k == '.' && !decimals ? null : () => typeInto(controller, k)),
+                ]),
+              ),
+          ]),
+        ),
+      );
+}
 
 /// A touch keyboard for tills with no physical one (J COB 2026-10-30): types
 /// into [controller] — whichever field the screen says is active — at its
@@ -42,33 +104,13 @@ class _OnScreenKeyboardState extends State<OnScreenKeyboard> {
   void _insert(String t) {
     final c = widget.controller;
     if (c == null) return;
-    final text = c.text;
-    final sel = c.selection;
-    final start = sel.isValid ? sel.start : text.length;
-    final end = sel.isValid ? sel.end : text.length;
-    c.value = TextEditingValue(
-      text: text.replaceRange(start, end, t),
-      selection: TextSelection.collapsed(offset: start + t.length),
-    );
+    typeInto(c, t);
     if (_shift) setState(() => _shift = false);
   }
 
   void _backspace() {
     final c = widget.controller;
-    if (c == null || c.text.isEmpty) return;
-    final text = c.text;
-    final sel = c.selection;
-    final start = sel.isValid ? sel.start : text.length;
-    final end = sel.isValid ? sel.end : text.length;
-    if (start != end) {
-      c.value = TextEditingValue(
-          text: text.replaceRange(start, end, ''),
-          selection: TextSelection.collapsed(offset: start));
-    } else if (start > 0) {
-      c.value = TextEditingValue(
-          text: text.replaceRange(start - 1, start, ''),
-          selection: TextSelection.collapsed(offset: start - 1));
-    }
+    if (c != null) backspaceIn(c);
   }
 
   @override

@@ -2499,12 +2499,16 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           borderRadius: AppRadii.brPill,
           onTap: onTap,
           child: Container(
-            margin: const EdgeInsets.only(right: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
                 borderRadius: AppRadii.brPill, border: Border.all(color: color)),
-            child: Text(text,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: color)),
+            child: Center(
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Text(text,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+            ),
           ),
         ),
       );
@@ -2521,13 +2525,31 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(l.productName,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(fontWeight: FontWeight.w600)),
+                if (l.note != null)
+                  Text(l.note!,
+                      style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
                 Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Row(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
                     children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _qbtn(Icons.remove, _busy || _ro ? null : () => _changeQty(row.last, -1)),
+                          SizedBox(
+                            width: 34,
+                            child: Text(formatAmount(quantity, decimals: 0),
+                                textAlign: TextAlign.center,
+                                style: numStyle(weight: FontWeight.w700)),
+                          ),
+                          _qbtn(Icons.add, _busy || _ro ? null : () => _changeQty(row.last, 1)),
+                        ],
+                      ),
                       _chip(context.l10n.restRegCourseChip(l.course), AppColors.brand,
                           tooltip: context.l10n.restRegNextCourseTip,
                           onTap: _busy || _ro ? null : () => _nextCourse(row)),
@@ -2539,21 +2561,6 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                           onTap: _busy || _ro ? null : () => _toggleHold(row)),
                     ],
                   ),
-                ),
-                if (l.note != null)
-                  Text(l.note!,
-                      style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
-                Row(
-                  children: [
-                    _qbtn(Icons.remove, _busy || _ro ? null : () => _changeQty(row.last, -1)),
-                    SizedBox(
-                      width: 34,
-                      child: Text(formatAmount(quantity, decimals: 0),
-                          textAlign: TextAlign.center,
-                          style: numStyle(weight: FontWeight.w700)),
-                    ),
-                    _qbtn(Icons.add, _busy || _ro ? null : () => _changeQty(row.last, 1)),
-                  ],
                 ),
               ],
             ),
@@ -2623,13 +2630,13 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         borderRadius: AppRadii.brSm,
         onTap: onTap,
         child: Container(
-          width: 26,
-          height: 26,
+          width: 40,
+          height: 40,
           alignment: Alignment.center,
           decoration: BoxDecoration(
               borderRadius: AppRadii.brSm,
               border: Border.all(color: AppColors.line2)),
-          child: Icon(i, size: 15, color: AppColors.ink2),
+          child: Icon(i, size: 18, color: AppColors.ink2),
         ),
       );
 }

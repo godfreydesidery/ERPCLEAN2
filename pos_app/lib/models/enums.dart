@@ -234,6 +234,16 @@ enum PosSessionStatus {
   bool get isOpen => this == open;
   bool get isClosed => this == closed;
   bool get isReconciled => this == reconciled;
+
+  /// Closed or reconciled: nothing can be sold on the shift any more.
+  bool get isOver => isClosed || isReconciled;
+
+  String labelIn(AppLocalizations t) => switch (this) {
+        open => t.sessionStatusOpen,
+        closed => t.sessionStatusClosed,
+        reconciled => t.sessionStatusReconciled,
+        unknown => '-',
+      };
 }
 
 /// `InvoiceStatus` — DRAFT -> FINALISED -> VOID.

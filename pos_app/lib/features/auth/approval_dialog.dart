@@ -7,6 +7,7 @@ import '../../core/config/step_up_policy.dart';
 import '../../l10n/l10n.dart';
 import '../../models/step_up.dart';
 import '../../state/providers.dart';
+import '../../widgets/on_screen_keyboard.dart';
 import '../../widgets/ui.dart';
 
 /// What a gated action is allowed to do next.
@@ -99,10 +100,15 @@ class _ApprovalDialog extends ConsumerStatefulWidget {
   ConsumerState<_ApprovalDialog> createState() => _ApprovalDialogState();
 }
 
+/// Remembered while the app runs: a till without a keyboard needs it every time.
+bool _keyboard = false;
+
 class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
   final _username = TextEditingController();
   final _password = TextEditingController();
+  final _usernameFocus = FocusNode();
   final _passwordFocus = FocusNode();
+  late TextEditingController _active = _username;
   bool _busy = false;
 
   /// The last refusal, shown inline. Server text only — the client never
@@ -110,7 +116,25 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    _usernameFocus.addListener(_trackField);
+    _passwordFocus.addListener(_trackField);
+  }
+
+  /// The on-screen keys type into the field used last.
+  void _trackField() {
+    final now = _passwordFocus.hasFocus
+        ? _password
+        : _usernameFocus.hasFocus
+            ? _username
+            : _active;
+    if (now != _active) setState(() => _active = now);
+  }
+
+  @override
   void dispose() {
+    _usernameFocus.dispose();
     _username.dispose();
     _password.dispose();
     _passwordFocus.dispose();
@@ -160,20 +184,83 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final keys = _keyboard && offersOnScreenKeys;
+    final username = OrbixField(
+      label: context.l10n.approvalManagerUsername,
+      controller: _username,
+      focusNode: _usernameFocus,
+      autofocus: true,
+      enabled: !_busy,
+      textInputAction: TextInputAction.next,
+      onSubmitted: (_) => _passwordFocus.requestFocus(),
+    );
+    final password = OrbixField(
+      label: context.l10n.approvalManagerPassword,
+      controller: _password,
+      focusNode: _passwordFocus,
+      obscure: true,
+      enabled: !_busy,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _busy ? null : _submit(),
+    );
+    final problem = Container(
+      padding:
+          const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.dangerSoft,
+        borderRadius: AppRadii.brSm,
+        border: Border.all(color: const Color(0xFFFECACA)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.error_outline,
+              size: 16, color: AppColors.danger),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(_error ?? '',
+                style: const TextStyle(
+                    color: AppColors.danger,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+    final toggle = TextFieldTapRegion(
+      child: TextButton.icon(
+        onPressed: () {
+          final focus = _active == _password ? _passwordFocus : _usernameFocus;
+          setState(() => _keyboard = !_keyboard);
+          // The fields move: give the caret back once they are in place.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) focus.requestFocus();
+          });
+        },
+        icon: Icon(keys ? Icons.keyboard_hide_outlined : Icons.keyboard_outlined, size: 16),
+        label: Text(keys ? context.l10n.loginHideKeyboard : context.l10n.loginShowKeyboard),
+      ),
+    );
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
+      insetPadding: keys
+          ? const EdgeInsets.all(12)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       title: Row(children: [
         const Icon(Icons.verified_user_outlined, color: AppColors.brand),
         const SizedBox(width: 10),
         Flexible(child: Text(widget.rule.title)),
       ]),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420),
+      content: SizedBox(
+        width: keys ? 680 : 420,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
         // Scrolls on a small screen with the keyboard up.
-        child: SingleChildScrollView(child: Column(
+        Flexible(child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // With the keys up the fields stay put and only the words scroll,
+            // a refusal first.
+            if (_error != null && keys) ...[problem, const SizedBox(height: 8)],
             Text(widget.rule.purpose,
                 style: const TextStyle(color: AppColors.ink2)),
             if (widget.detail != null) ...[
@@ -181,60 +268,49 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
               Text(widget.detail!,
                   style: const TextStyle(fontWeight: FontWeight.w600)),
             ],
-            const SizedBox(height: 14),
-            OrbixField(
-              label: context.l10n.approvalManagerUsername,
-              controller: _username,
-              autofocus: true,
-              enabled: !_busy,
-              textInputAction: TextInputAction.next,
-              onSubmitted: (_) => _passwordFocus.requestFocus(),
-            ),
-            const SizedBox(height: 10),
-            OrbixField(
-              label: context.l10n.approvalManagerPassword,
-              controller: _password,
-              focusNode: _passwordFocus,
-              obscure: true,
-              enabled: !_busy,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _busy ? null : _submit(),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              context.l10n.approvalStaySignedIn,
-              style: const TextStyle(fontSize: 11.5, color: AppColors.ink3),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(
-                  color: AppColors.dangerSoft,
-                  borderRadius: AppRadii.brSm,
-                  border: Border.all(color: const Color(0xFFFECACA)),
+            if (!keys) ...[
+              const SizedBox(height: 14),
+              username,
+              const SizedBox(height: 10),
+              password,
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    context.l10n.approvalStaySignedIn,
+                    style: const TextStyle(fontSize: 11.5, color: AppColors.ink3),
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.error_outline,
-                        size: 16, color: AppColors.danger),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(_error!,
-                          style: const TextStyle(
-                              color: AppColors.danger,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                  ],
-                ),
-              ),
+                if (offersOnScreenKeys) toggle,
+              ]),
             ],
+            if (_error != null && !keys) ...[const SizedBox(height: 12), problem],
           ],
-        )),
+        ))),
+        if (keys) ...[
+          const SizedBox(height: 8),
+          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Expanded(child: username),
+            const SizedBox(width: 10),
+            Expanded(child: password),
+          ]),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: OnScreenKeyboard(
+              controller: _busy ? null : _active,
+              keyHeight: 36,
+              onEnter: _busy
+                  ? null
+                  : _active == _username
+                      ? _passwordFocus.requestFocus
+                      : _submit,
+            ),
+          ),
+        ],
+        ]),
       ),
       actions: [
+        if (keys) toggle,
         TextButton(
             onPressed: _busy ? null : () => Navigator.pop(context),
             child: Text(context.l10n.commonCancel)),

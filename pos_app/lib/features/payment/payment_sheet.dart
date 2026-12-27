@@ -371,7 +371,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   double get _paid => _tenders.fold(0, (s, t) => s + t.amount);
   double get _remaining => (_gross - _paid).clamp(0, double.infinity);
 
-  double get _typed => double.tryParse(_amountCtrl.text) ?? 0;
+  double get _typed => parseAmount(_amountCtrl.text) ?? 0;
 
   /// What goes on the customer's account if the sale completes now: the total
   /// less the tenders (and the amount still in the box). 0 when not on account
@@ -384,7 +384,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
 
   /// Sets the amount box (quick-cash presets) and keeps focus so the hardware
   /// keyboard can keep editing.
-  void _setAmount(String s) {
+  void _setAmount(String amount) {
+    final s = groupAmount(amount);
     _amountCtrl.value = TextEditingValue(
       text: s,
       selection: TextSelection.collapsed(offset: s.length),
@@ -519,17 +520,18 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// On-screen keypad — edits the same controller the hardware keyboard types
   /// into, so both input methods stay in sync.
   void _key(String k) {
-    final t = _amountCtrl.text;
-    final String next;
+    final t = _amountCtrl.text.replaceAll(',', '');
+    final String typed;
     if (k == 'C') {
-      next = '';
+      typed = '';
     } else if (k == '<') {
-      next = t.isNotEmpty ? t.substring(0, t.length - 1) : t;
+      typed = t.isNotEmpty ? t.substring(0, t.length - 1) : t;
     } else if (k == '.') {
-      next = t.contains('.') ? t : (t.isEmpty ? '0.' : '$t.');
+      typed = t.contains('.') ? t : (t.isEmpty ? '0.' : '$t.');
     } else {
-      next = '$t$k';
+      typed = '$t$k';
     }
+    final next = groupAmount(typed);
     _amountCtrl.value = TextEditingValue(
       text: next,
       selection: TextSelection.collapsed(offset: next.length),
@@ -824,7 +826,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             clientTxnId: _txnId,
             tenderedAmount: tendered);
       }
-      receipt = receipt.withVouchers(tenders ?? const []);
+      receipt = receipt.withVouchers(tenders ?? const [], tillChange: _tillChange(tenders));
       // Hand the receipt back BEFORE releasing the slot. If the sheet was disposed
       // while the POST was in flight there is no route to pop, so the slot is left
       // armed on purpose: the next launch replays under the SAME key, gets the same
@@ -903,7 +905,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             tenderedAmount: tendered);
       }
       if (!mounted) return;
-      Navigator.of(context).pop(receipt.withVouchers(tenders ?? const []));
+      Navigator.of(context).pop(receipt.withVouchers(tenders ?? const [],
+          tillChange: _tillChange(tenders), cashTip: cashTips(_tips)));
     } on ApiException catch (e) {
       await _handleRingFailure(e, null);
     }
@@ -1048,7 +1051,12 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       // Keep the server's own words either way. When the outcome is undecided the
       // banner above still leads with "press Retry"; this only preserves the
       // explanation that used to be dropped on the floor.
-      _serverDetail = undecided ? e.message : null;
+      // With no answer at all the ERP said nothing, so do not quote it.
+      _serverDetail = !undecided
+          ? null
+          : e.statusCode == null
+              ? e.message
+              : context.l10n.payServerSaid(e.message);
       _offerDiscountApproval = canApprove;
       _offerCreditApproval = canApproveCredit;
       _expiredLines = expiredLines;
@@ -1319,9 +1327,20 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     // A phone: one column that scrolls. A phone held sideways: both sides, each
     // scrolling. A till or a tablet: the sheet as it always was.
     final narrow = screen.width < 760;
-    final short = screen.height < 600;
+    // A small shop monitor (1024x600 less the title bar): both sides, nothing hidden.
+    final tight = screen.width >= 960 && screen.height < 720;
+    final short = screen.height < 600 && !tight;
     final Widget body;
-    if (narrow) {
+    if (tight) {
+      body = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+              child: _withNotice(SingleChildScrollView(child: _left(change, compact: true)))),
+          SizedBox(width: 440, child: _tightRight()),
+        ],
+      );
+    } else if (narrow) {
       // Complete sale stays pinned under the scrolling part, never below the fold.
       body = Column(
         mainAxisSize: MainAxisSize.min,
@@ -1337,6 +1356,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               ),
             ),
           ),
+          ..._pinnedNotice(math.max(180, screen.height * .4)),
           Container(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
             decoration: const BoxDecoration(
@@ -1349,7 +1369,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       body = Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(child: SingleChildScrollView(child: _left(change, compact: true))),
+          Expanded(
+              child: _withNotice(SingleChildScrollView(child: _left(change, compact: true)))),
           SizedBox(
             width: 320,
             child: Column(
@@ -1384,9 +1405,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
-              child: crowded
+              child: _withNotice(crowded
                   ? SingleChildScrollView(child: _left(change, shrinkList: true))
-                  : _left(change)),
+                  : _left(change))),
           SizedBox(width: 320, child: _right()),
         ],
       );
@@ -1395,16 +1416,17 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       canPop: !_busy,
       child: Dialog(
         shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
-        insetPadding: narrow || short
+        insetPadding: narrow || short || tight
             ? const EdgeInsets.all(8)
             : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
         child: ConstrainedBox(
           // A phone gets the whole height; elsewhere the sheet keeps its size.
-          constraints: BoxConstraints(maxWidth: 840, maxHeight: narrow ? screen.height : 620),
+          constraints: BoxConstraints(
+              maxWidth: tight ? 980 : 840, maxHeight: narrow ? screen.height : 620),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _header(),
+              _header(tight: tight),
               Flexible(child: body),
             ],
           ),
@@ -1417,6 +1439,12 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         child: sheet);
   }
 
+  /// The change on [tenders], spelled-out payments only: one plain cash payment
+  /// is worked out from the receipt itself.
+  double? _tillChange(List<PosTender>? tenders) => tenders == null || _hasUnpriced
+      ? null
+      : math.max(0, tenders.fold(0.0, (s, t) => s + t.amount) - _gross);
+
   double _changePreview() {
     // Total is indeterminate while a line has no preview price — don't show a
     // change figure computed against a 0/partial total.
@@ -1427,9 +1455,50 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     return (_paid - _gross).clamp(0, double.infinity);
   }
 
-  Widget _header() {
+  /// Why the sale did not go through, or that nobody knows yet. Always in sight,
+  /// under the scrolling part: "nothing was charged" must never be below the fold.
+  List<Widget> _pinnedNotice(double maxHeight) {
+    if (!_ambiguous && _rejection == null) return const [];
+    return [
+      Container(
+        key: const Key('pay-notice'),
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        decoration:
+            const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_ambiguous) ...[
+                _ambiguousBanner(),
+                if (_serverDetail != null && _serverDetail!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  _serverDetailNote(_serverDetail!),
+                ],
+                _finishOfflineOffer(),
+              ],
+              if (_rejection != null) _rejectedBanner(_rejection!),
+            ],
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _withNotice(Widget left) => LayoutBuilder(
+        builder: (context, box) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: left),
+            ..._pinnedNotice(math.max(math.min(180, box.maxHeight * .7), box.maxHeight * .5)),
+          ],
+        ),
+      );
+
+  Widget _header({bool tight = false}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: EdgeInsets.symmetric(horizontal: 20, vertical: tight ? 0 : 16),
       decoration: const BoxDecoration(
           border: Border(bottom: BorderSide(color: AppColors.line))),
       child: Row(
@@ -1506,19 +1575,6 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             _summaryRow(context.l10n.payRemaining, _remaining, bold: true),
           if (change > 0) _summaryRow(context.l10n.payChange, change, accent: true),
           ..._tipRows(change),
-          if (_ambiguous) ...[
-            const SizedBox(height: 10),
-            _ambiguousBanner(),
-            if (_serverDetail != null && _serverDetail!.trim().isNotEmpty) ...[
-              const SizedBox(height: 6),
-              _serverDetailNote(_serverDetail!),
-            ],
-            _finishOfflineOffer(),
-          ],
-          if (_rejection != null) ...[
-            const SizedBox(height: 10),
-            _rejectedBanner(_rejection!),
-          ],
         ],
       ),
     );
@@ -1577,9 +1633,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   List<Widget> _tipRows(double change) {
     if (!(_resto?.tips ?? false)) return const [];
     final t = context.l10n;
-    final cash = _tips
-        .where((x) => x.tenderType == TenderType.cash)
-        .fold(0.0, (s, x) => s + x.amount);
+    final cash = cashTips(_tips);
     return [
       Row(children: [
         Expanded(
@@ -1843,7 +1897,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ),
         Expanded(
           child: Text(
-            context.l10n.payServerSaid(message),
+            message,
             style: const TextStyle(
                 color: AppColors.ink2, fontSize: 11.5, height: 1.35),
           ),
@@ -1927,6 +1981,41 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     );
   }
 
+  /// The right side on a small shop monitor: everything at once, with the
+  /// number keys taking what is left. Should even that be too little, the part
+  /// above Complete sale scrolls.
+  Widget _tightRight() {
+    return Container(
+      decoration:
+          const BoxDecoration(border: Border(left: BorderSide(color: AppColors.line))),
+      child: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: box.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                      child: Column(children: _amountPart(tight: true)),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+            decoration:
+                const BoxDecoration(border: Border(top: BorderSide(color: AppColors.line))),
+            child: _actions(oneRow: true),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// [below]: under the amounts on a phone rather than beside them.
   /// [actions]: false when the sheet pins Add tender / Complete sale itself.
   Widget _right({bool compact = false, bool below = false, bool actions = true}) {
@@ -1938,9 +2027,21 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               : const Border(left: BorderSide(color: AppColors.line))),
       child: Column(
         children: [
+          ..._amountPart(compact: compact),
+          if (actions) ...[
+            const SizedBox(height: 12),
+            _actions(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// The amount box, the shortcuts and the number keys.
+  List<Widget> _amountPart({bool compact = false, bool tight = false}) => [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: tight ? 5 : 14),
             decoration: BoxDecoration(
                 color: AppColors.ink, borderRadius: AppRadii.brSm),
             child: TextField(
@@ -1953,7 +2054,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               keyboardType: defaultTargetPlatform == TargetPlatform.android
                   ? TextInputType.none
                   : const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [decimalInputFormatter],
+              inputFormatters: [amountInputFormatter],
               cursorColor: Colors.white,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _busy ? null : _complete(),
@@ -1979,53 +2080,56 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: tight ? 6 : 12),
           if (_resto != null || ref.watch(basketOffersProvider).enabled) ...[
             _discountRow(),
-            const SizedBox(height: 4),
+            SizedBox(height: tight ? 0 : 4),
           ],
           _splitRow(),
-          const SizedBox(height: 8),
-          _quickCash(),
-          const SizedBox(height: 12),
+          SizedBox(height: tight ? 6 : 8),
+          _quickCash(oneRow: tight),
+          SizedBox(height: tight ? 8 : 12),
           if (compact)
             SizedBox(height: 216, child: _keypad())
           else
-            Expanded(child: _keypad()),
-          if (actions) ...[
-            const SizedBox(height: 12),
-            _actions(),
-          ],
-        ],
-      ),
-    );
-  }
+            Expanded(
+                child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: tight ? 176 : 0), child: _keypad())),
+        ];
 
-  Widget _actions() {
+  /// [oneRow]: Add tender beside Complete sale, on a short screen.
+  Widget _actions({bool oneRow = false}) {
+    final add = OrbixButton(
+        label: context.l10n.payAddTender,
+        icon: Icons.add,
+        kind: BtnKind.ghost,
+        block: true,
+        onPressed: _busy ? null : _addTender);
+    final complete = PayButton(
+      label: _busy
+          ? context.l10n.payRecording
+          : _ambiguous
+              ? context.l10n.payRetrySale
+              : context.l10n.payCompleteSale,
+      amount: formatAmount(_gross),
+      busy: _busy,
+      onPressed: _busy ? null : _complete,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         SlowWaitHint(active: _busy),
-        OrbixButton(
-            label: context.l10n.payAddTender,
-            icon: Icons.add,
-            kind: BtnKind.ghost,
-            block: true,
-            onPressed: _busy ? null : _addTender),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: PayButton(
-            label: _busy
-                ? context.l10n.payRecording
-                : _ambiguous
-                    ? context.l10n.payRetrySale
-                    : context.l10n.payCompleteSale,
-            amount: formatAmount(_gross),
-            busy: _busy,
-            onPressed: _busy ? null : _complete,
-          ),
-        ),
+        if (oneRow)
+          Row(children: [
+            Expanded(flex: 2, child: add),
+            const SizedBox(width: 8),
+            Expanded(flex: 3, child: complete),
+          ])
+        else ...[
+          add,
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: complete),
+        ],
       ],
     );
   }
@@ -2240,21 +2344,39 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   Widget _quickBtnSized(String label, VoidCallback onTap) =>
       SizedBox(width: 46, height: 34, child: _quickBtn(label, onTap));
 
-  Widget _quickCash() {
+  Widget _quickCash({bool oneRow = false}) {
     // What is still to pay: part may be on points, a voucher or another tender.
     final due = _remaining > 0 ? _remaining : _gross;
     final presets = _presets(due);
-    return GridView.count(
-      crossAxisCount: 4,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 6,
-      crossAxisSpacing: 6,
-      childAspectRatio: 2,
+    final labels = [
+      for (final p in presets) p == due ? context.l10n.payExact : formatAmount(p, decimals: 0),
+    ];
+    // Ten million and more: fewer in a row, so the whole amount stays readable.
+    final columns = oneRow
+        ? presets.length
+        : labels.any((l) => l.length > 9)
+            ? 3
+            : 4;
+    return Column(
       children: [
-        for (final p in presets)
-          _quickBtn(p == due ? context.l10n.payExact : formatAmount(p, decimals: 0),
-              () => _setAmount(p.toStringAsFixed(2))),
+        for (var i = 0; i < presets.length; i += columns) ...[
+          if (i > 0) const SizedBox(height: 6),
+          Row(
+            children: [
+              for (var c = i; c < i + columns; c++) ...[
+                if (c > i) const SizedBox(width: 6),
+                Expanded(
+                  child: c < presets.length
+                      ? SizedBox(
+                          height: 34,
+                          child: _quickBtn(
+                              labels[c], () => _setAmount(presets[c].toStringAsFixed(2))))
+                      : const SizedBox(),
+                ),
+              ],
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -2281,11 +2403,16 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
             borderRadius: AppRadii.brSm,
             border: Border.all(color: AppColors.line2),
           ),
-          child: Text(label,
-              style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 13,
-                  color: AppColors.ink2)),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label,
+                maxLines: 1,
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: AppColors.ink2)),
+          ),
         ),
       ),
     );
@@ -2369,7 +2496,7 @@ Future<({double? percent, double? amount, BillDiscountReason? reason})?> _askDis
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
-        final value = double.tryParse(ctrl.text.trim()) ?? 0;
+        final value = parseAmount(ctrl.text) ?? 0;
         final valid =
             value > 0 && (!byPercent || value <= 100) && (!forBill || reason != null);
         return AlertDialog(
@@ -2397,7 +2524,7 @@ Future<({double? percent, double? amount, BillDiscountReason? reason})?> _askDis
                   controller: ctrl,
                   autofocus: true,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [decimalInputFormatter],
+                  inputFormatters: [amountInputFormatter],
                   decoration: InputDecoration(
                     labelText:
                         byPercent ? context.l10n.payPercentOff : context.l10n.payAmountOff,
@@ -2651,7 +2778,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
         final v = initial
             .where((p) => p.tenderType == t)
             .fold(0.0, (s, p) => s + p.amount);
-        return v > 0 ? v.toStringAsFixed(minor) : '';
+        return v > 0 ? groupAmount(v.toStringAsFixed(minor)) : '';
       }()),
   };
   return showDialog<List<PosTender>>(
@@ -2659,7 +2786,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
         final parts = {
-          for (final e in ctrls.entries) e.key: double.tryParse(e.value.text.trim()) ?? 0.0,
+          for (final e in ctrls.entries) e.key: parseAmount(e.value.text) ?? 0.0,
         };
         final total = parts.values.fold(0.0, (s, v) => s + v);
         final problem = splitBillProblem(due, parts);
@@ -2669,7 +2796,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
           final others = total - parts[t]!;
           final rest = due - others;
           if (rest <= 0) return;
-          final s = rest.toStringAsFixed(minor);
+          final s = groupAmount(rest.toStringAsFixed(minor));
           ctrls[t]!.value =
               TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
           setState(() {});
@@ -2695,7 +2822,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
                       controller: ctrls[t],
                       textAlign: TextAlign.right,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [decimalInputFormatter],
+                      inputFormatters: [amountInputFormatter],
                       decoration: const InputDecoration(isDense: true, hintText: '0'),
                       onChanged: (_) => setState(() {}),
                     ),

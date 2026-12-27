@@ -24,6 +24,7 @@ import '../../state/price_cache.dart';
 import '../../state/scan_lookup.dart';
 import '../../state/providers.dart';
 import '../../state/stock_cache.dart';
+import '../../widgets/basket_list.dart';
 import '../../widgets/category_bar.dart';
 import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
@@ -74,6 +75,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         (_) => SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
   }
   final _resultsScroll = ScrollController();
+  final _panelScroll = ScrollController();
   List<Product> _results = const [];
   /// Rows of [_results] that stand for a whole variant group (#489).
   Set<String> _groupRows = const {};
@@ -90,6 +92,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// from "we have not asked yet" — the two used to render identically, as
   /// nothing, and a cashier reads nothing as "fine".
   String _resultsQuery = '';
+
+  /// The search box holds this text and the catalogue has nothing for it.
+  String? _nothingFor;
 
   /// The product categories, and the one whose items are listed (null = none).
   List<String> _categories = const [];
@@ -203,6 +208,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     _search.dispose();
     _searchFocus.dispose();
     _resultsScroll.dispose();
+    _panelScroll.dispose();
     _numCtrl.dispose();
     _numFocus.dispose();
     super.dispose();
@@ -469,6 +475,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       // Showing it would open a dropdown nobody asked for.
       if (mounted && _isCurrentQuery(q)) {
         _setResults(hits, q);
+        if (hits.isEmpty) {
+          setState(() => _nothingFor = q);
+          return;
+        }
         _refreshStock(q);
         _refreshPrices(hits);
       }
@@ -492,6 +502,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   void _setResults(List<Product> r, String query) {
     final listed = collapseVariants(r, query);
     setState(() {
+      _nothingFor = null;
       _hits = r;
       _results = listed.rows;
       _groupRows = listed.groups;
@@ -909,7 +920,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             ],
           ),
           if (_results.isNotEmpty)
-            Positioned(top: _resultsTop, left: 0, right: 0, child: _resultsOverlay()),
+            Positioned(top: _resultsTop, left: 0, right: 0, child: _resultsOverlay())
+          else if (_nothingFor != null)
+            Positioned(top: _resultsTop, left: 0, right: 0, child: _nothingFound(_nothingFor!)),
         ],
       ),
     );
@@ -1020,10 +1033,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       ),
       child: cart.lines.isEmpty
           ? _emptyGrid()
-          : ListView.separated(
-              itemCount: cart.lines.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.xlLine),
-              itemBuilder: (context, i) => _phoneRow(cart.lines[i], cart.selectedId),
+          : BasketList(
+              lines: cart.lines,
+              divider: AppColors.xlLine,
+              itemBuilder: (i) => _phoneRow(cart.lines[i], cart.selectedId),
             ),
     );
   }
@@ -1123,7 +1136,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                                       color: line.unitFactor == 1
                                           ? const Color(0xFF5F6368)
                                           : AppColors.brand)),
-                              const Icon(Icons.arrow_drop_down, size: 16, color: Color(0xFF9AA0A6)),
+                              const Icon(Icons.arrow_drop_down, size: 16, color: AppColors.ink3),
                             ]),
                             onTap: voided
                                 ? null
@@ -1213,6 +1226,13 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               left: 0,
               right: 0,
               child: _resultsOverlay(),
+            )
+          else if (_nothingFor != null)
+            Positioned(
+              top: _resultsTop,
+              left: 0,
+              right: 0,
+              child: _nothingFound(_nothingFor!),
             ),
         ],
       ),
@@ -1287,6 +1307,33 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           ),
         );
   }
+
+  /// Under the box while typing. What could be a barcode is only looked up as
+  /// one on Enter, so there the row says so instead of claiming it is unknown.
+  Widget _nothingFound(String query) => Material(
+        elevation: 8,
+        borderRadius: AppRadii.brSm,
+        child: Container(
+          key: const Key('no-item-found'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.panel,
+            borderRadius: AppRadii.brSm,
+            border: Border.all(color: AppColors.xlLineHard),
+          ),
+          child: Row(children: [
+            const Icon(Icons.search_off, size: 18, color: AppColors.ink2),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                  looksLikeBarcode(query) || mayBeBarcode(query)
+                      ? context.l10n.regNoItemYet(query)
+                      : context.l10n.regNoItemFound(query),
+                  style: const TextStyle(color: AppColors.ink2)),
+            ),
+          ]),
+        ),
+      );
 
   Widget _resultsOverlay() {
     return Material(
@@ -1369,9 +1416,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             Expanded(
               child: cart.lines.isEmpty
                   ? _emptyGrid()
-                  : ListView.builder(
-                      itemCount: cart.lines.length,
-                      itemBuilder: (context, i) {
+                  : BasketList(
+                      lines: cart.lines,
+                      itemBuilder: (i) {
                         final line = cart.lines[i];
                         final row = _gridRow(line, i + 1, cart.selectedId, cols);
                         return BatchLine(
@@ -1398,13 +1445,14 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         letterSpacing: .4);
     Widget cell(String t,
         {double? width, int? flex, bool right = false, bool center = false}) {
+      final align = right
+          ? Alignment.centerRight
+          : (center ? Alignment.center : Alignment.centerLeft);
       final content = Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-        alignment: right
-            ? Alignment.centerRight
-            : (center ? Alignment.center : Alignment.centerLeft),
-        child: Text(t.toUpperCase(),
-            style: h, maxLines: 1, overflow: TextOverflow.ellipsis),
+        padding: EdgeInsets.symmetric(horizontal: center ? 3 : 9, vertical: 7),
+        alignment: align,
+        // A heading is never cut: a long word is drawn a little smaller.
+        child: NumText(t.toUpperCase(), style: h, alignment: align),
       );
       return flex != null
           ? Expanded(flex: flex, child: content)
@@ -1444,15 +1492,16 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         {double? width,
         int? flex,
         Alignment align = Alignment.centerLeft,
+        double pad = 9,
         VoidCallback? onTap,
         Color? bg}) {
       final content = InkWell(
         onTap: onTap,
         child: Container(
           // Compact rows carry the code under the name, so they need two lines.
-          height: c.compact ? 42 : 30,
+          constraints: BoxConstraints(minHeight: c.compact ? 42 : 30),
           alignment: align,
-          padding: const EdgeInsets.symmetric(horizontal: 9),
+          padding: EdgeInsets.symmetric(horizontal: pad, vertical: 2),
           decoration: BoxDecoration(
             color: bg,
             border: const Border(
@@ -1485,13 +1534,16 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
 
     return Container(
       color: selected ? AppColors.xlSel : AppColors.panel,
-      child: Row(
+      // A long name takes a second line; every cell of the row grows with it.
+      child: IntrinsicHeight(
+          child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!c.compact)
             cell(
                 Text('$idx',
                     style: const TextStyle(
-                        fontSize: 12, color: Color(0xFF9AA0A6))),
+                        fontSize: 12, color: AppColors.ink3)),
                 width: c.idx,
                 align: Alignment.center,
                 bg: AppColors.xlHead,
@@ -1517,10 +1569,11 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                     children: [
                       Flexible(
                         child: Text(line.product.name,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                                 fontSize: 13.5,
+                                height: 1.2,
                                 fontWeight: FontWeight.w600,
                                 color: muted,
                                 decoration: strike)),
@@ -1548,10 +1601,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                 children: [
                   Flexible(
                     child: Text(line.unit.code,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 12,
+                            height: 1.15,
                             fontWeight: line.unitFactor == 1
                                 ? FontWeight.w400
                                 : FontWeight.w700,
@@ -1560,11 +1615,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                                 : AppColors.brand)),
                   ),
                   const Icon(Icons.arrow_drop_down,
-                      size: 14, color: Color(0xFF9AA0A6)),
+                      size: 14, color: AppColors.ink3),
                 ],
               ),
               width: c.unit,
               align: Alignment.center,
+              pad: 3,
               onTap: voided
                   ? null
                   : () {
@@ -1617,7 +1673,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               align: Alignment.center,
               onTap: () => ctrl.toggleVoid(line.localId)),
         ],
-      ),
+      )),
     );
   }
 
@@ -1819,34 +1875,121 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
 
   static final _tightButton = OutlinedButton.styleFrom(
       padding: const EdgeInsets.symmetric(horizontal: 8),
-      minimumSize: const Size(0, 36),
+      minimumSize: const Size(0, 34),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap);
 
-  /// On a small till screen (1366x768 at 125% leaves about 550) everything above
-  /// and below the keys is drawn tighter, so the keys stay big enough to press.
   Widget _numpadPanel() => LayoutBuilder(
-      builder: (context, box) => _numpadColumn(short: box.maxHeight < 700));
+      builder: (context, box) =>
+          box.maxHeight < 900 ? _shortNumpadColumn(box.maxHeight) : _numpadColumn());
 
-  Widget _numpadColumn({required bool short}) {
+  /// A number key is never lower than this, whatever else the panel shows.
+  static const double _minKey = 40;
+
+  /// The panel on anything lower than a full-HD till: 1366x768, or 1024x600, which
+  /// leaves about 470 under the top bar. Everything around the keys is drawn
+  /// tighter. The customer with their balance, and the offers, scroll in the
+  /// room that is left, so they never take the keys' height; Pay stays put.
+  Widget _shortNumpadColumn(double height) {
     final cart = ref.watch(cartProvider);
-    final gap = short ? 5.0 : 8.0;
+    // Clear and Set beside the keys instead of under them.
+    final side = height < 550;
+    final gap = side ? 3.0 : 5.0;
+    final keyGap = side ? 4.0 : 5.0;
+    final pad = side ? 6.0 : 8.0;
+    const toggle = 30.0, approval = 32.0, display = 34.0, hold = 34.0, pay = 58.0;
+    final total = side ? 40.0 : 44.0;
+    final customer = side ? 34.0 : 42.0;
+    final approve = _discountLine(cart) != null;
+    final keys = 4 * _minKey + 3 * keyGap + (side ? 0 : keyGap + 46);
+    final fixed = total + toggle + display + hold + 5 * gap + (approve ? approval + gap : 0);
+    final room = height - 2 * pad - pay - gap;
+    final need = fixed + keys + customer;
+    final h = room < need ? need : room;
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.panel,
         border: Border(left: BorderSide(color: AppColors.line)),
       ),
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: short ? 8 : 14),
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: pad),
       child: Column(
         children: [
-          _totalCard(cart, short: short),
-          SizedBox(height: short ? 5 : 11),
-          _customerChip(cart, short: short),
-          SizedBox(height: short ? 5 : 11),
-          _targetToggle(short: short),
+          Expanded(
+            child: SingleChildScrollView(
+              child: SizedBox(
+                height: h,
+                child: Column(
+                  children: [
+                    SizedBox(height: total, child: _shortTotalCard(cart)),
+                    SizedBox(height: gap),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: h - fixed - keys),
+                      child: Scrollbar(
+                        controller: _panelScroll,
+                        thumbVisibility: true,
+                        child: SingleChildScrollView(
+                          controller: _panelScroll,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _customerChip(cart, short: true, line: side),
+                              const Padding(
+                                  padding: EdgeInsets.only(top: 4), child: OfferSummary()),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: gap),
+                    SizedBox(height: toggle, child: _targetToggle(short: true)),
+                    if (approve) ...[
+                      SizedBox(height: gap),
+                      SizedBox(height: approval, child: _discountApprovalBar(cart, short: true)),
+                    ],
+                    SizedBox(height: gap),
+                    SizedBox(height: display, child: _numDisplay(short: true)),
+                    SizedBox(height: gap),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxHeight: 380),
+                            child: _keys(gap: keyGap, side: side)),
+                      ),
+                    ),
+                    SizedBox(height: gap),
+                    SizedBox(height: hold, child: _holdRecall(cart, short: true)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(height: gap),
+          _payButton(cart),
+        ],
+      ),
+    );
+  }
+
+  Widget _numpadColumn() {
+    final cart = ref.watch(cartProvider);
+    const gap = 8.0;
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.panel,
+        border: Border(left: BorderSide(color: AppColors.line)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      child: Column(
+        children: [
+          _totalCard(cart),
+          const SizedBox(height: 11),
+          _customerChip(cart),
+          const SizedBox(height: 11),
+          _targetToggle(),
           _discountApprovalBar(cart),
-          SizedBox(height: gap),
-          _numDisplay(short: short),
-          SizedBox(height: gap),
+          const SizedBox(height: gap),
+          _numDisplay(),
+          const SizedBox(height: gap),
           // Keys fill a short screen and stop growing on a tall one.
           Expanded(
             child: Align(
@@ -1855,88 +1998,92 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                   constraints: const BoxConstraints(maxHeight: 380), child: _keys(gap: gap)),
             ),
           ),
-          SizedBox(height: short ? 5 : 10),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: short ? _tightButton : null,
-                  onPressed: cart.isEmpty ? null : _hold,
-                  icon: const Icon(Icons.pause_circle_outline, size: 18),
-                  label: _withKey(Text(context.l10n.regHold), 'F9'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: short ? _tightButton : null,
-                  onPressed: _recall,
-                  icon: const Icon(Icons.restore, size: 18),
-                  label: _withKey(
-                      Text(_parkedCount > 0
-                          ? context.l10n.regRecallCount(_parkedCount)
-                          : context.l10n.regRecall),
-                      'F7'),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: gap),
+          const SizedBox(height: 10),
+          _holdRecall(cart),
+          const SizedBox(height: gap),
           const OfferSummary(),
-          SizedBox(
-            width: double.infinity,
-            child: PayButton(
-              label: RegisterKeys.showHints ? context.l10n.regPayKey : context.l10n.regPay,
-              amount: formatAmount(cart.previewSubtotal),
-              onPressed: cart.isEmpty ? null : _pay,
-            ),
-          ),
+          _payButton(cart),
         ],
       ),
     );
   }
 
-  Widget _totalCard(CartState cart, {bool short = false}) {
-    const small = TextStyle(
-        color: Color(0xFFCBD5E1), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .6);
-    final lines = context.l10n.regLinesItems(cart.lineCount,
-        formatAmount(cart.itemCount, decimals: cart.itemCount % 1 == 0 ? 0 : 3));
-    if (short) {
-      // The same facts on two rows instead of four.
-      return Container(
+  Widget _holdRecall(CartState cart, {bool short = false}) => Row(
+        children: [
+          Expanded(
+            child: OutlinedButton.icon(
+              style: short ? _tightButton : null,
+              onPressed: cart.isEmpty ? null : _hold,
+              icon: const Icon(Icons.pause_circle_outline, size: 18),
+              label: _withKey(Text(context.l10n.regHold), 'F9'),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: OutlinedButton.icon(
+              style: short ? _tightButton : null,
+              onPressed: _recall,
+              icon: const Icon(Icons.restore, size: 18),
+              label: _withKey(
+                  Text(_parkedCount > 0
+                      ? context.l10n.regRecallCount(_parkedCount)
+                      : context.l10n.regRecall),
+                  'F7'),
+            ),
+          ),
+        ],
+      );
+
+  Widget _payButton(CartState cart) => SizedBox(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppRadii.brLg),
-        child: Column(children: [
-          Row(children: [
-            Text(context.l10n.regTotalCaps(cart.currency), style: small),
-            const SizedBox(width: 10),
-            Expanded(
-              child: NumText(formatAmount(cart.previewSubtotal),
-                  alignment: Alignment.centerRight,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
-                      fontFeatures: kTabular)),
+        child: PayButton(
+          label: RegisterKeys.showHints ? context.l10n.regPayKey : context.l10n.regPay,
+          amount: formatAmount(cart.previewSubtotal),
+          onPressed: cart.isEmpty ? null : _pay,
+        ),
+      );
+
+  static const _totalLabel = TextStyle(
+      color: Color(0xFFCBD5E1), fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: .6);
+
+  String _linesItems(CartState cart) => context.l10n.regLinesItems(cart.lineCount, cart.itemCount,
+      formatAmount(cart.itemCount, decimals: cart.itemCount % 1 == 0 ? 0 : 3));
+
+  /// The total on one row, for a short screen.
+  Widget _shortTotalCard(CartState cart) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        decoration: BoxDecoration(color: AppColors.ink, borderRadius: AppRadii.brSm),
+        child: Row(children: [
+          SizedBox(
+            width: 84,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                NumText(context.l10n.regTotalCaps(cart.currency),
+                    alignment: Alignment.centerLeft, style: _totalLabel),
+                NumText(_linesItems(cart),
+                    alignment: Alignment.centerLeft,
+                    style: const TextStyle(
+                        color: Color(0xFFCBD5E1), fontSize: 11, fontFeatures: kTabular)),
+              ],
             ),
-          ]),
-          Row(children: [
-            Expanded(
-              child: Text(context.l10n.regPreviewNote,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
-            ),
-            const SizedBox(width: 8),
-            Text(lines,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: NumText(formatAmount(cart.previewSubtotal),
+                alignment: Alignment.centerRight,
                 style: const TextStyle(
-                    color: Color(0xFFCBD5E1), fontSize: 11, fontFeatures: kTabular)),
-          ]),
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w800,
+                    height: 1.1,
+                    fontFeatures: kTabular)),
+          ),
         ]),
       );
-    }
+
+  Widget _totalCard(CartState cart) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -1945,8 +2092,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Text(context.l10n.regTotalCaps(cart.currency),
-              style: small),
+          Text(context.l10n.regTotalCaps(cart.currency), style: _totalLabel),
           const SizedBox(height: 2),
           NumText(formatAmount(cart.previewSubtotal),
               style: const TextStyle(
@@ -1956,7 +2102,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                   height: 1.1,
                   fontFeatures: kTabular)),
           const SizedBox(height: 6),
-          Text(lines,
+          Text(_linesItems(cart),
               style: const TextStyle(
                   color: Color(0xFFCBD5E1),
                   fontSize: 12,
@@ -1964,7 +2110,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Text(context.l10n.regPreviewNote,
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+                style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 11)),
           ),
         ],
       ),
@@ -1972,23 +2118,24 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   }
 
   /// The customer chip, and under it a named customer's balance (G-44).
-  Widget _customerChip(CartState cart, {bool short = false}) {
+  /// [line]: the name alone, without its caption.
+  Widget _customerChip(CartState cart, {bool short = false, bool line = false}) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _customerChipButton(cart, short: short),
+        _customerChipButton(cart, short: short, line: line),
         CustomerAccountStrip(customer: cart.customer),
       ],
     );
   }
 
-  Widget _customerChipButton(CartState cart, {bool short = false}) {
+  Widget _customerChipButton(CartState cart, {bool short = false, bool line = false}) {
     return InkWell(
       borderRadius: AppRadii.brSm,
       onTap: () => showCustomerPicker(context, ref),
       child: Container(
-        padding: EdgeInsets.symmetric(horizontal: 12, vertical: short ? 2 : 8),
+        padding: EdgeInsets.symmetric(horizontal: 12, vertical: line ? 1 : (short ? 2 : 8)),
         decoration: BoxDecoration(
           color: AppColors.panel2,
           borderRadius: AppRadii.brSm,
@@ -2010,7 +2157,8 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(context.l10n.regCustomer,
+                  if (!line)
+                    Text(context.l10n.regCustomer,
                       style:
                           const TextStyle(fontSize: 11, color: AppColors.ink3)),
                   Text(cart.customer?.displayName ?? context.l10n.regSelectCustomer,
@@ -2031,7 +2179,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// A button label with its F-key cap beside it, where keys are expected.
   Widget _withKey(Widget label, String key) => RegisterKeys.showHints
       ? Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(child: label),
+          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: label)),
           KeyCap(key),
         ])
       : label;
@@ -2048,7 +2196,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
           },
           child: Container(
             alignment: Alignment.center,
-            padding: EdgeInsets.symmetric(vertical: short ? 5 : 9),
+            padding: EdgeInsets.symmetric(vertical: short ? 1 : 9),
             decoration: BoxDecoration(
               color: active ? AppColors.panel : Colors.transparent,
               borderRadius: AppRadii.brSm,
@@ -2069,7 +2217,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     }
 
     return Container(
-      padding: const EdgeInsets.all(3),
+      padding: EdgeInsets.all(short ? 2 : 3),
       decoration: BoxDecoration(
         color: AppColors.panel2,
         borderRadius: AppRadii.brSm,
@@ -2079,6 +2227,12 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
+  /// The selected line when it carries a discount: the one the approval bar is
+  /// about.
+  CartLine? _discountLine(CartState cart) => cart.lines
+      .where((l) => l.localId == cart.selectedId && !l.voided && l.lineDiscountAmount > 0)
+      .firstOrNull;
+
   /// Sits directly under the Qty/Disc toggle — where the cashier's eyes already
   /// are the moment a discount is keyed — offering the manager approval, or
   /// confirming the one already attached.
@@ -2086,25 +2240,15 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
   /// Optional by design: the server owns the ceiling and will refuse anything
   /// over it at Pay, where the same prompt is offered again. This is only about
   /// getting the manager's approval while they are still standing there.
-  Widget _discountApprovalBar(CartState cart) {
-    final id = cart.selectedId;
-    if (id == null) return const SizedBox.shrink();
-    CartLine? line;
-    for (final l in cart.lines) {
-      if (l.localId == id) {
-        line = l;
-        break;
-      }
-    }
-    if (line == null || line.voided || line.lineDiscountAmount <= 0) {
-      return const SizedBox.shrink();
-    }
+  Widget _discountApprovalBar(CartState cart, {bool short = false}) {
+    final line = _discountLine(cart);
+    if (line == null) return const SizedBox.shrink();
     final approvedBy = line.discountAuthorisedByName;
     if (approvedBy != null) {
       return Padding(
-        padding: const EdgeInsets.only(top: 8),
+        padding: EdgeInsets.only(top: short ? 0 : 8),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: EdgeInsets.symmetric(horizontal: 10, vertical: short ? 0 : 7),
           decoration: BoxDecoration(
             color: AppColors.okSoft,
             borderRadius: AppRadii.brSm,
@@ -2117,7 +2261,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
               Expanded(
                 child: Text(context.l10n.regDiscountApprovedBy(approvedBy),
                     maxLines: 2,
-                    style: const TextStyle(
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        height: short ? 1.1 : null,
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: AppColors.ok)),
@@ -2127,7 +2273,18 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         ),
       );
     }
-    final target = line;
+    if (short) {
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          style: _tightButton,
+          onPressed: () => _approveDiscount(line),
+          icon: const Icon(Icons.verified_user_outlined, size: 18),
+          label: FittedBox(
+              fit: BoxFit.scaleDown, child: Text(context.l10n.regApproveDiscount)),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.only(top: 8),
       child: OrbixButton(
@@ -2135,7 +2292,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
         icon: Icons.verified_user_outlined,
         kind: BtnKind.ghost,
         block: true,
-        onPressed: () => _approveDiscount(target),
+        onPressed: () => _approveDiscount(line),
       ),
     );
   }
@@ -2177,16 +2334,22 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
     );
   }
 
-  Widget _keys({double gap = 8}) {
+  /// [side]: Clear and Set stand beside the digits, for a very short screen.
+  Widget _keys({double gap = 8, bool side = false}) {
     const rows = [
       ['7', '8', '9'],
       ['4', '5', '6'],
       ['1', '2', '3'],
       ['.', '0', '<'],
     ];
+    final setLabel = switch (_target) {
+      _NumTarget.qty => context.l10n.regSetQty,
+      _NumTarget.amount => context.l10n.regSetAmount,
+      _NumTarget.disc => context.l10n.regSetDisc,
+    };
     // Rows share the height the panel has, so no key is ever clipped — a fixed
     // aspect ratio cut the bottom rows off on short screens.
-    return Column(
+    final digits = Column(
       children: [
         for (var r = 0; r < rows.length; r++) ...[
           if (r > 0) SizedBox(height: gap),
@@ -2202,6 +2365,28 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             ),
           ),
         ],
+      ],
+    );
+    if (side) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(flex: 3, child: digits),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(children: [
+              Expanded(
+                  child: _sideKey(context.l10n.commonClear, AppColors.clear, () => _numKey('C'))),
+              SizedBox(height: gap),
+              Expanded(child: _sideKey(setLabel, AppColors.brand, _applyNumpad)),
+            ]),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(child: digits),
         SizedBox(height: gap),
         Row(
           children: [
@@ -2212,18 +2397,33 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                     onPressed: () => _numKey('C'))),
             const SizedBox(width: 8),
             Expanded(
-                child: OrbixButton(
-                    label: switch (_target) {
-                      _NumTarget.qty => context.l10n.regSetQty,
-                      _NumTarget.amount => context.l10n.regSetAmount,
-                      _NumTarget.disc => context.l10n.regSetDisc,
-                    },
-                    onPressed: _applyNumpad)),
+                child: OrbixButton(label: setLabel, onPressed: _applyNumpad)),
           ],
         ),
       ],
     );
   }
+
+  Widget _sideKey(String label, Color color, VoidCallback onTap) => Material(
+        color: color,
+        borderRadius: AppRadii.brSm,
+        child: InkWell(
+          borderRadius: AppRadii.brSm,
+          onTap: onTap,
+          child: Container(
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            // One word per line; a long one is drawn a little smaller.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label.replaceAll(' ', '\n'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white)),
+            ),
+          ),
+        ),
+      );
 
   Widget _key(String k) {
     return Material(
@@ -2273,8 +2473,8 @@ class _Cols {
   bool get compact => code == 0;
 
   static _Cols forWidth(double width) => width >= 900
-      ? const _Cols(idx: 36, code: 116, unit: 54, qty: 88, price: 128, disc: 82, total: 136, act: 30)
-      : const _Cols(idx: 0, code: 0, unit: 48, qty: 64, price: 92, disc: 70, total: 104, act: 28);
+      ? const _Cols(idx: 36, code: 110, unit: 76, qty: 78, price: 128, disc: 82, total: 136, act: 30)
+      : const _Cols(idx: 0, code: 0, unit: 70, qty: 60, price: 92, disc: 70, total: 104, act: 28);
 }
 
 /// The list of baskets on hold for this shift (POS-06), oldest first.
@@ -2289,8 +2489,10 @@ class _RecallDialog extends StatelessWidget {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
       title: Text(context.l10n.regSalesOnHold),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 420),
+      contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+      // A fixed width: sized to its content the list came out one letter wide.
+      content: SizedBox(
+        width: 440,
         child: ListView.separated(
           shrinkWrap: true,
           itemCount: parked.length,
@@ -2303,11 +2505,17 @@ class _RecallDialog extends StatelessWidget {
             return ListTile(
               leading: const Icon(Icons.shopping_basket_outlined,
                   color: AppColors.brand),
-              title: Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(context.l10n.regHeldAt(who, hhmm(p.parkedAt.toLocal())),
-                  style: const TextStyle(fontSize: 12)),
-              trailing: Text(formatMoneyParts(p.previewTotal, p.currency),
-                  style: numStyle(weight: FontWeight.w700)),
+              title: Text(p.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.l10n.regHeldAt(who, hhmm(p.parkedAt.toLocal())),
+                      style: const TextStyle(fontSize: 12)),
+                  NumText(formatMoneyParts(p.previewTotal, p.currency),
+                      alignment: Alignment.centerLeft,
+                      style: numStyle(size: 15, weight: FontWeight.w700)),
+                ],
+              ),
               onTap: () => Navigator.pop(context, p),
             );
           },

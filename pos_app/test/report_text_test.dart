@@ -117,6 +117,18 @@ void main() {
       expect(t, contains('Paid out (3)'));
     });
 
+    test('nothing paid out prints 0.00, never -0.00', () {
+      final t = buildXReadText(
+        x: _x(payouts: [
+          PayoutSubtotal(payoutType: PosPayoutType.refund, amount: 0, count: 0),
+        ]),
+        ctx: _ctx,
+        width: kCols80mm,
+      );
+      expect(t, isNot(contains('-0.00')));
+      expect(t, matches(RegExp(r'Refund +0\.00')));
+    });
+
     test('an older server sending no breakdown still prints the total', () {
       final t = buildXReadText(
           x: _x(payouts: const []), ctx: _ctx, width: kCols58mm);

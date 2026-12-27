@@ -3150,6 +3150,42 @@ abstract class AppLocalizations {
   /// **'Prints slips'**
   String get regChipPrintsSlips;
 
+  /// where: Register > cover over a closed shift
+  ///
+  /// In en, this message translates to:
+  /// **'Shift closed'**
+  String get regShiftClosedTitle;
+
+  /// where: Register > cover over a closed shift
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing can be sold on this shift any more. Reconcile it from the session menu, then open a new shift.'**
+  String get regShiftClosedBody;
+
+  /// where: Register > cover over a reconciled shift
+  ///
+  /// In en, this message translates to:
+  /// **'This shift is closed and reconciled. Open a new shift to sell again.'**
+  String get regShiftDoneBody;
+
+  /// where: Register > cover over a reconciled shift > button
+  ///
+  /// In en, this message translates to:
+  /// **'Open a new shift'**
+  String get regShiftNew;
+
+  /// where: Register > cover over a closed shift > list of the unfinished sales
+  ///
+  /// In en, this message translates to:
+  /// **'Not paid - ring up again on the next shift:'**
+  String get regShiftNotPaid;
+
+  /// where: Register > cover over a closed shift
+  ///
+  /// In en, this message translates to:
+  /// **'On hold: {what}'**
+  String regShiftHeldSale(String what);
+
   /// where: Register top bar > menu button tooltip
   ///
   /// In en, this message translates to:
@@ -3309,7 +3345,7 @@ abstract class AppLocalizations {
   /// where: Sales dashboard > by day > note beside a day
   ///
   /// In en, this message translates to:
-  /// **'{count} sales'**
+  /// **'{count, plural, =1{1 sale} other{{count} sales}}'**
   String dashDaySales(int count);
 
   /// where: Sales dashboard > card title
@@ -3327,7 +3363,7 @@ abstract class AppLocalizations {
   /// where: Sales dashboard > by department > note beside a department
   ///
   /// In en, this message translates to:
-  /// **'{count} items'**
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String dashDeptItems(int count);
 
   /// where: Add product > problems after saving > clause: department station not saved
@@ -3528,6 +3564,18 @@ abstract class AppLocalizations {
   /// **'{name} is sold in whole {unit}, so its price label cannot be used. Enter the quantity.'**
   String regPriceLabelWholeUnit(String name, String unit);
 
+  /// where: Register > row under the search box when the typed text matches nothing
+  ///
+  /// In en, this message translates to:
+  /// **'No item found for \"{query}\".'**
+  String regNoItemFound(String query);
+
+  /// where: Register > row under the search box when text that may be a barcode matches no name or code
+  ///
+  /// In en, this message translates to:
+  /// **'No item named \"{query}\". Press Enter to look it up as a barcode.'**
+  String regNoItemYet(String query);
+
   /// where: Register > toast when a scan or search finds nothing
   ///
   /// In en, this message translates to:
@@ -3573,7 +3621,7 @@ abstract class AppLocalizations {
   /// where: Register > note under the total
   ///
   /// In en, this message translates to:
-  /// **'preview — ERP is authoritative'**
+  /// **'Final total is checked at payment'**
   String get regPreviewNote;
 
   /// where: Register > pay button with its key
@@ -3687,7 +3735,7 @@ abstract class AppLocalizations {
   /// where: Register > toast after Recall
   ///
   /// In en, this message translates to:
-  /// **'{count} item(s) could not be restored — their unit is no longer set up. Scan them again.'**
+  /// **'{count, plural, =1{1 item could not be restored — its unit is no longer set up. Scan it again.} other{{count} items could not be restored — their units are no longer set up. Scan them again.}}'**
   String regItemsNotRestored(int count);
 
   /// where: Register > F-key legend; grid column
@@ -3747,7 +3795,7 @@ abstract class AppLocalizations {
   /// where: Phone register > pay button
   ///
   /// In en, this message translates to:
-  /// **'PAY · {count} lines'**
+  /// **'PAY · {count, plural, =1{1 line} other{{count} lines}}'**
   String regPayLines(int count);
 
   /// where: Phone register > discount chip label (keep the trailing space)
@@ -3867,8 +3915,8 @@ abstract class AppLocalizations {
   /// where: Register > total card > line and item count
   ///
   /// In en, this message translates to:
-  /// **'{lines} lines · {items} items'**
-  String regLinesItems(int lines, String items);
+  /// **'{lines, plural, =1{1 line} other{{lines} lines}} · {count, plural, =1{1 item} other{{items} items}}'**
+  String regLinesItems(int lines, num count, String items);
 
   /// where: Register > number pad target toggle (keyboard till)
   ///
@@ -3975,14 +4023,14 @@ abstract class AppLocalizations {
   /// where: Restaurant > busy table order picker > order row subtitle (count is always "items" in English)
   ///
   /// In en, this message translates to:
-  /// **'{waiter} · {count} items'**
-  String restDlgOrderAtTableSub(String waiter, String count);
+  /// **'{waiter} · {count, plural, =1{1 item} other{{count} items}}'**
+  String restDlgOrderAtTableSub(String waiter, int count);
 
   /// where: Restaurant > busy table order picker > order row subtitle when the bill is printed
   ///
   /// In en, this message translates to:
-  /// **'{waiter} · {count} items · bill printed'**
-  String restDlgOrderAtTableSubBilled(String waiter, String count);
+  /// **'{waiter} · {count, plural, =1{1 item} other{{count} items}} · bill printed'**
+  String restDlgOrderAtTableSubBilled(String waiter, int count);
 
   /// where: Restaurant > busy table order picker > button
   ///
@@ -4251,8 +4299,8 @@ abstract class AppLocalizations {
   /// where: Restaurant > merge order dialog > order row subtitle (count is always "items" in English)
   ///
   /// In en, this message translates to:
-  /// **'{count} items · {waiter}'**
-  String restDlgMergeSub(String count, String waiter);
+  /// **'{count, plural, =1{1 item} other{{count} items}} · {waiter}'**
+  String restDlgMergeSub(int count, String waiter);
 
   /// where: Restaurant > move table dialog > title
   ///
@@ -4791,7 +4839,7 @@ abstract class AppLocalizations {
   /// where: Restaurant register > floor > open orders panel, order line subtitle
   ///
   /// In en, this message translates to:
-  /// **'{count} items'**
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String restRegItemCount(int count);
 
   /// where: Restaurant register > floor > open orders panel, subtitle of a billed order; amount formatted
@@ -4881,7 +4929,7 @@ abstract class AppLocalizations {
   /// where: Restaurant register > order header, after the order number
   ///
   /// In en, this message translates to:
-  /// **'{count} guests'**
+  /// **'{count, plural, =1{1 guest} other{{count} guests}}'**
   String restRegGuestCount(int count);
 
   /// where: Restaurant register > order header
@@ -5183,6 +5231,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'seats {seats}'**
   String restRegSeats(int seats);
+
+  /// where: Session menu > group heading
+  ///
+  /// In en, this message translates to:
+  /// **'Cash drawer'**
+  String get sessionGroupCash;
+
+  /// where: Session menu > group heading
+  ///
+  /// In en, this message translates to:
+  /// **'Sales and customers'**
+  String get sessionGroupSales;
+
+  /// where: Session menu > group heading
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get sessionGroupReports;
+
+  /// where: Session menu > group heading
+  ///
+  /// In en, this message translates to:
+  /// **'This till'**
+  String get sessionGroupTill;
 
   /// where: Session menu > header title, barrier label and the Session info tile
   ///
@@ -5508,6 +5580,30 @@ abstract class AppLocalizations {
   /// **'{name} added. Search for it to sell it.'**
   String sessionProductAdded(String name);
 
+  /// where: Close session > unfinished sales warning > title
+  ///
+  /// In en, this message translates to:
+  /// **'Sales not finished'**
+  String get sessionUnfinishedTitle;
+
+  /// where: Close session > unfinished sales warning
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The sale on the screen has 1 line and is not paid.} other{The sale on the screen has {count} lines and is not paid.}}'**
+  String sessionUnfinishedBasket(int count);
+
+  /// where: Close session > unfinished sales warning
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 sale is on hold.} other{{count} sales are on hold.}}'**
+  String sessionUnfinishedHeld(int count);
+
+  /// where: Close session > unfinished sales warning
+  ///
+  /// In en, this message translates to:
+  /// **'Once the session is closed they must be rung up again on the next one. Close it anyway?'**
+  String get sessionUnfinishedAsk;
+
   /// where: Close session > open restaurant orders warning > title
   ///
   /// In en, this message translates to:
@@ -5568,10 +5664,10 @@ abstract class AppLocalizations {
   /// **'Expected cash'**
   String get sessionExpectedCash;
 
-  /// where: X-read / Z-read sheet > invoice count (always plural in English)
+  /// where: X-read / Z-read sheet > invoice count
   ///
   /// In en, this message translates to:
-  /// **'{count} invoices'**
+  /// **'{count, plural, =1{1 invoice} other{{count} invoices}}'**
   String sessionInvoiceCount(int count);
 
   /// where: X-read sheet > footnote
@@ -6166,10 +6262,10 @@ abstract class AppLocalizations {
   /// **'of which VAT'**
   String get sessionOfWhichVat;
 
-  /// where: Session report sheet > count of paid sales (always plural in English)
+  /// where: Session report sheet > count of paid sales
   ///
   /// In en, this message translates to:
-  /// **'{count} paid sales'**
+  /// **'{count, plural, =1{1 paid sale} other{{count} paid sales}}'**
   String sessionPaidSales(int count);
 
   /// where: Session report sheet > section title
@@ -6199,7 +6295,7 @@ abstract class AppLocalizations {
   /// where: Session report sheet > Waiters row, inside the brackets (only when > 0)
   ///
   /// In en, this message translates to:
-  /// **'{count} guests'**
+  /// **'{count, plural, =1{1 guest} other{{count} guests}}'**
   String sessionWaiterGuests(int count);
 
   /// where: Session report sheet > Waiters row, inside the brackets (formatted quantity)
@@ -9978,8 +10074,8 @@ abstract class AppLocalizations {
   /// No description provided for @rwdReturnConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Take back {count} item(s) worth about {amount}?'**
-  String rwdReturnConfirm(String count, String amount);
+  /// **'Take back {count, plural, =1{1 item} other{{count} items}} worth about {amount}?'**
+  String rwdReturnConfirm(int count, String amount);
 
   /// No description provided for @rwdReturnNote.
   ///
@@ -10116,8 +10212,8 @@ abstract class AppLocalizations {
   /// No description provided for @vchReturnConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Take back {count} item(s) and give a voucher for {amount}?'**
-  String vchReturnConfirm(String count, String amount);
+  /// **'Take back {count, plural, =1{1 item} other{{count} items}} and give a voucher for {amount}?'**
+  String vchReturnConfirm(int count, String amount);
 
   /// No description provided for @vchReturned.
   ///

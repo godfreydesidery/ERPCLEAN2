@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +23,8 @@ import '../../models/sale.dart';
 import '../../offline/offline_controller.dart';
 import '../../services/receipt_printer.dart';
 import '../../state/app_controller.dart';
+import '../../state/cart_controller.dart';
+import '../../state/parked_sale_store.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../state/sold_out_store.dart';
@@ -59,6 +63,10 @@ part 'till_cash.dart';
 /// those are workflow states, and hiding them would make the menu jump around
 /// as the shift progresses.
 Future<void> openSessionMenu(BuildContext context, WidgetRef ref) {
+  // The shift may have been closed from the office: show how it stands now.
+  if (!ref.read(offlineControllerProvider).offline) {
+    unawaited(ref.read(appControllerProvider.notifier).refreshShift());
+  }
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,
@@ -126,7 +134,8 @@ class _SessionDrawer extends ConsumerWidget {
                       // drawer figure, and it would be read as one.
                       if (s.figuresKnown)
                         _info(context.l10n.sessionTitle, s.sessionNumber),
-                      _info(context.l10n.sessionInfoStatus, s.status.wire),
+                      _info(context.l10n.sessionInfoStatus,
+                          s.status.labelIn(context.l10n)),
                       _info(
                           context.l10n.sessionInfoOpened,
                           s.openedAt == null
@@ -148,26 +157,9 @@ class _SessionDrawer extends ConsumerWidget {
                       style: const TextStyle(fontSize: 12, color: AppColors.warn)),
                 ),
               const Divider(),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  children: _actions(context, ref, app, s),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: OrbixButton(
-                    label: context.l10n.sessionSignOut,
-                    icon: Icons.logout,
-                    kind: BtnKind.ghost,
-                    block: true,
-                    onPressed: () async {
-                      if (!await confirmSignOutWhileOffline(context, ref)) return;
-                      if (!context.mounted) return;
-                      Navigator.pop(context);
-                      ref.read(appControllerProvider.notifier).logout();
-                    }),
-              ),
+              Expanded(child: _MenuList(_actions(context, ref, app, s))),
+              const Divider(height: 1),
+              _footer(context, ref, app, s),
               const Padding(
                 padding: EdgeInsets.only(bottom: 10),
                 child: Text('OrbixPOS $kAppVersion',
@@ -181,11 +173,68 @@ class _SessionDrawer extends ConsumerWidget {
     );
   }
 
+  /// Ending the shift stays in sight whatever the list above scrolls to: Close
+  /// session while it is open, then Reconcile, with Sign out beside them.
+  Widget _footer(BuildContext context, WidgetRef ref, AppData app, PosSession? s) {
+    final t = context.l10n;
+    final offline = ref.watch(offlineControllerProvider.select((o) => o.offline));
+    final closed = s != null && s.status.isClosed;
+    final reconcile = closed && app.can(Perms.sessionReconcile);
+    final close = !reconcile && app.can(Perms.sessionClose);
+    final canClose = s != null && s.status.isOpen && !offline;
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (reconcile ? offline : close && !canClose)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(offline ? t.sessionNeedsServer : t.sessionAlreadyClosed,
+                  style: const TextStyle(fontSize: 12, color: AppColors.warn)),
+            ),
+          Row(
+            children: [
+              if (reconcile || close) ...[
+                Expanded(
+                  flex: 3,
+                  child: OrbixButton(
+                    label: reconcile ? t.sessionReconcileTitle : t.sessionCloseTitle,
+                    icon: reconcile ? Icons.fact_check_outlined : Icons.lock_outline,
+                    block: true,
+                    onPressed: reconcile
+                        ? (offline ? null : () => _reconcile(context, ref))
+                        : (canClose ? () => _close(context, ref) : null),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                flex: 2,
+                child: OrbixButton(
+                    label: t.sessionSignOut,
+                    icon: Icons.logout,
+                    kind: BtnKind.ghost,
+                    block: true,
+                    onPressed: () async {
+                      if (!await confirmSignOutWhileOffline(context, ref)) return;
+                      if (!context.mounted) return;
+                      Navigator.pop(context);
+                      ref.read(appControllerProvider.notifier).logout();
+                    }),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Builds the visible action list. A row only exists when the operator holds
   /// the permission behind it — except the two drawer reports, see below.
   List<Widget> _actions(
       BuildContext context, WidgetRef ref, AppData app, PosSession? s) {
-    final out = <Widget>[];
+    final cash = <Widget>[], sales = <Widget>[], reports = <Widget>[], till = <Widget>[];
 
     // OWNER-APPROVED EXCEPTION to the hide-not-dim rule documented at the top of
     // this file. The X-read and Z-read rows stay VISIBLE to whoever is working
@@ -209,7 +258,7 @@ class _SessionDrawer extends ConsumerWidget {
         (off.tillAllowed || off.offline || off.waiting > 0 || off.held.isNotEmpty ||
             off.ordersWaiting > 0 || off.refusedOrders.isNotEmpty || off.orderNotes.isNotEmpty ||
             !off.queueReadable)) {
-      out.add(_action(
+      till.add(_action(
           off.offline ? Icons.cloud_off : Icons.cloud_upload_outlined,
           t.sessionOfflineSalesTitle,
           off.offline
@@ -227,7 +276,7 @@ class _SessionDrawer extends ConsumerWidget {
 
     // A waiter sets or changes their own 4-digit sign-in PIN (V111).
     if (app.isWaiter) {
-      out.add(_action(Icons.pin_outlined, t.sessionChangePinTitle,
+      till.add(_action(Icons.pin_outlined, t.sessionChangePinTitle,
           t.sessionChangePinSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
@@ -235,14 +284,14 @@ class _SessionDrawer extends ConsumerWidget {
     }
 
     if (reportsVisible) {
-      out.add(_action(Icons.summarize_outlined, 'X-read',
+      reports.add(_action(Icons.summarize_outlined, 'X-read',
           t.sessionXReadSubtitle,
           enabled: s != null && !offline,
           disabledNote: offline ? needsServer : null,
           onTap: () => _xRead(context, ref)));
     }
     if (app.can(Perms.sessionOpen)) {
-      out.add(_action(Icons.payments_outlined, t.sessionPayoutTitle,
+      cash.add(_action(Icons.payments_outlined, t.sessionPayoutTitle,
           t.sessionPayoutSubtitle,
           enabled: s != null && s.status.isOpen && !offline,
           disabledNote: offline ? needsServer : t.sessionOnlyWhileOpen,
@@ -252,19 +301,19 @@ class _SessionDrawer extends ConsumerWidget {
     // these two.
     if (s != null && s.hasSafe && app.can(Perms.sessionOpen)) {
       final safe = s.safeAccountName!.trim();
-      out.add(_action(Icons.savings_outlined, t.sessionSafeDropTitle,
+      cash.add(_action(Icons.savings_outlined, t.sessionSafeDropTitle,
           t.sessionSafeDropSubtitle(safe),
           enabled: s.status.isOpen && !offline,
           disabledNote: offline ? needsServer : t.sessionOnlyWhileOpen,
           onTap: () => _safeMove(context, ref, _SafeMove.drop)));
-      out.add(_action(Icons.add_card_outlined, t.sessionTopUpTitle,
+      cash.add(_action(Icons.add_card_outlined, t.sessionTopUpTitle,
           t.sessionTopUpSubtitle(safe),
           enabled: s.status.isOpen && !offline,
           disabledNote: offline ? needsServer : t.sessionOnlyWhileOpen,
           onTap: () => _safeMove(context, ref, _SafeMove.topUp)));
     }
     if (app.can(Perms.expenseRecord)) {
-      out.add(_action(Icons.receipt_outlined, t.sessionExpenseTitle,
+      cash.add(_action(Icons.receipt_outlined, t.sessionExpenseTitle,
           t.sessionExpenseSubtitle,
           enabled: s != null && s.status.isOpen && !offline,
           disabledNote: offline ? needsServer : t.sessionOnlyWhileOpen,
@@ -276,7 +325,7 @@ class _SessionDrawer extends ConsumerWidget {
         app.modes.contains(BusinessMode.restaurant) &&
         !offline &&
         (ref.watch(tipsOfferedProvider(s.uid)).value ?? false)) {
-      out.add(_action(Icons.volunteer_activism_outlined, t.tipPayTitle, t.tipPaySubtitle,
+      cash.add(_action(Icons.volunteer_activism_outlined, t.tipPayTitle, t.tipPaySubtitle,
           enabled: s.status.isOpen,
           disabledNote: t.sessionOnlyWhileOpen,
           onTap: () async {
@@ -285,7 +334,7 @@ class _SessionDrawer extends ConsumerWidget {
       }));
     }
     if (canMarkSoldOut(app) && ref.watch(soldOutProvider.select((x) => x.supported))) {
-      out.add(_action(Icons.block, t.soldOutTitle, t.soldOutMenuSubtitle,
+      sales.add(_action(Icons.block, t.soldOutTitle, t.soldOutMenuSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => showSoldOutList(context, ref)));
@@ -295,7 +344,7 @@ class _SessionDrawer extends ConsumerWidget {
         app.can(Perms.voucherSell) &&
         !offline &&
         (ref.watch(rewardsProvider('')).value?.vouchersEnabled ?? false)) {
-      out.add(_action(Icons.card_giftcard, t.vchSellTitle, t.vchSellSubtitle,
+      sales.add(_action(Icons.card_giftcard, t.vchSellTitle, t.vchSellSubtitle,
           enabled: s.status.isOpen,
           disabledNote: t.sessionOnlyWhileOpen,
           onTap: () => sellVoucher(context, ref)));
@@ -303,7 +352,7 @@ class _SessionDrawer extends ConsumerWidget {
     // G-44: a named customer's balance, and taking a payment against what they
     // owe. Needs the server: credit and debt payments are never taken offline.
     if (!app.isWaiter && (app.can(Perms.arView) || app.can(Perms.arReceiptRecord))) {
-      out.add(_action(Icons.account_balance_wallet_outlined, t.sessionCustomerAccountTitle,
+      sales.add(_action(Icons.account_balance_wallet_outlined, t.sessionCustomerAccountTitle,
           t.sessionCustomerAccountSubtitle,
           enabled: !offline,
           disabledNote: creditNeedsOnlineMessage,
@@ -313,48 +362,40 @@ class _SessionDrawer extends ConsumerWidget {
       }));
     }
     if (app.can(Perms.salesInvoiceView)) {
-      out.add(_action(Icons.receipt_long_outlined, t.sessionTodaysSalesTitle,
+      sales.add(_action(Icons.receipt_long_outlined, t.sessionTodaysSalesTitle,
           t.sessionTodaysSalesSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => _todaysSales(context, ref)));
-      out.add(_action(Icons.insights_outlined, t.sessionDashboardTitle,
+      reports.add(_action(Icons.insights_outlined, t.sessionDashboardTitle,
           t.sessionDashboardSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => showDashboard(context)));
     }
     if (app.can(Perms.productManage)) {
-      out.add(_action(Icons.add_box_outlined, t.sessionAddProductTitle,
+      sales.add(_action(Icons.add_box_outlined, t.sessionAddProductTitle,
           t.sessionAddProductSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => _addProduct(context)));
     }
-    out.add(_action(Icons.history, t.sessionRecentReceiptsTitle,
+    sales.add(_action(Icons.history, t.sessionRecentReceiptsTitle,
         t.sessionRecentReceiptsSubtitle,
         enabled: true, onTap: () => _recent(context, ref)));
     // G-64: this till's screen and receipt language. A local setting, so it is
     // there for everyone and works offline.
-    out.add(_action(Icons.translate, t.languageSectionTitle,
+    till.add(_action(Icons.translate, t.languageSectionTitle,
         t.sessionLanguageSubtitle,
         enabled: true, onTap: () => showLanguageDialog(context)));
 
-    out.add(const Divider());
-
-    if (app.can(Perms.sessionClose)) {
-      out.add(_action(Icons.lock_outline, t.sessionCloseTitle,
-          t.sessionCloseSubtitle,
-          enabled: s != null && s.status.isOpen && !offline,
-          disabledNote: offline ? needsServer : t.sessionAlreadyClosed,
-          onTap: () => _close(context, ref)));
-    }
-    if (app.can(Perms.sessionReconcile)) {
-      out.add(_action(Icons.fact_check_outlined, t.sessionReconcileTitle,
+    // Once the shift is closed this is the button at the bottom (see [_footer]).
+    if (app.can(Perms.sessionReconcile) && !(s?.status.isClosed ?? false)) {
+      cash.add(_action(Icons.fact_check_outlined, t.sessionReconcileTitle,
           t.sessionReconcileSubtitle,
-          enabled: s != null && s.status.isClosed && !offline,
+          enabled: false,
           disabledNote: offline ? needsServer : t.sessionCloseFirst,
-          onTap: () => _reconcile(context, ref)));
+          onTap: () {}));
     }
     // Reprinting the Z-read is a READ (P3 made it repeatable), so a holder of
     // POS.SESSION.VIEW reads it on their own rights — a cashier may hold that
@@ -363,7 +404,7 @@ class _SessionDrawer extends ConsumerWidget {
     // manager step-up on the PRINT itself is separate and unchanged: it is what
     // keeps the closing statement a supervised document.
     if (reportsVisible) {
-      out.add(_action(Icons.print_outlined, t.sessionZReadReprintTitle,
+      reports.add(_action(Icons.print_outlined, t.sessionZReadReprintTitle,
           t.sessionZReadReprintSubtitle,
           enabled: s != null && s.status.isReconciled && !offline,
           disabledNote: offline ? needsServer : t.sessionAvailableOnceReconciled,
@@ -373,13 +414,29 @@ class _SessionDrawer extends ConsumerWidget {
     // the full report, a Z-read copy marked REPRINT, and the items sold as their
     // own print. A read on POS.SESSION.VIEW, the endpoints' own gate.
     if (app.can(Perms.sessionView)) {
-      out.add(_action(Icons.history_edu_outlined, t.sessionReportsTitle,
+      reports.add(_action(Icons.history_edu_outlined, t.sessionReportsTitle,
           t.sessionReportsSubtitle,
           enabled: !offline,
           disabledNote: needsServer,
           onTap: () => showSessionReports(context)));
     }
-    return out;
+    return [
+      for (final (name, rows) in [
+        (t.sessionGroupCash, cash),
+        (t.sessionGroupSales, sales),
+        (t.sessionGroupReports, reports),
+        (t.sessionGroupTill, till),
+      ])
+        if (rows.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 2),
+            child: Text(name,
+                style: const TextStyle(
+                    fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.brandD)),
+          ),
+          ...rows,
+        ],
+    ];
   }
 
   /// **Mirror of the endpoints' own gate** — `POS.SESSION.VIEW` (read it
@@ -509,7 +566,7 @@ class _SessionDrawer extends ConsumerWidget {
           borderRadius: AppRadii.brSm,
           onTap: enabled ? onTap : null,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
             child: Row(
               children: [
                 Icon(icon, size: 20, color: AppColors.ink2),
@@ -757,6 +814,7 @@ class _SessionDrawer extends ConsumerWidget {
     if (!context.mounted) return;
     // A tip or deposit without an answer belongs to this shift: settle it first.
     if (!await resolvePendingMoney(context, ref) || !context.mounted) return;
+    if (!await _confirmUnfinishedSales(context, ref, uid) || !context.mounted) return;
     if (!await _confirmOpenRestaurantOrders(context, ref)) return;
     await _freshShift(ref);
     if (!context.mounted) return;
@@ -770,6 +828,38 @@ class _SessionDrawer extends ConsumerWidget {
           countsByType: shift?.supportsCounts ?? false,
           byNoteAndCoin: shift?.countByDenomination ?? false),
     );
+  }
+
+  /// A basket on the screen or on hold cannot be sold once the shift is closed,
+  /// so the cashier is told before, not after.
+  Future<bool> _confirmUnfinishedSales(
+      BuildContext context, WidgetRef ref, String sessionUid) async {
+    final lines = ref.read(cartProvider).lines.length;
+    final held = (await ref.read(parkedSaleStoreProvider).list(sessionUid)).length;
+    if ((lines == 0 && held == 0) || !context.mounted) return true;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final t = dialogContext.l10n;
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
+          title: Text(t.sessionUnfinishedTitle),
+          content: Text([
+            if (lines > 0) t.sessionUnfinishedBasket(lines),
+            if (held > 0) t.sessionUnfinishedHeld(held),
+            t.sessionUnfinishedAsk,
+          ].join('\n\n')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(t.commonBack)),
+            OrbixButton(
+                label: t.sessionCloseTitle, onPressed: () => Navigator.pop(dialogContext, true)),
+          ],
+        );
+      },
+    );
+    return go == true;
   }
 
   /// Restaurant orders still open in this branch (ERP ADR-0065 D-5): closing the
@@ -819,6 +909,36 @@ class _SessionDrawer extends ConsumerWidget {
           sessionUid: uid, currency: app.currency, shift: shift),
     );
   }
+}
+
+/// The rows of the menu. The scrollbar always shows, so it is plain that there
+/// is more below.
+class _MenuList extends StatefulWidget {
+  const _MenuList(this.rows);
+  final List<Widget> rows;
+  @override
+  State<_MenuList> createState() => _MenuListState();
+}
+
+class _MenuListState extends State<_MenuList> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scrollbar(
+        controller: _scroll,
+        thumbVisibility: true,
+        child: ListView(
+          controller: _scroll,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          children: widget.rows,
+        ),
+      );
 }
 
 // ============================================================ printing
@@ -1232,7 +1352,7 @@ class _PayoutBreakdown extends StatelessWidget {
                           fontSize: 12, color: AppColors.ink3)),
                   const SizedBox(width: 8),
                   Flexible(
-                    child: NumText('-${formatAmount(s.amount)}',
+                    child: NumText(formatAmount(-s.amount),
                         style: numStyle(size: 12.5)),
                   ),
                 ],
@@ -1312,7 +1432,7 @@ class _PayoutDialogState extends ConsumerState<_PayoutDialog> {
   }
 
   Future<void> _submit() async {
-    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    final amt = parseAmount(_amount.text) ?? 0;
     if (amt <= 0) {
       showToast(context, context.l10n.sessionEnterAmount);
       return;
@@ -1367,7 +1487,7 @@ class _PayoutDialogState extends ConsumerState<_PayoutDialog> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                amountInputFormatter
               ],
               big: true),
           const SizedBox(height: 12),
@@ -1431,7 +1551,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
   }
 
   Future<void> _submit() async {
-    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    final amt = parseAmount(_amount.text) ?? 0;
     if (amt <= 0) {
       showToast(context, context.l10n.sessionEnterAmount);
       return;
@@ -1488,7 +1608,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                  amountInputFormatter
                 ],
                 big: true),
             const SizedBox(height: 12),
@@ -1907,8 +2027,8 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
   /// A payment type left blank was not counted, so it is not sent as zero.
   List<SessionCount>? _counts(double cash) {
     if (!widget.countsByType) return null;
-    final mobile = double.tryParse(_mobile.text.trim());
-    final card = double.tryParse(_card.text.trim());
+    final mobile = parseAmount(_mobile.text);
+    final card = parseAmount(_card.text);
     return [
       SessionCount(
           tenderType: TenderType.cash,
@@ -1924,7 +2044,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
   Future<void> _close() async {
     final counted = _byNote
         ? (_cash.touched ? _cash.total : null)
-        : double.tryParse(_counted.text.trim());
+        : parseAmount(_counted.text);
     if (counted == null) {
       showToast(context, context.l10n.sessionEnterCounted);
       return;
@@ -1932,7 +2052,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
     // A total that cannot be read must not pass for "not counted".
     for (final c in [_mobile, _card]) {
       final typed = c.text.trim();
-      if (typed.isNotEmpty && double.tryParse(typed) == null) {
+      if (typed.isNotEmpty && parseAmount(typed) == null) {
         showToast(context, context.l10n.sessionEnterAmount);
         return;
       }
@@ -2070,7 +2190,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
           big: big,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+            amountInputFormatter
           ]);
 
   /// The payment types other than cash, which has its own rows above them.
@@ -2099,7 +2219,8 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _vrow(context.l10n.sessionCounted, s.countedCashAmount ?? 0),
+          if (s.countedCashAmount case final counted?)
+            _vrow(context.l10n.sessionCounted, counted),
           _otherCounts(s),
           const SizedBox(height: 8),
           Text(context.l10n.sessionBlindClosedNote,
@@ -2113,7 +2234,8 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _vrow(context.l10n.sessionExpected, expected),
-        _vrow(context.l10n.sessionCounted, s.countedCashAmount ?? 0),
+        if (s.countedCashAmount case final counted?)
+            _vrow(context.l10n.sessionCounted, counted),
         Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 2),
           child: Text(

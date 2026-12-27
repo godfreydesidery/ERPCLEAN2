@@ -403,10 +403,16 @@ class Receipt {
     required this.clientTxnId,
     required this.tenderedAmount,
     this.vouchers = const [],
+    this.tillChange,
+    this.cashTip = 0,
   });
 
-  /// This receipt with what is left on the vouchers among [tenders].
-  Receipt withVouchers(List<PosTender> tenders) => Receipt(
+  /// This receipt with what is left on the vouchers among [tenders], and what
+  /// the till alone knows about the money to hand back.
+  Receipt withVouchers(List<PosTender> tenders, {double? tillChange, double cashTip = 0}) =>
+      Receipt(
+        tillChange: tillChange,
+        cashTip: cashTip,
         invoice: invoice,
         lines: lines,
         payments: payments,
@@ -429,6 +435,13 @@ class Receipt {
   /// Known only to the till that took the payment.
   final List<VoucherLeft> vouchers;
 
+  /// The change the till worked out from several payments, for when the server's
+  /// own payment rows could not be read. Null: nothing to add to [changeDue].
+  final double? tillChange;
+
+  /// Cash tips the guests left out of their change.
+  final double cashTip;
+
   /// Cash presented (receipt aid; not stored on the invoice).
   final double? tenderedAmount;
 
@@ -440,6 +453,14 @@ class Receipt {
       return (tenderedAmount! - invoice.grossTotalAmount).clamp(0, double.infinity);
     }
     return (paid - invoice.grossTotalAmount).clamp(0, double.infinity);
+  }
+
+  /// The money to hand back now, straight after the sale. Screen only: the
+  /// receipt prints [changeDue].
+  double get changeToGive {
+    final recorded = payments.any((p) => p.changeAmount > 0);
+    final change = recorded ? changeDue : (tillChange ?? changeDue);
+    return (change - cashTip).clamp(0, double.infinity);
   }
 
   /// What the receipt says was paid with [p]: for cash, the money handed over.

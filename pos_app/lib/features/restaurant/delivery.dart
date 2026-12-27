@@ -59,7 +59,8 @@ class _DeliveryFormState extends State<_DeliveryForm> {
   final _name = TextEditingController();
   late final _phone = TextEditingController(text: _was?.phone);
   late final _address = TextEditingController(text: _was?.address);
-  late final _fee = TextEditingController(text: _plain(_was?.feeAmount ?? widget.usualFee));
+  late final _fee = TextEditingController(
+      text: groupAmount(_plain(_was?.feeAmount ?? widget.usualFee)));
   late String? _rider = _was?.riderUid;
   String? _problem;
 
@@ -82,7 +83,7 @@ class _DeliveryFormState extends State<_DeliveryForm> {
       info: DeliveryInfo(
           phone: _phone.text,
           address: _address.text,
-          feeAmount: double.tryParse(_fee.text.trim()) ?? 0,
+          feeAmount: parseAmount(_fee.text) ?? 0,
           riderUid: _rider),
     ));
   }
@@ -128,7 +129,7 @@ class _DeliveryFormState extends State<_DeliveryForm> {
                   label: t.dlvFee(widget.currency),
                   controller: _fee,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [decimalInputFormatter]),
+                  inputFormatters: [amountInputFormatter]),
               const SizedBox(height: 12),
               DropdownButtonFormField<String?>(
                 initialValue: _rider,
