@@ -41,6 +41,11 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
   /// may not see stock, or when it could not be read.
   AdjustTarget? _target;
 
+  /// The place picked, for an item kept in more than one.
+  AdjustPlace? _place;
+
+  bool get _needsPlace => _target?.places.isNotEmpty ?? false;
+
   @override
   void dispose() {
     _note.dispose();
@@ -52,6 +57,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
       _delta != 0 &&
       _reason != null &&
       _unit != null &&
+      (!_needsPlace || _place != null) &&
       !_busy;
 
   /// The signed change in BASE units — what actually gets posted.
@@ -103,6 +109,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
         _reason = null;
         _delta = 0;
         _target = null;
+        _place = null;
       });
       unawaited(_loadTarget(p));
     } on ApiException catch (e) {
@@ -152,6 +159,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
             quantity: _deltaInBase,
             reasonCode: _reason!.code,
             note: _note.text.trim(),
+            locationUid: _place?.uid,
           );
       if (!mounted) return;
       final entered = '${_delta > 0 ? '+' : ''}${exactQty(_delta)} ${unit.code}';
@@ -161,7 +169,8 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
         context,
         title: 'Adjustment posted',
         detail: '${_product!.name}\n'
-            '${unit.isBase ? posted : '$entered = $posted'} · ${_reason!.label}',
+            '${unit.isBase ? posted : '$entered = $posted'} · ${_reason!.label}'
+            '${_place == null ? '' : '\n${_place!.name}'}',
       );
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
@@ -183,24 +192,18 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
     );
   }
 
+  String _placeLabel(AdjustPlace p) =>
+      '${p.name}: ${exactQty(p.quantity)} ${_product!.unit}';
+
   List<Widget> _onHand(AdjustTarget target) {
     final session = AppScope.of(context).session;
-    final now = target.quantity;
-    if (now == null) {
-      return const [
-        Divider(height: 16),
-        Text(
-          'This item is kept in more than one place in this branch. Adjust it '
-          'on the web, where the place can be chosen.',
-          style: HqText.tiny,
-        ),
-      ];
-    }
+    final now = _needsPlace ? _place?.quantity : target.quantity;
+    if (now == null) return const [];
     final unit = _product!.unit;
     final after = double.parse((now + _deltaInBase).toStringAsFixed(6));
     final where = [
       if (session.allBranches) ?session.activeBranch?.name,
-      ?target.locationName,
+      ?(_place?.name ?? target.locationName),
     ].join(' · ');
     return [
       const Divider(height: 16),
@@ -253,6 +256,19 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                 ],
                 if (_product != null && _unit != null) ...[
                   const SizedBox(height: 20),
+                  if (_needsPlace) ...[
+                    HqDropdown(
+                      label: 'Place',
+                      required: true,
+                      items: [for (final p in _target!.places) _placeLabel(p)],
+                      value: _place == null ? null : _placeLabel(_place!),
+                      hint: 'Kept in more than one place. Which one?',
+                      onChanged: (v) => setState(() => _place = _target!.places
+                          .where((p) => _placeLabel(p) == v)
+                          .firstOrNull),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
                   Row(
                     children: [
                       Text('Adjust by', style: HqText.label),

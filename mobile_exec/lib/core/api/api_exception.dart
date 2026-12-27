@@ -30,6 +30,7 @@ class ApiException implements Exception {
     this.isNetwork = false,
     this.isTimeout = false,
     this.code,
+    this.errorCode,
     this.cause,
   });
 
@@ -54,6 +55,10 @@ class ApiException implements Exception {
   /// never decide anything: it is written for a person, it gets reworded, and
   /// it is translated.
   final String? code;
+
+  /// The refusing rule's own token, when the server named one:
+  /// `data.errorCode`, e.g. `PRICE_CHANGED`.
+  final String? errorCode;
 
   final Object? cause;
 
@@ -126,6 +131,7 @@ class ApiException implements Exception {
       statusCode: status,
       errors: errors,
       code: _extractCode(response),
+      errorCode: _extractErrorCode(response.data),
       message: _messageFor(status, errors),
       cause: cause,
     );
@@ -144,6 +150,12 @@ class ApiException implements Exception {
     final header = response.headers.value(kPosSaleStatusHeader);
     final h = header?.trim();
     return (h == null || h.isEmpty) ? null : h;
+  }
+
+  static String? _extractErrorCode(dynamic data) {
+    if (data is! Map || data['data'] is! Map) return null;
+    final s = (data['data'] as Map)['errorCode']?.toString().trim();
+    return s == null || s.isEmpty ? null : s;
   }
 
   static List<ApiError> _extractErrors(dynamic data) {
