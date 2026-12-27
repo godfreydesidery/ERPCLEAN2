@@ -71,8 +71,8 @@ On the **Parties › Customers** (`/admin/customers`) list:
 3. The detail page carries the **full** set of customer fields — far more than the create form. In addition to Display name, Legal name, **Party type** (Individual / Business buttons), **Customer kind**, TIN, VAT registered and VRN, and Business reg. no., you can set:
    - **Contact:** Phone, Mobile money no., Email.
    - **Address:** Physical address, Postal address, Region, District.
-4. If Customer kind is **Credit Account**, three more fields appear: **Credit limit amount**, **Currency**, and **Payment terms (days)**. If it is **Cash / Walk-in**, these are hidden — switch to Credit Account to reveal them.
-5. The credit-limit **Currency** is chosen with the **Currency Picker** (a dropdown of the company's enabled currencies, defaulting to the company default) rather than free-typed — see **Getting Started › Common UI Patterns**.
+4. If Customer kind is **Credit Account**, two more fields appear: **Credit limit** (shown only) and **Payment terms (days)**. If it is **Cash / Walk-in**, these are hidden — switch to Credit Account to reveal them.
+5. To change the credit limit, click **Credit** at the top of the page. Only people allowed to manage credit see it (`CUSTOMER.CREDIT.MANAGE`: Sales Manager, Branch Manager, Finance Director). Enter the **Credit limit** (*Leave empty for no limit.*), or tick **On hold: stop new credit sales** and write the **Reason**, then click **Save credit**. The **Currency** is chosen with the **Currency Picker** (a dropdown of the company's enabled currencies, defaulting to the company default) rather than free-typed — see **Getting Started › Common UI Patterns**.
 6. Click **Save changes** to apply.
 
 The header status badge, the Kind tag, and the **Archive** / **Restore** controls sit above the form.
@@ -588,7 +588,7 @@ Each price list holds **one price per unit** for the product: setting a price fo
 
 ### Product components (recipe)
 
-A **product component** (also called a recipe or bill of materials) records the constituent parts of a composed product — for example, the raw materials needed to assemble a finished good, or the individual items bundled together in a gift set. In the current version, the recipe records the structure only: it does not automatically trigger stock movements or cost calculations. That behaviour is reserved for the manufacturing module.
+A **product component** (also called a recipe or bill of materials) records the constituent parts of a composed product — for example, the raw materials needed to assemble a finished good, or the individual items bundled together in a gift set. When a product with components is sold, such as a dish or a gift set, its components leave stock and make up its cost. An item made in batches is different: its ingredients leave stock when the batch is made.
 
 Components define the ingredients or sub-products that make up this product — used in manufacturing or bundled sales.
 
@@ -597,6 +597,10 @@ Components define the ingredients or sub-products that make up this product — 
 3. Enter the **Quantity** (must be greater than zero).
 4. Click **Add Component**.
 5. To remove a component, click **Remove** on the row.
+
+**For a kitchen.** **Usable part (%)** is what is left after peeling, cleaning and cooking: if 1 kg gives 800 g, enter 80. The **Recipe card** shows the cost of each ingredient, the **Cost** of the dish, what is **Left after cost** and the **Food cost** percent. Tick **Made in batches** on an item you cook ahead, such as a sauce, so it can be made under **Point of Sale › Kitchen Batches** (chapter 03).
+
+**For a pharmacy.** The **Medicine** card holds the generic name, strength, form and class of a medicine; see *Pharmacy* in chapter 03.
 
 ---
 
@@ -727,7 +731,7 @@ Click the **Edit** (pencil) icon on a row to change the name and the **Incl. VAT
 
 The standard price list gives every buyer one price per product. **Pricing Rules** lets you record two kinds of exception: a lower unit price for bigger orders (price tiers), and a particular customer's own negotiated price (customer prices). Both live on a single screen with two tabs — **Price Tiers** and **Customer Prices**.
 
-> **Note — price tiers are not used by sales yet.** The **Price Tiers** tab shows the banner *Not applied to sales yet. Quantity-break tiers are saved here, but invoices, orders, quotations and the till do not use them yet. Customer prices (next tab) and each customer's default price list are applied.* You can record tiers now, but a sale is not priced from them.
+> **Note — price tiers need offers to be switched on.** Sales use price tiers only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings** (chapter 01). While it is off you can record tiers, but no sale is priced from them. The **Price Tiers** tab may still show the older message *Not applied to sales yet*.
 
 **Why it exists.** Wholesale and distribution businesses rarely charge one flat price. A buyer who takes ten cartons expects a better rate than one who buys a single unit, and a key account may have a contract price agreed for the year. Capturing these rules as data — rather than relying on staff to remember and key them in by hand — keeps pricing consistent and auditable.
 
@@ -745,7 +749,7 @@ To add a tier (you need the manage permission):
 
 1. Click **Add Price Tier**. A **New Price Tier** form appears.
 2. Choose the **Product** and **Price List** from their pickers.
-3. Enter the **Min Quantity** (the order size at which this price starts to apply) and the **Unit Price**.
+3. Enter the **Min Quantity** (the quantity at which this price starts to apply, in base units), an optional **Max Quantity** (*Empty = no upper limit.*) and the **Unit Price**.
 4. The **Currency** is chosen with the **Currency Picker** (the company's enabled currencies, defaulting to the company default).
 5. Click **Save Tier**.
 
@@ -1042,7 +1046,7 @@ The optional **Sold At** column applies to **new items only**: enter the branch 
 **Stock on-hand levels.** As the note on screen says, *Stock is updated at your currently active branch. Enter the level you want on hand in New On-Hand Qty; the system posts the difference from the current level as an adjustment. Switch branch in the top bar first if you need a different one.*
 
 - **Current On-Hand** is a blue reference column. A blank **New On-Hand Qty** leaves the item unchanged; a level that is already right is skipped.
-- **Reason** (default `COUNT_CORRECTION`; also `DAMAGE`, `SHRINKAGE`, `EXPIRY`, `RECEIPT_CORRECTION`, `OPENING_STOCK`, `OTHER`) and **Note** are recorded on the adjustment.
+- **Reason** (default `COUNT_CORRECTION`; also `DAMAGE`, `SHRINKAGE`, `EXPIRY`, `RECEIPT_CORRECTION`, `OPENING_STOCK`, `OTHER`) and **Note** are recorded on the adjustment. The same rules apply as on the Adjust Stock form: `DAMAGE`, `EXPIRY`, `SHRINKAGE` and `OTHER` cannot lower a quantity (use a stock write-off, chapter 05), and every reason except `OPENING_STOCK` needs `STOCK.COUNT.POST`.
 - **Unit Cost** values an item that has never been valued (its opening cost). It needs `INVENTORY.OPENING.SET`; otherwise clear the column.
 - An item stocked at several locations in the branch is skipped — set it from **Adjust Stock**, choosing the location.
 - The export lists every active stockable product.

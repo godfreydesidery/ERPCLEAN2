@@ -1,6 +1,6 @@
 # Sales and Point of Sale
 
-This chapter covers everything from quoting a customer through to collecting payment, including recurring and blanket agreements, advanced pricing, and the Point of Sale cashier workflow.
+This chapter covers everything from quoting a customer through to collecting payment, including recurring and blanket agreements, advanced pricing, the Point of Sale cashier workflow, the restaurant back office, offers, points and gift vouchers, and the pharmacy screens.
 
 ---
 
@@ -28,15 +28,18 @@ Walk-in cash sales skip the first three steps and begin directly with a Sales In
 | Blanket Orders | `SALES.BLANKET.VIEW`, `SALES.BLANKET.CREATE`, `SALES.BLANKET.MANAGE` (draw releases, cancel) |
 | Standing Orders | `SALES.STANDING.VIEW`, `SALES.STANDING.CREATE`, `SALES.STANDING.MANAGE` (pause, resume, trigger, cancel) |
 | Pricing Rules | `SALES.PRICING.RULE.VIEW`, `SALES.PRICING.RULE.MANAGE` |
-| Overrides | `SALES.INVOICE.OVERRIDE` (change a line's price), `SALES.DISCOUNT.OVERRIDE` (approve a discount above the limit), `SALES.CREDIT.OVERRIDE` (exceed a credit limit), `SALES.BELOW_COST.OVERRIDE` (approve a below-cost sale) |
+| Offers | `SALES.PRICING.RULE.VIEW`, `SALES.PRICING.RULE.MANAGE` |
+| Points and gift vouchers | `CUSTOMER.POINTS.MANAGE` (settings, correcting points), `SALES.VOUCHER.MANAGE` (list, cancel), `POS.VOUCHER.SELL` (sell at the till) |
+| Overrides | `SALES.INVOICE.OVERRIDE` (change a line's price), `SALES.DISCOUNT.OVERRIDE` (approve a discount above the limit), `SALES.CREDIT.OVERRIDE` (exceed a credit limit), `SALES.BELOW_COST.OVERRIDE` (approve a below-cost sale), `SALES.EXPIRED.OVERRIDE` (approve selling expired stock) |
 | Printing documents (proforma, invoice, delivery note) | `DOCUMENT.RENDER` |
-| Sales Settings (approval, stock, below-cost, discount and till-shift policies) | `SALES.SETTINGS.MANAGE` |
+| Sales Settings (approval, stock, below-cost, discount, expired stock, cash count, offers and pharmacy policies) | `SALES.SETTINGS.MANAGE` |
 | Fiscal (EFD) receipts | `FISCAL.VIEW`, `FISCAL.MANAGE` |
 | POS (tills, offline selling) | `POS.TILL.VIEW`, `POS.TILL.MANAGE`, `POS.OFFLINE.REVIEW`, `POS.OFFLINE.SWITCH` |
 | POS (cashier) | `POS.SESSION.OPEN`, `POS.SALE.CREATE`, `POS.SESSION.VIEW`, `POS.EXPENSE.RECORD` |
 | POS (reverse / age override) | `POS.SALE.VOID`, `POS.SALE.AGE_OVERRIDE` |
 | POS (close/reconcile, cash-up report) | `POS.SESSION.CLOSE`, `POS.SESSION.RECONCILE`, `POS.CASHUP.VIEW` |
 | Restaurant | `RESTAURANT.ORDER.MANAGE`, `RESTAURANT.ORDER.VOID`, `RESTAURANT.SETUP.MANAGE`, `RESTAURANT.KITCHEN.MANAGE` |
+| Pharmacy | `PHARMACY.PRESCRIPTION.VIEW`, `PHARMACY.PRESCRIPTION.RECORD`, `PHARMACY.PRESCRIPTION.OVERRIDE`, `PHARMACY.MEDICINE.CLASSIFY`, `PHARMACY.CONTROLLED.VIEW`, `PHARMACY.CONTROLLED.WITNESS` |
 
 Contact your administrator if an expected menu item is missing.
 
@@ -414,6 +417,14 @@ After finalisation:
 
 **Selling at or below cost.** If Sales Settings has a below-cost policy of **Needs supervisor approval** or **Never allow**, finalising a walk-in invoice that contains an item priced at or below its cost is refused (*… priced at or below cost, so this sale cannot be completed. Raise the price, or ask a supervisor to review the pricing policy.*). Supervisor approval for a below-cost sale is given on the till; on this screen, raise the price.
 
+**Customer on hold.** An invoice that is not fully paid is also refused when the customer's credit is **on hold**, unless you hold `SALES.CREDIT.OVERRIDE`. See *Customers* in chapter 02.
+
+**Expired stock.** If an item can only be filled from an expired batch, finalising is refused or needs a supervisor, depending on **Expired stock** in Sales Settings. When approval is allowed, a **Supervisor approval for expired stock** window opens; a supervisor with `SALES.EXPIRED.OVERRIDE` signs in, and the invoice is finalised.
+
+**Choosing the batch.** The system uses the batch that expires first. If **Let cashiers choose the batch** is on in Sales Settings, you can pick batches on a draft line yourself: click **Use these batches** to save your choice, or **Choose automatically** to go back.
+
+**Offers on an invoice.** When offers are switched on (section 12), a draft invoice shows the offer under the line and *Saved with offers (incl. VAT)* in the totals. Offers can start or end while a draft is waiting. If the total would change, the invoice is not finalised: click **Update offer prices**, check the new total, then finalise.
+
 #### Selling without VAT
 
 **Exempt customer.** When the customer has a VAT exemption certificate on file (see *Customers* in the master data chapter), every price on the invoice, order, quotation or till sale is shown and charged without VAT. There is nothing to tick on the sale. The invoice shows *No VAT: Exempt customer, certificate …*, and the VAT return counts it with exempt sales.
@@ -429,6 +440,8 @@ VAT comes off every line, lines added later are priced the same way, and the VAT
 **Buyer details.** When you finalise an invoice, the customer's name, TIN, VRN and address are copied onto it and printed. Enter them on the customer first: changing the customer later does not change a finalised invoice.
 
 > **Offline tills.** A till without a connection charges VAT to everyone, including exempt customers, and that sale keeps its VAT. Serve exempt customers when the till is online.
+
+**A company outside VAT.** If your company is not registered for VAT, the administrator switches **VAT registered** off for the company (chapter 01, *Companies not registered for VAT*). No sale then carries VAT.
 
 #### Cancelling a draft invoice
 
@@ -681,7 +694,7 @@ Navigate to **Sales › Pricing Rules** (`/admin/pricing-rules`).
 
 **Why pricing rules exist.** Manual price overrides by sales staff are error-prone and hard to trace. A salesperson might give a loyal customer a special price one day and forget it the next. Customer prices record the business's agreements in the system so that the correct price is applied automatically and consistently every time.
 
-> **Note — price tiers are recorded but not yet applied.** The **Price Tiers** tab reads: *Not applied to sales yet. Quantity-break tiers are saved here, but invoices, orders, quotations and the till do not use them yet. Customer prices (next tab) and each customer's default price list are applied.* Until this changes, give volume discounts with a line discount or a customer price.
+> **Note — price tiers need offers to be switched on.** Price tiers (quantity prices) apply to sales only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings**. While it is off, they are saved but not used. The **Price Tiers** tab may still say *Not applied to sales yet*; go by the setting, not by that message. Customer prices always apply.
 
 **How a line is priced.** When a product line is added to any sales document (quotation, order, invoice, or POS sale), the system uses the first price it finds in this order:
 
@@ -696,14 +709,14 @@ If no price is found, the line is refused unless you type a **Price Override** y
 
 ### 8.1 Price tiers (quantity breaks)
 
-**What a price tier is.** A price tier records a volume-break price: a lower unit price for orders of at least a minimum quantity of a product on a given price list — for example TZS 14,500 per bag of cement for 100 bags or more, against a standard TZS 15,200. Tiers are saved for reference; as the note above explains, sales are not yet priced from them.
+**What a price tier is.** A price tier records a volume-break price: a lower unit price for orders of at least a minimum quantity of a product on a given price list — for example TZS 14,500 per bag of cement for 100 bags or more, against a standard TZS 15,200. It applies when offers are switched on, as the note above explains.
 
 **To create a tier:**
 
 1. Open **Sales › Pricing Rules** (`/admin/pricing-rules`) and go to the **Price Tiers** tab.
 2. Click **Add Price Tier**.
 3. Pick the **Product** and **Price List** by name.
-4. Enter **Min Quantity** and **Unit Price**, and choose the **Currency** from the Currency Picker (see *Common UI Patterns* in chapter 00 — enabled currencies only, defaulting to the company default).
+4. Enter **Min Quantity**, an optional **Max Quantity** (*Empty = no upper limit.*) and **Unit Price**. Quantities count in the base unit: a carton of 12 counts as 12. Then choose the **Currency** from the Currency Picker (see *Common UI Patterns* in chapter 00 — enabled currencies only, defaulting to the company default).
 5. Click **Save Tier**.
 
 The tier status is **ACTIVE**. To deactivate a tier, click the deactivate button on the row (there is no confirmation). You cannot have two active tiers for the same product, price list and minimum quantity; a deactivated tier's quantity can be used again.
@@ -737,7 +750,7 @@ When a sale line is priced the system uses the first price it finds:
 4. The company's Default price list
 5. No price found — the line needs a typed price, or is refused
 
-Price tiers are not part of this order yet.
+When offers are switched on, a price tier competes with the offers on the item: the customer gets the one that costs them least, never both. A customer with a customer price or their own price list gets no tier and no offer. Orders and quotations use price tiers but not offers. See section 12.
 
 ---
 
@@ -749,7 +762,7 @@ Under the **Customer Prices** tab the manager creates: Customer **Karibu Superma
 
 ## 9. Point of Sale
 
-Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale** (the web checkout), **POS Sessions**, **POS Tills**, **Offline Sales Review**, and the restaurant screens (**Restaurant Orders**, **Kitchen Display**, **Restaurant Setup**, **Restaurant Dashboard**, **Restaurant Reports**).
+Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale** (the web checkout), **POS Sessions**, **POS Tills**, **Till Health**, **Offline Sales Review**, **Session Reports**, and the restaurant screens (**Restaurant Orders**, **Kitchen Display**, **Sold Out Today**, **Table Bookings**, **Deliveries**, **Kitchen Batches**, **Waste and Staff Meals**, **Restaurant Setup**, **Restaurant Dashboard**, **Restaurant Reports**, **Tips, Food Cost and Bookings**, **Kitchen Speed**). You see only the screens your role and your plan include.
 
 **What the Point of Sale module is.** Point of Sale (POS) is the in-store, face-to-face selling workflow. Most counters use the **OrbixPOS** till app, which has its own user manual; the web screens described here set up tills, run a simple checkout, and let managers control shifts, cash and offline selling. Everything sold through POS is ultimately a sales invoice — POS wraps the invoice with till management and shift-level cash accountability.
 
@@ -757,7 +770,7 @@ Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale
 
 **What a till is.** A till is a cash-register position at a branch (for example, "Counter 1" or "Counter 2"). In the system a till is a named record tied to a branch; the cash it takes is booked to the company's Cash account, and card, mobile money and cheque payments go to the accounts you choose for them (see *Where card and mobile money go* in 9.2). Several tills can work at the same branch at once. A till must be `ACTIVE` before a session can be opened on it.
 
-**What a session is.** A session (a *shift*) is the till's working period — typically one business day or one shift. Before a cashier can ring sales, they open a session by declaring the opening float (the cash placed in the drawer to make change). During the session every sale, refund and payout is tracked against it. At the end the cashier closes the session by counting the cash in the drawer, and then a manager reconciles it, posting any difference to the accounts.
+**What a session is.** A session (a *shift*) is the till's working period — typically one business day or one shift. Before a cashier can ring sales, they open a session by declaring the opening float (the cash placed in the drawer to make change). During the session every sale, refund and payout is tracked against it. At the end the cashier closes the session by counting the cash in the drawer, and then another person, usually a manager, reconciles it, posting any difference to the accounts.
 
 **What a POS sale is.** A POS sale is a counter transaction. It produces a finalised sales invoice stamped with its session, records the payment, posts revenue and issues stock at once. The invoice number (`INV-####`) is assigned on the spot. No quotation, sales order, or delivery step is involved.
 
@@ -767,29 +780,35 @@ Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale
 
 | Role | POS permissions it carries |
 |---|---|
-| **Cashier** | Open and close a shift, ring sales, reverse a sale while the shift is open, record till expenses and payouts, view sessions, take restaurant orders. Cannot reconcile. |
+| **Cashier** | Open and close a shift, ring sales, reverse a sale while the shift is open, record till expenses and payouts, move cash to the safe, sell gift vouchers, view sessions, take restaurant orders. Cannot reconcile. |
 | **Branch Manager** | Create and (de)activate tills and switch offline selling, close and **reconcile** sessions, reverse sales and override age checks, view the cash-up report, review offline sales, run the restaurant set-up and kitchen display. Does not open a shift or ring sales itself unless also given the Cashier role. |
 | **Sales Manager** | View sessions, the cash-up report and till expenses; review offline sales and switch a till offline. |
 | **Waiter** | Take restaurant orders and print bills on the till. Takes no payment. |
+| **Dispenser** | Sell at the pharmacy till, open and close a shift, reverse a sale, record prescriptions and patients, sign as the second person for controlled medicines. Cannot reconcile. |
+| **Pharmacist** | Everything a Dispenser does, and also set a medicine's class, see the controlled register, and allow a prescription medicine to be sold without a prescription. Cannot reconcile. |
 
-Reconciling is deliberately kept away from the person who counted the drawer (segregation of duties). Your administrator assigns roles; contact them if POS is not visible in your menu.
+Reconciling is deliberately kept away from the person who counted the drawer. Even someone who may reconcile cannot reconcile **their own** shift, unless **Let cashiers confirm their own shift** is on in Sales Settings. Your administrator assigns roles; contact them if POS is not visible in your menu.
 
 ### 9.2 Set up a till
 
 This is a one-time setup task done by a manager with `POS.TILL.MANAGE`.
 
 1. Navigate to **Point of Sale › POS Tills** (`/admin/pos/tills`) — *Manage point-of-sale tills per branch.*
-2. Choose the **Branch** whose tills you want to see (and the **Company**, if you belong to more than one). Choose a specific branch; the list is shown one branch at a time.
-3. Click **New Till**. In the **New POS Till** card, enter a **Till Name** (e.g. "Counter 1") and pick the **Branch**.
-4. Click **Create Till**.
+2. Choose the **Branch** whose tills you want to see, or **All branches** (and the **Company**, if you belong to more than one).
+3. Click **New Till**. In the **New POS till** window, enter a **Till Name** (e.g. "Counter 1") and pick the **Branch**.
+4. Choose the **Safe**: the cash account this till's cash is moved to during a shift. Without a safe (*No safe*), cashiers cannot do a safe drop or add float.
+5. Click **Create till**.
+
+To change the name or the safe later, click **Edit** on the row, then **Save till**.
 
 The till is created as **ACTIVE** (*Till created*). The company must have a cash account set up first; otherwise creation is refused with *No cash/bank account is configured for this company. Please create a cash account before setting up a POS till.* Your subscription plan may limit the number of active tills.
 
-The till list shows **Name**, **Branch**, **Status**, **Offline selling**, and the actions:
+The till list shows **Name**, **Branch**, **Status**, **Safe**, **Offline selling**, **Main till without internet** and **Actions**:
 
 - **Deactivate** — takes an active till out of use (*Till deactivated*). No session can be opened on it, and a shift that is already open on it takes no new sales (*This till has been switched off, so it cannot take new sales.*). That shift can still be closed and reconciled, and its sales returned or reversed.
 - **Activate** — shown on a deactivated till; puts it back into use (*Till activated*). Re-activating counts towards your plan's till limit.
 - **Offline selling** — an On/Off switch; see *Offline selling* below. Users without `POS.TILL.MANAGE` see the setting as text.
+- **Main till without internet** — for a restaurant: the one till in a branch that keeps taking orders and payments while the internet is down. The other devices wait. The till must also be allowed to sell offline. Phone tills cannot be the main till.
 
 Neither Deactivate nor Activate asks for confirmation.
 
@@ -813,6 +832,8 @@ Navigate to **Point of Sale › POS Sessions** (`/admin/pos/sessions`) — *Open
 
 A new session is created as **OPEN** (*Session opened*). A till that already has an open session is refused with *This till already has an OPEN session.*; an inactive till with *This till is INACTIVE and cannot open a session. Activate the till first.*
 
+One person can have only one open shift. If you already have a shift open on another till, you see *You already have a shift open on Counter 1. Close it before you open another.*
+
 ### 9.4 Ring a sale (web checkout)
 
 **What "ringing a sale" means.** This is the cashier's checkout step: entering the products the customer is buying, taking the cash, and completing the transaction. On completion the system records the payment, finalises the sales invoice, posts revenue and issues stock.
@@ -834,6 +855,10 @@ A new session is created as **OPEN** (*Session opened*). A till that already has
 9. Click **Complete Sale** (it reads *Processing…* while it works).
 
 A **Sale Recorded** card shows the **Invoice** number and **Total**. Click **View Invoice** to open the invoice, or **New Sale** for the next customer. The web checkout does not print a receipt — print the invoice from the invoice page if needed.
+
+**When offers are on** (section 12), the checkout shows *Checking offers…* while you add items, then *Offer: …* on the line and *You saved with offers (incl. VAT)* in the totals. If you see *Offers could not be checked. This sale will use normal prices.*, you can still complete the sale.
+
+**A discount on the whole bill.** In the **Discount on the whole bill** card, choose the **Type** (**Percent** or **Amount (VAT included)**), enter the **Discount** and choose **Why**: *Damaged goods*, *Loyal customer*, *Buying a lot*, *Matching another price*, *Rounding off* or *Other*. It is taken after the offers and line discounts. Above the company's limit, click **Ask a supervisor for the bill discount**.
 
 **Fiscal (EFD) receipt for a counter sale.** A completed POS sale produces a normal FINALISED invoice, so the fiscal receipt is issued from that invoice. Click **View Invoice** (or open it later from **Sales › Invoices**) and use the **Fiscal Receipt** panel — see section 4.6.
 
@@ -886,29 +911,36 @@ Both are allowed while the sale's **till session is still OPEN**, so the cash co
 
 Two more choices on **Return items**:
 
-- **Damaged** — the goods go to the branch's quarantine location instead of back on sale. They still count as stock until you write them off with a stock adjustment.
+- **Damaged** — the goods go to the branch's quarantine location instead of back on sale. They still count as stock until you write them off with a stock write-off (chapter 05).
 - **Exchange** — the customer takes other goods instead of money. The return and the new sale are saved together, and only the difference is paid. The reports show a return and a sale.
+
+**How the money goes back.** The customer gets back what they really paid, after offers and discounts. Money that was paid with **points** or a **gift voucher** goes back to points or a voucher, never as cash. A sale paid with points or a voucher cannot be exchanged; return the items and ring a new sale.
 
 ### 9.5 Record a payout
 
 **What a payout is.** Cash that leaves the drawer during the session other than change given to a customer. Recording it keeps the end-of-day count accurate.
 
-| Type | Use it for | Effect in the accounts |
-|---|---|---|
-| **PAID_OUT** | Cash taken out of the drawer and spent — for example a small purchase paid from the till. | Booked as a till expense (the *Till Expenses* account, 5175 by default). |
-| **REFUND** | Cash handed back to a customer. Needs `SALES.INVOICE.VOID`. | Cash only — it does not reverse the sale, its VAT or its stock. To refund a sale properly, reverse it or return its items on the till. |
-| **EXPENSE** | A categorised till expense recorded from the till app. | Booked as a till expense. |
-
 1. Open the session (**POS Sessions** → **View** on the open session).
 2. Click **Record Payout**.
-3. Choose the **Type** (`PAID_OUT` or `REFUND`), enter the **Amount** and a **Reason** (a few words at least).
+3. Enter the **Amount** and a **Reason** (a few words at least).
 4. Click **Record** (*Payout recorded*).
 
-All payout types reduce the expected closing cash. Recording a payout needs `POS.SESSION.OPEN`.
+The form reads *Cash taken out of the drawer. To give a customer their money back, use a sales return.* A payout is booked as a till expense (the *Till Expenses* account, 5175 by default) and reduces the expected closing cash. Categorised expenses recorded from the till app are booked the same way. Recording a payout needs `POS.SESSION.OPEN`.
 
-> **Note.** A PAID_OUT is booked as an expense. Do not use it for moving cash from the drawer to the safe.
+> **Note.** Do not use a payout to move cash to the safe or to refund a customer. For the safe, use **Safe drop** below. For a refund, reverse the sale or return its items on the till. Refunds are no longer accepted as payouts.
 
 > **Note.** If the till-expense account has not been set up, a payout is refused with *No account has been set up for till expenses, so this cash cannot be recorded and none was taken out. …* Ask your accountant to set it under **Accounting › Posting Accounts**.
+
+#### Safe drop and added float
+
+**What they are.** A **safe drop** moves cash from the drawer to the safe in the middle of a shift, so there is less money at the counter. **Add float** brings cash from the safe to the drawer, for example when change runs out. Neither is a sale or an expense: the money only moves between two of your cash accounts. The till must have a **Safe** (section 9.2).
+
+On an open session, in the **Safe** card:
+
+1. Click **Safe drop**, enter the **Amount** and an optional **Note**, and click **Move to safe**; or
+2. Click **Add float**, enter the amount, and ask a supervisor to approve it.
+
+The table **Float added to this shift** shows each amount, when and by whom it was added, and who approved it. Both are counted in the expected cash.
 
 ### 9.6 X-Read (live totals during the shift)
 
@@ -920,11 +952,15 @@ The **X-Read (Mid-Shift Snapshot)** card on the session page (marked *Live*) rea
 |---|---|
 | Cashier, Till, Branch | Who and where. |
 | Sales Total | All sales in the session, whatever the payment type (cash, card, mobile money), less any item returns. |
-| Payouts | All payouts — PAID_OUT, REFUND (including item-return refunds) and EXPENSE. |
-| Expected Cash | Opening float + cash taken (after change) − payouts. Shown only to users who can reconcile, so a cashier counts the drawer without knowing the expected figure. |
+| Payouts | All cash paid out of the drawer: payouts, till expenses, tips paid out and refunds for returned items. |
+| Float added | Cash brought from the safe during the shift. |
+| Moved to the safe | Safe drops during the shift. |
+| Expected Cash | Opening float + float added + cash taken (after change) − payouts − cash moved to the safe. Shown only to users who can reconcile, so a cashier counts the drawer without knowing the expected figure. |
 | Invoice Count | Number of sales in the session. |
 
-Click **Refresh X-read** (the refresh icon) to reload it. The X-read stays visible after the session is closed until it is reconciled.
+Click **Refresh X-read** (the refresh icon) to reload it. After the session is closed the X-read is no longer shown, because it is a mid-shift snapshot.
+
+In a restaurant, a **Tips not paid out yet** card shows the tips still owed to waiters. Tips are taken and paid out on the till.
 
 ### Offline selling (tills that keep selling without the server)
 
@@ -953,10 +989,11 @@ The cashier's side is described in the OrbixPOS user manual, chapter *Selling Of
 
 1. Open the session.
 2. Click **Close Session** (needs `POS.SESSION.CLOSE` — Cashiers and Branch Managers).
-3. Enter the **Counted Cash** — the amount physically in the drawer — and optional **Notes**.
-4. Click **Close Session** (*Session closed*).
+3. Enter the cash in the drawer. Either type the total in **Counted Cash**, or tick **Count by note and coin** and enter how many you have of each note and coin; the system adds them up. If **Count notes and coins when closing a shift** is on in Sales Settings, you must count this way.
+4. Enter what you counted for mobile money, card and cheque in their boxes. Leave a box empty if you did not count it.
+5. Add optional **Notes** and click **Close Session** (*Session closed*).
 
-The session becomes **CLOSED** and the **Session Overview** shows **Counted Cash**, **Expected Cash** and the **Variance**, coloured green when zero, blue when over and red when short:
+The session becomes **CLOSED** and shows *Closed, not yet confirmed*. The cashier does not see the expected cash or the difference. A person who may reconcile sees **Counted Cash**, **Expected Cash** and the **Variance**, coloured green when zero, blue when over and red when short:
 
 ```
 Variance = Counted Cash − Expected Cash
@@ -966,6 +1003,8 @@ Variance = Counted Cash − Expected Cash
 - **Negative variance** (short): less cash than expected.
 - **Zero variance**: the drawer balances exactly.
 
+The **Counted at close** table compares what was counted with the system for each **Payment type** (**Counted**, **System**, **Difference**). Only the cash difference is posted to the accounts. Follow up a difference in card or mobile money with the provider's statement.
+
 ### 9.8 Reconcile a session (Z-Read)
 
 **What reconciliation is.** The final accounting step for a session. A manager reviews the closed session and posts the cash variance, if any, to the accounts. After reconciliation the session is locked. The result is the **Z-Read**.
@@ -974,8 +1013,11 @@ Variance = Counted Cash − Expected Cash
 
 1. Open a **CLOSED** session.
 2. Click **Reconcile** (needs `POS.SESSION.RECONCILE` — Branch Managers).
-3. Optionally add **Notes** in the **Reconcile Session** card.
-4. Click **Reconcile** (*Session reconciled*).
+3. If the cash difference is more than your company allows (**Cash difference allowed without a reason** in Sales Settings), write the **Reason for the cash difference**. Without it you see *The counted cash does not match. Write the reason for the difference, then reconcile again.*
+4. Optionally add **Notes**.
+5. Click **Reconcile** (*Session reconciled*).
+
+**Not your own shift.** The person who ran the shift cannot reconcile it: *You cannot reconcile your own shift. Ask another person who may reconcile tills to do it.* A shop run by one person can turn on **Let cashiers confirm their own shift** in Sales Settings. The session keeps the name of the person who confirmed it under **Reconciled by**.
 
 The session becomes **RECONCILED**. The **Z-Read (Final Shift Report)** card, marked *Final*, shows **Cashier**, **Till**, **Branch**, **Opening Float**, **Sales Total**, **Payouts**, **Expected Cash**, **Counted Cash**, **Variance** and **Invoice Count**. The journal itself can be found under **Accounting › Journal Entries**. The till app's printed Z-report also lists sales by category, by kitchen/bar station and by team member. For the full picture of the shift — items sold, waiters, open bills — click **Session report** on the session (section 10.7).
 
@@ -986,11 +1028,12 @@ If the variance cannot be posted (for example the accounting period is closed), 
 **What cash variance is.** The difference between the cash that should be in the drawer (expected cash, calculated by the system) and the cash that is actually there (counted by the cashier). Small differences occur in practice through counting or change errors.
 
 ```
-Expected Cash = Opening Float + cash received (after change) − all payouts
+Expected Cash = Opening Float + float added + cash received (after change)
+                − all payouts − cash moved to the safe
 Variance      = Counted Cash − Expected Cash
 ```
 
-Card and mobile-money takings are not in the drawer, so they are not part of expected cash. Both surpluses and shortages are posted at reconciliation, so the books always reflect the cash actually held.
+Card and mobile-money takings are not in the drawer, so they are not part of expected cash. Cash received includes cash sales, cash from customers paying their debts, booking deposits, cash tips and gift vouchers sold for cash. Both surpluses and shortages are posted at reconciliation, so the books always reflect the cash actually held.
 
 ### 9.10 Session lifecycle
 
@@ -1006,11 +1049,20 @@ Transitions are one-way: OPEN → CLOSED → RECONCILED. A session cannot be re-
 
 1. **Open** a session on your till with the day's opening float.
 2. **Ring sales** as customers arrive.
-3. **Record payouts** for any cash spent from the drawer.
+3. **Record payouts** for any cash spent from the drawer, and do a **Safe drop** when there is too much cash in it.
 4. Check the **X-Read** for running totals.
 5. At the end of the shift, **count** the cash in the drawer.
 6. **Close** the session by entering the counted amount.
-7. A manager **reconciles** the closed session; the system posts any variance.
+7. Another person, usually a manager, **reconciles** the closed session; the system posts any variance.
+8. Take the cash to the bank and record it under **Accounting › Bank Deposits** (chapter 08).
+
+### 9.12 Till Health
+
+**What it is.** One list of every till, so you can see which tills are working and which have gone quiet. Navigate to **Point of Sale › Till Health** (`/admin/pos/till-health`, needs `POS.TILL.VIEW`).
+
+Choose the **Branch** and click **Refresh**. For each **Till** you see its **Branch**, its **Shift**, the **Last contact**, the **Last sale**, the **Last offline upload** and how many offline sales are **Waiting review**. A till marked *On shift but quiet — offline or idle?* has an open shift but has not been heard from for a while. Call the shop and check.
+
+> **Note.** The list cannot show sales that are still waiting inside a till that has no internet. It knows only what each till has already sent.
 
 ---
 
@@ -1024,9 +1076,9 @@ During the morning Jane serves three customers at **Point of Sale › Point of S
 2. **Wheat Flour 2kg** × 3 at TZS 3,200 = TZS 9,600. Tendered TZS 10,000, change TZS 400. Invoice INV-0212.
 3. **Salt 500g** × 5 at TZS 500 = TZS 2,500, tendered exact. Invoice INV-0213.
 
-At midday Jane buys cleaning supplies for TZS 5,000 from the drawer: she opens the session, clicks **Record Payout**, Type **PAID_OUT**, Amount **TZS 5,000**, Reason "Cleaning supplies". Expected cash is now TZS 100,000 + TZS 25,100 − TZS 5,000 = **TZS 120,100**. (Jane's X-Read shows Sales Total TZS 25,100, Payouts TZS 5,000 and Invoice Count 3; as a cashier she does not see Expected Cash.)
+At midday Jane buys cleaning supplies for TZS 5,000 from the drawer: she opens the session, clicks **Record Payout**, Amount **TZS 5,000**, Reason "Cleaning supplies". Expected cash is now TZS 100,000 + TZS 25,100 − TZS 5,000 = **TZS 120,100**. (Jane's X-Read shows Sales Total TZS 25,100, Payouts TZS 5,000 and Invoice Count 3; as a cashier she does not see Expected Cash.)
 
-At the end of her shift Jane counts TZS 120,200. She clicks **Close Session** and enters Counted Cash **TZS 120,200** — Variance **+TZS 100** (over).
+At the end of her shift Jane counts TZS 120,200. She clicks **Close Session** and enters Counted Cash **TZS 120,200**. The system works out a Variance of **+TZS 100** (over), which Jane does not see.
 
 Manager Rehema opens the session and clicks **Reconcile**. Status → RECONCILED. The Z-Read shows the +TZS 100 variance, and a journal posting DR Cash 100 / CR Cash Over (Till Surplus) 100 appears under **Accounting › Journal Entries**.
 
@@ -1169,23 +1221,79 @@ How to read it:
 - Until the session is reconciled the report is marked **Provisional**: sales can still change and the cash shows *Not counted yet*.
 - The PDF/Excel download has the company letterhead, the session's details and every section above. In Excel the amounts are numbers.
 
+### 10.8 Cashier Exceptions
+
+**What it is.** The things a manager should look at for each cashier: voided sales, returns, discounts and cash differences. Navigate to **Sales › Cashier Exceptions** (`/admin/reports/cashier-exceptions`). Requires `POS.CASHUP.VIEW` (Accountant, Sales Manager, Branch Manager, Finance Director).
+
+1. Set **From** and **To**. Choose a **Branch** and a **Cashier** if you want only one.
+2. Click **Run report**.
+
+**By cashier** has one row for each cashier: **Voided sales**, **Returns**, **Discounts**, **Complimentary**, **Paid out**, **Till over**, **Till short** and **Kitchen voids**. **Events** lists each case. Download with **Summary PDF**, **Summary Excel** or **Events Excel**.
+
+- Offers are not counted as discounts, because the cashier did not choose them.
+- An item removed from the basket before payment is not recorded, so it is not in the report.
+- A high number is a question, not proof. Ask the cashier first.
+
+### 10.9 Leakage Feed
+
+**What it is.** One list, newest first, of the events where a shop can lose money. It has everything in Cashier Exceptions, and also price changes, cost changes and stock written off. Navigate to **Sales › Leakage Feed** (`/admin/reports/leakage`). Requires `POS.CASHUP.VIEW`.
+
+Set **From**, **To** and **Branch**. Under **Show**, leave *Every type* or choose one type; tapping a type in the summary does the same. Download it as PDF or Excel. Price and cost changes for the whole company are shown only to people who can see every branch.
+
+### 10.10 Offers Report
+
+**What it is.** What your offers gave away and what they sold. Navigate to **Accounting › Offers Report** (`/admin/reports/offers`). Requires `SALES.INVOICE.VIEW`.
+
+Choose the branch, **From** and **To**, then click **Show**. Each row is one offer: **Offer**, **Times used**, **Quantity**, **Saving given** and **Sales**. People who may see costs also see **Cost** and **Margin**. Returned items are taken off. The saving includes VAT; sales and margin are without VAT.
+
+### 10.11 Tips, Food Cost and Bookings
+
+Navigate to **Point of Sale › Tips, Food Cost and Bookings** (`/admin/restaurant/service-reports`). Choose a tab, set **From date**, **To date** and **Branch (optional)**, then click **Run report**. You can print it or download PDF, Excel or CSV.
+
+| Tab | What it shows |
+|---|---|
+| **Tips** | For each **Waiter**: tips by **Cash**, **Mobile money** and **Card**, **Total tips**, **Paid out**, **Not paid yet**, and the **Service charge** on their bills |
+| **Deliveries** | Orders, delivered, came back, delivery fees and the average minutes |
+| **Bookings** | Booked, seated, did not come, cancelled, guests, and deposits taken, used on bills, given back and kept |
+| **Ingredient use** | What was really used against what the recipes say should have been used |
+| **Food cost** | What the food cost against what it sold for, **By category** and **By dish** |
+
+The last two tabs show only to people who may see costs.
+
+**Reading Ingredient use.** Really used = opening stock + received ± transfers − closing stock. Should have used = what the recipes say for the dishes you sold. Waste and staff meals are taken off separately. A **Difference** above zero means stock is missing: check portion sizes, recipes that are wrong, waste nobody recorded, and theft. The report is only as good as your counts, so count the kitchen at the start and at the end of the period.
+
+**Bar stock.** Choose the drinks category to check the bar. When you count, enter an open bottle as part of a bottle, for example `0.4`.
+
+### 10.12 Kitchen Speed
+
+**What it is.** How long the kitchen and bar take. Navigate to **Point of Sale › Kitchen Speed** (`/admin/restaurant/kitchen-speed`). Set **From**, **To** and **Branch**, then click **Run report**.
+
+**By station** and **By day** show **Items sent**, **Marked ready**, **Not marked**, and the **Average**, **Median** and **Slowest** time in minutes. The median is the middle time; one very slow order does not change it much.
+
+> **Note.** Time is measured from sending an item to marking it ready on the **Kitchen Display**. If the kitchen does not tap items when they are ready, there is nothing to measure.
+
 ---
 
 ## 11. Restaurant back office
 
-Restaurants take orders, send them to the kitchen and bar, print bills and take payment on the **OrbixPOS** till (see its user manual). The web screens set the restaurant up, show the orders on the floor and run the kitchen display. All three screens work on one branch at a time: if you are assigned to more than one branch, a **Branch** picker at the top chooses it.
+Restaurants take orders, send them to the kitchen and bar, print bills and take payment on the **OrbixPOS** till (see its user manual). The web screens set the restaurant up, show the orders on the floor and run the kitchen display. These screens work on one branch at a time: if you are assigned to more than one branch, a **Branch** picker at the top chooses it.
 
 | Screen | What it is for | Permission |
 |---|---|---|
 | **Restaurant Setup** | Kitchen and bar stations, what prints where, item departments, choices and add-ons, tables | `RESTAURANT.SETUP.MANAGE` (Branch Manager) |
 | **Restaurant Orders** | The orders open on the floor now | `RESTAURANT.ORDER.MANAGE` |
 | **Kitchen Display** | A screen at a station showing what to make | `RESTAURANT.KITCHEN.MANAGE` (Kitchen role, Branch Manager) |
+| **Sold Out Today** | Dishes that are finished, or nearly finished, today | `RESTAURANT.KITCHEN.MANAGE`, `RESTAURANT.SETUP.MANAGE` or `RESTAURANT.ORDER.MANAGE` |
+| **Table Bookings** | Bookings, deposits and guests who did not come | `RESTAURANT.ORDER.MANAGE` |
+| **Deliveries** | Food sent out with riders | `RESTAURANT.ORDER.MANAGE` |
+| **Kitchen Batches** | Food cooked ahead, such as sauces and dough | `STOCK.WRITEOFF.CREATE` (Kitchen role, Branch Manager) |
+| **Waste and Staff Meals** | Food thrown away or eaten by staff | `STOCK.WRITEOFF.CREATE` |
 
 Waiters sign in on the till with the **Waiter** role and a POS PIN (Administration chapter). Discounts on restaurant bills follow the **Discounts above a limit** setting in Sales Settings; a complimentary bill needs a manager (`SALES.DISCOUNT.OVERRIDE`) and is booked as an expense, not as cash.
 
 ### 11.1 Restaurant Setup
 
-Navigate to **Point of Sale › Restaurant Setup** (`/admin/restaurant/setup`) — *Tables, kitchen and bar printers, and which items print where.* The page has four cards. Stations, routing and tables belong to the chosen branch; departments and choices & add-ons are shared by the whole company.
+Navigate to **Point of Sale › Restaurant Setup** (`/admin/restaurant/setup`) — *Tables, kitchen and bar printers, and which items print where.* The page has a card for each part of the set-up. Stations, routing and tables belong to the chosen branch; departments and choices & add-ons are shared by the whole company.
 
 #### Kitchen & bar printers (stations)
 
@@ -1245,6 +1353,25 @@ To add many tables at once, use **Add several tables**: enter **Name starts with
 
 The table list shows **Table**, **Area**, **Seats**, **Now** (*Free*, *Occupied* or *Bill printed*), **Status** and **Edit**. Tables are never deleted — untick **In use** to hide one from the till. A table can hold several open orders (separate parties). Takeaway orders need no table.
 
+#### Service charge & delivery fee
+
+**What it is.** An extra percentage added to bills for service, and the usual fee for a delivery. Both are off until you set them.
+
+Before you start, make two **service** items on the Products screen (not stock items), for example *Service charge* and *Delivery fee*. The VAT on each charge follows the VAT status of its item, so ask your accountant which status to use.
+
+1. In **Service charge & delivery fee**, enter **Service charge (%)**, from 0 to 30, and choose the **Service charge item**.
+2. Under **Added to**, tick **Table orders**, **Takeaway orders** or both.
+3. Enter the **Usual delivery fee** and choose the **Delivery fee item**.
+4. Click **Save charges**.
+
+The service charge is worked out on the food after discounts and shows as its own line on the bill. `0` switches it off. A delivery order never carries a service charge. Taking the charge off one bill needs a manager's approval on the till.
+
+A service charge is money of the business. A **tip** is not: it is given to the waiter and paid out later on the till.
+
+#### Riders
+
+Add the people who carry your deliveries: enter the **Name** and **Phone** and click **Add rider**. To stop using a rider, click **Edit** and untick **Still working here**.
+
 ### 11.2 Restaurant Orders (the floor right now)
 
 Navigate to **Point of Sale › Restaurant Orders** (`/admin/restaurant/orders`) — *Orders on the floor now. They are taken, sent and paid on the till.* The screen lists the branch's open and billed orders, oldest first; click **Refresh** to update it (it does not refresh by itself). *No open orders. Every table is free.* means nothing is waiting.
@@ -1260,7 +1387,7 @@ Navigate to **Point of Sale › Restaurant Orders** (`/admin/restaurant/orders`)
 
 Each item shows its quantity, course, note and state: *not sent*, *held*, *sent to \<station\>* (with *· ready* once the kitchen marks it), or *voided* with the reason.
 
-**Cancelling an order.** Click **Cancel**, enter a **Reason** and click **Cancel order** (**Keep it** to go back). An order with items already sent to the kitchen or bar needs a reason, and the person cancelling must hold `RESTAURANT.ORDER.VOID` (Sales and Branch Managers) — the web has no manager-approval step. Everything else — opening tables, adding items, sending, moving, splitting, merging, discounts, billing and payment — is done on the till.
+**Cancelling an order.** Click **Cancel**, enter a **Reason** and click **Cancel order** (**Keep it** to go back). An order with items already sent to the kitchen or bar needs a reason, and the person cancelling must hold `RESTAURANT.ORDER.VOID` (Sales and Branch Managers) — the web has no manager-approval step. If cooked food is cancelled on the till, the till asks whether the food was already made. If it was, it is counted as waste. Everything else — opening tables, adding items, sending, moving, splitting, merging, discounts, billing and payment — is done on the till.
 
 > **Note.** When an order is cancelled from this screen, the cancellation appears on the Kitchen Display and on a kitchen PC that prints all slips, but a network kitchen printer receives no cancellation slip. Tell the kitchen.
 
@@ -1274,3 +1401,248 @@ Navigate to **Point of Sale › Kitchen Display** (`/admin/restaurant/kitchen`) 
 - When everything is made the screen reads *All caught up — nothing to make.* If the branch has no stations: *No kitchen or bar stations are set up for this branch (Restaurant Setup).*
 
 "Ready" shows on the till and on **Restaurant Orders**, so waiters know what to collect.
+
+### 11.4 Sold Out Today
+
+**What it is.** A list of dishes and drinks that are finished today, so waiters stop selling them. Navigate to **Point of Sale › Sold Out Today** (`/admin/restaurant/sold-out`).
+
+1. Choose the **Item**.
+2. Under **What is left?** choose *Nothing, sold out*, or *Only a few* and enter **How many left**.
+3. Click **Save**.
+
+The till then refuses the item, or stops when the last one is sold. The list shows **Item**, **Left** and **Marked by**. Click **Available again** when you have more. The list starts empty again the next day. An order that already has the dish can still be paid.
+
+### 11.5 Table Bookings
+
+**What it is.** The bookings of a day, by time or by table. Navigate to **Point of Sale › Table Bookings** (`/admin/restaurant/bookings`). Choose the day with **Today** or the arrows, and switch between **By time** and **By table**.
+
+**To take a booking:** click **New booking**, enter the **Guest name**, **Phone**, **People**, **Date**, **From**, **Until**, the **Tables** and a **Note**, then click **Save booking**. The same table cannot be booked twice for the same time.
+
+**When the guests arrive:** click **Seat**, check the **Table**, choose the **Waiter** and click **Open the order**. The order appears on the till.
+
+**When plans change:** use **Edit** or **Cancel**. If the guests never came, click **Did not come**.
+
+**Deposits.** A deposit is taken and given back at the **till**, never on this screen.
+
+- When the guests pay, the deposit is used on the bill.
+- A booking cannot be cancelled while you still hold its deposit. Give it back at the till first; it is given back in cash.
+- If the guests did not come, a manager may click **Keep deposit**. The money then becomes the business's income. Tell guests your rule before you take a deposit.
+
+> **Note.** A booking does not lock the table. The till warns a waiter that the table is booked, but the waiter can still use it.
+
+### 11.6 Deliveries
+
+**What it is.** Follow food from the kitchen to the customer, and see how much money each rider is holding. The order itself is made on the till, with the customer's phone and address. Navigate to **Point of Sale › Deliveries** (`/admin/restaurant/deliveries`).
+
+1. Set **From**, **To**, **Status** and **Rider**, then click **Show**.
+2. When the food leaves, click **Send out** and choose the rider.
+3. When the customer has it, click **Delivered**.
+4. If the food comes back, click **Came back** and write the reason. Then cancel the order in **Restaurant Orders**.
+
+**Money riders owe** shows, for each **Rider**, the **Unpaid orders** and the **Amount**. The rider brings the money and the cashier takes payment for each order at the **till**. Check this table before a rider goes home.
+
+### 11.7 Kitchen Batches
+
+**What it is.** A record of food cooked ahead in one go, such as sauce, dough or stock. The ingredients leave stock when the batch is made, and the finished food goes into stock with its own batch number and use-before date. Navigate to **Point of Sale › Kitchen Batches** (`/admin/restaurant/batches`).
+
+The item must be ticked **Made in batches** on its product page and must have a recipe.
+
+1. Click **Make a batch** and choose the **Item**.
+2. Enter **How many made** and click **Show ingredients**.
+3. Change the used quantities if you used more or less than the recipe.
+4. Check the **Batch number** (*Given by the system* if you leave it empty) and **Use before**, add a **Note**, and click **Save batch**.
+
+The batch is refused if there is not enough of an ingredient. To correct a mistake, click **Open**, then **Undo batch**. This needs a person who may approve, and works only while none of the batch has been used.
+
+### 11.8 Waste and Staff Meals
+
+**What it is.** Record food that was thrown away or eaten by staff, so that the food cost is right. Navigate to **Point of Sale › Waste and Staff Meals** (`/admin/restaurant/waste`).
+
+1. Choose the **Reason**: **Waste** or **Staff meal**.
+2. Add each item and its quantity. For a dish, the system takes out its ingredients.
+3. Click **Send for approval**.
+
+**My recent entries** shows what you sent and what happened to it. Stock goes down only after another person approves the entry under **Inventory › Stock Write-offs** (chapter 05).
+
+---
+
+## 12. Offers, points and gift vouchers
+
+Offers, points and gift vouchers are all **off** until you switch them on.
+
+> **Ask your accountant first.** Offers, points and vouchers change how much VAT you owe and when. Ask your accountant how VAT applies to them in your business before you switch them on.
+
+### 12.1 Offers
+
+**What an offer is.** A price reduction the system gives by itself, for example *10% off all drinks from 16:00 to 18:00*, or *buy 2, get 1 free*. The cashier does nothing.
+
+**Rules to know**
+
+- **One offer per item.** Offers never add up. If two offers fit an item, the customer gets the one that is cheapest for them.
+- A quantity price (section 8.1) competes with the offers in the same way.
+- A customer with a **customer price** or **their own price list** gets no offer.
+- An item whose price was changed by hand, a service charge and a delivery fee get no offer.
+- A line discount or a bill discount comes after the offers. The discount limit looks only at what the cashier gave.
+- Offers work on the till, the web checkout and invoices. Orders and quotations use only quantity prices.
+- A till without internet applies only simple offers on one item. A till that has not been updated charges normal prices.
+- A returned item gives back what the customer paid, not the normal price.
+
+**To switch offers on:** open **Sales › Sales Settings**, turn on **Use offers at the till and on invoices** and click **Save Settings**. The screen first lists what will start to apply. Read the list: old quantity prices start to apply too.
+
+**To make an offer:**
+
+1. Navigate to **Sales › Offers** (`/admin/offers`) and click **New offer**.
+2. Under **What kind of offer?** choose one:
+
+| Kind | Example | What you enter |
+|---|---|---|
+| **Percent off** | 10% off drinks | **Percent off** |
+| **Money off each** | 500 off each bottle | **Money off each** |
+| **Special price** | Bread at 1,500 this week | **Offer price each** |
+| **Buy some, get some free or cheaper** | Buy 2, get 1 free | **Buy this many**, **Get this many**, **Percent off the ones they get** (100 = free). The cheapest ones are given |
+| **Several for one price** | 3 soaps for 5,000 | **How many**, **Price for all of them** |
+| **Spend an amount, get percent off** | Spend 50,000, get 5% off | **Spend at least**, **Percent off** |
+
+3. Enter the **Name of the offer**. It is printed on the receipt, so keep it short and clear.
+4. Under **Which items** choose one item, a list of items, a category or every item. Choose the **Unit** if the offer is only for one pack size.
+5. Set the **First day** and **Last day**. For a happy hour, set **From time** and **Until time** and tick the **Days of the week**. Empty times mean all day.
+6. Choose the **Branch**, and under **Who gets it** choose every customer, one kind of customer or one customer.
+7. If you wish, enter **Stop after this many uses**. **Priority** matters only when two offers save the customer the same amount.
+8. Read the sentence after **This offer says:** and check that it is what you mean. Click **Save offer**.
+
+**Below cost.** If the offer would sell an item for less than it cost, a notice says so. Choose **Allow below cost** or **Leave as it is**. If you do not see the choice, ask a manager.
+
+**The list** shows **Offer**, **What it does**, **Status** (*Running*, *Not started*, *Ended*, *Stopped*) and **Times used**. Click **Change** to edit an offer or **Stop** to end it. A stopped offer cannot be started again; make a new one.
+
+In a restaurant, a happy hour goes by the time the item was **ordered**, not the time the bill was paid.
+
+See what your offers cost you in the **Offers Report** (section 10.10).
+
+### 12.2 Customer points
+
+**What points are.** A named customer earns points when they pay, and later uses the points to pay for goods.
+
+**To switch them on:** navigate to **Sales › Points and Vouchers** (`/admin/customer-rewards`), tick **Customers earn and use points**, and set:
+
+| Setting | Meaning |
+|---|---|
+| **Money spent for 1 point** | How much a customer pays to earn one point (1,000 to start with) |
+| **What 1 point is worth** | What one point pays for (10 to start with) |
+| **Fewest points that can be used** | A smaller number of points cannot be used |
+| **Months without buying before points lapse** | After this long without buying, the points are lost (12 to start with) |
+
+Click **Save settings**. Choose the worth of a point with care: it cannot be changed while customers are holding points.
+
+**How points work**
+
+- Only a named customer earns points. The walk-in customer does not.
+- Points are earned on money really paid: not on the part paid with points or a voucher, not on a service charge, and not on the part left unpaid.
+- Points are used at the till, and only when the till is online.
+- Points never become cash.
+
+**To correct points:** open the customer and find the **Points** card. Enter how many to add, or a number with a minus to take away, write **Why**, and click **Correct points**. This needs `CUSTOMER.POINTS.MANAGE`.
+
+### 12.3 Gift vouchers
+
+**What a gift voucher is.** A customer pays now and gets a code. Whoever holds the code can spend the money in your shop later. Selling a voucher is not a sale yet; the sale is counted when the voucher is spent.
+
+**To switch them on:** in **Sales › Points and Vouchers**, tick **Sell and accept gift vouchers** and set **Months a voucher stays valid**. Tick **A refund may be given as a voucher** if you want that choice at the till. Click **Save settings**.
+
+- Vouchers are sold and used at the **till**. The code is shown only once, so give the customer the printed slip.
+- A voucher can be spent in parts. What is left stays on it.
+- Voucher money never comes back as cash. A returned item that was paid with a voucher goes back to a voucher.
+
+**To find a voucher:** navigate to **Sales › Gift Vouchers** (`/admin/vouchers`). Enter the **Last 4 characters or customer**, choose a **Status** (*Can be used*, *Used up*, *Expired*, *Cancelled*) and click **Show**. *Only the last 4 characters of a voucher code are kept*, so nobody can read a full code here, and a lost code cannot be shown again.
+
+**To cancel one:** click **Cancel**, write **Why** and click **Cancel voucher**. The buyer can get the money back only if the voucher is unused and the shift that sold it is still open. After that, cancelling only stops the voucher.
+
+---
+
+## 13. Pharmacy
+
+The **Pharmacy** group in the sidebar helps a pharmacy record prescriptions, control who gets which medicine, and keep a register of controlled medicines. Selling itself is done on the till's Pharmacy screen (see the OrbixPOS user manual).
+
+> **The pharmacist must confirm the legal rules.** The system records what you tell it. It does not know the law on medicines. The pharmacist in charge must check with the authority which medicines need a prescription, which are controlled, how long a prescription is valid, and which records and printed registers are accepted.
+
+**To begin**
+
+1. The administrator gives staff the **Dispenser** or **Pharmacist** role (chapter 01).
+2. The pharmacist sets the class of each medicine (13.1).
+3. Update every till to the newest version.
+4. In **Sales › Sales Settings**, choose what **Prescription medicines** does (section 14). It starts at *No check*: medicines sell like any other item.
+
+### 13.1 Set a medicine's class
+
+Open the product. In the **Medicine** card enter the **Generic name**, **Strength** and **Form**, choose the **Class** and click **Save medicine details**. Only the Pharmacist can change the class.
+
+| Class | Meaning |
+|---|---|
+| **No prescription needed** | Sold to anyone |
+| **Prescription only** | Follows the rule in Sales Settings |
+| **Controlled medicine** | Always needs a prescription once checking is on, and is written in the controlled register |
+
+A controlled medicine must be tracked by batch, and its batch number must be entered when goods are received. The card also lists **Same medicine, other items**: other brands with the same generic name.
+
+### 13.2 Prescriptions
+
+Navigate to **Pharmacy › Prescriptions** (`/admin/pharmacy/prescriptions`).
+
+1. Click **New prescription**. Choose the **Patient**, or click **New patient**.
+2. Enter the **Prescriber's name**, their registration number, the **Hospital or clinic**, the **Number on the paper**, **Written on** and **Valid until**.
+3. If the paper allows repeats, enter **Repeats** (from 0 to 24) and **Days between repeats**.
+4. For each medicine choose the **Item**, enter the **Quantity for one time** (in the smallest unit, for example tablets) and **How to take it**. Tick **Another brand of the same medicine may be given** if the prescriber allows it. Click **Add a medicine** for the next one.
+5. Click **Save prescription**.
+
+The cashier or dispenser finds the prescription on the till and sells from it. The page shows, for each medicine, how much is given **Each time**, **Allowed**, **Given**, **Left** and **May be given today**. The status is *Open*, *All given*, *Expired* or *Cancelled*.
+
+**Change** works only until the first medicine is given. After that, use **Cancel prescription** with a reason and record it again.
+
+### 13.3 Patients
+
+Navigate to **Pharmacy › Patients** (`/admin/pharmacy/patients`). Click **New patient** and enter the **Full name**, **Phone** and **Date of birth**. Open a patient to see their prescriptions and the medicines they were given.
+
+Health information is private. *Opening a patient's history is recorded with your name.* Open it only when you need it for your work.
+
+### 13.4 Sales to Check
+
+**What it is.** Medicine sales the pharmacist should look at. Navigate to **Pharmacy › Sales to Check** (`/admin/pharmacy/sales-to-check`). It opens on the last 7 days of your branch.
+
+Under **Show** choose *Sold without a prescription* or *All supplies*. The list shows **When**, **Sale**, **Medicine**, **Quantity**, **Patient**, **Prescription** and **Sold by**. Look at it every day, above all while the setting is *Allow, and list for the pharmacist*.
+
+### 13.5 Controlled Register
+
+**What it is.** The running record of each controlled medicine: what came in, what went out, to whom, and what should be on the shelf. Navigate to **Pharmacy › Controlled Register** (`/admin/pharmacy/controlled-register`). Choose the **Medicine**, **From** and **To**, and click **Show**. There is one table for each batch. Use **Print** for one batch or **Print all**.
+
+**To count the shelf** (two people are needed):
+
+1. Click **Count the shelf**.
+2. Choose the **Place and batch** and enter the **Quantity counted** and a **Note**.
+3. Click **Ask the second person to sign**. That person enters their own username and password and clicks **Sign**.
+
+The **Shelf counts** table shows **Register says**, **Counted**, **Difference** and **Signed by**. *A count changes no stock. Correct a difference with a stock count or a write-off.*
+
+**Rules for controlled medicines**
+
+- They cannot be sold while the till is offline.
+- With checking on, even the pharmacist cannot allow a sale without a prescription.
+- With **Two people for every controlled medicine sale** on, a second person signs on the till for each sale.
+
+> **Note.** Health insurance claims are not part of the system.
+
+---
+
+## 14. Sales Settings that change selling
+
+These are set per company under **Sales › Sales Settings** (`/admin/sales-settings`, needs `SALES.SETTINGS.MANAGE`). Chapter 01 explains each one in full.
+
+| Setting | Starts as | What it does |
+|---|---|---|
+| **Expired stock** | *Sell only with approval* | Whether a supervisor may allow the sale of an expired batch |
+| **Let cashiers choose the batch** | Off | Off: the batch that expires first is used |
+| **Warn when stock expires within (days)** | 90 | When stock starts to show as near expiry |
+| **Count notes and coins when closing a shift** | Off | On: the cashier must count each note and coin |
+| **Cash difference allowed without a reason** | 1,000 | Above this, whoever reconciles must write a reason |
+| **Let cashiers confirm their own shift** | Off | Turn it on only if one person runs the shop |
+| **Use offers at the till and on invoices** | Off | Switches on offers and quantity prices |
+| **Prescription medicines** | *No check* | Whether prescription medicines need a prescription |
+| **Two people for every controlled medicine sale** | Off | On: a second person signs each sale |

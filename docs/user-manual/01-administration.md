@@ -317,19 +317,21 @@ The list has the columns **Code**, **Name** (with a grey *system* tag on built-i
 | Code | Name | What it can do |
 |------|------|----------------|
 | `SALESPERSON` | Salesperson | Quotes, orders, invoices, deliveries and returns; take payments on invoices; issue fiscal receipts; onboard customers. No overrides, voids, or settings. |
-| `CASHIER` | Cashier | POS till: open and close a shift, sell, reverse a sale while the shift is open, record till expenses; restaurant orders; customer receipting, end-of-day cash count and petty cash. Does **not** reconcile a till — a manager does that. |
+| `CASHIER` | Cashier | POS till: open and close a shift, sell, reverse a sale while the shift is open, record till expenses, move cash to the safe, sell gift vouchers; restaurant orders; customer receipting, end-of-day cash count and petty cash. Does **not** reconcile a till — a manager does that. |
 | `FIELD_SALES_AGENT` | Field Sales Agent | Route/van selling: capture orders, invoice and deliver on a route, collect cash receipts, reconcile van stock. |
-| `STOREKEEPER` | Storekeeper | Stock control: view, adjust, count, transfer and receive transfers, manage locations, opening stock and the stock bulk sheet; receive goods against a PO or without one; supplier returns; batch/serial/expiry views. Posting a count is for a manager. |
+| `STOREKEEPER` | Storekeeper | Stock control: view, adjust, count, transfer and receive transfers, manage locations, opening stock and the stock bulk sheet; receive goods against a PO or without one; supplier returns; batch/serial/expiry views; recording stock write-offs. Correcting a quantity, posting a count and approving a write-off are for a manager. |
 | `ACCOUNTANT` | Accountant | GL journals (not close), AR and AP sub-ledgers, cash & bank, VAT preparation (not filing), WHT, cost tagging and financial reports. |
 | `SALES_MANAGER` | Sales Manager | Full sales including overrides, voids, credit override and settings; price lists, mass price change and pricing rules; CRM, agents and routes; sales approvals; restaurant orders and voids; offline-sales review. |
-| `BRANCH_MANAGER` | Branch Manager | Broad branch oversight: cross-module views, approvals and sign-offs (POS reconcile, cash count, stock post, PO/requisition approve), tills and offline-sales review, restaurant set-up, kitchen display and voids. Usually granted for one branch. |
+| `BRANCH_MANAGER` | Branch Manager | Broad branch oversight: cross-module views, approvals and sign-offs (POS reconcile, cash count, stock post, write-off approval, PO/requisition approve), bank deposits, offers and gift vouchers, tills and offline-sales review, restaurant set-up, kitchen display and voids. Usually granted for one branch. |
 | `PROCUREMENT_OFFICER` | Procurement Officer | Requisition, RFQ, purchase order, receive and returns; landed cost; suppliers; product and unit master data. No approve, void, or settings. |
 | `PROCUREMENT_MANAGER` | Procurement Manager | Everything the officer has, plus PO/requisition approval, PO/goods-receipt void, and purchase settings. |
 | `HR_PAYROLL_MANAGER` | HR and Payroll Manager | Employees, leave and loans; pay components; the full payroll run/approve/post/disburse/reverse cycle; statutory deductions. |
 | `FINANCE_DIRECTOR` | Finance Director | Everything the Accountant has, plus GL configuration, period/year close, VAT filing, currencies and FX revaluation, fixed assets, budgeting and approvals policy. Not user or company administration. |
 | `PRODUCTION_MANAGER` | Production Manager | Work-order lifecycle, BOMs, material movements and WIP/costing views. |
 | `WAITER` | Waiter | Takes restaurant orders, sends them to the kitchen and bar, and prints bills. Takes no payment. Can sign in on the till with a PIN. |
-| `KITCHEN` | Kitchen | The Kitchen Display: sees what to make and marks it ready. |
+| `KITCHEN` | Kitchen | The Kitchen Display: sees what to make and marks it ready. Also marks dishes sold out and records kitchen batches, waste and staff meals. |
+| `DISPENSER` | Dispenser | Sells at the pharmacy till and records prescriptions and patients. Can sign as the second person for controlled medicines. |
+| `PHARMACIST` | Pharmacist | A dispenser who also sets the class of medicines, keeps the controlled register, allows exceptions and records write-offs. |
 
 > **Note.** The `SALESPERSON`/`SALES_MANAGER`, `PROCUREMENT_OFFICER`/`PROCUREMENT_MANAGER`, and `ACCOUNTANT`/`FINANCE_DIRECTOR` pairs are split on purpose: the manager/director role adds the approve, void, close and settings capabilities that the day-to-day role deliberately lacks. Give the day-to-day role to front-line staff and the manager role to whoever signs off their work.
 
@@ -436,6 +438,8 @@ Click **Remove** on the company's row.
 
 The confirmation reads *Role granted*. The grant appears in the card's table with the columns **Role**, **Company**, **Branch** (*All branches* for a company-wide grant) and **Granted at**.
 
+> **Note — one branch or the whole company.** The **Branch** you choose here decides what the person can see. Someone whose role is granted for **one branch** sees that branch's sales and stock on the dashboard, but not profit, cash or other company-wide figures. To give them the company-wide figures, grant the role again with **Branch** left on **— All branches (company-wide) —**.
+
 ![Granting roles to a user](images/01-administration/role-grants.png)
 
 ### Revoking a role grant
@@ -526,15 +530,19 @@ Amina Juma joins Example Trading Co. as an accountant at the Main Branch. The ad
 - what happens when an item is sold **at or below cost**;
 - the largest **discount** a salesperson may give, and what happens above it;
 - how long a **till shift** may stay open;
-- for how many days a till may take **items back** after the sale.
+- for how many days a till may take **items back** after the sale;
+- whether **expired stock** may be sold, who chooses the batch, and when to warn about expiry;
+- how **cash is counted** and confirmed at the end of a shift;
+- whether **offers** and quantity prices are used;
+- how **prescription and controlled medicines** are sold.
 
 **Why it exists.** These are business decisions, not technical ones, and they differ between companies. Setting them once here means every invoice, sales order and till sale follows the same rules automatically — nobody has to remember them at the counter.
 
-**When to configure it.** During initial set-up for each company, and whenever a policy changes. Every new company already has a settings record with safe defaults (approval off, overselling blocked, no below-cost check, no discount limit, the server's shift limit, no returns after the shift).
+**When to configure it.** During initial set-up for each company, and whenever a policy changes. Every new company already has a settings record with safe defaults (approval off, overselling blocked, no below-cost check, no discount limit, the server's shift limit, no returns after the shift, expired stock only with approval, offers off, no pharmacy check).
 
 **Required permission:** `SALES.SETTINGS.MANAGE` (the same permission opens the screen and saves it). Without it the menu item is hidden and the screen shows *"You don't have permission to view sales settings."*
 
-Navigate to **Sales › Sales Settings** (`/admin/sales-settings`). Choose the **Company** at the top; every control below belongs to that company. All the controls sit in one card headed **SO Approval**; change what you need and click **Save Settings** at the bottom (*Sales settings saved*).
+Navigate to **Sales › Sales Settings** (`/admin/sales-settings`). Choose the **Company** at the top; every control below belongs to that company. Change what you need and click **Save Settings** at the bottom (*Sales settings saved*).
 
 ![Sales settings — the sales-order approval threshold and the block-negative-stock control](images/01-administration/sales-settings.png)
 
@@ -612,13 +620,49 @@ Click **Save Settings**. The new limit applies to the next sale on every till of
 - **0** (the default) — off. Only the shift that made the sale can return its items.
 - **1 to 365** — with `7`, a sale made on Monday can be returned until the end of the next Monday.
 
-**What stays the same.** Only the branch that made the sale can take the items back, the refund is always cash, and a supervisor must always approve. The refund comes out of the drawer of the till that takes the goods and counts on **today's** shift, reports and VAT. The shift that made the sale does not change.
+**What stays the same.** Only the branch that made the sale can take the items back, and a supervisor must always approve. The refund is cash, but money that was paid with points or a gift voucher goes back to points or a voucher. A cash refund comes out of the drawer of the till that takes the goods and counts on **today's** shift, reports and VAT. The shift that made the sale does not change.
 
 **Before you switch it on:**
 
 - Ask your accountant how a return of an earlier day's sale must be reported to the tax authority. The refund slip is not a fiscal receipt.
 - Give tills enough opening float. Refunds can be more than the morning's cash sales.
 - Create a stock location of type **Quarantine** at each branch (*Inventory › Stock Locations*), so goods that come back damaged have somewhere to go. Without one, the till refuses damaged goods.
+
+### Expired stock and batches
+
+These settings matter only for items that are tracked by batch or expiry date.
+
+- **Expired stock** — *Sell only with approval* (the default) means a supervisor signs before an expired batch is sold. *Not allowed* means nobody can sell it. Goods may be sold up to and including the expiry date. A shop that sells food or medicine should think carefully before allowing expired stock at all.
+- **Let cashiers choose the batch** — off by default. *When off, the batch that expires first is used.*
+- **Warn when stock expires within (days)** — from 1 to 730, normally 90. A product can have its own number.
+
+### Counting and confirming shift cash
+
+- **Count notes and coins when closing a shift** — when on, the cashier must enter how many they have of each note and coin. When off, they may type one total.
+- **Cash difference allowed without a reason** — normally 1,000. When the counted cash is over or short by more than this, the person who reconciles must write the reason. Enter 0 to always ask for one.
+- **Let cashiers confirm their own shift** — off by default, so another person must reconcile. *Turn it on only if one person runs the shop.*
+
+### Offers
+
+**Use offers at the till and on invoices** is off by default. *Off: offers, quantity prices and offer prices are not applied anywhere.*
+
+When you turn it on, the screen lists what will start to apply when you save: the quantity prices already in **Pricing Rules**, and your offers. Check the list, because old quantity prices may be out of date. Special prices for one customer apply whether this is on or off. Ask your accountant about VAT before you start, and update every till.
+
+How to make offers, and how to use points and gift vouchers, is in the Sales chapter, *Offers, points and gift vouchers*.
+
+### Pharmacy
+
+**Prescription medicines** decides what the till does with a medicine that needs a prescription:
+
+| Option | What happens |
+|---|---|
+| **No check** (default) | Medicines sell like any other item |
+| **Allow, and list for the pharmacist** | The sale goes through and is listed under **Pharmacy › Sales to Check**. Use this until every till is updated |
+| **Require a prescription** | The sale needs a prescription, or the pharmacist's permission with a reason. A controlled medicine always needs a prescription. A till that has not been updated cannot sell these medicines |
+
+**Two people for every controlled medicine sale** — when on, a second person signs on the till for each sale. It works even with **No check**.
+
+The pharmacist in charge must confirm what the law asks for. The system does not know the law.
 
 ---
 
@@ -695,6 +739,16 @@ The list has the columns **When**, **Actor** (the username, or *system*), **Acti
 2. Click **Filter** to apply, or **Clear filters** to reset.
 
 If nothing matches you see *No audit entries match the current filters.*
+
+### Conflicting Duties
+
+**What it is.** A list of people who can do two things that should be done by two different people, for example add a supplier and also pay that supplier. Navigate to **Administration › Conflicting Duties** (`/admin/reports/duty-conflicts`, needs `AUDIT.VIEW`).
+
+Choose the **Company**. The list shows the **Person**, **What they can do** and the **Roles that allow it**. Use **Find a person or role** to search, or **Download CSV**.
+
+Examples of what it finds: *Can enter a supplier bill and pay it*, *Can run a till and check its cash*, *Can count stock and post the count*, *Can run payroll and pay it out*.
+
+The list only informs you. It blocks nothing. In a small shop one person must often do both; then the owner should check that person's work more often. Otherwise, take one of the roles away. Look at the list whenever you change roles.
 
 ---
 
