@@ -1,4 +1,5 @@
-"""Builds ../UAT-Checklist-1.16.0.xlsx: the release checklist for ERP 1.16.0, till 1.18.0 and OrbixHQ 1.8.0.
+"""Builds ../UAT-Checklist-1.16.0.xlsx: the release checklist for ERP 1.16, till 1.18.1 and OrbixHQ 1.8.0,
+with a sheet for the update after 1.16.1.
 
     python docs/testing/UAT/source/build_checklist_1_16.py      (needs openpyxl)
 
@@ -17,9 +18,9 @@ Y, N = 'Yes', ''
 SHEETS = [
  ('1 Start', 'S', 'Do these first. Do not make a test sale until every line here passes.', [
   ('Web opens', f'Open {UAT} and sign in.', 'The home page opens. Your name and branch are right.', 'Everyone', Y),
-  ('Till version', 'Install the UAT till build. Look at the bottom of the sign-in screen.', 'It says 1.18.0+43. Nothing had to be uninstalled.', 'Till tester', Y),
+  ('Till version', 'Install the UAT till build. Look at the bottom of the sign-in screen.', 'It says 1.18.1+44, or the newer number you were given. Nothing had to be uninstalled.', 'Till tester', Y),
   ('Till server address', 'On the sign-in screen, tap the version text at the bottom seven times. Server setup opens.', f'The server is {UAT}. If it is anything else, change it and save before you go on.', 'Till tester', Y),
-  ('OrbixHQ version', 'Install the UAT OrbixHQ app and sign in. Look at Version in the app.', 'It says 1.8.0.', 'Phone tester', Y),
+  ('OrbixHQ version', 'Install the UAT OrbixHQ app and sign in. Look at Version in the app.', 'It says 1.8.0, or the newer number you were given.', 'Phone tester', Y),
   ('OrbixHQ server address', 'On the sign-in screen, tap the text at the bottom seven times. The server address opens.', f'The server is {UAT}.', 'Phone tester', Y),
   ('Test users', 'Sign in once as each test user: cashier, manager of one branch, administrator, waiter, dispenser, pharmacist.', 'Each one can sign in. Do not use the root user for testing: it is allowed everything and hides mistakes.', 'Test lead', Y),
  ]),
@@ -147,6 +148,26 @@ SHEETS = [
   ('App PIN', 'Protect the app with a PIN. Leave it until it locks.', 'It asks for the PIN. A wrong PIN does not open it.', 'Owner', Y),
   ('No internet', 'Turn off the internet and open a page.', 'A clear message shows. The app does not crash.', 'Owner', N),
  ]),
+ ('12 Next update', 'U', 'Do this sheet only after the update that follows 1.16.1 is on UAT, with the new till and the new phone app. Update all three together.', [
+  ('Phone charges the offer price', 'Make an offer on one item. Sell 2 of it on the till, and 2 in Quick sale on the phone.', 'Both charge the same total. The phone shows the offer, what it saves, and names it on the receipt.', 'Cashier, seller', Y),
+  ('Quantity price on the phone', 'Web: Pricing > Price Tiers. Give a lower price from 10 pieces. In Quick sale, sell 9, then 10.', '9 are at the normal price. 10 are at the lower price, marked Quantity price.', 'Seller', Y),
+  ('Offer ends during a sale', 'Fill a basket on the phone with an offer item. End the offer on the web. Then complete the sale on the phone.', 'The phone says the price has changed and shows the new total. Nothing is charged until you press Charge again.', 'Seller, manager', Y),
+  ('Offers off', 'Switch offers off in Sales Settings. Close and open the phone app, then sell.', 'The normal price is charged. Nothing about offers shows.', 'Seller', Y),
+  ('Colours and sizes on the phone', 'In Quick sale, search an item that has variants and tap it. Then scan the barcode of one variant.', 'The search shows one row and asks which one, with price and stock. The scan adds that variant directly.', 'Seller', N),
+  ('Prescription on the phone', 'With "Require a prescription" on, put a prescription medicine in the phone basket and press Charge.', 'The phone says to sell it at the till, before it asks for payment.', 'Dispenser', N),
+  ('Points and vouchers on the phone', 'With points and vouchers on, open the payment box in Quick sale.', 'It says to use the till for points or a gift voucher.', 'Seller', N),
+  ('Counting blind', 'As a cashier who may not confirm shifts, take an X-read and close a shift. Look at the till, the web Session report and the phone.', 'Sales totals and payments are hidden and marked as hidden. The float, payouts and number of sales show.', 'Cashier', Y),
+  ('Counting blind, manager', 'Open the same shift as a manager who may confirm it.', 'All the figures show.', 'Manager', Y),
+  ('Item kept in two places', 'Phone: Stock adjustment. Choose an item the branch keeps in two places.', 'The phone asks which place. Only that place changes.', 'Store keeper', Y),
+  ('Approval roles', 'Web: Approvals > Policies. Make a policy and choose who approves each step.', 'Roles are chosen from a list by name. No code has to be typed.', 'Administrator', N),
+  ('Submit for approval', 'Open a draft sales order, first with order approval off, then with it on.', 'Submit for Approval shows only when approval is on.', 'Sales manager', N),
+  ('Find an account', 'Web: chart of accounts. Search by a name and by a code that is not on the first page.', 'The account is found both times.', 'Accountant', Y),
+  ('Add a posting account', 'Web: posting accounts. Press Add Posting Account, choose a use that has no account yet, choose the account and save.', 'It is saved and shows in the list.', 'Accountant', N),
+  ('Journal texts', 'Make a sale, a supplier return and a journal reversal. Open their journals.', 'The text names the document, for example Sale SI-..., and no long code of letters and numbers.', 'Accountant', N),
+  ('Lists a user may not read', 'As a user with few rights, open Sales Summary and look at the filters.', 'A filter whose list is closed to this user says so. The report still opens.', 'Branch manager', N),
+  ('Dates and money', 'Open 5 lists you use every day, on a computer and on a phone.', 'Dates stay on one line. Money has commas. Nothing runs off the page.', 'Everyone', N),
+  ('One point', 'On the till, choose a customer who has exactly 1 point.', 'It says 1 point, not 1 points.', 'Cashier', N),
+ ]),
 ]
 
 NAVY, GREY, LIGHT = '12263F', 'D0D7E2', 'EEF3FA'
@@ -198,10 +219,10 @@ def choice(ws, cells, values):
 wb = Workbook()
 ws = wb.active
 ws.title = 'Read first'
-title(ws, 'UAT checklist: ERP 1.16.0')
+title(ws, 'UAT checklist: ERP 1.16 and the update after it')
 ws.column_dimensions['A'].width, ws.column_dimensions['B'].width = 24, 105
 rows = [
- ('What you are testing', f'ERP 1.16.0 at {UAT}, Orbix POS till 1.18.0+43 (Windows and Android), and OrbixHQ 1.8.0 (Android).'),
+ ('What you are testing', f'ERP 1.16.1 at {UAT}, Orbix POS till 1.18.1+44 (Windows and Android), and OrbixHQ 1.8.0 (Android). Sheet 12 is for the update after 1.16.1: start it when the test lead says that update is on UAT.'),
  ('Why', 'Clients get this version only after UAT passes. Try to break it: a problem found here is one a shop never sees.'),
  ('CHECK THE SERVER FIRST', f'A till or phone that was set up before keeps its OLD server after the update. That can be a real shop. Before any test sale, make sure the server is {UAT} (see sheet 1 Start).'),
  ('Test data only', 'Use made-up customers and patients. If something sends a message, use your own phone number or email. Never type a real patient\'s details.'),
