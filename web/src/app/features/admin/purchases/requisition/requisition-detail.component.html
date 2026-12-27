@@ -47,7 +47,7 @@
               </div>
               <div class="col-sm-2">
                 <p class="small text-muted mb-1">Required By</p>
-                <p class="mb-0">{{ r.requiredByDate ?? '—' }}</p>
+                <p class="mb-0">{{ (r.requiredByDate | appDate) || '—' }}</p>
               </div>
               <div class="col-sm-2">
                 <p class="small text-muted mb-1">Cost Centre</p>
@@ -55,7 +55,7 @@
               </div>
               <div class="col-sm-3">
                 <p class="small text-muted mb-1">Created</p>
-                <p class="mb-0 small text-muted">{{ r.createdAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                <p class="mb-0 small text-muted">{{ r.createdAt | appDate:'datetime' }}</p>
               </div>
             </div>
             @if (r.notes) {
@@ -135,19 +135,19 @@
           <div class="erp-card mb-4">
             <div class="erp-card__body small text-muted">
               @if (r.submittedAt) {
-                <p class="mb-1">Submitted: {{ r.submittedAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                <p class="mb-1">Submitted: {{ r.submittedAt | appDate:'datetime' }}</p>
               }
               @if (r.approvedAt) {
-                <p class="mb-1">Approved: {{ r.approvedAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                <p class="mb-1">Approved: {{ r.approvedAt | appDate:'datetime' }}</p>
               }
               @if (r.rejectedAt) {
-                <p class="mb-1">Rejected: {{ r.rejectedAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                <p class="mb-1">Rejected: {{ r.rejectedAt | appDate:'datetime' }}</p>
               }
               @if (r.convertedAt) {
-                <p class="mb-1">Converted: {{ r.convertedAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                <p class="mb-1">Converted: {{ r.convertedAt | appDate:'datetime' }}</p>
               }
               @if (r.cancelledAt) {
-                <p class="mb-0">Cancelled: {{ r.cancelledAt | date:'dd/MM/yyyy HH:mm' }}</p>
+                <p class="mb-0">Cancelled: {{ r.cancelledAt | appDate:'datetime' }}</p>
               }
             </div>
           </div>

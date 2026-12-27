@@ -122,7 +122,7 @@
                 @for (row of rows(); track row.uid) {
                   <tr>
                     <td class="mono fw-semibold">{{ row.receiptNumber }}</td>
-                    <td>{{ row.receiptDate }}</td>
+                    <td>{{ row.receiptDate | appDate }}</td>
                     <td>{{ row.customerName || row.customerId }}</td>
                     <td class="num">{{ row.currency }} {{ fmtMoney(row.amount) }}</td>
                     <td class="num">{{ fmtMoney(row.unallocatedAmount) }}</td>

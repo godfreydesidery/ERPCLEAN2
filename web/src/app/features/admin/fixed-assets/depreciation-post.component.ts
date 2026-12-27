@@ -14,6 +14,7 @@ import { GlService } from '../gl/gl.service';
 import { FixedAssetsService } from './fixed-assets.service';
 import { DepreciationRunDto, DepreciationRunPreviewDto, RunDepreciationRequest } from './models/fixed-assets.model';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { formatDate } from '../../../shared/date.util';
 
 /**
  * Depreciation preview + post screen. Route: /admin/depreciation-runs/post
@@ -102,7 +103,7 @@ export class DepreciationPostComponent {
 
   periodLabel(fiscalPeriodId: string): string {
     const p = this.periodById().get(fiscalPeriodId);
-    return p ? `Period ${p.periodNo} (${p.startDate})` : fiscalPeriodId;
+    return p ? `Period ${p.periodNo} (${formatDate(p.startDate)})` : '—';
   }
 
   runPreview(): void {

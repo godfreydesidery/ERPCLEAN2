@@ -18,6 +18,7 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage, firstOfMonthIso, todayIso } from '../reporting/ledger-export.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 /**
@@ -29,7 +30,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-cash-account-statement',
-  imports: [EnumLabelPipe, FormsModule],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule],
   templateUrl: './cash-account-statement.component.html',
   styleUrl: './cash-account-statement.component.scss',
 })

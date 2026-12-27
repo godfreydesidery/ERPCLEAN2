@@ -176,7 +176,7 @@
           <dl class="row small mb-3">
             <dt class="col-sm-2">First Name</dt><dd class="col-sm-4">{{ e.firstName }}</dd>
             <dt class="col-sm-2">Last Name</dt><dd class="col-sm-4">{{ e.lastName }}</dd>
-            <dt class="col-sm-2">Hire Date</dt><dd class="col-sm-4">{{ e.hireDate }}</dd>
+            <dt class="col-sm-2">Hire Date</dt><dd class="col-sm-4">{{ e.hireDate | appDate }}</dd>
             <dt class="col-sm-2">Job Title</dt><dd class="col-sm-4">{{ e.jobTitle || '—' }}</dd>
             <dt class="col-sm-2">Gender</dt><dd class="col-sm-4">{{ e.gender || '—' }}</dd>
             <dt class="col-sm-2">National ID</dt><dd class="col-sm-4">{{ e.nationalId || '—' }}</dd>

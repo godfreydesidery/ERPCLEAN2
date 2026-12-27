@@ -30,6 +30,7 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { EnumLabelPipe, enumLabel } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -43,7 +44,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-fixed-asset-detail',
-  imports: [ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './fixed-asset-detail.component.html',
   styleUrl: './fixed-asset-detail.component.scss',
 })

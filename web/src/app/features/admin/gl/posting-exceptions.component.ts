@@ -20,6 +20,7 @@ import {
   StuckDomainEventDto,
   StuckDomainEventSummaryDto,
 } from './models/gl.model';
+import { formatDate } from '../../../shared/date.util';
 
 const DEFAULT_SIZE = 20;
 
@@ -344,7 +345,7 @@ export class PostingExceptionsComponent {
             ? 'Not needed — the sale was voided, so the exception is closed and nothing was posted.'
             : res.outcome === 'ALREADY_POSTED'
             ? `Already in the ledger (${res.batchNumber ?? 'existing journal'}) — the exception is closed, nothing was posted twice.`
-            : `Posted as ${res.batchNumber ?? 'a new journal'} on ${res.postingDate ?? ''}.`,
+            : `Posted as ${res.batchNumber ?? 'a new journal'} on ${formatDate(res.postingDate)}.`,
         );
         this.refresh();
       },

@@ -16,6 +16,7 @@ import { AccountDto } from '../gl/models/gl.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { todayLocal } from '../../../shared/date.util';
 import { shortRef } from '../gl/journal-source-link';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -27,7 +28,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-account-ledger',
-  imports: [FormsModule, PaginatorComponent, UidPickerComponent, RouterLink],
+  imports: [AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent, RouterLink],
   templateUrl: './account-ledger.component.html',
   styleUrl: './account-ledger.component.scss',
 })

@@ -232,8 +232,8 @@
                          aria-hidden="true"></i>
                     </button>
                   </td>
-                  <td>{{ run.postingDate }}</td>
-                  <td>{{ run.spotRateDate }}</td>
+                  <td>{{ run.postingDate | appDate }}</td>
+                  <td>{{ run.spotRateDate | appDate }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--warn]="run.status === 'PREVIEWED'"

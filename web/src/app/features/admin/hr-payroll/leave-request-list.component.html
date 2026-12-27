@@ -170,8 +170,8 @@
                   <tr>
                     <td>{{ r.employeeName }}</td>
                     <td>{{ r.leaveTypeName }}</td>
-                    <td class="text-muted">{{ r.fromDate }}</td>
-                    <td class="text-muted">{{ r.toDate }}</td>
+                    <td class="text-muted">{{ r.fromDate | appDate }}</td>
+                    <td class="text-muted">{{ r.toDate | appDate }}</td>
                     <td class="num mono">{{ r.days }}</td>
                     <td>
                       <span class="status-tag"

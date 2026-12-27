@@ -98,8 +98,8 @@
                       </span>
                     </td>
                     <td class="small text-muted">{{ rfq.supplierUids.length }} supplier(s)</td>
-                    <td class="small">{{ rfq.responseDueDate ?? '—' }}</td>
-                    <td class="small text-muted">{{ rfq.createdAt | date:'dd/MM/yyyy' }}</td>
+                    <td class="small">{{ (rfq.responseDueDate | appDate) || '—' }}</td>
+                    <td class="small text-muted">{{ rfq.createdAt | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/rfqs/uid', rfq.uid]"

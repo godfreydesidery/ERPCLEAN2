@@ -19,6 +19,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -29,7 +30,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-employee-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './employee-list.component.html',
   styleUrl: './employee-list.component.scss',
 })

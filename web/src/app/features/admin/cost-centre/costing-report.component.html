@@ -79,7 +79,7 @@
                           (ngModelChange)="selectedPeriodId.set($event)">
                     <option value="">All periods</option>
                     @for (p of periods(); track p.uid) {
-                      <option [value]="p.id">Period {{ p.periodNo }} ({{ p.startDate }} – {{ p.endDate }})</option>
+                      <option [value]="p.id">Period {{ p.periodNo }} ({{ p.startDate | appDate }} – {{ p.endDate | appDate }})</option>
                     }
                   </select>
                 }

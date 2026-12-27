@@ -12,6 +12,7 @@ import {
   FinalPayLineDto,
   PayComponentDto,
 } from '../models/hr-payroll.model';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 
 /** HR's working copy of one suggested line. */
 interface DraftLine {
@@ -34,7 +35,7 @@ interface DraftLine {
  */
 @Component({
   selector: 'app-final-pay-panel',
-  imports: [DecimalPipe, FormsModule],
+  imports: [AppDatePipe, DecimalPipe, FormsModule],
   templateUrl: './final-pay-panel.component.html',
 })
 export class FinalPayPanelComponent {

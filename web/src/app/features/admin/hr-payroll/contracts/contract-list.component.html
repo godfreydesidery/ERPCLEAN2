@@ -260,8 +260,8 @@
                         <span class="status-tag status-tag--info">{{ c.contractType | enumLabel }}</span>
                       </td>
                       <td class="num mono">{{ c.currency }} {{ +c.baseSalaryAmount | number:'1.2-2' }}</td>
-                      <td class="text-muted">{{ c.startDate }}</td>
-                      <td class="text-muted">{{ c.endDate ?? '—' }}</td>
+                      <td class="text-muted">{{ c.startDate | appDate }}</td>
+                      <td class="text-muted">{{ (c.endDate | appDate) || '—' }}</td>
                       <td>
                         <span class="status-tag"
                           [class.status-tag--ok]="c.active"

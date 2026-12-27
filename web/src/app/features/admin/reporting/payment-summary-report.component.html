@@ -130,10 +130,10 @@
 
           <h2 class="h5">Takings by payment method</h2>
           <p class="text-muted small mb-3">
-            {{ r.fromDate }} to {{ r.toDate }}
+            {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             · Branch: {{ r.branchName ?? 'All branches' }}
             · Cashier: {{ r.cashierName ?? 'All cashiers' }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <div class="erp-table-wrap">
@@ -157,7 +157,7 @@
               <tbody>
                 @for (row of r.rows; track $index) {
                   <tr>
-                    <td>{{ row.date }}</td>
+                    <td>{{ row.date | appDate }}</td>
                     <td>{{ row.cashierName }}</td>
                     <td>{{ row.currency }}</td>
                     <td class="num">{{ fmtAmount(row.cash) }}</td>

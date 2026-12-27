@@ -9,6 +9,8 @@ import { DepreciationRunDto } from './models/fixed-assets.model';
 import { FixedAssetsService } from './fixed-assets.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { formatDate } from '../../../shared/date.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -17,7 +19,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-depreciation-run-detail',
-  imports: [EnumLabelPipe, RouterLink, DecimalPipe],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './depreciation-run-detail.component.html',
   styleUrl: './depreciation-run-detail.component.scss',
 })
@@ -61,6 +63,6 @@ export class DepreciationRunDetailComponent {
 
   periodLabel(fiscalPeriodId: string): string {
     const p = this.periodById().get(fiscalPeriodId);
-    return p ? `Period ${p.periodNo} (${p.startDate} – ${p.endDate})` : fiscalPeriodId;
+    return p ? `Period ${p.periodNo} (${formatDate(p.startDate)} – ${formatDate(p.endDate)})` : '—';
   }
 }

@@ -46,7 +46,7 @@
           <div class="erp-card__body">
             @if (isReversed()) {
               <p class="small text-muted mb-2">
-                This payment was reversed on {{ p.reversedAt?.slice(0, 10) }}. Its bills are owed
+                This payment was reversed on {{ p.reversedAt | appDate }}. Its bills are owed
                 again and the money is back in the cash book.
               </p>
             }
@@ -54,7 +54,7 @@
               <dt class="col-sm-3">Payment Number</dt>
               <dd class="col-sm-9 mono">{{ p.paymentNumber }}</dd>
               <dt class="col-sm-3">Date</dt>
-              <dd class="col-sm-9">{{ p.paymentDate }}</dd>
+              <dd class="col-sm-9">{{ p.paymentDate | appDate }}</dd>
               <dt class="col-sm-3">Kind</dt>
               <dd class="col-sm-9">
                 <span class="status-tag"

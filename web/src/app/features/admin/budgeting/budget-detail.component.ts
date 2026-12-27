@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,6 +13,7 @@ import { BudgetingService } from './budgeting.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -25,7 +25,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-budget-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe, UidPickerComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './budget-detail.component.html',
   styleUrl: './budget-detail.component.scss',
 })

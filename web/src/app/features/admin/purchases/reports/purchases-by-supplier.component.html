@@ -123,9 +123,9 @@
 
           <h2 class="h5">Purchases by Supplier</h2>
           <p class="text-muted small mb-1">
-            Period: {{ r.fromDate }} to {{ r.toDate }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             @if (r.branchName) { · Branch: {{ r.branchName }} } @else { · All branches }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <p class="text-muted small mb-3">
             Received is the cost of goods received, less receipts voided in the period. Values exclude

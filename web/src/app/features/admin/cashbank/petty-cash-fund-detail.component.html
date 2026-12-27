@@ -280,7 +280,7 @@
                     @for (t of transactions(); track t.uid) {
                       <tr>
                         <td class="mono">{{ t.txnNumber }}</td>
-                        <td>{{ t.txnDate }}</td>
+                        <td>{{ t.txnDate | appDate }}</td>
                         <td>
                           <span class="status-tag"
                                 [class.status-tag--ok]="t.txnType === 'REPLENISHMENT'"

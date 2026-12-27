@@ -13,6 +13,7 @@ import { CustomerService } from '../parties/customer.service';
 import { ArService } from './ar.service';
 import { ArWriteOffDto } from './models/ar.model';
 import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 const PAGE_SIZE = 100;
 const CUSTOMER_LOOKUP_SIZE = 1000;
@@ -23,7 +24,7 @@ const CUSTOMER_LOOKUP_SIZE = 1000;
  */
 @Component({
   selector: 'app-ar-write-offs-list',
-  imports: [FormsModule, PaginatorComponent, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent],
   templateUrl: './ar-write-offs-list.component.html',
   styleUrl: './ar-write-offs-list.component.scss',
 })

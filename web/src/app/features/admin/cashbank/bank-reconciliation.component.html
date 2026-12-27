@@ -98,7 +98,7 @@
                 [class.status-tag--warn]="reconciliation()!.status !== 'COMPLETED'">
             {{ reconciliation()!.status | enumLabel }}
           </span>
-          <span style="font-size:0.82rem;color:var(--erp-text-2)">Statement date: {{ reconciliation()!.statementDate }}</span>
+          <span style="font-size:0.82rem;color:var(--erp-text-2)">Statement date: {{ reconciliation()!.statementDate | appDate }}</span>
         </div>
         <div class="erp-card__body">
 
@@ -212,7 +212,7 @@
                     }
                   </td>
                   <td class="mono">{{ txn.txnNumber }}</td>
-                  <td>{{ txn.txnDate }}</td>
+                  <td>{{ txn.txnDate | appDate }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--ok]="txn.direction === 'IN'"

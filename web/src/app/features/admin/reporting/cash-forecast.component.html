@@ -113,7 +113,7 @@
             <div class="erp-page-head__titles">
               <h2 class="h4 mb-1">{{ r.header.companyName }}</h2>
               <p class="subtitle">
-                {{ r.weeks }} weeks from {{ r.startDate }} · {{ r.header.branchLabel }} · {{ r.header.currency }}
+                {{ r.weeks }} weeks from {{ r.startDate | appDate }} · {{ r.header.branchLabel }} · {{ r.header.currency }}
               </p>
             </div>
             @if (canExport()) {
@@ -193,7 +193,7 @@
               <tbody>
                 @for (w of r.weekRows; track w.weekNo) {
                   <tr>
-                    <th scope="row" class="small fw-normal">{{ w.weekNo }} · {{ w.fromDate }} – {{ w.toDate }}</th>
+                    <th scope="row" class="small fw-normal">{{ w.weekNo }} · {{ w.fromDate | appDate }} – {{ w.toDate | appDate }}</th>
                     <td class="num mono small">{{ money(w.openingBalance) }}</td>
                     <td class="num mono small">{{ money(w.customerReceipts) }}</td>
                     <td class="num mono small">{{ money(w.standingOrderReceipts) }}</td>

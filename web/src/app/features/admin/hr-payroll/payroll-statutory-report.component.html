@@ -192,9 +192,9 @@
 
           <h2 class="h5">Payroll Statutory Report</h2>
           <p class="text-muted small mb-3">
-            Pay dates {{ r.fromDate }} to {{ r.toDate }}
+            Pay dates {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             · Currency: {{ r.currency }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <div class="erp-table-wrap">
@@ -231,7 +231,7 @@
                       <a [routerLink]="['/admin/hr/payroll-runs/uid', row.runUid]">{{ row.runNumber }}</a>
                     </td>
                     <td>{{ period(row.periodYear, row.periodMonth) }}</td>
-                    <td>{{ row.payDate }}</td>
+                    <td>{{ row.payDate | appDate }}</td>
                     <td>{{ row.status }}</td>
                     <td class="num mono">{{ row.employeeCount }}</td>
                     <td class="num mono">{{ fmtMoney(row.grossTotal) }}</td>

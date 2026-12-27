@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,13 +15,14 @@ import { PurchaseReturnService } from './purchase-return.service';
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
 
 @Component({
   selector: 'app-purchase-return-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './purchase-return-list.component.html',
   styleUrl: './purchase-return-list.component.scss',
 })

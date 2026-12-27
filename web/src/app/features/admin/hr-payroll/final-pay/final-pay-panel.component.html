@@ -33,7 +33,7 @@
       @default {
         @if (data(); as d) {
           <dl class="row small mb-3">
-            <dt class="col-sm-3">Last working day</dt><dd class="col-sm-3">{{ d.terminationDate }}</dd>
+            <dt class="col-sm-3">Last working day</dt><dd class="col-sm-3">{{ d.terminationDate | appDate }}</dd>
             <dt class="col-sm-3">Final payroll</dt>
             <dd class="col-sm-3">{{ d.finalPeriod }}@if (d.finalRunNumber) { · {{ d.finalRunNumber }} ({{ d.finalRunStatus }})}</dd>
             <dt class="col-sm-3">Completed years</dt><dd class="col-sm-3">{{ d.completedYears }}</dd>

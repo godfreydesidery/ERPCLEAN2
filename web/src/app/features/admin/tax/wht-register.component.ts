@@ -15,6 +15,7 @@ import { ExportFormat } from '../reporting/models/reporting.model';
 import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage } from '../reporting/ledger-export.util';
 import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type WhtPeriod = { year: number; month: number } | { periodStart: string; periodEnd: string };
 
@@ -29,7 +30,7 @@ type WhtPeriod = { year: number; month: number } | { periodStart: string; period
  */
 @Component({
   selector: 'app-wht-register',
-  imports: [FormsModule],
+  imports: [AppDatePipe, FormsModule],
   templateUrl: './wht-register.component.html',
   styleUrl: './wht-register.component.scss',
 })

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -18,6 +17,7 @@ import { ReportFilterOptionsService } from './report-filter-options.service';
 import { ReportingService } from './reporting.service';
 import { downloadBlob } from './reporting.utils';
 import { todayLocal } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -32,7 +32,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-sales-report',
-  imports: [FormsModule, UidPickerComponent, DatePipe],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './sales-report.component.html',
   styleUrl: './sales-report.component.scss',
 })

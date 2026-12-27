@@ -14,6 +14,7 @@ import { PayrollRunStatutoryReportDto, StatutoryExportFormat } from './models/pa
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * Payroll run detail screen with full lifecycle actions:
  * calculate -> approve -> post -> disburse -> reverse
@@ -21,7 +22,7 @@ import { ReferencePickerComponent } from '../reference-picker/reference-picker.c
  */
 @Component({
   selector: 'app-payroll-run-detail',
-  imports: [ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './payroll-run-detail.component.html',
   styleUrl: './payroll-run-detail.component.scss',
 })

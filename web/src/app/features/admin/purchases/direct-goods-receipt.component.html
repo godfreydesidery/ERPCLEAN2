@@ -206,7 +206,7 @@
                 @if (costSuggestion(); as suggestion) {
                   <p id="drCostHint" class="form-text small text-muted mb-0" aria-live="polite">
                     {{ costSourceLabel(suggestion.source)
-                    }}@if (suggestion.asOf) {, {{ suggestion.asOf | date: 'd MMM y' }}}. Change it if
+                    }}@if (suggestion.asOf) {, {{ suggestion.asOf | appDate }}}. Change it if
                     this delivery cost something else.
                     @if (costCurrencyMismatch()) {
                       <span class="d-block text-warning-emphasis">

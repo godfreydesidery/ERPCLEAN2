@@ -13,6 +13,7 @@ import { PageMeta } from '../../../core/api/api-response.model';
 import { Subject, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 const DEFAULT_SIZE = 20;
 
@@ -28,7 +29,7 @@ interface LoadTrigger { companyId: string; page: number }
  */
 @Component({
   selector: 'app-cash-transfers-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './cash-transfers-list.component.html',
   styleUrl: './cash-transfers-list.component.scss',
 })

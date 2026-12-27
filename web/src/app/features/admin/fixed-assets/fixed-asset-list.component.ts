@@ -18,6 +18,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -28,7 +29,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-fixed-asset-list',
-  imports: [EmptyListComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
+  imports: [AppDatePipe, EmptyListComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './fixed-asset-list.component.html',
   styleUrl: './fixed-asset-list.component.scss',
 })

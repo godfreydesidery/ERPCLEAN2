@@ -24,6 +24,7 @@ import { exportErrorMessage, firstOfMonthIso, todayIso } from '../reporting/ledg
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 const BUCKET_ORDER: AgeingBucket[] = [
@@ -48,7 +49,7 @@ const BUCKET_LABEL: Record<AgeingBucket, string> = {
  */
 @Component({
   selector: 'app-supplier-statement',
-  imports: [EnumLabelPipe, FormsModule],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule],
   templateUrl: './supplier-statement.component.html',
   styleUrl: './supplier-statement.component.scss',
 })

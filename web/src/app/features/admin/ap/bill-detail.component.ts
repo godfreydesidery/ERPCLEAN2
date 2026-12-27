@@ -13,6 +13,7 @@ import {
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 /**
@@ -32,7 +33,7 @@ type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-bill-detail',
-  imports: [EnumLabelPipe, RouterLink, DirectReceiptRatificationComponent],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, DirectReceiptRatificationComponent],
   templateUrl: './bill-detail.component.html',
   styleUrl: './bill-detail.component.scss',
 })

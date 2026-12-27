@@ -9,6 +9,7 @@ import { ApService } from './ap.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * AP Payment detail view. Loaded by uid. Gated AP.VIEW.
  *
@@ -18,7 +19,7 @@ import { formatMoney } from '../../../shared/money.util';
  */
 @Component({
   selector: 'app-ap-payment-detail',
-  imports: [EnumLabelPipe, RouterLink, FormsModule],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, FormsModule],
   templateUrl: './ap-payment-detail.component.html',
   styleUrl: './ap-payment-detail.component.scss',
 })

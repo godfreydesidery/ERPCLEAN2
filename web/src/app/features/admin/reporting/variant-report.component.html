@@ -128,11 +128,11 @@
           }
 
           <p class="text-muted small mb-3">
-            @if (r.salesVisible) { Sales {{ r.fromDate }} to {{ r.toDate }} · }
+            @if (r.salesVisible) { Sales {{ r.fromDate | appDate }} to {{ r.toDate | appDate }} · }
             {{ r.branchLabel }}
             @if (r.attributeFilter) { · Only {{ r.attributeFilter }} }
             @if (r.salesVisible) { · Currency: {{ r.currency }} }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <div class="erp-table-wrap">

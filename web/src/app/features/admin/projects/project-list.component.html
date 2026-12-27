@@ -179,8 +179,8 @@
                             <span class="status-tag__dot" aria-hidden="true"></span>{{ p.projectStatus | enumLabel }}
                           </span>
                         </td>
-                        <td class="text-muted small">{{ p.plannedStartDate }}</td>
-                        <td class="text-muted small">{{ p.plannedEndDate }}</td>
+                        <td class="text-muted small">{{ p.plannedStartDate | appDate }}</td>
+                        <td class="text-muted small">{{ p.plannedEndDate | appDate }}</td>
                         <td class="num">{{ p.currency }} {{ +p.budgetAmount | number:'1.2-2' }}</td>
                         <td>
                           <a class="btn btn-sm btn-outline-primary"

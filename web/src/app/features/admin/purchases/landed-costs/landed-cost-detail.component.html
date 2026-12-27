@@ -49,12 +49,12 @@
               </div>
               <div class="col-sm-3">
                 <div class="small text-muted">Created</div>
-                <div class="small">{{ lc.createdAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                <div class="small">{{ lc.createdAt | appDate:'datetime' }}</div>
               </div>
               @if (lc.confirmedAt) {
                 <div class="col-sm-3">
                   <div class="small text-muted">Confirmed At</div>
-                  <div class="small">{{ lc.confirmedAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                  <div class="small">{{ lc.confirmedAt | appDate:'datetime' }}</div>
                 </div>
               }
               @if (lc.notes) {

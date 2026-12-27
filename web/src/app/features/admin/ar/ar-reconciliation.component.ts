@@ -8,6 +8,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { ArReconciliationDto } from './models/ar.model';
 import { ArService } from './ar.service';
 import { todayLocal } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -20,7 +21,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-ar-reconciliation',
-  imports: [FormsModule],
+  imports: [AppDatePipe, FormsModule],
   templateUrl: './ar-reconciliation.component.html',
   styleUrl: './ar-reconciliation.component.scss',
 })

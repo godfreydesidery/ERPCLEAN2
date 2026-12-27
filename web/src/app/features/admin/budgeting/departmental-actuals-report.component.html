@@ -112,7 +112,7 @@
             <div class="erp-card__body py-2">
               <dl class="row mb-0 small">
                 <dt class="col-sm-2 text-muted">Date Range</dt>
-                <dd class="col-sm-4">{{ r.fromDate }} – {{ r.toDate }}</dd>
+                <dd class="col-sm-4">{{ r.fromDate | appDate }} – {{ r.toDate | appDate }}</dd>
               </dl>
             </div>
           </div>

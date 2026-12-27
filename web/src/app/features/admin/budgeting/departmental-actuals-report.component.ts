@@ -11,6 +11,7 @@ import { BudgetingService } from './budgeting.service';
 import { DepartmentalActualsDto } from './models/budgeting.model';
 import { GlService } from '../gl/gl.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -20,7 +21,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-departmental-actuals-report',
-  imports: [FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './departmental-actuals-report.component.html',
   styleUrl: './departmental-actuals-report.component.scss',
 })

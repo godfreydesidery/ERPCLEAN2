@@ -26,7 +26,7 @@ import { ApService } from './ap.service';
 import { isBlockingControl } from '../gl/manual-posting.util';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
-import { todayLocal } from '../../../shared/date.util';
+import { formatDate, todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
@@ -120,7 +120,7 @@ export class EnterBillComponent {
       .map((gr) => ({
         uid: gr.uid,
         label: gr.receiptNumber,
-        hint: [gr.supplierName, gr.receivedAt?.slice(0, 10)].filter(Boolean).join(' · '),
+        hint: [gr.supplierName, formatDate(gr.receivedAt)].filter(Boolean).join(' · '),
       })),
   );
   private readonly grSearch$ = new Subject<string>();

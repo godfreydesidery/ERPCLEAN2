@@ -7,6 +7,7 @@ import { AlertService } from '../../../core/feedback/alert.service';
 import { isInvalidAmount, normaliseAmount, parseAmount, formatMoney } from '../../../shared/money.util';
 import { AllocationLineRequest, ArInvoiceDto, ArReceiptDto } from './models/ar.model';
 import { ArService } from './ar.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 /** One open invoice in the "Apply to invoices" editor, with what the user wants to apply to it. */
 interface ApplyRow {
@@ -28,7 +29,7 @@ interface ApplyRow {
  */
 @Component({
   selector: 'app-ar-receipt-detail',
-  imports: [RouterLink, FormsModule],
+  imports: [AppDatePipe, RouterLink, FormsModule],
   templateUrl: './ar-receipt-detail.component.html',
   styleUrl: './ar-receipt-detail.component.scss',
 })

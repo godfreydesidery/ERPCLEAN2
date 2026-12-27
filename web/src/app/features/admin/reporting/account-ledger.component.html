@@ -167,7 +167,7 @@
 
                 @for (row of l.rows; track row.entryUid + row.postingDate) {
                   <tr>
-                    <td class="text-nowrap">{{ row.postingDate }}</td>
+                    <td class="text-nowrap">{{ row.postingDate | appDate }}</td>
                     <td>{{ row.sourceType }}</td>
                     <td class="mono" [attr.title]="row.sourceRef">
                       @if (canOpenJournal() && row.entryUid) {

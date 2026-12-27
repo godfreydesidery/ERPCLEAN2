@@ -88,7 +88,7 @@
               </div>
               <div class="col-sm-2">
                 <div class="small text-muted">Planned Date</div>
-                <div>{{ w.plannedDate || '—' }}</div>
+                <div>{{ (w.plannedDate | appDate) || '—' }}</div>
               </div>
               <div class="col-sm-3">
                 <div class="small text-muted">WIP Debit (1320 DR)</div>

@@ -70,7 +70,7 @@ describe('ArReconciliationComponent', () => {
     fixture.componentInstance.onAsAtChange('2026-11-30');
     fixture.detectChanges();
     expect(get).toHaveBeenLastCalledWith('10', '2026-11-30');
-    expect(fixture.nativeElement.textContent).toContain('2026-11-30');
+    expect(fixture.nativeElement.textContent).toContain('30-Nov-2026');
     const input = fixture.nativeElement.querySelector('#arReconAsAt') as HTMLInputElement;
     expect(input).not.toBeNull();
     expect(fixture.nativeElement.querySelector('label[for="arReconAsAt"]')).not.toBeNull();

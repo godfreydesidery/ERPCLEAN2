@@ -19,6 +19,7 @@ import { BudgetingService } from './budgeting.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatDate } from '../../../shared/date.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -123,7 +124,7 @@ export class BudgetVersionDetailComponent {
                 this.fiscalPeriodOptions.set(
                   periods.map((p) => ({
                     uid: p.uid,
-                    label: `P${p.periodNo} (${p.startDate} – ${p.endDate})`,
+                    label: `P${p.periodNo} (${formatDate(p.startDate)} – ${formatDate(p.endDate)})`,
                     hint: p.status,
                   })),
                 );

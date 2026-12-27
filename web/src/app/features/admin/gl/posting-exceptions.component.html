@@ -72,7 +72,7 @@
     <!-- Sales vs GL tie-out -->
     <div class="card mb-3" aria-labelledby="peTieOutTitle">
       <div class="card-body">
-        <h2 id="peTieOutTitle" class="h6 mb-2">Sales vs ledger ({{ from() || '…' }} to {{ to() || '…' }})</h2>
+        <h2 id="peTieOutTitle" class="h6 mb-2">Sales vs ledger ({{ (from() | appDate) || '…' }} to {{ (to() | appDate) || '…' }})</h2>
         @switch (tieOutState()) {
           @case ('loading') {
             <p class="text-muted small mb-0" aria-live="polite">Checking sales against the ledger…</p>
@@ -347,7 +347,7 @@
               <tbody>
                 @for (e of rows(); track e.uid) {
                   <tr>
-                    <td class="small">{{ e.postingDate ?? '—' }}</td>
+                    <td class="small">{{ (e.postingDate | appDate) || '—' }}</td>
                     <td class="small">{{ sourceLabel(e.sourceType) }}</td>
                     <td class="small mono">{{ documentLabel(e) }}</td>
                     <td class="num mono small">{{ e.amount != null ? money(e.amount) : '—' }}</td>
@@ -395,7 +395,7 @@
           </p>
           <div class="mb-2" style="max-width:240px">
             <label class="form-label small text-muted mb-1" for="peRepostDate">
-              Post on date (leave empty for {{ target.postingDate }})
+              Post on date (leave empty for {{ target.postingDate | appDate }})
             </label>
             <input id="peRepostDate" name="peRepostDate" type="date" class="form-control"
                    [ngModel]="repostDate()" (ngModelChange)="repostDate.set($event)" />

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -12,9 +12,10 @@ import { ConvertRequisitionRequest, PurchaseRequisitionDto } from './purchase-re
 import { PurchaseRequisitionService } from './purchase-requisition.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 @Component({
   selector: 'app-requisition-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './requisition-detail.component.html',
   styleUrl: './requisition-detail.component.scss',
 })

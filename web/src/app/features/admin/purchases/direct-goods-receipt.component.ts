@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { INVALID_AMOUNT_MESSAGE, normaliseAmount } from '../../../shared/money.util';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -22,6 +22,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { ProductService } from '../products/product.service';
 import { SupplierService } from '../parties/supplier.service';
 import { PurchasesService } from './purchases.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 /** A line staged on the screen, carrying the labels needed to render it back to the user. */
 interface StagedLine {
@@ -53,7 +54,7 @@ interface StagedLine {
  */
 @Component({
   selector: 'app-direct-goods-receipt',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, CurrencySelectComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, DecimalPipe, CurrencySelectComponent],
   templateUrl: './direct-goods-receipt.component.html',
   styleUrl: './direct-goods-receipt.component.scss',
 })

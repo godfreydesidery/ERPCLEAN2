@@ -98,12 +98,12 @@
     <!-- Period info bar -->
     <dl class="row mb-3 small text-muted">
       <dt class="col-sm-2">Period</dt>
-      <dd class="col-sm-4">{{ vatReturn()!.periodStart }} – {{ vatReturn()!.periodEnd }}</dd>
+      <dd class="col-sm-4">{{ vatReturn()!.periodStart | appDate }} – {{ vatReturn()!.periodEnd | appDate }}</dd>
       <dt class="col-sm-2">Due Date</dt>
-      <dd class="col-sm-4">{{ vatReturn()!.dueDate }}</dd>
+      <dd class="col-sm-4">{{ vatReturn()!.dueDate | appDate }}</dd>
       @if (vatReturn()!.status === 'FILED') {
         <dt class="col-sm-2">Filed</dt>
-        <dd class="col-sm-4">{{ vatReturn()!.filingDate }} (ref: {{ vatReturn()!.filingReference }})</dd>
+        <dd class="col-sm-4">{{ vatReturn()!.filingDate | appDate }} (ref: {{ vatReturn()!.filingReference }})</dd>
         @if (vatReturn()!.postedJournalUid) {
           <dt class="col-sm-2">Posted Journal</dt>
           <dd class="col-sm-4">
@@ -386,7 +386,7 @@
               <tbody>
                 @for (l of pp.lines; track $index) {
                   <tr>
-                    <td>{{ l.originalDate }}</td>
+                    <td>{{ l.originalDate | appDate }}</td>
                     <td>{{ l.side === 'OUTPUT' ? 'Output' : 'Input' }}</td>
                     <td>
                       {{ docTypeLabel(l.documentType) }} {{ l.documentNumber ?? '' }}
@@ -432,7 +432,7 @@
                 <tbody>
                   @for (l of pp.notCarried; track $index) {
                     <tr>
-                      <td>{{ l.originalDate }}</td>
+                      <td>{{ l.originalDate | appDate }}</td>
                       <td>{{ l.side === 'OUTPUT' ? 'Output' : 'Input' }}</td>
                       <td>{{ docTypeLabel(l.documentType) }} {{ l.documentNumber ?? '' }}</td>
                       <td>{{ l.partyName ?? '—' }}</td>
@@ -456,7 +456,7 @@
         <div class="erp-card__body">
           <p class="text-muted small mb-0">
             The return's VAT against the movement on the VAT accounts for postings dated in
-            {{ t.periodStart }} – {{ t.periodEnd }} (VAT filing entries left out).
+            {{ t.periodStart | appDate }} – {{ t.periodEnd | appDate }} (VAT filing entries left out).
             @if (isDraft()) {
               Figures are as at the last recompute — recompute first for an up-to-date comparison.
             }
@@ -492,7 +492,7 @@
                   <tr>
                     <td></td>
                     <td class="small text-muted" colspan="3">
-                      {{ tieOutKindLabel(item.kind) }} — {{ item.date ?? '' }}
+                      {{ tieOutKindLabel(item.kind) }} — {{ item.date | appDate }}
                       {{ item.reference ?? '' }}
                       @if (item.description) { · {{ item.description }} }
                       @if (item.journalUid) {

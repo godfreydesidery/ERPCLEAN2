@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -18,6 +18,7 @@ import { PaginatorComponent } from '../../../../shared/paginator/paginator.compo
 import { PageMeta } from '../../../../core/api/api-response.model';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 /** Per-line entry in the capture-quote form. */
 interface QuoteLineEntry {
   rfqLineId: string;
@@ -38,7 +39,7 @@ interface QuoteLineEntry {
  */
 @Component({
   selector: 'app-rfq-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent, PaginatorComponent],
   templateUrl: './rfq-detail.component.html',
   styleUrl: './rfq-detail.component.scss',
 })

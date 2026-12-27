@@ -159,7 +159,7 @@
               @for (txn of txnsWithRunning(); track txn.uid) {
                 <tr>
                   <td class="mono">{{ txn.txnNumber }}</td>
-                  <td>{{ txn.txnDate }}</td>
+                  <td>{{ txn.txnDate | appDate }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--ok]="txn.direction === 'IN'"

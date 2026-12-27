@@ -118,7 +118,7 @@
                 [attr.aria-label]="'Open return ' + ret.returnNumber">
               <td class="mono fw-semibold">{{ ret.returnNumber }}</td>
               <td>{{ periodLabel(ret) }}</td>
-              <td>{{ ret.dueDate }}</td>
+              <td>{{ ret.dueDate | appDate }}</td>
               <td>
                 <span class="status-tag"
                       [class.status-tag--warn]="ret.status === 'DRAFT'"

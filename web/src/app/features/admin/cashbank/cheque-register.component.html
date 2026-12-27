@@ -133,8 +133,8 @@
               <td class="mono">{{ chq.chequeNumber }}</td>
               <td>{{ chq.payee }}</td>
               <td class="num mono">{{ chq.currency }} {{ fmtMoney(chq.amount) }}</td>
-              <td>{{ chq.issueDate }}</td>
-              <td>{{ chq.valueDate }}</td>
+              <td>{{ chq.issueDate | appDate }}</td>
+              <td>{{ chq.valueDate | appDate }}</td>
               <td>
                 <span class="status-tag"
                       [class.status-tag--warn]="chq.status === 'PENDING'"

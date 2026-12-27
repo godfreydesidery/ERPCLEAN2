@@ -214,7 +214,7 @@
                   <td class="mono small">{{ row.sourceRef ? (row.sourceRef.length > 12 ? (row.sourceRef.slice(0, 12) + '…') : row.sourceRef) : '—' }}</td>
                   <td class="num">{{ fmtMoney(row.taxableBase) }}</td>
                   <td class="num text-danger fw-semibold">{{ fmtMoney(row.whtAmount) }}</td>
-                  <td>{{ row.certificateDate }}</td>
+                  <td>{{ row.certificateDate | appDate }}</td>
                   <td>{{ row.remitted ? 'Remitted' : 'Unpaid' }}</td>
                 </tr>
               }
@@ -272,7 +272,7 @@
                   <td class="mono small">{{ row.sourceRef ? (row.sourceRef.length > 12 ? (row.sourceRef.slice(0, 12) + '…') : row.sourceRef) : '—' }}</td>
                   <td class="num">{{ fmtMoney(row.taxableBase) }}</td>
                   <td class="num text-success fw-semibold">{{ fmtMoney(row.whtAmount) }}</td>
-                  <td>{{ row.certificateDate }}</td>
+                  <td>{{ row.certificateDate | appDate }}</td>
                 </tr>
               }
             </tbody>

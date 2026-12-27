@@ -175,7 +175,7 @@
                     <td class="num mono">{{ l.currency }} {{ +l.principalAmount | number:'1.2-2' }}</td>
                     <td class="num mono">{{ l.currency }} {{ +l.installmentAmount | number:'1.2-2' }}</td>
                     <td class="num mono">{{ l.currency }} {{ +l.outstandingAmount | number:'1.2-2' }}</td>
-                    <td class="text-muted">{{ l.startDate }}</td>
+                    <td class="text-muted">{{ l.startDate | appDate }}</td>
                     <td>
                       <span class="status-tag"
                         [class.status-tag--ok]="l.status === 'ACTIVE'"

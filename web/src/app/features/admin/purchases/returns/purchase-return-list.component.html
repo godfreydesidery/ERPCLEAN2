@@ -98,7 +98,7 @@
                     </td>
                     <td class="small">{{ r.currency }}</td>
                     <td class="num">{{ +r.grossAmount | number:'1.2-2' }}</td>
-                    <td class="small text-muted">{{ r.createdAt | date:'dd/MM/yyyy' }}</td>
+                    <td class="small text-muted">{{ r.createdAt | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/purchase-returns/uid', r.uid]"

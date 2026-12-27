@@ -28,6 +28,7 @@ import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -51,7 +52,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-supplier-bills-list',
-  imports: [EmptyListComponent, EnumLabelPipe, 
+  imports: [AppDatePipe, EmptyListComponent, EnumLabelPipe, 
     FormsModule,
     RouterLink,
     PaginatorComponent,

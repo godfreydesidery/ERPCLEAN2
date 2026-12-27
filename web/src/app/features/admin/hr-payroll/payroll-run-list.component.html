@@ -167,7 +167,7 @@
                   <tr>
                     <td class="mono">{{ r.runNumber }}</td>
                     <td>{{ r.periodYear }}-{{ r.periodMonth | number:'2.0-0' }}</td>
-                    <td class="text-muted">{{ r.payDate }}</td>
+                    <td class="text-muted">{{ r.payDate | appDate }}</td>
                     <td>
                       <span class="status-tag"
                         [class.status-tag--ok]="r.status === 'PAID' || r.status === 'POSTED'"

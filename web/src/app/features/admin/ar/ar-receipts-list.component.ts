@@ -16,6 +16,7 @@ import { ArService } from './ar.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { formatMoney } from '../../../shared/money.util';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 const DEFAULT_SIZE = 20;
 
@@ -31,7 +32,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-ar-receipts-list',
-  imports: [EmptyListComponent, FormsModule, RouterLink, PaginatorComponent],
+  imports: [AppDatePipe, EmptyListComponent, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './ar-receipts-list.component.html',
   styleUrl: './ar-receipts-list.component.scss',
 })

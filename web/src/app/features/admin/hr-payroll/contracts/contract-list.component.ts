@@ -20,6 +20,8 @@ import { UidPickerComponent, UidOption } from '../../../../shared/uid-picker/uid
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../../shared/modal/modal.component';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { formatDate, todayLocal } from '../../../../shared/date.util';
 /**
  * Employee Contracts screen.
  * The operator picks an employee via <app-uid-picker>; the panel then lists that
@@ -29,7 +31,7 @@ import { ModalComponent } from '../../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-contract-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './contract-list.component.html',
   styleUrl: './contract-list.component.scss',
 })
@@ -216,7 +218,7 @@ export class ContractListComponent {
 
   terminate(contract: ContractDto): void {
     this.terminating.set(contract);
-    this.tLastDay.set(new Date().toISOString().slice(0, 10));
+    this.tLastDay.set(todayLocal());
     this.tReason.set('');
     this.tError.set('');
   }
@@ -243,7 +245,7 @@ export class ContractListComponent {
       next: () => {
         this.tSaving.set(false);
         this.terminating.set(null);
-        this.alerts.success('Contract terminated', `Last working day ${req.terminationDate}`);
+        this.alerts.success('Contract terminated', `Last working day ${formatDate(req.terminationDate)}`);
         this.loadContracts();
       },
       error: (err: unknown) => {

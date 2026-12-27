@@ -100,10 +100,10 @@
             </div>
           }
           <p class="text-muted small mb-3">
-            {{ r.fromDate }} to {{ r.toDate }}
+            {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             · @if (r.branchName) { Branch: {{ r.branchName }} } @else { All branches }
             · @if (r.cashierName) { Cashier: {{ r.cashierName }} } @else { All cashiers }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <h2 class="h6">By cashier</h2>
@@ -200,7 +200,7 @@
                 <tbody>
                   @for (e of visibleEvents(); track $index) {
                     <tr>
-                      <td class="small">{{ e.at | date:'dd/MM/yyyy HH:mm' }}</td>
+                      <td class="small">{{ e.at | appDate:'datetime' }}</td>
                       <td>{{ label(e.type) }}</td>
                       <td>{{ e.cashierName }}</td>
                       <td class="small">{{ e.branchName }}</td>

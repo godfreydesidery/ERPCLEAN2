@@ -347,7 +347,7 @@ describe('VatReturnDetailComponent — earlier-month documents and ledger tie-ou
     const table = el.querySelector('table[aria-label="Earlier-month documents on this return"]');
     expect(table).toBeTruthy();
     const cells = Array.from(table!.querySelectorAll('tbody td')).map((td) => td.textContent?.trim());
-    expect(cells).toContain('2026-05-20');
+    expect(cells).toContain('20-May-2026');
     expect(cells).toContain('VATR-0005');
     expect(el.textContent).toContain('of which earlier-month documents');
     expect(el.textContent).toContain('(180.00)');

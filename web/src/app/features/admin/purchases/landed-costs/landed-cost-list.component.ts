@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,13 +15,14 @@ import { LandedCostService } from './landed-cost.service';
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
 
 @Component({
   selector: 'app-landed-cost-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './landed-cost-list.component.html',
   styleUrl: './landed-cost-list.component.scss',
 })
