@@ -22,6 +22,10 @@ import 'money_entry.dart';
 
 double tipTotal(List<TipEntry> tips) => tips.fold(0, (s, t) => s + t.amount);
 
+/// The cash part of [tips]: it comes out of the change, or is collected on top.
+double cashTips(List<TipEntry> tips) =>
+    tipTotal([for (final t in tips) if (t.tenderType == TenderType.cash) t]);
+
 /// A tip worth a second look: more than a quarter of the bill (a note keyed in
 /// the wrong box), or an amount no coin makes up.
 bool tipLooksOdd(double tip, double total, String currency) =>

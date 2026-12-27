@@ -349,7 +349,8 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
               );
       final receipt = offlineReceipt(sale, tendered: tenders, minorUnits: _minor);
       if (!mounted) return;
-      Navigator.of(context).pop(receipt);
+      Navigator.of(context)
+          .pop(receipt.withVouchers(const [], cashTip: cashTips(_tips)));
     } on OfflineSaleRefused catch (e) {
       if (mounted) setState(() => _problem = e.message);
     } on ApiException catch (e) {
@@ -575,9 +576,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
   List<Widget> _tipRows(double change) {
     if (!(_resto?.tips ?? false)) return const [];
     final t = context.l10n;
-    final cash = _tips
-        .where((x) => x.tenderType == TenderType.cash)
-        .fold(0.0, (s, x) => s + x.amount);
+    final cash = cashTips(_tips);
     return [
       Row(children: [
         Expanded(
