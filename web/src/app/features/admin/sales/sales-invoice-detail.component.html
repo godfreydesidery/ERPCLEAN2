@@ -105,13 +105,13 @@
                     @if (+(inv.offerSavingAmount ?? 0) > 0) {
                       <tr>
                         <td class="text-muted">Saved with offers (incl. VAT)</td>
-                        <td class="num">{{ inv.currency }} {{ inv.offerSavingAmount }}</td>
+                        <td class="num">{{ inv.currency }} {{ fmtMoney(inv.offerSavingAmount) }}</td>
                       </tr>
                     }
                     @if (+(inv.billDiscountAmount ?? 0) > 0) {
                       <tr>
                         <td class="text-muted">Discount on the bill (incl. VAT)</td>
-                        <td class="num">{{ inv.currency }} {{ inv.billDiscountAmount }}</td>
+                        <td class="num">{{ inv.currency }} {{ fmtMoney(inv.billDiscountAmount) }}</td>
                       </tr>
                     }
                     @if (+(inv.pointsEarned ?? 0) > 0) {
@@ -122,15 +122,15 @@
                     }
                     <tr>
                       <td class="text-muted">Net</td>
-                      <td class="num">{{ inv.currency }} {{ inv.netTotalAmount }}</td>
+                      <td class="num">{{ inv.currency }} {{ fmtMoney(inv.netTotalAmount) }}</td>
                     </tr>
                     <tr>
                       <td class="text-muted">VAT</td>
-                      <td class="num">{{ inv.currency }} {{ inv.vatTotalAmount }}</td>
+                      <td class="num">{{ inv.currency }} {{ fmtMoney(inv.vatTotalAmount) }}</td>
                     </tr>
                     <tr class="fw-bold">
                       <td>Gross</td>
-                      <td class="num">{{ inv.currency }} {{ inv.grossTotalAmount }}</td>
+                      <td class="num">{{ inv.currency }} {{ fmtMoney(inv.grossTotalAmount) }}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -352,7 +352,7 @@
                           @if (line.promotionName) {
                             <span class="d-block small text-success">
                               <i class="bi bi-tag me-1" aria-hidden="true"></i>Offer: {{ line.promotionName }}
-                              (saves {{ line.promotionDiscountAmount }})
+                              (saves {{ fmtMoney(line.promotionDiscountAmount) }})
                             </span>
                           }
                           @for (s of line.serials ?? []; track $index) {
@@ -459,7 +459,7 @@
                               <p class="text-danger small mt-1 mb-0 text-end" role="alert">{{ msg }}</p>
                             }
                           } @else {
-                            {{ line.unitPriceAmount }}
+                            {{ fmtMoney(line.unitPriceAmount) }}
                             <span class="status-tag ms-1"
                                   [class.status-tag--info]="line.priceInclusive"
                                   [class.status-tag--neutral]="!line.priceInclusive">
@@ -495,7 +495,7 @@
                               <p class="text-danger small mt-1 mb-0 text-end" role="alert">{{ msg }}</p>
                             }
                           } @else if (line.lineDiscountAmount) {
-                            {{ line.lineDiscountAmount }}
+                            {{ fmtMoney(line.lineDiscountAmount) }}
                           } @else if (line.lineDiscountPercent) {
                             {{ line.lineDiscountPercent }}%
                           } @else {
@@ -506,9 +506,9 @@
                           <span class="status-tag status-tag--neutral">{{ line.vatStatus | enumLabel }}</span>
                           <span class="text-muted ms-1">{{ vatPercent(line.vatRate) }}%</span>
                         </td>
-                        <td class="num">{{ line.netAmount }}</td>
-                        <td class="num">{{ line.vatAmount }}</td>
-                        <td class="num fw-semibold">{{ line.grossAmount }}</td>
+                        <td class="num">{{ fmtMoney(line.netAmount) }}</td>
+                        <td class="num">{{ fmtMoney(line.vatAmount) }}</td>
+                        <td class="num fw-semibold">{{ fmtMoney(line.grossAmount) }}</td>
                         @if (isDraft() && canCreate()) {
                           <td class="text-nowrap">
                             @if (editingLineUid() === line.uid) {
@@ -598,7 +598,7 @@
               </div>
 
               <!-- Unit select (product-scoped: populated only after a product is selected) -->
-              <div class="col-sm-2">
+              <div class="col-sm-4">
                 <label class="form-label small text-muted mb-1" for="lineUnit">
                   Unit <span class="text-danger" aria-hidden="true">*</span>
                 </label>
@@ -627,7 +627,7 @@
               </div>
 
               <!-- Quantity -->
-              <div class="col-sm-2">
+              <div class="col-sm-4">
                 <label class="form-label small text-muted mb-1" for="lineQty">
                   Quantity <span class="text-danger" aria-hidden="true">*</span>
                 </label>
@@ -650,7 +650,7 @@
                 <label class="form-label small text-muted mb-1" for="lineUnitPrice">Price Override</label>
                 <input id="lineUnitPrice" name="lineUnitPrice" type="text"
                        class="form-control form-control-sm"
-                       [placeholder]="priceState() === 'ok' && resolvedPrice() ? resolvedPrice()! : '(list price)'"
+                       [placeholder]="priceState() === 'ok' && resolvedPrice() ? fmtMoney(resolvedPrice()) : '(list price)'"
                        [ngModel]="newLineUnitPrice()"
                        (ngModelChange)="newLineUnitPrice.set($event); clearDiscountApproval()"
                        [disabled]="addingLine()" autocomplete="off"
@@ -659,14 +659,14 @@
                 <small id="lineUnitPriceHelp" class="d-block text-muted mt-1" aria-live="polite">
                   @switch (priceState()) {
                     @case ('loading') { Fetching price… }
-                    @case ('ok') { List price {{ resolvedPrice() }} — leave blank to use it. }
+                    @case ('ok') { List price {{ fmtMoney(resolvedPrice()) }} — leave blank to use it. }
                     @case ('missing') { No price set for this product yet — enter a unit price to bill it. }
                   }
                 </small>
               </div>
 
               <!-- Discount amount (optional) -->
-              <div class="col-sm-2">
+              <div class="col-sm-4">
                 <label class="form-label small text-muted mb-1" for="lineDiscAmt">Disc. amount</label>
                 <input id="lineDiscAmt" name="lineDiscAmt" type="text" class="form-control form-control-sm"
                        placeholder="e.g. 100"
@@ -676,7 +676,7 @@
               </div>
 
               <!-- Discount percent (optional) -->
-              <div class="col-sm-2">
+              <div class="col-sm-4">
                 <label class="form-label small text-muted mb-1" for="lineDiscPct">Disc. %</label>
                 <input id="lineDiscPct" name="lineDiscPct" type="text" class="form-control form-control-sm"
                        placeholder="e.g. 5"
@@ -749,11 +749,11 @@
 
         @if (invoice(); as inv) {
           <div class="d-flex gap-4 mb-3" style="font-size:0.875rem">
-            <span>Gross: <strong class="mono">{{ inv.currency }} {{ inv.grossTotalAmount }}</strong></span>
-            <span>Paid: <strong class="mono">{{ inv.currency }} {{ totalPaid() }}</strong></span>
+            <span>Gross: <strong class="mono">{{ inv.currency }} {{ fmtMoney(inv.grossTotalAmount) }}</strong></span>
+            <span>Paid: <strong class="mono">{{ inv.currency }} {{ fmtMoney(totalPaid()) }}</strong></span>
             <span>Remaining:
               <strong class="mono" [class.text-success]="remaining() === '0.00'" [class.text-danger]="remaining() !== '0.00'">
-                {{ inv.currency }} {{ remaining() }}
+                {{ inv.currency }} {{ fmtMoney(remaining()) }}
               </strong>
             </span>
           </div>
@@ -800,11 +800,11 @@
                           <span class="status-tag"
                                 [class.status-tag--info]="pay.tenderType === 'CASH'"
                                 [class.status-tag--ok]="pay.tenderType === 'MOBILE_MONEY'">
-                            {{ pay.tenderType === 'MOBILE_MONEY' ? 'Mobile Money' : pay.tenderType === 'DEPOSIT' ? 'Booking deposit' : pay.tenderType }}
+                            {{ pay.tenderType === 'MOBILE_MONEY' ? 'Mobile Money' : pay.tenderType === 'DEPOSIT' ? 'Booking deposit' : (pay.tenderType | enumLabel) }}
                           </span>
                         </td>
-                        <td class="num">{{ pay.amount }}</td>
-                        <td class="num">{{ pay.changeAmount }}</td>
+                        <td class="num">{{ fmtMoney(pay.amount) }}</td>
+                        <td class="num">{{ fmtMoney(pay.changeAmount) }}</td>
                         <td class="small text-muted">{{ pay.reference ?? '—' }}</td>
                         <td class="small text-muted">{{ (pay.receivedAt ?? pay.createdAt) | appDate:'datetime' }}</td>
                         @if (isDraft() && canSettle()) {
@@ -812,7 +812,7 @@
                             <button type="button" class="btn btn-sm btn-outline-danger"
                                     [disabled]="rowBusyPaymentUid() !== null"
                                     (click)="removePayment(pay)"
-                                    [attr.aria-label]="'Remove payment of ' + pay.amount">
+                                    [attr.aria-label]="'Remove payment of ' + fmtMoney(pay.amount)">
                               @if (rowBusyPaymentUid() === pay.uid) {
                                 <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                               } @else {

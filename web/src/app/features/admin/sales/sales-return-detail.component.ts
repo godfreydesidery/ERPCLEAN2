@@ -7,6 +7,7 @@ import { SalesReturnDto } from '../models/sales-orders.model';
 import { SalesOrdersService } from './sales-orders.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -47,11 +48,7 @@ export class SalesReturnDetailComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  /** Coerce money: handles both number and string on the wire. */
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  protected readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

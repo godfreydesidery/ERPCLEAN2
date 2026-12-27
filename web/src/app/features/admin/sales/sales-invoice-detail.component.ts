@@ -52,6 +52,7 @@ import {
   linesNamedIn,
 } from './expired-approval';
 import { concat, last } from 'rxjs';
+import { formatMoney } from '../../../shared/money.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -289,6 +290,8 @@ export class SalesInvoiceDetailComponent {
   readonly fiscalIssueLabel = computed(() =>
     this.fiscalReceipt() ? 'Retry EFD receipt' : 'Issue EFD receipt',
   );
+
+  protected readonly fmtMoney = formatMoney;
 
   /** Running paid total from server-returned payment amounts. */
   readonly totalPaid = computed(() =>

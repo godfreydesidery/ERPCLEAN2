@@ -34,6 +34,7 @@ import { LookupFailure, lookupFailure } from '../../../shared/lookup-access';
 import { BatchFieldsComponent } from './batches/batch-fields.component';
 import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 /** Display label for an on-hand row — always built from the denormalised fields. */
 function rowProductLabel(row: StockOnHandDto): string {
   return `${row.productCode} — ${row.productName}`;
@@ -926,8 +927,7 @@ export class StockListComponent {
 
   fmtMoney(v: number | string | null | undefined): string {
     if (v === null || v === undefined) return '—';   // hidden: caller lacks the valuation permission
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
+    return formatMoney(v);
   }
 
   // ── Display helpers ───────────────────────────────────────────────────────────

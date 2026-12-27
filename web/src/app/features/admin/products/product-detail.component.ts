@@ -40,6 +40,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 import { RecipeCardComponent } from './recipe-card.component';
 import { MedicineCardComponent } from '../pharmacy/medicine-card.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const YIELD_ERROR = 'The usable part must be above 0 and at most 100 percent.';
@@ -57,6 +58,8 @@ const YIELD_ERROR = 'The usable part must be above 0 and at most 100 percent.';
   styleUrl: './product-detail.component.scss',
 })
 export class ProductDetailComponent {
+  protected readonly fmtMoney = formatMoney;
+
   private readonly productService = inject(ProductService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);

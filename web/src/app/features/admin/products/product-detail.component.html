@@ -749,7 +749,7 @@
                       <tr>
                         <td>{{ priceListLabel(pp) }}</td>
                         <td>{{ priceUnitLabel(pp) }}</td>
-                        <td class="num mono">{{ pp.price.amount }} {{ pp.price.currency }}</td>
+                        <td class="num mono">{{ fmtMoney(pp.price.amount) }} {{ pp.price.currency }}</td>
                         <td>
                           <span class="status-tag"
                                 [class.status-tag--info]="priceIncludesVat(pp)"

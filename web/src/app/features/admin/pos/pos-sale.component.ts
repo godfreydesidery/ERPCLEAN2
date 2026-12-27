@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { normaliseAmount, parseAmount } from '../../../shared/money.util';
+import { formatMoney, normaliseAmount, parseAmount } from '../../../shared/money.util';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -361,12 +361,12 @@ export class PosSaleComponent {
       const value = parseAmount(this.billValue()) ?? 0;
       return this.billKind() === 'PERCENT'
         ? `A discount of ${value}% off the whole bill needs a supervisor's approval.`
-        : `A discount of ${value.toFixed(2)} off the whole bill needs a supervisor's approval.`;
+        : `A discount of ${formatMoney(value)} off the whole bill needs a supervisor's approval.`;
     }
     const line = this.lines().find((l) => l.id === this.approvalLineId());
     if (!line) return '';
     const product = line.productName || 'this item';
-    return `A discount of ${(+line.lineDiscountAmount || 0).toFixed(2)} on ${product} needs a supervisor's approval.`;
+    return `A discount of ${formatMoney(+line.lineDiscountAmount || 0)} on ${product} needs a supervisor's approval.`;
   });
 
   // ── Permission ─────────────────────────────────────────────────────────────

@@ -15,6 +15,7 @@ import type { SalesReturnPage } from './sales-orders.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -139,9 +140,5 @@ export class SalesReturnListComponent {
     return r.returnNumber ?? 'PENDING';
   }
 
-  /** Coerce money: handles both number and string on the wire. */
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 }
