@@ -35,6 +35,7 @@ import { RestaurantRidersComponent } from './restaurant-riders.component';
 import { RestaurantService } from './restaurant.service';
 
 import { ConfirmService } from '../../../core/feedback/confirm.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /** One row of the routing grid: a product category and the station it prints at ('' = default). */
 interface RouteRow {
   category: string;
@@ -48,7 +49,7 @@ interface RouteRow {
  */
 @Component({
   selector: 'app-restaurant-setup',
-  imports: [FormsModule, RestaurantModifiersComponent, RestaurantChargesComponent, RestaurantRidersComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RestaurantModifiersComponent, RestaurantChargesComponent, RestaurantRidersComponent],
   templateUrl: './restaurant-setup.component.html',
   styleUrl: './restaurant-setup.component.scss',
 })

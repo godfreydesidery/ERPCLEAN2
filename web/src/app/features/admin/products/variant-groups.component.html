@@ -75,9 +75,9 @@
 
   @if (creating()) {
     <app-modal title="New variant group" size="md" [busy]="busy()" (closed)="creating.set(false)">
-      <form (ngSubmit)="create()" aria-label="New variant group">
+      <form appRequiredFields (ngSubmit)="create()" aria-label="New variant group">
         <label class="form-label" for="groupName">Name shared by all variants</label>
-        <input id="groupName" name="groupName" class="form-control mb-3" maxlength="160" placeholder="e.g. Phone X"
+        <input id="groupName" required name="groupName" class="form-control mb-3" maxlength="160" placeholder="e.g. Phone X"
                autocomplete="off" [ngModel]="name()" (ngModelChange)="name.set($event)" />
         <fieldset>
           <legend class="form-label fs-6">Varies by</legend>

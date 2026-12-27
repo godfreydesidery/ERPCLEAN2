@@ -19,7 +19,7 @@
                 [(ngModel)]="filterAction">
           <option value="">Any action</option>
           @for (a of auditActions; track a) {
-            <option [value]="a">{{ a }}</option>
+            <option [value]="a">{{ a | enumLabel }}</option>
           }
         </select>
       </div>
@@ -49,11 +49,11 @@
                [(ngModel)]="filterTo" />
       </div>
       <div class="col-sm-6 col-md-1 d-flex gap-1">
-        <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
+        <button type="submit" class="btn btn-primary btn-sm w-100 text-nowrap">Filter</button>
       </div>
     </div>
     <div class="mt-2">
-      <button type="button" class="btn btn-link btn-sm p-0 text-muted"
+      <button type="button" class="btn btn-link btn-sm p-0 text-muted text-nowrap"
               (click)="clearFilter()">Clear filters</button>
     </div>
   </form>
@@ -122,7 +122,7 @@
                   </td>
                   <td class="small">
                     @if (entry.targetType) {
-                      <span class="text-muted">{{ entry.targetType }}</span>
+                      <span class="text-muted">{{ entry.targetType | enumLabel }}</span>
                     } @else {
                       <span class="text-muted">—</span>
                     }

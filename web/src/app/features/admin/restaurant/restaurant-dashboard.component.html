@@ -126,9 +126,9 @@
 
     @if (data(); as d) {
       <p class="text-muted small mb-3">
-        {{ d.fromDate === d.toDate ? d.fromDate : d.fromDate + ' to ' + d.toDate }}
+        {{ d.fromDate | appDate }}{{ d.fromDate === d.toDate ? '' : ' to ' + (d.toDate | appDate) }}
         · {{ d.branchName ?? 'All branches' }} · Amounts in {{ d.currency }}
-        · Compared with {{ d.previousFromDate === d.previousToDate ? d.previousFromDate : d.previousFromDate + ' to ' + d.previousToDate }}
+        · Compared with {{ d.previousFromDate | appDate }}{{ d.previousFromDate === d.previousToDate ? '' : ' to ' + (d.previousToDate | appDate) }}
       </p>
 
       <!-- KPI tiles -->

@@ -14,13 +14,14 @@ import { BatchContextService } from './batch-context.service';
 import { GiveBatchComponent } from './give-batch.component';
 import { BatchReportRow, BatchReportStatus, BatchReportSummary } from './stock-batch.model';
 import { StockBatchService } from './stock-batch.service';
+import { EmptyListComponent } from '../../../../shared/empty-list/empty-list.component';
 
 const DEFAULT_SIZE = 20;
 
 /** Batch report. Route: /admin/stock/batches. */
 @Component({
   selector: 'app-stock-batch-list',
-  imports: [FormsModule, RouterLink, AppDatePipe, PaginatorComponent, UidPickerComponent, GiveBatchComponent],
+  imports: [EmptyListComponent, FormsModule, RouterLink, AppDatePipe, PaginatorComponent, UidPickerComponent, GiveBatchComponent],
   templateUrl: './stock-batch-list.component.html',
   styleUrl: './stock-batch-list.component.scss',
 })
@@ -112,6 +113,13 @@ export class StockBatchListComponent {
 
   onStatus(status: BatchReportStatus): void {
     this.status.set(status);
+    this.load(0);
+  }
+
+  clearFilters(): void {
+    this.branchUid.set('');
+    this.productUid.set('');
+    this.status.set('ALL');
     this.load(0);
   }
 

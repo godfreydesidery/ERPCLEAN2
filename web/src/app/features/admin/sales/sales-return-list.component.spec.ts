@@ -143,14 +143,14 @@ describe('SalesReturnListComponent — numeric money guard', () => {
   it('fmtMoney coerces string wire value to 2dp', async () => {
     const comp = TestBed.createComponent(SalesReturnListComponent).componentInstance;
     await vi.runAllTimersAsync();
-    // String "1080" from wire → "1080.00"
-    expect(comp.fmtMoney('1080')).toBe('1080.00');
+    // String "1080" from wire → "1,080.00"
+    expect(comp.fmtMoney('1080')).toBe('1,080.00');
   });
 
   it('fmtMoney coerces numeric wire value to 2dp', async () => {
     const comp = TestBed.createComponent(SalesReturnListComponent).componentInstance;
     await vi.runAllTimersAsync();
-    expect(comp.fmtMoney(1080)).toBe('1080.00');
+    expect(comp.fmtMoney(1080)).toBe('1,080.00');
   });
 
   it('fmtMoney returns "0.00" for null/undefined', async () => {

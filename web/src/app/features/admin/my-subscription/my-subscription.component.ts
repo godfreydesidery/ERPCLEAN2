@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -12,6 +12,8 @@ import {
 import { SubscriptionInvoiceComponent } from '../platform/subscription-invoice.component';
 import { MySubscriptionService } from './my-subscription.service';
 import { UPGRADE_SENT_MESSAGE, upgradeErrorMessage } from './upgrade-request';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 /**
  * Tenant administrator's own subscription (ADR-0075): plan, status, usage against limits, modules
@@ -20,7 +22,7 @@ import { UPGRADE_SENT_MESSAGE, upgradeErrorMessage } from './upgrade-request';
  */
 @Component({
   selector: 'app-my-subscription',
-  imports: [FormsModule, DatePipe, DecimalPipe, SubscriptionInvoiceComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, SubscriptionInvoiceComponent],
   templateUrl: './my-subscription.component.html',
   styleUrl: '../platform/tenant-list.component.scss',
 })

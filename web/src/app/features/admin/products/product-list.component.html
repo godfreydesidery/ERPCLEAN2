@@ -16,7 +16,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -133,7 +133,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New product" size="xl" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createProductForm" (ngSubmit)="create()" aria-label="Create product">
+          <form appRequiredFields id="createProductForm" (ngSubmit)="create()" aria-label="Create product">
 
             <!-- Row 1: code (optional), name, type, base unit, submit -->
             <div class="row g-2 align-items-end mb-2">
@@ -282,10 +282,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-box-seam" aria-hidden="true"></i>
+          <app-empty-list icon="bi-box-seam" [filtered]="!!searchQ().trim()" (cleared)="clearSearch()">
             No products yet. Add one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

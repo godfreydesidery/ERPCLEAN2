@@ -131,7 +131,7 @@ describe('OtherPartyListComponent — BR-PARTY-04 client-side guard', () => {
 
     comp.create();
 
-    expect(comp.formError()).toBe('A business party must have a TIN (BR-PARTY-04).');
+    expect(comp.formError()).toBe('A business must have a TIN.');
     expect(createSpy).not.toHaveBeenCalled();
   });
 

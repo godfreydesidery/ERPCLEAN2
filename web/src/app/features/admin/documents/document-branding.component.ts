@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { SlicePipe } from '@angular/common';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { DocumentsService } from './documents.service';
@@ -9,6 +8,8 @@ import {
   DocumentBrandingDto,
   UpdateDocumentBrandingRequest,
 } from './models/documents.model';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
@@ -20,7 +21,7 @@ type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-document-branding',
-  imports: [FormsModule, SlicePipe],
+  imports: [RequiredFieldsDirective, AppDatePipe, FormsModule],
   templateUrl: './document-branding.component.html',
   styleUrl: './document-branding.component.scss',
 })

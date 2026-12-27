@@ -12,6 +12,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { reasonFrom } from './product-variant.service';
 import { ScaleLabel, ScaleLabelDetails, ScaleLabelService } from './scale-label.service';
 import { ScaleLayout, ScaleValueKind, digits, layoutProblem, readScaleLabel, usualDecimals, usualLayout } from './scale-label.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** The form. Starts count from 1 here; the API counts from 0. */
 interface ScaleForm {
@@ -35,7 +36,7 @@ const IN_HOUSE_PREFIX = '29';
 /** Scale labels (#494): tells the till how to read the weight or price on a scale's barcode. */
 @Component({
   selector: 'app-scale-labels',
-  imports: [FormsModule, ModalComponent],
+  imports: [RequiredFieldsDirective, FormsModule, ModalComponent],
   templateUrl: './scale-labels.component.html',
 })
 export class ScaleLabelsComponent {

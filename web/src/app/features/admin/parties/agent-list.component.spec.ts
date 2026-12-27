@@ -102,7 +102,7 @@ describe('AgentListComponent — BR-PARTY-10/11 client-side guards', () => {
 
     comp.create();
 
-    expect(comp.formError()).toBe('An internal agent must reference an app user (BR-PARTY-10).');
+    expect(comp.formError()).toBe('Choose the user this internal agent is.');
     expect(createSpy).not.toHaveBeenCalled();
   });
 

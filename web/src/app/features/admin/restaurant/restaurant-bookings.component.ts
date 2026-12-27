@@ -24,6 +24,7 @@ import {
 } from './restaurant-page';
 import { RestaurantReportService } from './restaurant-report.service';
 import { RestaurantService } from './restaurant.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 const VOID_PERMISSION = 'RESTAURANT.ORDER.VOID';
 
@@ -41,6 +42,7 @@ interface TableDay {
 @Component({
   selector: 'app-restaurant-bookings',
   imports: [
+    RequiredFieldsDirective,
     FormsModule,
     ManagerApprovalDialogComponent,
     ModalComponent,

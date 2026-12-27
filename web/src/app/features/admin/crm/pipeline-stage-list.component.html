@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -53,7 +53,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New pipeline stage" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createStageForm"
+      <form appRequiredFields id="createStageForm"
             (ngSubmit)="create()" aria-label="Create pipeline stage">
         <div>
           <div class="row g-2 mb-2">
@@ -61,7 +61,7 @@
               <label class="form-label small text-muted mb-1" for="newName">
                 Stage Name <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="newName" name="newName" type="text" class="form-control"
+              <input id="newName" required name="newName" type="text" class="form-control"
                      placeholder="e.g. Qualification"
                      [ngModel]="newName()" (ngModelChange)="newName.set($event)"
                      [disabled]="saving()" autocomplete="off" />
@@ -70,7 +70,7 @@
               <label class="form-label small text-muted mb-1" for="newDisplayOrder">
                 Order <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="newDisplayOrder" name="newDisplayOrder" type="number" class="form-control"
+              <input id="newDisplayOrder" required name="newDisplayOrder" type="number" class="form-control"
                      placeholder="10" min="1" step="1"
                      [ngModel]="newDisplayOrder()" (ngModelChange)="newDisplayOrder.set($event)"
                      [disabled]="saving()" />
@@ -79,7 +79,7 @@
               <label class="form-label small text-muted mb-1" for="newDefaultProbability">
                 Default Win % <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="newDefaultProbability" name="newDefaultProbability" type="number" class="form-control"
+              <input id="newDefaultProbability" required name="newDefaultProbability" type="number" class="form-control"
                      placeholder="50" min="0" max="100" step="1"
                      [ngModel]="newDefaultProbability()" (ngModelChange)="newDefaultProbability.set($event)"
                      [disabled]="saving()" />

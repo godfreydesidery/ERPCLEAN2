@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,6 +14,7 @@ import { ApprovalsService } from './approvals.service';
 import { documentTypeLabel, documentTypeRoute } from './document-type.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -28,7 +29,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-approval-request-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './approval-request-detail.component.html',
   styleUrl: './approval-request-detail.component.scss',
 })

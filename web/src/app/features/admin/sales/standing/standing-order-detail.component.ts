@@ -8,6 +8,7 @@ import { StandingOrderDto } from './standing-order.model';
 import { StandingOrderService } from './standing-order.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -25,7 +26,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-standing-order-detail',
-  imports: [EnumLabelPipe, RouterLink, DecimalPipe],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './standing-order-detail.component.html',
   styleUrl: './standing-order-detail.component.scss',
 })

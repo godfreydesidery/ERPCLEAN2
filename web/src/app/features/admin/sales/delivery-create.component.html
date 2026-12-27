@@ -26,7 +26,7 @@
           &mdash; {{ o.currency }}
         </p>
 
-        <form (ngSubmit)="submit()" aria-label="Create delivery">
+        <form appRequiredFields (ngSubmit)="submit()" aria-label="Create delivery">
           <div class="erp-card mb-3">
             <div class="erp-card__head"><h2>Header</h2></div>
             <div class="erp-card__body">
@@ -35,7 +35,7 @@
                   <label for="deliveryDate">
                     Delivery Date <span class="text-danger" aria-hidden="true">*</span>
                   </label>
-                  <input id="deliveryDate" name="deliveryDate" type="date" class="form-control"
+                  <input id="deliveryDate" required name="deliveryDate" type="date" class="form-control"
                          [ngModel]="deliveryDate()" (ngModelChange)="deliveryDate.set($event)"
                          [disabled]="saving()" />
                 </div>

@@ -18,6 +18,7 @@ import {
   reasonLabel,
 } from './write-off.model';
 import { WriteOffService } from './write-off.service';
+import { EmptyListComponent } from '../../../../shared/empty-list/empty-list.component';
 
 const DEFAULT_SIZE = 20;
 
@@ -27,7 +28,7 @@ const DEFAULT_SIZE = 20;
  */
 @Component({
   selector: 'app-write-off-list',
-  imports: [FormsModule, RouterLink, AppDatePipe, EnumLabelPipe, PaginatorComponent],
+  imports: [EmptyListComponent, FormsModule, RouterLink, AppDatePipe, EnumLabelPipe, PaginatorComponent],
   templateUrl: './write-off-list.component.html',
 })
 export class WriteOffListComponent {

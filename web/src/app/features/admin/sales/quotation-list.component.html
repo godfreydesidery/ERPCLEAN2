@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -39,6 +39,12 @@
   @if (selectedCompanyId()) {
     <!-- Toolbar -->
     <div class="erp-toolbar">
+      <div class="erp-field erp-toolbar__search" style="max-width:320px">
+        <label for="quoteSearch">Search</label>
+        <input id="quoteSearch" name="quoteSearch" type="search" class="form-control"
+               placeholder="Customer, number or branch…" autocomplete="off"
+               [ngModel]="searchQ()" (ngModelChange)="searchQ.set($event)" />
+      </div>
       <span class="erp-toolbar__spacer"></span>
       @if (canCreate()) {
         <button type="button" class="btn btn-primary"
@@ -53,14 +59,14 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New quotation" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createQuoteForm" (ngSubmit)="create()" aria-label="Create quotation">
+          <form appRequiredFields id="createQuoteForm" (ngSubmit)="create()" aria-label="Create quotation">
             <div class="erp-form-grid">
               <!-- Customer picker -->
               <div class="erp-field position-relative">
                 <label for="customerSearch">
                   Customer <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="customerSearch" name="customerSearch" type="search"
+                <input id="customerSearch" required name="customerSearch" type="search"
                        class="form-control"
                        placeholder="Search by name or code…"
                        [ngModel]="customerSearchQ()"
@@ -110,7 +116,7 @@
                 <label for="newQuoteDate">
                   Quote Date <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newQuoteDate" name="newQuoteDate" type="date" class="form-control"
+                <input id="newQuoteDate" required name="newQuoteDate" type="date" class="form-control"
                        [ngModel]="newQuoteDate()" (ngModelChange)="newQuoteDate.set($event)"
                        [disabled]="saving()" />
               </div>
@@ -120,7 +126,7 @@
                 <label for="newValidUntil">
                   Valid Until <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newValidUntil" name="newValidUntil" type="date" class="form-control"
+                <input id="newValidUntil" required name="newValidUntil" type="date" class="form-control"
                        [ngModel]="newValidUntil()" (ngModelChange)="newValidUntil.set($event)"
                        [disabled]="saving()" />
               </div>
@@ -215,17 +221,31 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-file-earmark-text"></i>
+          <app-empty-list icon="bi-file-earmark-text" [filtered]="!!searchQ().trim()" (cleared)="searchQ.set('')">
             No quotations yet. Create one above.
-          </div>
+          </app-empty-list>
+          @if (searchQ().trim() && meta().totalPages > 1) {
+            <p class="text-muted small text-center">
+              The search looks at this page only. Clear it and page through for more.
+            </p>
+          }
         } @else {
+          @if (searchQ().trim() && meta().totalPages > 1) {
+            <p class="text-muted small mb-2">
+              <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+              The search looks at this page only ({{ filteredRows().length }} of {{ rows().length }} shown). Page through for more.
+            </p>
+          }
           <div class="erp-table-wrap">
             <table class="erp-table">
               <caption class="visually-hidden">Quotations</caption>
               <thead>
                 <tr>
                   <th scope="col">Quote #</th>
+                  <th scope="col">Customer</th>
+                  @if (branchNames().size > 0) {
+                    <th scope="col">Branch</th>
+                  }
                   <th scope="col">Status</th>
                   <th scope="col">Quote Date</th>
                   <th scope="col">Valid Until</th>
@@ -234,9 +254,13 @@
                 </tr>
               </thead>
               <tbody>
-                @for (q of rows(); track q.uid) {
+                @for (q of filteredRows(); track q.uid) {
                   <tr>
                     <td class="mono">{{ quoteLabel(q) }}</td>
+                    <td>{{ q.customerName ?? '—' }}</td>
+                    @if (branchNames().size > 0) {
+                      <td>{{ branchName(q) || '—' }}</td>
+                    }
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="q.status === 'ACCEPTED'"
@@ -247,13 +271,13 @@
                         {{ q.status | enumLabel }}
                       </span>
                     </td>
-                    <td>{{ q.quoteDate }}</td>
-                    <td>{{ q.validUntil }}</td>
+                    <td>{{ q.quoteDate | appDate }}</td>
+                    <td>{{ q.validUntil | appDate }}</td>
                     <td class="num">{{ q.currency }} {{ +q.grossTotalAmount | number:'1.2-2' }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/quotations/uid', q.uid]"
-                         [attr.aria-label]="'Open quotation ' + quoteLabel(q)">
+                         [attr.aria-label]="'Open quotation ' + quoteLabel(q) + (q.customerName ? ' for ' + q.customerName : '')">
                         <i class="bi bi-eye me-1" aria-hidden="true"></i>Open
                       </a>
                     </td>

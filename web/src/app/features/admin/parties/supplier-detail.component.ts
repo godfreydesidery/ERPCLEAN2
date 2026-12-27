@@ -16,11 +16,13 @@ import { TaxService } from '../tax/tax.service';
 import { WhtTypeDto } from '../tax/models/tax.model';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 @Component({
   selector: 'app-supplier-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './supplier-detail.component.html',
   styleUrl: './supplier-detail.component.scss',
 })

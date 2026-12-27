@@ -87,9 +87,9 @@
             </div>
           }
           <p class="text-muted small mb-3">
-            {{ r.fromDate }} to {{ r.toDate }}
+            {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             · @if (r.branchName) { Branch: {{ r.branchName }} } @else { All branches }
-            · Times in minutes · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Times in minutes · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           @if (r.total.linesSent > 0 && r.total.linesReady === 0) {
             <p class="alert alert-info small" role="status">

@@ -10,6 +10,7 @@ import { PRODUCT_PICKER_SEARCH_SIZE, ProductService } from '../products/product.
 import { MasterStatus, ModifierGroupDto, ProductRef } from './models/restaurant.model';
 import { RestaurantService } from './restaurant.service';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** One option row in the editor. */
 interface OptionRow {
@@ -26,7 +27,7 @@ interface OptionRow {
  */
 @Component({
   selector: 'app-restaurant-modifiers',
-  imports: [ModalComponent, FormsModule, UidPickerComponent],
+  imports: [RequiredFieldsDirective, ModalComponent, FormsModule, UidPickerComponent],
   templateUrl: './restaurant-modifiers.component.html',
   styles: ['.offered-on-picker { max-width: 360px; }'],
 })

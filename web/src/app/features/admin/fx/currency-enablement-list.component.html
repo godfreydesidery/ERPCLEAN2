@@ -33,7 +33,7 @@
   @if (state() === 'idle' && !canManage()) {
     <div class="alert alert-info py-2 mb-3" role="note">
       <i class="bi bi-info-circle" aria-hidden="true"></i>
-      You can view currency settings but do not have permission to change them (CURRENCY.MANAGE required).
+      You can view currency settings but do not have permission to change them.
     </div>
   }
 
@@ -73,7 +73,7 @@
       @if (isEmpty()) {
         <div class="erp-empty" aria-live="polite">
           <i class="bi bi-coin"></i>
-          No currencies found in the global catalogue.
+          No currencies found.
         </div>
       } @else {
         <div class="erp-table-wrap">

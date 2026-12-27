@@ -207,10 +207,10 @@
 
           <h2 class="h5">Stock Movement {{ isSummary() ? 'Summary' : 'Detail' }}</h2>
           <p class="text-muted small mb-1">
-            Period: {{ r.fromDate }} to {{ r.toDate }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             @if (r.branchName) { · Branch: {{ r.branchName }} } @else { · All branches }
             @if (r.productLabel) { · Product: {{ r.productLabel }} }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <!--
             Printed on the page on purpose: without it a reader cannot tell why
@@ -306,7 +306,7 @@
                   }
                   @for (row of r.detailRows; track row.movementUid) {
                     <tr>
-                      <td class="small">{{ row.occurredAt | date:'dd/MM/yyyy HH:mm' }}</td>
+                      <td class="small">{{ row.occurredAt | appDate:'datetime' }}</td>
                       <td class="mono">{{ row.productCode }}</td>
                       <td>{{ row.productName }}</td>
                       <td class="small text-muted">{{ row.unitLabel ?? '—' }}</td>

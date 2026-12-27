@@ -13,6 +13,7 @@ import { CrmService } from './crm.service';
 import { CreateOpportunityRequest, LeadDto, PipelineStageDto } from './models/crm.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * Opportunity create screen. Route: /admin/crm/opportunities/create
@@ -20,7 +21,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
  */
 @Component({
   selector: 'app-opportunity-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './opportunity-create.component.html',
   styleUrl: './opportunity-create.component.scss',
 })
@@ -140,7 +141,7 @@ export class OpportunityCreateComponent {
     const currency = this.fCurrency().trim();
 
     if (!title) { this.formError.set('Title is required.'); return; }
-    if (!customerUid) { this.formError.set('Customer UID is required.'); return; }
+    if (!customerUid) { this.formError.set('Choose the customer.'); return; }
     if (!stageUid) { this.formError.set('Pipeline stage is required.'); return; }
     if (!currency) { this.formError.set('Currency is required.'); return; }
 

@@ -12,11 +12,12 @@ import { PrescriptionDto } from './pharmacy.model';
 import { injectPharmacyCompany } from './pharmacy-company';
 import { PharmacyService } from './pharmacy.service';
 import { PrescriptionFormComponent } from './prescription-form.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 
 /** Prescriptions on file (ADR-0087). Gated: PHARMACY.PRESCRIPTION.VIEW; recording needs `.RECORD`. */
 @Component({
   selector: 'app-prescription-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent, PrescriptionFormComponent, RestaurantStateComponent],
+  imports: [EmptyListComponent, FormsModule, RouterLink, PaginatorComponent, PrescriptionFormComponent, RestaurantStateComponent],
   template: `
     <section class="admin-page">
       <header class="erp-page-head">
@@ -46,7 +47,9 @@ import { PrescriptionFormComponent } from './prescription-form.component';
       <app-restaurant-state [state]="state()" what="prescriptions" />
       @if (state() === 'idle') {
         @if (rows().length === 0) {
-          <div class="erp-empty"><i class="bi bi-prescription2" aria-hidden="true"></i> No prescriptions found.</div>
+          <app-empty-list icon="bi-prescription2" [filtered]="!!q().trim()" (cleared)="q.set(''); load(0)">
+            No prescriptions yet.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

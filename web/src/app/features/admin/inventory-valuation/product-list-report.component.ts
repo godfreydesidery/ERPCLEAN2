@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +20,7 @@ import {
 } from './models/product-stock-report.model';
 import { ProductStockReportService } from './product-stock-report.service';
 import { todayLocal } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -42,7 +42,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-product-list-report',
-  imports: [FormsModule, DatePipe, RouterLink, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './product-list-report.component.html',
   styleUrl: './product-list-report.component.scss',
 })

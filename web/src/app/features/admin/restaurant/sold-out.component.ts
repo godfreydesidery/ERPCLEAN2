@@ -16,6 +16,7 @@ import {
   injectItemSearch,
 } from './restaurant-page';
 import { RestaurantService } from './restaurant.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * Sold out today (ADR-0085 A-1): items the kitchen has run out of, or has only a few left of. It
@@ -24,7 +25,7 @@ import { RestaurantService } from './restaurant.service';
  */
 @Component({
   selector: 'app-sold-out',
-  imports: [FormsModule, AppDatePipe, UidPickerComponent, RestaurantBranchComponent, RestaurantStateComponent],
+  imports: [RequiredFieldsDirective, FormsModule, AppDatePipe, UidPickerComponent, RestaurantBranchComponent, RestaurantStateComponent],
   templateUrl: './sold-out.component.html',
 })
 export class SoldOutComponent {

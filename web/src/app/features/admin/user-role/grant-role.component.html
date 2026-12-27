@@ -13,7 +13,7 @@
       <h2>Grant a Role</h2>
     </div>
     <div class="erp-card__body">
-      <form (ngSubmit)="grant()" aria-label="Grant role to user">
+      <form appRequiredFields (ngSubmit)="grant()" aria-label="Grant role to user">
 
         @switch (rolesState()) {
           @case ('loading') {
@@ -26,7 +26,7 @@
           }
           @default {
             <div class="row g-2 align-items-end">
-              <div class="col-sm-4">
+              <div class="col-sm-6 col-lg-3">
                 <label class="form-label small text-muted mb-1" for="grantUserUid">User</label>
                 <app-uid-picker id="grantUserUid" name="grantUserUid"
                                 [(ngModel)]="userUid"
@@ -34,7 +34,7 @@
                                 placeholder="Select user"
                                 [required]="true" />
               </div>
-              <div class="col-sm-3">
+              <div class="col-sm-6 col-lg-3">
                 <label class="form-label small text-muted mb-1" for="grantRole">Role</label>
                 <select id="grantRole" name="grantRole" class="form-select"
                         [(ngModel)]="roleUid" required [disabled]="saving()">
@@ -44,7 +44,7 @@
                   }
                 </select>
               </div>
-              <div class="col-sm-3">
+              <div class="col-sm-6 col-lg-3">
                 <label class="form-label small text-muted mb-1" for="grantCompanyUid">Company</label>
                 <app-uid-picker id="grantCompanyUid" name="grantCompanyUid"
                                 [ngModel]="companyUid()"
@@ -53,27 +53,25 @@
                                 placeholder="Select company"
                                 [required]="true" />
               </div>
-              <div class="col-sm-2">
-                <button type="submit" class="btn btn-primary w-100" [disabled]="saving()">
-                  @if (saving()) {
-                    <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                    Granting…
-                  } @else {
-                    Grant
-                  }
-                </button>
-              </div>
-            </div>
-            <div class="row g-2 mt-0">
-              <div class="col-sm-4">
+              <div class="col-sm-6 col-lg-3">
                 <label class="form-label small text-muted mb-1" for="grantBranchUid">
                   Branch <span class="text-muted">(optional)</span>
                 </label>
                 <app-uid-picker id="grantBranchUid" name="grantBranchUid"
                                 [(ngModel)]="branchUid"
                                 [options]="branchOptions()"
-                                placeholder="Leave blank for company-level" />
+                                placeholder="All branches of the company" />
               </div>
+            </div>
+            <div class="mt-3">
+              <button type="submit" class="btn btn-primary" [disabled]="saving()">
+                @if (saving()) {
+                  <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                  Granting…
+                } @else {
+                  Grant
+                }
+              </button>
             </div>
           }
         }
@@ -141,7 +139,7 @@
                         <td class="mono">{{ g.roleCode }}</td>
                         <td class="small">{{ companyName()(g.companyUid) }}</td>
                         <td class="small text-muted">{{ g.branchUid ? branchName()(g.branchUid) : '—' }}</td>
-                        <td class="small">{{ g.grantedAt }}</td>
+                        <td class="small">{{ g.grantedAt | appDate:'datetime' }}</td>
                         <td>
                           <button type="button" class="btn btn-sm btn-outline-danger"
                                   [disabled]="revokeUid() !== null"

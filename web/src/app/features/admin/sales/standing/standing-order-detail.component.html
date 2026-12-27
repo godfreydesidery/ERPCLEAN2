@@ -112,15 +112,15 @@
               <dd class="col-sm-9">{{ so.frequency }}</dd>
 
               <dt class="col-sm-3 text-muted">Start Date</dt>
-              <dd class="col-sm-9">{{ so.startDate }}</dd>
+              <dd class="col-sm-9">{{ so.startDate | appDate }}</dd>
 
               <dt class="col-sm-3 text-muted">End Date</dt>
-              <dd class="col-sm-9">{{ so.endDate ?? '—' }}</dd>
+              <dd class="col-sm-9">{{ (so.endDate | appDate) || '—' }}</dd>
 
               <dt class="col-sm-3 text-muted">Next Run</dt>
               <dd class="col-sm-9">
                 @if (so.nextRunDate) {
-                  <strong>{{ so.nextRunDate }}</strong>
+                  <strong>{{ so.nextRunDate | appDate }}</strong>
                 } @else {
                   —
                 }

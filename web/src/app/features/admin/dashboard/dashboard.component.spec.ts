@@ -755,3 +755,33 @@ describe('DashboardComponent — branch picker and cash split', () => {
     expect(text).toContain('Not converted: USD 1,200.00');
   });
 });
+
+describe('DashboardComponent — panels the user may not see are left out (W22)', () => {
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  function headings(perms: string[]) {
+    vi.useFakeTimers();
+    makeBed(of(NULL_PANELS_DTO), makeSession(perms));
+    const fixture = TestBed.createComponent(DashboardComponent);
+    TestBed.flushEffects();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return {
+      titles: Array.from(el.querySelectorAll('h2.erp-section-title')).map((h) => h.textContent?.trim() ?? ''),
+      text: el.textContent ?? '',
+    };
+  }
+
+  it('shows only the stock panel to a user who may see only stock figures', () => {
+    const { titles, text } = headings(['BI.VIEW', 'BI.OPS.VIEW']);
+    expect(titles.length).toBe(1);
+    expect(titles[0]).toContain('Inventory');
+    expect(text).not.toContain('permission');
+  });
+
+  it('says so once when there is nothing to show', () => {
+    const { titles, text } = headings(['BI.VIEW']);
+    expect(titles).toEqual([]);
+    expect(text).toContain('There are no figures here for your job');
+  });
+});

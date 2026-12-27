@@ -22,6 +22,11 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { todayLocal } from '../../../shared/date.util';
+import { BranchService } from '../branch/branch.service';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -32,7 +37,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-quotation-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './quotation-list.component.html',
   styleUrl: './quotation-list.component.scss',
 })
@@ -42,6 +47,7 @@ export class QuotationListComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly customerService = inject(CustomerService);
   private readonly agentService = inject(AgentService);
+  private readonly branchService = inject(BranchService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
 
@@ -57,10 +63,24 @@ export class QuotationListComponent {
   readonly state = signal<'loading' | 'idle' | 'error' | 'forbidden'>('idle');
   readonly currentPage = signal(0);
 
+  // ── Search ──────────────────────────────────────────────────────────────────
+  // GET /quotations takes no search text, so the search narrows the loaded page only (the same
+  // way the sales-order status filter works) and the screen says so when there are more pages.
+  readonly searchQ = signal('');
+  readonly filteredRows = computed(() => {
+    const q = this.searchQ().trim().toLowerCase();
+    if (!q) return this.rows();
+    return this.rows().filter((r) =>
+      [this.quoteLabel(r), r.customerName, this.branchName(r)].some((t) => (t ?? '').toLowerCase().includes(q)),
+    );
+  });
+  /** Branch id to name; the list carries the id only. Empty when the branches cannot be read. */
+  readonly branchNames = signal<ReadonlyMap<string, string>>(new Map());
+
   // ── Create form ─────────────────────────────────────────────────────────────
   readonly showCreateForm = signal(false);
   readonly newCurrency = signal('TZS');
-  readonly newQuoteDate = signal('');
+  readonly newQuoteDate = signal(todayLocal());
   readonly newValidUntil = signal('');
   readonly newNotes = signal('');
   readonly saving = signal(false);
@@ -81,7 +101,7 @@ export class QuotationListComponent {
   private readonly agentSearch$ = new Subject<string>();
 
   readonly canCreate = computed(() => this.session.hasPermission('SALES.QUOTE.CREATE'));
-  readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
+  readonly isEmpty = computed(() => this.state() === 'idle' && this.filteredRows().length === 0);
 
   readonly statusOptions: Array<{ value: QuotationStatus | ''; label: string }> = [
     { value: '', label: 'All statuses' },
@@ -166,6 +186,7 @@ export class QuotationListComponent {
             this.companyState.set('idle');
             if (list.length > 0) {
               this.selectedCompanyId.set(list[0].id);
+              this.loadBranches(list[0].id);
               this.load(0);
             }
           },
@@ -178,6 +199,8 @@ export class QuotationListComponent {
 
   onCompanyChange(id: string): void {
     this.selectedCompanyId.set(id);
+    this.searchQ.set('');
+    this.loadBranches(id);
     if (id) this.load(0);
   }
 
@@ -236,7 +259,7 @@ export class QuotationListComponent {
 
   private resetCreateForm(): void {
     this.newCurrency.set('TZS');
-    this.newQuoteDate.set('');
+    this.newQuoteDate.set(todayLocal());
     this.newValidUntil.set('');
     this.newNotes.set('');
     this.selectedCustomer.set(null);
@@ -290,6 +313,20 @@ export class QuotationListComponent {
   }
 
   // ── Display helpers ──────────────────────────────────────────────────────────
+
+  private loadBranches(companyId: string): void {
+    this.branchNames.set(new Map());
+    const company = this.companies().find((c) => c.id === companyId);
+    if (!company) return;
+    this.branchService.list(company.uid).subscribe({
+      next: (list) => this.branchNames.set(new Map(list.map((b) => [b.id, b.name]))),
+      error: () => undefined, // the column is left out
+    });
+  }
+
+  branchName(q: QuotationDto): string {
+    return this.branchNames().get(q.branchId) ?? '';
+  }
 
   quoteLabel(q: QuotationDto): string {
     return q.quoteNumber ?? 'DRAFT';

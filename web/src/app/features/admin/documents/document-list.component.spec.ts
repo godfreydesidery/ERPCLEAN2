@@ -6,7 +6,7 @@
  *  1. Fires exactly one load on startup after company resolves.
  *  2. isEmpty is true when no rows returned.
  *  3. submitRender() validation: sourceUid required for non-statement types.
- *  4. submitRender() validation: sourceParams required for AR_STATEMENT.
+ *  4. submitRender() validation: a customer statement needs the customer.
  *  5. submitRender() calls docService.render with correct payload.
  *  6. 403 response sets state to 'forbidden'.
  *  7. Document type renders correct status-tag modifier class in the table row.
@@ -132,17 +132,32 @@ describe('DocumentListComponent — render form validation', () => {
     expect(svc.render).not.toHaveBeenCalled();
   });
 
-  it('submitRender() validation: sourceParams required for AR_STATEMENT', async () => {
+  it('submitRender() validation: a customer statement needs the customer', async () => {
     const comp = TestBed.createComponent(DocumentListComponent).componentInstance;
     const svc = TestBed.inject(DocumentsService) as any;
     await vi.runAllTimersAsync();
 
     comp.newDocType.set('AR_STATEMENT');
-    comp.newSourceParams.set('');
+    comp.newCustomerUid.set('');
     comp.submitRender();
 
     expect(comp.formError()).toBeTruthy();
     expect(svc.render).not.toHaveBeenCalled();
+  });
+
+  it('sends the customer and the date the server asks for on a statement (W19)', async () => {
+    const comp = TestBed.createComponent(DocumentListComponent).componentInstance;
+    const svc = TestBed.inject(DocumentsService) as any;
+    await vi.runAllTimersAsync();
+
+    comp.newDocType.set('AR_STATEMENT');
+    comp.newCustomerUid.set('CUST-1');
+    comp.newAsAt.set('2026-12-27');
+    comp.submitRender();
+
+    const req = svc.render.mock.calls[0][0];
+    expect(JSON.parse(req.sourceParams)).toEqual({ customerUid: 'CUST-1', asAt: '2026-12-27' });
+    expect(req.sourceUid).toBeUndefined();
   });
 
   it('submitRender() calls render with correct payload for INVOICE', async () => {

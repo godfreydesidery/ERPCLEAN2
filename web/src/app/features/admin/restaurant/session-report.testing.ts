@@ -8,6 +8,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
+import { BranchService } from '../branch/branch.service';
 import { PosService } from '../pos/pos.service';
 import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
 import { SessionReport, SessionSearchRow } from './models/session-report.model';
@@ -62,7 +63,11 @@ export function report(overrides: Partial<SessionReport> = {}): SessionReport {
   };
 }
 
-export function sessionReportBed(permissions: string[], svc: Partial<Record<keyof SessionReportService, unknown>>) {
+export function sessionReportBed(
+  permissions: string[],
+  svc: Partial<Record<keyof SessionReportService, unknown>>,
+  branches = [{ uid: 'B1', label: 'Cafe' }, { uid: 'B2', label: 'Airport' }],
+) {
   TestBed.configureTestingModule({
     providers: [
       provideHttpClient(),
@@ -73,9 +78,10 @@ export function sessionReportBed(permissions: string[], svc: Partial<Record<keyo
         provide: ReportFilterOptionsService,
         useValue: {
           company: vi.fn(() => of({ id: '10', uid: 'C1' })),
-          branchOptions: vi.fn(() => of([{ uid: 'B1', label: 'Cafe' }, { uid: 'B2', label: 'Airport' }])),
+          branchOptions: vi.fn(() => of(branches)),
         },
       },
+      { provide: BranchService, useValue: { list: vi.fn(() => of([{ uid: 'B1', id: '1' }, { uid: 'B2', id: '2' }])) } },
       { provide: PosService, useValue: { listTills: vi.fn(() => of([{ uid: 'T1', name: 'Counter 1' }])) } },
       { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
       {

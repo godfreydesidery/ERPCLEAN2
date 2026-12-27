@@ -5,11 +5,12 @@ import { serverMessage } from '../../../shared/server-message';
 import { RiderDto } from './models/restaurant-service.model';
 import { PageState, RestaurantStateComponent, failedState } from './restaurant-page';
 import { RestaurantService } from './restaurant.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** The people who carry deliveries for one branch (ADR-0085 C-3). Gated: RESTAURANT.SETUP.MANAGE. */
 @Component({
   selector: 'app-restaurant-riders',
-  imports: [FormsModule, RestaurantStateComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RestaurantStateComponent],
   template: `
     <div class="erp-card mb-4">
       <div class="erp-card__head"><h2>Riders</h2></div>
@@ -56,12 +57,12 @@ import { RestaurantService } from './restaurant.service';
             </div>
           }
 
-          <form (ngSubmit)="save()" aria-label="Rider">
+          <form appRequiredFields (ngSubmit)="save()" aria-label="Rider">
             <h3 class="h6">{{ editUid() ? 'Edit rider' : 'Add a rider' }}</h3>
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label class="form-label" for="riderName">Name <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="riderName" name="riderName" type="text" class="form-control" maxlength="120" autocomplete="off"
+                <input id="riderName" required name="riderName" type="text" class="form-control" maxlength="120" autocomplete="off"
                        [ngModel]="name()" (ngModelChange)="name.set($event)" />
               </div>
               <div class="erp-field">

@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -103,8 +103,8 @@
                         {{ b.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="small text-muted">{{ b.validFrom }}</td>
-                    <td class="small text-muted">{{ b.validTo }}</td>
+                    <td class="small text-muted">{{ b.validFrom | appDate }}</td>
+                    <td class="small text-muted">{{ b.validTo | appDate }}</td>
                     <td class="small">{{ b.currency }}</td>
                     <td class="num small">{{ +b.totalCommittedAmount | number:'1.2-2' }}</td>
                     <td class="num small">{{ +b.totalDrawnAmount | number:'1.2-2' }}</td>

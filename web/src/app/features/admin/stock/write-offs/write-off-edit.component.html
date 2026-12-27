@@ -22,14 +22,14 @@
       <div class="erp-empty" role="alert">Only a draft write-off can be changed.</div>
     }
     @default {
-      <form (ngSubmit)="save()" aria-label="Stock write-off">
+      <form appRequiredFields (ngSubmit)="save()" aria-label="Stock write-off">
         <div class="erp-card erp-card--overflow-visible mb-3">
           <div class="erp-card__body">
             <div class="row g-2">
               @if (canPickLocation()) {
                 <div class="col-sm-4">
                   <label class="form-label" for="woLocation">Location</label>
-                  <app-uid-picker id="woLocation" name="woLocation" placeholder="Select location"
+                  <app-uid-picker id="woLocation" [required]="true" name="woLocation" placeholder="Select location"
                                   [options]="locations()" [ngModel]="locationUid()"
                                   (ngModelChange)="onLocation($event)" />
                 </div>
@@ -63,7 +63,7 @@
                 <legend class="visually-hidden">Line {{ i + 1 }}</legend>
                 <div class="col-sm-5">
                   <label class="form-label small" [for]="'woProduct' + line.key">Product</label>
-                  <app-uid-picker [id]="'woProduct' + line.key" [name]="'woProduct' + line.key"
+                  <app-uid-picker [id]="'woProduct' + line.key" [required]="true" [name]="'woProduct' + line.key"
                                   [ariaLabel]="'Product on line ' + (i + 1)" placeholder="Search product"
                                   [options]="line.seed" [search]="searchProducts"
                                   [ngModel]="line.productUid" (ngModelChange)="onProduct(line.key, $event)" />
@@ -87,7 +87,7 @@
                 <div class="col-8 col-sm-2">
                   <label class="form-label small" [for]="'woQty' + line.key">Quantity</label>
                   <input class="form-control form-control-sm" inputmode="decimal" autocomplete="off"
-                         [id]="'woQty' + line.key" [name]="'woQty' + line.key"
+                         [id]="'woQty' + line.key" required [name]="'woQty' + line.key"
                          [ngModel]="line.quantity" (ngModelChange)="patch(line.key, { quantity: $event })" />
                 </div>
                 <div class="col-4 col-sm-1 align-self-end">

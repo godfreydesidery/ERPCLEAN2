@@ -20,12 +20,14 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
+import { BranchService } from '../branch/branch.service';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { CustomerService } from '../parties/customer.service';
 import { AgentService } from '../parties/agent.service';
 import { SalesOrdersService } from './sales-orders.service';
 import type { QuotationPage } from './sales-orders.service';
+import { todayLocal } from '../../../shared/date.util';
 import { QuotationListComponent } from './quotation-list.component';
 
 // ── Stubs ─────────────────────────────────────────────────────────────────────
@@ -83,6 +85,10 @@ function makeBed(opts: {
       {
         provide: CompanyService,
         useValue: { list: vi.fn(() => of([{ uid: 'CO1', id: '10', name: 'Main Co' }])) },
+      },
+      {
+        provide: BranchService,
+        useValue: { list: vi.fn(() => of([{ uid: 'B1', id: '1', name: 'Main Shop' }])) },
       },
       {
         provide: CustomerService,
@@ -264,5 +270,52 @@ describe('QuotationListComponent — 403 forbidden', () => {
     await vi.runAllTimersAsync();
 
     expect(comp.state()).toBe('forbidden');
+  });
+});
+
+describe('QuotationListComponent — customer, branch and search (W14)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function open(totalPages = 1) {
+    makeBed({
+      canCreate: true,
+      listImpl: () => of({
+        rows: [
+          { ...stubQuote, customerName: 'Acme Traders' },
+          { ...stubQuote, uid: 'Q2', quoteNumber: 'QT-0002', customerName: 'Beta Shop' },
+        ],
+        meta: { page: 0, size: 20, totalElements: 2 * totalPages, totalPages, hasNext: totalPages > 1 },
+      }),
+    });
+    const fixture = TestBed.createComponent(QuotationListComponent);
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { fixture, comp: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('names the customer and the branch of each quotation', async () => {
+    const { el } = await open();
+    const row = el.querySelector('tbody tr')?.textContent ?? '';
+    expect(row).toContain('Acme Traders');
+    expect(row).toContain('Main Shop');
+  });
+
+  it('finds by customer, says when only this page is searched, and offers to clear', async () => {
+    const { fixture, comp, el } = await open(3);
+    comp.searchQ.set('beta');
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(1);
+    expect(el.textContent).toContain('this page only');
+
+    comp.searchQ.set('nobody');
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Nothing matches your search');
+    expect(el.textContent).not.toContain('No quotations yet');
+  });
+
+  it('starts a new quotation on today (W30)', async () => {
+    const { comp } = await open();
+    expect(comp.newQuoteDate()).toBe(todayLocal());
   });
 });

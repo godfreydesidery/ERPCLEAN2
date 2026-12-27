@@ -1128,7 +1128,7 @@ describe('SalesInvoiceDetailComponent — stated unit price', () => {
 
     expect(comp.priceState()).toBe('ok');
     expect(comp.resolvedPrice()).toBe('2500.00');
-    expect(fixture.nativeElement.textContent).toContain('List price 2500.00');
+    expect(fixture.nativeElement.textContent).toContain('List price 2,500.00');
   });
 
   // SAL-28: the hint is what the server will charge in the SELECTED unit, for this customer and

@@ -4,7 +4,7 @@
       <h1>Notification Delivery Log</h1>
       <p class="subtitle">
         <i class="bi bi-journal-text me-1" aria-hidden="true"></i>
-        Audit trail of every dispatch attempt — filter by channel or outcome.
+        Every message the system tried to send, and what happened to it.
       </p>
     </div>
   </header>
@@ -17,10 +17,10 @@
               [ngModel]="filterChannel()"
               (ngModelChange)="filterChannel.set($event)">
         <option value="">All channels</option>
-        <option value="IN_APP">IN_APP</option>
-        <option value="EMAIL">EMAIL</option>
+        <option value="IN_APP">In the app</option>
+        <option value="EMAIL">Email</option>
         <option value="SMS">SMS</option>
-        <option value="PUSH">PUSH</option>
+        <option value="PUSH">Phone notification</option>
       </select>
     </div>
     <div class="erp-field" style="min-width:160px">
@@ -29,10 +29,10 @@
               [ngModel]="filterOutcome()"
               (ngModelChange)="filterOutcome.set($event)">
         <option value="">All outcomes</option>
-        <option value="SENT">SENT</option>
-        <option value="FAILED">FAILED</option>
-        <option value="SUPPRESSED">SUPPRESSED</option>
-        <option value="PENDING">PENDING</option>
+        <option value="SENT">Sent</option>
+        <option value="FAILED">Failed</option>
+        <option value="SUPPRESSED">Not sent</option>
+        <option value="PENDING">Waiting</option>
       </select>
     </div>
   </div>
@@ -58,32 +58,31 @@
     }
     @default {
       @if (isEmpty()) {
-        <div class="erp-empty">
-          <i class="bi bi-journal-text"></i>
-          No delivery log entries for the selected filters.
-        </div>
+        <app-empty-list icon="bi-journal-text" [filtered]="!!(filterChannel() || filterOutcome())"
+                        (cleared)="filterChannel.set(''); filterOutcome.set('')">
+          Nothing has been sent yet.
+        </app-empty-list>
       } @else {
         <div class="erp-table-wrap" tabindex="0">
           <table class="erp-table">
             <caption class="visually-hidden">Notification delivery log</caption>
             <thead>
               <tr>
-                <th scope="col">Type Key</th>
+                <th scope="col">Notification</th>
                 <th scope="col">Channel</th>
                 <th scope="col">Outcome</th>
                 <th scope="col" class="num">Attempt</th>
-                <th scope="col">Suppression Reason</th>
-                <th scope="col">Recipient User</th>
-                <th scope="col">Trigger Key</th>
-                <th scope="col">Attempted At</th>
+                <th scope="col">Why not sent</th>
+                <th scope="col">Sent to</th>
+                <th scope="col">Time</th>
                 <th scope="col">Error</th>
               </tr>
             </thead>
             <tbody>
               @for (d of rows(); track d.uid) {
                 <tr>
-                  <td class="mono">{{ d.typeKey }}</td>
-                  <td class="mono">{{ d.channel }}</td>
+                  <td>{{ d.typeKey | enumLabel }}</td>
+                  <td>{{ d.channel | enumLabel }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--ok]="d.outcome.toUpperCase() === 'SENT' || d.outcome.toUpperCase() === 'DELIVERED'"
@@ -94,9 +93,8 @@
                     </span>
                   </td>
                   <td class="num">{{ d.attemptNo }}</td>
-                  <td class="text-muted">{{ d.suppressionReason ?? '—' }}</td>
-                  <td class="text-muted">{{ d.recipientUserId ? 'User #' + d.recipientUserId : '—' }}</td>
-                  <td class="mono text-muted">{{ shortTriggerKey(d.triggerKey) }}</td>
+                  <td class="text-muted">{{ d.suppressionReason ? (d.suppressionReason | enumLabel) : '—' }}</td>
+                  <td class="text-muted">{{ (d.recipientUserId && userNames().get(d.recipientUserId)) || '—' }}</td>
                   <td class="text-muted">{{ d.attemptedAt | appDate:'datetime' }}</td>
                   <td [class.text-danger]="d.error">{{ d.error ?? '—' }}</td>
                 </tr>

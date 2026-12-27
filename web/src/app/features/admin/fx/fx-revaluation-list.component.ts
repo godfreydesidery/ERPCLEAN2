@@ -18,6 +18,10 @@ import { PageMeta } from '../../../core/api/api-response.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
+import { formatDate } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * FX revaluation run list + preview/post/reverse screen (ADR-0036 T5).
  *
@@ -30,7 +34,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-fx-revaluation-list',
-  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './fx-revaluation-list.component.html',
   styleUrl: './fx-revaluation-list.component.scss',
 })
@@ -276,8 +280,7 @@ export class FxRevaluationListComponent {
   // ── Display helpers ────────────────────────────────────────────────────────
 
   fmtAmt(v: string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '—';
+    return formatMoney(v);
   }
 
   deltaClass(v: string | null | undefined): string {
@@ -296,7 +299,7 @@ export class FxRevaluationListComponent {
 
   periodLabel(uid: string): string {
     const p = this.fiscalPeriods().find((fp) => fp.uid === uid);
-    return p ? `Period ${p.periodNo} (${p.startDate} – ${p.endDate})` : uid;
+    return p ? `Period ${p.periodNo} (${formatDate(p.startDate)} – ${formatDate(p.endDate)})` : uid;
   }
 
   private messageFrom(err: unknown, fallback: string): string {

@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -70,13 +70,13 @@
     @if (showCreateForm()) {
       <app-modal title="New approval policy" size="xl" [busy]="saving()" (closed)="toggleCreateForm()">
         <div>
-          <form id="createPolicyForm" (ngSubmit)="create()" aria-label="Create approval policy">
+          <form appRequiredFields id="createPolicyForm" (ngSubmit)="create()" aria-label="Create approval policy">
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label for="newDocumentType">
                   Document Type <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <select id="newDocumentType" name="newDocumentType" class="form-select"
+                <select id="newDocumentType" required name="newDocumentType" class="form-select"
                         aria-describedby="newDocumentTypeHint"
                         [ngModel]="newDocumentType()" (ngModelChange)="newDocumentType.set($event)"
                         [disabled]="saving()">
@@ -91,7 +91,7 @@
                 <label for="newName">
                   Policy Name <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newName" name="newName" type="text" class="form-control"
+                <input id="newName" required name="newName" type="text" class="form-control"
                        placeholder="Policy name"
                        [ngModel]="newName()" (ngModelChange)="newName.set($event)"
                        [disabled]="saving()" autocomplete="off" />
@@ -120,7 +120,7 @@
                 <label for="newMinAmount">
                   Min Amount (TZS) <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newMinAmount" name="newMinAmount" type="number" class="form-control"
+                <input id="newMinAmount" required name="newMinAmount" type="number" class="form-control"
                        min="0" step="0.01"
                        [ngModel]="newMinAmount()" (ngModelChange)="newMinAmount.set('' + $event)"
                        [disabled]="saving()" />
@@ -153,7 +153,7 @@
                 <div class="d-flex gap-2 align-items-center mb-1">
                   <span class="status-tag status-tag--neutral" style="min-width:2rem;justify-content:center">{{ step.sequence }}</span>
                   <input type="text" class="form-control form-control-sm"
-                         [attr.id]="'stepRole_' + i"
+                         [attr.id]="'stepRole_' + i" required
                          [attr.name]="'stepRole_' + i"
                          [attr.aria-label]="'Step ' + step.sequence + ' approver role code'"
                          placeholder="Approver role code"
@@ -213,10 +213,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-shield-check" aria-hidden="true"></i>
-            No approval policies found. Create one above.
-          </div>
+          <app-empty-list icon="bi-shield-check" [filtered]="!!filterDocumentType()" (cleared)="filterDocumentType.set(''); applyFilter()">
+            No approval rules yet. Create one above.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
