@@ -32,7 +32,7 @@ else
   RELEASE=$(current_release "$INSTANCE")
   [ -n "$RELEASE" ] || die "$INSTANCE has no running version - give --release <version>"
 fi
-image_available "$RELEASE" || die "images for $RELEASE are not available"
+image_available "$RELEASE" || die "could not download the images for $RELEASE (reason above)"
 DUMP=$(readlink -f "$DUMP")
 pg_restore --list "$DUMP" > /dev/null || die "$DUMP is not a readable pg_dump archive"
 lock_instance "$INSTANCE"
