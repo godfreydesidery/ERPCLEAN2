@@ -147,6 +147,19 @@ describe('DashboardComponent — a11y', () => {
     await assertA11y(fixture);
   }, 20_000);
 
+  it('has no axe violations for a user limited to some branches', async () => {
+    makeBed({
+      ...NULL_PANELS_DTO, salesByBranch: FULL_DTO.salesByBranch, companyFiguresHidden: true,
+      branchStock: { costValue: 3600, saleValue: 9000, unvaluedItems: 0, unpricedItems: 1 },
+    });
+    vi.useFakeTimers();
+    const fixture = TestBed.createComponent(DashboardComponent);
+    await vi.runAllTimersAsync();
+    vi.useRealTimers();
+    fixture.detectChanges();
+    await assertA11y(fixture);
+  }, 20_000);
+
   it('has no axe violations with a specific branch selected (Group-wide notes + This-branch badges visible)', async () => {
     makeBed(FULL_DTO);
     vi.useFakeTimers();

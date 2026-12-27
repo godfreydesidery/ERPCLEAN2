@@ -25,10 +25,15 @@ import com.erp.modules.iam.domain.entity.AppUser;
 import com.erp.modules.iam.domain.entity.Branch;
 import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.domain.entity.Organisation;
+import com.erp.modules.iam.domain.entity.UserBranch;
+import com.erp.modules.iam.domain.entity.UserRole;
 import com.erp.modules.iam.repository.AppUserRepository;
 import com.erp.modules.iam.repository.BranchRepository;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.repository.OrganisationRepository;
+import com.erp.modules.iam.repository.RoleRepository;
+import com.erp.modules.iam.repository.UserBranchRepository;
+import com.erp.modules.iam.repository.UserRoleRepository;
 import com.erp.modules.parties.domain.dto.CreateAgentRequest;
 import com.erp.modules.parties.domain.dto.CreateCustomerRequest;
 import com.erp.modules.parties.domain.dto.CreateSupplierRequest;
@@ -134,6 +139,10 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
     @Autowired private AppUserRepository      users;
     @Autowired private PasswordEncoder        passwordEncoder;
     @Autowired private IamTestData            testData;
+    @Autowired private RoleRepository         roles;
+    @Autowired private UserRoleRepository     userRoles;
+    @Autowired private UserBranchRepository   userBranches;
+    @Autowired private com.erp.modules.stock.service.StockService stockService;
 
     // ── Company A state ───────────────────────────────────────────────────────
     private Company companyA;
@@ -671,6 +680,102 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 .as("financeSummary() (exercised by the BI export path) with non-existent companyId "
                         + "must throw NotFoundException (HTTP 404), not NPE")
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    // =========================================================================
+    // Branch-limited callers: their own figures, and a reason for what is missing
+    // =========================================================================
+
+    @Test
+    void branchManager_seesOwnBranchStockAndSales_andIsToldCompanyFiguresAreHidden() {
+        Branch other = twoBranchesWithStock();
+        postAndDispatchSale();
+        AppUser manager = managerOf(branchA, branchA.getId());
+
+        DashboardDto d = dashboardAs(manager);
+
+        assertThat(d.companyFiguresHidden()).isTrue();
+        assertThat(d.finance()).isNull();
+        assertThat(d.workingCapital()).isNull();
+        assertThat(d.inventory()).isNull();
+        assertThat(d.salesByBranch().grandTotal()).isEqualByComparingTo(SALE_TOTAL);
+        // 10 received and 1 sold at 400 here; the 5 in the other branch must not be counted.
+        assertThat(d.branchStock().costValue()).isEqualByComparingTo("3600");
+        assertThat(d.branchStock().saleValue()).isEqualByComparingTo("9000");
+        assertThat(d.header().branchLabel()).contains(branchA.getName()).doesNotContain(other.getName());
+    }
+
+    @Test
+    void managerOfTheWholeCompany_seesCompanyFigures_andNoBranchBlock() {
+        twoBranchesWithStock();
+        AppUser manager = managerOf(branchA, null);
+
+        DashboardDto d = dashboardAs(manager);
+
+        assertThat(d.companyFiguresHidden()).isFalse();
+        assertThat(d.branchStock()).isNull();
+        assertThat(d.finance()).isNotNull();
+        assertThat(d.inventory().stockValue()).isEqualByComparingTo("6000");
+    }
+
+    @Test
+    void branchManager_isRefusedEveryCompanyWidePanelAskedForDirectly() {
+        dashboardAs(managerOf(branchA, branchA.getId()));
+        Long id = companyA.getId();
+        LocalDate day = LocalDate.now();
+
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call
+                : java.util.List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                        () -> dashboardService.financeSummary(id, day.withDayOfMonth(1), day),
+                        () -> dashboardService.workingCapital(id),
+                        () -> dashboardService.inventorySummary(id),
+                        () -> dashboardService.revenueTrend(id),
+                        () -> dashboardService.netProfitTrend(id))) {
+            assertThatThrownBy(call).isInstanceOf(ForbiddenException.class)
+                    .hasMessageContaining("whole company");
+        }
+    }
+
+    @Test
+    void managerOfTheWholeCompany_mayAskForEveryPanelDirectly() {
+        dashboardAs(managerOf(branchA, null));
+        Long id = companyA.getId();
+        LocalDate day = LocalDate.now();
+
+        assertThat(dashboardService.financeSummary(id, day.withDayOfMonth(1), day)).isNotNull();
+        assertThat(dashboardService.workingCapital(id)).isNotNull();
+        assertThat(dashboardService.inventorySummary(id)).isNotNull();
+        assertThat(dashboardService.revenueTrend(id)).isNotNull();
+        assertThat(dashboardService.netProfitTrend(id)).isNotNull();
+    }
+
+    /** 10 at 400 in branch A, 5 at 400 in a second branch. */
+    private Branch twoBranchesWithStock() {
+        Branch other = branches.save(new Branch(companyA, "BIITA2", "BI IT Second"));
+        for (Branch b : java.util.List.of(branchA, other)) {
+            RequestContext.set(new RequestContext.Principal(
+                    rootAId, "bi_root_a", true, companyA.getId(), b.getId(), null));
+            stockService.openingBalance(new com.erp.modules.stock.domain.dto.OpeningBalanceRequest(
+                    productUid, new BigDecimal(b == other ? "5" : "10"), null, null, new BigDecimal("400")));
+        }
+        RequestContext.set(new RequestContext.Principal(
+                rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
+        return other;
+    }
+
+    private AppUser managerOf(Branch branch, Long grantBranchId) {
+        AppUser u = users.save(inOrganisation(new AppUser("bi_manager",
+                passwordEncoder.encode("BiManager1!"), "BI Manager"), companyA.getOrganisation().getId()));
+        userBranches.save(new UserBranch(u.getId(), branch, rootAId));
+        userRoles.save(new UserRole(u.getId(), roles.findByCode("BRANCH_MANAGER").orElseThrow(),
+                companyA.getId(), grantBranchId, rootAId));
+        return u;
+    }
+
+    private DashboardDto dashboardAs(AppUser u) {
+        RequestContext.set(new RequestContext.Principal(
+                u.getId(), u.getUsername(), false, companyA.getId(), branchA.getId(), null));
+        return dashboardService.dashboard(companyA.getId(), null, null, null);
     }
 
     // =========================================================================

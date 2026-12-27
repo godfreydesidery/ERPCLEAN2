@@ -69,6 +69,6 @@ class BiExportFlattenerBranchScopeTest {
                 "TZS", "2026-08-01 – 2026-08-12",
                 LocalDate.of(2026, 8, 1), LocalDate.of(2026, 8, 12),
                 LocalDate.of(2026, 8, 12), Instant.parse("2026-08-12T06:00:00Z"));
-        return new DashboardDto(header, null, null, null, null, null, null, null, List.of());
+        return new DashboardDto(header, null, null, null, null, null, null, null, List.of(), false, null);
     }
 }

@@ -3,6 +3,7 @@ package com.erp.modules.bi.service;
 import com.erp.modules.ap.domain.dto.ApUnconvertedAmountDto;
 import com.erp.modules.ar.domain.dto.ArUnconvertedAmountDto;
 import com.erp.modules.bi.domain.dto.BranchSalesRowDto;
+import com.erp.modules.bi.domain.dto.BranchStockDto;
 import com.erp.modules.bi.domain.dto.CrmSnapshotDto;
 import com.erp.modules.bi.domain.dto.DashboardDto;
 import com.erp.modules.bi.domain.dto.FinanceSummaryDto;
@@ -54,7 +55,11 @@ public class BiExportFlattener {
         // has to be on the page. branchLabel is never null on a real header and already says
         // "All branches" when nothing was filtered — no branch line at all was the defect.
         if (branchLabel != null && !branchLabel.isBlank()) {
-            rows.add(Row.sectionHeader("Branch: " + branchLabel));
+            // A branch-limited read already says "Branches: A, B".
+            rows.add(Row.sectionHeader(branchLabel.startsWith("Branches:") ? branchLabel : "Branch: " + branchLabel));
+        }
+        if (dto.companyFiguresHidden()) {
+            rows.add(Row.sectionHeader("Finance, cash and working capital cover the whole company and are not included"));
         }
 
         // ── Finance panel ────────────────────────────────────────────────────
@@ -117,6 +122,16 @@ public class BiExportFlattener {
                 rows.add(Row.line("Stock Sales Value", bd(inv.stockSaleValue()), BigDecimal.ZERO));
             }
             rows.add(Row.reconciliation("Stock vs GL 1300", bd(inv.stockDifference()), inv.stockTies()));
+        }
+
+        // ── Stock of the caller's branches ───────────────────────────────────
+        BranchStockDto bs = dto.branchStock();
+        if (bs != null) {
+            rows.add(Row.sectionHeader("Stock in your branches"));
+            rows.add(Row.line("Stock Value", bd(bs.costValue()), BigDecimal.ZERO));
+            if (bs.saleValue() != null) {
+                rows.add(Row.line("Stock Sales Value", bd(bs.saleValue()), BigDecimal.ZERO));
+            }
         }
 
         // ── CRM panel ────────────────────────────────────────────────────────
