@@ -142,7 +142,11 @@ export class PosSaleComponent {
     return branchId ? all.filter((s) => s.branchId === branchId) : all;
   });
   readonly sessionOptions = computed<UidOption[]>(() =>
-    this.branchSessions().map((s) => ({ uid: s.uid, label: `Session ${s.uid.slice(-8)} (Till ${s.posTillId})` })),
+    this.branchSessions().map((s) => ({
+      uid: s.uid,
+      label: [s.tillName, s.cashierName].filter(Boolean).join(' · ') || 'Open shift',
+      hint: s.sessionNumber ?? undefined,
+    })),
   );
   /** Proactive blocker hint: options have loaded but there is no open session to sell against. */
   readonly noOpenSession = computed(() => this.sessionsLoaded() && this.sessionOptions().length === 0);

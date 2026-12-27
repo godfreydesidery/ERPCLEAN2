@@ -565,6 +565,45 @@ describe('DashboardComponent', () => {
   });
 });
 
+describe('DashboardComponent — a user limited to some branches', () => {
+  afterEach(() => TestBed.resetTestingModule());
+  const LIMITED: DashboardDto = {
+    ...NULL_PANELS_DTO,
+    header: { ...MOCK_DTO.header, branchLabel: 'Branches: Head Office' },
+    salesByBranch: MOCK_DTO.salesByBranch,
+    companyFiguresHidden: true,
+    branchStock: { costValue: 3600, saleValue: 9000, unvaluedItems: 0, unpricedItems: 1 },
+  };
+  const open = (dto: DashboardDto): string => {
+    makeBed(of(dto));
+    const f = TestBed.createComponent(DashboardComponent);
+    f.detectChanges();
+    return (f.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ');
+  };
+
+  it('shows their branch figures and why the company figures are missing', () => {
+    const text = open(LIMITED);
+    expect(text).toContain('3,600.00');
+    expect(text).toContain('9,000.00');
+    expect(text).toContain('1 item has no selling price');
+    expect(text).toContain('ask your administrator for access to the whole company');
+    expect(text).not.toContain('No finance data yet');
+    expect(text).not.toContain('Working Capital');
+    expect(text).not.toContain('Branch: Branches:');
+  });
+
+  it('says "Not priced", never 0.00, when nothing has a selling price', () => {
+    expect(open({ ...LIMITED, branchStock: { costValue: 3600, saleValue: null, unvaluedItems: 0, unpricedItems: 4 } }))
+      .toContain('Not priced');
+  });
+
+  it('keeps every panel for a user of the whole company', () => {
+    const text = open(MOCK_DTO);
+    expect(text).toContain('Working Capital');
+    expect(text).not.toContain('the branches you work in');
+  });
+});
+
 describe('DashboardComponent — export', () => {
   afterEach(() => {
     vi.useRealTimers();

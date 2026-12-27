@@ -178,4 +178,16 @@ export interface DashboardDto {
   netProfitTrend: TrendDto | null;         // null when BI.FINANCE.VIEW not held
   salesByBranch: SalesByBranchDto | null;  // null when BI.FINANCE.VIEW not held
   health: HealthIndicatorDto[];
+  /** True when the company-wide panels were left out because the user works in some branches only. */
+  companyFiguresHidden?: boolean;
+  /** Stock of the user's branches; only with companyFiguresHidden, and BI.OPS.VIEW. */
+  branchStock?: BranchStockDto | null;
+}
+
+export interface BranchStockDto {
+  costValue: string | number;
+  /** Null when nothing in stock has a selling price. */
+  saleValue: string | number | null;
+  unvaluedItems: number;
+  unpricedItems: number;
 }

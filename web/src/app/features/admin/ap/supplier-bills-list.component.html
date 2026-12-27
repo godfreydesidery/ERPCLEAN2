@@ -241,30 +241,32 @@
                       <app-bill-comparison-badge [state]="bill.comparisonState" />
                     </td>
                     <td class="small text-muted">{{ bill.source }}</td>
-                    <td class="d-flex gap-1 flex-nowrap">
-                      @if (canMatch() && canMatchBill(bill)) {
-                        <a [routerLink]="['/admin/ap/supplier-bills/uid', bill.uid]"
-                           class="btn btn-sm btn-outline-primary"
-                           [attr.aria-label]="'Match bill ' + bill.billNumber">
-                          <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Match
-                        </a>
-                      }
-                      @if (canPay() && canPayBill(bill)) {
-                        <a routerLink="/admin/ap/payments/record"
-                           [queryParams]="payQueryParams(bill)"
-                           class="btn btn-sm btn-outline-secondary"
-                           [attr.aria-label]="'Pay bill ' + bill.billNumber">
-                          <i class="bi bi-cash-stack me-1" aria-hidden="true"></i>Pay
-                        </a>
-                      }
-                      @if (canDebitNote() && (bill.status === 'MATCHED' || bill.status === 'APPROVED' || bill.status === 'PARTIALLY_PAID')) {
-                        <button type="button"
-                                class="btn btn-sm btn-outline-warning"
-                                (click)="openDebitNote(bill)"
-                                [attr.aria-label]="'Raise debit note for bill ' + bill.billNumber">
-                          <i class="bi bi-file-earmark-minus me-1" aria-hidden="true"></i>Debit Note
-                        </button>
-                      }
+                    <td>
+                      <div class="d-flex gap-1 flex-nowrap">
+                        @if (canMatch() && canMatchBill(bill)) {
+                          <a [routerLink]="['/admin/ap/supplier-bills/uid', bill.uid]"
+                             class="btn btn-sm btn-outline-primary"
+                             [attr.aria-label]="'Match bill ' + bill.billNumber">
+                            <i class="bi bi-check2-all me-1" aria-hidden="true"></i>Match
+                          </a>
+                        }
+                        @if (canPay() && canPayBill(bill)) {
+                          <a routerLink="/admin/ap/payments/record"
+                             [queryParams]="payQueryParams(bill)"
+                             class="btn btn-sm btn-outline-secondary"
+                             [attr.aria-label]="'Pay bill ' + bill.billNumber">
+                            <i class="bi bi-cash-stack me-1" aria-hidden="true"></i>Pay
+                          </a>
+                        }
+                        @if (canDebitNote() && (bill.status === 'MATCHED' || bill.status === 'APPROVED' || bill.status === 'PARTIALLY_PAID')) {
+                          <button type="button"
+                                  class="btn btn-sm btn-outline-warning"
+                                  (click)="openDebitNote(bill)"
+                                  [attr.aria-label]="'Raise debit note for bill ' + bill.billNumber">
+                            <i class="bi bi-file-earmark-minus me-1" aria-hidden="true"></i>Debit Note
+                          </button>
+                        }
+                      </div>
                     </td>
                   </tr>
                 }

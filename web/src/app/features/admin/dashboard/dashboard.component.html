@@ -94,7 +94,7 @@
           <i class="bi bi-building me-1" aria-hidden="true"></i>{{ h.companyName }}
         </span>
         <span class="status-tag status-tag--neutral">
-          <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>Branch: {{ h.branchLabel }}
+          <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{{ branchLine() }}
         </span>
         <span class="status-tag status-tag--neutral">
           <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>{{ h.periodLabel }}
@@ -148,6 +148,56 @@
       </output>
     }
 
+    <!-- ── A user limited to some branches: their own figures, then why the rest is not here ── -->
+    @if (companyFiguresHidden()) {
+      <div class="row g-3 mb-3">
+        @if (salesByBranch(); as sbb) {
+          <div class="col-sm-6 col-lg-4">
+            <div class="erp-kpi h-100">
+              <div class="erp-kpi__label">Sales, including VAT</div>
+              <div class="erp-kpi__value">{{ +sbb.grandTotal | number:'1.2-2' }}</div>
+              <div class="small text-muted mt-1">{{ sbb.invoiceCount }} {{ sbb.invoiceCount === 1 ? 'invoice' : 'invoices' }}</div>
+            </div>
+          </div>
+        }
+        @if (branchStock(); as st) {
+          <div class="col-sm-6 col-lg-4">
+            <div class="erp-kpi h-100">
+              <div class="erp-kpi__label">Stock value (at cost)</div>
+              <div class="erp-kpi__value">{{ +st.costValue | number:'1.2-2' }}</div>
+              @if (st.unvaluedItems) {
+                <div class="small text-muted mt-1">
+                  {{ st.unvaluedItems }} {{ st.unvaluedItems === 1 ? 'item has' : 'items have' }} no cost (not counted)
+                </div>
+              }
+            </div>
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <div class="erp-kpi h-100">
+              <div class="erp-kpi__label">Stock at selling price</div>
+              @if (st.saleValue !== null) {
+                <div class="erp-kpi__value">{{ +st.saleValue | number:'1.2-2' }}</div>
+              } @else {
+                <div class="erp-kpi__value text-muted">Not priced</div>
+              }
+              @if (st.unpricedItems) {
+                <div class="small text-muted mt-1">
+                  {{ st.unpricedItems }} {{ st.unpricedItems === 1 ? 'item has' : 'items have' }} no selling price (not counted)
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </div>
+      <p class="alert alert-info d-flex align-items-start gap-2 mb-4">
+        <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
+        <span>These are the figures of the branches you work in. Finance, cash, working capital and
+          profit cover the whole company, so they are not shown to you. If you need them, ask your
+          administrator for access to the whole company.</span>
+      </p>
+    }
+
+    @if (!companyFiguresHidden()) {
     <!-- ── Finance + Working Capital stat-cards row ─────────────────────────── -->
     <div class="row g-3 mb-4">
 
@@ -501,6 +551,8 @@
       }
     }
 
+    }
+
     <!-- ── CRM panel ─────────────────────────────────────────────────────────── -->
     <h2 class="erp-section-title">
       CRM
@@ -576,6 +628,7 @@
       }
     }
 
+    @if (!companyFiguresHidden()) {
     <!-- ── Revenue and net profit trend (ADR-0064) ───────────────────────────── -->
     <h2 class="erp-section-title mt-3">
       Revenue and net profit
@@ -616,6 +669,8 @@
           </div>
         }
       }
+    }
+
     }
 
     <!-- ── Sales by Branch ──────────────────────────────────────────────────── -->

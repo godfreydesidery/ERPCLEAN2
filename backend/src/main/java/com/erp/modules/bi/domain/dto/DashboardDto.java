@@ -21,5 +21,11 @@ public record DashboardDto(
         TrendDto             revenueTrend,   // nullable — gated BI.FINANCE.VIEW
         TrendDto             netProfitTrend, // nullable — gated BI.FINANCE.VIEW
         SalesByBranchDto     salesByBranch,  // nullable — gated BI.FINANCE.VIEW
-        List<HealthIndicatorDto> health      // always present, may be empty
+        List<HealthIndicatorDto> health,     // always present, may be empty
+        /**
+         * True when the caller works in some branches only, so the company-wide panels (finance, cash,
+         * working capital, inventory, trends) were left out. Tells "not for you" from "no data".
+         */
+        boolean              companyFiguresHidden,
+        BranchStockDto       branchStock     // only when companyFiguresHidden and BI.OPS.VIEW is held
 ) {}

@@ -5,6 +5,7 @@ import com.erp.modules.ar.service.ArReconciliationQuery;
 import com.erp.modules.ap.domain.dto.ApReconciliationDto;
 import com.erp.modules.ap.service.ApReconciliationQuery;
 import com.erp.modules.bi.domain.dto.BiHeaderDto;
+import com.erp.modules.bi.domain.dto.BranchStockDto;
 import com.erp.modules.bi.domain.dto.BranchSalesRowDto;
 import com.erp.modules.bi.domain.dto.CashPositionDto;
 import com.erp.modules.bi.domain.dto.CrmSnapshotDto;
@@ -225,6 +226,8 @@ public class DashboardServiceImpl implements DashboardService {
         // parameter alone, so a foreign branch id cannot name another tenant's branch in the header.
         BranchScope branchScope = resolveBranchScope(companyId, branchId);
 
+        BranchStockDto branchStock = canOps && !groupWide ? safeBranchStock(companyId, branchScope.uid()) : null;
+
         BiHeaderDto header = new BiHeaderDto(
                 companyId, companyName,
                 branchScope.uid(), branchScope.name(),
@@ -233,7 +236,8 @@ public class DashboardServiceImpl implements DashboardService {
                 effectiveFrom, effectiveTo, today, Instant.now());
 
         return new DashboardDto(header, financePanel, wcPanel, inventoryPanel, crmPanel,
-                revTrend, netTrend, salesPanel, health);
+                revTrend, netTrend, salesPanel, health,
+                !groupWide && (canFinance || canOps), branchStock);
     }
 
     // =========================================================================
@@ -377,6 +381,19 @@ public class DashboardServiceImpl implements DashboardService {
             return productStockReport.report(companyId, null, null, true).totals();
         } catch (Exception ex) {
             log.warn("BI inventory sale value failed for company {}: {}", companyId, ex.getMessage());
+            return null;
+        }
+    }
+
+    /** Stock of the caller's branches (or the one filtered to); the report applies the same guard. */
+    private BranchStockDto safeBranchStock(Long companyId, String branchUid) {
+        try {
+            ProductStockTotalsDto t = productStockReport.report(companyId, branchUid, null, true).totals();
+            boolean nothingPriced = t.totalSaleValue().signum() == 0 && t.unpricedItems() > 0;
+            return new BranchStockDto(t.totalCostValue(), nothingPriced ? null : t.totalSaleValue(),
+                    t.unvaluedItems(), t.unpricedItems());
+        } catch (Exception ex) {
+            log.warn("BI branch stock panel failed for company {}: {}", companyId, ex.getMessage());
             return null;
         }
     }

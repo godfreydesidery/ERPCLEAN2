@@ -440,6 +440,21 @@ describe('PosSaleComponent — branch filter', () => {
     expect(comp.sessionOptions().length).toBe(2);
   });
 
+  it('names a shift by its till and cashier, never by its internal id', async () => {
+    const comp = TestBed.createComponent(PosSaleComponent).componentInstance;
+    await vi.runAllTimersAsync();
+    comp.selectedBranchId.set('');
+    comp.openSessions.set([
+      { uid: 'S-AAA1', branchId: '2', posTillId: '5', status: 'OPEN', sessionNumber: 'POS-0007',
+        tillName: 'Front till', cashierName: 'Asha' } as any,
+      { uid: 'S-BBB2', branchId: '2', posTillId: '6', status: 'OPEN', tillName: null, cashierName: null } as any,
+    ]);
+    expect(comp.sessionOptions()).toEqual([
+      { uid: 'S-AAA1', label: 'Front till · Asha', hint: 'POS-0007' },
+      { uid: 'S-BBB2', label: 'Open shift', hint: undefined },
+    ]);
+  });
+
   it('onBranchChange switches branch and clears the chosen session', async () => {
     const comp = TestBed.createComponent(PosSaleComponent).componentInstance;
     await vi.runAllTimersAsync();
