@@ -25,6 +25,10 @@ public final class DomainEventType {
      */
     public static final String POS_SALE_RETURNED      = "POS.SALE.RETURNED";
 
+    /** Restaurant items voided after they were made (ADR-0085 B-2). Stock takes the food out. */
+    public static final String RESTAURANT_FOOD_WASTED = "RESTAURANT.FOOD.WASTED";
+    public static final String AGG_RESTAURANT_ORDER   = "RESTAURANT_ORDER";
+
     /** Goods receipt received — stock receipt trigger (ADR-0009 D-3; built by ADR-0011). */
     public static final String STOCK_RECEIVED         = "STOCK.RECEIVED";
 

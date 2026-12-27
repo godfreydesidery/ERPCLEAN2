@@ -41,11 +41,13 @@
     <div class="erp-toolbar">
       <div class="erp-field" style="flex:0 0 auto">
         <label for="filterDocType">Document type filter</label>
-        <input id="filterDocType" name="filterDocType" type="text" class="form-control form-control-sm"
-               placeholder="e.g. PURCHASE_ORDER"
-               style="width:220px"
-               [ngModel]="filterDocumentType()"
-               (ngModelChange)="filterDocumentType.set($event)" />
+        <select id="filterDocType" name="filterDocType" class="form-select form-select-sm"
+                style="width:220px"
+                [ngModel]="filterDocumentType()"
+                (ngModelChange)="filterDocumentType.set($event)">
+          <option value="">All documents</option>
+          @for (o of documentTypes; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+        </select>
       </div>
       <button type="button" class="btn btn-sm btn-outline-secondary"
               (click)="applyFilter()">
@@ -74,10 +76,16 @@
                 <label for="newDocumentType">
                   Document Type <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newDocumentType" name="newDocumentType" type="text" class="form-control"
-                       placeholder="e.g. PURCHASE_ORDER"
-                       [ngModel]="newDocumentType()" (ngModelChange)="newDocumentType.set($event)"
-                       [disabled]="saving()" autocomplete="off" />
+                <select id="newDocumentType" name="newDocumentType" class="form-select"
+                        aria-describedby="newDocumentTypeHint"
+                        [ngModel]="newDocumentType()" (ngModelChange)="newDocumentType.set($event)"
+                        [disabled]="saving()">
+                  <option value="">Choose a document</option>
+                  @for (o of documentTypes; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                </select>
+                <p class="hint mb-0" id="newDocumentTypeHint">
+                  The Record Payment screen always makes a supplier payment run.
+                </p>
               </div>
               <div class="erp-field">
                 <label for="newName">
@@ -228,7 +236,7 @@
                 @for (p of rows(); track p.uid) {
                   <tr>
                     <td>{{ p.name }}</td>
-                    <td class="mono">{{ p.documentType }}</td>
+                    <td>{{ docTypeLabel(p.documentType) }}</td>
                     <td>{{ p.branchScope === 'COMPANY_WIDE' ? 'Company-wide' : 'Branch' }}</td>
                     <td class="num">
                       {{ +p.minAmount | number:'1.2-2' }} –

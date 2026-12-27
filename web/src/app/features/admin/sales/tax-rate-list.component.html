@@ -36,6 +36,13 @@
     }
   }
 
+  @if (selectedCompanyId() && !vatRegistered()) {
+    <p class="alert alert-info small" role="note">
+      This company is not registered for VAT, so every rate counts as 0%. The rates saved here are
+      kept and apply again if VAT is switched on under Companies.
+    </p>
+  }
+
   @if (selectedCompanyId()) {
     @switch (state()) {
       @case ('loading') {

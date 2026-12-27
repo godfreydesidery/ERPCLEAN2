@@ -40,6 +40,7 @@ import com.erp.modules.ar.repository.ArInvoiceRepository;
 import com.erp.modules.ar.repository.ArReceiptRepository;
 import com.erp.modules.cashbank.repository.BankReconciliationRepository;
 import com.erp.modules.cashbank.repository.CashBankAccountRepository;
+import com.erp.modules.cashbank.repository.BankDepositRepository;
 import com.erp.modules.cashbank.repository.CashCountRepository;
 import com.erp.modules.cashbank.repository.CashTransactionRepository;
 import com.erp.modules.cashbank.repository.CashTransferRepository;
@@ -87,6 +88,7 @@ import com.erp.modules.stock.repository.VanReconciliationRepository;
 // approvals (ADR-0022)
 import com.erp.modules.approvals.repository.ApprovalPolicyRepository;
 import com.erp.modules.approvals.repository.ApprovalRequestRepository;
+import com.erp.modules.approvals.repository.PendingOperationRepository;
 // documents (ADR-0023)
 import com.erp.modules.documents.repository.DocumentBrandingRepository;
 import com.erp.modules.documents.repository.DocumentTemplateRepository;
@@ -180,6 +182,7 @@ public class ScopeGuard {
     private final BankReconciliationRepository bankReconciliations;
     // ADR-0050 D-7 PR-A: cash count
     private final CashCountRepository        cashCounts;
+    private final BankDepositRepository      bankDeposits;
     // ADR-0050 D-7 PR-B: petty cash
     private final PettyCashFundRepository        pettyCashFunds;
     private final PettyCashTransactionRepository pettyCashTransactions;
@@ -198,6 +201,7 @@ public class ScopeGuard {
     // Approvals repositories (ADR-0022 D-11)
     private final ApprovalPolicyRepository   approvalPolicies;
     private final ApprovalRequestRepository  approvalRequests;
+    private final PendingOperationRepository pendingOperations;
     // documents (ADR-0023)
     private final GeneratedDocumentRepository generatedDocuments;
     private final DocumentTemplateRepository  documentTemplates;
@@ -312,6 +316,7 @@ public class ScopeGuard {
                       // approvals (ADR-0022)
                       ApprovalPolicyRepository approvalPolicies,
                       ApprovalRequestRepository approvalRequests,
+                      PendingOperationRepository pendingOperations,
                       // documents (ADR-0023)
                       GeneratedDocumentRepository generatedDocuments,
                       DocumentTemplateRepository documentTemplates,
@@ -381,6 +386,7 @@ public class ScopeGuard {
                       WorkOrderOperationRepository workOrderOperationsRepo,
                       // cash count (ADR-0050 D-7 PR-A)
                       CashCountRepository cashCounts,
+                      BankDepositRepository bankDeposits,
                       // petty cash (ADR-0050 D-7 PR-B)
                       PettyCashFundRepository pettyCashFunds,
                       PettyCashTransactionRepository pettyCashTransactions,
@@ -428,6 +434,7 @@ public class ScopeGuard {
         this.salesReturns        = salesReturns;
         this.approvalPolicies    = approvalPolicies;
         this.approvalRequests    = approvalRequests;
+        this.pendingOperations   = pendingOperations;
         // documents (ADR-0023)
         this.generatedDocuments  = generatedDocuments;
         this.documentTemplates   = documentTemplates;
@@ -498,6 +505,7 @@ public class ScopeGuard {
         this.workOrderOperationsRepo  = workOrderOperationsRepo;
         // cash count (ADR-0050 D-7 PR-A)
         this.cashCounts               = cashCounts;
+        this.bankDeposits             = bankDeposits;
         // petty cash (ADR-0050 D-7 PR-B)
         this.pettyCashFunds           = pettyCashFunds;
         this.pettyCashTransactions    = pettyCashTransactions;
@@ -566,6 +574,7 @@ public class ScopeGuard {
             // approvals (ADR-0022)
             case "approvalpolicy"      -> approvalPolicies.findCompanyIdByUid(uid);
             case "approvalrequest"     -> approvalRequests.findCompanyIdByUid(uid);
+            case "pendingoperation"    -> pendingOperations.findCompanyIdByUid(uid);
             // documents (ADR-0023)
             case "generateddocument"   -> generatedDocuments.findCompanyIdByUid(uid);
             case "documenttemplate"    -> documentTemplates.findCompanyIdByUid(uid);
@@ -636,6 +645,7 @@ public class ScopeGuard {
             case "workorderoperation"  -> workOrderOperationsRepo.findCompanyIdByUid(uid);
             // cash count (ADR-0050 D-7 PR-A)
             case "cashcount"           -> cashCounts.findCompanyIdByUid(uid);
+            case "bankdeposit"         -> bankDeposits.findCompanyIdByUid(uid);
             // petty cash (ADR-0050 D-7 PR-B)
             case "pettycashfund"        -> pettyCashFunds.findCompanyIdByUid(uid);
             case "pettycashtransaction" -> pettyCashTransactions.findCompanyIdByUid(uid);

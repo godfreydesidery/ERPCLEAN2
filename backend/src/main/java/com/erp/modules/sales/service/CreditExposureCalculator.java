@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
  * <pre>
  * exposure = AR base balance            (base rows + reliable foreign rows at their STORED rate)
  *          + Σ unconverted foreign AR    (V62-filled rows, converted at TODAY's rate)
+ *          + open orders and invoices not in AR yet  ({@link OpenCreditDocumentsQuery}, today's rate)
  *          + the new document's gross    (converted at today's rate when foreign)
  * breached = a needed rate is missing   (fail closed — see below)
  *         OR exposure &gt; credit limit (the limit converted at today's rate when not in base)
@@ -41,9 +42,12 @@ public class CreditExposureCalculator {
 
     private final ArBalanceService arBalance;
     private final CurrencyConversionService fx;
+    private final OpenCreditDocumentsQuery openDocuments;
 
-    public CreditExposureCalculator(ArBalanceService arBalance, CurrencyConversionService fx) {
+    public CreditExposureCalculator(ArBalanceService arBalance, CurrencyConversionService fx,
+                                    OpenCreditDocumentsQuery openDocuments) {
         this.arBalance = arBalance;
+        this.openDocuments = openDocuments;
         this.fx = fx;
     }
 
@@ -54,21 +58,40 @@ public class CreditExposureCalculator {
      * @param baseCurrency          company base currency
      * @param missingRateCurrencies currencies with no rate on or before today (sorted)
      * @param breached              {@code true} when over the limit OR any rate is missing
+     * @param openDocuments         the part of the exposure that is not in receivables yet, without
+     *                              the new document
      */
     public record Assessment(BigDecimal exposure, BigDecimal creditLimitBase, String baseCurrency,
-                             List<String> missingRateCurrencies, boolean breached) {
+                             List<String> missingRateCurrencies, boolean breached,
+                             BigDecimal openDocuments) {
+        public Assessment(BigDecimal exposure, BigDecimal creditLimitBase, String baseCurrency,
+                          List<String> missingRateCurrencies, boolean breached) {
+            this(exposure, creditLimitBase, baseCurrency, missingRateCurrencies, breached,
+                    BigDecimal.ZERO);
+        }
+
         public boolean rateMissing() {
             return !missingRateCurrencies.isEmpty();
         }
+    }
+
+    /** For an amount that is not on a stored document. */
+    public Assessment assess(Long companyId, Long customerId, BigDecimal newDocAmount,
+                             String newDocCurrency, Money creditLimit, LocalDate today) {
+        return assess(companyId, customerId, newDocAmount, newDocCurrency, creditLimit, today,
+                null, null);
     }
 
     /**
      * @param newDocAmount   gross of the invoice/order being finalised/confirmed
      * @param newDocCurrency its currency
      * @param creditLimit    the customer's (present, positive) credit limit
+     * @param orderId        the order being confirmed, so it is not counted twice; else null
+     * @param invoiceId      the invoice being finalised, likewise
      */
     public Assessment assess(Long companyId, Long customerId, BigDecimal newDocAmount,
-                             String newDocCurrency, Money creditLimit, LocalDate today) {
+                             String newDocCurrency, Money creditLimit, LocalDate today,
+                             Long orderId, Long invoiceId) {
         ArBalanceDto balance = arBalance.currentBalance(companyId, customerId);
         String base = balance.currency();
         TreeSet<String> missing = new TreeSet<>();
@@ -78,6 +101,12 @@ public class CreditExposureCalculator {
             exposure = exposure.add(orZero(toBase(u.amount(), u.currency(), base, companyId,
                     today, missing)));
         }
+        BigDecimal open = BigDecimal.ZERO;
+        for (var d : openDocuments.byCurrency(companyId, customerId, orderId, invoiceId).entrySet()) {
+            open = open.add(orZero(toBase(d.getValue(), d.getKey(), base, companyId, today,
+                    missing)));
+        }
+        exposure = exposure.add(open);
         if (newDocAmount != null) {
             exposure = exposure.add(orZero(toBase(newDocAmount, newDocCurrency, base, companyId,
                     today, missing)));
@@ -90,7 +119,8 @@ public class CreditExposureCalculator {
 
         boolean breached = !missing.isEmpty()
                 || (limitBase != null && exposure.compareTo(limitBase) > 0);
-        return new Assessment(exposure, limitBase, base, new ArrayList<>(missing), breached);
+        return new Assessment(exposure, limitBase, base, new ArrayList<>(missing), breached,
+                open);
     }
 
     /** Converts at today's rate; a missing rate is recorded and returns {@code null}. */
@@ -129,6 +159,8 @@ public class CreditExposureCalculator {
         BigDecimal shortfall = a.exposure().subtract(a.creditLimitBase()).max(BigDecimal.ZERO);
         return "This customer's credit limit is " + ccy + money(a.creditLimitBase())
                 + ". With this invoice they would owe " + ccy + money(a.exposure())
+                + (a.openDocuments().signum() > 0 ? " (" + ccy + money(a.openDocuments())
+                        + " of it on open orders and invoices)" : "")
                 + ", which is " + ccy + money(shortfall) + " over the limit. Take a payment of at"
                 + " least " + ccy + money(shortfall) + " first, or ask someone allowed to override"
                 + " the credit limit.";

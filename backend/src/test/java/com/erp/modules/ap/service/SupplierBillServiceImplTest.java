@@ -98,7 +98,8 @@ class SupplierBillServiceImplTest {
                 companies, chartOfAccounts, purchaseMatchReader,
                 new DirectReceiptRatificationGuard(purchaseMatchReader),
                 new BillComparisonReader(billMatches),
-                scopeGuard, audit);
+                scopeGuard, audit,
+                org.mockito.Mockito.mock(com.erp.platform.common.tax.VatFacts.class));
 
         RequestContext.set(new RequestContext.Principal(
                 1L, "user@test.com", false, COMPANY_ID, 20L, null));

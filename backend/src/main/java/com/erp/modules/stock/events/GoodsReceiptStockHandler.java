@@ -174,7 +174,7 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
                         line.qtyInBase(), receiptCost);
 
                 // (2) Post the quantity movement with cost recorded on the row (D-2).
-                posting.post(
+                String movementUid = posting.post(
                         event.getCompanyId(), event.getBranchId(), line.productId(),
                         line.qtyInBase(),
                         MovementType.GOODS_RECEIPT,
@@ -196,7 +196,8 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
 
                 // (4) V76: batch/serial tracking — soft, never fails the dispatch.
                 if (defaultLocationId != null) {
-                    writeBatchTracking(event, line, product, defaultLocationId, trackingFailures);
+                    writeBatchTracking(event, line, product, defaultLocationId, movementUid,
+                            trackingFailures);
                     writeSerialTracking(event, line, product, defaultLocationId,
                             payload.receiptUid(), trackingFailures);
                 }
@@ -249,7 +250,7 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
      * skips silently.
      */
     private void writeBatchTracking(DomainEvent event, StockReceivedPayload.LineItem line,
-                                     ProductDto product, Long locationId,
+                                     ProductDto product, Long locationId, String movementUid,
                                      List<TrackingFailure> failures) {
         boolean haslotData = (line.lotNumber() != null && !line.lotNumber().isBlank())
                 || line.expiryDate() != null;
@@ -262,10 +263,23 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
                 : "UNTRACKED";
         String key = TrackingWriteIsolator.key(event.getUid(),
                 "B|" + line.productId() + "|" + lotNumber + "|" + line.qtyInBase());
-        RuntimeException failed = isolated(key, () -> batchService.receiveQty(
-                event.getCompanyId(), event.getBranchId(), locationId, line.productId(),
-                lotNumber, line.manufactureDate(), line.expiryDate(),
-                line.qtyInBase(), null /* actorId — SYSTEM */));
+        // ADR-0083: written with the receipt, not in a transaction of its own as before, because the
+        // batch entry points at the stock movement and the two must never disagree. G-12 still holds:
+        // the one thing that can be wrong with a line's batch is checked before anything is written.
+        RuntimeException failed = StockBatchService.lotProblem(lotNumber).map(
+                (java.util.function.Function<String, RuntimeException>) IllegalArgumentException::new)
+                .orElse(null);
+        if (failed == null) {
+            Runnable write = () -> batchService.receiveQty(
+                    event.getCompanyId(), event.getBranchId(), locationId, line.productId(),
+                    lotNumber, line.manufactureDate(), line.expiryDate(),
+                    line.qtyInBase(), null /* actorId — SYSTEM */, movementUid);
+            if (isolator != null) {
+                isolator.writeOnce(key, write);
+            } else {
+                write.run();
+            }
+        }
         if (failed == null) {
             log.debug("GoodsReceiptStockHandler: batch recorded lot='{}' product={} qty={} receipt={}",
                     lotNumber, line.productId(), line.qtyInBase(), event.getUid());
@@ -283,6 +297,7 @@ public class GoodsReceiptStockHandler implements DomainEventHandler {
         args.put("manufactureDate", line.manufactureDate());
         args.put("expiryDate", line.expiryDate());
         args.put("qty", line.qtyInBase());
+        args.put("movementUid", movementUid);
         failures.add(new TrackingFailure(args, failed));
     }
 

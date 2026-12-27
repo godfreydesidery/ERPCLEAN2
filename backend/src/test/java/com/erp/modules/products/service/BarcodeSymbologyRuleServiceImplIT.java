@@ -253,6 +253,26 @@ class BarcodeSymbologyRuleServiceImplIT extends PostgresIntegrationTest {
         assertThat(result.derivedQuantity()).isEqualByComparingTo(new BigDecimal("1.500"));
     }
 
+    @Test
+    void lookupBarcode_priceLabelForAnItemWithNoBarcodeOfItsOwn_isFoundByProductCode() {
+        // Weighed goods often have only a product code; the label still has to scan (#494).
+        symbologyService.create(new CreateBarcodeSymbologyRuleRequest(
+                companyA.getUid(), "EAN13-P", "Price label", "22", SymbologyValueKind.PRICE,
+                (short) 2, (short) 5, (short) 7, (short) 5, (short) 0,
+                SymbologyItemMatch.PRODUCT_CODE, null, 100));
+        ProductDto product = productService.create(new CreateProductRequest(
+                companyA.getUid(), "00001", "Beef", null, ProductType.GOODS,
+                true, true, pcsUid, null, null,
+                null, null, null, null, null, null, null, null, null));
+
+        ProductBarcodeDto result = productService.lookupBarcode(companyA.getId(), "2200001074503");
+
+        assertThat(result.productUid()).isEqualTo(product.uid());
+        assertThat(result.valueKind()).isEqualTo(SymbologyValueKind.PRICE);
+        assertThat(result.derivedAmount()).isEqualByComparingTo("7450");
+        assertThat(result.derivedQuantity()).isNull();
+    }
+
     // -----------------------------------------------------------------------
     // lookupBarcode — archived rule is ignored → 404
     // -----------------------------------------------------------------------

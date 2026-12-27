@@ -27,7 +27,11 @@ public record RestaurantBillRowDto(
          */
         String     items,
         /** The customer name typed on the bill at the till, or null when none was entered. Additive. */
-        String     customerName) {
+        String     customerName,
+        /** ADR-0085 A-4: the service charge inside {@code amount}, net of returns; 0 when none. */
+        BigDecimal serviceCharge,
+        /** ADR-0085 C-4: the delivery fee inside {@code amount}, net of returns; 0 when none. */
+        BigDecimal deliveryFee) {
 
     /** The shape before {@code items} and {@code customerName}. */
     public RestaurantBillRowDto(String orderUid, String orderNumber, String servedAt,
@@ -35,6 +39,6 @@ public record RestaurantBillRowDto(
                                 String invoiceStatus, Integer guests, String openedAt, String paidAt,
                                 BigDecimal amount, String tenders, BigDecimal returned) {
         this(orderUid, orderNumber, servedAt, waiterName, cashierName, invoiceNumber, invoiceStatus,
-                guests, openedAt, paidAt, amount, tenders, returned, null, null);
+                guests, openedAt, paidAt, amount, tenders, returned, null, null, BigDecimal.ZERO, BigDecimal.ZERO);
     }
 }

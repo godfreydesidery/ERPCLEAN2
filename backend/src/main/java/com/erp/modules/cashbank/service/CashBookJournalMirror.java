@@ -161,6 +161,26 @@ public class CashBookJournalMirror {
     }
 
     /**
+     * Cash between a till's drawer and its safe (ADR-0084): {@code TRANSFER_IN} on the account the
+     * journal debits, {@code TRANSFER_OUT} on the one it credits, so neither shows as a payment.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int mirrorPosTransfer(Long companyId, Long branchId, String sourceUid,
+                                 String journalUid, String memo) {
+        if (hasRows(companyId, sourceUid, CashTxnType.TRANSFER_IN)
+                || hasRows(companyId, sourceUid, CashTxnType.TRANSFER_OUT)) {
+            return 0;
+        }
+        Optional<JournalEntryDto> journal = journals.findPostedByUid(companyId, journalUid);
+        if (journal.isEmpty()) {
+            log.warn("Cash book: POS transfer journal {} not found in company {} - no cash row "
+                    + "written", journalUid, companyId);
+            return -1;
+        }
+        return mirror(companyId, branchId, journal.get(), null, sourceUid, memo, null);
+    }
+
+    /**
      * The reversal of a POS till cash journal (a late offline sale voided, ADR-0076): mirrors the
      * reversal journal as {@code POS_VARIANCE} rows linked to the rows it undoes. Idempotent: a
      * source that already has a reversal row is skipped.
@@ -243,7 +263,8 @@ public class CashBookJournalMirror {
                 .anyMatch(t -> t.getTxnType() == type);
     }
 
-    private int mirror(Long companyId, Long branchId, JournalEntryDto journal, CashTxnType type,
+    /** @param fixedType the rows' type; null for a transfer, typed by its direction */
+    private int mirror(Long companyId, Long branchId, JournalEntryDto journal, CashTxnType fixedType,
                        String sourceRef, String memo, CashTxnType linkToType) {
         // Net per GL account (a journal may carry more than one line on the same account).
         Map<Long, BigDecimal> net = new LinkedHashMap<>();
@@ -275,6 +296,9 @@ public class CashBookJournalMirror {
             }
             CashTxnDirection direction = amount.signum() > 0
                     ? CashTxnDirection.IN : CashTxnDirection.OUT;
+            CashTxnType type = fixedType != null ? fixedType
+                    : direction == CashTxnDirection.IN
+                            ? CashTxnType.TRANSFER_IN : CashTxnType.TRANSFER_OUT;
             CashTransaction txn = new CashTransaction(
                     companyId, branchId, account.getId(),
                     numbers.nextTransaction(companyId), journal.postingDate(),

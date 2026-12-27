@@ -12,6 +12,7 @@ import 'package:pos_app/features/receipt/debt_payment_text.dart';
 import 'package:pos_app/features/receipt/receipt_text.dart';
 import 'package:pos_app/features/receipt/refund_slip_text.dart';
 import 'package:pos_app/features/receipt/report_text.dart';
+import 'package:pos_app/features/restaurant/money_slip_text.dart';
 import 'package:pos_app/features/restaurant/slip_text.dart';
 import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/customer_account.dart';
@@ -224,6 +225,70 @@ PrepSlip _slip({bool isVoid = false, bool takeaway = false}) => PrepSlip(
       ],
     );
 
+const _drop = {
+  'phone': '0700 000 001',
+  'address': 'Nyumba yenye geti la kijani karibu na soko kuu la mtaa',
+  'feeAmount': 2000,
+  'riderName': 'Said',
+  'status': 'PREPARING',
+};
+
+/// ADR-0085: a delivery with every charge and a booking deposit on it.
+RestaurantBill _chargedBill() => RestaurantBill.fromJson(const {
+      'orderUid': 'O1',
+      'orderNumber': 'ORD-0008',
+      'orderType': 'DELIVERY',
+      'customerName': 'Bw. Juma',
+      'delivery': _drop,
+      'serverName': 'Asha',
+      'currency': 'TZS',
+      'lines': [
+        {'productName': 'Wali nyama', 'quantity': 2, 'unitPrice': 6000, 'amount': 12000},
+      ],
+      'netTotal': 12881.36,
+      'vatTotal': 2318.64,
+      'grossTotal': 15200,
+      'serviceChargePercent': 10,
+      'serviceChargeAmount': 1200,
+      'deliveryFeeAmount': 2000,
+      'depositAvailable': 5000,
+      'amountDue': 10200,
+    });
+
+PrepSlip _deliverySlip() => PrepSlip.fromJson({
+      'kind': 'ORDER',
+      'stationName': 'Jikoni',
+      'orderNumber': 'ORD-0008',
+      'orderType': 'DELIVERY',
+      'customerName': 'Bw. Juma',
+      'delivery': _drop,
+      'round': 1,
+      'byName': 'Asha',
+      'at': '2026-12-23T12:40:00Z',
+      'lines': [
+        {'productName': 'Wali nyama', 'quantity': 2},
+      ],
+    });
+
+String _moneySlip(AppLocalizations t, int width) => buildMoneySlipText(
+      title: t.prtDepositTaken,
+      ctx: _ctx,
+      rows: [
+        (t.prtDepositBooking, 'B-0001'),
+        (t.prtDepositGuest, 'Bi. Neema na wageni wake wa mkutano'),
+        (t.prtDepositPhone, '0700 000 002'),
+        (t.prtDepositFor, '26/12/2026 19:30'),
+        (t.prtDepositTable, 'T4, T5'),
+        (t.prtDepositPaidBy, TenderType.mobileMoney.labelIn(t)),
+        (t.prtDepositReference, 'MP-1'),
+        (t.prtDepositReason, ''),
+        (t.prtMoneyAmount, 'TZS 50,000.00'),
+      ],
+      width: width,
+      signature: t.prtTipSignature,
+      strings: t,
+    );
+
 RestaurantBill _bill() => RestaurantBill(
       orderUid: 'O1',
       orderNumber: 'ORD-0007',
@@ -302,6 +367,10 @@ Map<String, String> _documents(AppLocalizations t, int width) => {
       'void slip': buildSlipText(_slip(isVoid: true, takeaway: true), width: width, strings: t),
       'bill': buildBillText(_bill(),
           companyName: 'Tembo Cafe', branchName: 'Dar', width: width, strings: t),
+      'delivery slip': buildSlipText(_deliverySlip(), width: width, strings: t),
+      'bill with charges': buildBillText(_chargedBill(),
+          companyName: 'Tembo Cafe', branchName: 'Dar', width: width, strings: t),
+      'deposit slip': _moneySlip(t, width),
       'debt payment': buildDebtPaymentText(
           payment: _payment(),
           companyName: 'Tembo Group',
@@ -376,13 +445,55 @@ void main() {
     test('kitchen slip large lines fit half the paper', () {
       for (final t in [_en, _sw]) {
         for (final width in [kCols58mm, kCols80mm]) {
-          for (final slip in [_slip(), _slip(isVoid: true, takeaway: true)]) {
+          for (final slip in [
+            _slip(),
+            _slip(isVoid: true, takeaway: true),
+            _deliverySlip(),
+          ]) {
             for (final l in buildSlipLines(slip, width: width, strings: t)) {
               expect(l.text.length, lessThanOrEqualTo(l.big ? width ~/ 2 : width),
                   reason: '"${l.text}"');
             }
           }
         }
+      }
+    });
+  });
+
+  group('round 6 documents (ADR-0085)', () {
+    test('the bill names the charges and what is left to pay', () {
+      final text = buildBillText(_chargedBill(),
+          companyName: 'Tembo Cafe', branchName: 'Dar', width: kCols80mm, strings: _en);
+      for (final (label, amount) in [
+        ('Service charge 10%', '1,200.00'),
+        ('Delivery fee', '2,000.00'),
+        ('Deposit paid', '-5,000.00'),
+        ('TO PAY TZS', '10,200.00'),
+      ]) {
+        expect(text, matches(RegExp('${RegExp.escape(label)} +${RegExp.escape(amount)}')));
+      }
+      expect(text, contains('0700 000 001'));
+      expect(text, contains('geti la kijani'));
+    });
+
+    test('an older bill prints none of it', () {
+      final text = buildBillText(_bill(),
+          companyName: 'Tembo Cafe', branchName: 'Dar', width: kCols80mm, strings: _en);
+      for (final word in ['Service charge', 'Delivery', 'Deposit', 'TO PAY']) {
+        expect(text, isNot(contains(word)));
+      }
+    });
+
+    test('the kitchen slip says where a delivery goes', () {
+      final text = buildSlipText(_deliverySlip(), width: kCols58mm, strings: _en);
+      expect(text, contains('DELIVERY'));
+      expect(text, contains('0700 000 001'));
+      expect(text, contains('geti la'));
+    });
+
+    test('a money slip is marked as not fiscal', () {
+      for (final t in [_en, _sw]) {
+        expect(_moneySlip(t, kCols80mm), contains(t.prtNotFiscal));
       }
     });
   });

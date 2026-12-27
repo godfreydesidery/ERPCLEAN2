@@ -1,3 +1,6 @@
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { BatchChoiceDto } from '../batches/stock-batch.model';
+import { StockBatchService } from '../batches/stock-batch.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -39,6 +42,10 @@ interface LineEntry {
   baseAvgCost: number | null;
   /** Pack unit uid → factorToBase, for converting the base average into the chosen unit. */
   packFactors: Record<string, number>;
+  lotTracked: boolean;
+  /** '' = the server takes the earliest expiry first. */
+  lotNumber: string;
+  batches: BatchChoiceDto[];
 }
 
 /** A fresh, empty line. Units arrive only once a product is chosen. */
@@ -46,6 +53,7 @@ function blankLine(): LineEntry {
   return {
     productUid: '', qty: '', unitUid: '', units: [], unitsState: 'idle',
     unitCost: '', costTouched: false, baseAvgCost: null, packFactors: {},
+    lotTracked: false, lotNumber: '', batches: [],
   };
 }
 
@@ -75,7 +83,7 @@ function costString(n: number): string {
  */
 @Component({
   selector: 'app-stock-transfer-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [FormsModule, RouterLink, UidPickerComponent, AppDatePipe],
   templateUrl: './stock-transfer-create.component.html',
   styleUrl: './stock-transfer-create.component.scss',
 })
@@ -86,6 +94,7 @@ export class StockTransferCreateComponent {
   private readonly orgService = inject(OrganisationService);
   private readonly productService = inject(ProductService);
   private readonly stockService = inject(StockService);
+  private readonly batchService = inject(StockBatchService);
   private readonly alerts = inject(AlertService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
@@ -163,6 +172,7 @@ export class StockTransferCreateComponent {
 
   /** Product uid → code, from every product list this screen has seen (the cost lookup is by code). */
   private readonly productCodes = new Map<string, string>();
+  private readonly lotTrackedUids = new Set<string>();
 
   constructor() {
     if (this.requestMode()) {
@@ -222,7 +232,7 @@ export class StockTransferCreateComponent {
     this.productsUnavailable.set(false);
     this.productService.list(companyId, '', 0, 200).subscribe({
       next: ({ rows }) => {
-        rows.forEach((p) => this.productCodes.set(p.uid, p.code));
+        rows.forEach((p) => this.rememberProduct(p));
         this.products.set(rows.filter((p) => p.status !== 'ARCHIVED'));
       },
       error: () => { this.products.set([]); this.productsUnavailable.set(true); },
@@ -240,16 +250,48 @@ export class StockTransferCreateComponent {
         rows
           .filter((p) => p.status !== 'ARCHIVED')
           .map((p) => {
-            this.productCodes.set(p.uid, p.code);
+            this.rememberProduct(p);
             return p;
           })
           .map((p) => ({ uid: p.uid, label: p.name, hint: p.code })),
       ),
     );
 
+  private rememberProduct(p: ProductModel): void {
+    this.productCodes.set(p.uid, p.code);
+    if (p.lotTracked) this.lotTrackedUids.add(p.uid);
+  }
+
+  onSourceLocationChange(uid: string): void {
+    this.sourceLocationUid.set(uid);
+    this.lines().forEach((_, i) => {
+      this.patchLine(i, { lotNumber: '', batches: [] });
+      this.loadBatchesForLine(i);
+    });
+  }
+
+  private loadBatchesForLine(index: number): void {
+    const line = this.lines()[index];
+    const location = this.sourceLocationUid();
+    if (!line?.lotTracked || !location) return;
+    this.batchService.choices(line.productUid, location).subscribe({
+      next: (c) => {
+        if (this.lines()[index]?.productUid === line.productUid && this.sourceLocationUid() === location) {
+          this.patchLine(index, { batches: c.batches });
+        }
+      },
+      // Left blank, the server takes the earliest expiry first.
+      error: () => undefined,
+    });
+  }
+
+  updateLineBatch(index: number, lotNumber: string): void {
+    this.patchLine(index, { lotNumber });
+  }
+
   onSourceBranchChange(uid: string): void {
     this.sourceBranchUid.set(uid);
-    this.sourceLocationUid.set('');
+    this.onSourceLocationChange('');
     this.sourceLocations.set([]);
     if (uid) {
       this.transferService.activeLocations(uid).subscribe({
@@ -296,12 +338,14 @@ export class StockTransferCreateComponent {
         ...prev, productUid: uid, unitUid: '', units: [], unitsState: 'idle',
         baseAvgCost: null, packFactors: {},
         unitCost: prev.costTouched ? prev.unitCost : '',
+        lotTracked: this.lotTrackedUids.has(uid), lotNumber: '', batches: [],
       };
       return copy;
     });
     if (uid) {
       this.loadUnitsForLine(index, uid);
       this.loadCostForLine(index, uid);
+      this.loadBatchesForLine(index);
     }
   }
 
@@ -491,6 +535,15 @@ export class StockTransferCreateComponent {
       }
     }
 
+    for (const [i, line] of currentLines.entries()) {
+      const repeated = currentLines.findIndex((l) => l.productUid === line.productUid) !== i;
+      const named = currentLines.filter((l) => l.productUid === line.productUid).map((l) => l.lotNumber);
+      if (line.lotTracked && repeated && (named.includes('') || new Set(named).size !== named.length)) {
+        this.formError.set(`Line ${i + 1}: a product on several lines needs a different batch on each.`);
+        return;
+      }
+    }
+
     this.saving.set(true);
     this.formError.set(null);
 
@@ -507,6 +560,7 @@ export class StockTransferCreateComponent {
         ...(l.unitUid ? { unitUid: l.unitUid } : {}),
         // Reference only (V116). Omitted when blank: absent means "not entered", never zero.
         ...(l.unitCost.trim() !== '' ? { enteredUnitCost: l.unitCost.trim() } : {}),
+        ...(l.lotNumber ? { lotNumber: l.lotNumber } : {}),
       })),
     };
 

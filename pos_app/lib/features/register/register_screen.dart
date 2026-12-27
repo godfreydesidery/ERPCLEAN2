@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -6,10 +8,13 @@ import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
+import '../../state/basket_offers.dart';
 import '../../state/cart_controller.dart';
+import '../../state/sold_out_store.dart';
 import '../../widgets/ui.dart';
 import '../offline/offline_widgets.dart';
 import '../payment/pending_sale_recovery.dart';
+import '../restaurant/money_entry.dart';
 import '../session/session_menu.dart';
 import 'pharmacy_register.dart';
 import 'restaurant_register.dart';
@@ -22,9 +27,32 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  /// Keeps the sold-out badges current on the ordinary registers. The restaurant
+  /// floor asks with its own refresh.
+  Timer? _soldOutTicker;
+
+  void _refreshSoldOut() {
+    if (!mounted || ref.read(appControllerProvider).mode == BusinessMode.restaurant) return;
+    unawaited(ref.read(soldOutProvider.notifier).refresh());
+    unawaited(ref.read(basketOffersProvider.notifier).refresh());
+  }
+
+  /// A sale, tip or deposit that never got its answer is settled first.
+  Future<void> _settleUnanswered() async {
+    await resolvePendingSale(context, ref);
+    if (mounted) await resolvePendingMoney(context, ref);
+  }
+
+  @override
+  void dispose() {
+    _soldOutTicker?.cancel();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
+    _soldOutTicker = Timer.periodic(const Duration(minutes: 1), (_) => _refreshSoldOut());
     // Seed the basket with the resolved defaults for this shift.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final app = ref.read(appControllerProvider);
@@ -36,8 +64,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       // rather than waiting until the cashier next reaches the payment sheet.
       // Offline it cannot be checked; the offline payment sheet warns instead.
       if (mounted && !ref.read(offlineControllerProvider).offline) {
-        resolvePendingSale(context, ref);
+        _settleUnanswered();
       }
+      _refreshSoldOut();
     });
   }
 
@@ -45,6 +74,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Widget build(BuildContext context) {
     final mode = ref.watch(appControllerProvider.select((s) => s.mode));
     final offline = ref.watch(offlineControllerProvider.select((s) => s.offline));
+    final main = ref.watch(offlineControllerProvider.select((s) => s.restaurantMain));
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -59,10 +89,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               child: switch (mode) {
                 BusinessMode.supermarket => const SupermarketRegister(),
                 BusinessMode.pharmacy => const PharmacyRegister(),
-                // Restaurant orders live on the server; offline phase 2 (one till
-                // running the restaurant) is not built yet.
-                BusinessMode.restaurant =>
-                  offline ? const _RestaurantOffline() : const RestaurantRegister(),
+                // Without internet the main till runs the restaurant (ERP ADR-0085
+                // D). An older server knows no main till, and it stops as before.
+                BusinessMode.restaurant => !offline || main == true
+                    ? const RestaurantRegister()
+                    : main == false
+                        ? const UseMainTill()
+                        : const _RestaurantOffline(),
               },
             ),
           ],
@@ -72,7 +105,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 }
 
-/// The restaurant register while the till is offline (ERP ADR-0068 phase 1).
+/// The restaurant register while the till is offline, on a server that knows no
+/// main till (ERP ADR-0068 phase 1).
 ///
 /// Restaurant orders — tables, kitchen and bar slips, bills — live on the
 /// server, so they cannot be worked offline yet. Nothing is lost: every open

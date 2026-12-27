@@ -64,7 +64,7 @@ class TenantExportPurgeIT extends PostgresIntegrationTest {
             Set.of("currencies", "permissions", "processed_events", "subscription_prices");
     private static final Set<String> EXPECTED_REDACTED = Set.of(
             "app_users.password_hash", "app_users.mfa_secret", "app_users.pos_pin_hash",
-            "refresh_tokens.token_hash");
+            "refresh_tokens.token_hash", "gift_vouchers.code_hash");
 
     @Autowired private OrganisationRepository organisations;
     @Autowired private CompanyRepository companies;
@@ -455,6 +455,8 @@ class TenantExportPurgeIT extends PostgresIntegrationTest {
                 .doesNotContain("password_hash", "pos_pin_hash", "mfa_secret").contains("username");
         assertThat(parseCsv(files.get("data/refresh_tokens.csv")).get(0))
                 .doesNotContain("token_hash");
+        assertThat(parseCsv(files.get("data/gift_vouchers.csv")).get(0))
+                .doesNotContain("code_hash").contains("code_last4");
         StringBuilder everything = new StringBuilder();
         files.values().forEach(v -> everything.append(new String(v, StandardCharsets.UTF_8)));
         assertThat(everything.toString())

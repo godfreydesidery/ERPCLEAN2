@@ -58,8 +58,8 @@ class PosSaleReturnStockHandlerTest {
     void setUp() {
         ProductDto kit = mock(ProductDto.class);
         when(products.getByUid("KIT")).thenReturn(kit);
-        when(explosion.shouldExplodeAtIssue(eq("KIT"), any(Boolean.class))).thenReturn(true);
-        when(explosion.explode(eq("KIT"), any())).thenReturn(List.of(
+        when(explosion.hasIssueRecipe(eq("KIT"), any(Boolean.class))).thenReturn(true);
+        when(explosion.explodeWithoutYield(eq("KIT"), any())).thenReturn(List.of(
                 new RecipeExplosionResolver.ExplosionLine(100L, new BigDecimal("2"))));
         StockMovement issue = mock(StockMovement.class);
         when(issue.getProductId()).thenReturn(100L);

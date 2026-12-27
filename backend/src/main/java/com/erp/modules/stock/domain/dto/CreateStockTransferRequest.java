@@ -65,6 +65,14 @@ public record CreateStockTransferRequest(
             String unitUid,
             @PositiveOrZero(message = "Unit cost can't be negative.")
             @DecimalMax(value = "999999999999999.9999", message = "Unit cost is too large.")
-            BigDecimal enteredUnitCost
-    ) {}
+            BigDecimal enteredUnitCost,
+            /** ADR-0083: the batch to send. Null = the one that expires first. */
+            @Size(max = 60) String lotNumber
+    ) {
+        /** Back-compatible form predating batches. */
+        public LineRequest(String productUid, BigDecimal qty, String unitUid,
+                           BigDecimal enteredUnitCost) {
+            this(productUid, qty, unitUid, enteredUnitCost, null);
+        }
+    }
 }

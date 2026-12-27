@@ -54,6 +54,7 @@ import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.money.CurrencyCode;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
+import com.erp.platform.security.MakerChecker;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -555,6 +556,13 @@ public class PayrollRunServiceImpl implements PayrollRunService {
             throw new ConflictException("Payroll run net total must be > 0 to disburse.");
         }
 
+        // ADR-0084 B-3. Not updated_by: by now that is whoever posted the run, and two people must be
+        // able to run a payroll between them.
+        MakerChecker.requireSomeoneElse(p, enteredBy(run, p),
+                "Someone else must pay out this run. You prepared it, so a second person has to"
+                        + " release the money.",
+                audit, "payroll_runs", run.getId(), run.getUid(), "PAYROLL_DISBURSE_OWN_RUN");
+
         // Fix #4: post cash disbursement — DR NET_WAGES_PAYABLE / CR bank GL (ADR-0032 D-9, FR-HR-20)
         String companyUid = companies.findById(run.getCompanyId())
                 .orElseThrow(() -> NotFoundException.of("Company", run.getCompanyId().toString()))
@@ -872,7 +880,12 @@ public class PayrollRunServiceImpl implements PayrollRunService {
      * employee on the run (the recurring item's {@code created_by}).
      */
     private boolean preparedBy(PayrollRun run, RequestContext.Principal p) {
-        if (MakerChecker.isMe(p, run.getCreatedBy()) || MakerChecker.isMe(p, run.getUpdatedBy())) {
+        return MakerChecker.isMe(p, run.getUpdatedBy()) || enteredBy(run, p);
+    }
+
+    /** Created or calculated the run, or confirmed final pay in it, whatever happened to it since. */
+    private boolean enteredBy(PayrollRun run, RequestContext.Principal p) {
+        if (MakerChecker.isMe(p, run.getCreatedBy())) {
             return true;
         }
         for (PayrollLine line : lines.findByPayrollRunIdOrderByEmployeeIdAsc(run.getId())) {

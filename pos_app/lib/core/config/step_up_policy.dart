@@ -18,6 +18,7 @@
 /// | `SALES.DISCOUNT.OVERRIDE` | SALES_MANAGER, BRANCH_MANAGER |
 /// | `POS.SESSION.RECONCILE`   | supervisors only (explicitly withheld from CASHIER) |
 /// | `SALES.CREDIT.OVERRIDE`   | SALES_MANAGER, BRANCH_MANAGER |
+/// | `SALES.EXPIRED.OVERRIDE`  | SALES_MANAGER, BRANCH_MANAGER |
 ///
 /// `POS.SALE.VOID` was the obvious-looking choice for a reversal and is the
 /// wrong one: the CASHIER bundle holds it, so a cashier could approve their own
@@ -89,6 +90,12 @@ enum GatedAction {
   /// POS-05: a categorised till expense paid out of the drawer.
   expense,
 
+  /// Cash moved from the drawer to the till's safe (ERP ADR-0084 A-2).
+  safeDrop,
+
+  /// Cash moved from the safe to the drawer (ERP ADR-0084 A-3).
+  topUp,
+
   /// Cancel an item (or a whole order) already sent to the kitchen or bar.
   restaurantVoid,
 
@@ -99,9 +106,33 @@ enum GatedAction {
   /// (G-44). Never for an account on hold — that has no override at the till.
   creditOverride,
 
+  /// Selling from a batch past its expiry date (ERP ADR-0083).
+  expiredStock,
+
   /// Switch the till to offline selling while the server still answers
   /// (ERP ADR-0068 D-1). Only a manager's PASSWORD — never the 4-digit PIN.
   offlineSwitch,
+
+  /// Taking the service charge off an order, or putting it back (ERP ADR-0085).
+  serviceCharge,
+
+  /// Tips paid to a waiter from the drawer (ERP ADR-0085 A-5).
+  tipPayout,
+
+  /// A booking deposit given back (ERP ADR-0085 C-2).
+  depositRefund,
+
+  /// The deposit of guests who did not come, kept (ERP ADR-0085 C-2).
+  depositKeep,
+
+  /// Giving up on a tip, deposit or rider entry that got no answer.
+  abandonMoneyEntry,
+
+  /// A pharmacist allows a prescription medicine without one (ERP ADR-0087).
+  prescriptionOverride,
+
+  /// The second person at the sale of a controlled medicine (ERP ADR-0087).
+  controlledWitness,
 }
 
 /// How one [GatedAction] is treated.
@@ -136,12 +167,22 @@ class StepUpRule {
         GatedAction.discountOverride => t.stepUpDiscountTitle,
         GatedAction.complimentary => t.stepUpComplimentaryTitle,
         GatedAction.creditOverride => t.stepUpCreditTitle,
+        GatedAction.expiredStock => t.stepUpExpiredTitle,
         GatedAction.payout => t.stepUpPayoutTitle,
         GatedAction.expense => t.stepUpExpenseTitle,
+        GatedAction.safeDrop => t.stepUpSafeDropTitle,
+        GatedAction.topUp => t.stepUpTopUpTitle,
         GatedAction.restaurantVoid => t.stepUpRestaurantVoidTitle,
         GatedAction.restaurantTransfer => t.stepUpRestaurantTransferTitle,
         GatedAction.offlineSwitch => t.stepUpOfflineSwitchTitle,
         GatedAction.abandonUnfinishedSale => t.stepUpAbandonSaleTitle,
+        GatedAction.serviceCharge => t.stepUpServiceChargeTitle,
+        GatedAction.tipPayout => t.stepUpTipPayoutTitle,
+        GatedAction.depositRefund => t.stepUpDepositRefundTitle,
+        GatedAction.depositKeep => t.stepUpDepositKeepTitle,
+        GatedAction.abandonMoneyEntry => t.stepUpAbandonMoneyTitle,
+        GatedAction.prescriptionOverride => t.stepUpPrescriptionTitle,
+        GatedAction.controlledWitness => t.stepUpWitnessTitle,
       };
 
   /// What the manager is approving, in the strings [t].
@@ -153,12 +194,22 @@ class StepUpRule {
         GatedAction.discountOverride => t.stepUpDiscountPurpose,
         GatedAction.complimentary => t.stepUpComplimentaryPurpose,
         GatedAction.creditOverride => t.stepUpCreditPurpose,
+        GatedAction.expiredStock => t.stepUpExpiredPurpose,
         GatedAction.payout => t.stepUpPayoutPurpose,
         GatedAction.expense => t.stepUpExpensePurpose,
+        GatedAction.safeDrop => t.stepUpSafeDropPurpose,
+        GatedAction.topUp => t.stepUpTopUpPurpose,
         GatedAction.restaurantVoid => t.stepUpRestaurantVoidPurpose,
         GatedAction.restaurantTransfer => t.stepUpRestaurantTransferPurpose,
         GatedAction.offlineSwitch => t.stepUpOfflineSwitchPurpose,
         GatedAction.abandonUnfinishedSale => t.stepUpAbandonSalePurpose,
+        GatedAction.serviceCharge => t.stepUpServiceChargePurpose,
+        GatedAction.tipPayout => t.stepUpTipPayoutPurpose,
+        GatedAction.depositRefund => t.stepUpDepositRefundPurpose,
+        GatedAction.depositKeep => t.stepUpDepositKeepPurpose,
+        GatedAction.abandonMoneyEntry => t.stepUpAbandonMoneyPurpose,
+        GatedAction.prescriptionOverride => t.stepUpPrescriptionPurpose,
+        GatedAction.controlledWitness => t.stepUpWitnessPurpose,
       };
 }
 
@@ -247,6 +298,22 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
     // hold it, so a cashier cannot approve their own customer's credit.
     permissionCode: 'SALES.CREDIT.OVERRIDE',
   ),
+  GatedAction.expiredStock: StepUpRule(
+    action: GatedAction.expiredStock,
+    requiresApproval: true,
+    // The server re-checks this code for the line's expiredAuthorisedByUid.
+    permissionCode: 'SALES.EXPIRED.OVERRIDE',
+  ),
+  GatedAction.prescriptionOverride: StepUpRule(
+    action: GatedAction.prescriptionOverride,
+    requiresApproval: true,
+    permissionCode: 'PHARMACY.PRESCRIPTION.OVERRIDE',
+  ),
+  GatedAction.controlledWitness: StepUpRule(
+    action: GatedAction.controlledWitness,
+    requiresApproval: true,
+    permissionCode: 'PHARMACY.CONTROLLED.WITNESS',
+  ),
   GatedAction.payout: StepUpRule(
     action: GatedAction.payout,
     requiresApproval: true,
@@ -256,6 +323,18 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
   ),
   GatedAction.expense: StepUpRule(
     action: GatedAction.expense,
+    requiresApproval: true,
+    permissionCode: 'POS.SESSION.RECONCILE',
+  ),
+  // ADR-0084 A-2 / A-3: a safe drop is approved exactly like a paid-out, and a
+  // top-up always needs a holder of this code (the operator, or an approver).
+  GatedAction.safeDrop: StepUpRule(
+    action: GatedAction.safeDrop,
+    requiresApproval: true,
+    permissionCode: 'POS.SESSION.RECONCILE',
+  ),
+  GatedAction.topUp: StepUpRule(
+    action: GatedAction.topUp,
     requiresApproval: true,
     permissionCode: 'POS.SESSION.RECONCILE',
   ),
@@ -286,6 +365,32 @@ const Map<GatedAction, StepUpRule> kStepUpPolicy = {
     action: GatedAction.abandonUnfinishedSale,
     requiresApproval: true,
     permissionCode: 'SALES.INVOICE.VOID',
+  ),
+  // ADR-0085: "void authority" for the charge and the deposits, the payout code for tips.
+  GatedAction.serviceCharge: StepUpRule(
+    action: GatedAction.serviceCharge,
+    requiresApproval: true,
+    permissionCode: 'RESTAURANT.ORDER.VOID',
+  ),
+  GatedAction.tipPayout: StepUpRule(
+    action: GatedAction.tipPayout,
+    requiresApproval: true,
+    permissionCode: 'POS.SESSION.RECONCILE',
+  ),
+  GatedAction.depositRefund: StepUpRule(
+    action: GatedAction.depositRefund,
+    requiresApproval: true,
+    permissionCode: 'RESTAURANT.ORDER.VOID',
+  ),
+  GatedAction.depositKeep: StepUpRule(
+    action: GatedAction.depositKeep,
+    requiresApproval: true,
+    permissionCode: 'RESTAURANT.ORDER.VOID',
+  ),
+  GatedAction.abandonMoneyEntry: StepUpRule(
+    action: GatedAction.abandonMoneyEntry,
+    requiresApproval: true,
+    permissionCode: 'POS.SESSION.RECONCILE',
   ),
 };
 

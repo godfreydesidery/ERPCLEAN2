@@ -169,6 +169,12 @@ export const ADMIN_ROUTES: Routes = [
       import('./products/product-labels.component').then((m) => m.ProductLabelsComponent),
   },
   {
+    path: 'products/scale-labels',
+    canActivate: [requirePermission('PRODUCT.VIEW')],
+    loadComponent: () =>
+      import('./products/scale-labels.component').then((m) => m.ScaleLabelsComponent),
+  },
+  {
     path: 'products/variants',
     canActivate: [requirePermission('PRODUCT.VIEW')],
     loadComponent: () =>
@@ -373,11 +379,42 @@ export const ADMIN_ROUTES: Routes = [
   },
   {
     path: 'stock/batches',
-    canActivate: [requirePermission('STOCK.VIEW')],
+    canActivate: [requirePermission('INVENTORY.EXPIRY.VIEW')],
     loadComponent: () =>
       import('./stock/batches/stock-batch-list.component').then(
         (m) => m.StockBatchListComponent,
       ),
+  },
+  {
+    path: 'stock/batches/trace',
+    canActivate: [requirePermission('INVENTORY.BATCH.VIEW')],
+    loadComponent: () =>
+      import('./stock/batches/batch-trace.component').then((m) => m.BatchTraceComponent),
+  },
+  // Stock write-offs (ADR-0083). Someone who may only create sees their own documents (ADR-0085 B).
+  {
+    path: 'stock/write-offs',
+    canActivate: [requireAnyPermission('INVENTORY.EXPIRY.VIEW', 'STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-list.component').then((m) => m.WriteOffListComponent),
+  },
+  {
+    path: 'stock/write-offs/create',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-edit.component').then((m) => m.WriteOffEditComponent),
+  },
+  {
+    path: 'stock/write-offs/uid/:uid',
+    canActivate: [requireAnyPermission('INVENTORY.EXPIRY.VIEW', 'STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-detail.component').then((m) => m.WriteOffDetailComponent),
+  },
+  {
+    path: 'stock/write-offs/uid/:uid/edit',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-edit.component').then((m) => m.WriteOffEditComponent),
   },
   {
     path: 'stock/serials',
@@ -667,6 +704,25 @@ export const ADMIN_ROUTES: Routes = [
       import('./cashbank/cash-account-statement.component').then((m) => m.CashAccountStatementComponent),
   },
   // ── Cash Counts (ADR-0050 D-7 PR-A — end-of-day till count) ──────────────
+  // Bank deposits (ADR-0084 A-10).
+  {
+    path: 'cash/deposits',
+    canActivate: [requireAnyPermission('CASH.VIEW', 'CASH.DEPOSIT.RECORD')],
+    loadComponent: () =>
+      import('./cashbank/bank-deposit-list.component').then((m) => m.BankDepositListComponent),
+  },
+  {
+    path: 'cash/deposits/new',
+    canActivate: [requirePermission('CASH.DEPOSIT.RECORD')],
+    loadComponent: () =>
+      import('./cashbank/record-deposit.component').then((m) => m.RecordDepositComponent),
+  },
+  {
+    path: 'cash/deposits/uid/:uid',
+    canActivate: [requireAnyPermission('CASH.VIEW', 'CASH.DEPOSIT.RECORD')],
+    loadComponent: () =>
+      import('./cashbank/bank-deposit-detail.component').then((m) => m.BankDepositDetailComponent),
+  },
   {
     path: 'cash/counts',
     canActivate: [requireAnyPermission('CASH.COUNT.VIEW', 'CASH.COUNT.MANAGE')],
@@ -840,6 +896,13 @@ export const ADMIN_ROUTES: Routes = [
         (m) => m.SalesSummaryReportComponent,
       ),
   },
+  // Conflicting duties (ADR-0084 B-4).
+  {
+    path: 'reports/duty-conflicts',
+    canActivate: [requirePermission('AUDIT.VIEW')],
+    loadComponent: () =>
+      import('./reporting/duty-conflicts-report.component').then((m) => m.DutyConflictsReportComponent),
+  },
   // G-29 Cashier exceptions — same code as GET /reports/cashier-exceptions and the nav entry
   // (POS.CASHUP.VIEW, managers: it shows every cashier's till).
   {
@@ -875,6 +938,14 @@ export const ADMIN_ROUTES: Routes = [
       import('./inventory-valuation/reorder-report.component').then(
         (m) => m.ReorderReportComponent,
       ),
+  },
+  // Stock and Sales by Variant (#489) — either code opens it and the other side's figures are left
+  // out by the server. Same pair as GET /reports/variants and the nav entry.
+  {
+    path: 'reports/variants',
+    canActivate: [requireAnyPermission('STOCK.VIEW', 'SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./reporting/variant-report.component').then((m) => m.VariantReportComponent),
   },
   // Stock Ageing — discloses stock value, so INVENTORY.VALUATION.VIEW like the other value reports.
   {
@@ -952,6 +1023,19 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('APPROVALS.REQUEST.VIEW')],
     loadComponent: () =>
       import('./approvals/approval-request-detail.component').then((m) => m.ApprovalRequestDetailComponent),
+  },
+  // Payments and journals sent for approval, posted from here once approved (ADR-0084 B-2).
+  {
+    path: 'approvals/waiting',
+    canActivate: [requireAnyPermission('AP.PAYMENT.RUN', 'GL.POST')],
+    loadComponent: () =>
+      import('./approvals/pending-operation-list.component').then((m) => m.PendingOperationListComponent),
+  },
+  {
+    path: 'approvals/waiting/uid/:uid',
+    canActivate: [requireAnyPermission('AP.PAYMENT.RUN', 'GL.POST', 'APPROVALS.DECIDE')],
+    loadComponent: () =>
+      import('./approvals/pending-operation-detail.component').then((m) => m.PendingOperationDetailComponent),
   },
   // ── Documents & PDF ───────────────────────────────────────────────────────
   {
@@ -1363,6 +1447,43 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () =>
       import('./pos/pos-sale.component').then((m) => m.PosSaleComponent),
   },
+  // ── Pharmacy (ADR-0087) — guards equal the endpoint codes ───────────────────
+  {
+    path: 'pharmacy/prescriptions',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/prescription-list.component').then((m) => m.PrescriptionListComponent),
+  },
+  {
+    path: 'pharmacy/prescriptions/uid/:uid',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/prescription-detail.component').then((m) => m.PrescriptionDetailComponent),
+  },
+  {
+    path: 'pharmacy/patients',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/patient-list.component').then((m) => m.PatientListComponent),
+  },
+  {
+    path: 'pharmacy/patients/uid/:uid',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/patient-history.component').then((m) => m.PatientHistoryComponent),
+  },
+  {
+    path: 'pharmacy/sales-to-check',
+    canActivate: [requirePermission('PHARMACY.PRESCRIPTION.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/sales-to-check.component').then((m) => m.SalesToCheckComponent),
+  },
+  {
+    path: 'pharmacy/controlled-register',
+    canActivate: [requirePermission('PHARMACY.CONTROLLED.VIEW')],
+    loadComponent: () =>
+      import('./pharmacy/controlled-register.component').then((m) => m.ControlledRegisterComponent),
+  },
   // ── Restaurant (ADR-0065) — guards equal the endpoint codes ─────────────────
   {
     path: 'restaurant/setup',
@@ -1381,6 +1502,52 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('RESTAURANT.KITCHEN.MANAGE')],
     loadComponent: () =>
       import('./restaurant/restaurant-kitchen.component').then((m) => m.RestaurantKitchenComponent),
+  },
+  // ADR-0085: reading is open to the kitchen, order takers and tills; the screen gates the changes.
+  {
+    path: 'restaurant/sold-out',
+    canActivate: [
+      requireAnyPermission(
+        'RESTAURANT.KITCHEN.MANAGE',
+        'RESTAURANT.SETUP.MANAGE',
+        'RESTAURANT.ORDER.MANAGE',
+        'POS.SALE.CREATE',
+      ),
+    ],
+    loadComponent: () =>
+      import('./restaurant/sold-out.component').then((m) => m.SoldOutComponent),
+  },
+  {
+    path: 'restaurant/bookings',
+    canActivate: [requirePermission('RESTAURANT.ORDER.MANAGE')],
+    loadComponent: () =>
+      import('./restaurant/restaurant-bookings.component').then((m) => m.RestaurantBookingsComponent),
+  },
+  {
+    path: 'restaurant/deliveries',
+    canActivate: [requirePermission('RESTAURANT.ORDER.MANAGE')],
+    loadComponent: () =>
+      import('./restaurant/restaurant-deliveries.component').then((m) => m.RestaurantDeliveriesComponent),
+  },
+  {
+    path: 'restaurant/batches',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    loadComponent: () =>
+      import('./restaurant/kitchen-batches.component').then((m) => m.KitchenBatchesComponent),
+  },
+  // The kitchen’s way to write off food: Waste or Staff meal only, sent for approval at once.
+  {
+    path: 'restaurant/waste',
+    canActivate: [requirePermission('STOCK.WRITEOFF.CREATE')],
+    data: { kitchen: true },
+    loadComponent: () =>
+      import('./stock/write-offs/write-off-edit.component').then((m) => m.WriteOffEditComponent),
+  },
+  {
+    path: 'restaurant/service-reports',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./restaurant/service-reports.component').then((m) => m.ServiceReportsComponent),
   },
   // RST-G27 Kitchen speed — SALES.INVOICE.VIEW, the same code as GET
   // /reports/restaurant/kitchen-speed and the nav entry.
@@ -1641,6 +1808,31 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('SALES.PRICING.RULE.VIEW')],
     loadComponent: () =>
       import('./sales/pricing/pricing-rules.component').then((m) => m.PricingRulesComponent),
+  },
+  // ── Offers (ADR-0086) — guards equal the endpoint codes ────────────────────
+  {
+    path: 'offers',
+    canActivate: [requirePermission('SALES.PRICING.RULE.VIEW')],
+    loadComponent: () =>
+      import('./sales/offers/offer-list.component').then((m) => m.OfferListComponent),
+  },
+  {
+    path: 'reports/offers',
+    canActivate: [requirePermission('SALES.INVOICE.VIEW')],
+    loadComponent: () =>
+      import('./sales/offers/offers-report.component').then((m) => m.OffersReportComponent),
+  },
+  {
+    path: 'customer-rewards',
+    canActivate: [requirePermission('CUSTOMER.POINTS.MANAGE')],
+    loadComponent: () =>
+      import('./sales/rewards/rewards-settings.component').then((m) => m.RewardsSettingsComponent),
+  },
+  {
+    path: 'vouchers',
+    canActivate: [requirePermission('SALES.VOUCHER.MANAGE')],
+    loadComponent: () =>
+      import('./sales/rewards/voucher-list.component').then((m) => m.VoucherListComponent),
   },
   // ── Sales Settings (D-4: SO approval threshold) ───────────────────────────
   {

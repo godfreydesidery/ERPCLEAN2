@@ -141,6 +141,26 @@ public class ProductServiceImpl implements ProductService {
         this.subscriptionGate = subscriptionGate;
     }
 
+    /** Set by Spring; absent in hand-built unit tests. */
+    private ProductMedicineSource medicines;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setMedicines(ProductMedicineSource medicines) {
+        this.medicines = medicines;
+    }
+
+    private ProductDto toDto(Product p) {
+        ProductDto dto = ProductDto.from(p);
+        return medicines == null ? dto : medicines.attach(dto);
+    }
+
+    private Page<ProductDto> toPage(Long companyId, Page<Product> page) {
+        Page<ProductDto> dtos = page.map(ProductDto::from);
+        return medicines == null ? dtos : new org.springframework.data.domain.PageImpl<>(
+                medicines.attach(companyId, dtos.getContent()), dtos.getPageable(),
+                dtos.getTotalElements());
+    }
+
     // -------------------------------------------------------------------------
     // Core CRUD
     // -------------------------------------------------------------------------
@@ -185,9 +205,9 @@ public class ProductServiceImpl implements ProductService {
         p.setHsCode(blankToNull(req.hsCode()));
         p.setImageUrl(blankToNull(req.imageUrl()));
         p.setNotes(blankToNull(req.notes()));
-        // PRD-04: a brand-new product has no stock, so no on-hand guard is needed here.
-        applyTracking(p, req.lotTracked(), req.serialTracked(), req.expiryTracked(), false);
+        applyTracking(p, req.lotTracked(), req.serialTracked(), req.expiryTracked());
         p.setWarrantyMonths(warrantyMonths(req.warrantyMonths()));
+        p.setNearExpiryDays(nearExpiryDays(req.nearExpiryDays()));
 
         // ADR-0073: optionally sold at ONE branch only (the till / OrbixHQ "only here" tick). Resolved
         // against the product's company before anything is written; absent = no rows = sold
@@ -217,7 +237,7 @@ public class ProductServiceImpl implements ProductService {
                             "active", "true",
                             "soldOnlyHere", "true")));
         }
-        return ProductDto.from(saved);
+        return toDto(saved);
     }
 
     @Override
@@ -226,14 +246,14 @@ public class ProductServiceImpl implements ProductService {
         // Security fix (finding 2): scope-check loaded entity's company
         Product p = require(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), p.getCompanyId());
-        return ProductDto.from(p);
+        return toDto(p);
     }
 
     @Override
     @Transactional(readOnly = true)
     public ProductDto getById(Long id) {
         return products.findById(id)
-                .map(ProductDto::from)
+                .map(this::toDto)
                 .orElseThrow(() -> new NotFoundException("Product not found."));
     }
 
@@ -243,9 +263,9 @@ public class ProductServiceImpl implements ProductService {
         // Security fix (finding 1): guard before querying
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         if (q != null && !q.isBlank()) {
-            return products.search(companyId, q, pageable).map(ProductDto::from);
+            return toPage(companyId, products.search(companyId, q, pageable));
         }
-        return products.findByCompanyId(companyId, pageable).map(ProductDto::from);
+        return toPage(companyId, products.findByCompanyId(companyId, pageable));
     }
 
     @Override
@@ -256,8 +276,8 @@ public class ProductServiceImpl implements ProductService {
         }
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String term = q == null || q.isBlank() ? null : q;
-        return products.searchInCategory(companyId, term, category.trim(), pageable)
-                .map(ProductDto::from);
+        return toPage(companyId,
+                products.searchInCategory(companyId, term, category.trim(), pageable));
     }
 
     @Override
@@ -292,7 +312,29 @@ public class ProductServiceImpl implements ProductService {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         String term = q == null || q.isBlank() ? null : q;
         String cat = category == null || category.isBlank() ? null : category.trim();
-        return products.searchSoldAt(companyId, term, cat, branchId, pageable).map(ProductDto::from);
+        return toPage(companyId,
+                products.searchSoldAt(companyId, term, cat, branchId, pageable));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ProductDto> listAlso(Long companyId, String q, String category, boolean soldHere,
+                                     java.util.Collection<Long> alsoIds, Pageable pageable) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        String cat = category == null || category.isBlank() ? null : category.trim();
+        return toPage(companyId, products.searchAlso(companyId, q, cat,
+                soldHere ? activeBranchId() : null, alsoIds, pageable));
+    }
+
+    @Override
+    public void requireBatchTracking(Long companyId, Long productId) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        Product p = products.findByCompanyIdAndId(companyId, productId)
+                .orElseThrow(() -> new NotFoundException("Product not found."));
+        if (!p.isLotTracked()) {
+            applyTracking(p, true, null, null);
+            products.save(p);
+        }
     }
 
     @Override
@@ -415,13 +457,27 @@ public class ProductServiceImpl implements ProductService {
         if (req.notes() != null) {
             p.setNotes(blankToNull(req.notes()));
         }
-        // PRD-04: tracking flags (null = unchanged), refused while untracked stock exists.
-        applyTracking(p, req.lotTracked(), req.serialTracked(), req.expiryTracked(), true);
+        // PRD-04: tracking flags (null = unchanged).
+        applyTracking(p, req.lotTracked(), req.serialTracked(), req.expiryTracked());
         // #488: warranty (null = unchanged; cleared by name). Units already sold keep theirs.
         if (req.warrantyMonths() != null) {
             p.setWarrantyMonths(warrantyMonths(req.warrantyMonths()));
         } else if (req.clears("warrantyMonths")) {
             p.setWarrantyMonths(null);
+        }
+        if (req.nearExpiryDays() != null) {
+            p.setNearExpiryDays(nearExpiryDays(req.nearExpiryDays()));
+        } else if (req.clears("nearExpiryDays")) {
+            p.setNearExpiryDays(null);
+        }
+        // ADR-0085 B-3: null = unchanged. Checked after the edits above, so a product that stops
+        // being a stock item cannot stay marked as made in batches.
+        boolean wasMadeInBatches = p.isMadeInBatches();
+        if (req.madeInBatches() != null) {
+            p.setMadeInBatches(req.madeInBatches());
+        }
+        if (p.isMadeInBatches()) {
+            assertCanBeMadeInBatches(p, hasRecipe(p.getId()));
         }
         p.setUpdatedAt(Instant.now());
         p.setUpdatedBy(actorId());
@@ -446,11 +502,14 @@ public class ProductServiceImpl implements ProductService {
             detail.put("previousCost", previousCost != null ? previousCost.toPlainString() : "");
             detail.put("cost", newCost != null ? newCost.toPlainString() : "");
         }
+        if (wasMadeInBatches != p.isMadeInBatches()) {
+            detail.put("madeInBatches", String.valueOf(p.isMadeInBatches()));
+        }
         if (!detail.isEmpty()) {
             event = event.detail(detail);
         }
         audit.record(event);
-        return ProductDto.from(p).withWarnings(warnings);
+        return toDto(p).withWarnings(warnings);
     }
 
     /**
@@ -805,7 +864,7 @@ public class ProductServiceImpl implements ProductService {
         detail.put("to", value == null ? "" : value);
         audit.record(AuditEvent.of(AuditActions.PRODUCT_UPDATE, "products", p.getId(), p.getUid())
                 .detail(detail));
-        return ProductDto.from(p);
+        return toDto(p);
     }
 
     @Override
@@ -1132,10 +1191,7 @@ public class ProductServiceImpl implements ProductService {
         // We need the ProductBarcode row so the response DTO shape is consistent.
         // BARCODE  → look up product_barcodes by barcode value (the item-code barcode).
         // PRODUCT_CODE → look up products.code, then return its primary (or first) barcode row.
-        com.erp.modules.products.domain.entity.ProductBarcode resolvedBarcode =
-                resolveEmbeddedItemCode(companyId, barcode, decode);
-
-        return ProductBarcodeDto.fromDecode(resolvedBarcode, decode);
+        return resolveEmbeddedItemCode(companyId, barcode, decode);
     }
 
     /**
@@ -1144,21 +1200,22 @@ public class ProductServiceImpl implements ProductService {
      * to PRODUCT_CODE (item code is products.code). Both paths are O(index).
      * The original scanned barcode string is used in 404 messages for diagnostics.
      */
-    private ProductBarcode resolveEmbeddedItemCode(Long companyId, String scannedBarcode,
+    private ProductBarcodeDto resolveEmbeddedItemCode(Long companyId, String scannedBarcode,
                                                    EmbeddedBarcodeDecode decode) {
         // BARCODE path: item code is itself a barcode value stored on a product.
         var byBarcode = barcodes.findByCompanyIdAndBarcode(companyId, decode.itemCode());
         if (byBarcode.isPresent()) {
-            return byBarcode.get();
+            return ProductBarcodeDto.fromDecode(byBarcode.get(), decode);
         }
-        // PRODUCT_CODE path: item code matches products.code; return primary/first barcode row.
+        // PRODUCT_CODE path: item code matches products.code. Weighed goods often have no barcode
+        // of their own, so a product without a barcode row still resolves (#494).
         Product product = products.findByCompanyIdAndCode(companyId, decode.itemCode())
                 .orElseThrow(() -> new NotFoundException(
                         "Product not found for embedded barcode: " + scannedBarcode));
         return barcodes.findByProductId(product.getId()).stream()
                 .min(java.util.Comparator.comparing(b -> b.isPrimary() ? 0 : 1))
-                .orElseThrow(() -> new NotFoundException(
-                        "Product has no barcode row for embedded decode: " + scannedBarcode));
+                .map(b -> ProductBarcodeDto.fromDecode(b, decode))
+                .orElseGet(() -> ProductBarcodeDto.fromDecode(product, scannedBarcode, decode));
     }
 
     // -------------------------------------------------------------------------
@@ -1188,9 +1245,14 @@ public class ProductServiceImpl implements ProductService {
         // G-29: the price before this call ("" for a new row), for the leakage feed's price-change
         // line — product_prices keeps no history, so the audit row is the only record of it.
         BigDecimal previousAmount = amountOf(pp.getPrice());
-        pp.setPrice(MoneyDto.toMoney(req.price()));
-        pp.setUpdatedAt(Instant.now());
-        pp.setUpdatedBy(actorId());
+        Money newPrice = MoneyDto.toMoney(req.price());
+        // Product Master sends every price again on each save. Only a real change moves updated_at,
+        // which "labels for changed prices" reads (#493).
+        if (pp.getId() == null || !samePrice(pp.getPrice(), newPrice)) {
+            pp.setPrice(newPrice);
+            pp.setUpdatedAt(Instant.now());
+            pp.setUpdatedBy(actorId());
+        }
 
         ProductPrice saved = prices.save(pp);
         Map<String, Object> priceDetail = new LinkedHashMap<>();
@@ -1204,6 +1266,12 @@ public class ProductServiceImpl implements ProductService {
         audit.record(AuditEvent.of(AuditActions.PRODUCT_PRICE_SET, "product_prices", p.getId(), p.getUid())
                 .detail(priceDetail));
         return ProductPriceDto.from(saved);
+    }
+
+    private static boolean samePrice(Money a, Money b) {
+        return a != null && a.isPresent() && b != null && b.isPresent()
+                && a.getAmount().compareTo(b.getAmount()) == 0
+                && a.getCurrency().equals(b.getCurrency());
     }
 
     @Override
@@ -1301,12 +1369,20 @@ public class ProductServiceImpl implements ProductService {
                         "tareWeight", String.valueOf(p.getTareWeight()),
                         "scaleStep", String.valueOf(p.getScaleStep()),
                         "maxSaleWeight", String.valueOf(p.getMaxSaleWeight()))));
-        return ProductDto.from(p);
+        return toDto(p);
     }
 
     // -------------------------------------------------------------------------
     // Components
     // -------------------------------------------------------------------------
+
+    /** Setter-injected so hand-built services keep compiling. */
+    private com.erp.modules.products.repository.BomRepository boms;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setBoms(com.erp.modules.products.repository.BomRepository boms) {
+        this.boms = boms;
+    }
 
     @Override
     public ProductComponentDto addComponent(String uid, AddComponentRequest req) {
@@ -1324,13 +1400,75 @@ public class ProductServiceImpl implements ProductService {
             throw new ConflictException("Component is already part of this product's recipe.");
         }
 
-        ProductComponent pc = components.save(
-                new ProductComponent(composed, component, req.quantity(), actorId()));
+        ProductComponent line = new ProductComponent(composed, component, req.quantity(), actorId());
+        if (req.yieldPercent() != null) {
+            line.setYieldPercent(yieldPercent(req.yieldPercent()));
+        }
+        ProductComponent pc = components.save(line);
         audit.record(AuditEvent.of(AuditActions.PRODUCT_COMPONENT_ADD, "product_components",
                         composed.getId(), composed.getUid())
                 .detail(Map.of("componentUid", req.componentProductUid(),
-                        "quantity", req.quantity().toPlainString())));
+                        "quantity", req.quantity().toPlainString(),
+                        "yieldPercent", line.getYieldPercent().toPlainString())));
         return ProductComponentDto.from(pc);
+    }
+
+    @Override
+    public ProductComponentDto updateComponent(String composedUid, String componentUid,
+            com.erp.modules.products.domain.dto.UpdateComponentRequest req) {
+        Product composed = require(composedUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), composed.getCompanyId());
+        Product component = Lookups.orNotFound(
+                products.findByUid(componentUid), "Product", componentUid);
+        ProductComponent pc = components.findByComposedProductIdAndComponentProductId(
+                        composed.getId(), component.getId())
+                .orElseThrow(() -> new NotFoundException("This item is not in the recipe."));
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("componentUid", componentUid);
+        detail.put("previousQuantity", pc.getQuantity().toPlainString());
+        detail.put("previousYieldPercent", pc.getYieldPercent().toPlainString());
+        pc.setQuantity(req.quantity());
+        if (req.yieldPercent() != null) {
+            pc.setYieldPercent(yieldPercent(req.yieldPercent()));
+        }
+        detail.put("quantity", pc.getQuantity().toPlainString());
+        detail.put("yieldPercent", pc.getYieldPercent().toPlainString());
+        audit.record(AuditEvent.of(AuditActions.PRODUCT_COMPONENT_UPDATE, "product_components",
+                composed.getId(), composed.getUid()).detail(detail));
+        return ProductComponentDto.from(pc);
+    }
+
+    /** Two decimals, as stored; rounding must not turn a tiny yield into none at all. */
+    private static BigDecimal yieldPercent(BigDecimal asked) {
+        BigDecimal y = asked.setScale(2, java.math.RoundingMode.HALF_UP);
+        if (y.signum() <= 0 || y.compareTo(new BigDecimal("100")) > 0) {
+            throw new IllegalArgumentException("The yield must be above 0 and up to 100 percent.");
+        }
+        return y;
+    }
+
+    private boolean hasRecipe(Long productId) {
+        return !components.findByComposedProductId(productId).isEmpty() || hasActiveBom(productId);
+    }
+
+    private boolean hasActiveBom(Long productId) {
+        return boms.existsByParentProductIdAndStatus(productId,
+                com.erp.modules.products.domain.enums.BomStatus.ACTIVE);
+    }
+
+    private static void assertCanBeMadeInBatches(Product p, boolean hasRecipe) {
+        if (!p.isStockable()) {
+            throw new IllegalArgumentException("Only an item kept in stock can be made in batches.");
+        }
+        if (p.isSerialTracked()) {
+            throw new IllegalArgumentException(
+                    "An item tracked by serial number cannot be made in batches.");
+        }
+        if (!hasRecipe) {
+            throw new IllegalArgumentException(
+                    "Give the item a recipe before marking it as made in batches.");
+        }
     }
 
     @Override
@@ -1343,6 +1481,11 @@ public class ProductServiceImpl implements ProductService {
 
         components.findByComposedProductIdAndComponentProductId(composed.getId(), component.getId())
                 .ifPresent(pc -> {
+                    if (composed.isMadeInBatches() && !hasActiveBom(composed.getId())
+                            && components.findByComposedProductId(composed.getId()).size() == 1) {
+                        throw new ConflictException("This item is made in batches, so its recipe "
+                                + "cannot be empty. Turn off \"made in batches\" first.");
+                    }
                     components.delete(pc);
                     audit.record(AuditEvent.of(AuditActions.PRODUCT_COMPONENT_REMOVE,
                                     "product_components", composed.getId(), composed.getUid())
@@ -1528,16 +1671,14 @@ public class ProductServiceImpl implements ProductService {
      * PRD-04: applies the lot/serial/expiry tracking flags (null = keep the current value).
      *
      * <p>Lot and serial tracking are mutually exclusive (DB CHECK chk_product_tracking_exclusive),
-     * and expiry dates live on batches, so expiry needs lot tracking. When {@code guardStock} is
-     * set, switching LOT tracking ON is refused while the item has stock on hand: that stock was
-     * received without batch numbers, so it could never be issued again.
+     * and expiry dates live on batches, so expiry needs lot tracking.
      *
-     * <p>SERIAL tracking may be switched on with stock on hand (#488): the units already on the
+     * <p>LOT tracking may be switched on with stock on hand (ADR-0083, owner ruling): that stock has
+     * no batch until someone gives it one, and it sells as before. SERIAL tracking may be switched on with stock on hand (#488): the units already on the
      * shelf are given their numbers afterwards on the register screen
      * ({@code POST /stock-serials/register}), and none can be sold until it has one.
      */
-    private void applyTracking(Product p, Boolean lot, Boolean serial, Boolean expiry,
-                               boolean guardStock) {
+    private void applyTracking(Product p, Boolean lot, Boolean serial, Boolean expiry) {
         boolean newLot = lot != null ? lot : p.isLotTracked();
         boolean newSerial = serial != null ? serial : p.isSerialTracked();
         boolean newExpiry = expiry != null ? expiry : p.isExpiryTracked();
@@ -1548,13 +1689,6 @@ public class ProductServiceImpl implements ProductService {
         if (newExpiry && !newLot) {
             throw new IllegalArgumentException(
                     "Expiry dates are recorded on batches. Turn on batch/lot tracking to track expiry.");
-        }
-        boolean turningOn = newLot && !p.isLotTracked();
-        if (guardStock && turningOn && p.getId() != null
-                && stock.hasStockOnHand(p.getCompanyId(), p.getId())) {
-            throw new ConflictException(p.getName() + " has stock on hand that was received without "
-                    + "batch numbers, so tracking cannot be switched on now. Count the stock "
-                    + "to zero first, or create a new item for the tracked stock.");
         }
         p.setLotTracked(newLot);
         p.setSerialTracked(newSerial);
@@ -1571,6 +1705,15 @@ public class ProductServiceImpl implements ProductService {
                     "Enter a warranty of 1 to 120 months, or leave it empty for no warranty.");
         }
         return months.shortValue();
+    }
+
+    /** ADR-0083: 1 to 730 days, or null for the company's setting (V133 CHECK). */
+    private static Integer nearExpiryDays(Integer days) {
+        if (days != null && (days < 1 || days > 730)) {
+            throw new IllegalArgumentException("Enter a warning of 1 to 730 days, or leave it empty "
+                    + "to use the company setting.");
+        }
+        return days;
     }
 
     /** The amount of {@code m}, or null when no money is set. */

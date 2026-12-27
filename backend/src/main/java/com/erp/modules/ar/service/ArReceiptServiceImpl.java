@@ -45,6 +45,7 @@ import com.erp.platform.common.repository.Lookups;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
+import com.erp.platform.security.MakerChecker;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -564,6 +565,12 @@ public class ArReceiptServiceImpl implements ArReceiptService {
                     + " has no ledger entry, so it cannot be reversed here."
                     + " Ask your accountant to correct it with a journal.");
         }
+
+        MakerChecker.requireSomeoneElse(RequestContext.get(),
+                MakerChecker.isMe(RequestContext.get(), receipt.getCreatedBy()),
+                "Someone else must reverse this receipt. You recorded it, so a second person has to"
+                        + " confirm the reversal.",
+                audit, "ar_receipts", receipt.getId(), receipt.getUid(), "AR_RECEIPT_REVERSE_OWN");
 
         // ARC-11: part of this receipt was paid back to the customer. Reversing it would put the
         // whole receipt back on the customer's account, refund included.

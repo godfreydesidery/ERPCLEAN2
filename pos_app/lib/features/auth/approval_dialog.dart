@@ -169,7 +169,8 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
       ]),
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: Column(
+        // Scrolls on a small screen with the keyboard up.
+        child: SingleChildScrollView(child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -231,7 +232,7 @@ class _ApprovalDialogState extends ConsumerState<_ApprovalDialog> {
               ),
             ],
           ],
-        ),
+        )),
       ),
       actions: [
         TextButton(

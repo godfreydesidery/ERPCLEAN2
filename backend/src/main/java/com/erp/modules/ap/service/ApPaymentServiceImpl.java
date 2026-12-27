@@ -17,6 +17,9 @@ import com.erp.modules.ap.repository.ApPaymentAllocationRepository;
 import com.erp.modules.ap.repository.ApPaymentRepository;
 import com.erp.modules.ap.repository.PaymentRunRepository;
 import com.erp.modules.ap.repository.SupplierBillRepository;
+import com.erp.modules.approvals.domain.dto.PendingOperationDraft;
+import com.erp.modules.approvals.domain.enums.PendingOperationType;
+import com.erp.modules.approvals.service.ApprovalRequirement;
 import com.erp.modules.gl.domain.dto.JournalEntryDraft;
 import com.erp.modules.gl.domain.dto.JournalEntryDraft.LineDraft;
 import com.erp.modules.gl.domain.dto.JournalEntryDto;
@@ -109,6 +112,8 @@ public class ApPaymentServiceImpl implements ApPaymentService {
     private final DirectReceiptRatificationGuard ratification;
     private final ScopeGuard                    scopeGuard;
     private final AuditService                  audit;
+    /** ADR-0084 B-1: the gate on payments a user posts directly. */
+    private final ApprovalRequirement           approvals;
 
     public ApPaymentServiceImpl(SupplierBillRepository bills,
                                  ApPaymentRepository payments,
@@ -126,7 +131,8 @@ public class ApPaymentServiceImpl implements ApPaymentService {
                                  CurrencyConversionService fxConversion,
                                  DirectReceiptRatificationGuard ratification,
                                  ScopeGuard scopeGuard,
-                                 AuditService audit) {
+                                 AuditService audit,
+                                 ApprovalRequirement approvals) {
         this.bills                   = bills;
         this.payments                = payments;
         this.allocations             = allocations;
@@ -144,6 +150,7 @@ public class ApPaymentServiceImpl implements ApPaymentService {
         this.ratification            = ratification;
         this.scopeGuard              = scopeGuard;
         this.audit                   = audit;
+        this.approvals               = approvals;
     }
 
     // -------------------------------------------------------------------------
@@ -152,6 +159,49 @@ public class ApPaymentServiceImpl implements ApPaymentService {
 
     @Override
     public ApPaymentDto paySingle(PaySingleBillRequest req) {
+        PreparedPayment prepared = prepareSingle(req);
+        approvals.assertNotRequired(PendingOperationType.SUPPLIER_PAYMENT, prepared.companyId(),
+                prepared.baseAmount(), prepared.branchIds(branchId()));
+        return postSingle(req, prepared, branchId());
+    }
+
+    @Override
+    public ApPaymentDto paySingleApproved(PaySingleBillRequest req, Long branchId) {
+        return postSingle(req, prepareSingle(req), branchId);
+    }
+
+    @Override
+    public PendingOperationDraft<PaySingleBillRequest> previewSingle(PaySingleBillRequest req) {
+        PreparedPayment prepared = prepareSingle(req);
+        cashBankAccountResolver.resolve(prepared.companyId(), req.cashBankAccountUid());
+        SupplierBill bill = prepared.bills().get(0);
+        return new PendingOperationDraft<>(prepared.companyId(), null, prepared.branchIds(null),
+                "Pay " + supplierName(prepared.companyId(), bill.getSupplierId()) + ", "
+                        + billLabel(bill) + ", " + prepared.currency() + " " + req.amount().toPlainString(),
+                prepared.baseAmount(), baseCurrency(req.companyUid()), req);
+    }
+
+    /**
+     * What a payment comes to once every check has passed: shared by the direct post, the preview
+     * sent for approval and the post after approval, so all three apply the same rules.
+     *
+     * @param baseAmount the total in the company currency, which approval policies are in
+     */
+    private record PreparedPayment(Long companyId, Long supplierId, List<SupplierBill> bills,
+                                   Map<Long, BigDecimal> amountByBill, BigDecimal total,
+                                   String currency, ConvertedAmount settlement,
+                                   BigDecimal baseAmount, int held) {
+
+        /** A policy of the bill's branch counts as much as one of the branch it is paid from. */
+        List<Long> branchIds(Long payingBranchId) {
+            List<Long> ids = new ArrayList<>();
+            ids.add(payingBranchId);
+            bills.forEach(b -> ids.add(b.getBranchId()));
+            return ids;
+        }
+    }
+
+    private PreparedPayment prepareSingle(PaySingleBillRequest req) {
         Long companyId = resolveCompany(req.companyUid());
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
 
@@ -189,16 +239,26 @@ public class ApPaymentServiceImpl implements ApPaymentService {
         assertWhtFits(req.whtTypeUid(), req.whtAmount(), toAllocate);
 
         String currency = bill.getCurrency().value();
-        String payNum   = numbers.nextPayment(companyId);
-
         // Resolve settlement rate (identity short-circuit when currency == base)
         ConvertedAmount settlementConv = fxConversion.toBase(
                 BigDecimal.ONE, currency, companyId, req.paymentDate());
+        return new PreparedPayment(companyId, bill.getSupplierId(), open,
+                Map.of(bill.getId(), toAllocate), toAllocate, currency, settlementConv,
+                inBase(toAllocate, settlementConv), 0);
+    }
+
+    private ApPaymentDto postSingle(PaySingleBillRequest req, PreparedPayment prepared, Long branchId) {
+        Long companyId = prepared.companyId();
+        SupplierBill bill = prepared.bills().get(0);
+        BigDecimal toAllocate = prepared.total();
+        String currency = prepared.currency();
+        String payNum   = numbers.nextPayment(companyId);
+        ConvertedAmount settlementConv = prepared.settlement();
         BigDecimal settlementRate = settlementConv.rate();
         int baseScale = baseMinorUnits(currency);
 
         ApPayment payment = new ApPayment(
-                companyId, branchId(), bill.getSupplierId(),
+                companyId, branchId, bill.getSupplierId(),
                 payNum, ApPaymentKind.SINGLE,
                 req.paymentDate(), toAllocate, currency,
                 req.tenderType(), req.bankReference(), actorId());
@@ -261,6 +321,41 @@ public class ApPaymentServiceImpl implements ApPaymentService {
 
     @Override
     public ApPaymentDto paymentRun(PaymentRunRequest req) {
+        PreparedPayment prepared = prepareRun(req);
+        approvals.assertNotRequired(PendingOperationType.PAYMENT_RUN, prepared.companyId(),
+                prepared.baseAmount(), prepared.branchIds(branchId()));
+        return postRun(req, prepared, branchId());
+    }
+
+    @Override
+    public ApPaymentDto paymentRunApproved(PaymentRunRequest req, Long branchId) {
+        return postRun(req, prepareRun(req), branchId);
+    }
+
+    @Override
+    public PendingOperationDraft<PaymentRunRequest> previewRun(PaymentRunRequest req) {
+        PreparedPayment prepared = prepareRun(req);
+        cashBankAccountResolver.resolve(prepared.companyId(), req.cashBankAccountUid());
+        // Fixed to the bills and amounts seen now: "everything due by Friday" would otherwise pay
+        // bills entered after the approver looked.
+        Map<String, BigDecimal> amounts = new LinkedHashMap<>();
+        prepared.bills().forEach(b -> amounts.put(b.getUid(), prepared.amountByBill().get(b.getId())));
+        PaymentRunRequest fixed = new PaymentRunRequest(req.companyUid(), req.supplierUid(),
+                req.dueOnOrBefore(), req.paymentDate(), req.tenderType(), req.bankReference(),
+                List.copyOf(amounts.keySet()), req.cashBankAccountUid(), req.whtTypeUid(),
+                req.whtAmount(), amounts);
+
+        List<Long> supplierIds = prepared.bills().stream().map(SupplierBill::getSupplierId).distinct().toList();
+        String who = supplierIds.size() == 1 ? supplierName(prepared.companyId(), supplierIds.get(0))
+                : supplierIds.size() + " suppliers";
+        int count = prepared.bills().size();
+        return new PendingOperationDraft<>(prepared.companyId(), null, prepared.branchIds(null),
+                "Payment run: " + who + ", " + count + (count == 1 ? " bill, " : " bills, ")
+                        + prepared.currency() + " " + prepared.total().toPlainString(),
+                prepared.baseAmount(), baseCurrency(req.companyUid()), fixed);
+    }
+
+    private PreparedPayment prepareRun(PaymentRunRequest req) {
         Long companyId = resolveCompany(req.companyUid());
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
 
@@ -350,8 +445,6 @@ public class ApPaymentServiceImpl implements ApPaymentService {
         // Resolve settlement rate once for the run
         ConvertedAmount settlementConv = fxConversion.toBase(
                 BigDecimal.ONE, currency, companyId, req.paymentDate());
-        BigDecimal settlementRate = settlementConv.rate();
-        int baseScale = baseMinorUnits(currency);
 
         // AP-07: what each bill receives - its outstanding, or the part-payment the caller named.
         Map<Long, BigDecimal> amountByBill = runAmounts(openBills,
@@ -371,19 +464,31 @@ public class ApPaymentServiceImpl implements ApPaymentService {
                             + "Run this supplier's bills on their own to withhold tax.");
         }
         assertWhtFits(req.whtTypeUid(), req.whtAmount(), totalPaid);
+        return new PreparedPayment(companyId, supplierId, openBills, amountByBill, totalPaid, currency,
+                settlementConv, inBase(totalPaid, settlementConv), held);
+    }
+
+    private ApPaymentDto postRun(PaymentRunRequest req, PreparedPayment prepared, Long branchId) {
+        Long companyId = prepared.companyId();
+        List<SupplierBill> openBills = prepared.bills();
+        Map<Long, BigDecimal> amountByBill = prepared.amountByBill();
+        BigDecimal totalPaid = prepared.total();
+        String currency = prepared.currency();
+        ConvertedAmount settlementConv = prepared.settlement();
+        BigDecimal settlementRate = settlementConv.rate();
+        int baseScale = baseMinorUnits(currency);
         String payNum = numbers.nextPayment(companyId);
 
         // ADR-0041 D3 — create the grouping PaymentRun (DRAFT) before the member payment. The run
         // posts NOTHING to GL (balance-neutral); its member payment does. Stamped POSTED below once
         // the member payment's GL entry succeeds. run_number via the dedicated run sequence.
         PaymentRun run = new PaymentRun(
-                companyId, branchId(), numbers.nextPaymentRun(companyId), currency, actorId());
+                companyId, branchId, numbers.nextPaymentRun(companyId), currency, actorId());
         run.setTotalAmount(totalPaid);
         run = paymentRuns.save(run);
 
-        final Long finalSupplierId = supplierId;
         ApPayment payment = new ApPayment(
-                companyId, branchId(), finalSupplierId,
+                companyId, branchId, prepared.supplierId(),
                 payNum, ApPaymentKind.PAYMENT_RUN,
                 req.paymentDate(), totalPaid, currency,
                 req.tenderType(), req.bankReference(), actorId());
@@ -435,7 +540,7 @@ public class ApPaymentServiceImpl implements ApPaymentService {
         // For a payment run the WHT applies to the batch total; supplier id from first bill if batch.
         Long runSupplierId = openBills.isEmpty() ? null : openBills.get(0).getSupplierId();
         JournalEntryDto posted = postPaymentToGl(
-                payment, companyId, branchId(), currency,
+                payment, companyId, branchId, currency,
                 req.cashBankAccountUid(), runSupplierId,
                 req.whtTypeUid(), req.whtAmount(),
                 sumBaseRelieved, sumBaseSettled);
@@ -456,7 +561,7 @@ public class ApPaymentServiceImpl implements ApPaymentService {
                         "billCount", String.valueOf(openBills.size()),
                         // K3 follow-up: how many bills this run skipped because the direct receipt
                         // behind them is still unratified — so "why wasn't X paid?" is answerable.
-                        "billsHeldAwaitingRatification", String.valueOf(held))));
+                        "billsHeldAwaitingRatification", String.valueOf(prepared.held()))));
 
         // Echo the account the run drew on. cashBankAccountUid is OPTIONAL on the request and
         // defaults to the company default; without this the posted response never said which one it
@@ -787,6 +892,25 @@ public class ApPaymentServiceImpl implements ApPaymentService {
         return companies.findByUid(uid)
                 .map(c -> c.getId())
                 .orElseThrow(() -> new NotFoundException("Company not found."));
+    }
+
+    private String baseCurrency(String companyUid) {
+        return companies.findByUid(companyUid).map(c -> c.getBaseCurrency())
+                .orElseThrow(() -> new NotFoundException("Company not found."));
+    }
+
+    private static BigDecimal inBase(BigDecimal amount, ConvertedAmount rate) {
+        return amount.multiply(rate.rate()).setScale(4, RoundingMode.HALF_UP);
+    }
+
+    private String supplierName(Long companyId, Long supplierId) {
+        return supplierId == null ? "a supplier"
+                : suppliers.findByCompanyIdAndIdIn(companyId, List.of(supplierId)).stream()
+                        .findFirst().map(s -> s.getDisplayName()).orElse("a supplier");
+    }
+
+    private static String billLabel(SupplierBill bill) {
+        return bill.getSupplierInvoiceNo() != null ? "bill " + bill.getSupplierInvoiceNo() : "one bill";
     }
 
     private Long branchId() {

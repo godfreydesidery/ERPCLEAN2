@@ -2,11 +2,14 @@ package com.erp.modules.parties.service;
 
 import com.erp.modules.ar.domain.dto.ArBalanceDto;
 import com.erp.modules.ar.service.ArBalanceService;
+import com.erp.modules.iam.domain.entity.Company;
+import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.parties.domain.dto.AssignPartyBranchRequest;
 import com.erp.modules.parties.domain.dto.CreateCustomerRequest;
 import com.erp.modules.parties.domain.dto.CustomerDto;
 import com.erp.modules.parties.domain.dto.MoneyDto;
 import com.erp.modules.parties.domain.dto.PartyBranchDto;
+import com.erp.modules.parties.domain.dto.UpdateCustomerCreditRequest;
 import com.erp.modules.parties.domain.dto.UpdateCustomerRequest;
 import com.erp.modules.parties.domain.entity.Customer;
 import com.erp.modules.parties.domain.entity.CustomerBranch;
@@ -19,17 +22,22 @@ import com.erp.modules.parties.repository.CustomerRepository;
 import com.erp.modules.parties.repository.PaymentTermsRepository;
 import com.erp.modules.products.repository.PriceListRepository;
 import com.erp.platform.common.money.CurrencyCode;
+import com.erp.platform.common.money.Money;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
+import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.MasterStatus;
 import com.erp.platform.common.repository.Lookups;
+import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -55,6 +63,11 @@ public class CustomerServiceImpl implements CustomerService {
     private final AuditService audit;
     /** ARC-29: the archive guard reads the AR balance (cross-module via ArBalanceDto). */
     private final ArBalanceService arBalance;
+    private final PermissionResolver permissions;
+    private final CompanyRepository companies;
+
+    /** ADR-0084 C-3: who may set a credit limit or a hold. */
+    private static final String PERM_CREDIT = "CUSTOMER.CREDIT.MANAGE";
 
     public CustomerServiceImpl(CustomerRepository customers,
                                CustomerBranchRepository customerBranches,
@@ -65,8 +78,12 @@ public class CustomerServiceImpl implements CustomerService {
                                PartyBranchGuard branchGuard,
                                ScopeGuard scopeGuard,
                                AuditService audit,
-                               ArBalanceService arBalance) {
+                               ArBalanceService arBalance,
+                               PermissionResolver permissions,
+                               CompanyRepository companies) {
         this.arBalance = arBalance;
+        this.permissions = permissions;
+        this.companies = companies;
         this.customers = customers;
         this.customerBranches = customerBranches;
         this.paymentTermsRepo = paymentTermsRepo;
@@ -85,6 +102,8 @@ public class CustomerServiceImpl implements CustomerService {
                 req.customerKind(), req.displayName());
         validateFkOwnership(req.companyId(), req.paymentTermsId(),
                 req.defaultPriceListId(), req.defaultAgentId());
+        Money creditLimit = MoneyDto.toMoney(req.creditLimit());
+        assertMayChangeLimit(null, creditLimit);
 
         String code = codeGen.next(req.companyId(), "CUSTOMER");
         Customer c = new Customer(req.companyId(), code, req.partyType(), req.displayName(),
@@ -94,7 +113,7 @@ public class CustomerServiceImpl implements CustomerService {
                 req.phone(), req.email(), req.physicalAddress(), req.postalAddress(),
                 req.region(), req.district());
         c.setCustomerKind(req.customerKind());
-        c.setCreditLimit(MoneyDto.toMoney(req.creditLimit()));
+        c.setCreditLimit(creditLimit);
         c.setPaymentTermsDays(req.paymentTermsDays());
         c.setPaymentTermsId(req.paymentTermsId());
         applyDefaults(c, req.country(), req.defaultPriceListId(), req.defaultAgentId(),
@@ -105,7 +124,8 @@ public class CustomerServiceImpl implements CustomerService {
                         saved.getId(), saved.getUid())
                 .detail(Map.of("code", saved.getCode(),
                         "partyType", saved.getPartyType().name(),
-                        "customerKind", saved.getCustomerKind().name())));
+                        "customerKind", saved.getCustomerKind().name(),
+                        "creditLimit", limitText(creditLimit))));
         return CustomerDto.from(saved);
     }
 
@@ -149,13 +169,16 @@ public class CustomerServiceImpl implements CustomerService {
                 req.customerKind(), req.displayName());
         validateFkOwnership(c.getCompanyId(), req.paymentTermsId(),
                 req.defaultPriceListId(), req.defaultAgentId());
+        Money oldLimit = c.getCreditLimit();
+        Money newLimit = MoneyDto.toMoney(req.creditLimit());
+        assertMayChangeLimit(oldLimit, newLimit);
 
         applyCommon(c, req.partyType(), req.displayName(), req.legalName(), req.tin(),
                 req.vatRegistered(), req.vrn(), req.businessRegNo(), req.mobileMoneyNo(),
                 req.phone(), req.email(), req.physicalAddress(), req.postalAddress(),
                 req.region(), req.district());
         c.setCustomerKind(req.customerKind());
-        c.setCreditLimit(MoneyDto.toMoney(req.creditLimit()));
+        c.setCreditLimit(newLimit);
         c.setPaymentTermsDays(req.paymentTermsDays());
         c.setPaymentTermsId(req.paymentTermsId());
         applyDefaults(c, req.country(), req.defaultPriceListId(), req.defaultAgentId(),
@@ -163,8 +186,77 @@ public class CustomerServiceImpl implements CustomerService {
         c.setUpdatedAt(Instant.now());
         c.setUpdatedBy(actorId());
 
-        audit.record(AuditEvent.of(AuditActions.CUSTOMER_UPDATE, "customers", c.getId(), c.getUid()));
+        AuditEvent event = AuditEvent.of(AuditActions.CUSTOMER_UPDATE, "customers", c.getId(), c.getUid());
+        audit.record(sameLimit(oldLimit, newLimit) ? event
+                : event.detail(Map.of("oldCreditLimit", limitText(oldLimit),
+                        "newCreditLimit", limitText(newLimit))));
         return CustomerDto.from(c);
+    }
+
+    @Override
+    public CustomerDto updateCreditByUid(String uid, UpdateCustomerCreditRequest req) {
+        Customer c = require(uid);
+        scopeGuard.assertCanActIn(RequestContext.get(), c.getCompanyId());
+        boolean hold = Boolean.TRUE.equals(req.onHold());
+        String reason = req.holdReason() == null || req.holdReason().isBlank()
+                ? null : req.holdReason().strip();
+        if (hold && reason == null) {
+            throw new IllegalArgumentException("Enter why this customer is put on hold.");
+        }
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("oldCreditLimit", limitText(c.getCreditLimit()));
+        detail.put("oldOnHold", String.valueOf(c.isOnCreditHold()));
+        detail.put("oldHoldReason", c.getCreditHoldReason() != null ? c.getCreditHoldReason() : "");
+
+        c.setCreditLimit(req.creditLimitAmount() == null ? null
+                : new Money(req.creditLimitAmount(), limitCurrency(c, req.creditLimitCurrency())));
+        c.changeCreditHold(hold, reason);
+        c.setUpdatedAt(Instant.now());
+        c.setUpdatedBy(actorId());
+
+        detail.put("newCreditLimit", limitText(c.getCreditLimit()));
+        detail.put("newOnHold", String.valueOf(hold));
+        detail.put("newHoldReason", hold ? reason : "");
+        audit.record(AuditEvent.of(AuditActions.CUSTOMER_CREDIT_UPDATE, "customers",
+                c.getId(), c.getUid()).detail(detail));
+        return CustomerDto.from(c);
+    }
+
+    private String limitCurrency(Customer c, String requested) {
+        if (requested != null && !requested.isBlank()) {
+            return requested.strip().toUpperCase(Locale.ROOT);
+        }
+        if (hasLimit(c.getCreditLimit())) {
+            return c.getCreditLimit().getCurrency().value();
+        }
+        return companies.findScopedById(c.getCompanyId()).map(Company::getBaseCurrency)
+                .orElseThrow(() -> new NotFoundException("Company not found."));
+    }
+
+    /** ADR-0084 C-3: an unchanged limit is accepted, so anyone may still edit the rest. */
+    private void assertMayChangeLimit(Money stored, Money requested) {
+        if (!sameLimit(stored, requested) && !permissions.hasPermission(RequestContext.get(),
+                PERM_CREDIT, System.currentTimeMillis())) {
+            throw new ForbiddenException("Only someone who manages customer credit can set or "
+                    + "change a credit limit. Leave the limit as it was, or ask them to change it.");
+        }
+    }
+
+    private static boolean sameLimit(Money a, Money b) {
+        if (!hasLimit(a) || !hasLimit(b)) {
+            return hasLimit(a) == hasLimit(b);
+        }
+        return a.getAmount().compareTo(b.getAmount()) == 0 && a.getCurrency().equals(b.getCurrency());
+    }
+
+    /** A limit of zero has always meant "no limit". */
+    private static boolean hasLimit(Money m) {
+        return m != null && m.isPresent() && m.getAmount().signum() > 0;
+    }
+
+    private static String limitText(Money m) {
+        return hasLimit(m) ? m.getCurrency().value() + " " + m.getAmount().toPlainString() : "none";
     }
 
     @Override

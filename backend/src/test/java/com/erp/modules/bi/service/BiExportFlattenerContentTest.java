@@ -76,7 +76,7 @@ class BiExportFlattenerContentTest {
         DashboardDto withInv = new DashboardDto(d.header(), d.finance(), d.workingCapital(),
                 new InventorySummaryDto(new BigDecimal("300000.00"), true, BigDecimal.ZERO,
                         new BigDecimal("420000.00"), 2),
-                null, null, null, d.salesByBranch(), List.of());
+                null, null, null, d.salesByBranch(), List.of(), false, null);
 
         StatementRenderModel model = flattener.flatten(withInv);
 
@@ -85,11 +85,24 @@ class BiExportFlattenerContentTest {
     }
 
     @Test
+    void aBranchLimitedExportHasBranchStockAndSaysWhatIsLeftOut() {
+        DashboardDto d = dashboard();
+        StatementRenderModel model = flattener.flatten(new DashboardDto(d.header(), null, null, null,
+                null, null, null, d.salesByBranch(), List.of(), true,
+                new com.erp.modules.bi.domain.dto.BranchStockDto(
+                        new BigDecimal("3600.00"), new BigDecimal("9000.00"), 0, 0)));
+
+        assertThat(labels(model)).contains("Stock in your branches",
+                "Finance, cash and working capital cover the whole company and are not included");
+        assertThat(amountOf(model, "Stock Value")).contains(new BigDecimal("3600.00"));
+    }
+
+    @Test
     void noStockSalesValueRowWhenNothingIsPriced() {
         DashboardDto d = dashboard();
         DashboardDto withInv = new DashboardDto(d.header(), d.finance(), d.workingCapital(),
                 new InventorySummaryDto(new BigDecimal("300000.00"), true, BigDecimal.ZERO, null, 5),
-                null, null, null, d.salesByBranch(), List.of());
+                null, null, null, d.salesByBranch(), List.of(), false, null);
 
         assertThat(labels(flattener.flatten(withInv))).doesNotContain("Stock Sales Value");
     }
@@ -131,7 +144,7 @@ class BiExportFlattenerContentTest {
         SalesByBranchDto sales = new SalesByBranchDto("TZS", new BigDecimal("8010000.00"), 35L, List.of(
                 new BranchSalesRowDto(1L, "DSM", "DSM Main", new BigDecimal("5120000.00"), 34L),
                 new BranchSalesRowDto(2L, "ARU", "Arusha", new BigDecimal("2890000.00"), 1L)));
-        return new DashboardDto(header, finance, wc, null, null, null, null, sales, List.of());
+        return new DashboardDto(header, finance, wc, null, null, null, null, sales, List.of(), false, null);
     }
 
     @Test

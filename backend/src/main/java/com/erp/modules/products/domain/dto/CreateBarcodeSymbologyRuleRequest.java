@@ -28,8 +28,8 @@ import jakarta.validation.constraints.Size;
  */
 public record CreateBarcodeSymbologyRuleRequest(
         @NotBlank String companyUid,
-        @NotBlank String code,
-        @NotBlank String name,
+        @NotBlank @Size(max = 40) String code,
+        @NotBlank @Size(max = 120) String name,
         @NotBlank @Size(min = 1, max = 8) String prefix,
         @NotNull SymbologyValueKind valueKind,
         @PositiveOrZero short itemCodeStart,

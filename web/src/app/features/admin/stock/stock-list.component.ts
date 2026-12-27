@@ -13,6 +13,7 @@ import { Branch } from '../models/branch.model';
 import { ProductModel } from '../models/product.model';
 import {
   AdjustmentReason,
+  AdjustmentReasonDto,
   AdjustStockRequest,
   LocationOnHandRowDto,
   OpeningBalanceRequest,
@@ -28,6 +29,9 @@ import { StockService, StockMovementPage, LocationOnHandPage } from './stock.ser
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { StockUnitOption, StockUnitOptionsService, packBreakdown, toBaseQty, unitFactor } from './stock-units';
 
+import { AdjustReasonComponent } from './adjust-reason.component';
+import { LookupFailure, lookupFailure } from '../../../shared/lookup-access';
+import { BatchFieldsComponent } from './batches/batch-fields.component';
 import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 /** Display label for an on-hand row — always built from the denormalised fields. */
@@ -48,7 +52,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-stock-list',
-  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent, SerialNumbersComponent],
+  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent, SerialNumbersComponent, AdjustReasonComponent, BatchFieldsComponent],
   templateUrl: './stock-list.component.html',
   styleUrl: './stock-list.component.scss',
 })
@@ -105,6 +109,13 @@ export class StockListComponent {
   /** ADR-0078: the picked product is tracked by IMEI / serial number, so the units are named. */
   readonly adjustSerialTracked = signal(false);
   readonly adjustSerials = signal('');
+  /** ADR-0083: batch fields show for lot-tracked products only. */
+  readonly adjustLotTracked = signal(false);
+  readonly adjustLot = signal('');
+  readonly adjustExpiry = signal('');
+  readonly openingLotTracked = signal(false);
+  readonly openingLot = signal('');
+  readonly openingExpiry = signal('');
   readonly adjusting = signal(false);
   readonly adjustError = signal<string | null>(null);
   /** STK-08: the units the adjust quantity may be typed in (base first, then pack sizes). */
@@ -175,9 +186,37 @@ export class StockListComponent {
   readonly canView = computed(() => this.session.hasPermission('STOCK.VIEW'));
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
-  readonly adjustmentReasons: AdjustmentReason[] = [
-    'COUNT_CORRECTION', 'DAMAGE', 'SHRINKAGE', 'EXPIRY', 'RECEIPT_CORRECTION', 'OTHER',
-  ];
+  // ── Adjustment reasons (ADR-0084 C-1): the server says which, and in which direction ────────
+  private readonly allReasons = signal<AdjustmentReasonDto[]>([]);
+  readonly reasonsState = signal<'loading' | 'idle' | LookupFailure>('idle');
+  private reasonsRequest = 0;
+  /** Which kind of item the loaded reasons are for. */
+  private reasonsFor: boolean | null = null;
+
+  /** Whether what is typed adds or removes stock; null until a quantity is typed. */
+  readonly adjustDirection = computed<'in' | 'out' | null>(() => {
+    const absolute = this.adjustMode() === 'absolute';
+    const raw = this.asStr(absolute ? this.adjustNewQty() : this.adjustQty());
+    if (raw === '' || !Number.isFinite(+raw)) return null;
+    const change = absolute
+      ? toBaseQty(+raw, unitFactor(this.adjustUnits(), this.adjustUnitUid())) - (Number(this.adjustCurrentQty()) || 0)
+      : +raw;
+    return change > 0 ? 'in' : change < 0 ? 'out' : null;
+  });
+
+  readonly reasonChoices = computed<AdjustmentReason[]>(() => {
+    const direction = this.adjustDirection();
+    return this.allReasons()
+      .filter((r) =>
+        direction === 'in' ? r.allowIncrease : direction === 'out' ? r.allowDecrease : r.allowIncrease || r.allowDecrease,
+      )
+      .map((r) => r.code);
+  });
+
+  /** The chosen reason while it is still allowed for this direction, else '' (choose again). */
+  readonly effectiveReason = computed<AdjustmentReason | ''>(() =>
+    this.reasonChoices().includes(this.adjustReason()) ? this.adjustReason() : '',
+  );
 
   constructor() {
     // Main list pipeline
@@ -378,7 +417,31 @@ export class StockListComponent {
     this.adjustError.set(null);
   }
 
-  private setAdjustTracking(tracked: boolean): void {
+  private loadReasons(serialTracked: boolean): void {
+    const request = ++this.reasonsRequest;
+    this.reasonsState.set('loading');
+    this.stockService.adjustmentReasons(serialTracked).subscribe({
+      next: (reasons) => {
+        if (request !== this.reasonsRequest) return;
+        this.allReasons.set(reasons);
+        this.reasonsState.set('idle');
+      },
+      error: (err: unknown) => {
+        if (request !== this.reasonsRequest) return;
+        this.allReasons.set([]);
+        this.reasonsState.set(lookupFailure(err));
+      },
+    });
+  }
+
+  private setAdjustTracking(tracked: boolean, lotTracked = false): void {
+    if (this.reasonsFor !== tracked || this.reasonsState() !== 'idle') {
+      this.reasonsFor = tracked;
+      this.loadReasons(tracked);
+    }
+    this.adjustLotTracked.set(lotTracked);
+    this.adjustLot.set('');
+    this.adjustExpiry.set('');
     this.adjustSerialTracked.set(tracked);
     this.adjustSerials.set('');
   }
@@ -392,7 +455,7 @@ export class StockListComponent {
         const found = rows.find((p) => p.code === productCode);
         if (found) {
           this.adjustSelectedProduct.set({ uid: found.uid, label });
-          this.setAdjustTracking(found.serialTracked === true);
+          this.setAdjustTracking(found.serialTracked === true, found.lotTracked === true);
           this.loadAdjustUnits(found.uid);
         }
       },
@@ -435,7 +498,7 @@ export class StockListComponent {
 
   selectAdjustProduct(p: ProductModel): void {
     this.adjustSelectedProduct.set({ uid: p.uid, label: `${p.code} — ${p.name}` });
-    this.setAdjustTracking(p.serialTracked === true);
+    this.setAdjustTracking(p.serialTracked === true, p.lotTracked === true);
     this.adjustProductResults.set([]);
     this.adjustProductQ.set(`${p.code} — ${p.name}`);
     // Absolute mode needs the CURRENT on-hand qty to compute the delta — refresh it for whichever
@@ -506,12 +569,29 @@ export class StockListComponent {
       return;
     }
 
+    const reasonCode = this.effectiveReason();
+    if (!reasonCode) {
+      this.adjustError.set(
+        this.reasonChoices().length === 0 && this.adjustDirection() === 'out'
+          ? 'You cannot take stock out here. Use a write-off for damaged, expired or missing goods.'
+          : 'Choose a reason.',
+      );
+      return;
+    }
+
+    const lot = this.adjustLotTracked() ? this.adjustLot().trim() : '';
+    const expiry = this.adjustLotTracked() ? this.adjustExpiry() : '';
+    if (expiry && !lot) {
+      this.adjustError.set('Enter the batch number for this expiry date.');
+      return;
+    }
+
     this.adjusting.set(true);
     this.adjustError.set(null);
     const request: AdjustStockRequest = {
       productUid: selected.uid,
       quantity: deltaStr,
-      reasonCode: this.adjustReason(),
+      reasonCode,
       note: this.adjustNote().trim() || undefined,
     };
     const locationUid = this.adjustLocationUid();
@@ -521,6 +601,8 @@ export class StockListComponent {
     if (this.adjustMode() === 'delta' && this.adjustUnitUid()) request.unitUid = this.adjustUnitUid();
     const serials = this.adjustSerialTracked() ? parseSerials(this.adjustSerials()) : [];
     if (serials.length > 0) request.serialNumbers = serials;
+    if (lot) request.lotNumber = lot;
+    if (expiry) request.expiryDate = expiry;
     this.stockService.adjust(request).subscribe({
       next: () => {
         this.adjusting.set(false);
@@ -553,11 +635,19 @@ export class StockListComponent {
     this.openingUnits.set([]);
     this.openingUnitUid.set('');
     this.openingUnitCost.set('');
+    this.setOpeningTracking(false);
+  }
+
+  private setOpeningTracking(lotTracked: boolean): void {
+    this.openingLotTracked.set(lotTracked);
+    this.openingLot.set('');
+    this.openingExpiry.set('');
   }
 
   onOpeningProductSearchChange(q: string): void {
     this.openingProductQ.set(q);
     this.openingSelectedProduct.set(null);
+    this.setOpeningTracking(false);
     this.openingUnits.set([]);
     this.openingUnitUid.set('');
     this.openingProductSearch$.next(q);
@@ -565,6 +655,7 @@ export class StockListComponent {
 
   selectOpeningProduct(p: ProductModel): void {
     this.openingSelectedProduct.set({ uid: p.uid, label: `${p.code} — ${p.name}` });
+    this.setOpeningTracking(p.lotTracked === true);
     this.openingProductResults.set([]);
     this.openingProductQ.set(`${p.code} — ${p.name}`);
     this.unitOptions.load(p.uid).subscribe({
@@ -597,6 +688,12 @@ export class StockListComponent {
       this.openingError.set('Unit cost must be zero or more (leave blank to use the product cost).');
       return;
     }
+    const lot = this.openingLotTracked() ? this.openingLot().trim() : '';
+    const expiry = this.openingLotTracked() ? this.openingExpiry() : '';
+    if (expiry && !lot) {
+      this.openingError.set('Enter the batch number for this expiry date.');
+      return;
+    }
     this.openingBusy.set(true);
     this.openingError.set(null);
     const request: OpeningBalanceRequest = {
@@ -606,6 +703,8 @@ export class StockListComponent {
     };
     if (this.openingUnitUid()) request.unitUid = this.openingUnitUid();
     if (cost) request.unitCost = cost;
+    if (lot) request.lotNumber = lot;
+    if (expiry) request.expiryDate = expiry;
     this.stockService.openingBalance(request).subscribe({
       next: () => {
         this.openingBusy.set(false);

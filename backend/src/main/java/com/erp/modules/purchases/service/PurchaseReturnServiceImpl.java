@@ -465,7 +465,8 @@ public class PurchaseReturnServiceImpl implements PurchaseReturnService {
 
     /**
      * VAT on a returned line: its value x the company rate for the product's VAT status, read as
-     * scalars (the same join the GRN print uses). Zero-rated, exempt, or no configured rate: 0.
+     * scalars (the same join the GRN print uses). Zero-rated, exempt, no configured rate, or a
+     * company that is not registered for VAT (it never claimed any, ADR-0082): 0.
      */
     private BigDecimal lineVat(BigDecimal lineValue, Long grLineId) {
         if (lineValue == null || lineValue.signum() <= 0 || grLineId == null) {
@@ -476,6 +477,7 @@ public class PurchaseReturnServiceImpl implements PurchaseReturnService {
                         + "JOIN products p ON p.id = grl.product_id "
                         + "JOIN tax_rates tr ON tr.company_id = grl.company_id "
                         + "AND tr.vat_status = p.vat_status AND tr.status = 'ACTIVE' "
+                        + "JOIN companies c ON c.id = grl.company_id AND c.vat_registered "
                         + "WHERE grl.id = ? AND p.vat_status = 'STANDARD'",
                 BigDecimal.class, grLineId);
         BigDecimal rate = rates.isEmpty() ? null : rates.get(0);

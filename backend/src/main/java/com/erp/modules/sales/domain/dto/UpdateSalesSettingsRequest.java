@@ -2,6 +2,7 @@ package com.erp.modules.sales.domain.dto;
 
 import com.erp.modules.sales.domain.enums.BelowCostAction;
 import com.erp.modules.sales.domain.enums.DiscountApprovalAction;
+import com.erp.modules.sales.domain.enums.ExpiredStockAction;
 import com.erp.modules.sales.domain.enums.PosSessionLimitMode;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -69,8 +70,81 @@ public record UpdateSalesSettingsRequest(
          */
         @Min(value = 0, message = RETURN_DAYS_MESSAGE)
         @Max(value = RETURN_DAYS_MAX, message = RETURN_DAYS_MESSAGE)
-        Integer posReturnDays
+        Integer posReturnDays,
+        /** ADR-0083: absent = leave alone, as for the two below. */
+        ExpiredStockAction expiredStockAction,
+        Boolean allowBatchChoice,
+        @Min(value = 1, message = NEAR_EXPIRY_MESSAGE)
+        @Max(value = NEAR_EXPIRY_MAX, message = NEAR_EXPIRY_MESSAGE)
+        Integer nearExpiryDays,
+        /** ADR-0084 A-11: absent = leave alone, as for the two below. */
+        Boolean posCountByDenomination,
+        @PositiveOrZero(message = VARIANCE_TOLERANCE_MESSAGE)
+        @Digits(integer = 15, fraction = 4, message = VARIANCE_TOLERANCE_MESSAGE)
+        BigDecimal posVarianceTolerance,
+        Boolean posAllowSelfReconcile,
+        /** ADR-0087: absent = leave alone, as for the next one. */
+        com.erp.modules.sales.domain.enums.PrescriptionAction prescriptionAction,
+        Boolean controlledSecondPerson,
+        /** ADR-0086: absent = leave alone. */
+        Boolean offersEnabled
 ) {
+    /** Back-compatible form predating the pharmacy rules and offers, which are left unchanged. */
+    public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,
+                                      BigDecimal soApprovalThresholdAmount, String currency,
+                                      boolean allowNegativeStock, BelowCostAction belowCostAction,
+                                      DiscountApprovalAction discountApprovalAction,
+                                      BigDecimal maxDiscountPercent,
+                                      PosSessionLimitMode posSessionLimitMode,
+                                      Integer posSessionMaxOpenHours, Integer posReturnDays,
+                                      ExpiredStockAction expiredStockAction,
+                                      Boolean allowBatchChoice, Integer nearExpiryDays,
+                                      Boolean posCountByDenomination,
+                                      BigDecimal posVarianceTolerance,
+                                      Boolean posAllowSelfReconcile) {
+        this(companyUid, soApprovalEnabled, soApprovalThresholdAmount, currency,
+                allowNegativeStock, belowCostAction, discountApprovalAction, maxDiscountPercent,
+                posSessionLimitMode, posSessionMaxOpenHours, posReturnDays, expiredStockAction,
+                allowBatchChoice, nearExpiryDays, posCountByDenomination, posVarianceTolerance,
+                posAllowSelfReconcile, null, null, null);
+    }
+
+    public static final String VARIANCE_TOLERANCE_MESSAGE =
+            "Enter the allowed cash difference as an amount of zero or more.";
+
+    /** Back-compatible form predating the till cash controls, which are left unchanged. */
+    public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,
+                                      BigDecimal soApprovalThresholdAmount, String currency,
+                                      boolean allowNegativeStock, BelowCostAction belowCostAction,
+                                      DiscountApprovalAction discountApprovalAction,
+                                      BigDecimal maxDiscountPercent,
+                                      PosSessionLimitMode posSessionLimitMode,
+                                      Integer posSessionMaxOpenHours, Integer posReturnDays,
+                                      ExpiredStockAction expiredStockAction,
+                                      Boolean allowBatchChoice, Integer nearExpiryDays) {
+        this(companyUid, soApprovalEnabled, soApprovalThresholdAmount, currency,
+                allowNegativeStock, belowCostAction, discountApprovalAction, maxDiscountPercent,
+                posSessionLimitMode, posSessionMaxOpenHours, posReturnDays, expiredStockAction,
+                allowBatchChoice, nearExpiryDays, null, null, null);
+    }
+
+    public static final int NEAR_EXPIRY_MAX = 730;
+
+    public static final String NEAR_EXPIRY_MESSAGE =
+            "Enter the near-expiry warning as a whole number of days from 1 to 730.";
+
+    /** Back-compatible form predating the batch rules, which are left unchanged. */
+    public UpdateSalesSettingsRequest(String companyUid, boolean soApprovalEnabled,
+                                      BigDecimal soApprovalThresholdAmount, String currency,
+                                      boolean allowNegativeStock, BelowCostAction belowCostAction,
+                                      DiscountApprovalAction discountApprovalAction,
+                                      BigDecimal maxDiscountPercent,
+                                      PosSessionLimitMode posSessionLimitMode,
+                                      Integer posSessionMaxOpenHours, Integer posReturnDays) {
+        this(companyUid, soApprovalEnabled, soApprovalThresholdAmount, currency,
+                allowNegativeStock, belowCostAction, discountApprovalAction, maxDiscountPercent,
+                posSessionLimitMode, posSessionMaxOpenHours, posReturnDays, null, null, null);
+    }
 
     /** Largest number of days a till may take items back. Mirrors the V128 CHECK. */
     public static final int RETURN_DAYS_MAX = 365;

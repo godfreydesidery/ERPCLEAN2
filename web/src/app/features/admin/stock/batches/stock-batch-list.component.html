@@ -1,141 +1,146 @@
-<div class="admin-page">
+<section class="admin-page">
   <div class="erp-page-head">
     <div class="erp-page-head__titles">
       <h1>Stock Batches</h1>
+      <p class="subtitle">What is in stock by batch, and when it expires.</p>
+    </div>
+    <div class="erp-page-head__actions">
+      @if (canTrace()) {
+        <a class="btn btn-outline-secondary" routerLink="/admin/stock/batches/trace">Trace a batch</a>
+      }
+      @if (canAssign()) {
+        <button type="button" class="btn btn-primary" (click)="giving.set(true)">Give a batch</button>
+      }
     </div>
   </div>
 
-  <!-- Company selector -->
-  @if (companies().length > 1) {
-    <div class="mb-3">
-      <label for="batchCompanySelect" class="form-label">Company</label>
-      <select id="batchCompanySelect" class="form-select form-select-sm w-auto"
-              [ngModel]="selectedCompanyId()"
-              (ngModelChange)="onCompanyChange($event)">
-        @for (c of companies(); track c.id) {
-          <option [value]="c.id">{{ c.name }}</option>
+  @if (summary(); as s) {
+    <dl class="row g-2 mb-3">
+      <div class="col-6 col-md-3">
+        <dt class="small text-muted">Near expiry</dt>
+        <dd class="h5 mb-0">{{ s.nearQtyCount }}</dd>
+        @if (s.nearValue !== null) {
+          <dd class="small mb-0">Value {{ money(s.nearValue) }}</dd>
+        }
+      </div>
+      <div class="col-6 col-md-3">
+        <dt class="small text-muted">Expired</dt>
+        <dd class="h5 mb-0">{{ s.expiredCount }}</dd>
+        @if (s.expiredValue !== null) {
+          <dd class="small mb-0">Value {{ money(s.expiredValue) }}</dd>
+        }
+      </div>
+    </dl>
+  }
+
+  <div class="erp-toolbar mb-3">
+    <div>
+      <label class="form-label mb-1" for="batchBranch">Branch</label>
+      <select id="batchBranch" class="form-select form-select-sm"
+              [ngModel]="branchUid()" (ngModelChange)="onBranch($event)">
+        <option value="">All branches</option>
+        @for (b of branchOptions(); track b.uid) {
+          <option [value]="b.uid">{{ b.label }}</option>
         }
       </select>
     </div>
-  }
-
-  <!-- View mode tabs -->
-  <ul class="nav nav-tabs mb-3" role="tablist" aria-label="Batch view mode">
-    <li class="nav-item" role="presentation">
-      <button type="button" class="nav-link" [class.active]="viewMode() === 'location'"
-              (click)="switchToLocation()" role="tab"
-              [attr.aria-selected]="viewMode() === 'location'">
-        By Location
-      </button>
-    </li>
-    @if (canExpiryView()) {
-      <li class="nav-item" role="presentation">
-        <button type="button" class="nav-link" [class.active]="viewMode() === 'expiring'"
-                (click)="switchToExpiring()" role="tab"
-                [attr.aria-selected]="viewMode() === 'expiring'">
-          Expiring Soon
-        </button>
-      </li>
-    }
-  </ul>
-
-  @if (viewMode() === 'location') {
-    <!-- Location + Product filters -->
-    <div class="erp-toolbar mb-3">
-      <div>
-        <label class="form-label mb-1" for="locationPicker">Location <span aria-hidden="true">*</span></label>
-        <app-uid-picker id="locationPicker"
-                        [ngModel]="selectedLocationUid()"
-                        (ngModelChange)="onLocationChange($event)"
-                        [options]="locationOptions()"
-                        placeholder="Select location" />
-        <app-lookup-notice [state]="locationsLookup()" what="location" />
-      </div>
-      <div>
-        <label class="form-label mb-1" for="productPicker">Product <span aria-hidden="true">*</span></label>
-        <app-uid-picker id="productPicker"
-                        [ngModel]="selectedProductUid()"
-                        (ngModelChange)="onProductChange($event)"
-                        [options]="productOptions()"
-                        [search]="searchProducts"
-                        placeholder="Select product" />
-        <app-lookup-notice [state]="productsLookup()" what="product" />
-      </div>
+    <div>
+      <label class="form-label mb-1" for="batchProduct">Product</label>
+      <app-uid-picker id="batchProduct" ariaLabel="Product" placeholder="Search product"
+                      [ngModel]="productUid()" (ngModelChange)="onProduct($event)"
+                      [search]="searchProducts" />
     </div>
-    @if (!selectedLocationId() || !selectedProductId()) {
-      <div class="erp-empty"><i class="bi bi-box-seam"></i> Select a location and product to view batches.</div>
-    }
-  } @else {
-    <!-- Expiring horizon -->
-    <div class="mb-3" style="max-width:260px">
-      <label for="horizonDate" class="form-label">Expiring on or before</label>
-      <input id="horizonDate" type="date" class="form-control form-control-sm"
-             [ngModel]="horizonDate()" (ngModelChange)="horizonDate.set($event); load(0)" />
+    <div>
+      <label class="form-label mb-1" for="batchStatus">Status</label>
+      <select id="batchStatus" class="form-select form-select-sm"
+              [ngModel]="status()" (ngModelChange)="onStatus($event)">
+        <option value="ALL">All</option>
+        <option value="NEAR">Near expiry</option>
+        <option value="EXPIRED">Expired</option>
+      </select>
     </div>
-  }
+  </div>
 
-  <!-- Four-state switch -->
   @switch (state()) {
     @case ('loading') {
-      <div class="erp-empty" aria-live="polite" aria-busy="true">
-        <div class="spinner-border spinner-border-sm text-secondary me-2" role="status">
-          <span class="visually-hidden">Loading batches…</span>
-        </div>
-        Loading…
+      <div class="erp-empty" aria-live="polite">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading batches…
       </div>
     }
     @case ('forbidden') {
-      <div class="erp-empty" role="alert">
-        <i class="bi bi-shield-x me-1" aria-hidden="true"></i>
-        You do not have permission to view stock batches.
-      </div>
+      <div class="erp-empty" role="alert">You do not have permission to view stock batches.</div>
     }
     @case ('error') {
       <div class="erp-empty" role="alert">
-        <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
         Could not load batches.
-        <button class="btn btn-sm btn-link ms-1" (click)="load(currentPage())">Retry</button>
+        <button type="button" class="btn btn-sm btn-link ms-1" (click)="load(meta().page)">Retry</button>
       </div>
     }
     @default {
-      @if (isEmpty()) {
-        <div class="erp-empty"><i class="bi bi-box-seam"></i> No batches found for the selected filters.</div>
+      @if (rows().length === 0) {
+        <div class="erp-empty"><i class="bi bi-box-seam" aria-hidden="true"></i> No batches found.</div>
       } @else {
         <div class="erp-table-wrap">
           <table class="erp-table">
             <caption class="visually-hidden">Stock batches</caption>
             <thead>
               <tr>
-                <th scope="col">Lot #</th>
-                <th scope="col" class="num">Qty On Hand</th>
-                <th scope="col">Manufacture Date</th>
-                <th scope="col">Expiry Date</th>
-                <th scope="col">Expired</th>
+                <th scope="col">Product</th>
+                <th scope="col">Batch</th>
+                <th scope="col">Branch / location</th>
+                <th scope="col">Manufactured</th>
+                <th scope="col">Expires</th>
+                <th scope="col" class="num">Days left</th>
+                <th scope="col" class="num">In stock</th>
+                @if (showValue()) {
+                  <th scope="col" class="num">Value</th>
+                }
+                <th scope="col">Status</th>
+                @if (canTrace()) {
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                }
               </tr>
             </thead>
             <tbody>
-              @for (row of rows(); track row.uid) {
+              @for (row of rows(); track row.batchUid) {
                 <tr>
-                  <td class="fw-semibold mono">{{ row.lotNumber }}</td>
-                  <td class="num">{{ row.qtyOnHand }}</td>
-                  <td>{{ row.manufactureDate ?? '—' }}</td>
-                  <td>{{ row.expiryDate ?? '—' }}</td>
+                  <td><span class="mono small">{{ row.productCode }}</span><br>{{ row.productName }}</td>
+                  <td class="mono fw-semibold">{{ row.lotNumber }}</td>
+                  <td>{{ row.branchName }}<br><span class="small text-muted">{{ row.locationName }}</span></td>
+                  <td>{{ (row.manufactureDate | appDate) || '—' }}</td>
+                  <td>{{ (row.expiryDate | appDate) || '—' }}</td>
+                  <td class="num">{{ row.daysLeft ?? '—' }}</td>
+                  <td class="num">{{ row.qty }} {{ row.unitName }}</td>
+                  @if (showValue()) {
+                    <td class="num">{{ money(row.value) }}</td>
+                  }
                   <td>
-                    @if (row.expiryDate) {
-                      <span class="status-tag"
-                            [class.status-tag--ok]="!row.expired"
-                            [class.status-tag--danger]="row.expired">
-                        <span class="status-tag__dot" aria-hidden="true"></span>{{ row.expired ? 'Expired' : 'OK' }}
-                      </span>
-                    }
+                    <span class="status-tag"
+                          [class.status-tag--ok]="row.status === 'OK'"
+                          [class.status-tag--warn]="row.status === 'NEAR'"
+                          [class.status-tag--danger]="row.status === 'EXPIRED'">
+                      <span class="status-tag__dot" aria-hidden="true"></span>
+                      {{ row.status === 'OK' ? 'OK' : row.status === 'NEAR' ? 'Near expiry' : 'Expired' }}
+                    </span>
                   </td>
+                  @if (canTrace()) {
+                    <td class="text-end">
+                      <a class="btn btn-sm btn-outline-secondary" routerLink="/admin/stock/batches/trace"
+                         [queryParams]="{ productUid: row.productUid, lotNumber: row.lotNumber }"
+                         [attr.aria-label]="'Trace batch ' + row.lotNumber + ' of ' + row.productName">Trace</a>
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
           </table>
         </div>
-        <app-paginator [meta]="meta()" [label]="'Batches'" (pageChange)="goToPage($event)" />
+        <app-paginator [meta]="meta()" label="Batches" (pageChange)="load($event)" />
       }
     }
   }
-</div>
+
+  @if (giving()) {
+    <app-give-batch [companyId]="companyId()" (closed)="giving.set(false)" (saved)="onBatchSaved()" />
+  }
+</section>

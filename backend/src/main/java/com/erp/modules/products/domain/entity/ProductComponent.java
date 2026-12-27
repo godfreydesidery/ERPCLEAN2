@@ -43,6 +43,14 @@ public class ProductComponent {
     @Setter
     private BigDecimal quantity;
 
+    /**
+     * What is left of the ingredient after peeling, trimming or cooking, in percent; above 0, up to
+     * 100 (ADR-0085 B-3). A unit of the dish uses {@code quantity * 100 / yieldPercent}.
+     */
+    @Column(name = "yield_percent", nullable = false, precision = 5, scale = 2)
+    @Setter
+    private BigDecimal yieldPercent = new BigDecimal("100");
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 

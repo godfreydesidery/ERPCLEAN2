@@ -222,8 +222,8 @@ public class FiscalReceiptServiceImpl implements FiscalReceiptService {
                 inv.getBranchId(),
                 company.getTaxId(),
                 company.getVrn(),
-                customer.getDisplayName(),
-                null, // customerTin — deferred, ADR-0049 §8.9
+                inv.getBuyerName() != null ? inv.getBuyerName() : customer.getDisplayName(),
+                inv.getBuyerName() != null ? inv.getBuyerTin() : customer.getTin(),
                 inv.getCurrency().value(),
                 inv.getNetTotalAmount(),
                 inv.getVatTotalAmount(),

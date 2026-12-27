@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
-import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
+import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import {
   AcceptVarianceRequest,
@@ -129,7 +129,9 @@ export class ApService {
    * single ApPaymentDto, not a list (AP-17: typing it as an array broke the success screen).
    */
   paymentRun(request: PaymentRunRequest): Observable<ApPaymentDto> {
-    return this.http.post<ApPaymentDto>(`${this.base}/payments/payment-run`, request);
+    return this.http.post<ApPaymentDto>(`${this.base}/payments/payment-run`, request, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
   }
 
   listPayments(

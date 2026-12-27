@@ -19,5 +19,10 @@ public interface PromotionUsageRepository extends JpaRepository<PromotionUsage, 
     /** Total redemptions recorded for a promotion — used for usage_limit enforcement. */
     long countByPromotionId(Long promotionId);
 
+    /** Uses that still count: a voided sale's use is given back. */
+    long countByCompanyIdAndPromotionIdAndReversedAtIsNull(Long companyId, Long promotionId);
+
+    List<PromotionUsage> findByCompanyIdAndOrderUidAndReversedAtIsNull(Long companyId, String orderUid);
+
     List<PromotionUsage> findByPromotionId(Long promotionId);
 }

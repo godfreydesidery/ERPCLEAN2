@@ -2,6 +2,7 @@ package com.erp.modules.purchases.service;
 
 import com.erp.modules.approvals.domain.dto.ApprovalRequestDto;
 import com.erp.modules.approvals.domain.enums.ApprovalRequestStatus;
+import com.erp.modules.approvals.domain.enums.DecisionAction;
 import com.erp.modules.iam.domain.entity.Branch;
 import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.repository.BranchRepository;
@@ -49,6 +50,7 @@ import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.MasterStatus;
 import com.erp.platform.common.money.CurrencyCode;
 import com.erp.platform.common.repository.Lookups;
+import com.erp.platform.security.MakerChecker;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -925,6 +927,16 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
     // procurement-depth: approval fallback + createFromQuote (ADR-0027 D-3/D-6)
     // -------------------------------------------------------------------------
 
+    /** The order's request in the approvals inbox; empty for an order that never had one. */
+    private Optional<ApprovalRequestDto> openRequest(PurchaseOrder po) {
+        Optional<ApprovalRequestDto> request = approvalGate.queryState(po.getUid(), po.getCompanyId());
+        if (request.isPresent() && request.get().status().isWithdrawn()) {
+            throw new IllegalStateException("The request to approve this purchase order was withdrawn. "
+                    + "Raise a new purchase order and submit it for approval.");
+        }
+        return request;
+    }
+
     @Override
     public PurchaseOrderDto approvePo(String uid, ApprovePoRequest req) {
         PurchaseOrder po = requireOrder(uid);
@@ -935,6 +947,16 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         // order be decided twice.
         reconcileApprovalStatus(po);
         assertAwaitingApprovalDecision(po, "approved");
+        Optional<ApprovalRequestDto> request = openRequest(po);
+        MakerChecker.requireSomeoneElse(RequestContext.get(),
+                MakerChecker.isMe(RequestContext.get(),
+                        request.map(ApprovalRequestDto::submittedBy).orElse(po.getCreatedBy())),
+                "Someone else must approve this purchase order. You sent it for approval, so a second"
+                        + " person has to check it.",
+                audit, "purchase_orders", po.getId(), po.getUid(), "PO_APPROVE_OWN");
+        if (request.isPresent()) {
+            approvalGate.settle(po, DecisionAction.APPROVE, null);
+        }
 
         po.setApprovalStatus(PoApprovalStatus.APPROVED);
         po.setUpdatedAt(Instant.now());
@@ -959,6 +981,9 @@ public class PurchaseOrderServiceImpl implements PurchaseOrderService {
         String reason = req.reason();
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("Rejection reason is required.");
+        }
+        if (openRequest(po).isPresent()) {
+            approvalGate.settle(po, DecisionAction.REJECT, reason);
         }
         po.setApprovalStatus(PoApprovalStatus.REJECTED);
         po.setVoidReason(reason);   // reuse void_reason for the rejection note

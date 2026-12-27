@@ -143,9 +143,9 @@ class GoodsReceiptStockHandlerTest {
         // FEFO depends on this: the second lot's expiry must reach stock_batches, not be dropped
         // with the movement the backstop suppressed.
         verify(batchService).receiveQty(COMPANY_ID, BRANCH_ID, LOCATION_ID, PRODUCT_ID,
-                "LOT-A", null, LocalDate.of(2027, 1, 31), new BigDecimal("12"), null);
+                "LOT-A", null, LocalDate.of(2027, 1, 31), new BigDecimal("12"), null, null);
         verify(batchService).receiveQty(COMPANY_ID, BRANCH_ID, LOCATION_ID, PRODUCT_ID,
-                "LOT-B", null, LocalDate.of(2026, 9, 30), new BigDecimal("8"), null);
+                "LOT-B", null, LocalDate.of(2026, 9, 30), new BigDecimal("8"), null, null);
     }
 
     @Test
@@ -163,7 +163,7 @@ class GoodsReceiptStockHandlerTest {
                 anyString(), anyString(), anyString(),
                 any(), any(), any(), any(), any(), any());
         verify(batchService, never()).receiveQty(anyLong(), anyLong(), anyLong(), anyLong(),
-                anyString(), any(), any(), any(), any());
+                anyString(), any(), any(), any(), any(), any());
     }
 
     @Test

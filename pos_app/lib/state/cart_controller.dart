@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
@@ -6,8 +7,11 @@ import 'package:uuid/uuid.dart';
 
 import '../l10n/l10n.dart';
 import '../models/catalog.dart';
+import '../models/offers.dart';
 import '../models/parties.dart';
+import '../models/pharmacy.dart';
 import '../models/sale.dart';
+import '../models/stock_batch.dart';
 
 const _uuid = Uuid();
 
@@ -51,6 +55,9 @@ class CartLine {
     this.minorUnits = 2,
     this.saleAmount,
     this.serialNumbers = const [],
+    this.batch,
+    this.expiredAuthorisedByUid,
+    this.quoted,
   });
 
   final String localId;
@@ -105,6 +112,26 @@ class CartLine {
   /// empty for a product that is not tracked. Never mutated in place.
   List<String> serialNumbers;
 
+  /// The batch the cashier picked (ERP ADR-0083); null lets the server choose.
+  StockBatch? batch;
+
+  /// The manager who approved selling this line from an expired batch. Dropped
+  /// when the batch, unit or quantity changes.
+  String? expiredAuthorisedByUid;
+
+  /// This line in the basket's [CartState.quote] (ERP ADR-0086); null without one.
+  QuotedLine? quoted;
+
+  /// The price per unit to show, VAT included: a quantity price replaces the list price.
+  double? get shownUnitPrice {
+    final q = quoted;
+    if (q == null || !q.isQuantityPrice) return unitPricePreview;
+    return q.priceInclusive ? q.unitPrice : q.unitPrice * (1 + vatFraction);
+  }
+
+  /// More than [quantity] when an offer gives more goods for the same money.
+  double get shownQuantity => saleAmount == null ? quantity : quoted?.quantity ?? quantity;
+
   /// How many numbers the line needs: one per base unit, 0 when not tracked.
   int get serialsNeeded => product.needsSerials ? baseQuantity.ceil() : 0;
 
@@ -140,6 +167,7 @@ class CartLine {
   ///
   /// Each line is rounded to the currency's minor units, as the server does.
   double get previewGross {
+    if (quoted != null) return quoted!.gross;
     final net = unitNetPrice;
     if (net != null) {
       final rawNet = roundMinor(
@@ -170,6 +198,9 @@ class CartLine {
         minorUnits: minorUnits,
         saleAmount: saleAmount,
         serialNumbers: serialNumbers,
+        batch: batch,
+        expiredAuthorisedByUid: expiredAuthorisedByUid,
+        quoted: quoted,
       );
 }
 
@@ -207,6 +238,10 @@ class CartState {
     this.currency = 'TZS',
     this.selectedId,
     this.notes,
+    this.dispensing = const Dispensing(),
+    this.quote,
+    this.quotedKey,
+    this.billDiscount,
   });
 
   final List<CartLine> lines;
@@ -218,6 +253,124 @@ class CartState {
   /// Free-text carried onto the sale (e.g. pharmacy Rx / restaurant table).
   final String? notes;
 
+  /// The price of exactly this basket, offers included (ERP ADR-0086). Any change
+  /// to what is sold drops it.
+  final BasketQuote? quote;
+  final String? quotedKey;
+
+  /// A discount on the whole bill. Only the quote can price it.
+  final BillDiscount? billDiscount;
+
+  /// What the price depends on. Approvals and batches are not part of it.
+  String get basketKey => jsonEncode([
+        customer?.id,
+        currency,
+        billDiscount?.percent,
+        billDiscount?.amount,
+        for (final l in activeLines)
+          [
+            l.product.id,
+            l.unit.id,
+            l.quantity,
+            l.lineDiscountAmount,
+            l.saleAmount,
+            l.unitNetPrice ?? l.unitPricePreview,
+          ],
+      ]);
+
+  /// The bill discount as sent: with the approval only while it is for this basket.
+  Map<String, dynamic>? get _billDiscountJson {
+    final d = billDiscount;
+    if (d == null) return null;
+    return {
+      ...d.toJson(),
+      if (d.authorisedFor == basketKey) 'authorisedByUid': ?d.authorisedByUid,
+    };
+  }
+
+  bool get billDiscountUnapproved =>
+      billDiscount != null &&
+      (billDiscount!.authorisedByUid == null || billDiscount!.authorisedFor != basketKey);
+
+  /// The question to `POST /pos/sales/quote`.
+  Map<String, dynamic> quoteRequest(String sessionUid) => {
+        'sessionUid': sessionUid,
+        'customerId': customer?.id,
+        'currency': currency,
+        'lines': _requestLines,
+        'billDiscount': ?_billDiscountJson,
+      };
+
+  /// How the basket's medicines are supplied (ERP ADR-0087).
+  final Dispensing dispensing;
+
+  /// The active lines of medicines that need a prescription.
+  List<CartLine> get restrictedMedicines =>
+      activeLines.where((l) => l.product.medicineClass.restricted).toList();
+
+  /// Prescription (not controlled) medicines with no prescription named yet.
+  List<CartLine> get medicinesWithoutPrescription => [
+        for (final l in restrictedMedicines)
+          if (l.product.medicineClass == MedicineClass.prescription &&
+              !dispensing.links.containsKey(l.product.id))
+            l
+      ];
+
+  List<CartLine> get controlledMedicines => [
+        for (final l in restrictedMedicines)
+          if (l.product.medicineClass == MedicineClass.controlled) l
+      ];
+
+  /// What an approval of [lines] covers: each medicine and how much of it.
+  static String coverageOf(List<CartLine> lines) {
+    final qty = <String, double>{};
+    for (final l in lines) {
+      qty.update(l.product.id, (q) => q + l.baseQuantity, ifAbsent: () => l.baseQuantity);
+    }
+    return (qty.entries.map((e) => '${e.key}:${e.value}').toList()..sort()).join(',');
+  }
+
+  /// The pharmacist's approval, while the basket is still what they saw.
+  DispensingApproval? get validOverride {
+    final o = dispensing.override;
+    return o != null && o.covers == coverageOf(medicinesWithoutPrescription) ? o : null;
+  }
+
+  DispensingApproval? get validWitness {
+    final w = dispensing.witness;
+    return w != null && w.covers == coverageOf(controlledMedicines) ? w : null;
+  }
+
+  /// The `dispensing` part of the sale, or null when there is nothing to say.
+  Map<String, dynamic>? get _dispensingJson {
+    final d = dispensing;
+    final reason = d.reason?.trim() ?? '';
+    final lines = <Map<String, dynamic>>[];
+    final seen = <String>{};
+    for (final l in activeLines) {
+      if (!seen.add(l.product.id)) continue;
+      final link = d.links[l.product.id];
+      if (link != null) {
+        lines.add({'productId': l.product.id, 'prescriptionLineUid': link.lineUid});
+      } else if (reason.isNotEmpty && l.product.medicineClass == MedicineClass.prescription) {
+        lines.add({'productId': l.product.id, 'noPrescriptionReason': reason});
+      }
+    }
+    final byReason = lines.any((l) => l.containsKey('noPrescriptionReason'));
+    final witness = controlledMedicines.isEmpty ? null : validWitness?.uid;
+    final collects = restrictedMedicines.isNotEmpty || lines.isNotEmpty;
+    final name = collects ? d.collectedByName?.trim() ?? '' : '';
+    final idNo = collects ? d.collectedByIdNo?.trim() ?? '' : '';
+    if (lines.isEmpty && witness == null && name.isEmpty && idNo.isEmpty) return null;
+    return {
+      'lines': lines,
+      if (byReason) 'authorisedByUid': ?validOverride?.uid,
+      'witnessUid': ?witness,
+      if (name.isNotEmpty) 'collectedByName': name,
+      if (idNo.isNotEmpty) 'collectedByIdNo': idNo,
+    };
+  }
+
   List<CartLine> get activeLines => lines.where((l) => !l.voided).toList();
   bool get isEmpty => activeLines.isEmpty;
   int get lineCount => activeLines.length;
@@ -226,7 +379,7 @@ class CartState {
       activeLines.fold(0, (s, l) => s + l.quantity);
 
   double get previewSubtotal =>
-      activeLines.fold(0, (s, l) => s + l.previewGross);
+      quote?.gross ?? activeLines.fold(0, (s, l) => s + l.previewGross);
 
   double get previewDiscount =>
       activeLines.fold(0, (s, l) => s + l.lineDiscountAmount);
@@ -249,6 +402,28 @@ class CartState {
   bool get hasUnpricedLine =>
       activeLines.any((l) => l.unitPricePreview == null);
 
+  List<Map<String, dynamic>> get _requestLines => activeLines
+      .map((l) => {
+              'productId': l.product.id,
+              'unitId': l.unit.id,
+              'quantity': l.quantity,
+              if (l.lineDiscountAmount > 0)
+                'lineDiscountAmount': l.lineDiscountAmount,
+              if (l.discountAuthorisedByUid != null)
+                'discountAuthorisedByUid': l.discountAuthorisedByUid,
+              'saleAmount': ?l.saleAmount,
+              if (l.serialNumbers.isNotEmpty) 'serialNumbers': l.serialNumbers,
+              if (l.batch != null)
+                'batches': [
+                  {
+                    'lotNumber': l.batch!.lotNumber,
+                    'quantity': roundMinor(l.baseQuantity, 6),
+                  }
+                ],
+              'expiredAuthorisedByUid': ?l.expiredAuthorisedByUid,
+            })
+      .toList();
+
   /// Build the `PosSaleRequest` body. [tenders] omitted => server settles a
   /// single exact CASH payment (the legacy path).
   /// [capturedAt] is when this basket was keyed (K11). The server refuses a
@@ -265,25 +440,13 @@ class CartState {
     bool onAccount = false,
     String? creditAuthorisedByUid,
   }) {
-    final reqLines = activeLines
-        .map((l) => {
-              'productId': l.product.id,
-              'unitId': l.unit.id,
-              'quantity': l.quantity,
-              if (l.lineDiscountAmount > 0)
-                'lineDiscountAmount': l.lineDiscountAmount,
-              if (l.discountAuthorisedByUid != null)
-                'discountAuthorisedByUid': l.discountAuthorisedByUid,
-              'saleAmount': ?l.saleAmount,
-              if (l.serialNumbers.isNotEmpty) 'serialNumbers': l.serialNumbers,
-            })
-        .toList();
+    final priced = quote != null && !quote!.local ? quote : null;
     return {
       'sessionUid': sessionUid,
       'customerId': customer?.id,
       'agentId': agent?.id,
       'currency': currency,
-      'lines': reqLines,
+      'lines': _requestLines,
       // G-44: on account the tenders may be fewer than the total, or none at
       // all — sent explicitly, so the server never settles it as exact cash.
       if (onAccount)
@@ -296,6 +459,13 @@ class CartState {
       'creditAuthorisedByUid': ?creditAuthorisedByUid,
       'notes': ?(notes ?? this.notes),
       if (capturedAt != null) 'capturedAt': capturedAt.toUtc().toIso8601String(),
+      'dispensing': ?_dispensingJson,
+      if (priced != null) ...{
+        'offersVersion': kOffersVersion,
+        'expectedTotal': priced.gross,
+        'pricedAt': ?priced.pricedAt,
+        'billDiscount': ?_billDiscountJson,
+      },
     };
   }
 
@@ -307,6 +477,11 @@ class CartState {
     String? selectedId,
     bool clearSelected = false,
     String? notes,
+    Dispensing? dispensing,
+    BasketQuote? quote,
+    String? quotedKey,
+    BillDiscount? billDiscount,
+    bool clearBillDiscount = false,
   }) =>
       CartState(
         lines: lines ?? this.lines,
@@ -315,12 +490,59 @@ class CartState {
         currency: currency ?? this.currency,
         selectedId: clearSelected ? null : (selectedId ?? this.selectedId),
         notes: notes ?? this.notes,
+        dispensing: dispensing ?? this.dispensing,
+        quote: quote ?? this.quote,
+        quotedKey: quotedKey ?? this.quotedKey,
+        billDiscount: clearBillDiscount ? null : (billDiscount ?? this.billDiscount),
+      );
+
+  CartState withoutQuote() => CartState(
+        lines: [for (final l in lines) l.clone()..quoted = null],
+        customer: customer,
+        agent: agent,
+        currency: currency,
+        selectedId: selectedId,
+        notes: notes,
+        dispensing: dispensing,
+        billDiscount: billDiscount,
       );
 }
 
 class CartController extends Notifier<CartState> {
   @override
   CartState build() => const CartState();
+
+  /// A quote is for one basket only: the moment anything it depends on changes,
+  /// it is gone, so no screen and no payment can use the old total.
+  @override
+  set state(CartState next) => super.state =
+      next.quote != null && next.quotedKey != next.basketKey ? next.withoutQuote() : next;
+
+  /// Puts [quote] on the basket it was asked for ([key]). False when it does not
+  /// fit the basket on screen.
+  bool applyQuote(BasketQuote quote, String key) {
+    final lines = _copy;
+    final active = lines.where((l) => !l.voided).toList();
+    if (state.basketKey != key || quote.lines.length != active.length) return false;
+    for (var i = 0; i < active.length; i++) {
+      active[i].quoted = quote.lines[i];
+    }
+    state = state.copyWith(lines: lines, quote: quote, quotedKey: key);
+    return true;
+  }
+
+  void dropQuote() {
+    if (state.quote != null) state = state.withoutQuote();
+  }
+
+  void setBillDiscount(BillDiscount? d) =>
+      state = state.copyWith(billDiscount: d, clearBillDiscount: d == null);
+
+  /// A manager approved the bill discount for the basket as it is now.
+  void approveBillDiscount(String uid) {
+    final d = state.billDiscount;
+    if (d != null) setBillDiscount(d.approvedBy(uid, state.basketKey));
+  }
 
   /// The customer every new basket starts with — the company's walk-in
   /// customer, captured by [start]. Null when the company has none (the
@@ -362,6 +584,7 @@ class CartController extends Notifier<CartState> {
       );
       if (existing.localId.isNotEmpty) {
         existing.quantity += quantity;
+        existing.expiredAuthorisedByUid = null;
         state = state.copyWith(lines: lines, selectedId: existing.localId);
         return;
       }
@@ -417,6 +640,8 @@ class CartController extends Notifier<CartState> {
       // yield fractional cartons (2 pcs of 24 → 0.083), which no till can ring.
       twin.quantity += line.quantity;
       twin.serialNumbers = [...twin.serialNumbers, ...line.serialNumbers];
+      if (twin.batch?.lotNumber != line.batch?.lotNumber) twin.batch = null;
+      twin.expiredAuthorisedByUid = null;
       final mergedDiscount = twin.lineDiscountAmount + line.lineDiscountAmount;
       // The merged discount is one the manager never saw as a single figure, so
       // any approval on either half lapses. If it still needs one, the server
@@ -433,6 +658,7 @@ class CartController extends Notifier<CartState> {
 
     line.unit = unit;
     line.unitFactor = factor;
+    line.expiredAuthorisedByUid = null;
     line.unitPricePreview = null;
     line.unitNetPrice = null;
     state = state.copyWith(lines: lines, selectedId: localId);
@@ -462,6 +688,7 @@ class CartController extends Notifier<CartState> {
     _mutate(localId, (l) {
       l.quantity = q;
       l.saleAmount = null;
+      l.expiredAuthorisedByUid = null;
     });
     return null;
   }
@@ -486,6 +713,8 @@ class CartController extends Notifier<CartState> {
     _mutate(localId, (l) {
       l.saleAmount = amount;
       l.quantity = q;
+      l.batch = null;
+      l.expiredAuthorisedByUid = null;
       l.lineDiscountAmount = 0;
       l.discountAuthorisedByUid = null;
       l.discountAuthorisedByName = null;
@@ -497,6 +726,16 @@ class CartController extends Notifier<CartState> {
   void setSerials(String localId, List<String> numbers) =>
       _mutate(localId, (l) => l.serialNumbers = List.unmodifiable(numbers));
 
+  /// Sells the line from [batch], or from whichever the server picks when null.
+  void setBatch(String localId, StockBatch? batch) => _mutate(localId, (l) {
+        l.batch = batch;
+        l.expiredAuthorisedByUid = null;
+      });
+
+  /// Attaches a manager's approval to sell the line from an expired batch.
+  void setExpiredAuthorisation(String localId, String uid) =>
+      _mutate(localId, (l) => l.expiredAuthorisedByUid = uid);
+
   /// The active line whose number [number] already is, ignoring [exceptLine].
   CartLine? lineWithSerial(String number, {String? exceptLine}) => state.activeLines
       .where((l) => l.localId != exceptLine && l.serialNumbers.contains(number))
@@ -505,6 +744,7 @@ class CartController extends Notifier<CartState> {
   void addQuantity(String localId, double delta) => _mutate(localId, (l) {
         final q = l.quantity + delta;
         l.quantity = q < 1 ? 1 : (q > kMaxLineQuantity ? l.quantity : q);
+        l.expiredAuthorisedByUid = null;
         l.saleAmount = null;
       });
 
@@ -574,6 +814,7 @@ class CartController extends Notifier<CartState> {
     if (state.selectedId == localId && (line?.voided ?? false)) {
       state = state.copyWith(clearSelected: true);
     }
+    _pruneDispensing();
   }
 
   void removeLine(String localId) {
@@ -581,6 +822,7 @@ class CartController extends Notifier<CartState> {
     state = state.copyWith(
         lines: lines,
         clearSelected: state.selectedId == localId);
+    _pruneDispensing();
   }
 
   void select(String localId) => state = state.copyWith(selectedId: localId);
@@ -603,7 +845,30 @@ class CartController extends Notifier<CartState> {
         currency: state.currency,
         selectedId: state.selectedId,
         notes: n,
+        dispensing: state.dispensing,
+        quote: state.quote,
+        quotedKey: state.quotedKey,
+        billDiscount: state.billDiscount,
       );
+
+  void setDispensing(Dispensing d) => state = state.copyWith(dispensing: d);
+
+  /// A medicine that left the basket takes its prescription with it, and an
+  /// empty basket forgets the lot: the next customer is someone else.
+  void _pruneDispensing() {
+    final d = state.dispensing;
+    if (state.isEmpty) {
+      state = state.copyWith(dispensing: const Dispensing(), clearBillDiscount: true);
+      return;
+    }
+    final here = {for (final l in state.activeLines) l.product.id};
+    if (d.links.keys.every(here.contains)) return;
+    state = state.copyWith(
+        dispensing: d.copyWith(links: {
+      for (final e in d.links.entries)
+        if (here.contains(e.key)) e.key: e.value
+    }));
+  }
 
   /// Empties the basket for the next sale.
   ///

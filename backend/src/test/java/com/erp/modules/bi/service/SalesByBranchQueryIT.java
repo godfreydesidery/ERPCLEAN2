@@ -48,6 +48,7 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,6 +67,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * </ol>
  */
 class SalesByBranchQueryIT extends PostgresIntegrationTest {
+
+    /** Sales are dated by the shop's day; the machine's own day differs from it for three hours a night in UTC. */
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Africa/Dar_es_Salaam");
 
     @Autowired private DashboardService        dashboardService;
     @Autowired private SalesInvoiceService     salesInvoiceService;
@@ -171,8 +175,8 @@ class SalesByBranchQueryIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "sbb_root", true, companyA.getId(), branchA1.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         SalesByBranchDto dto = dashboardService.salesByBranch(companyA.getId(), null, from, to);
 
@@ -231,8 +235,8 @@ class SalesByBranchQueryIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "sbb_root", true, companyA.getId(), branchA1.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         SalesByBranchDto dto = dashboardService.salesByBranch(companyA.getId(), null, from, to);
 
@@ -256,8 +260,8 @@ class SalesByBranchQueryIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "sbb_root", true, companyA.getId(), branchA1.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         SalesByBranchDto dto = dashboardService.salesByBranch(
                 companyA.getId(), branchA1.getId(), from, to);
@@ -276,8 +280,8 @@ class SalesByBranchQueryIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "sbb_root", true, companyA.getId(), branchA1.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         SalesByBranchDto dto = dashboardService.salesByBranch(companyA.getId(), null, from, to);
 

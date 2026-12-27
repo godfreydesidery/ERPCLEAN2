@@ -34,13 +34,23 @@ public record DeliveryLineDto(
         String currency,
         BigDecimal factorToBase,
         /** ADR-0078: the units delivered and their warranty; empty for an untracked product. */
-        List<SoldSerialDto> serials
+        List<SoldSerialDto> serials,
+        /** ADR-0083: the batches delivered; empty when none. */
+        List<SaleLineBatchDto> batches
 ) {
+    /** This line with the batches delivered on it. */
+    public DeliveryLineDto withBatches(List<SaleLineBatchDto> sold) {
+        return new DeliveryLineDto(id, uid, lineNo, salesOrderLineId, salesOrderLineUid, productId,
+                productCode, productName, unitId, unitName, qtyDelivered, qtyDeliveredBase,
+                qtyInvoicedBase, returnedQtyBase, issueValueAmount, currency, factorToBase, serials, sold);
+    }
+
     /** This line with the units delivered on it. */
     public DeliveryLineDto withSerials(List<SoldSerialDto> units) {
         return new DeliveryLineDto(id, uid, lineNo, salesOrderLineId, salesOrderLineUid, productId,
                 productCode, productName, unitId, unitName, qtyDelivered, qtyDeliveredBase,
-                qtyInvoicedBase, returnedQtyBase, issueValueAmount, currency, factorToBase, units);
+                qtyInvoicedBase, returnedQtyBase, issueValueAmount, currency, factorToBase, units,
+                batches);
     }
 
     /** The stored values as they are, without a sales-order line to derive the factor from. */
@@ -71,6 +81,7 @@ public record DeliveryLineDto(
                 l.getIssueValueAmount(),
                 l.getCurrency().value(),
                 factorToBase,
+                List.of(),
                 List.of());
     }
 }

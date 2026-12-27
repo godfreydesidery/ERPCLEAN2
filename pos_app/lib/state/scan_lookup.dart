@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/api/api_exception.dart';
+import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/pos_scan.dart';
 import 'app_controller.dart';
@@ -16,7 +17,7 @@ class ScanHit {
     required this.product,
     this.unit,
     this.derivedQuantity,
-    this.priceLabel = false,
+    this.labelAmount,
     this.price,
     this.stock,
     this.customerUid,
@@ -31,9 +32,9 @@ class ScanHit {
   /// Decoded weight of an embedded-weight label.
   final double? derivedQuantity;
 
-  /// An embedded-PRICE label, which the till refuses (POS pricing is the
-  /// server's; issue #494).
-  final bool priceLabel;
+  /// What an embedded-PRICE label says to pay (#494), VAT included; null for
+  /// any other scan. See [ProductBarcode.labelAmount].
+  final double? labelAmount;
 
   /// The server's price for [unit] (base when null) for [customerUid].
   final ResolvedUnitPrice? price;
@@ -43,6 +44,16 @@ class ScanHit {
 
   /// The basket customer the price was asked for.
   final String? customerUid;
+}
+
+/// Why a price label for [product] cannot be rung in [unit], or null when it
+/// can. The line is sold by amount (#487), so the same rules apply: the label's
+/// price is what the customer pays, and the quantity follows from today's price.
+String? priceLabelProblem(Product product, Unit unit, double amount) {
+  if (amount <= 0) return L10n.ui.regPriceLabelEmpty(product.name);
+  if (product.needsSerials) return L10n.ui.serialNoAmount(product.name);
+  if (!unit.sellsByAmount) return L10n.ui.regPriceLabelWholeUnit(product.name, unit.name);
+  return null;
 }
 
 /// The answer to one scan: a [hit], or no match with the server's own words.
@@ -100,7 +111,7 @@ class ScanLookup {
       product: product,
       unit: unit,
       derivedQuantity: bc?.derivedQuantity,
-      priceLabel: bc != null && (bc.valueKind == 'PRICE' || bc.derivedAmount != null),
+      labelAmount: bc?.labelAmount,
       price: r.price,
       stock: r.stock,
       customerUid: customerUid,

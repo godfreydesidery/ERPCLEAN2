@@ -9,9 +9,12 @@ import com.erp.modules.approvals.domain.entity.ApprovalRequestStep;
 import com.erp.modules.approvals.domain.enums.ApprovalRequestStatus;
 import com.erp.modules.approvals.domain.enums.ApprovalStepStatus;
 import com.erp.modules.approvals.domain.enums.DecisionAction;
+import com.erp.modules.approvals.domain.enums.PendingOperationStatus;
+import com.erp.modules.approvals.domain.enums.PendingOperationType;
 import com.erp.modules.approvals.repository.ApprovalDecisionRepository;
 import com.erp.modules.approvals.repository.ApprovalRequestRepository;
 import com.erp.modules.approvals.repository.ApprovalRequestStepRepository;
+import com.erp.modules.approvals.repository.PendingOperationRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
@@ -44,6 +47,7 @@ public class ApprovalDecisionServiceImpl implements ApprovalDecisionService {
     private final ApprovalRequestRepository     requestRepo;
     private final ApprovalRequestStepRepository stepRepo;
     private final ApprovalDecisionRepository    decisionRepo;
+    private final PendingOperationRepository    pendingOperations;
     private final ApprovalEngineImpl            engine; // for toDto
     private final StepApproverResolver          approverResolver;
     private final ScopeGuard                    scopeGuard;
@@ -53,6 +57,7 @@ public class ApprovalDecisionServiceImpl implements ApprovalDecisionService {
     public ApprovalDecisionServiceImpl(ApprovalRequestRepository requestRepo,
                                        ApprovalRequestStepRepository stepRepo,
                                        ApprovalDecisionRepository decisionRepo,
+                                       PendingOperationRepository pendingOperations,
                                        ApprovalEngineImpl engine,
                                        StepApproverResolver approverResolver,
                                        ScopeGuard scopeGuard,
@@ -61,6 +66,7 @@ public class ApprovalDecisionServiceImpl implements ApprovalDecisionService {
         this.requestRepo      = requestRepo;
         this.stepRepo         = stepRepo;
         this.decisionRepo     = decisionRepo;
+        this.pendingOperations = pendingOperations;
         this.engine           = engine;
         this.approverResolver = approverResolver;
         this.scopeGuard       = scopeGuard;
@@ -312,7 +318,20 @@ public class ApprovalDecisionServiceImpl implements ApprovalDecisionService {
         stepRepo.updatePendingToSkipped(requestId);
     }
 
+    /** A waiting payment or journal that was refused or withdrawn closes with its request (ADR-0084 B-1). */
+    private void closePendingOperation(ApprovalRequest request, Long actorId) {
+        if (request.getStatus() == ApprovalRequestStatus.APPROVED
+                || !PendingOperationType.isOne(request.getDocumentType())) {
+            return;
+        }
+        pendingOperations.findByCompanyIdAndUid(request.getCompanyId(), request.getDocumentUid())
+                .filter(op -> op.getStatus() == PendingOperationStatus.PENDING)
+                .ifPresent(op -> op.close(request.getStatus() == ApprovalRequestStatus.REJECTED
+                        ? PendingOperationStatus.REJECTED : PendingOperationStatus.CANCELLED, actorId));
+    }
+
     private void publishResolved(ApprovalRequest request, Long resolvedBy, Instant resolvedAt) {
+        closePendingOperation(request, resolvedBy);
         outbox.publish(DomainEventType.APPROVAL_RESOLVED, DomainEventType.AGG_APPROVAL_REQUEST,
                 request.getId(), request.getUid(), request.getCompanyId(), request.getBranchId(),
                 new ApprovalResolvedPayload(

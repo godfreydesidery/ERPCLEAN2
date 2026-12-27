@@ -80,7 +80,13 @@ public record ProductDto(
         String variantGroupName,
         List<VariantAttributeDto> attributes,
         // #488: warranty given with each unit sold, in months; null = none
-        Integer warrantyMonths
+        Integer warrantyMonths,
+        // ADR-0083: days before expiry to warn; null = the company's setting
+        Integer nearExpiryDays,
+        // ADR-0085 B-3: made first, then sold and used from stock instead of by its recipe
+        boolean madeInBatches,
+        // ADR-0087: filled by the pharmacy module on product lists; null when not set
+        ProductMedicineInfoDto medicine
 ) {
 
     /**
@@ -103,7 +109,8 @@ public record ProductDto(
                 vatStatus, status, brand, manufacturer, weight, volume, dimensions, hsCode, version,
                 createdAt, createdBy, updatedAt, updatedBy, reorderLevel, reorderQty, safetyStock,
                 minStock, maxStock, leadTimeDays, purchasable, preferredSupplierId, restrictedKind,
-                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null, null, null, null, null);
+                weighed, tareWeight, scaleStep, maxSaleWeight, List.of(), null, null, null, null, null, null, null, null,
+                false, null);
     }
 
     /** Same product, with soft advisories attached (write paths only). */
@@ -118,7 +125,7 @@ public record ProductDto(
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
                 maxSaleWeight, List.copyOf(warnings), category, imageUrl, notes, variantGroupUid,
-                variantGroupName, attributes, warrantyMonths);
+                variantGroupName, attributes, warrantyMonths, nearExpiryDays, madeInBatches, medicine);
     }
 
     /** Same product, with its variant group and attribute values attached (#489). */
@@ -131,7 +138,21 @@ public record ProductDto(
                 reorderLevel, reorderQty, safetyStock, minStock, maxStock, leadTimeDays,
                 purchasable, preferredSupplierId, restrictedKind, weighed, tareWeight, scaleStep,
                 maxSaleWeight, warnings, category, imageUrl, notes, groupUid, groupName, values,
-                warrantyMonths);
+                warrantyMonths, nearExpiryDays, madeInBatches, medicine);
+    }
+
+    /** Same product, carrying its medicine details (ADR-0087). */
+    public ProductDto withMedicine(ProductMedicineInfoDto info) {
+        return new ProductDto(
+                id, uid, companyId, code, name, description, type, sellable, stockable,
+                lotTracked, serialTracked, expiryTracked, baseUnitUid, baseUnitCode,
+                baseUnitName, cost, vatStatus, status, brand, manufacturer, weight,
+                volume, dimensions, hsCode, version, createdAt, createdBy, updatedAt,
+                updatedBy, reorderLevel, reorderQty, safetyStock, minStock, maxStock,
+                leadTimeDays, purchasable, preferredSupplierId, restrictedKind, weighed,
+                tareWeight, scaleStep, maxSaleWeight, warnings, category, imageUrl,
+                notes, variantGroupUid, variantGroupName, attributes, warrantyMonths,
+                nearExpiryDays, madeInBatches, info);
     }
 
     public static ProductDto from(Product p) {
@@ -186,7 +207,10 @@ public record ProductDto(
                 p.getImageUrl(),
                 p.getNotes(),
                 null, null, null,
-                p.getWarrantyMonths() == null ? null : p.getWarrantyMonths().intValue()
+                p.getWarrantyMonths() == null ? null : p.getWarrantyMonths().intValue(),
+                p.getNearExpiryDays(),
+                p.isMadeInBatches(),
+                null
         );
     }
 }

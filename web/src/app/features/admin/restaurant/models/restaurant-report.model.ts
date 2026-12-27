@@ -395,6 +395,8 @@ export function tenderLabel(tender: string): string {
       return 'Cheque';
     case 'COMPLIMENTARY':
       return 'Complimentary';
+    case 'DEPOSIT':
+      return 'Booking deposit';
     default:
       return tender
         .toLowerCase()

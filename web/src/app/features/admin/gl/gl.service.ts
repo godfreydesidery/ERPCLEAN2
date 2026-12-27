@@ -185,7 +185,9 @@ export class GlService {
   }
 
   postJournal(request: PostJournalRequest): Observable<JournalEntryDto> {
-    return this.http.post<JournalEntryDto>(`${this.base}/journals`, request);
+    return this.http.post<JournalEntryDto>(`${this.base}/journals`, request, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
   }
 
   /**

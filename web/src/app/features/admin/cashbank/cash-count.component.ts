@@ -14,16 +14,13 @@ import {
   RecordDenominationsRequest,
 } from './models/cashbank.model';
 import { CashbankService } from './cashbank.service';
+import { CASH_DENOMINATIONS } from '../../../shared/cash-denominations';
 import { formatMoney } from '../../../shared/money.util';
 import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
-/**
- * Hardcoded TZS denomination ladder (ADR-0050 D-7.7 — a configurable per-currency
- * denomination master is an explicit follow-up, not built in this slice).
- */
-const DENOMINATION_LADDER: number[] = [10000, 5000, 2000, 1000, 500, 200, 100, 50];
+const DENOMINATION_LADDER = CASH_DENOMINATIONS;
 
 type VarianceTone = 'ok' | 'danger' | 'neutral';
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { documentTypeLabel, documentTypeRoute } from './document-type.util';
+import { documentTypeLabel, documentTypeOptions, documentTypeRoute } from './document-type.util';
 
 describe('document-type.util', () => {
   describe('documentTypeLabel', () => {
@@ -22,7 +22,20 @@ describe('document-type.util', () => {
     });
   });
 
+  it('offers the types that are really sent for approval, and keeps a stored one that is not', () => {
+    expect(documentTypeOptions().map((o) => o.value)).toEqual([
+      'PURCHASE_ORDER', 'SALES_ORDER', 'SUPPLIER_PAYMENT', 'MANUAL_JOURNAL',
+    ]);
+    expect(documentTypeOptions('RFQ').at(-1)).toEqual({ value: 'RFQ', label: 'Request for Quotation' });
+  });
+
   describe('documentTypeRoute', () => {
+    it('sends payments and journals to the entry that is waiting to post', () => {
+      for (const type of ['SUPPLIER_PAYMENT', 'PAYMENT_RUN', 'MANUAL_JOURNAL']) {
+        expect(documentTypeRoute(type, 'OP1')).toEqual(['/admin/approvals/waiting/uid', 'OP1']);
+      }
+    });
+
     it('resolves PURCHASE_ORDER to the purchase-order detail screen by uid', () => {
       expect(documentTypeRoute('PURCHASE_ORDER', 'PO-UID-1')).toEqual([
         '/admin/purchase-orders/uid',

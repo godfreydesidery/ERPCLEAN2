@@ -25,10 +25,15 @@ import com.erp.modules.iam.domain.entity.AppUser;
 import com.erp.modules.iam.domain.entity.Branch;
 import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.domain.entity.Organisation;
+import com.erp.modules.iam.domain.entity.UserBranch;
+import com.erp.modules.iam.domain.entity.UserRole;
 import com.erp.modules.iam.repository.AppUserRepository;
 import com.erp.modules.iam.repository.BranchRepository;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.repository.OrganisationRepository;
+import com.erp.modules.iam.repository.RoleRepository;
+import com.erp.modules.iam.repository.UserBranchRepository;
+import com.erp.modules.iam.repository.UserRoleRepository;
 import com.erp.modules.parties.domain.dto.CreateAgentRequest;
 import com.erp.modules.parties.domain.dto.CreateCustomerRequest;
 import com.erp.modules.parties.domain.dto.CreateSupplierRequest;
@@ -69,6 +74,7 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,6 +104,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * </ol>
  */
 class BiDashboardServiceIT extends PostgresIntegrationTest {
+
+    /** Sales are dated by the shop's day; the machine's own day differs from it for three hours a night in UTC. */
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Africa/Dar_es_Salaam");
 
     // ── Subjects under test ───────────────────────────────────────────────────
     @Autowired private DashboardService       dashboardService;
@@ -130,6 +139,10 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
     @Autowired private AppUserRepository      users;
     @Autowired private PasswordEncoder        passwordEncoder;
     @Autowired private IamTestData            testData;
+    @Autowired private RoleRepository         roles;
+    @Autowired private UserRoleRepository     userRoles;
+    @Autowired private UserBranchRepository   userBranches;
+    @Autowired private com.erp.modules.stock.service.StockService stockService;
 
     // ── Company A state ───────────────────────────────────────────────────────
     private Company companyA;
@@ -241,8 +254,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         // ── Direct query (the source of truth) ────────────────────────────────
         Map<AccountType, BigDecimal[]> byType =
@@ -285,8 +298,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         BigDecimal expectedRevenue = accountMovement.periodMovementByAccountType(
                         companyA.getId(), from, to)
@@ -302,8 +315,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
 
         // Find the trend point whose window contains today
         var todayPoint = trend.points().stream()
-                .filter(p -> !LocalDate.now().isBefore(p.periodStart())
-                          && !LocalDate.now().isAfter(p.periodEnd()))
+                .filter(p -> !LocalDate.now(SHOP_ZONE).isBefore(p.periodStart())
+                          && !LocalDate.now(SHOP_ZONE).isAfter(p.periodEnd()))
                 .findFirst();
 
         assertThat(todayPoint)
@@ -329,7 +342,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         // Seed AR open item (via ArOpeningBalanceService — creates OPEN ar_invoice + GL posting)
         arObService.setOpeningBalance(new SetOpeningBalanceRequest(
                 companyA.getUid(), customerUid, AR_OB_AMOUNT,
-                TZS, LocalDate.now(), LocalDate.now().plusDays(30), "AR-OB-BI-001"));
+                TZS, LocalDate.now(SHOP_ZONE), LocalDate.now(SHOP_ZONE).plusDays(30), "AR-OB-BI-001"));
 
         // Restore context after potential REQUIRES_NEW in ArOpeningBalanceService
         RequestContext.set(new RequestContext.Principal(
@@ -338,7 +351,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         // Seed AP open item (via ApOpeningBalanceService — creates OPEN supplier_bill + GL posting)
         apObService.setOpeningBalance(new SetApOpeningBalanceRequest(
                 companyA.getUid(), supplierUid, AP_OB_AMOUNT,
-                TZS, LocalDate.now(), LocalDate.now().plusDays(30), "AP-OB-BI-001"));
+                TZS, LocalDate.now(SHOP_ZONE), LocalDate.now(SHOP_ZONE).plusDays(30), "AP-OB-BI-001"));
 
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
@@ -397,8 +410,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         // Must not throw
         DashboardDto dto = dashboardService.dashboard(companyA.getId(), from, to, branchA.getId());
@@ -440,8 +453,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         DashboardDto dto = dashboardService.dashboard(companyA.getId(), from, to, null);
 
@@ -465,7 +478,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
         DashboardDto dto = dashboardService.dashboard(
-                companyA.getId(), LocalDate.now().withDayOfMonth(1), LocalDate.now(),
+                companyA.getId(), LocalDate.now(SHOP_ZONE).withDayOfMonth(1), LocalDate.now(SHOP_ZONE),
                 branchA.getId());
 
         assertThat(dto.header().branchUid()).isEqualTo(branchA.getUid());
@@ -480,7 +493,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
         DashboardDto dto = dashboardService.dashboard(
-                companyA.getId(), LocalDate.now().withDayOfMonth(1), LocalDate.now(), null);
+                companyA.getId(), LocalDate.now(SHOP_ZONE).withDayOfMonth(1), LocalDate.now(SHOP_ZONE), null);
 
         assertThat(dto.header().branchUid()).isNull();
         assertThat(dto.header().branchName()).isNull();
@@ -498,7 +511,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
         DashboardDto dto = dashboardService.dashboard(
-                companyA.getId(), LocalDate.now().withDayOfMonth(1), LocalDate.now(),
+                companyA.getId(), LocalDate.now(SHOP_ZONE).withDayOfMonth(1), LocalDate.now(SHOP_ZONE),
                 branchB.getId());
 
         assertThat(dto.header().branchName())
@@ -525,8 +538,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootAId, "bi_root_a", false /* NOT root — scoped to company A */,
                 companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         assertThatThrownBy(() -> dashboardService.dashboard(companyB.getId(), from, to, null))
                 .as("A non-root principal scoped to company A must be denied company B dashboard")
@@ -556,8 +569,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootBId, "bi_root_b", true, companyB.getId(), branchB.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         FinanceSummaryDto financeB = dashboardService.financeSummary(companyB.getId(), from, to);
 
@@ -585,8 +598,8 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
                 rootBId, "bi_root_b", false /* NOT root */,
                 companyB.getId(), branchB.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         assertThatThrownBy(() -> dashboardService.financeSummary(companyA.getId(), from, to))
                 .as("Non-root principal scoped to company B must be denied finance summary for company A")
@@ -660,13 +673,109 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
         RequestContext.set(new RequestContext.Principal(
                 rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         assertThatThrownBy(() -> dashboardService.financeSummary(bogusId, from, to))
                 .as("financeSummary() (exercised by the BI export path) with non-existent companyId "
                         + "must throw NotFoundException (HTTP 404), not NPE")
                 .isInstanceOf(NotFoundException.class);
+    }
+
+    // =========================================================================
+    // Branch-limited callers: their own figures, and a reason for what is missing
+    // =========================================================================
+
+    @Test
+    void branchManager_seesOwnBranchStockAndSales_andIsToldCompanyFiguresAreHidden() {
+        Branch other = twoBranchesWithStock();
+        postAndDispatchSale();
+        AppUser manager = managerOf(branchA, branchA.getId());
+
+        DashboardDto d = dashboardAs(manager);
+
+        assertThat(d.companyFiguresHidden()).isTrue();
+        assertThat(d.finance()).isNull();
+        assertThat(d.workingCapital()).isNull();
+        assertThat(d.inventory()).isNull();
+        assertThat(d.salesByBranch().grandTotal()).isEqualByComparingTo(SALE_TOTAL);
+        // 10 received and 1 sold at 400 here; the 5 in the other branch must not be counted.
+        assertThat(d.branchStock().costValue()).isEqualByComparingTo("3600");
+        assertThat(d.branchStock().saleValue()).isEqualByComparingTo("9000");
+        assertThat(d.header().branchLabel()).contains(branchA.getName()).doesNotContain(other.getName());
+    }
+
+    @Test
+    void managerOfTheWholeCompany_seesCompanyFigures_andNoBranchBlock() {
+        twoBranchesWithStock();
+        AppUser manager = managerOf(branchA, null);
+
+        DashboardDto d = dashboardAs(manager);
+
+        assertThat(d.companyFiguresHidden()).isFalse();
+        assertThat(d.branchStock()).isNull();
+        assertThat(d.finance()).isNotNull();
+        assertThat(d.inventory().stockValue()).isEqualByComparingTo("6000");
+    }
+
+    @Test
+    void branchManager_isRefusedEveryCompanyWidePanelAskedForDirectly() {
+        dashboardAs(managerOf(branchA, branchA.getId()));
+        Long id = companyA.getId();
+        LocalDate day = LocalDate.now();
+
+        for (org.assertj.core.api.ThrowableAssert.ThrowingCallable call
+                : java.util.List.<org.assertj.core.api.ThrowableAssert.ThrowingCallable>of(
+                        () -> dashboardService.financeSummary(id, day.withDayOfMonth(1), day),
+                        () -> dashboardService.workingCapital(id),
+                        () -> dashboardService.inventorySummary(id),
+                        () -> dashboardService.revenueTrend(id),
+                        () -> dashboardService.netProfitTrend(id))) {
+            assertThatThrownBy(call).isInstanceOf(ForbiddenException.class)
+                    .hasMessageContaining("whole company");
+        }
+    }
+
+    @Test
+    void managerOfTheWholeCompany_mayAskForEveryPanelDirectly() {
+        dashboardAs(managerOf(branchA, null));
+        Long id = companyA.getId();
+        LocalDate day = LocalDate.now();
+
+        assertThat(dashboardService.financeSummary(id, day.withDayOfMonth(1), day)).isNotNull();
+        assertThat(dashboardService.workingCapital(id)).isNotNull();
+        assertThat(dashboardService.inventorySummary(id)).isNotNull();
+        assertThat(dashboardService.revenueTrend(id)).isNotNull();
+        assertThat(dashboardService.netProfitTrend(id)).isNotNull();
+    }
+
+    /** 10 at 400 in branch A, 5 at 400 in a second branch. */
+    private Branch twoBranchesWithStock() {
+        Branch other = branches.save(new Branch(companyA, "BIITA2", "BI IT Second"));
+        for (Branch b : java.util.List.of(branchA, other)) {
+            RequestContext.set(new RequestContext.Principal(
+                    rootAId, "bi_root_a", true, companyA.getId(), b.getId(), null));
+            stockService.openingBalance(new com.erp.modules.stock.domain.dto.OpeningBalanceRequest(
+                    productUid, new BigDecimal(b == other ? "5" : "10"), null, null, new BigDecimal("400")));
+        }
+        RequestContext.set(new RequestContext.Principal(
+                rootAId, "bi_root_a", true, companyA.getId(), branchA.getId(), null));
+        return other;
+    }
+
+    private AppUser managerOf(Branch branch, Long grantBranchId) {
+        AppUser u = users.save(inOrganisation(new AppUser("bi_manager",
+                passwordEncoder.encode("BiManager1!"), "BI Manager"), companyA.getOrganisation().getId()));
+        userBranches.save(new UserBranch(u.getId(), branch, rootAId));
+        userRoles.save(new UserRole(u.getId(), roles.findByCode("BRANCH_MANAGER").orElseThrow(),
+                companyA.getId(), grantBranchId, rootAId));
+        return u;
+    }
+
+    private DashboardDto dashboardAs(AppUser u) {
+        RequestContext.set(new RequestContext.Principal(
+                u.getId(), u.getUsername(), false, companyA.getId(), branchA.getId(), null));
+        return dashboardService.dashboard(companyA.getId(), null, null, null);
     }
 
     // =========================================================================

@@ -12,6 +12,16 @@
 --
 -- The ORG_ADMIN role row itself is created in V1 (foundational); this file only fills its grants.
 INSERT INTO permissions (code, module, description) VALUES
+    -- Round 7 (ADR-0086 offers, points, vouchers; ADR-0087 pharmacy)
+    ('POS.VOUCHER.SELL', 'sales', 'Sell a gift voucher at the till'),
+    ('SALES.VOUCHER.MANAGE', 'sales', 'List and cancel gift vouchers'),
+    ('CUSTOMER.POINTS.MANAGE', 'sales', 'Change points and voucher settings, and correct a customer''s points'),
+    ('PHARMACY.MEDICINE.CLASSIFY', 'pharmacy', 'Set the generic name and class of a medicine'),
+    ('PHARMACY.PRESCRIPTION.VIEW', 'pharmacy', 'View patients and prescriptions'),
+    ('PHARMACY.PRESCRIPTION.RECORD', 'pharmacy', 'Record prescriptions and dispense medicines'),
+    ('PHARMACY.PRESCRIPTION.OVERRIDE', 'pharmacy', 'Allow a prescription medicine without a prescription, with a reason'),
+    ('PHARMACY.CONTROLLED.VIEW', 'pharmacy', 'View the controlled-medicine register'),
+    ('PHARMACY.CONTROLLED.WITNESS', 'pharmacy', 'Be the second person for a controlled medicine'),
     ('AGENT.MANAGE', 'parties', 'Create, update and archive sales agents'),
     ('AGENT.VIEW', 'parties', 'View and select sales agents'),
     ('AP.BILL.ENTER', 'ap', 'Enter a supplier bill (BILL-####) and edit its draft lines'),
@@ -60,6 +70,7 @@ INSERT INTO permissions (code, module, description) VALUES
     ('CASH.ACCOUNT.MANAGE', 'cashbank', 'Create/edit/deactivate a cash/bank account, set its GL link, set the company default'),
     ('CASH.COUNT.MANAGE', 'cashbank', 'Open an end-of-day cash count, record its denomination breakdown, and reconcile the variance'),
     ('CASH.COUNT.VIEW', 'cashbank', 'View end-of-day cash counts and their denomination breakdown'),
+    ('CASH.DEPOSIT.RECORD', 'cashbank', 'Record a bank deposit with its slip number'),
     ('CASH.ENTRY.RECORD', 'cashbank', 'Record a direct cash/bank entry (bank charge, interest, sundry)'),
     ('CASH.RECONCILE', 'cashbank', 'Perform a manual bank reconciliation (open/mark-cleared/complete)'),
     ('CASH.TRANSFER', 'cashbank', 'Record an inter-account transfer (CBT-####)'),
@@ -83,6 +94,7 @@ INSERT INTO permissions (code, module, description) VALUES
     ('COMPANY.CURRENCY.CHANGE', 'iam', 'Change the company base (ledger) currency — blocked once GL transactions exist (ADR-0039 OQ-CCY-08)'),
     ('CURRENCY.MANAGE', 'fx', 'Create and maintain currency master and exchange rates'),
     ('CURRENCY.VIEW', 'fx', 'View currencies and exchange rates (read-only)'),
+    ('CUSTOMER.CREDIT.MANAGE', 'parties', 'Set a customer credit limit and put a customer on credit hold'),
     ('CUSTOMER.MANAGE', 'parties', 'Create, update and archive customers'),
     ('CUSTOMER.IMPORT', 'parties', 'Bulk-import customers from a spreadsheet template (mass create/update)'),
     ('CUSTOMER.VIEW', 'parties', 'View and select customers'),
@@ -215,6 +227,7 @@ INSERT INTO permissions (code, module, description) VALUES
     ('SALES.DELIVERY.CREATE', 'sales', 'Create a delivery against a confirmed sales order (issues stock + COGS)'),
     ('SALES.DELIVERY.VIEW', 'sales', 'View delivery documents'),
     ('SALES.DISCOUNT.OVERRIDE', 'sales', 'Authorise a line discount above the company ceiling (manager step-up)'),
+    ('SALES.EXPIRED.OVERRIDE', 'sales', 'Authorise the sale of a batch that has expired (manager step-up)'),
     ('SALES.DROPSHIP.CREATE', 'sales', 'Flag an SO line as drop-ship and trigger the linked PO'),
     ('SALES.DROPSHIP.VIEW', 'sales', 'View drop-ship SO lines and linked supplier POs'),
     ('SALES.INVOICE.CREATE', 'sales', 'Create and edit draft invoices; add/edit/remove lines; finalise'),
@@ -253,6 +266,8 @@ INSERT INTO permissions (code, module, description) VALUES
     ('STOCK.VAN_RECON.MANAGE', 'stock', 'Create, enter counts on, reconcile and cancel a van-stock reconciliation worksheet'),
     ('STOCK.VAN_RECON.VIEW', 'stock', 'View van-stock reconciliation worksheets'),
     ('STOCK.VIEW', 'stock', 'View on-hand levels and movement history'),
+    ('STOCK.WRITEOFF.APPROVE', 'stock', 'Approve or reject a stock write-off and post it to the books'),
+    ('STOCK.WRITEOFF.CREATE', 'stock', 'Create and submit a stock write-off'),
     ('SUPPLIER.MANAGE', 'parties', 'Create, update and archive suppliers'),
     ('SUPPLIER.IMPORT', 'parties', 'Bulk-import suppliers from a spreadsheet template (mass create/update)'),
     ('SUPPLIER.VIEW', 'parties', 'View and select suppliers'),
@@ -336,7 +351,9 @@ INSERT INTO roles (uid, code, name, description, is_system) VALUES
   ('0000000000000000000000000C', 'PRODUCTION_MANAGER', 'Production Manager', 'Work orders, BOMs, material movements, WIP costing.', true),
   -- ADR-0066 D-7 (owner-approved 2026-10-24).
   ('0000000000000000000000000D', 'WAITER', 'Waiter', 'Takes restaurant orders, sends them to the kitchen and bar, prints bills. Takes no payment.', true),
-  ('0000000000000000000000000E', 'KITCHEN', 'Kitchen', 'Kitchen and bar display: sees what to make and marks it ready.', true)
+  ('0000000000000000000000000E', 'KITCHEN', 'Kitchen', 'Kitchen and bar display: sees what to make and marks it ready.', true),
+  ('0000000000000000000000000F', 'DISPENSER', 'Dispenser', 'Sells at the pharmacy till and records prescriptions.', true),
+  ('0000000000000000000000000G', 'PHARMACIST', 'Pharmacist', 'A dispenser who also classifies medicines, keeps the controlled register and allows exceptions.', true)
 -- ON CONFLICT needs an index it can INFER. V102 replaced the global uq_role_code with two partial
 -- indexes, so a bare `ON CONFLICT (code)` no longer matches anything and this statement fails with
 -- "there is no unique or exclusion constraint matching the ON CONFLICT specification". The predicate
@@ -393,6 +410,7 @@ SELECT r.id, p.id FROM (VALUES
   -- it is a supervisor/back-office step (segregation of duties). Existing DBs that were
   -- seeded before this change keep the grant (additive floor never revokes); revoke it
   -- there manually if the SoD split is required on already-provisioned tenants.
+  ('CASHIER','POS.VOUCHER.SELL'),
   ('CASHIER','POS.SALE.CREATE'),
   ('CASHIER','POS.SALE.VOID'),
   ('CASHIER','POS.SESSION.OPEN'),
@@ -417,6 +435,8 @@ SELECT r.id, p.id FROM (VALUES
   ('CASHIER','FISCAL.MANAGE'),
   ('CASHIER','FISCAL.VIEW'),
   ('CASHIER','CUSTOMER.VIEW'),
+  -- The web till needs a sales agent on every sale, so the cashier must be able to pick one (view only).
+  ('CASHIER','AGENT.VIEW'),
   ('CASHIER','PRODUCT.VIEW'),
   ('CASHIER','UOM.VIEW'),
   ('CASHIER','CURRENCY.VIEW'),
@@ -493,6 +513,7 @@ SELECT r.id, p.id FROM (VALUES
   ('STOREKEEPER','INVENTORY.BATCH.VIEW'),
   ('STOREKEEPER','INVENTORY.SERIAL.VIEW'),
   ('STOREKEEPER','INVENTORY.EXPIRY.VIEW'),
+  ('STOREKEEPER','STOCK.WRITEOFF.CREATE'),
   ('STOREKEEPER','PURCHASE.RECEIVE'),
   -- Kilimanjaro 2026-08-08 (K3): receive a walk-in / cash purchase with no prior LPO. The service
   -- auto-raises the backing PO, so the storekeeper never authors spend directly; PO approval
@@ -523,6 +544,7 @@ SELECT r.id, p.id FROM (VALUES
   -- the same step; without this the storekeeper's opening balances stayed unvalued.
   ('STOREKEEPER','INVENTORY.OPENING.SET'),
   -- ACCOUNTANT (59 perms; incl. baseline NOTIFICATION.*/DOCUMENT.RENDER/BRANCH.VIEW)
+  ('ACCOUNTANT','SALES.VOUCHER.MANAGE'),
   ('ACCOUNTANT','GL.VIEW'),
   ('ACCOUNTANT','GL.POST'),
   ('ACCOUNTANT','AR.VIEW'),
@@ -561,6 +583,7 @@ SELECT r.id, p.id FROM (VALUES
   ('ACCOUNTANT','CASH.TRANSFER'),
   ('ACCOUNTANT','CHEQUE.MANAGE'),
   ('ACCOUNTANT','CASH.COUNT.VIEW'),
+  ('ACCOUNTANT','CASH.DEPOSIT.RECORD'),
   ('ACCOUNTANT','PETTY_CASH.VIEW'),
   ('ACCOUNTANT','PETTY_CASH.MANAGE'),
   ('ACCOUNTANT','VAT.VIEW'),
@@ -611,6 +634,9 @@ SELECT r.id, p.id FROM (VALUES
   ('ACCOUNTANT','SALES.RETURN.VIEW'),
   ('ACCOUNTANT','PURCHASE.RETURN.VIEW'),
   -- SALES_MANAGER (76 perms; incl. baseline NOTIFICATION.*/DOCUMENT.RENDER/BRANCH.VIEW)
+  ('SALES_MANAGER','POS.VOUCHER.SELL'),
+  ('SALES_MANAGER','SALES.VOUCHER.MANAGE'),
+  ('SALES_MANAGER','CUSTOMER.POINTS.MANAGE'),
   ('SALES_MANAGER','SALES.QUOTE.CREATE'),
   ('SALES_MANAGER','SALES.QUOTE.SEND'),
   ('SALES_MANAGER','SALES.QUOTE.ACCEPT'),
@@ -661,6 +687,7 @@ SELECT r.id, p.id FROM (VALUES
   ('SALES_MANAGER','CUSTOMER.MANAGE'),
   ('SALES_MANAGER','CUSTOMER.VIEW'),
   ('SALES_MANAGER','CUSTOMER.IMPORT'),
+  ('SALES_MANAGER','CUSTOMER.CREDIT.MANAGE'),
   ('SALES_MANAGER','AGENT.MANAGE'),
   ('SALES_MANAGER','AGENT.VIEW'),
   ('SALES_MANAGER','ROUTE.MANAGE'),
@@ -689,6 +716,7 @@ SELECT r.id, p.id FROM (VALUES
   -- is what the manager step-up verifies against when a discount exceeds the company ceiling;
   -- POS.EXPENSE.VIEW is the cross-session till-expense report the cashier cannot see.
   ('SALES_MANAGER','SALES.DISCOUNT.OVERRIDE'),
+  ('SALES_MANAGER','SALES.EXPIRED.OVERRIDE'),
   ('SALES_MANAGER','POS.EXPENSE.VIEW'),
   -- 2026-08-08 (K1): the sales manager is the till supervisor — they authorise a Z-read via the
   -- step-up prompt — but did not hold POS.SESSION.VIEW, so they could approve a report they were
@@ -711,6 +739,10 @@ SELECT r.id, p.id FROM (VALUES
   -- INVENTORY.VALUATION.VIEW so counter staff no longer see them; the sales manager keeps them.
   ('SALES_MANAGER','INVENTORY.VALUATION.VIEW'),
   -- BRANCH_MANAGER (56 perms; incl. baseline NOTIFICATION.*/DOCUMENT.RENDER/BRANCH.VIEW)
+  ('BRANCH_MANAGER','SALES.PRICING.RULE.VIEW'),
+  ('BRANCH_MANAGER','SALES.PRICING.RULE.MANAGE'),
+  ('BRANCH_MANAGER','POS.VOUCHER.SELL'),
+  ('BRANCH_MANAGER','SALES.VOUCHER.MANAGE'),
   ('BRANCH_MANAGER','SALES.QUOTE.VIEW'),
   ('BRANCH_MANAGER','SALES.ORDER.VIEW'),
   ('BRANCH_MANAGER','SALES.INVOICE.VIEW'),
@@ -741,6 +773,7 @@ SELECT r.id, p.id FROM (VALUES
   ('BRANCH_MANAGER','CASH.COUNT.VIEW'),
   ('BRANCH_MANAGER','PETTY_CASH.VIEW'),
   ('BRANCH_MANAGER','CASH.VIEW'),
+  ('BRANCH_MANAGER','CASH.DEPOSIT.RECORD'),
   ('BRANCH_MANAGER','STOCK.VIEW'),
   ('BRANCH_MANAGER','STOCK.ADJUST'),
   ('BRANCH_MANAGER','STOCK.IMPORT'),
@@ -750,6 +783,8 @@ SELECT r.id, p.id FROM (VALUES
   ('BRANCH_MANAGER','STOCK.LOCATION.VIEW'),
   ('BRANCH_MANAGER','INVENTORY.VALUATION.VIEW'),
   ('BRANCH_MANAGER','INVENTORY.EXPIRY.VIEW'),
+  ('BRANCH_MANAGER','STOCK.WRITEOFF.CREATE'),
+  ('BRANCH_MANAGER','STOCK.WRITEOFF.APPROVE'),
   ('BRANCH_MANAGER','PURCHASE.ORDER.VIEW'),
   ('BRANCH_MANAGER','PURCHASE.ORDER.APPROVE'),
   ('BRANCH_MANAGER','PURCHASE.REQUISITION.VIEW'),
@@ -769,6 +804,7 @@ SELECT r.id, p.id FROM (VALUES
   ('BRANCH_MANAGER','REPORT.BS.VIEW'),
   ('BRANCH_MANAGER','REPORT.EXPORT'),
   ('BRANCH_MANAGER','CUSTOMER.VIEW'),
+  ('BRANCH_MANAGER','CUSTOMER.CREDIT.MANAGE'),
   ('BRANCH_MANAGER','SUPPLIER.VIEW'),
   ('BRANCH_MANAGER','ROUTE.VIEW'),
   ('BRANCH_MANAGER','PRODUCT.VIEW'),
@@ -778,6 +814,7 @@ SELECT r.id, p.id FROM (VALUES
   ('BRANCH_MANAGER','NOTIFICATION.PREFERENCE.MANAGE'),
   ('BRANCH_MANAGER','DOCUMENT.RENDER'),
   ('BRANCH_MANAGER','SALES.DISCOUNT.OVERRIDE'),
+  ('BRANCH_MANAGER','SALES.EXPIRED.OVERRIDE'),
   ('BRANCH_MANAGER','POS.EXPENSE.VIEW'),
   ('BRANCH_MANAGER','BRANCH.VIEW'),
   -- Gap review 2026-10-10 (ADM-12 / LRB-09, owner-approved): a branch manager could post a stock
@@ -887,6 +924,7 @@ SELECT r.id, p.id FROM (VALUES
   ('HR_PAYROLL_MANAGER','DOCUMENT.RENDER'),
   ('HR_PAYROLL_MANAGER','BRANCH.VIEW'),
   -- FINANCE_DIRECTOR (86 perms; incl. baseline NOTIFICATION.*/DOCUMENT.RENDER/BRANCH.VIEW)
+  ('FINANCE_DIRECTOR','CUSTOMER.POINTS.MANAGE'),
   ('FINANCE_DIRECTOR','GL.VIEW'),
   ('FINANCE_DIRECTOR','GL.POST'),
   ('FINANCE_DIRECTOR','AR.VIEW'),
@@ -920,6 +958,7 @@ SELECT r.id, p.id FROM (VALUES
   ('FINANCE_DIRECTOR','CASH.TRANSFER'),
   ('FINANCE_DIRECTOR','CHEQUE.MANAGE'),
   ('FINANCE_DIRECTOR','CASH.COUNT.VIEW'),
+  ('FINANCE_DIRECTOR','CASH.DEPOSIT.RECORD'),
   ('FINANCE_DIRECTOR','PETTY_CASH.VIEW'),
   ('FINANCE_DIRECTOR','PETTY_CASH.MANAGE'),
   ('FINANCE_DIRECTOR','VAT.VIEW'),
@@ -946,6 +985,7 @@ SELECT r.id, p.id FROM (VALUES
   ('FINANCE_DIRECTOR','BI.VIEW'),
   ('FINANCE_DIRECTOR','BI.FINANCE.VIEW'),
   ('FINANCE_DIRECTOR','CUSTOMER.VIEW'),
+  ('FINANCE_DIRECTOR','CUSTOMER.CREDIT.MANAGE'),
   ('FINANCE_DIRECTOR','SUPPLIER.VIEW'),
   ('FINANCE_DIRECTOR','PRODUCT.VIEW'),
   ('FINANCE_DIRECTOR','UOM.VIEW'),
@@ -1035,10 +1075,84 @@ SELECT r.id, p.id FROM (VALUES
   ('WAITER','NOTIFICATION.VIEW'),
   ('WAITER','NOTIFICATION.PREFERENCE.MANAGE'),
   -- KITCHEN (ADR-0066 D-7): the kitchen display only.
+  ('KITCHEN','STOCK.WRITEOFF.CREATE'),
   ('KITCHEN','RESTAURANT.KITCHEN.MANAGE'),
   ('KITCHEN','BRANCH.VIEW'),
   ('KITCHEN','NOTIFICATION.VIEW'),
-  ('KITCHEN','NOTIFICATION.PREFERENCE.MANAGE')
+  ('KITCHEN','NOTIFICATION.PREFERENCE.MANAGE'),
+  -- DISPENSER and PHARMACIST (ADR-0087): the pharmacy till, prescriptions and the controlled register.
+  ('DISPENSER','POS.SALE.CREATE'),
+  ('DISPENSER','POS.SALE.VOID'),
+  ('DISPENSER','POS.SESSION.OPEN'),
+  ('DISPENSER','POS.SESSION.CLOSE'),
+  ('DISPENSER','POS.SESSION.VIEW'),
+  ('DISPENSER','POS.EXPENSE.RECORD'),
+  ('DISPENSER','POS.TILL.VIEW'),
+  ('DISPENSER','SALES.INVOICE.SETTLE'),
+  ('DISPENSER','SALES.INVOICE.VIEW'),
+  ('DISPENSER','AR.RECEIPT.RECORD'),
+  ('DISPENSER','AR.RECEIPT.ALLOCATE'),
+  ('DISPENSER','AR.INVOICE.VIEW'),
+  ('DISPENSER','AR.VIEW'),
+  ('DISPENSER','CASH.COUNT.MANAGE'),
+  ('DISPENSER','CASH.COUNT.VIEW'),
+  ('DISPENSER','PETTY_CASH.MANAGE'),
+  ('DISPENSER','PETTY_CASH.VIEW'),
+  ('DISPENSER','FISCAL.MANAGE'),
+  ('DISPENSER','FISCAL.VIEW'),
+  ('DISPENSER','CUSTOMER.VIEW'),
+  ('DISPENSER','PRODUCT.VIEW'),
+  ('DISPENSER','UOM.VIEW'),
+  ('DISPENSER','CURRENCY.VIEW'),
+  ('DISPENSER','TAXRATE.VIEW'),
+  ('DISPENSER','PRICELIST.VIEW'),
+  ('DISPENSER','STOCK.VIEW'),
+  ('DISPENSER','DOCUMENT.VIEW'),
+  ('DISPENSER','NOTIFICATION.VIEW'),
+  ('DISPENSER','NOTIFICATION.PREFERENCE.MANAGE'),
+  ('DISPENSER','DOCUMENT.RENDER'),
+  ('DISPENSER','BRANCH.VIEW'),
+  ('DISPENSER','PHARMACY.PRESCRIPTION.VIEW'),
+  ('DISPENSER','PHARMACY.PRESCRIPTION.RECORD'),
+  ('DISPENSER','PHARMACY.CONTROLLED.WITNESS'),
+  ('PHARMACIST','POS.SALE.CREATE'),
+  ('PHARMACIST','POS.SALE.VOID'),
+  ('PHARMACIST','POS.SESSION.OPEN'),
+  ('PHARMACIST','POS.SESSION.CLOSE'),
+  ('PHARMACIST','POS.SESSION.VIEW'),
+  ('PHARMACIST','POS.EXPENSE.RECORD'),
+  ('PHARMACIST','POS.TILL.VIEW'),
+  ('PHARMACIST','SALES.INVOICE.SETTLE'),
+  ('PHARMACIST','SALES.INVOICE.VIEW'),
+  ('PHARMACIST','AR.RECEIPT.RECORD'),
+  ('PHARMACIST','AR.RECEIPT.ALLOCATE'),
+  ('PHARMACIST','AR.INVOICE.VIEW'),
+  ('PHARMACIST','AR.VIEW'),
+  ('PHARMACIST','CASH.COUNT.MANAGE'),
+  ('PHARMACIST','CASH.COUNT.VIEW'),
+  ('PHARMACIST','PETTY_CASH.MANAGE'),
+  ('PHARMACIST','PETTY_CASH.VIEW'),
+  ('PHARMACIST','FISCAL.MANAGE'),
+  ('PHARMACIST','FISCAL.VIEW'),
+  ('PHARMACIST','CUSTOMER.VIEW'),
+  ('PHARMACIST','PRODUCT.VIEW'),
+  ('PHARMACIST','UOM.VIEW'),
+  ('PHARMACIST','CURRENCY.VIEW'),
+  ('PHARMACIST','TAXRATE.VIEW'),
+  ('PHARMACIST','PRICELIST.VIEW'),
+  ('PHARMACIST','STOCK.VIEW'),
+  ('PHARMACIST','DOCUMENT.VIEW'),
+  ('PHARMACIST','NOTIFICATION.VIEW'),
+  ('PHARMACIST','NOTIFICATION.PREFERENCE.MANAGE'),
+  ('PHARMACIST','DOCUMENT.RENDER'),
+  ('PHARMACIST','BRANCH.VIEW'),
+  ('PHARMACIST','PHARMACY.PRESCRIPTION.VIEW'),
+  ('PHARMACIST','PHARMACY.PRESCRIPTION.RECORD'),
+  ('PHARMACIST','PHARMACY.CONTROLLED.WITNESS'),
+  ('PHARMACIST','PHARMACY.MEDICINE.CLASSIFY'),
+  ('PHARMACIST','PHARMACY.PRESCRIPTION.OVERRIDE'),
+  ('PHARMACIST','PHARMACY.CONTROLLED.VIEW'),
+  ('PHARMACIST','STOCK.WRITEOFF.CREATE')
 ) AS g(role_code, perm_code)
 JOIN roles r ON r.code = g.role_code AND r.organisation_id IS NULL
 JOIN permissions p ON p.code = g.perm_code

@@ -41,7 +41,20 @@ class PrintedSlips {
 
   Future<void>? _restoring;
 
-  bool has(PrepSlip slip) => _printed.containsKey(slip.key);
+  /// Also when its items came out on another slip of the same station: items
+  /// sent here without internet can come back from the server's feed as part of
+  /// a slip only (ERP ADR-0085 D).
+  bool has(PrepSlip slip) {
+    if (_printed.containsKey(slip.key)) return true;
+    final left = {...slip.lineUids};
+    if (left.isEmpty) return false;
+    final station = '${slip.isVoid ? 'V' : 'F'}:${slip.stationUid}:';
+    for (final key in _printed.keys) {
+      if (key.startsWith(station)) left.removeAll(key.substring(station.length).split(','));
+      if (left.isEmpty) return true;
+    }
+    return false;
+  }
 
   /// Whether a print of [slip] is under way on this device.
   bool printing(PrepSlip slip) => _inFlight.containsKey(slip.key);
@@ -279,17 +292,13 @@ class RestaurantPrinting {
   /// kitchen till with "Print ALL slips here"). On a till where nobody set the
   /// station printers it is printed nowhere, so the caller has to say so: a
   /// plain "Sent" read as printed at Tulia Cafe while the kitchen got nothing.
-  Future<List<String>> handedOff(List<PrepSlip> slips) async {
+  Future<List<String>> handedOff(List<PrepSlip> slips) async =>
+      {for (final slip in await handedOffSlips(slips)) slip.stationName}.toList();
+
+  /// The slips of those stations.
+  Future<List<PrepSlip>> handedOffSlips(List<PrepSlip> slips) async {
     final cfg = await loadConfig();
-    final names = <String>[];
-    for (final slip in slips) {
-      final local = cfg.stationPrinters[slip.stationUid];
-      final host = slip.printerHost?.trim() ?? '';
-      if ((local == null || local.isEmpty) && host.isEmpty && !names.contains(slip.stationName)) {
-        names.add(slip.stationName);
-      }
-    }
-    return names;
+    return [for (final slip in slips) if (_routeOf(cfg, slip) == null) slip];
   }
 
   /// Prints the bill on this till's receipt printer. Returns null when it

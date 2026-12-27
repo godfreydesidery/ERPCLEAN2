@@ -1,4 +1,5 @@
 import { Component, ElementRef, HostListener, computed, inject, signal, viewChild } from '@angular/core';
+import { lockedModuleFor } from '../../features/admin/platform/subscription.model';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { NgClass } from '@angular/common';
@@ -42,6 +43,11 @@ interface NavItem {
   readonly anyPermission?: readonly string[];
   readonly allPermissions?: readonly string[];
   readonly keywords?: readonly string[];
+  /**
+   * A restaurant screen whose permission is not a RESTAURANT.* code. Those codes disappear with a
+   * plan that has no restaurant module; this hides the entry in the same case.
+   */
+  readonly restaurantOnly?: boolean;
 }
 
 interface NavGroup {
@@ -172,6 +178,7 @@ export class ShellComponent {
           permission: 'ROLE.VIEW',
         },
         { label: 'Audit', route: '/admin/audit', icon: 'bi-clipboard-data', available: true, permission: 'AUDIT.VIEW' },
+        { label: 'Conflicting Duties', route: '/admin/reports/duty-conflicts', icon: 'bi-people', available: true, permission: 'AUDIT.VIEW', keywords: ['who can do what', 'separation of duties', 'access review', 'fraud'] },
         {
           label: 'My subscription',
           route: '/admin/my-subscription',
@@ -231,6 +238,7 @@ export class ShellComponent {
         { label: 'Print Labels', route: '/admin/products/labels', icon: 'bi-upc', available: true, permission: 'PRODUCT.VIEW' },
         { label: 'Price Lists', route: '/admin/price-lists', icon: 'bi-tags', available: true, permission: 'PRICELIST.VIEW' },
         { label: 'Units of Measure', route: '/admin/units', icon: 'bi-rulers', available: true, permission: 'UOM.VIEW' },
+        { label: 'Scale Labels', route: '/admin/products/scale-labels', icon: 'bi-upc-scan', available: true, permission: 'PRODUCT.VIEW', keywords: ['weight', 'barcode', 'mizani'] },
       ],
     },
     // ── Bulk / mass data tools (Excel import wizard + rule-based price change) ─
@@ -289,6 +297,9 @@ export class ShellComponent {
         { label: 'Tax Rates', route: '/admin/tax-rates', icon: 'bi-percent', available: true, permission: 'TAXRATE.VIEW' },
         { label: 'Blanket Orders', route: '/admin/blanket-orders', icon: 'bi-file-earmark-ruled', available: true, permission: 'SALES.BLANKET.VIEW' },
         { label: 'Standing Orders', route: '/admin/standing-orders', icon: 'bi-arrow-repeat', available: true, permission: 'SALES.STANDING.VIEW' },
+        { label: 'Offers', route: '/admin/offers', icon: 'bi-tag', available: true, permission: 'SALES.PRICING.RULE.VIEW', keywords: ['discount', 'promotion', 'buy 2 get 1', 'special price', 'ofa', 'punguzo'] },
+        { label: 'Gift Vouchers', route: '/admin/vouchers', icon: 'bi-gift', available: true, permission: 'SALES.VOUCHER.MANAGE', keywords: ['voucher', 'gift card', 'vocha', 'zawadi'] },
+        { label: 'Points and Vouchers', route: '/admin/customer-rewards', icon: 'bi-star', available: true, permission: 'CUSTOMER.POINTS.MANAGE', keywords: ['loyalty', 'reward points', 'pointi'] },
         { label: 'Pricing Rules', route: '/admin/pricing-rules', icon: 'bi-tags-fill', available: true, permission: 'SALES.PRICING.RULE.VIEW' },
         { label: 'Sales Settings', route: '/admin/sales-settings', icon: 'bi-gear', available: true, permission: 'SALES.SETTINGS.MANAGE' },
       ],
@@ -320,7 +331,8 @@ export class ShellComponent {
         },
         { label: 'Stock Transfers', route: '/admin/stock-transfers', icon: 'bi-arrow-left-right', available: true, permission: 'STOCK.TRANSFER.VIEW' },
         { label: 'Stock Locations', route: '/admin/stock/locations', icon: 'bi-geo-alt', available: true, permission: 'STOCK.LOCATION.VIEW' },
-        { label: 'Stock Batches', route: '/admin/stock/batches', icon: 'bi-layers', available: true, permission: 'STOCK.VIEW' },
+        { label: 'Stock Batches', route: '/admin/stock/batches', icon: 'bi-layers', available: true, permission: 'INVENTORY.EXPIRY.VIEW', keywords: ['batch', 'expiry', 'expiring', 'expired', 'lot'] },
+        { label: 'Stock Write-offs', route: '/admin/stock/write-offs', icon: 'bi-trash3', available: true, permission: 'INVENTORY.EXPIRY.VIEW', keywords: ['write off', 'write-off', 'expired', 'damaged', 'recall', 'supplier claim'] },
         { label: 'Serial Numbers', route: '/admin/stock/serials', icon: 'bi-upc-scan', available: true, permission: 'STOCK.VIEW' },
         { label: 'Stock Valuation', route: '/admin/stock/valuation', icon: 'bi-clipboard-data', available: true, permission: 'INVENTORY.VALUATION.VIEW' },
         { label: 'Opening Valuation', route: '/admin/stock/valuation/opening', icon: 'bi-pencil-square', available: true, permission: 'INVENTORY.OPENING.SET' },
@@ -341,6 +353,7 @@ export class ShellComponent {
         { label: 'Product List', route: '/admin/reports/product-list', icon: 'bi-list-columns-reverse', available: true, permission: 'INVENTORY.VALUATION.VIEW', keywords: ['product list', 'item list', 'catalogue', 'catalog', 'buying price', 'selling price', 'supplier', 'orodha ya bidhaa', 'bei ya kununua', 'bei ya kuuza'] },
         { label: 'Stock Value', route: '/admin/reports/stock-value', icon: 'bi-cash-stack', available: true, permission: 'INVENTORY.VALUATION.VIEW', keywords: ['stock value', 'cost value', 'sale value', 'supplier wise', 'by supplier', 'total value', 'grand total', 'thamani ya bidhaa', 'thamani ya stoo'] },
         { label: 'Reorder Report', route: '/admin/reports/reorder', icon: 'bi-cart-plus', available: true, permission: 'STOCK.VIEW', keywords: ['reorder', 're-order', 'low stock', 'below reorder level', 'what to order', 'order list', 'running out', 'shortfall', 'bidhaa zinazoisha', 'agiza'] },
+        { label: 'Stock and Sales by Variant', route: '/admin/reports/variants', icon: 'bi-diagram-2', available: true, anyPermission: ['STOCK.VIEW', 'SALES.INVOICE.VIEW'], keywords: ['variant report', 'variants', 'by colour', 'by color', 'by size', 'storage size', 'sales by variant', 'stock by variant', 'rangi', 'saizi'] },
         { label: 'Stock Ageing', route: '/admin/reports/stock-ageing', icon: 'bi-hourglass-split', available: true, permission: 'INVENTORY.VALUATION.VIEW', keywords: ['stock ageing', 'stock aging', 'old stock', 'slow moving', 'dead stock', 'not selling', 'days since last sale', 'age analysis', 'bidhaa zisizouzika'] },
         { label: 'Stock Counts', route: '/admin/stock-counts', icon: 'bi-clipboard2-check', available: true, permission: 'STOCK.COUNT.VIEW' },
         { label: 'Van Reconciliations', route: '/admin/van-reconciliations', icon: 'bi-truck', available: true, permission: 'STOCK.VAN_RECON.VIEW' },
@@ -410,6 +423,7 @@ export class ShellComponent {
         { label: 'Cheques', route: '/admin/cash/cheques', icon: 'bi-card-checklist', available: true, permission: 'CHEQUE.MANAGE' },
         { label: 'Bank Reconciliation', route: '/admin/cash/reconciliations', icon: 'bi-bank', available: true, permission: 'CASH.RECONCILE' },
         { label: 'Cash Statement', route: '/admin/cash/statement', icon: 'bi-file-earmark-bar-graph', available: true, permission: 'CASH.VIEW' },
+        { label: 'Bank Deposits', route: '/admin/cash/deposits', icon: 'bi-bank', available: true, anyPermission: ['CASH.VIEW', 'CASH.DEPOSIT.RECORD'], keywords: ['banking', 'deposit slip', 'cash to bank', 'safe', 'kuweka benki'] },
         { label: 'Cash Counts', route: '/admin/cash/counts', icon: 'bi-cash-coin', available: true, permission: 'CASH.COUNT.VIEW' },
         { label: 'Petty Cash', route: '/admin/petty-cash/funds', icon: 'bi-piggy-bank', available: true, permission: 'PETTY_CASH.VIEW' },
         { label: 'VAT Returns', route: '/admin/tax/vat-returns', icon: 'bi-file-earmark-ruled', available: true, permission: 'VAT.VIEW' },
@@ -464,6 +478,7 @@ export class ShellComponent {
         },
         { label: 'Account Ledger', route: '/admin/reporting/account-ledger', icon: 'bi-journal-text', available: true, permission: 'REPORT.LEDGER.VIEW' },
         { label: 'Sales Report', route: '/admin/reports/sales', icon: 'bi-receipt-cutoff', available: true, permission: 'SALES.INVOICE.VIEW' },
+        { label: 'Offers Report', route: '/admin/reports/offers', icon: 'bi-tag', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['offers', 'promotions', 'savings given', 'discount report'] },
         // K-2026-08-30 #2. Keywords carry the words a shopkeeper uses — they ask for "profit",
         // "gross profit" or "margin report", never for "profitability".
         {
@@ -483,6 +498,7 @@ export class ShellComponent {
       items: [
         { label: 'My Inbox', route: '/admin/approvals/inbox', icon: 'bi-inbox', available: true, permission: 'APPROVALS.DECIDE' },
         { label: 'All Requests', route: '/admin/approvals/requests', icon: 'bi-clipboard-check', available: true, permission: 'APPROVALS.REQUEST.VIEW' },
+        { label: 'Waiting to Post', route: '/admin/approvals/waiting', icon: 'bi-hourglass-split', available: true, anyPermission: ['AP.PAYMENT.RUN', 'GL.POST'], keywords: ['pending payments', 'pending journals', 'approved payments', 'send for approval'] },
         { label: 'Approval Policies', route: '/admin/approvals/policies', icon: 'bi-shield-check', available: true, permission: 'APPROVALS.POLICY.VIEW' },
       ],
     },
@@ -635,6 +651,16 @@ export class ShellComponent {
         { label: 'Dashboard', route: '/admin/dashboard', icon: 'bi-speedometer2', available: true, permission: 'BI.VIEW' },
       ],
     },
+    // ── Pharmacy (ADR-0087) ───────────────────────────────────────────────────
+    {
+      label: 'Pharmacy',
+      items: [
+        { label: 'Prescriptions', route: '/admin/pharmacy/prescriptions', icon: 'bi-prescription2', available: true, permission: 'PHARMACY.PRESCRIPTION.VIEW', keywords: ['prescription', 'rx', 'repeat', 'dawa'] },
+        { label: 'Patients', route: '/admin/pharmacy/patients', icon: 'bi-person-vcard', available: true, permission: 'PHARMACY.PRESCRIPTION.VIEW', keywords: ['patient', 'history'] },
+        { label: 'Sales to Check', route: '/admin/pharmacy/sales-to-check', icon: 'bi-clipboard-check', available: true, permission: 'PHARMACY.PRESCRIPTION.VIEW', keywords: ['pharmacist', 'without prescription', 'dispensed'] },
+        { label: 'Controlled Register', route: '/admin/pharmacy/controlled-register', icon: 'bi-journal-medical', available: true, permission: 'PHARMACY.CONTROLLED.VIEW', keywords: ['controlled drugs', 'register', 'narcotics', 'balance check'] },
+      ],
+    },
     // ── Point of Sale ─────────────────────────────────────────────────────────
     {
       label: 'Point of Sale',
@@ -646,10 +672,16 @@ export class ShellComponent {
         { label: 'Offline Sales Review', route: '/admin/pos/offline-review', icon: 'bi-wifi-off', available: true, permission: 'POS.OFFLINE.REVIEW', keywords: ['offline', 'review', 'held sales'] },
         { label: 'Restaurant Orders', route: '/admin/restaurant/orders', icon: 'bi-receipt', available: true, permission: 'RESTAURANT.ORDER.MANAGE' },
         { label: 'Kitchen Display', route: '/admin/restaurant/kitchen', icon: 'bi-fire', available: true, permission: 'RESTAURANT.KITCHEN.MANAGE' },
+        { label: 'Sold Out Today', route: '/admin/restaurant/sold-out', icon: 'bi-slash-circle', available: true, anyPermission: ['RESTAURANT.KITCHEN.MANAGE', 'RESTAURANT.SETUP.MANAGE', 'RESTAURANT.ORDER.MANAGE'], keywords: ['sold out', 'finished', 'not available', 'only left', 'menu item'] },
+        { label: 'Table Bookings', route: '/admin/restaurant/bookings', icon: 'bi-calendar-check', available: true, permission: 'RESTAURANT.ORDER.MANAGE', keywords: ['booking', 'reservation', 'reserve a table', 'deposit', 'no show'] },
+        { label: 'Deliveries', route: '/admin/restaurant/deliveries', icon: 'bi-bicycle', available: true, permission: 'RESTAURANT.ORDER.MANAGE', keywords: ['delivery', 'rider', 'riders owe', 'send out'] },
+        { label: 'Kitchen Batches', route: '/admin/restaurant/batches', icon: 'bi-basket', available: true, permission: 'STOCK.WRITEOFF.CREATE', restaurantOnly: true, keywords: ['batch', 'prepare', 'cook in advance', 'sauce'] },
+        { label: 'Waste and Staff Meals', route: '/admin/restaurant/waste', icon: 'bi-trash3', available: true, permission: 'STOCK.WRITEOFF.CREATE', restaurantOnly: true, keywords: ['waste', 'spoiled food', 'staff meal', 'write off'] },
         { label: 'Restaurant Setup', route: '/admin/restaurant/setup', icon: 'bi-cup-hot', available: true, permission: 'RESTAURANT.SETUP.MANAGE' },
         { label: 'Restaurant Dashboard', route: '/admin/restaurant/dashboard', icon: 'bi-speedometer2', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['flash report', 'daily summary', 'restaurant sales', 'busy hours'] },
         { label: 'Session Reports', route: '/admin/restaurant/sessions', icon: 'bi-journal-text', available: true, permission: 'POS.SESSION.VIEW', keywords: ['session report', 'shift report', 'till session', 'z report', 'items sold', 'waiter', 'open bills'] },
         { label: 'Restaurant Reports', route: '/admin/restaurant/reports', icon: 'bi-person-badge', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['waiter', 'waiter sales', 'bills', 'pending bills', 'sales by hour', 'payments', 'cancelled orders', 'voided items'] },
+        { label: 'Tips, Food Cost and Bookings', route: '/admin/restaurant/service-reports', icon: 'bi-clipboard-data', available: true, permission: 'SALES.INVOICE.VIEW', restaurantOnly: true, keywords: ['tips', 'service charge', 'food cost', 'ingredient use', 'bar report', 'deliveries report', 'bookings report', 'deposits'] },
         { label: 'Kitchen Speed', route: '/admin/restaurant/kitchen-speed', icon: 'bi-stopwatch', available: true, permission: 'SALES.INVOICE.VIEW', keywords: ['kitchen speed', 'ticket time', 'prep time', 'slow kitchen', 'bar speed', 'ready time', 'muda wa jikoni'] },
       ],
     },
@@ -709,6 +741,7 @@ export class ShellComponent {
     'FX / Currency': 'bi-currency-exchange',
     Analytics: 'bi-graph-up',
     'Point of Sale': 'bi-shop',
+    Pharmacy: 'bi-capsule',
   };
 
   /** The current URL (path only), kept in step with the router. */
@@ -764,6 +797,12 @@ export class ShellComponent {
   }
 
   private isNavItemVisible(item: NavItem): boolean {
+    if (
+      item.restaurantOnly &&
+      lockedModuleFor('RESTAURANT.ORDER.MANAGE', this.session.subscription()?.lockedModules)
+    ) {
+      return false;
+    }
     if (item.allPermissions && item.allPermissions.length > 0) {
       return item.allPermissions.every((code) => this.session.hasPermission(code));
     }

@@ -6,7 +6,9 @@ import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../models/catalog.dart';
 import '../models/enums.dart';
+import '../models/offers.dart';
 import '../models/parties.dart';
+import '../models/pharmacy.dart';
 import '../models/pos.dart';
 import '../models/pos_scan.dart';
 import '../services/catalog_service.dart';
@@ -64,10 +66,13 @@ class CatalogSnapshot {
     this.categories = const [],
     this.vatRates = const {},
     this.units = const {},
+    this.labelRules = const [],
     this.walkIn,
     this.till,
     this.pricesAsOf,
     this.sweptAt,
+    this.pharmacyPolicy,
+    this.offers,
   });
 
   final String companyId;
@@ -84,6 +89,9 @@ class CatalogSnapshot {
   final List<String> categories;
   final Map<String, double> vatRates;
   final Map<String, Unit> units;
+
+  /// How the scale labels are read, first match wins (#494).
+  final List<ScaleLabelRule> labelRules;
   final Customer? walkIn;
 
   /// The till this device last ran a shift on (with its `offlineAllowed`).
@@ -95,6 +103,12 @@ class CatalogSnapshot {
   /// When barcodes and packs were last read: every refresh from a server with
   /// the paged catalogue (ERP G-54), else the daily per-product sweep.
   final DateTime? sweptAt;
+
+  /// The company's prescription rule (ERP ADR-0087); null when never read.
+  final PharmacyPolicy? pharmacyPolicy;
+
+  /// The price-offs this branch's till may apply itself (ERP ADR-0086).
+  final TillOffers? offers;
 
   bool get isEmpty => products.isEmpty;
 
@@ -111,10 +125,13 @@ class CatalogSnapshot {
     List<String>? categories,
     Map<String, double>? vatRates,
     Map<String, Unit>? units,
+    List<ScaleLabelRule>? labelRules,
     Customer? walkIn,
     PosTill? till,
     DateTime? pricesAsOf,
     DateTime? sweptAt,
+    PharmacyPolicy? pharmacyPolicy,
+    TillOffers? offers,
   }) =>
       CatalogSnapshot(
         companyId: companyId ?? this.companyId,
@@ -127,10 +144,13 @@ class CatalogSnapshot {
         categories: categories ?? this.categories,
         vatRates: vatRates ?? this.vatRates,
         units: units ?? this.units,
+        labelRules: labelRules ?? this.labelRules,
         walkIn: walkIn ?? this.walkIn,
         till: till ?? this.till,
         pricesAsOf: pricesAsOf ?? this.pricesAsOf,
         sweptAt: sweptAt ?? this.sweptAt,
+        pharmacyPolicy: pharmacyPolicy ?? this.pharmacyPolicy,
+        offers: offers ?? this.offers,
       );
 
   Map<String, dynamic> toJson() => {
@@ -147,10 +167,13 @@ class CatalogSnapshot {
         'categories': categories,
         'vatRates': vatRates,
         'units': [for (final u in units.values) u.toJson()],
+        'labelRules': [for (final r in labelRules) r.toJson()],
         'walkIn': walkIn?.toJson(),
         'till': till?.toJson(),
         'pricesAsOf': pricesAsOf?.toUtc().toIso8601String(),
         'sweptAt': sweptAt?.toUtc().toIso8601String(),
+        'pharmacyPolicy': ?pharmacyPolicy?.toJson(),
+        'offers': ?offers?.toJson(),
       };
 
   factory CatalogSnapshot.fromJson(Map<String, dynamic> j) {
@@ -177,10 +200,15 @@ class CatalogSnapshot {
           : const [],
       vatRates: {for (final e in asMap(j['vatRates']).entries) e.key: asNumOr(e.value)},
       units: {for (final u in units) u.uid: u},
+      labelRules: asList(j['labelRules'], ScaleLabelRule.fromJson),
       walkIn: j['walkIn'] is Map ? Customer.fromJson(asMap(j['walkIn'])) : null,
       till: j['till'] is Map ? PosTill.fromJson(asMap(j['till'])) : null,
       pricesAsOf: asDate(j['pricesAsOf'])?.toUtc(),
       sweptAt: asDate(j['sweptAt'])?.toUtc(),
+      pharmacyPolicy: j['pharmacyPolicy'] is Map
+          ? PharmacyPolicy.fromJson(asMap(j['pharmacyPolicy']))
+          : null,
+      offers: j['offers'] is Map ? TillOffers.fromJson(asMap(j['offers'])) : null,
     );
   }
 }
@@ -253,7 +281,8 @@ class OfflineCatalog {
           return a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
 
-  List<Product> search({String? q, String? category, int page = 0, int size = 50}) {
+  List<Product> search(
+      {String? q, String? category, int page = 0, int size = 50, bool includeGeneric = false}) {
     final needle = q?.trim().toLowerCase() ?? '';
     final exact = <Product>[];
     final rest = <Product>[];
@@ -264,7 +293,9 @@ class OfflineCatalog {
       } else if (p.code.toLowerCase() == needle) {
         exact.add(p);
       } else if (p.code.toLowerCase().contains(needle) ||
-          p.name.toLowerCase().contains(needle)) {
+          p.name.toLowerCase().contains(needle) ||
+          (includeGeneric &&
+              (p.medicine?.genericName?.toLowerCase().contains(needle) ?? false))) {
         rest.add(p);
       }
     }
@@ -286,6 +317,22 @@ class OfflineCatalog {
     }
     for (final p in _snap.products.values) {
       if (p.code == c) return (product: p, unitId: null);
+    }
+    return null;
+  }
+
+  /// The product and weight or price on a scale label, read as the server reads
+  /// it: the first rule that fits decides, and its item code is a barcode or a
+  /// product code. Null when [code] is no such label.
+  ({Product product, String? unitId, String kind, double value})? byScaleLabel(String code) {
+    final c = code.trim();
+    for (final rule in _snap.labelRules) {
+      final label = rule.read(c);
+      if (label == null) continue;
+      final hit = byBarcode(label.itemCode);
+      return hit == null
+          ? null
+          : (product: hit.product, unitId: hit.unitId, kind: rule.valueKind, value: label.value);
     }
     return null;
   }
@@ -404,6 +451,11 @@ class OfflineCatalogRefresher {
       categories = await _svc.listCategories(companyId);
     } catch (_) {/* keep the last ones (this branch's), else the products' own */}
 
+    var labelRules = previous.companyId == companyId ? previous.labelRules : const <ScaleLabelRule>[];
+    try {
+      labelRules = await _svc.listScaleLabelRules(companyId);
+    } catch (_) {/* keep the last ones */}
+
     var barcodes = sameScope ? {...previous.barcodes} : <String, CachedBarcode>{};
     var packs = sameScope ? {...previous.packs} : <String, List<CachedPack>>{};
     var sweptAt = sameScope ? previous.sweptAt : null;
@@ -459,7 +511,8 @@ class OfflineCatalogRefresher {
       }
     }
 
-    return previous.copyWith(
+    final base = previous.companyId == companyId ? previous : CatalogSnapshot(till: previous.till);
+    return base.copyWith(
       companyId: companyId,
       branchUid: branchUid,
       currency: currency,
@@ -470,6 +523,7 @@ class OfflineCatalogRefresher {
       categories: categories,
       vatRates: vatRates,
       units: unitsByUid,
+      labelRules: labelRules,
       walkIn: walkIn,
       pricesAsOf: now,
       sweptAt: sweptAt,

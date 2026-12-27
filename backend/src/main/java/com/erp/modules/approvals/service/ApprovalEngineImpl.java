@@ -6,11 +6,14 @@ import com.erp.modules.approvals.domain.dto.ApprovalRequestStepDto;
 import com.erp.modules.approvals.domain.dto.ApprovalResolvedPayload;
 import com.erp.modules.approvals.domain.dto.ApprovalSubmittedPayload;
 import com.erp.modules.approvals.domain.dto.SubmitForApprovalRequest;
+import com.erp.modules.approvals.domain.entity.ApprovalDecision;
 import com.erp.modules.approvals.domain.entity.ApprovalPolicy;
 import com.erp.modules.approvals.domain.entity.ApprovalPolicyStep;
 import com.erp.modules.approvals.domain.entity.ApprovalRequest;
 import com.erp.modules.approvals.domain.entity.ApprovalRequestStep;
 import com.erp.modules.approvals.domain.enums.ApprovalRequestStatus;
+import com.erp.modules.approvals.domain.enums.ApprovalStepStatus;
+import com.erp.modules.approvals.domain.enums.DecisionAction;
 import com.erp.modules.approvals.repository.ApprovalDecisionRepository;
 import com.erp.modules.approvals.repository.ApprovalPolicyStepRepository;
 import com.erp.modules.approvals.repository.ApprovalRequestRepository;
@@ -24,6 +27,8 @@ import com.erp.modules.iam.repository.RoleRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
+import com.erp.platform.common.api.ConflictException;
+import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.security.RequestContext;
@@ -108,14 +113,17 @@ public class ApprovalEngineImpl implements ApprovalEngine {
                           existingReq.getUid(), req.documentType(), req.documentUid());
                 return toDto(existingReq);
             }
+            if (existingReq.getStatus().isWithdrawn()) {
+                return toDto(reopen(existingReq, req));
+            }
             // req.documentUid() and internal code OQ-APR-06 intentionally not surfaced (error-hygiene rule)
-            throw new com.erp.platform.common.api.ConflictException(
+            throw new ConflictException(
                     "This document has already been resolved with status " + existingReq.getStatus()
                     + ". To re-submit, create a new version of the document.");
         }
 
         Long branchId = branchRepo.findByUid(req.branchUid())
-                .orElseThrow(() -> com.erp.platform.common.api.NotFoundException.of(
+                .orElseThrow(() -> NotFoundException.of(
                         "Branch", req.branchUid()))
                 .getId();
 
@@ -154,9 +162,102 @@ public class ApprovalEngineImpl implements ApprovalEngine {
                           .map(this::toDto);
     }
 
+    @Override
+    public void settle(String documentType, String documentUid, Long companyId,
+                       DecisionAction action, String comment) {
+        RequestContext.Principal principal = RequestContext.get();
+        scopeGuard.assertCanActIn(principal, companyId);
+        ApprovalRequest request = requestRepo
+                .findByCompanyIdAndDocumentTypeAndDocumentUid(companyId, documentType, documentUid)
+                .orElseThrow(() -> new NotFoundException("Approval request not found."));
+        if (request.getStatus().isTerminal()) {
+            throw new ConflictException("This request is already closed.");
+        }
+        Long actorId = principal.userId();
+        Instant now = Instant.now();
+        boolean approve = action == DecisionAction.APPROVE;
+        List<ApprovalRequestStep> pending = stepRepo.findPendingStepsOrdered(request.getId());
+        pending.forEach(s -> s.setStatus(ApprovalStepStatus.SKIPPED));
+        if (!pending.isEmpty()) {
+            ApprovalRequestStep open = pending.get(0);
+            ApprovalDecision decision = decisionRepo.save(new ApprovalDecision(
+                    request.getId(), open.getId(), companyId, request.getBranchId(),
+                    action, actorId, comment, actorId));
+            open.setStatus(approve ? ApprovalStepStatus.APPROVED : ApprovalStepStatus.REJECTED);
+            open.setResolvingDecisionId(decision.getId());
+            open.setResolvedBy(actorId);
+            open.setResolvedAt(now);
+        }
+        request.setStatus(approve ? ApprovalRequestStatus.APPROVED : ApprovalRequestStatus.REJECTED);
+        request.setResolvedAt(now);
+        request.setResolvedBy(actorId);
+        request.setUpdatedAt(now);
+        request.setUpdatedBy(actorId);
+
+        audit.record(AuditEvent.of(AuditActions.APPROVAL_STEP_DECIDE, "approval_requests",
+                request.getId(), request.getUid())
+                .detail(java.util.Map.of("action", action.name(), "from", "document")));
+        outbox.publish(DomainEventType.APPROVAL_RESOLVED, DomainEventType.AGG_APPROVAL_REQUEST,
+                request.getId(), request.getUid(), companyId, request.getBranchId(),
+                new ApprovalResolvedPayload(request.getUid(), documentType, documentUid, companyId,
+                        request.getBranchId(), request.getStatus(), actorId, now));
+    }
+
     // ------------------------------------------------------------------
     // Submit helpers
     // ------------------------------------------------------------------
+
+    private ApprovalRequest reopen(ApprovalRequest request, SubmitForApprovalRequest req) {
+        Optional<ApprovalPolicy> policy = matcher.match(
+                req.companyId(), req.documentType(), req.amount(), request.getBranchId());
+        request.reopen(req.amount(), req.currency(), policy.map(ApprovalPolicy::getId).orElse(null),
+                policy.map(ApprovalPolicy::getUid).orElse(null), req.summary(), req.submittedByUserId());
+        // Flushed before the steps go in: of two people resubmitting at once, @Version refuses one.
+        requestRepo.saveAndFlush(request);
+
+        if (policy.isEmpty()) {
+            audit.record(AuditEvent.of(AuditActions.APPROVAL_REQUEST_SUBMIT, "approval_requests",
+                    request.getId(), request.getUid())
+                    .detail(java.util.Map.of("resubmitted", "true", "autoApproved", "true")));
+            publishAutoApproved(request, req);
+            return request;
+        }
+        // The first round's steps stay as history, so the new ones are numbered after them.
+        int last = stepRepo.findByApprovalRequestIdOrderBySequence(request.getId()).stream()
+                .mapToInt(ApprovalRequestStep::getSequence).max().orElse(0);
+        snapshotSteps(request, policy.get(), last, req.submittedByUserId());
+        audit.record(AuditEvent.of(AuditActions.APPROVAL_REQUEST_SUBMIT, "approval_requests",
+                request.getId(), request.getUid())
+                .detail(java.util.Map.of("resubmitted", "true", "policyUid", policy.get().getUid())));
+        publishSubmitted(request, req);
+        return request;
+    }
+
+    private void snapshotSteps(ApprovalRequest request, ApprovalPolicy policy, int after, Long actorId) {
+        for (ApprovalPolicyStep ps : policyStepRepo.findByApprovalPolicyIdOrderBySequence(policy.getId())) {
+            stepRepo.save(new ApprovalRequestStep(request.getId(), request.getCompanyId(),
+                    request.getBranchId(), (short) (after + ps.getSequence()),
+                    ps.getApproverRoleCode(), actorId));
+        }
+    }
+
+    private void publishSubmitted(ApprovalRequest request, SubmitForApprovalRequest req) {
+        outbox.publish(DomainEventType.APPROVAL_SUBMITTED, DomainEventType.AGG_APPROVAL_REQUEST,
+                request.getId(), request.getUid(), req.companyId(), request.getBranchId(),
+                new ApprovalSubmittedPayload(
+                        request.getUid(), req.documentType(), req.documentUid(),
+                        req.companyId(), request.getBranchId(), req.amount(),
+                        req.submittedByUserId(), request.getSubmittedAt()));
+    }
+
+    private void publishAutoApproved(ApprovalRequest request, SubmitForApprovalRequest req) {
+        outbox.publish(DomainEventType.APPROVAL_RESOLVED, DomainEventType.AGG_APPROVAL_REQUEST,
+                request.getId(), request.getUid(), req.companyId(), request.getBranchId(),
+                new ApprovalResolvedPayload(
+                        request.getUid(), req.documentType(), req.documentUid(),
+                        req.companyId(), request.getBranchId(), ApprovalRequestStatus.APPROVED,
+                        req.submittedByUserId(), Instant.now()));
+    }
 
     private ApprovalRequest submitWithPolicy(SubmitForApprovalRequest req,
                                              ApprovalPolicy policy,
@@ -172,14 +273,7 @@ public class ApprovalEngineImpl implements ApprovalEngine {
         requestRepo.save(request);
 
         // Snapshot policy steps onto the request (D-5)
-        List<ApprovalPolicyStep> policySteps =
-                policyStepRepo.findByApprovalPolicyIdOrderBySequence(policy.getId());
-        for (ApprovalPolicyStep ps : policySteps) {
-            ApprovalRequestStep rs = new ApprovalRequestStep(
-                    request.getId(), req.companyId(), branchId,
-                    ps.getSequence(), ps.getApproverRoleCode(), actorId);
-            stepRepo.save(rs);
-        }
+        snapshotSteps(request, policy, 0, actorId);
 
         audit.record(AuditEvent.of(AuditActions.APPROVAL_REQUEST_SUBMIT, "approval_requests",
                 request.getId(), request.getUid())
@@ -188,13 +282,7 @@ public class ApprovalEngineImpl implements ApprovalEngine {
                         "documentUid",  req.documentUid(),
                         "policyUid",    policy.getUid())));
 
-        outbox.publish(DomainEventType.APPROVAL_SUBMITTED, DomainEventType.AGG_APPROVAL_REQUEST,
-                request.getId(), request.getUid(), req.companyId(), branchId,
-                new ApprovalSubmittedPayload(
-                        request.getUid(), req.documentType(), req.documentUid(),
-                        req.companyId(), branchId, req.amount(),
-                        req.submittedByUserId(), request.getSubmittedAt()));
-
+        publishSubmitted(request, req);
         return request;
     }
 
@@ -216,13 +304,7 @@ public class ApprovalEngineImpl implements ApprovalEngine {
                         "documentUid",  req.documentUid(),
                         "autoApproved", "true")));
 
-        outbox.publish(DomainEventType.APPROVAL_RESOLVED, DomainEventType.AGG_APPROVAL_REQUEST,
-                request.getId(), request.getUid(), req.companyId(), branchId,
-                new ApprovalResolvedPayload(
-                        request.getUid(), req.documentType(), req.documentUid(),
-                        req.companyId(), branchId, ApprovalRequestStatus.APPROVED,
-                        req.submittedByUserId(), Instant.now()));
-
+        publishAutoApproved(request, req);
         return request;
     }
 

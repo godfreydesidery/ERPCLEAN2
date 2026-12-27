@@ -8,7 +8,7 @@
   <header class="erp-page-head">
     <div class="erp-page-head__titles">
       <h1><i class="bi bi-pencil-square me-2" aria-hidden="true"></i>Post Manual Journal Entry</h1>
-      <p class="subtitle">Enter balanced debit/credit lines. The entry will be posted immediately.</p>
+      <p class="subtitle">Enter balanced debit/credit lines. {{ needsApproval() ? 'It is posted after someone approves it.' : 'The entry will be posted immediately.' }}</p>
     </div>
   </header>
 
@@ -264,6 +264,13 @@
           </div>
         </div>
 
+        @if (needsApproval()) {
+          <p class="alert alert-info small" role="status">
+            <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+            This journal needs approval. It is recorded only after someone approves it and it is posted.
+          </p>
+        }
+
         <!-- Error + submit -->
         @if (formError(); as msg) {
           <p class="text-danger small mb-2" role="alert">
@@ -277,7 +284,10 @@
                   [attr.aria-describedby]="!isBalanced() ? 'balanceHint' : null">
             @if (posting()) {
               <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-              Posting…
+              {{ needsApproval() ? 'Sending…' : 'Posting…' }}
+            } @else if (needsApproval()) {
+              <i class="bi bi-send me-1" aria-hidden="true"></i>
+              Send for approval
             } @else {
               <i class="bi bi-check-lg me-1" aria-hidden="true"></i>
               Post Journal

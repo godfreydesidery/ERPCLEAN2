@@ -1,5 +1,8 @@
 package com.erp.modules.gl.service;
 
+import com.erp.modules.approvals.domain.dto.PendingOperationDraft;
+import com.erp.modules.approvals.domain.enums.PendingOperationType;
+import com.erp.modules.approvals.service.ApprovalRequirement;
 import com.erp.modules.gl.domain.dto.JournalEntryDraft;
 import com.erp.modules.gl.domain.dto.JournalEntryDto;
 import com.erp.modules.gl.domain.dto.JournalLineDto;
@@ -25,7 +28,9 @@ import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -46,6 +51,8 @@ public class JournalServiceImpl implements JournalService {
     private final ScopeGuard scopeGuard;
     private final BranchReadGuard branchGuard;
     private final CompanyCalendar calendar;
+    /** ADR-0084 B-1: the gate on journals a user posts directly. */
+    private final ApprovalRequirement approvals;
 
     public JournalServiceImpl(GLPostingService postingService,
                                JournalEntryRepository entries,
@@ -56,7 +63,8 @@ public class JournalServiceImpl implements JournalService {
                                BranchRepository branches,
                                ScopeGuard scopeGuard,
                                BranchReadGuard branchGuard,
-                               CompanyCalendar calendar) {
+                               CompanyCalendar calendar,
+                               ApprovalRequirement approvals) {
         this.postingService = postingService;
         this.entries        = entries;
         this.lineRepo       = lineRepo;
@@ -67,10 +75,40 @@ public class JournalServiceImpl implements JournalService {
         this.scopeGuard     = scopeGuard;
         this.branchGuard    = branchGuard;
         this.calendar       = calendar;
+        this.approvals      = approvals;
     }
 
     @Override
     public JournalEntryDto postManual(PostJournalRequest req) {
+        JournalEntryDraft draft = draftOf(req);
+        approvals.assertNotRequired(PendingOperationType.MANUAL_JOURNAL, draft.companyId(),
+                totalDebit(draft), Arrays.asList(draft.branchId(), sessionBranchId()));
+        return postingService.post(draft);
+    }
+
+    @Override
+    public JournalEntryDto postManualApproved(PostJournalRequest req) {
+        return postingService.post(draftOf(req));
+    }
+
+    @Override
+    public PendingOperationDraft<PostJournalRequest> previewManual(PostJournalRequest req) {
+        JournalEntryDraft draft = draftOf(req);
+        postingService.validate(draft);
+        String about = req.description() == null || req.description().isBlank()
+                ? "" : ": " + req.description().trim();
+        return new PendingOperationDraft<>(draft.companyId(), draft.branchId(),
+                Arrays.asList(draft.branchId(), sessionBranchId()),
+                "Journal dated " + req.postingDate() + about,
+                totalDebit(draft), resolveCurrency(draft.companyId()), req);
+    }
+
+    private static BigDecimal totalDebit(JournalEntryDraft draft) {
+        return draft.lines().stream().map(JournalEntryDraft.LineDraft::debitAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private JournalEntryDraft draftOf(PostJournalRequest req) {
         Long companyId = companies.findByUid(req.companyUid())
                 .map(c -> c.getId())
                 .orElseThrow(() -> NotFoundException.of("Company", req.companyUid()));
@@ -101,11 +139,9 @@ public class JournalServiceImpl implements JournalService {
         // through this method — so their system sourceTypes are unaffected.
         JournalSourceType sourceType = JournalSourceType.MANUAL;
 
-        JournalEntryDraft draft = new JournalEntryDraft(
+        return new JournalEntryDraft(
                 companyId, branchId, req.postingDate(), req.description(),
                 sourceType, req.sourceRef(), null, actorId(), draftLines);
-
-        return postingService.post(draft);
     }
 
     @Override
@@ -224,6 +260,17 @@ public class JournalServiceImpl implements JournalService {
                     + " (for example void the invoice or reverse the receipt).");
         }
 
+        // A reversal is a manual journal too, and there is no payload to send for approval for it. The
+        // opposite journal does the same and can be approved.
+        BigDecimal amount = lineRepo.findByEntryIdOrderByLineNo(original.getId()).stream()
+                .map(JournalLine::getDebitAmount).filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (approvals.isRequired(PendingOperationType.MANUAL_JOURNAL, original.getCompanyId(), amount,
+                Arrays.asList(original.getBranchId(), sessionBranchId()))) {
+            throw new ConflictException("Journals of this amount need approval, so this one cannot be"
+                    + " reversed directly. Enter the opposite journal and send it for approval.");
+        }
+
         LocalDate date = reversalDate != null ? reversalDate
                 : calendar.today(original.getCompanyId());
         return postingService.postReversal(
@@ -250,6 +297,11 @@ public class JournalServiceImpl implements JournalService {
         return companies.findById(companyId)
                 .map(c -> c.getBaseCurrency())
                 .orElse("TZS");
+    }
+
+    private static Long sessionBranchId() {
+        RequestContext.Principal p = RequestContext.get();
+        return p != null ? p.branchId() : null;
     }
 
     private Long actorId() {

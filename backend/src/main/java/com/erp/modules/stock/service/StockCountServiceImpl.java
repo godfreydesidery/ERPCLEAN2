@@ -28,6 +28,7 @@ import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.security.PermissionChecks;
+import com.erp.platform.security.MakerChecker;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -257,6 +258,14 @@ public class StockCountServiceImpl implements StockCountService {
         }
 
         List<StockCountLine> lines = countLines.findByStockCountIdOrderByLineNoAsc(count.getId());
+        // The maker is whoever wrote the quantities, not whoever opened the sheet: a manager may open
+        // a count, have it counted, and post it.
+        MakerChecker.requireSomeoneElse(principal,
+                lines.stream().anyMatch(l -> l.getCountedQty() != null
+                        && MakerChecker.isMe(principal, l.getUpdatedBy())),
+                "Someone else must post this count. You entered quantities in it, so a second person"
+                        + " has to check it.",
+                audit, "stock_counts", count.getId(), count.getUid(), "STOCK_COUNT_POST_OWN");
         Long locationId = count.getLocationId();
         Long branchId   = count.getBranchId();
         Long companyId  = count.getCompanyId();

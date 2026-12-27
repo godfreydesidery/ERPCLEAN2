@@ -11,6 +11,7 @@ import com.erp.modules.gl.domain.enums.JournalSourceType;
 import com.erp.modules.gl.service.GLConfigResolver;
 import com.erp.modules.gl.service.GLPostingService;
 import com.erp.modules.gl.service.GlPostingFailureRecorder;
+import com.erp.modules.stock.domain.enums.AdjustmentReason;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -645,7 +646,8 @@ public class InventoryGlPoster {
 
     /**
      * Post DR STOCK_ADJUSTMENT (5160) / CR INVENTORY (1300) for an adjustment decrease,
-     * or DR INVENTORY / CR STOCK_ADJUSTMENT for an increase.
+     * or DR INVENTORY / CR STOCK_ADJUSTMENT for an increase. Opening stock is not a gain, so its
+     * other side is OPENING_BALANCE_EQUITY (ADR-0084 C-1).
      * Direct post — a missing config MUST fail the operator's command (BR-INV-12).
      *
      * @param cmd bundles the adjustment-specific posting parameters to keep the method under
@@ -655,7 +657,9 @@ public class InventoryGlPoster {
                                                  LocalDate postingDate,
                                                  AdjustmentPostCmd cmd) {
         ChartOfAccount inventoryAcct   = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
-        ChartOfAccount adjustmentAcct  = configResolver.resolve(companyId, GlConfigKey.STOCK_ADJUSTMENT);
+        boolean opening = AdjustmentReason.OPENING_STOCK.name().equals(cmd.reasonCode());
+        ChartOfAccount adjustmentAcct  = configResolver.resolve(companyId,
+                adjustmentKey(cmd.reasonCode()));
 
         // FOLLOW-001: build a human-readable memo; never embed the raw ULID (movementUid).
         // Use productCode + reasonCode as the descriptor — always available from the caller.
@@ -681,10 +685,14 @@ public class InventoryGlPoster {
                     new LineDraft(inventoryAcct.getId(),
                             cmd.value(), BigDecimal.ZERO,
                             cmd.currency(), "Inventory adjustment — " + memoDescriptor),
-                    new LineDraft(adjustmentAcct.getId(),
-                            BigDecimal.ZERO, cmd.value(),
-                            cmd.currency(), "Stock adjustment — " + memoDescriptor,
-                            cmd.costCentreValueId(), cmd.departmentValueId(), null, null)
+                    opening
+                            ? new LineDraft(adjustmentAcct.getId(),
+                                    BigDecimal.ZERO, cmd.value(),
+                                    cmd.currency(), "Opening balance equity — " + memoDescriptor)
+                            : new LineDraft(adjustmentAcct.getId(),
+                                    BigDecimal.ZERO, cmd.value(),
+                                    cmd.currency(), "Stock adjustment — " + memoDescriptor,
+                                    cmd.costCentreValueId(), cmd.departmentValueId(), null, null)
             );
         }
 
@@ -695,6 +703,79 @@ public class InventoryGlPoster {
                 null, cmd.postedBy(), lines);
 
         return directPosting.post(draft);
+    }
+
+    /** Setter-injected so hand-built posters keep compiling. */
+    private com.erp.modules.gl.service.RestaurantGlAccounts restaurantAccounts;
+
+    @Autowired(required = false)
+    void setRestaurantAccounts(com.erp.modules.gl.service.RestaurantGlAccounts restaurantAccounts) {
+        this.restaurantAccounts = restaurantAccounts;
+    }
+
+    /**
+     * Post DR FOOD_WASTE / CR INVENTORY for food voided after it was made (ADR-0085 B-2), one pair
+     * per ingredient. REQUIRES_NEW: the void has already happened, so a failure is recorded as a
+     * posting exception and null is returned.
+     *
+     * @param eventUid    source ref; one journal per void
+     * @param orderNumber the restaurant order, for the memo
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public String postFoodWasteInNewTx(Long companyId, Long branchId, LocalDate postingDate,
+                                       String eventUid, String orderNumber, String currency,
+                                       List<CogsLeg> legs) {
+        if (legs.isEmpty()) return null;
+        String docLabel = orderNumber != null ? orderNumber : "restaurant order";
+        try {
+            String existingUid = existingJournalUid(companyId, JournalSourceType.STOCK_ADJUSTMENT,
+                    eventUid);
+            if (existingUid != null) {
+                return existingUid;
+            }
+            if (restaurantAccounts != null) {
+                // False is not acted on here: resolve then fails with the reason and is recorded.
+                restaurantAccounts.ensure(companyId, GlConfigKey.FOOD_WASTE);
+            }
+            ChartOfAccount wasteAcct     = configResolver.resolve(companyId, GlConfigKey.FOOD_WASTE);
+            ChartOfAccount inventoryAcct = configResolver.resolve(companyId, GlConfigKey.INVENTORY);
+
+            List<LineDraft> lines = new ArrayList<>();
+            for (CogsLeg leg : legs) {
+                lines.add(new LineDraft(wasteAcct.getId(), leg.value(), BigDecimal.ZERO,
+                        currency, "Food waste " + leg.productCode() + " — " + docLabel));
+                lines.add(new LineDraft(inventoryAcct.getId(), BigDecimal.ZERO, leg.value(),
+                        currency, "Inventory out " + leg.productCode() + " — " + docLabel));
+            }
+            JournalEntryDto result = directPosting.post(new JournalEntryDraft(
+                    companyId, branchId, postingDate, "Food waste — voided on " + docLabel,
+                    JournalSourceType.STOCK_ADJUSTMENT, eventUid, null, null, lines));
+            return result != null ? result.uid() : null;
+        } catch (Exception ex) {
+            rollBackQuietly();
+            log.warn("InventoryGlPoster: food waste GL post failed for company={} order={} — {}",
+                    companyId, docLabel, ex.getMessage());
+            recordFailure(GlPostingFailure.of(GlPostingFailureKind.FOOD_WASTE, companyId, branchId,
+                            JournalSourceType.STOCK_ADJUSTMENT, eventUid, orderNumber, postingDate)
+                    .amount(legs.stream().map(CogsLeg::value).reduce(BigDecimal.ZERO, BigDecimal::add))
+                    .arg("currency", currency)
+                    .arg("legs", legs), ex);
+            return null;
+        }
+    }
+
+    /** The other side of a stock adjustment: kitchen waste and staff meals have their own accounts. */
+    private static GlConfigKey adjustmentKey(String reasonCode) {
+        if (AdjustmentReason.OPENING_STOCK.name().equals(reasonCode)) {
+            return GlConfigKey.OPENING_BALANCE_EQUITY;
+        }
+        if (AdjustmentReason.WASTE.name().equals(reasonCode)) {
+            return GlConfigKey.FOOD_WASTE;
+        }
+        if (AdjustmentReason.STAFF_MEAL.name().equals(reasonCode)) {
+            return GlConfigKey.STAFF_MEALS;
+        }
+        return GlConfigKey.STOCK_ADJUSTMENT;
     }
 
     /** Build human-readable descriptor for the adjustment GL memo (FOLLOW-001). */

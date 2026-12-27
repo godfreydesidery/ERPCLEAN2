@@ -15,6 +15,7 @@ import {
   PolicyStepInputDto,
   UpdateApprovalPolicyRequest,
 } from './models/approvals.model';
+import { documentTypeLabel, documentTypeOptions } from './document-type.util';
 import { ApprovalsService } from './approvals.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
@@ -53,6 +54,8 @@ export class ApprovalPolicyDetailComponent {
 
   // ── Edit form fields ──────────────────────────────────────────────────────
   readonly fDocumentType = signal('');
+  readonly documentTypes = computed(() => documentTypeOptions(this.policy()?.documentType));
+  readonly docTypeLabel = documentTypeLabel;
   readonly fName = signal('');
   readonly fBranchScope = signal<PolicyBranchScope>('COMPANY_WIDE');
   readonly fBranchUid = signal('');

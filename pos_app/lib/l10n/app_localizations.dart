@@ -482,6 +482,12 @@ abstract class AppLocalizations {
   /// **'Expense'**
   String get enumLabelPayoutExpense;
 
+  /// where: Cash payout type (drawer report, payout lists)
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drop'**
+  String get enumLabelPayoutSafeDrop;
+
   /// where: Register mode name (mode menu, open shift)
   ///
   /// In en, this message translates to:
@@ -625,6 +631,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pay a business expense out of the drawer.'**
   String get stepUpExpensePurpose;
+
+  /// where: Manager approval dialog > title (safe drop)
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — safe drop'**
+  String get stepUpSafeDropTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Move cash from the drawer to the safe.'**
+  String get stepUpSafeDropPurpose;
+
+  /// where: Manager approval dialog > title (add float)
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — add float'**
+  String get stepUpTopUpTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Move cash from the safe to the drawer.'**
+  String get stepUpTopUpPurpose;
 
   /// where: Manager approval dialog > title (void sent food/drinks)
   ///
@@ -2616,6 +2646,42 @@ abstract class AppLocalizations {
   /// **'Payouts'**
   String get prtPayouts;
 
+  /// Printed X/Z-read: cash moved from the safe to the drawer
+  ///
+  /// In en, this message translates to:
+  /// **'Float added'**
+  String get prtFloatAdded;
+
+  /// Printed X/Z-read: cash moved from the drawer to the safe
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drops'**
+  String get prtSafeDrops;
+
+  /// Printed X/Z-read: heading, 32 characters at most
+  ///
+  /// In en, this message translates to:
+  /// **'COUNTED AND SYSTEM'**
+  String get prtCountedSystem;
+
+  /// Printed X/Z-read, under a payment type
+  ///
+  /// In en, this message translates to:
+  /// **'Counted'**
+  String get prtCounted;
+
+  /// Printed X/Z-read, under a payment type
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get prtSystem;
+
+  /// Printed X/Z-read, under a payment type
+  ///
+  /// In en, this message translates to:
+  /// **'Difference'**
+  String get prtDifference;
+
   /// Printed kitchen/bar slip (large)
   ///
   /// In en, this message translates to:
@@ -3456,11 +3522,17 @@ abstract class AppLocalizations {
   /// **'{name} is only sold in {unit}.'**
   String regOnlySoldIn(String name, String unit);
 
-  /// where: Register > toast after scanning a price label
+  /// where: Register > toast after scanning a scale label whose price reads zero
   ///
   /// In en, this message translates to:
-  /// **'Price-embedded labels aren\'t supported yet — enter {name} manually.'**
-  String regPriceEmbedded(String name);
+  /// **'The label for {name} has no price on it. Weigh it again, or enter it by hand.'**
+  String regPriceLabelEmpty(String name);
+
+  /// where: Register > toast after scanning a price label of an item not sold by weight
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is sold in whole {unit}, so its price label cannot be used. Enter the quantity.'**
+  String regPriceLabelWholeUnit(String name, String unit);
 
   /// where: Register > toast when a scan or search finds nothing
   ///
@@ -3551,12 +3623,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Prescriber'**
   String get pharmPrescriber;
-
-  /// where: Pharmacy register > prescription number field hint (narrow)
-  ///
-  /// In en, this message translates to:
-  /// **'Rx #'**
-  String get pharmRxNo;
 
   /// where: Pharmacy register > empty basket
   ///
@@ -5784,6 +5850,190 @@ abstract class AppLocalizations {
   /// **'Reconcile'**
   String get sessionReconcileButton;
 
+  /// where: Session menu > row title; Safe drop dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drop'**
+  String get sessionSafeDropTitle;
+
+  /// where: Session menu > Safe drop row subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Move cash from the drawer to {safe} — manager approves'**
+  String sessionSafeDropSubtitle(String safe);
+
+  /// where: Session menu > row title; Add float dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Add float'**
+  String get sessionTopUpTitle;
+
+  /// where: Session menu > Add float row subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'Move cash from {safe} to the drawer — manager approves'**
+  String sessionTopUpSubtitle(String safe);
+
+  /// where: Safe drop dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Count the cash, put it in {safe}, then record it here.'**
+  String sessionSafeDropHint(String safe);
+
+  /// where: Add float dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Take the cash from {safe}, put it in the drawer, then record it here.'**
+  String sessionTopUpHint(String safe);
+
+  /// where: Safe drop / Add float > note field
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get sessionNoteOptional;
+
+  /// where: Manager approval dialog > detail
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} to {safe}'**
+  String sessionSafeDropDetail(String amount, String safe);
+
+  /// where: Manager approval dialog > detail
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} from {safe}'**
+  String sessionTopUpDetail(String amount, String safe);
+
+  /// where: message after a safe drop
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drop recorded: {amount}.'**
+  String sessionSafeDropRecorded(String amount);
+
+  /// where: message after adding float
+  ///
+  /// In en, this message translates to:
+  /// **'Float added: {amount}.'**
+  String sessionTopUpRecorded(String amount);
+
+  /// where: X-read / Z-read on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Float added'**
+  String get sessionFloatAdded;
+
+  /// where: X-read / Z-read on screen
+  ///
+  /// In en, this message translates to:
+  /// **'Safe drops'**
+  String get sessionSafeDrops;
+
+  /// where: Close session dialog, counting by note and coin
+  ///
+  /// In en, this message translates to:
+  /// **'Count the notes and coins in the drawer. Enter how many of each.'**
+  String get sessionCountNotesPrompt;
+
+  /// where: Close session dialog > heading
+  ///
+  /// In en, this message translates to:
+  /// **'Notes'**
+  String get sessionCountNotes;
+
+  /// where: Close session dialog > heading
+  ///
+  /// In en, this message translates to:
+  /// **'Coins'**
+  String get sessionCountCoins;
+
+  /// where: Close session dialog > row label
+  ///
+  /// In en, this message translates to:
+  /// **'{value} (note or coin)'**
+  String sessionCountNoteOrCoin(String value);
+
+  /// Screen reader label of a note or coin count
+  ///
+  /// In en, this message translates to:
+  /// **'How many of {value}'**
+  String sessionCountHowMany(String value);
+
+  /// where: Close session dialog > running total
+  ///
+  /// In en, this message translates to:
+  /// **'Cash counted'**
+  String get sessionCountCashTotal;
+
+  /// where: Close session dialog > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Mobile money total ({currency}), optional'**
+  String sessionCountMobileLabel(String currency);
+
+  /// where: Close session dialog > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Card total ({currency}), optional'**
+  String sessionCountCardLabel(String currency);
+
+  /// where: Close result, X-read, Z-read > heading
+  ///
+  /// In en, this message translates to:
+  /// **'Counted and system'**
+  String get sessionCountedSystem;
+
+  /// where: Close result, X-read, Z-read; a payment type's count
+  ///
+  /// In en, this message translates to:
+  /// **'Counted {counted}'**
+  String sessionCountLine(String counted);
+
+  /// where: Close result, X-read, Z-read; a payment type's count
+  ///
+  /// In en, this message translates to:
+  /// **'Counted {counted}, system {system}, difference {difference}'**
+  String sessionCountSystemLine(
+    String counted,
+    String system,
+    String difference,
+  );
+
+  /// where: Close result of a till with a safe
+  ///
+  /// In en, this message translates to:
+  /// **'Expected = float + float added + cash sales − payouts − safe drops (cash tenders only; card & mobile money settle separately).'**
+  String get sessionExpectedFormulaSafe;
+
+  /// where: Reconcile dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Cash difference: {amount}'**
+  String sessionReconcileDifference(String amount);
+
+  /// where: Reconcile dialog > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for the difference (required)'**
+  String get sessionVarianceReasonRequired;
+
+  /// where: Reconcile dialog > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Reason for the difference (optional)'**
+  String get sessionVarianceReasonOptional;
+
+  /// where: Reconcile dialog > message
+  ///
+  /// In en, this message translates to:
+  /// **'Give the reason for the cash difference (at least 3 letters).'**
+  String get sessionVarianceReasonMissing;
+
+  /// where: Reconcile dialog > the server refused the shift's own cashier
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot confirm your own shift. Ask a supervisor to confirm it.'**
+  String get sessionOwnShiftRefused;
+
   /// where: Close session > offline sales not synced > title
   ///
   /// In en, this message translates to:
@@ -7331,6 +7581,90 @@ abstract class AppLocalizations {
   /// **'Warranty until'**
   String get prtWarrantyUntil;
 
+  /// No description provided for @batchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch'**
+  String get batchTitle;
+
+  /// No description provided for @batchNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch {number}'**
+  String batchNumber(String number);
+
+  /// No description provided for @batchExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String batchExpires(String date);
+
+  /// No description provided for @batchNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No batch'**
+  String get batchNone;
+
+  /// No description provided for @batchExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get batchExpired;
+
+  /// No description provided for @batchExpiresSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires soon'**
+  String get batchExpiresSoon;
+
+  /// No description provided for @batchNotEnough.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough'**
+  String get batchNotEnough;
+
+  /// No description provided for @batchAutomatic.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get batchAutomatic;
+
+  /// No description provided for @batchAutomaticHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Earliest expiry first'**
+  String get batchAutomaticHint;
+
+  /// No description provided for @payApproveExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'Get manager approval to sell expired stock'**
+  String get payApproveExpired;
+
+  /// No description provided for @stepUpExpiredTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — expired stock'**
+  String get stepUpExpiredTitle;
+
+  /// No description provided for @stepUpExpiredPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell these items although their batch has expired.'**
+  String get stepUpExpiredPurpose;
+
+  /// No description provided for @prtBatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Batch'**
+  String get prtBatch;
+
+  /// No description provided for @prtExpiry.
+  ///
+  /// In en, this message translates to:
+  /// **'Exp'**
+  String get prtExpiry;
+
   /// where: Setup & diagnostics, customer display. Section heading
   ///
   /// In en, this message translates to:
@@ -7474,6 +7808,2400 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'THANK YOU'**
   String get poleThanks;
+
+  /// where: Restaurant: where an order is served (screen)
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get msgOrderDelivery;
+
+  /// where: Payment type on screen: booking deposit put on a bill
+  ///
+  /// In en, this message translates to:
+  /// **'Booking deposit'**
+  String get enumLabelTenderDeposit;
+
+  /// where: Shift report: kind of cash paid out
+  ///
+  /// In en, this message translates to:
+  /// **'Tips paid to waiters'**
+  String get enumLabelPayoutTips;
+
+  /// where: Shift report: kind of cash paid out
+  ///
+  /// In en, this message translates to:
+  /// **'Booking deposits given back'**
+  String get enumLabelPayoutDepositRefund;
+
+  /// where: Product tile badge / sold-out dialog button
+  ///
+  /// In en, this message translates to:
+  /// **'Sold out'**
+  String get soldOutBadge;
+
+  /// where: Product tile badge
+  ///
+  /// In en, this message translates to:
+  /// **'{n} left'**
+  String soldOutLeftBadge(String n);
+
+  /// where: Toast when a sold-out product is added
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is sold out.'**
+  String soldOutRefused(String name);
+
+  /// where: Toast when more is added than is left
+  ///
+  /// In en, this message translates to:
+  /// **'Only {n} left of {name}.'**
+  String soldOutOnlyLeft(String name, String n);
+
+  /// where: Sold-out list > toast
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is available again.'**
+  String soldOutBackOn(String name);
+
+  /// where: Sold-out list > toast
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is marked sold out.'**
+  String soldOutMarked(String name);
+
+  /// where: Sold-out list > toast
+  ///
+  /// In en, this message translates to:
+  /// **'{name}: {n} left to sell.'**
+  String soldOutLimited(String name, String n);
+
+  /// where: Sold-out list > title, and the button that opens it
+  ///
+  /// In en, this message translates to:
+  /// **'Sold out today'**
+  String get soldOutTitle;
+
+  /// where: Cash menu > sold-out row
+  ///
+  /// In en, this message translates to:
+  /// **'Mark what is finished, or how many are left'**
+  String get soldOutMenuSubtitle;
+
+  /// where: Sold-out list > search box
+  ///
+  /// In en, this message translates to:
+  /// **'Find an item to mark'**
+  String get soldOutFind;
+
+  /// where: Sold-out list > empty
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is sold out.'**
+  String get soldOutNone;
+
+  /// where: Sold-out list > row
+  ///
+  /// In en, this message translates to:
+  /// **'Marked by {name}'**
+  String soldOutMarkedBy(String name);
+
+  /// where: Sold-out list > button
+  ///
+  /// In en, this message translates to:
+  /// **'Available again'**
+  String get soldOutAvailable;
+
+  /// where: Sold-out list > note
+  ///
+  /// In en, this message translates to:
+  /// **'The list is cleared by itself for the next business day.'**
+  String get soldOutTodayOnly;
+
+  /// where: Sold-out dialog > number field
+  ///
+  /// In en, this message translates to:
+  /// **'How many are left?'**
+  String get soldOutHowManyLeft;
+
+  /// where: Sold-out dialog > button
+  ///
+  /// In en, this message translates to:
+  /// **'Sell only this many'**
+  String get soldOutSetLeft;
+
+  /// where: Toast/dialog: a tip or deposit whose answer was lost
+  ///
+  /// In en, this message translates to:
+  /// **'{msg} It may already be recorded.'**
+  String moneyMaybeRecorded(String msg);
+
+  /// where: Toast after sending an unanswered entry again
+  ///
+  /// In en, this message translates to:
+  /// **'It is recorded now.'**
+  String get moneyNowRecorded;
+
+  /// where: Money dialog: no answer from the server
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the server. It may already be recorded. Try again: it is never recorded twice.'**
+  String get moneyNoAnswer;
+
+  /// where: Dialog: an entry with no answer yet
+  ///
+  /// In en, this message translates to:
+  /// **'Finish this first'**
+  String get moneyUnfinishedTitle;
+
+  /// where: Dialog: an entry with no answer yet
+  ///
+  /// In en, this message translates to:
+  /// **'The server never answered, so this may or may not be recorded. Send it again: it is never recorded twice.'**
+  String get moneyUnfinishedBody;
+
+  /// where: Dialog: an entry with no answer yet > button
+  ///
+  /// In en, this message translates to:
+  /// **'Remove it'**
+  String get moneyRemoveEntry;
+
+  /// where: Dialog: an entry with no answer yet > button
+  ///
+  /// In en, this message translates to:
+  /// **'Later'**
+  String get moneyLater;
+
+  /// where: Dialog: an entry with no answer yet > button
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get moneySendAgain;
+
+  /// where: Tip, deposit and rider money dialogs > payment type
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by'**
+  String get moneyPaidBy;
+
+  /// where: Toast after a tip/deposit slip could not print
+  ///
+  /// In en, this message translates to:
+  /// **'It is recorded. No receipt printer is set up, so no slip was printed.'**
+  String get moneySlipNoPrinter;
+
+  /// where: Toast after a tip/deposit slip could not print
+  ///
+  /// In en, this message translates to:
+  /// **'It is recorded, but the slip did not print: {error}'**
+  String moneySlipNotPrinted(String error);
+
+  /// where: Toast: mobile money without a reference
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the mobile money reference.'**
+  String get moneyMobileRefNeeded;
+
+  /// where: Money dialogs > field
+  ///
+  /// In en, this message translates to:
+  /// **'Reference number'**
+  String get moneyReference;
+
+  /// where: Money dialogs > field
+  ///
+  /// In en, this message translates to:
+  /// **'Reference number (optional)'**
+  String get moneyReferenceOptional;
+
+  /// where: Payment sheet and tip dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Tip'**
+  String get tipTitle;
+
+  /// where: Completed orders > button on a paid bill
+  ///
+  /// In en, this message translates to:
+  /// **'Tip'**
+  String get tipAdd;
+
+  /// where: Tip dialog > note
+  ///
+  /// In en, this message translates to:
+  /// **'The tip goes to the waiter. It is not part of the bill.'**
+  String get tipHint;
+
+  /// where: Tip dialog > button
+  ///
+  /// In en, this message translates to:
+  /// **'No tip'**
+  String get tipNone;
+
+  /// where: Dialog: an unusually large tip
+  ///
+  /// In en, this message translates to:
+  /// **'Is this tip right?'**
+  String get tipCheckTitle;
+
+  /// where: Dialog: an unusually large tip
+  ///
+  /// In en, this message translates to:
+  /// **'The tip is {tip} on a bill of {total}.'**
+  String tipCheckBody(String tip, String total);
+
+  /// where: Dialog: an unusually large tip > button
+  ///
+  /// In en, this message translates to:
+  /// **'Change it'**
+  String get tipCheckChange;
+
+  /// where: Dialog: an unusually large tip > button
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, it is right'**
+  String get tipCheckYes;
+
+  /// where: Toast: older server
+  ///
+  /// In en, this message translates to:
+  /// **'This server does not record tips yet.'**
+  String get tipNotOffered;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Tip of {amount} recorded for {name}.'**
+  String tipRecorded(String amount, String name);
+
+  /// where: Tip dialog > take a tip back
+  ///
+  /// In en, this message translates to:
+  /// **'Remove tip'**
+  String get tipVoidTitle;
+
+  /// where: Tip dialog > button
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get tipVoid;
+
+  /// where: Tip dialog > title
+  ///
+  /// In en, this message translates to:
+  /// **'Tip for {order}'**
+  String tipForOrder(String order);
+
+  /// where: Tip dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Goes to {name}'**
+  String tipGoesTo(String name);
+
+  /// where: Cash menu and dialog > title
+  ///
+  /// In en, this message translates to:
+  /// **'Pay waiter\'s tips'**
+  String get tipPayTitle;
+
+  /// where: Cash menu > row
+  ///
+  /// In en, this message translates to:
+  /// **'Hand a waiter their tips from the drawer'**
+  String get tipPaySubtitle;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'No tips are waiting to be paid.'**
+  String get tipPayNone;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Only {amount} is waiting for this waiter.'**
+  String tipPayTooMuch(String amount);
+
+  /// where: Manager approval > what is approved
+  ///
+  /// In en, this message translates to:
+  /// **'Pay tips of {amount} to {name}'**
+  String tipPayDetail(String amount, String name);
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} in tips paid to {name}.'**
+  String tipPaid(String amount, String name);
+
+  /// where: Pay tips dialog > button
+  ///
+  /// In en, this message translates to:
+  /// **'Pay out'**
+  String get tipPayAction;
+
+  /// where: Pay tips dialog > field
+  ///
+  /// In en, this message translates to:
+  /// **'Waiter'**
+  String get tipPayWho;
+
+  /// where: Pay tips dialog > note
+  ///
+  /// In en, this message translates to:
+  /// **'Cash from the drawer. A slip prints for the waiter to sign.'**
+  String get tipPayHint;
+
+  /// where: Booking status
+  ///
+  /// In en, this message translates to:
+  /// **'Booked'**
+  String get bookStatusBooked;
+
+  /// where: Booking status
+  ///
+  /// In en, this message translates to:
+  /// **'Arrived'**
+  String get bookStatusSeated;
+
+  /// where: Booking status
+  ///
+  /// In en, this message translates to:
+  /// **'Did not come'**
+  String get bookStatusNoShow;
+
+  /// where: Booking status
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get bookStatusCancelled;
+
+  /// where: Table tile
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved'**
+  String get bookReserved;
+
+  /// where: Table tile
+  ///
+  /// In en, this message translates to:
+  /// **'Reserved {time}'**
+  String bookReservedAt(String time);
+
+  /// where: Dialog: tapping a reserved table
+  ///
+  /// In en, this message translates to:
+  /// **'{table} is reserved'**
+  String bookReservedTitle(String table);
+
+  /// where: Dialog: tapping a reserved table
+  ///
+  /// In en, this message translates to:
+  /// **'For {name}, {people} people, at {time}.'**
+  String bookReservedBody(String name, int people, String time);
+
+  /// where: Dialog: tapping a reserved table > button
+  ///
+  /// In en, this message translates to:
+  /// **'Seat others here'**
+  String get bookSeatAnyway;
+
+  /// where: Bookings on an older server
+  ///
+  /// In en, this message translates to:
+  /// **'This server does not take bookings yet.'**
+  String get bookNotOffered;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Booking for {name} saved.'**
+  String bookSaved(String name);
+
+  /// where: Seating a booking > title
+  ///
+  /// In en, this message translates to:
+  /// **'Which table?'**
+  String get bookWhichTable;
+
+  /// where: Toast: cancelling a booking that holds a deposit
+  ///
+  /// In en, this message translates to:
+  /// **'Give the deposit back first, then cancel.'**
+  String get bookGiveBackFirst;
+
+  /// where: Cancel booking > title
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the booking for {name}?'**
+  String bookCancelTitle(String name);
+
+  /// where: Bookings > menu
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel booking'**
+  String get bookCancel;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Booking cancelled.'**
+  String get bookCancelled;
+
+  /// where: Dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Did {name} not come?'**
+  String bookNoShowTitle(String name);
+
+  /// where: Dialog
+  ///
+  /// In en, this message translates to:
+  /// **'The deposit stays here until it is given back or kept.'**
+  String get bookNoShowDeposit;
+
+  /// where: Bookings > menu
+  ///
+  /// In en, this message translates to:
+  /// **'Did not come'**
+  String get bookNoShow;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as did not come.'**
+  String get bookNoShowSaved;
+
+  /// where: Toast: money without an open shift
+  ///
+  /// In en, this message translates to:
+  /// **'Open a shift first.'**
+  String get bookNeedsShift;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit of {money} taken.'**
+  String bookDepositTaken(String money);
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit of {money} given back.'**
+  String bookDepositGivenBack(String money);
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit of {money} kept.'**
+  String bookDepositKept(String money);
+
+  /// where: Bookings > title and button
+  ///
+  /// In en, this message translates to:
+  /// **'Bookings'**
+  String get bookTitle;
+
+  /// where: Bookings > tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Day before'**
+  String get bookDayBefore;
+
+  /// where: Bookings > tooltip
+  ///
+  /// In en, this message translates to:
+  /// **'Day after'**
+  String get bookDayAfter;
+
+  /// where: Bookings > date button
+  ///
+  /// In en, this message translates to:
+  /// **'Today, {date}'**
+  String bookToday(String date);
+
+  /// where: Bookings > button and title
+  ///
+  /// In en, this message translates to:
+  /// **'New booking'**
+  String get bookNew;
+
+  /// where: Bookings > title
+  ///
+  /// In en, this message translates to:
+  /// **'Change booking'**
+  String get bookEdit;
+
+  /// where: Bookings > empty
+  ///
+  /// In en, this message translates to:
+  /// **'No bookings on this day.'**
+  String get bookNone;
+
+  /// where: Bookings > menu and title
+  ///
+  /// In en, this message translates to:
+  /// **'Take a deposit'**
+  String get bookTakeDeposit;
+
+  /// where: Bookings > menu and title
+  ///
+  /// In en, this message translates to:
+  /// **'Give the deposit back'**
+  String get bookGiveBack;
+
+  /// where: Bookings > menu and title
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the deposit'**
+  String get bookKeepDeposit;
+
+  /// where: Booking row and order
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit held: {money}'**
+  String bookDepositHeld(String money);
+
+  /// where: Bookings > button: the guests came
+  ///
+  /// In en, this message translates to:
+  /// **'They have arrived'**
+  String get bookArrived;
+
+  /// where: Booking form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the guest\'s name.'**
+  String get bookNameNeeded;
+
+  /// where: Booking form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter how many people.'**
+  String get bookPartyNeeded;
+
+  /// where: Booking form
+  ///
+  /// In en, this message translates to:
+  /// **'Guest name'**
+  String get bookGuestName;
+
+  /// where: Booking, delivery and rider forms
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get bookPhone;
+
+  /// where: Booking form
+  ///
+  /// In en, this message translates to:
+  /// **'People'**
+  String get bookPeople;
+
+  /// where: Booking form
+  ///
+  /// In en, this message translates to:
+  /// **'How long'**
+  String get bookHowLong;
+
+  /// where: Booking form > how long
+  ///
+  /// In en, this message translates to:
+  /// **'{h} h'**
+  String bookHours(String h);
+
+  /// where: Booking form
+  ///
+  /// In en, this message translates to:
+  /// **'Tables (leave empty to choose on arrival)'**
+  String get bookTables;
+
+  /// where: Booking form
+  ///
+  /// In en, this message translates to:
+  /// **'Note'**
+  String get bookNote;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Only {money} is held.'**
+  String bookOnlyHeld(String money);
+
+  /// where: Take deposit dialog
+  ///
+  /// In en, this message translates to:
+  /// **'It comes off the bill when the guests arrive. A slip prints.'**
+  String get bookTakeDepositHint;
+
+  /// where: Give back dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Cash from the drawer. A manager approves it.'**
+  String get bookGiveBackHint;
+
+  /// where: Keep deposit dialog
+  ///
+  /// In en, this message translates to:
+  /// **'The guests did not come. {money} becomes the restaurant\'s. A manager approves it.'**
+  String bookKeepDepositHint(String money);
+
+  /// where: Delivery status
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing'**
+  String get dlvPreparing;
+
+  /// where: Delivery status
+  ///
+  /// In en, this message translates to:
+  /// **'Out for delivery'**
+  String get dlvOut;
+
+  /// where: Delivery status and button
+  ///
+  /// In en, this message translates to:
+  /// **'Delivered'**
+  String get dlvDelivered;
+
+  /// where: Delivery status
+  ///
+  /// In en, this message translates to:
+  /// **'Came back'**
+  String get dlvReturned;
+
+  /// where: Delivery form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the customer\'s name.'**
+  String get dlvNameNeeded;
+
+  /// where: Delivery form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a phone number.'**
+  String get dlvPhoneNeeded;
+
+  /// where: Delivery form
+  ///
+  /// In en, this message translates to:
+  /// **'Enter where it goes.'**
+  String get dlvAddressNeeded;
+
+  /// where: Floor button and form title
+  ///
+  /// In en, this message translates to:
+  /// **'New delivery'**
+  String get dlvNew;
+
+  /// where: Order menu and form title
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery details'**
+  String get dlvChange;
+
+  /// where: Delivery form
+  ///
+  /// In en, this message translates to:
+  /// **'Customer name'**
+  String get dlvCustomerName;
+
+  /// where: Delivery form
+  ///
+  /// In en, this message translates to:
+  /// **'Address or directions'**
+  String get dlvAddress;
+
+  /// where: Delivery form
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery fee ({currency})'**
+  String dlvFee(String currency);
+
+  /// where: Delivery form
+  ///
+  /// In en, this message translates to:
+  /// **'Rider'**
+  String get dlvRider;
+
+  /// where: Delivery form > rider list
+  ///
+  /// In en, this message translates to:
+  /// **'Choose later'**
+  String get dlvRiderLater;
+
+  /// where: Delivery form > button
+  ///
+  /// In en, this message translates to:
+  /// **'Start order'**
+  String get dlvStart;
+
+  /// where: Send out > title
+  ///
+  /// In en, this message translates to:
+  /// **'Which rider?'**
+  String get dlvWhichRider;
+
+  /// where: Send out > empty
+  ///
+  /// In en, this message translates to:
+  /// **'No riders yet. Add them under Deliveries > Riders.'**
+  String get dlvNoRiders;
+
+  /// where: Deliveries on an older server
+  ///
+  /// In en, this message translates to:
+  /// **'This server does not take delivery orders yet.'**
+  String get dlvNotOffered;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'{order} is out for delivery.'**
+  String dlvOutSaved(String order);
+
+  /// where: Dialog
+  ///
+  /// In en, this message translates to:
+  /// **'{order} came back?'**
+  String dlvReturnedTitle(String order);
+
+  /// where: Deliveries > menu and button
+  ///
+  /// In en, this message translates to:
+  /// **'It came back'**
+  String get dlvCameBack;
+
+  /// where: Dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Say why, for example nobody was there.'**
+  String get dlvReturnedHint;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'{order} came back. Void or cancel it if it will not be sold.'**
+  String dlvReturnedSaved(String order);
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery details saved.'**
+  String get dlvSaved;
+
+  /// where: Deliveries > title and button
+  ///
+  /// In en, this message translates to:
+  /// **'Deliveries'**
+  String get dlvTitle;
+
+  /// where: Deliveries > button and title
+  ///
+  /// In en, this message translates to:
+  /// **'Money from rider'**
+  String get dlvMoneyFromRider;
+
+  /// where: Deliveries > button and title
+  ///
+  /// In en, this message translates to:
+  /// **'Riders'**
+  String get dlvRiders;
+
+  /// where: Deliveries > empty
+  ///
+  /// In en, this message translates to:
+  /// **'No deliveries.'**
+  String get dlvNone;
+
+  /// where: Deliveries > menu
+  ///
+  /// In en, this message translates to:
+  /// **'Open the order'**
+  String get dlvOpenOrder;
+
+  /// where: Deliveries > row
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get dlvCancelled;
+
+  /// where: Deliveries > row
+  ///
+  /// In en, this message translates to:
+  /// **'Paid'**
+  String get dlvPaid;
+
+  /// where: Deliveries > button
+  ///
+  /// In en, this message translates to:
+  /// **'Send out'**
+  String get dlvSendOut;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'{order} is delivered.'**
+  String dlvDeliveredSaved(String order);
+
+  /// where: Tooltip: more actions
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get dlvMore;
+
+  /// where: Riders > toast
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the rider\'s name.'**
+  String get dlvRiderNameNeeded;
+
+  /// where: Riders > field
+  ///
+  /// In en, this message translates to:
+  /// **'Rider name'**
+  String get dlvRiderName;
+
+  /// where: Riders > button
+  ///
+  /// In en, this message translates to:
+  /// **'Add rider'**
+  String get dlvAddRider;
+
+  /// where: Toast: walk-in customer not set
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the customer for cash sales first.'**
+  String get dlvNoCustomer;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'No rider has money to bring.'**
+  String get dlvNothingOwed;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'{money} received from {name}.'**
+  String dlvMoneyTaken(String money, String name);
+
+  /// where: Rider list > row
+  ///
+  /// In en, this message translates to:
+  /// **'Orders: {n}'**
+  String dlvOrders(int n);
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Tick the orders that are being paid.'**
+  String get dlvPickOrders;
+
+  /// where: Dialog title
+  ///
+  /// In en, this message translates to:
+  /// **'Money from {name}'**
+  String dlvMoneyFromRiderName(String name);
+
+  /// where: Money from rider > total
+  ///
+  /// In en, this message translates to:
+  /// **'To collect'**
+  String get dlvToCollect;
+
+  /// where: Order screen, under the total
+  ///
+  /// In en, this message translates to:
+  /// **'Includes delivery fee {amount}'**
+  String dlvFeeIncluded(String amount);
+
+  /// where: Order screen, under the total
+  ///
+  /// In en, this message translates to:
+  /// **'Includes service charge {percent}%'**
+  String chargeIncluded(String percent);
+
+  /// where: Order menu and dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Remove service charge'**
+  String get chargeRemoveTitle;
+
+  /// where: Dialog > button
+  ///
+  /// In en, this message translates to:
+  /// **'Remove charge'**
+  String get chargeRemove;
+
+  /// where: Dialog
+  ///
+  /// In en, this message translates to:
+  /// **'Why does this table not pay it?'**
+  String get chargeRemoveHint;
+
+  /// where: Order screen and toast
+  ///
+  /// In en, this message translates to:
+  /// **'Service charge removed'**
+  String get chargeRemoved;
+
+  /// where: Order menu
+  ///
+  /// In en, this message translates to:
+  /// **'Put service charge back'**
+  String get chargeRestore;
+
+  /// where: Toast
+  ///
+  /// In en, this message translates to:
+  /// **'Service charge is back on the bill.'**
+  String get chargeRestored;
+
+  /// where: Voiding a sent item or cancelling an order
+  ///
+  /// In en, this message translates to:
+  /// **'Was the food cooked?'**
+  String get cookedTitle;
+
+  /// where: Voiding a sent item or cancelling an order
+  ///
+  /// In en, this message translates to:
+  /// **'Food or drinks already made are counted as wasted.'**
+  String get cookedBody;
+
+  /// where: Voiding a sent item > button
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, already made'**
+  String get cookedYes;
+
+  /// where: Voiding a sent item > button
+  ///
+  /// In en, this message translates to:
+  /// **'No, not made'**
+  String get cookedNo;
+
+  /// where: Payment sheet > row
+  ///
+  /// In en, this message translates to:
+  /// **'Service charge {percent}%'**
+  String payServiceCharge(String percent);
+
+  /// where: Payment sheet > row
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery fee'**
+  String get payDeliveryFee;
+
+  /// where: Payment sheet > switch
+  ///
+  /// In en, this message translates to:
+  /// **'Use the booking deposit ({amount})'**
+  String payUseDeposit(String amount);
+
+  /// where: Payment sheet > row
+  ///
+  /// In en, this message translates to:
+  /// **'Booking deposit'**
+  String get payDepositUsed;
+
+  /// where: Payment sheet > row
+  ///
+  /// In en, this message translates to:
+  /// **'To pay now'**
+  String get payLeftToPay;
+
+  /// where: Payment sheet > row
+  ///
+  /// In en, this message translates to:
+  /// **'Tip {amount}'**
+  String payTipAmount(String amount);
+
+  /// where: Payment sheet > row
+  ///
+  /// In en, this message translates to:
+  /// **'Change to give, after the tip'**
+  String get payChangeAfterTip;
+
+  /// where: Payment sheet > row
+  ///
+  /// In en, this message translates to:
+  /// **'Still to collect for the tip'**
+  String get payCollectTip;
+
+  /// where: Manager approval dialog > title
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — service charge'**
+  String get stepUpServiceChargeTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Take the service charge off this order, or put it back.'**
+  String get stepUpServiceChargePurpose;
+
+  /// where: Manager approval dialog > title
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — waiter\'s tips'**
+  String get stepUpTipPayoutTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Hand a waiter their tips from the drawer.'**
+  String get stepUpTipPayoutPurpose;
+
+  /// where: Manager approval dialog > title
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — give deposit back'**
+  String get stepUpDepositRefundTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Give a booking deposit back in cash.'**
+  String get stepUpDepositRefundPurpose;
+
+  /// where: Manager approval dialog > title
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — keep deposit'**
+  String get stepUpDepositKeepTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the deposit of guests who did not come.'**
+  String get stepUpDepositKeepPurpose;
+
+  /// where: Manager approval dialog > title
+  ///
+  /// In en, this message translates to:
+  /// **'Manager approval — remove an unknown entry'**
+  String get stepUpAbandonMoneyTitle;
+
+  /// where: Manager approval dialog > what is being approved
+  ///
+  /// In en, this message translates to:
+  /// **'Stop asking about a tip, deposit or rider\'s money whose result is still unknown.'**
+  String get stepUpAbandonMoneyPurpose;
+
+  /// where: Printed kitchen slip
+  ///
+  /// In en, this message translates to:
+  /// **'DELIVERY'**
+  String get prtSlipDelivery;
+
+  /// where: Printed bill
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery'**
+  String get prtBillDelivery;
+
+  /// where: Printed kitchen slip and bill
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get prtDeliveryPhone;
+
+  /// where: Printed kitchen slip and bill
+  ///
+  /// In en, this message translates to:
+  /// **'Deliver to'**
+  String get prtDeliveryAddress;
+
+  /// where: Printed bill
+  ///
+  /// In en, this message translates to:
+  /// **'Service charge {percent}%'**
+  String prtBillServiceCharge(String percent);
+
+  /// where: Printed bill
+  ///
+  /// In en, this message translates to:
+  /// **'Delivery fee'**
+  String get prtBillDeliveryFee;
+
+  /// where: Printed bill
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit paid'**
+  String get prtBillDeposit;
+
+  /// where: Printed bill
+  ///
+  /// In en, this message translates to:
+  /// **'TO PAY {currency}'**
+  String prtBillToPay(String currency);
+
+  /// where: Printed tip/deposit/rider slip
+  ///
+  /// In en, this message translates to:
+  /// **'Shift'**
+  String get prtMoneyShift;
+
+  /// where: Printed tip/deposit/rider slip
+  ///
+  /// In en, this message translates to:
+  /// **'Amount'**
+  String get prtMoneyAmount;
+
+  /// where: Printed slip > title
+  ///
+  /// In en, this message translates to:
+  /// **'TIPS PAID'**
+  String get prtTipPayout;
+
+  /// where: Printed tip slip
+  ///
+  /// In en, this message translates to:
+  /// **'Waiter'**
+  String get prtTipWaiter;
+
+  /// where: Printed tip slip
+  ///
+  /// In en, this message translates to:
+  /// **'Waiter signature:'**
+  String get prtTipSignature;
+
+  /// where: Printed slip > title
+  ///
+  /// In en, this message translates to:
+  /// **'BOOKING DEPOSIT'**
+  String get prtDepositTaken;
+
+  /// where: Printed slip > title
+  ///
+  /// In en, this message translates to:
+  /// **'DEPOSIT GIVEN BACK'**
+  String get prtDepositGivenBack;
+
+  /// where: Printed deposit slip
+  ///
+  /// In en, this message translates to:
+  /// **'Booking'**
+  String get prtDepositBooking;
+
+  /// where: Printed deposit slip
+  ///
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get prtDepositGuest;
+
+  /// where: Printed deposit slip
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get prtDepositPhone;
+
+  /// where: Printed deposit slip: the day and time booked
+  ///
+  /// In en, this message translates to:
+  /// **'For'**
+  String get prtDepositFor;
+
+  /// where: Printed deposit slip
+  ///
+  /// In en, this message translates to:
+  /// **'Table'**
+  String get prtDepositTable;
+
+  /// where: Printed deposit and rider slip
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by'**
+  String get prtDepositPaidBy;
+
+  /// where: Printed deposit slip
+  ///
+  /// In en, this message translates to:
+  /// **'Reference'**
+  String get prtDepositReference;
+
+  /// where: Printed deposit slip
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get prtDepositReason;
+
+  /// where: Printed slip > title
+  ///
+  /// In en, this message translates to:
+  /// **'MONEY FROM RIDER'**
+  String get prtRiderMoney;
+
+  /// where: Printed slips and bill
+  ///
+  /// In en, this message translates to:
+  /// **'Rider'**
+  String get prtRider;
+
+  /// where: Printed rider slip
+  ///
+  /// In en, this message translates to:
+  /// **'Rider signature:'**
+  String get prtRiderSignature;
+
+  /// where: Printed receipt > payment type
+  ///
+  /// In en, this message translates to:
+  /// **'BOOKING DEPOSIT'**
+  String get prtTenderDeposit;
+
+  /// where: X-read and shift close > row
+  ///
+  /// In en, this message translates to:
+  /// **'Waiters\' tips (not in sales)'**
+  String get sessionTips;
+
+  /// where: X-read and shift close > row
+  ///
+  /// In en, this message translates to:
+  /// **'Tips in cash'**
+  String get sessionTipsCash;
+
+  /// where: X-read and shift close > row
+  ///
+  /// In en, this message translates to:
+  /// **'Booking deposits in cash'**
+  String get sessionDepositsCash;
+
+  /// where: Printed X-read and Z-read
+  ///
+  /// In en, this message translates to:
+  /// **'Tips (not in sales)'**
+  String get prtTipsNotSales;
+
+  /// where: Printed X-read and Z-read
+  ///
+  /// In en, this message translates to:
+  /// **'Tips (cash)'**
+  String get prtTipsCash;
+
+  /// where: Printed X-read and Z-read
+  ///
+  /// In en, this message translates to:
+  /// **'Booking deposits (cash)'**
+  String get prtDepositsCash;
+
+  /// where: Restaurant without internet > refused: void, cancel, discount, removing the charge
+  ///
+  /// In en, this message translates to:
+  /// **'This needs a manager and the internet.'**
+  String get restOffNeedsManager;
+
+  /// where: Restaurant without internet > changing an item from before the outage
+  ///
+  /// In en, this message translates to:
+  /// **'This item can be changed when the internet is back.'**
+  String get restOffItemLater;
+
+  /// where: Restaurant without internet > refused: split, merge, transfer, move table
+  ///
+  /// In en, this message translates to:
+  /// **'Not possible without internet.'**
+  String get restOffNotPossible;
+
+  /// where: Restaurant without internet > refused: deliveries, bookings, tips on paid bills, sold-out changes
+  ///
+  /// In en, this message translates to:
+  /// **'This needs the internet.'**
+  String get restOffNeedsInternet;
+
+  /// where: Restaurant payment without internet > the guests paid a booking deposit
+  ///
+  /// In en, this message translates to:
+  /// **'The deposit cannot be used without internet. Take the full bill and give the deposit back later, or wait.'**
+  String get restOffDeposit;
+
+  /// where: Restaurant without internet > a device that is not the main till (title)
+  ///
+  /// In en, this message translates to:
+  /// **'No internet. Use the main till.'**
+  String get restOffUseMainTill;
+
+  /// where: Restaurant without internet > a device that is not the main till (text)
+  ///
+  /// In en, this message translates to:
+  /// **'Orders and payments go on at the main till. This device works again when the internet is back.'**
+  String get restOffUseMainTillBody;
+
+  /// where: Restaurant without internet > dialog after sending, when a station has no printer (title); them = the kitchen or bar staff
+  ///
+  /// In en, this message translates to:
+  /// **'Tell them now'**
+  String get restOffTellTitle;
+
+  /// where: Restaurant without internet > dialog after sending, above the items; stations = name(s) of the kitchen or bar
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{stations} has no printer on this till. Tell them this order yourself.} other{{stations} have no printer on this till. Tell them this order yourself.}}'**
+  String restOffStationNoPrinter(int count, String stations);
+
+  /// where: Offline sales screen > orders the server saved with a remark, for example another quantity (title)
+  ///
+  /// In en, this message translates to:
+  /// **'Notes from the server'**
+  String get restOffNotesTitle;
+
+  /// where: Offline sales screen > orders the server saved with a remark (text)
+  ///
+  /// In en, this message translates to:
+  /// **'These orders were saved. Check the difference with the waiter, then close the note here.'**
+  String get restOffNotesExplain;
+
+  /// where: Offline strip > orders the server saved with a remark
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The server has a note about 1 order. Open Details.} other{The server has notes about {count} orders. Open Details.}}'**
+  String restOffNotesCount(int count);
+
+  /// where: Restaurant > the floor is locked after the internet came back (title)
+  ///
+  /// In en, this message translates to:
+  /// **'Sending orders'**
+  String get restOffSending;
+
+  /// where: Restaurant > the floor is locked after the internet came back (text)
+  ///
+  /// In en, this message translates to:
+  /// **'The tables open again when the server has every order taken without internet.'**
+  String get restOffSendingBody;
+
+  /// where: Restaurant without internet > nothing was saved before the outage
+  ///
+  /// In en, this message translates to:
+  /// **'This till has no saved tables and orders yet, so it cannot run the restaurant without internet.'**
+  String get restOffNoFloor;
+
+  /// where: Offline sales screen > list of refused restaurant orders (title)
+  ///
+  /// In en, this message translates to:
+  /// **'Orders the server did not take'**
+  String get restOffRefusedTitle;
+
+  /// where: Offline sales screen > list of refused restaurant orders (text)
+  ///
+  /// In en, this message translates to:
+  /// **'Tell a manager. Enter what is still needed as a new order, then close the note here.'**
+  String get restOffRefusedExplain;
+
+  /// where: Offline sales screen > refused restaurant order without a reason
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not take this order.'**
+  String get restOffRefusedNoReason;
+
+  /// where: Restaurant without internet > opening an order that was paid here
+  ///
+  /// In en, this message translates to:
+  /// **'This order is already paid on this till.'**
+  String get restOffAlreadyPaid;
+
+  /// where: Restaurant without internet > an order or table this till does not know
+  ///
+  /// In en, this message translates to:
+  /// **'This is not saved on this till. Open it when the internet is back.'**
+  String get restOffOrderNotHere;
+
+  /// where: Restaurant without internet > adding the service charge or delivery fee as an item
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is added to the bill by itself.'**
+  String restOffAddedByItself(String name);
+
+  /// where: Restaurant without internet > an unknown choice on an item
+  ///
+  /// In en, this message translates to:
+  /// **'This choice is not saved on this till. Pick another one.'**
+  String get restOffChoiceNotHere;
+
+  /// where: Restaurant without internet > item note
+  ///
+  /// In en, this message translates to:
+  /// **'The note is too long. Use 200 letters or less.'**
+  String get restOffNoteTooLong;
+
+  /// where: Restaurant without internet > name of the charge when the till knows no other
+  ///
+  /// In en, this message translates to:
+  /// **'Service charge'**
+  String get restOffChargeName;
+
+  /// where: Offline strip and offline sales screen > restaurant orders not on the server yet
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 order waiting to be sent} other{{count} orders waiting to be sent}}'**
+  String restOffOrdersWaiting(int count);
+
+  /// where: Offline strip > refused restaurant orders
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The server did not take 1 order. Open Details.} other{The server did not take {count} orders. Open Details.}}'**
+  String restOffRefusedCount(int count);
+
+  /// where: Restaurant order > paid without internet and held by the server
+  ///
+  /// In en, this message translates to:
+  /// **'Payment for this order is waiting for a manager.'**
+  String get restOffPaymentHeld;
+
+  /// No description provided for @stepUpPrescriptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pharmacist approval'**
+  String get stepUpPrescriptionTitle;
+
+  /// No description provided for @stepUpPrescriptionPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell this medicine without a prescription.'**
+  String get stepUpPrescriptionPurpose;
+
+  /// No description provided for @stepUpWitnessTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Second person'**
+  String get stepUpWitnessTitle;
+
+  /// No description provided for @stepUpWitnessPurpose.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm that this controlled medicine is sold correctly.'**
+  String get stepUpWitnessPurpose;
+
+  /// No description provided for @pharmControlledNotOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is a controlled medicine. It cannot be sold without internet.'**
+  String pharmControlledNotOffline(String name);
+
+  /// No description provided for @pharmClassPrescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs prescription'**
+  String get pharmClassPrescription;
+
+  /// No description provided for @pharmClassControlled.
+  ///
+  /// In en, this message translates to:
+  /// **'Controlled'**
+  String get pharmClassControlled;
+
+  /// No description provided for @pharmChooseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicines for \"{query}\"'**
+  String pharmChooseTitle(String query);
+
+  /// No description provided for @pharmChooseHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what to sell. Check the name, strength and stock.'**
+  String get pharmChooseHint;
+
+  /// No description provided for @pharmEqualTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Equal medicines'**
+  String get pharmEqualTitle;
+
+  /// No description provided for @pharmEqualHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Same medicine, strength and form: {medicine}'**
+  String pharmEqualHint(String medicine);
+
+  /// No description provided for @pharmEqualNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No equal medicine found.'**
+  String get pharmEqualNone;
+
+  /// No description provided for @pharmEqualSwapped.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed to {name}.'**
+  String pharmEqualSwapped(String name);
+
+  /// No description provided for @pharmEqualLinkDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'The prescription does not allow another brand. Choose the prescription again.'**
+  String get pharmEqualLinkDropped;
+
+  /// No description provided for @pharmStockUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Stock not known'**
+  String get pharmStockUnknown;
+
+  /// No description provided for @pharmCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer'**
+  String get pharmCustomer;
+
+  /// No description provided for @pharmPrescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Prescription'**
+  String get pharmPrescription;
+
+  /// No description provided for @pharmPrescriptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a prescription'**
+  String get pharmPrescriptions;
+
+  /// No description provided for @pharmRxSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Number or patient name'**
+  String get pharmRxSearchHint;
+
+  /// No description provided for @pharmRxNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No prescription found.'**
+  String get pharmRxNone;
+
+  /// No description provided for @pharmRxNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Record a new prescription'**
+  String get pharmRxNew;
+
+  /// No description provided for @pharmRxPaper.
+  ///
+  /// In en, this message translates to:
+  /// **'Paper no. {number}'**
+  String pharmRxPaper(String number);
+
+  /// No description provided for @pharmRxCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get pharmRxCancelled;
+
+  /// No description provided for @pharmRxValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String pharmRxValidUntil(String date);
+
+  /// No description provided for @pharmRxQty.
+  ///
+  /// In en, this message translates to:
+  /// **'Allowed {allowed} · Given {given} · Left {left}'**
+  String pharmRxQty(String allowed, String given, String left);
+
+  /// No description provided for @pharmRxNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Can give now: {quantity}'**
+  String pharmRxNow(String quantity);
+
+  /// No description provided for @pharmRxNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next supply from {date}'**
+  String pharmRxNext(String date);
+
+  /// No description provided for @pharmRxGive.
+  ///
+  /// In en, this message translates to:
+  /// **'Give'**
+  String get pharmRxGive;
+
+  /// No description provided for @pharmRxInBasket.
+  ///
+  /// In en, this message translates to:
+  /// **'In the basket: {medicine}'**
+  String pharmRxInBasket(String medicine);
+
+  /// No description provided for @pharmRxTooMuch.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {quantity} can be given now.'**
+  String pharmRxTooMuch(String quantity);
+
+  /// No description provided for @pharmRxNeedQty.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the quantity.'**
+  String get pharmRxNeedQty;
+
+  /// No description provided for @pharmRxUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this prescription'**
+  String get pharmRxUse;
+
+  /// No description provided for @pharmRxLinked.
+  ///
+  /// In en, this message translates to:
+  /// **'Prescription {number}'**
+  String pharmRxLinked(String number);
+
+  /// No description provided for @pharmRxNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New prescription'**
+  String get pharmRxNewTitle;
+
+  /// No description provided for @pharmPatientFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find the patient'**
+  String get pharmPatientFind;
+
+  /// No description provided for @pharmPatientNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New patient'**
+  String get pharmPatientNew;
+
+  /// No description provided for @pharmPatientSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Name or phone'**
+  String get pharmPatientSearchHint;
+
+  /// No description provided for @pharmPatientName.
+  ///
+  /// In en, this message translates to:
+  /// **'Patient name'**
+  String get pharmPatientName;
+
+  /// No description provided for @pharmPatientPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Phone (optional)'**
+  String get pharmPatientPhone;
+
+  /// No description provided for @pharmPatientNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No patient found.'**
+  String get pharmPatientNone;
+
+  /// No description provided for @pharmPatientUnknownOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the server. Search for the patient before adding again.'**
+  String get pharmPatientUnknownOutcome;
+
+  /// No description provided for @pharmRegNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration number (optional)'**
+  String get pharmRegNo;
+
+  /// No description provided for @pharmFacility.
+  ///
+  /// In en, this message translates to:
+  /// **'Hospital or clinic (optional)'**
+  String get pharmFacility;
+
+  /// No description provided for @pharmPaperNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Number on the paper (optional)'**
+  String get pharmPaperNo;
+
+  /// No description provided for @pharmRxDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date written'**
+  String get pharmRxDate;
+
+  /// No description provided for @pharmRxValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until (optional)'**
+  String get pharmRxValid;
+
+  /// No description provided for @pharmRxRepeats.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeats'**
+  String get pharmRxRepeats;
+
+  /// No description provided for @pharmRxInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Days between repeats (optional)'**
+  String get pharmRxInterval;
+
+  /// No description provided for @pharmRxMedicines.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicines'**
+  String get pharmRxMedicines;
+
+  /// No description provided for @pharmRxAddMedicine.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a medicine'**
+  String get pharmRxAddMedicine;
+
+  /// No description provided for @pharmMedicineSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicine name or code'**
+  String get pharmMedicineSearchHint;
+
+  /// No description provided for @pharmRxQtyUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quantity ({unit})'**
+  String pharmRxQtyUnit(String unit);
+
+  /// No description provided for @pharmRxDirections.
+  ///
+  /// In en, this message translates to:
+  /// **'Directions (optional)'**
+  String get pharmRxDirections;
+
+  /// No description provided for @pharmRxAllowEqual.
+  ///
+  /// In en, this message translates to:
+  /// **'Another brand is allowed'**
+  String get pharmRxAllowEqual;
+
+  /// No description provided for @pharmRxNeedPatient.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose or add the patient.'**
+  String get pharmRxNeedPatient;
+
+  /// No description provided for @pharmRxNeedPrescriber.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the prescriber\'s name.'**
+  String get pharmRxNeedPrescriber;
+
+  /// No description provided for @pharmRxNeedLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Add the medicines, each with a quantity.'**
+  String get pharmRxNeedLines;
+
+  /// No description provided for @pharmRxUnknownOutcome.
+  ///
+  /// In en, this message translates to:
+  /// **'No answer from the server. Search for the prescription before saving again.'**
+  String get pharmRxUnknownOutcome;
+
+  /// No description provided for @pharmDispTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Medicines in this sale'**
+  String get pharmDispTitle;
+
+  /// No description provided for @pharmNoReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Without a prescription'**
+  String get pharmNoReason;
+
+  /// No description provided for @pharmReasonLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get pharmReasonLabel;
+
+  /// No description provided for @pharmReasonHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Why is it sold without a prescription?'**
+  String get pharmReasonHint;
+
+  /// No description provided for @pharmPharmacistApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Pharmacist approval'**
+  String get pharmPharmacistApprove;
+
+  /// No description provided for @pharmSecondPerson.
+  ///
+  /// In en, this message translates to:
+  /// **'Second person'**
+  String get pharmSecondPerson;
+
+  /// No description provided for @pharmSecondPersonNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'A second person must confirm the controlled medicine.'**
+  String get pharmSecondPersonNeeded;
+
+  /// No description provided for @pharmControlledNeedsRx.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is a controlled medicine. It needs a prescription.'**
+  String pharmControlledNeedsRx(String name);
+
+  /// No description provided for @pharmNeedsRx.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} needs a prescription, or a reason that a pharmacist accepts.'**
+  String pharmNeedsRx(String name);
+
+  /// No description provided for @pharmNeedsPharmacist.
+  ///
+  /// In en, this message translates to:
+  /// **'A pharmacist must accept the reason.'**
+  String get pharmNeedsPharmacist;
+
+  /// No description provided for @pharmCollectedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Collected by (optional)'**
+  String get pharmCollectedBy;
+
+  /// No description provided for @pharmCollectedId.
+  ///
+  /// In en, this message translates to:
+  /// **'Their ID number (optional)'**
+  String get pharmCollectedId;
+
+  /// No description provided for @pharmNoRxAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot open prescriptions. Ask a pharmacist.'**
+  String get pharmNoRxAccess;
+
+  /// No description provided for @pharmCheckMedicines.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the medicines'**
+  String get pharmCheckMedicines;
+
+  /// No description provided for @pharmHintRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the prescription, or give a reason that a pharmacist accepts.'**
+  String get pharmHintRequired;
+
+  /// No description provided for @pharmHintControlled.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the prescription. A controlled medicine is never sold without one.'**
+  String get pharmHintControlled;
+
+  /// No description provided for @pharmHintOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a pharmacist to accept the reason.'**
+  String get pharmHintOverride;
+
+  /// No description provided for @pharmHintWitness.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask a second person to confirm.'**
+  String get pharmHintWitness;
+
+  /// No description provided for @pharmHintQuantity.
+  ///
+  /// In en, this message translates to:
+  /// **'Give a smaller quantity, or choose another prescription.'**
+  String get pharmHintQuantity;
+
+  /// No description provided for @pharmHintTooSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'The next supply is not due yet. Take the medicine out or choose another prescription.'**
+  String get pharmHintTooSoon;
+
+  /// No description provided for @pharmHintNotValid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the prescription or choose another one.'**
+  String get pharmHintNotValid;
+
+  /// No description provided for @pharmOffTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prescription details'**
+  String get pharmOffTitle;
+
+  /// No description provided for @pharmOffBody.
+  ///
+  /// In en, this message translates to:
+  /// **'There is no internet. Type what is on the paper. It is kept locked on this till until it is sent.'**
+  String get pharmOffBody;
+
+  /// No description provided for @pharmOffSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell without the details'**
+  String get pharmOffSkip;
+
+  /// No description provided for @pharmOffNeedNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the patient and the prescriber.'**
+  String get pharmOffNeedNames;
+
+  /// No description provided for @pharmPendingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Details needed to finish the sale'**
+  String get pharmPendingTitle;
+
+  /// No description provided for @pharmTotalChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The total changed. Take the payment again.'**
+  String get pharmTotalChanged;
+
+  /// No description provided for @offerPriceNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'The price could not be checked. Try again.'**
+  String get offerPriceNotReady;
+
+  /// No description provided for @offerNewTotal.
+  ///
+  /// In en, this message translates to:
+  /// **'The price changed. The new total is {amount}. Take the payment again.'**
+  String offerNewTotal(String amount);
+
+  /// No description provided for @offerYouSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'You saved'**
+  String get offerYouSaved;
+
+  /// No description provided for @offerBuyMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Price for buying many'**
+  String get offerBuyMany;
+
+  /// No description provided for @offerChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the price…'**
+  String get offerChecking;
+
+  /// No description provided for @offerSimpleOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Without internet only simple price offers apply.'**
+  String get offerSimpleOnly;
+
+  /// No description provided for @billDiscTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill discount'**
+  String get billDiscTitle;
+
+  /// No description provided for @billDiscReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason'**
+  String get billDiscReason;
+
+  /// No description provided for @billDiscDamaged.
+  ///
+  /// In en, this message translates to:
+  /// **'Damaged goods'**
+  String get billDiscDamaged;
+
+  /// No description provided for @billDiscLoyal.
+  ///
+  /// In en, this message translates to:
+  /// **'Loyal customer'**
+  String get billDiscLoyal;
+
+  /// No description provided for @billDiscBulk.
+  ///
+  /// In en, this message translates to:
+  /// **'Buying many'**
+  String get billDiscBulk;
+
+  /// No description provided for @billDiscMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching another shop\'s price'**
+  String get billDiscMatch;
+
+  /// No description provided for @billDiscRounding.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounding'**
+  String get billDiscRounding;
+
+  /// No description provided for @billDiscOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get billDiscOther;
+
+  /// No description provided for @billDiscApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Bill discount {amount} ({reason})'**
+  String billDiscApproval(String amount, String reason);
+
+  /// No description provided for @billDiscNotOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the bill discount: it needs internet.'**
+  String get billDiscNotOffline;
+
+  /// No description provided for @prtYouSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'YOU SAVED:'**
+  String get prtYouSaved;
+
+  /// No description provided for @prtBillDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'INCL. BILL DISCOUNT:'**
+  String get prtBillDiscount;
+
+  /// No description provided for @pharmQtyNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a quantity greater than zero.'**
+  String get pharmQtyNeeded;
+
+  /// No description provided for @enumLabelTenderVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher'**
+  String get enumLabelTenderVoucher;
+
+  /// No description provided for @enumLabelTenderPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'Points'**
+  String get enumLabelTenderPoints;
+
+  /// No description provided for @prtTenderVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'VOUCHER'**
+  String get prtTenderVoucher;
+
+  /// No description provided for @prtTenderPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS'**
+  String get prtTenderPoints;
+
+  /// No description provided for @prtVoucherLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'VOUCHER {last4} LEFT:'**
+  String prtVoucherLeft(String last4);
+
+  /// No description provided for @prtPointsEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS EARNED:'**
+  String get prtPointsEarned;
+
+  /// No description provided for @prtPointsBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS BALANCE:'**
+  String get prtPointsBalance;
+
+  /// No description provided for @prtVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'GIFT VOUCHER'**
+  String get prtVoucher;
+
+  /// No description provided for @prtVoucherCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher code:'**
+  String get prtVoucherCode;
+
+  /// No description provided for @prtVoucherAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Amount:'**
+  String get prtVoucherAmount;
+
+  /// No description provided for @prtVoucherUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until:'**
+  String get prtVoucherUntil;
+
+  /// No description provided for @prtVoucherPaidBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Paid by:'**
+  String get prtVoucherPaidBy;
+
+  /// No description provided for @prtRefundVoucher.
+  ///
+  /// In en, this message translates to:
+  /// **'TO VOUCHER:'**
+  String get prtRefundVoucher;
+
+  /// No description provided for @prtRefundPoints.
+  ///
+  /// In en, this message translates to:
+  /// **'GIVEN BACK AS POINTS:'**
+  String get prtRefundPoints;
+
+  /// No description provided for @prtPointsTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'POINTS TAKEN BACK:'**
+  String get prtPointsTakenBack;
+
+  /// No description provided for @rwdOnlineOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Points and vouchers need internet.'**
+  String get rwdOnlineOnly;
+
+  /// No description provided for @rwdEstimatedRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated refund'**
+  String get rwdEstimatedRefund;
+
+  /// No description provided for @rwdNoCashBack.
+  ///
+  /// In en, this message translates to:
+  /// **'No cash to give back'**
+  String get rwdNoCashBack;
+
+  /// No description provided for @rwdReturnConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back {count} item(s) worth about {amount}?'**
+  String rwdReturnConfirm(String count, String amount);
+
+  /// No description provided for @rwdReturnNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Money that was paid by voucher or points goes back there first, not in cash.'**
+  String get rwdReturnNote;
+
+  /// No description provided for @vchPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay with a voucher'**
+  String get vchPayTitle;
+
+  /// No description provided for @vchCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Voucher code'**
+  String get vchCode;
+
+  /// No description provided for @vchUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use voucher'**
+  String get vchUse;
+
+  /// No description provided for @vchAlreadyUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher is already on this payment.'**
+  String get vchAlreadyUsed;
+
+  /// No description provided for @vchExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher ended on {date}.'**
+  String vchExpired(String date);
+
+  /// No description provided for @vchCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher was cancelled.'**
+  String get vchCancelled;
+
+  /// No description provided for @vchEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing is left on this voucher.'**
+  String get vchEmpty;
+
+  /// No description provided for @vchOtherCurrency.
+  ///
+  /// In en, this message translates to:
+  /// **'This voucher is in {currency}.'**
+  String vchOtherCurrency(String currency);
+
+  /// No description provided for @vchNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The voucher could not be checked. Try again.'**
+  String get vchNoAnswer;
+
+  /// No description provided for @vchAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} paid by voucher. {left} is left on it.'**
+  String vchAdded(String amount, String left);
+
+  /// No description provided for @vchSellTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell a gift voucher'**
+  String get vchSellTitle;
+
+  /// No description provided for @vchSellSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Take money now, to be spent here later'**
+  String get vchSellSubtitle;
+
+  /// No description provided for @vchSellHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer pays now and spends it later. It is not a sale and has no VAT.'**
+  String get vchSellHint;
+
+  /// No description provided for @vchSellAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell voucher'**
+  String get vchSellAction;
+
+  /// No description provided for @vchFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For {name}'**
+  String vchFor(String name);
+
+  /// No description provided for @vchNewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New voucher'**
+  String get vchNewTitle;
+
+  /// No description provided for @vchValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String vchValidUntil(String date);
+
+  /// No description provided for @vchShownOnce.
+  ///
+  /// In en, this message translates to:
+  /// **'The code is shown only now. Print it or write it down for the customer.'**
+  String get vchShownOnce;
+
+  /// No description provided for @vchPrintAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Print again'**
+  String get vchPrintAgain;
+
+  /// No description provided for @vchGiven.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has it'**
+  String get vchGiven;
+
+  /// No description provided for @vchReturnAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the refund as a voucher'**
+  String get vchReturnAs;
+
+  /// No description provided for @vchReturnConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Take back {count} item(s) and give a voucher for {amount}?'**
+  String vchReturnConfirm(String count, String amount);
+
+  /// No description provided for @vchReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Put on a voucher'**
+  String get vchReturned;
+
+  /// No description provided for @ptsPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay with points'**
+  String get ptsPayTitle;
+
+  /// No description provided for @ptsToUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Points to use'**
+  String get ptsToUse;
+
+  /// No description provided for @ptsUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use points'**
+  String get ptsUse;
+
+  /// No description provided for @ptsHas.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has {points} points, worth {amount}.'**
+  String ptsHas(String points, String amount);
+
+  /// No description provided for @ptsHasTooFew.
+  ///
+  /// In en, this message translates to:
+  /// **'Customer has {points} points. The least that can be used is {min}.'**
+  String ptsHasTooFew(String points, String min);
+
+  /// No description provided for @ptsNeedCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the customer to use points.'**
+  String get ptsNeedCustomer;
+
+  /// No description provided for @ptsWorth.
+  ///
+  /// In en, this message translates to:
+  /// **'Worth {amount}'**
+  String ptsWorth(String amount);
+
+  /// No description provided for @ptsEnter.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter how many points.'**
+  String get ptsEnter;
+
+  /// No description provided for @ptsTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'No more than {points} points can be used here.'**
+  String ptsTooMany(String points);
+
+  /// No description provided for @ptsAtLeast.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least {points} points.'**
+  String ptsAtLeast(String points);
+
+  /// No description provided for @ptsReturned.
+  ///
+  /// In en, this message translates to:
+  /// **'Given back as points'**
+  String get ptsReturned;
+
+  /// No description provided for @ptsTakenBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Points taken back'**
+  String get ptsTakenBack;
 }
 
 class _AppLocalizationsDelegate

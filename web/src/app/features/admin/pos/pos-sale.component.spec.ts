@@ -88,6 +88,7 @@ function makeBed(opts: { canSell?: boolean; processSaleImpl?: () => any } = {}) 
         provide: PosService,
         useValue: {
           listSessions: vi.fn(() => of(emptySessionPage())),
+          offersSwitch: vi.fn(() => of({ offersEnabled: false })),
           processSale: vi.fn(processSaleImpl ?? (() => of(stubInvoice))),
         },
       },
@@ -438,6 +439,21 @@ describe('PosSaleComponent — branch filter', () => {
 
     comp.selectedBranchId.set(''); // no branch → all sessions
     expect(comp.sessionOptions().length).toBe(2);
+  });
+
+  it('names a shift by its till and cashier, never by its internal id', async () => {
+    const comp = TestBed.createComponent(PosSaleComponent).componentInstance;
+    await vi.runAllTimersAsync();
+    comp.selectedBranchId.set('');
+    comp.openSessions.set([
+      { uid: 'S-AAA1', branchId: '2', posTillId: '5', status: 'OPEN', sessionNumber: 'POS-0007',
+        tillName: 'Front till', cashierName: 'Asha' } as any,
+      { uid: 'S-BBB2', branchId: '2', posTillId: '6', status: 'OPEN', tillName: null, cashierName: null } as any,
+    ]);
+    expect(comp.sessionOptions()).toEqual([
+      { uid: 'S-AAA1', label: 'Front till · Asha', hint: 'POS-0007' },
+      { uid: 'S-BBB2', label: 'Open shift', hint: undefined },
+    ]);
   });
 
   it('onBranchChange switches branch and clears the chosen session', async () => {
@@ -863,5 +879,74 @@ describe('PosSaleComponent — items tracked by serial number', () => {
     comp.submit();
     expect(svc.processSale).toHaveBeenCalledOnce();
     expect('serialNumbers' in svc.processSale.mock.calls[0][0].lines[0]).toBe(false);
+  });
+});
+
+// ── Offers and bill discount (ADR-0086) ─────────────────────────────────────
+
+describe('PosSaleComponent — offers', () => {
+  const QUOTE = {
+    offersEnabled: true, offersVersion: 1, pricedAt: '2026-12-26T10:00:00Z', currency: 'TZS',
+    lines: [{ lineNo: 1, productId: '10', unitId: '1', unitPrice: 500, priceInclusive: true, offerId: '3',
+      offerName: 'Friday offer', offerDiscount: 100, lineDiscount: 100, net: 900, vat: 0, gross: 900 }],
+    offerSaving: 100, billDiscountAmount: 0, net: 900, vat: 0, gross: 900,
+  };
+
+  beforeEach(() => { vi.useFakeTimers(); makeBed(); });
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function basket() {
+    const svc = TestBed.inject(PosService) as any;
+    svc.offersSwitch = vi.fn(() => of({ offersEnabled: true }));
+    svc.quote = vi.fn(() => of(QUOTE));
+    const fixture = TestBed.createComponent(PosSaleComponent);
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    comp.customers.set([stubCustomer]);
+    comp.agents.set([stubAgent]);
+    comp.selectedAgentUid.set('AGENT1');
+    comp.selectedSessionUid.set('SESS1');
+    comp.selectedCustomerUid.set('CUST1');
+    comp.lines.set([{
+      id: 'line-1', productUid: 'P1', productId: '10', productName: 'Widget', unitUid: 'U1', unitId: '1',
+      unitName: 'pcs', quantity: '2', unitPrice: '500.00', lineDiscountAmount: '0.00', priceState: 'ok',
+      lineUnitOptions: [], lineUnitsLoading: false,
+    }]);
+    comp.tenderedAmount.set('1000');
+    return { svc, fixture, comp };
+  }
+
+  it('does not sell before the offer prices are in, then sends what the screen showed', async () => {
+    const { svc, fixture, comp } = await basket();
+    comp.submit();
+    expect(comp.formError()).toContain('still being checked');
+    expect(svc.processSale).not.toHaveBeenCalled();
+
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(500);
+    fixture.detectChanges();
+    expect(comp.grossTotal()).toBe(900);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Friday offer');
+
+    comp.submit();
+    expect(svc.processSale.mock.calls[0][0]).toMatchObject({
+      offersVersion: 1, expectedTotal: 900, pricedAt: QUOTE.pricedAt,
+    });
+  });
+
+  it('asks for a reason before a bill discount and prices it', async () => {
+    const { svc, fixture, comp } = await basket();
+    comp.setBillValue('5');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(500);
+    comp.submit();
+    expect(comp.formError()).toContain('why');
+
+    comp.billReason.set('ROUNDING');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(svc.quote.mock.calls.at(-1)[0].billDiscount).toEqual({ percent: 5, reason: 'ROUNDING' });
+    comp.submit();
+    expect(svc.processSale.mock.calls[0][0].billDiscount).toEqual({ percent: 5, reason: 'ROUNDING' });
   });
 });

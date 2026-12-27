@@ -83,6 +83,11 @@ public class RestaurantOrderLine extends UidEntity {
     @Column(name = "void_reason", length = 255)
     private String voidReason;
 
+    /** Whether a voided item had been made (V140, ADR-0085 B-2); null = nobody was asked. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "void_outcome", length = 10)
+    private com.erp.modules.sales.domain.enums.RestaurantVoidOutcome voidOutcome;
+
     /**
      * Set on a priced add-on (ADR-0066 D-4): the item line this one was chosen on. A child follows
      * its parent everywhere — sent, voided, split, merged and re-quantified with it.
@@ -105,7 +110,8 @@ public class RestaurantOrderLine extends UidEntity {
     @Column(name = "ready_by")
     private Long readyBy;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
+    /** Updatable only for {@link #recordSentOffline}. */
+    @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
     @Column(name = "created_by", updatable = false)
@@ -130,6 +136,41 @@ public class RestaurantOrderLine extends UidEntity {
         this.quantity          = quantity;
         this.note              = note;
         this.createdBy         = createdBy;
+    }
+
+    /** The uid a till made for this line, so that sending the same add again adds nothing. */
+    public void useTillUid(String tillUid) {
+        if (tillUid != null) {
+            setUid(tillUid);
+        }
+    }
+
+    /**
+     * A NEW line made on a till without internet: the till's own uid, and when it was added there.
+     * A line the till had already sent gets its send time, which is how the kitchen feed knows its
+     * slip is already printed ({@code createdAt = sentAt}).
+     */
+    public void recordOffline(String tillUid, Instant addedAt) {
+        setUid(tillUid);
+        this.createdAt = addedAt;
+    }
+
+    /**
+     * A line the server still held as unsent, whose slip the till printed without internet. Its
+     * {@code createdAt} moves to the send time: that is what {@link #wasSentOffline()} reads, so no
+     * station prints it again, and "only N left" counts it from when it was sent.
+     */
+    public void recordSentOffline(short round, Long stationId, Long by, Instant at) {
+        markSent(round, stationId, by, at);
+        this.held      = false;
+        this.createdAt = at;
+        this.updatedBy = by;
+        this.updatedAt = Instant.now();
+    }
+
+    /** True when the till had sent it to the kitchen itself, without internet. */
+    public boolean wasSentOffline() {
+        return sentAt != null && sentAt.equals(createdAt);
     }
 
     public boolean isPending() {
@@ -224,6 +265,9 @@ public class RestaurantOrderLine extends UidEntity {
         voided.readyAt           = readyAt;
         voided.readyBy           = readyBy;
         voided.createdBy         = by;
+        if (wasSentOffline()) {
+            voided.createdAt     = createdAt;
+        }
         voided.markVoided(reason, by, authorisedBy, at);
         this.quantity  = quantity.subtract(voidQty);
         this.updatedBy = by;
@@ -237,6 +281,14 @@ public class RestaurantOrderLine extends UidEntity {
             throw new IllegalStateException("Only a sent item can be voided.");
         }
         markVoided(reason, by, authorisedBy, at);
+    }
+
+    /** Records whether this voided item had been made. */
+    public void recordVoidOutcome(com.erp.modules.sales.domain.enums.RestaurantVoidOutcome outcome) {
+        if (!isVoided()) {
+            throw new IllegalStateException("Only a voided item has an outcome.");
+        }
+        this.voidOutcome = outcome;
     }
 
     /**
@@ -278,6 +330,8 @@ public class RestaurantOrderLine extends UidEntity {
         copy.held              = held;
         copy.readyAt           = readyAt;
         copy.readyBy           = readyBy;
+        // Moved, not ordered again: it must not use up a "only N left" a second time.
+        copy.createdAt         = createdAt;
         copy.createdBy         = by;
         this.quantity  = quantity.subtract(qty);
         this.updatedBy = by;

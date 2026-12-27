@@ -59,6 +59,14 @@ public class PromotionUsage {
     @Column(name = "amount", precision = 19, scale = 4)
     private BigDecimal amount;
 
+    /** Set when the sale was voided: the use no longer counts. */
+    @Column(name = "reversed_at")
+    private Instant reversedAt;
+
+    public void reverse(Instant at) {
+        this.reversedAt = at;
+    }
+
     @PrePersist
     void assignUid() {
         if (uid == null) {

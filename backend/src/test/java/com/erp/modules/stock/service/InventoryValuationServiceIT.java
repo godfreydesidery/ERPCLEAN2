@@ -741,7 +741,7 @@ class InventoryValuationServiceIT extends PostgresIntegrationTest {
         // Adjust out one carton: −12 pieces.
         setCtx();
         stockService.adjust(new AdjustStockRequest(product.uid(), new BigDecimal("-1"),
-                AdjustmentReason.DAMAGE, null, null, null, null, ctnUid));
+                AdjustmentReason.COUNT_CORRECTION, null, null, null, null, ctnUid));
         assertThat(requireSoh(product.id()).getQuantity()).isEqualByComparingTo("12");
     }
 
@@ -809,7 +809,7 @@ class InventoryValuationServiceIT extends PostgresIntegrationTest {
         // Adjustment on p2
         setCtx();
         stockService.adjust(new AdjustStockRequest(
-                p2.uid(), new BigDecimal("-2"), AdjustmentReason.DAMAGE, "test",
+                p2.uid(), new BigDecimal("-2"), AdjustmentReason.COUNT_CORRECTION, "test",
                 null, null, null));
 
         // Re-read the report
@@ -839,7 +839,7 @@ class InventoryValuationServiceIT extends PostgresIntegrationTest {
         // Adjust −5 (damage)
         setCtx();
         stockService.adjust(new AdjustStockRequest(
-                product.uid(), new BigDecimal("-5"), AdjustmentReason.DAMAGE, "breakage",
+                product.uid(), new BigDecimal("-5"), AdjustmentReason.COUNT_CORRECTION, "breakage",
                 null, null, null));
 
         // on_hand_value: 6000 − 5×300 = 4500
@@ -917,7 +917,7 @@ class InventoryValuationServiceIT extends PostgresIntegrationTest {
         setCtx();
         com.erp.modules.stock.domain.dto.StockMovementDto movDto = stockService.adjust(
                 new AdjustStockRequest(product.uid(), new BigDecimal("-3"),
-                        AdjustmentReason.SHRINKAGE, "test-fixc", null, null, null));
+                        AdjustmentReason.COUNT_CORRECTION, "test-fixc", null, null, null));
 
         // The ADJUSTMENT movement must carry unit_cost = 250 and value = −750
         com.erp.modules.stock.domain.entity.StockMovement adjMov =

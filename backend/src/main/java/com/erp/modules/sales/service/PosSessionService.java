@@ -7,7 +7,9 @@ import com.erp.modules.sales.domain.dto.PosExpenseRequest;
 import com.erp.modules.sales.domain.dto.PosPayoutDto;
 import com.erp.modules.sales.domain.dto.PosPayoutRequest;
 import com.erp.modules.sales.domain.dto.PosSessionDto;
+import com.erp.modules.sales.domain.dto.PosTopUpDto;
 import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
+import com.erp.modules.sales.domain.dto.SafeCashRequest;
 import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
@@ -79,6 +81,39 @@ public interface PosSessionService {
      * @return the recorded expense, or the ORIGINAL one when this call is a replay
      */
     PosPayoutDto recordExpense(String sessionUid, String idempotencyKey, PosExpenseRequest request);
+
+    /**
+     * Move cash from the drawer into the till's safe (ADR-0084 A-2): DR safe / CR cash. The key is
+     * required; a repeat under the same key answers the first result.
+     */
+    PosPayoutDto recordSafeDrop(String sessionUid, String idempotencyKey, SafeCashRequest request);
+
+    /**
+     * Add cash to the drawer from the safe (ADR-0084 A-3): DR cash / CR safe. Needs someone who may
+     * settle the till, the caller or {@code authorisedByUid}. Same key rule as a safe drop.
+     */
+    PosTopUpDto recordTopUp(String sessionUid, String idempotencyKey, SafeCashRequest request);
+
+    /** The shift's float top-ups, oldest first. */
+    java.util.List<PosTopUpDto> listTopUps(String sessionUid);
+
+    /**
+     * The drawer side of giving a booking's deposit back (ADR-0085 C-2): the DEPOSIT_REFUND payout,
+     * its journal and the cash book. Only for the deposit service, inside its transaction, after it
+     * has checked the booking, the balance and the approval; not exposed through any controller.
+     */
+    PosPayoutDto payDepositBack(String sessionUid, java.math.BigDecimal amount, String reason,
+                                String approverUid);
+
+    /** Tips the waiters of the shift's branch have not been given yet (ADR-0085 A-5). */
+    java.util.List<com.erp.modules.sales.domain.dto.TipBalanceDto> tipBalances(String sessionUid);
+
+    /**
+     * Gives a waiter their tips from this shift's drawer: never more than they are owed in this
+     * branch or than the drawer should hold. A retry under the same key answers the first payout.
+     */
+    PosPayoutDto payTips(String sessionUid, String idempotencyKey,
+                         com.erp.modules.sales.domain.dto.TipPayoutRequest request);
 
     /**
      * The individual payouts recorded on a session, oldest first (K8) — the detail behind the merged

@@ -9,8 +9,18 @@ import java.util.List;
 public record OfflineSyncResultDto(
         List<SessionResult> sessions,
         List<SaleResult> sales,
-        int periodsRecorded
+        int periodsRecorded,
+        /** ADR-0085 D-6; an order missing here is sent again. Empty for a shop till. */
+        List<RestaurantOrderResult> restaurantOrders
 ) {
+
+    /**
+     * @param status            SAVED, REFUSED or DEFERRED (kept on the till and sent again)
+     * @param followOnOrderUid  the new open order holding what the guest was not billed for
+     * @param message           for REFUSED and DEFERRED: why, in words a cashier can read
+     */
+    public record RestaurantOrderResult(String clientKey, String orderUid, String orderNumber,
+                                        String status, String followOnOrderUid, String message) {}
 
     /** How an offline-opened shift is known on the server from now on. */
     public record SessionResult(String clientKey, String sessionUid, String sessionNumber) {}

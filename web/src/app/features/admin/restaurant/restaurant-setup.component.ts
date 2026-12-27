@@ -29,7 +29,9 @@ import {
   PrepStationDto,
   RestaurantTableDto,
 } from './models/restaurant.model';
+import { RestaurantChargesComponent } from './restaurant-charges.component';
 import { RestaurantModifiersComponent } from './restaurant-modifiers.component';
+import { RestaurantRidersComponent } from './restaurant-riders.component';
 import { RestaurantService } from './restaurant.service';
 
 import { ConfirmService } from '../../../core/feedback/confirm.service';
@@ -46,7 +48,7 @@ interface RouteRow {
  */
 @Component({
   selector: 'app-restaurant-setup',
-  imports: [FormsModule, RestaurantModifiersComponent],
+  imports: [FormsModule, RestaurantModifiersComponent, RestaurantChargesComponent, RestaurantRidersComponent],
   templateUrl: './restaurant-setup.component.html',
   styleUrl: './restaurant-setup.component.scss',
 })

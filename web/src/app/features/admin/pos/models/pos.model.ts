@@ -6,7 +6,30 @@
 // ── Enums ──────────────────────────────────────────────────────────────────────
 
 export type PosSessionStatus = 'OPEN' | 'CLOSED' | 'RECONCILED';
-export type PosPayoutType = 'REFUND' | 'PAID_OUT';
+/** ADR-0084 A-8: a manual REFUND is refused; refunds go through a sales return. */
+export type PosPayoutType = 'PAID_OUT';
+
+/** Cash that left the drawer, by kind, as the shift reads list it. */
+export interface PosPayoutSubtotalDto {
+  payoutType: string;
+  amount: number;
+  count: number;
+}
+
+/** What a waiter's guests left that the branch has not paid out yet (ADR-0085 A-5). */
+export interface TipBalanceDto {
+  waiterUid: string;
+  waiterName: string;
+  unpaid: number;
+}
+
+/** Payouts with their own line on a shift read. */
+export const NAMED_PAYOUTS: Readonly<Record<string, string>> = {
+  TIP_PAYOUT: 'Tips paid to waiters',
+  DEPOSIT_REFUND: 'Booking deposits given back',
+};
+/** What a customer paid with, as counted at close. */
+export type PosTenderType = 'CASH' | 'CARD' | 'MOBILE_MONEY' | 'CHEQUE' | 'COMPLIMENTARY' | 'DEPOSIT';
 export type MasterStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 
 // ── Takings accounts (ADR-0077) ───────────────────────────────────────────────
@@ -54,11 +77,16 @@ export interface PosTillDto {
   openSessionOpenedAt?: string | null;
   /** ADR-0068: till may keep selling while it cannot reach the server. */
   offlineAllowed?: boolean;
+  /** The branch's main till for restaurant orders without internet (ADR-0085). */
+  restaurantOfflineMain?: boolean;
   /**
    * ADR-0074: the user this phone till belongs to (Mobile POS in the OrbixHQ app); null for a
    * counter till. Only that user may open or sell on it, so session pickers leave it out.
    */
   mobileUserId?: string | null;
+  /** ADR-0084 A-1: the cash account this till's cash is dropped into. Null = no safe. */
+  safeAccountUid?: string | null;
+  safeAccountName?: string | null;
 }
 
 // ── PosTillHealthDto (G-54, POS-G32) ──────────────────────────────────────────
@@ -94,7 +122,7 @@ export interface PosTillHealthDto {
 
 // ── Offline POS (ADR-0068) ────────────────────────────────────────────────────
 
-export type OfflineReviewKind = 'PRICE_DIFFERENCE' | 'NEGATIVE_STOCK' | 'CLOSED_PERIOD' | 'BELOW_COST' | 'HELD';
+export type OfflineReviewKind = 'PRICE_DIFFERENCE' | 'NEGATIVE_STOCK' | 'CLOSED_PERIOD' | 'BELOW_COST' | 'HELD' | 'NO_PRESCRIPTION';
 export type OfflineReviewStatus = 'OPEN' | 'ACKNOWLEDGED';
 
 export interface OfflineReviewDto {
@@ -197,6 +225,39 @@ export interface PosSessionDto {
   notes: string | null;
   /** ADR-0076 D-6: late synced sales of a closed shift; absent/null when none. */
   lateSyncedSales?: LateSyncedSalesDto | null;
+  /** ADR-0084 A-1: the till's safe; null = this till has none, so no safe drop or added float. */
+  safeAccountName?: string | null;
+  /** The company counts the drawer by note and coin at close. */
+  countByDenomination?: boolean;
+  /** What was counted at close, per payment type. */
+  counts?: PosSessionCountDto[] | null;
+  varianceReason?: string | null;
+  reconciledByName?: string | null;
+  /** The cash difference is above the company's limit. Sent only to someone who may reconcile. */
+  needsVarianceReason?: boolean | null;
+}
+
+/** ADR-0084 A-5: one payment type's count. `systemAmount` is null when withheld (blind count). */
+export interface PosSessionCountDto {
+  tenderType: PosTenderType;
+  amount: number | string;
+  systemAmount?: number | string | null;
+  denominations?: PosDenominationDto[] | null;
+}
+
+export interface PosDenominationDto {
+  value: number;
+  quantity: number;
+}
+
+/** ADR-0084 A-3: cash added to the drawer from the safe. */
+export interface PosTopUpDto {
+  uid: string;
+  amount: number | string;
+  note?: string | null;
+  recordedAt?: string | null;
+  recordedByName?: string | null;
+  approvedByName?: string | null;
 }
 
 // ── XReadDto ──────────────────────────────────────────────────────────────────
@@ -216,6 +277,13 @@ export interface XReadDto {
   /** Null when withheld from a reader who may not settle the till (POS-04). */
   expectedCashAmount: string | null;
   invoiceCount: number;
+  /** ADR-0084 A-4: cash moved to the safe (part of the payouts total) and cash added from it. */
+  safeDropTotal?: number | string | null;
+  topUpTotal?: number | string | null;
+  counts?: PosSessionCountDto[] | null;
+  payoutSubtotals?: PosPayoutSubtotalDto[] | null;
+  /** ADR-0085 A-5: tips by payment type; not part of sales. */
+  tips?: { tenderType: string; amount: number }[] | null;
 }
 
 // ── ZReadDto ──────────────────────────────────────────────────────────────────
@@ -240,6 +308,12 @@ export interface ZReadDto {
   varianceJournalId: string | null;
   invoiceCount: number;
   notes: string | null;
+  safeDropTotal?: number | string | null;
+  topUpTotal?: number | string | null;
+  counts?: PosSessionCountDto[] | null;
+  payoutSubtotals?: PosPayoutSubtotalDto[] | null;
+  /** ADR-0085 A-5: tips by payment type; not part of sales. */
+  tips?: { tenderType: string; amount: number }[] | null;
 }
 
 // ── Request types ─────────────────────────────────────────────────────────────
@@ -248,6 +322,13 @@ export interface CreatePosTillRequest {
   companyUid: string;
   branchId: string;
   name: string;
+  safeAccountUid?: string | null;
+}
+
+/** `safeAccountUid: null` takes the safe off the till. */
+export interface UpdatePosTillRequest {
+  name: string;
+  safeAccountUid: string | null;
 }
 
 export interface OpenSessionRequest {
@@ -261,13 +342,30 @@ export interface PosPayoutRequest {
   reason: string;
 }
 
+/** Body of a safe drop and of an added float (ADR-0084 A-2 / A-3). */
+export interface PosSafeMoveRequest {
+  amount: string;
+  note?: string;
+  /** The supervisor who approved it; adding float needs one unless the caller may reconcile. */
+  authorisedByUid?: string;
+}
+
+export interface CloseCountRequest {
+  tenderType: PosTenderType;
+  amount: string;
+  denominations?: PosDenominationDto[];
+}
+
 export interface CloseSessionRequest {
   countedCashAmount: string;
   notes?: string;
+  /** The CASH entry must equal `countedCashAmount`. */
+  counts?: CloseCountRequest[];
 }
 
 export interface ReconcileSessionRequest {
   notes?: string;
+  varianceReason?: string;
 }
 
 export interface PosSaleLineRequest {
@@ -299,4 +397,58 @@ export interface PosSaleRequest {
   lines: PosSaleLineRequest[];
   tenderedAmount: string;
   notes?: string;
+  /** ADR-0086: sent when the screen shows offer prices. */
+  offersVersion?: number;
+  expectedTotal?: number;
+  pricedAt?: string;
+  billDiscount?: BillDiscountRequest;
+}
+
+// ── Offers and bill discount at the till (ADR-0086) ─────────────────────────
+
+export type BillDiscountReason =
+  | 'DAMAGED' | 'LOYAL_CUSTOMER' | 'BULK_BUY' | 'PRICE_MATCH' | 'ROUNDING' | 'OTHER';
+
+/** `percent` or `amount` (VAT included), never both. */
+export interface BillDiscountRequest {
+  percent?: number;
+  amount?: number;
+  reason: BillDiscountReason;
+  authorisedByUid?: string;
+}
+
+export interface PosQuoteRequest {
+  sessionUid: string;
+  customerId: string;
+  currency: string;
+  lines: PosSaleLineRequest[];
+  billDiscount?: BillDiscountRequest;
+}
+
+export interface PosQuoteLine {
+  lineNo: number;
+  productId: string;
+  unitId: string;
+  unitPrice: number;
+  priceInclusive: boolean;
+  offerId: string | null;
+  offerName: string | null;
+  offerDiscount: number;
+  lineDiscount: number;
+  net: number;
+  vat: number;
+  gross: number;
+}
+
+export interface PosQuoteDto {
+  offersEnabled: boolean;
+  offersVersion: number;
+  pricedAt: string;
+  currency: string;
+  lines: PosQuoteLine[];
+  offerSaving: number;
+  billDiscountAmount: number;
+  net: number;
+  vat: number;
+  gross: number;
 }

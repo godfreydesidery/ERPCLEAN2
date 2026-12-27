@@ -103,9 +103,34 @@ public class RestaurantOrder extends UidEntity {
     @Column(name = "cancel_reason", length = 255)
     private String cancelReason;
 
+    /** What the paid bill carried (ADR-0085 A-3); null when it carried none or is not paid. */
+    @Column(name = "service_charge_amount", precision = 19, scale = 4)
+    private BigDecimal serviceChargeAmount;
+
+    @Column(name = "service_charge_removed_at")
+    private Instant serviceChargeRemovedAt;
+
+    @Column(name = "service_charge_removed_by")
+    private Long serviceChargeRemovedBy;
+
+    /** The manager who approved it at the till; null when the remover had the authority. */
+    @Column(name = "service_charge_authorised_by")
+    private Long serviceChargeAuthorisedBy;
+
+    @Column(name = "service_charge_remove_reason", length = 255)
+    private String serviceChargeRemoveReason;
+
     @Column(name = "notes", length = 500)
     @Setter
     private String notes;
+
+    /** Opened on the main till without internet (V141, ADR-0085 D). */
+    @Column(name = "opened_offline", nullable = false, updatable = false)
+    private boolean openedOffline;
+
+    /** The till's own key for this order; the printed offline number, "|", and a random part. */
+    @Column(name = "offline_client_key", length = 64, updatable = false)
+    private String offlineClientKey;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
@@ -137,6 +162,22 @@ public class RestaurantOrder extends UidEntity {
         this.createdBy         = openedBy;
     }
 
+    /** Marks a NEW order as one a till opened without internet, at the till's time. */
+    public void recordOffline(String clientKey, Instant at) {
+        this.openedOffline    = true;
+        this.offlineClientKey = clientKey;
+        this.openedAt         = at;
+    }
+
+    /** The number the till printed while it had no internet; null for any other order. */
+    public String offlineNumber() {
+        if (offlineClientKey == null) {
+            return null;
+        }
+        int bar = offlineClientKey.indexOf('|');
+        return bar < 0 ? offlineClientKey : offlineClientKey.substring(0, bar);
+    }
+
     /** Moves a dine-in order to another table. A takeaway has no table to move. */
     /** The waiter who holds the order now: the last one it was transferred to, else its opener. */
     public Long currentWaiter() {
@@ -157,7 +198,8 @@ public class RestaurantOrder extends UidEntity {
 
     public void moveToTable(Long tableId) {
         if (orderType != RestaurantOrderType.DINE_IN) {
-            throw new IllegalArgumentException("A takeaway order is not at a table.");
+            throw new IllegalArgumentException((orderType == RestaurantOrderType.DELIVERY ? "A delivery" : "A takeaway")
+                    + " order is not at a table.");
         }
         this.restaurantTableId = tableId;
     }
@@ -178,6 +220,29 @@ public class RestaurantOrder extends UidEntity {
         this.billedTotalAmount = grossTotal;
         this.billedAt          = at;
         this.billPrintCount    = (billPrintCount == null ? 0 : billPrintCount) + 1;
+    }
+
+    public boolean isServiceChargeRemoved() {
+        return serviceChargeRemovedAt != null;
+    }
+
+    public void removeServiceCharge(String reason, Long by, Long authorisedBy, Instant at) {
+        this.serviceChargeRemovedAt    = at;
+        this.serviceChargeRemovedBy    = by;
+        this.serviceChargeAuthorisedBy = authorisedBy;
+        this.serviceChargeRemoveReason = reason;
+    }
+
+    public void restoreServiceCharge() {
+        this.serviceChargeRemovedAt    = null;
+        this.serviceChargeRemovedBy    = null;
+        this.serviceChargeAuthorisedBy = null;
+        this.serviceChargeRemoveReason = null;
+    }
+
+    /** Records the charge the paid bill carried; zero is kept as none. */
+    public void recordServiceCharge(BigDecimal charged) {
+        this.serviceChargeAmount = charged == null || charged.signum() == 0 ? null : charged;
     }
 
     public void markPaid(Long invoiceId, String invoiceUid, Instant at) {

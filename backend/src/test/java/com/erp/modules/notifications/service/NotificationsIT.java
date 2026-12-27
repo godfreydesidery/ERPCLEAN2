@@ -2,6 +2,8 @@ package com.erp.modules.notifications.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.erp.modules.ar.domain.entity.ArInvoice;
+import com.erp.modules.ar.domain.enums.ArInvoiceSource;
 import com.erp.modules.notifications.domain.dto.NotificationDto;
 import com.erp.modules.notifications.domain.dto.NotificationPreferenceDto;
 import com.erp.modules.notifications.domain.dto.SetPreferenceRequest;
@@ -21,6 +23,8 @@ import com.erp.platform.security.RequestContext;
 import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import jakarta.persistence.EntityManager;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -36,13 +40,15 @@ import org.springframework.data.domain.PageRequest;
  * 1. NotificationRaiser fan-out — creates IN_APP rows, respects company-enabled flag.<br>
  * 2. NotificationInboxService — listInbox, unreadCount, markRead.<br>
  * 3. NotificationPreferenceService — setPreference upsert, mute-suppression in subsequent raise.<br>
- * 4. NotificationTypeSeeder — seeds 6 rows for a new company.<br>
+ * 4. NotificationTypeSeeder — seeds 7 rows for a new company.<br>
  * 5. NotificationTypeService — setCompanyTypeState toggle.
  */
 class NotificationsIT extends PostgresIntegrationTest {
 
     @Autowired NotificationTypeSeeder      typeSeeder;
     @Autowired NotificationRaiser          raiser;
+    @Autowired NotificationScanner         scanner;
+    @Autowired NotificationNames           names;
     @Autowired NotificationInboxService    inboxService;
     @Autowired NotificationPreferenceService prefService;
     @Autowired NotificationTypeService     typeService;
@@ -99,13 +105,13 @@ class NotificationsIT extends PostgresIntegrationTest {
 
     @Test
     void seeder_creates6TypesForCompany() {
-        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(6);
+        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(7);
     }
 
     @Test
     void seeder_isIdempotent() {
         typeSeeder.seedDefaults(companyId); // second call
-        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(6);
+        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(7);
     }
 
     // ---- NotificationRaiser ----
@@ -151,6 +157,66 @@ class NotificationsIT extends PostgresIntegrationTest {
         assertThat(inbox).isNotEmpty();
         assertThat(inbox.get(0).typeKey()).isEqualTo("GOODS_RECEIVED");
         assertThat(inbox.get(0).read()).isFalse();
+    }
+
+    // ---- Scanner ----
+
+    /**
+     * Through {@code scan()}, as the schedule calls it. The scan methods used to be called without a
+     * transaction, so every notice was refused and nothing ever reached an inbox.
+     */
+    @Test
+    void scan_raisesOverdueNoticeOnce_withInvoiceNumber() {
+        grantArView();
+        txTemplate.executeWithoutResult(s -> {
+            em.createNativeQuery("INSERT INTO customers (uid, company_id, code, party_type, customer_kind, display_name) "
+                    + "VALUES ('CUST-SCAN-01', :cid, 'C-SCAN', 'BUSINESS', 'CREDIT_ACCOUNT', 'Asha Stores')")
+                    .setParameter("cid", companyId).executeUpdate();
+            Long customerId = ((Number) em.createNativeQuery(
+                    "SELECT id FROM customers WHERE uid='CUST-SCAN-01'").getSingleResult()).longValue();
+            em.persist(new ArInvoice(companyId, branchId, customerId, ArInvoiceSource.OPENING_BALANCE, null,
+                    "INV-SCAN-1", new BigDecimal("500.00"), "TZS",
+                    LocalDate.now().minusDays(40), LocalDate.now().minusDays(10), userId));
+        });
+
+        scanner.scan();
+        scanner.scan();
+
+        List<NotificationDto> inbox = inboxService
+                .listInbox(userId, companyId, false, PageRequest.of(0, 20)).getContent();
+        assertThat(inbox).singleElement().satisfies(n -> {
+            assertThat(n.typeKey()).isEqualTo("INVOICE_OVERDUE");
+            assertThat(n.title()).contains("INV-SCAN-1");
+        });
+    }
+
+    private void grantArView() {
+        txTemplate.executeWithoutResult(s -> {
+            em.createNativeQuery("INSERT INTO permissions (code, module, description) "
+                    + "VALUES ('AR.VIEW','ar','View receivables') ON CONFLICT (code) DO NOTHING").executeUpdate();
+            em.createNativeQuery("INSERT INTO roles (uid, code, name, is_system, version) "
+                    + "VALUES ('ROLE-TEST-01','TESTROLE','Test Role',false,0)").executeUpdate();
+            em.createNativeQuery("INSERT INTO role_permission (role_id, permission_id) "
+                    + "SELECT r.id, p.id FROM roles r, permissions p "
+                    + "WHERE r.uid='ROLE-TEST-01' AND p.code='AR.VIEW'").executeUpdate();
+            em.createNativeQuery("INSERT INTO user_role (uid, user_id, role_id, company_id, branch_id, granted_by, version) "
+                    + "SELECT 'UR-TEST-01', :uid, r.id, :cid, :bid, :uid, 0 FROM roles r WHERE r.uid='ROLE-TEST-01'")
+                    .setParameter("uid", userId).setParameter("cid", companyId)
+                    .setParameter("bid", branchId).executeUpdate();
+        });
+    }
+
+    /** The name lookups are plain SQL over other modules' tables: prove each one runs. */
+    @Test
+    void names_unknownDocuments_giveNull_andKnownRowsTheirName() {
+        assertThat(names.goodsReceiptNumber(companyId, "NO-SUCH-UID")).isNull();
+        assertThat(names.deliveryNumber(companyId, "NO-SUCH-UID")).isNull();
+        assertThat(names.approvalDocumentNumber(companyId, "PURCHASE_ORDER", "NO-SUCH-UID")).isNull();
+        assertThat(names.approvalDocumentNumber(companyId, "SALES_ORDER", "NO-SUCH-UID")).isNull();
+        assertThat(names.approvalDocumentNumber(companyId, "OTHER", "NO-SUCH-UID")).isNull();
+        assertThat(names.activeProducts(companyId, List.of(-1L))).isEmpty();
+        assertThat(names.branch(companyId, branchId)).isEqualTo("Main Branch");
+        assertThat(names.user(userId)).isEqualTo("Test User");
     }
 
     // ---- Inbox service ----
@@ -211,6 +277,8 @@ class NotificationsIT extends PostgresIntegrationTest {
                         "notification_preferences, notifications, notification_types " +
                         "RESTART IDENTITY CASCADE")
                         .executeUpdate();
+                em.createNativeQuery("DELETE FROM ar_invoices WHERE document_no='INV-SCAN-1'").executeUpdate();
+                em.createNativeQuery("DELETE FROM customers WHERE uid='CUST-SCAN-01'").executeUpdate();
                 // Roles/permissions created in raiser test
                 em.createNativeQuery(
                         "DELETE FROM user_role WHERE uid='UR-TEST-01'").executeUpdate();

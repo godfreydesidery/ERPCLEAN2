@@ -10,7 +10,6 @@ import { Company } from '../models/company.model';
 import {
   CustomerKind,
   CustomerModel,
-  Money,
   PartyBranch,
   PartyType,
   UpdateCustomerRequest,
@@ -19,6 +18,7 @@ import { BranchService } from '../branch/branch.service';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { CustomerService } from './customer.service';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 import { ArService } from '../ar/ar.service';
 import { ArBalanceDto } from '../ar/models/ar.model';
@@ -28,13 +28,15 @@ type LoadState = 'loading' | 'idle' | 'error';
 
 /**
  * Customer detail + edit screen. Route: /admin/customers/uid/:uid.
- * Edit form: all party fields + credit-limit when CREDIT_ACCOUNT.
+ * Edit form: all party fields; the credit limit is read-only there and changed in the Credit dialog.
  * Branch Associations panel: mirrors user-detail's Branch Assignments.
  * VRN input is only enabled when vatRegistered is true (server enforces, UI guides).
  */
+import { CustomerPointsComponent } from '../sales/rewards/customer-points.component';
+
 @Component({
   selector: 'app-customer-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, ModalComponent, CustomerPointsComponent],
   templateUrl: './customer-detail.component.html',
   styleUrl: './customer-detail.component.scss',
 })
@@ -62,6 +64,8 @@ export class CustomerDetailComponent {
   readonly fTin = signal('');
   readonly fVatRegistered = signal(false);
   readonly fVrn = signal('');
+  readonly fTaxExempt = signal(false);
+  readonly fTaxExemptionRef = signal('');
   readonly fBusinessRegNo = signal('');
   readonly fMobileMoneyNo = signal('');
   readonly fPhone = signal('');
@@ -71,8 +75,6 @@ export class CustomerDetailComponent {
   readonly fRegion = signal('');
   readonly fDistrict = signal('');
   readonly fCustomerKind = signal<CustomerKind>('CASH_WALK_IN');
-  readonly fCreditAmount = signal('');
-  readonly fCreditCurrency = signal('TZS');
   readonly fPaymentTermsDays = signal('');
 
   readonly saving = signal(false);
@@ -81,6 +83,17 @@ export class CustomerDetailComponent {
 
   readonly isCreditAccount = computed(() => this.fCustomerKind() === 'CREDIT_ACCOUNT');
   readonly canManage = computed(() => this.session.hasPermission('CUSTOMER.MANAGE'));
+  /** Limit and hold have their own permission (ADR-0084 C-2). */
+  readonly canManageCredit = computed(() => this.session.hasPermission('CUSTOMER.CREDIT.MANAGE'));
+
+  // ── Credit dialog ──────────────────────────────────────────────────────────
+  readonly creditOpen = signal(false);
+  readonly creditAmount = signal('');
+  readonly creditCurrency = signal('TZS');
+  readonly creditOnHold = signal(false);
+  readonly creditHoldReason = signal('');
+  readonly creditSaving = signal(false);
+  readonly creditError = signal<string | null>(null);
   readonly canAssign = computed(() => this.session.hasPermission('PARTY.BRANCH.ASSIGN'));
 
   // ── Account balance (ARC-21) ───────────────────────────────────────────────
@@ -179,6 +192,8 @@ export class CustomerDetailComponent {
     this.fTin.set(c.tin ?? '');
     this.fVatRegistered.set(c.vatRegistered);
     this.fVrn.set(c.vrn ?? '');
+    this.fTaxExempt.set(c.taxExempt ?? false);
+    this.fTaxExemptionRef.set(c.taxExemptionRef ?? '');
     this.fBusinessRegNo.set(c.businessRegNo ?? '');
     this.fMobileMoneyNo.set(c.mobileMoneyNo ?? '');
     this.fPhone.set(c.phone ?? '');
@@ -188,8 +203,6 @@ export class CustomerDetailComponent {
     this.fRegion.set(c.region ?? '');
     this.fDistrict.set(c.district ?? '');
     this.fCustomerKind.set(c.customerKind);
-    this.fCreditAmount.set(c.creditLimit?.amount ?? '');
-    this.fCreditCurrency.set(c.creditLimit?.currency ?? 'TZS');
     this.fPaymentTermsDays.set(c.paymentTermsDays != null ? String(c.paymentTermsDays) : '');
   }
 
@@ -321,11 +334,6 @@ export class CustomerDetailComponent {
     this.saving.set(true);
     this.saveError.set(null);
 
-    const creditLimit: Money | undefined =
-      this.isCreditAccount() && this.fCreditAmount().trim()
-        ? { amount: this.fCreditAmount().trim(), currency: this.fCreditCurrency().trim() || 'TZS' }
-        : undefined;
-
     const paymentTermsDays =
       this.isCreditAccount() && this.fPaymentTermsDays().trim()
         ? parseInt(this.fPaymentTermsDays().trim(), 10)
@@ -347,8 +355,17 @@ export class CustomerDetailComponent {
       region: this.fRegion().trim() || undefined,
       district: this.fDistrict().trim() || undefined,
       customerKind: this.fCustomerKind(),
-      creditLimit,
+      // Changed only through the Credit dialog; left out, the server would read it as cleared.
+      creditLimit: this.customer()?.creditLimit ?? undefined,
       paymentTermsDays,
+      taxExempt: this.fTaxExempt(),
+      taxExemptionRef: this.fTaxExempt() ? this.fTaxExemptionRef().trim() || undefined : undefined,
+      // Not on this form, but an update that leaves them out clears them.
+      paymentTermsId: this.customer()?.paymentTermsId ?? undefined,
+      country: this.customer()?.country ?? undefined,
+      defaultPriceListId: this.customer()?.defaultPriceListId ?? undefined,
+      defaultAgentId: this.customer()?.defaultAgentId ?? undefined,
+      defaultCurrency: this.customer()?.defaultCurrency ?? undefined,
     };
 
     this.customerService.update(this.uid(), request).subscribe({
@@ -362,6 +379,50 @@ export class CustomerDetailComponent {
         this.saving.set(false);
       },
     });
+  }
+
+  openCredit(c: CustomerModel): void {
+    this.creditAmount.set(this.coerceNumStr(c.creditLimit?.amount));
+    this.creditCurrency.set(c.creditLimit?.currency ?? 'TZS');
+    this.creditOnHold.set(c.onHold === true);
+    this.creditHoldReason.set(c.holdReason ?? '');
+    this.creditError.set(null);
+    this.creditOpen.set(true);
+  }
+
+  saveCredit(): void {
+    if (this.creditSaving()) return;
+    const amount = this.creditAmount().trim();
+    const reason = this.creditHoldReason().trim();
+    const onHold = this.creditOnHold();
+    const problem =
+      amount && !/^\d+(\.\d{1,4})?$/.test(amount)
+        ? 'Enter the credit limit as a number, or leave it empty for no limit.'
+        : onHold && !reason
+          ? 'Say why the customer is on hold.'
+          : null;
+    this.creditError.set(problem);
+    if (problem) return;
+
+    this.creditSaving.set(true);
+    this.customerService
+      .updateCredit(this.uid(), {
+        ...(amount ? { creditLimitAmount: amount, creditLimitCurrency: this.creditCurrency() || 'TZS' } : {}),
+        onHold,
+        ...(onHold ? { holdReason: reason } : {}),
+      })
+      .subscribe({
+        next: (updated) => {
+          this.creditSaving.set(false);
+          this.creditOpen.set(false);
+          this.customer.set(updated);
+          this.alerts.success('Credit saved', updated.displayName);
+        },
+        error: (err: unknown) => {
+          this.creditSaving.set(false);
+          this.creditError.set(this.messageFrom(err, 'Could not save the credit settings. Please try again.'));
+        },
+      });
   }
 
   async archive(): Promise<void> {

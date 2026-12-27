@@ -1300,3 +1300,74 @@ describe('SalesInvoiceDetailComponent — items tracked by serial number', () =>
     expect(text()).not.toContain('IMEI');
   });
 });
+
+// ── Export sale and buyer details (ADR-0082) ────────────────────────────────
+
+describe('SalesInvoiceDetailComponent — sale without VAT', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function make(invoice: Record<string, unknown> = {}, perms = true) {
+    makeBed({ invoice: { ...STUB_INVOICE, ...invoice } as typeof STUB_INVOICE, hasPermission: vi.fn(() => perms) });
+    const markExport = vi.fn(() => of(STUB_INVOICE));
+    (TestBed.inject(SalesService) as unknown as Record<string, unknown>)['markExport'] = markExport;
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { fixture, comp: fixture.componentInstance, markExport,
+      text: () => (fixture.nativeElement as HTMLElement).textContent!.replace(/\s+/g, ' ') };
+  }
+
+  it('needs a document number, then marks the draft as an export', async () => {
+    const { fixture, comp, markExport, text } = await make();
+    expect(text()).toContain('Export sale');
+    comp.toggleExportForm();
+    fixture.detectChanges();
+    comp.submitExport();
+    expect(comp.exportError()).toContain('document number');
+    comp.exportReference.set(' EXP-7 ');
+    comp.submitExport();
+    expect(markExport).toHaveBeenCalledWith('INV-UID-1', 'EXP-7');
+    expect(comp.showExportForm()).toBe(false);
+  });
+
+  it('offers no export on a relieved draft, a finalised invoice, or without permission', async () => {
+    expect((await make({ vatReliefKind: 'EXEMPT_CUSTOMER', vatReliefRef: 'C-1' })).comp.canMarkExport()).toBe(false);
+    TestBed.resetTestingModule();
+    expect((await make({ status: 'FINALISED' })).comp.canMarkExport()).toBe(false);
+    TestBed.resetTestingModule();
+    expect((await make({}, false)).comp.canMarkExport()).toBe(false);
+  });
+
+  it('shows the buyer TIN and VRN and why there is no VAT', async () => {
+    const { text } = await make({
+      status: 'FINALISED', buyerTin: '100-200-300', buyerVrn: '40-000001-A',
+      vatReliefKind: 'EXPORT', vatReliefRef: 'EXP-7',
+    });
+    expect(text()).toContain('100-200-300');
+    expect(text()).toContain('40-000001-A');
+    expect(text()).toContain('Export, document EXP-7');
+  });
+});
+
+describe('SalesInvoiceDetailComponent — offers (ADR-0086)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('names the offer on the line and reprices the draft on request', async () => {
+    makeBed({ lines: [{ ...STUB_LINE, promotionId: '3', promotionName: 'Friday offer',
+      promotionDiscountAmount: 50 } as typeof STUB_LINE] });
+    const refreshOffers = vi.fn(() => of({}));
+    (TestBed.inject(SalesService) as unknown as Record<string, unknown>)['refreshOffers'] = refreshOffers;
+    const fixture = TestBed.createComponent(SalesInvoiceDetailComponent);
+    fixture.componentRef.setInput('uid', 'INV-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Friday offer');
+    expect(fixture.componentInstance.canRefreshOffers()).toBe(true);
+    fixture.componentInstance.refreshOffers();
+    expect(refreshOffers).toHaveBeenCalledWith('INV-UID-1');
+  });
+});

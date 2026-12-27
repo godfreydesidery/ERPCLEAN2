@@ -167,6 +167,22 @@ class ApPaymentReverseIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void reverse_byWhoeverMadeThePayment_isRefused_aSecondPersonMay() {
+        SupplierBillDto bill = openingBalance("OB-REV-005", new BigDecimal("500"), today());
+        signIn("maker");
+        ApPaymentDto paid = paymentService.paySingle(new PaySingleBillRequest(
+                companyUid, bill.uid(), new BigDecimal("500"), today(), "CASH", null));
+
+        assertThatThrownBy(() -> reversalService.reverse(paid.uid(), "Wrong bill"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageStartingWith("Someone else must reverse this payment.");
+        assertThat(cashRows(paid.uid())).hasSize(1);
+
+        signIn("checker");
+        assertThat(reversalService.reverse(paid.uid(), "Wrong bill").reversedAt()).isNotNull();
+    }
+
+    @Test
     void reverse_withoutReason_isRefused() {
         SupplierBillDto bill = openingBalance("OB-REV-003", new BigDecimal("500"), today());
         ApPaymentDto paid = paymentService.paySingle(new PaySingleBillRequest(
@@ -199,6 +215,17 @@ class ApPaymentReverseIT extends PostgresIntegrationTest {
     }
 
     // -------------------------------------------------------------------------
+
+    /** A normal user of this company, created on first use. */
+    private void signIn(String name) {
+        AppUser user = users.findByUsername(name).orElseGet(() -> {
+            AppUser u = new AppUser(name, "x", name);
+            u.setOrganisationId(company.getOrganisation().getId());
+            return users.save(u);
+        });
+        RequestContext.set(new RequestContext.Principal(
+                user.getId(), name, false, company.getId(), branch.getId(), null));
+    }
 
     private void setContext() {
         RequestContext.set(new RequestContext.Principal(

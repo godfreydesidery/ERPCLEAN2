@@ -46,7 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p><b>Permission.</b> Gated by {@code STOCK.IMPORT} — a distinct, higher-privilege capability than
  * the single-record {@code STOCK.ADJUST} (which this handler does not additionally require): a role
  * can be granted mass import without manual adjust, or vice-versa. The optional <b>Unit Cost</b>
- * column additionally requires {@code INVENTORY.OPENING.SET}, because it posts a GL entry.
+ * column additionally requires {@code INVENTORY.OPENING.SET}, because it posts a GL entry. The
+ * reasons follow the same rules as the Adjust screen (ADR-0084 C-1).
  *
  * <p><b>Unit Cost (opening valuation).</b> An ADJUSTMENT can only carry an existing moving average
  * forward — it can never establish one. So stock first brought in through this sheet (rather than a
@@ -144,7 +145,9 @@ public class StockImportHandler implements BulkImportHandler {
                       + "with a note if the product is already valued — a later cost change goes "
                       + "through a purchase or a revaluation, never here."),
                 ColumnSpec.choice(COL_REASON, false,
-                        "Adjustment reason for the difference. Blank = COUNT_CORRECTION.", reasons),
+                        "Adjustment reason for the difference. Blank = COUNT_CORRECTION, which needs "
+                      + "the permission to post stock counts. DAMAGE, EXPIRY, SHRINKAGE and OTHER "
+                      + "cannot lower a quantity: use a write-off.", reasons),
                 ColumnSpec.of(COL_NOTE, false, "Optional note recorded on the adjustment."));
     }
 

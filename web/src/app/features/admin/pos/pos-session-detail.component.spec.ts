@@ -17,6 +17,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { assertA11y } from '../../../../testing/a11y.helper';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import type { PosSessionDto } from './models/pos.model';
@@ -76,6 +77,8 @@ function makeBed(session: PosSessionDto = stubSession, svcOverrides: Record<stri
     getSessionByUid: vi.fn(() => of(session)),
     xRead: vi.fn(() => of(stubXRead)),
     zRead: vi.fn(() => of(stubZRead)),
+    listTopUps: vi.fn(() => of([])),
+    tipBalances: vi.fn(() => of([] as unknown[])),
     recordPayout: vi.fn(() => of(undefined)),
     closeSession: vi.fn(() => of({ ...session, status: 'CLOSED' })),
     reconcileSession: vi.fn(() => of(stubZRead)),
@@ -176,6 +179,41 @@ describe('PosSessionDetailComponent — shift report matches the session status'
     expect(text).toContain('X-Read');
     expect(text).toContain('Mid-Shift Snapshot');
     expect(text).not.toContain('Z-Read');
+  });
+
+  it('shows tips owed, and tip and deposit payouts by name (ADR-0085)', async () => {
+    const { fixture, text } = await renderFor(stubSession, {
+      tipBalances: vi.fn(() => of([
+        { waiterUid: 'W1', waiterName: 'Neema', unpaid: 4500 },
+        { waiterUid: 'W2', waiterName: 'Juma', unpaid: 0 },
+      ])),
+      xRead: vi.fn(() => of({
+        ...stubXRead, totalPayoutsNetAmount: '9000.00',
+        tips: [{ tenderType: 'CASH', amount: 0, count: 0 }, { tenderType: 'MOBILE_MONEY', amount: 2500, count: 1 }],
+        payoutSubtotals: [
+          { payoutType: 'PAID_OUT', amount: 1000, count: 1 },
+          { payoutType: 'TIP_PAYOUT', amount: 3000, count: 1 },
+          { payoutType: 'DEPOSIT_REFUND', amount: 5000, count: 1 },
+        ],
+      })),
+    });
+    expect(text).toContain('Tips not paid out yet');
+    expect(text).toContain('Neema');
+    expect(text).not.toContain('Juma');
+    expect(text).toContain('Tips paid to waiters');
+    expect(text).toContain('Tips (Mobile money)');
+    expect(text).not.toContain('Tips (Cash)');
+    expect(text).toContain('Booking deposits given back');
+    expect(text).not.toContain('TIP_PAYOUT');
+    vi.useRealTimers();
+    await assertA11y(fixture);
+  }, 20_000);
+
+  it('says nothing about tips where there is no restaurant', async () => {
+    const { text } = await renderFor(stubSession, {
+      tipBalances: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 403 }))),
+    });
+    expect(text.toLowerCase()).not.toContain('tips');
   });
 
   it('a CLOSED session hides the mid-shift X-read panel and does not load it', async () => {
@@ -282,4 +320,120 @@ describe('PosSessionDetailComponent — names the cashier, till and branch', () 
 
     expect(overview).not.toContain('Late synced sales');
   });
+});
+
+// ── ADR-0084: counts at close, reason for the difference, no manual refund ────
+
+describe('PosSessionDetailComponent — money controls (ADR-0084)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function render(session: PosSessionDto) {
+    const svc = makeBed(session);
+    const fixture = TestBed.createComponent(PosSessionDetailComponent);
+    fixture.componentRef.setInput('uid', 'SESS1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { svc, fixture, comp: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
+  }
+
+  const closed: PosSessionDto = {
+    ...stubSession, status: 'CLOSED', closedAt: '2025-01-01T18:00:00',
+    countedCashAmount: '740.00', expectedCashAmount: '2750.00', varianceAmount: '-2010.00',
+    needsVarianceReason: true,
+  };
+
+  it('offers no refund as a payout and sends PAID_OUT', async () => {
+    const { svc, fixture, comp, el } = await render(stubSession);
+    comp.togglePayoutForm();
+    fixture.detectChanges();
+    expect(el.querySelector('#payoutForm select')).toBeNull();
+    expect(el.textContent).toContain('use a sales return');
+    comp.payoutAmount.set('50');
+    comp.payoutReason.set('Ice');
+    comp.recordPayout();
+    expect(svc.recordPayout).toHaveBeenCalledWith('SESS1', { payoutType: 'PAID_OUT', amount: '50', reason: 'Ice' });
+  });
+
+  it('closes with a count per payment type, leaving out what was not counted', async () => {
+    const { svc, comp } = await render(stubSession);
+    comp.countedCash.set('740');
+    comp.setOtherCount('CARD', 300);
+    comp.closeSession();
+    expect(svc.closeSession).toHaveBeenCalledWith('SESS1', {
+      countedCashAmount: '740',
+      notes: undefined,
+      counts: [{ tenderType: 'CASH', amount: '740' }, { tenderType: 'CARD', amount: '300' }],
+    });
+  });
+
+  it('works the cash out from notes and coins when the company asks for them', async () => {
+    const { svc, fixture, comp, el } = await render({ ...stubSession, countByDenomination: true });
+    comp.toggleCloseForm();
+    fixture.detectChanges();
+    expect(el.querySelector('#countedCashField')).toBeNull();
+    expect(el.querySelector('#countNotesSwitch')).toBeNull();
+
+    comp.closeSession();
+    expect(svc.closeSession).not.toHaveBeenCalled();
+    expect(comp.closeError()).toContain('Count the notes and coins');
+
+    comp.setDenominationQty(10000, 2);
+    comp.setDenominationQty(500, 3);
+    comp.closeSession();
+    expect(svc.closeSession.mock.calls[0]).toEqual(['SESS1', {
+      countedCashAmount: '21500',
+      notes: undefined,
+      counts: [{
+        tenderType: 'CASH', amount: '21500',
+        denominations: [{ value: 10000, quantity: 2 }, { value: 500, quantity: 3 }],
+      }],
+    }] as never);
+  });
+
+  it('asks for a reason above the limit; notes will do as one', async () => {
+    const { svc, fixture, comp, el } = await render(closed);
+    expect(el.textContent).toContain('Closed, not yet confirmed');
+    comp.toggleReconcileForm();
+    fixture.detectChanges();
+    expect(el.querySelector('#varianceReasonField')?.getAttribute('aria-required')).toBe('true');
+
+    comp.reconcile();
+    expect(svc.reconcileSession).not.toHaveBeenCalled();
+    expect(comp.reconcileError()).toContain('reason');
+
+    comp.varianceReason.set('Wrong change given');
+    comp.reconcile();
+    expect(svc.reconcileSession).toHaveBeenCalledWith('SESS1', { notes: undefined, varianceReason: 'Wrong change given' });
+  });
+
+  it('shows counted against system, and hides the system side from a blind counter', async () => {
+    const seen = await render({
+      ...closed, reconciledByName: 'Neema Juma',
+      counts: [
+        { tenderType: 'CASH', amount: 740, systemAmount: 750, denominations: [{ value: 500, quantity: 1 }] },
+        { tenderType: 'MOBILE_MONEY', amount: 200, systemAmount: 200 },
+      ],
+    });
+    expect(seen.el.textContent).toContain('Mobile money');
+    expect(seen.el.textContent).toContain('-10.00');
+    expect(seen.el.textContent).toContain('Neema Juma');
+    TestBed.resetTestingModule();
+
+    const blind = await render({ ...closed, counts: [{ tenderType: 'CASH', amount: 740 }] });
+    expect(blind.el.textContent).toContain('Counted at close');
+    expect(blind.el.textContent).not.toContain('Difference');
+  });
+
+  it('has no axe violations with the count and reconcile forms open', async () => {
+    vi.useRealTimers();
+    makeBed({ ...stubSession, countByDenomination: true, safeAccountName: 'Main safe' });
+    const fixture = TestBed.createComponent(PosSessionDetailComponent);
+    fixture.componentRef.setInput('uid', 'SESS1');
+    await fixture.whenStable();
+    fixture.componentInstance.toggleCloseForm();
+    fixture.componentInstance.toggleReconcileForm();
+    fixture.componentInstance.togglePayoutForm();
+    await assertA11y(fixture);
+  }, 15_000);
 });

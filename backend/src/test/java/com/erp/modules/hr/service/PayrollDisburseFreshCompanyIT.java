@@ -156,6 +156,39 @@ class PayrollDisburseFreshCompanyIT extends PostgresIntegrationTest {
         assertThat(cashTxnBranch).isEqualTo(arusha.getId());
     }
 
+    /** ADR-0084 B-3: the preparer cannot also release the money; whoever approved and posted it can. */
+    @Test
+    void disburse_byWhoeverPreparedTheRun_isRefused_twoPeopleCanStillRunAPayroll() {
+        CashBankAccount cash = cashAccounts.findByCompanyIdAndIsDefaultTrue(company.getId()).orElseThrow();
+        signIn("maker");
+        PayrollRunDto run = payrollRunService.create(new CreatePayrollRunRequest(
+                (short) 6, (short) 2026, PAY_DATE, arusha.getId()));
+        payrollRunService.calculate(run.uid());
+        signIn("checker");
+        payrollRunService.approve(run.uid());
+        payrollRunService.post(run.uid());
+
+        signIn("maker");
+        assertThatThrownBy(() -> payrollRunService.disburse(run.uid(), new DisburseRequest(cash.getUid(), PAY_DATE)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageStartingWith("Someone else must pay out this run.");
+
+        signIn("checker");
+        assertThat(payrollRunService.disburse(run.uid(), new DisburseRequest(cash.getUid(), PAY_DATE)).status())
+                .isEqualTo(PayrollRunStatus.PAID);
+    }
+
+    /** A normal user of this company, created on first use. */
+    private void signIn(String name) {
+        AppUser user = users.findByUsername(name).orElseGet(() -> {
+            AppUser u = new AppUser(name, "x", name);
+            u.setOrganisationId(company.getOrganisation().getId());
+            return users.save(u);
+        });
+        RequestContext.set(new RequestContext.Principal(
+                user.getId(), name, false, company.getId(), hq.getId(), null));
+    }
+
     /** The user-facing direct entry still refuses a control account — only the system path is open. */
     @Test
     void userDirectEntry_toNetWagesPayable_isStillRefused() {

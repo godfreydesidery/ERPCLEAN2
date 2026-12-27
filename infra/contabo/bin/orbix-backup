@@ -3,7 +3,7 @@
 #   Back up one instance's database to /opt/orbix/<instance>/backups/.
 #   tag: nightly (default, kept 14 days) | predeploy (90 days) | prerestore (30) | manual (30)
 #   The path of the new backup is printed as the LAST line of stdout (orbix-deploy uses it).
-#   Off-server copies are not set up yet (owner: decide later) - see docs/runbooks/contabo-deploy.md.
+#   A nightly backup is then copied, encrypted, off the server (orbix-offsite) once that is set up.
 # shellcheck source=orbix-common.sh
 source /usr/local/lib/orbix/common.sh
 require_root
@@ -41,4 +41,10 @@ esac
 find "$DIR" -name "${DB}_${TAG}_*.dump" -mtime +"$keep" -delete
 
 echo "backup of $INSTANCE ($TAG): $(du -h "$OUT" | cut -f1)" >&2
+
+# The backup above is good whatever happens here: a failed upload is reported, never fatal.
+if [ "$TAG" = nightly ] && [ -s "$ORBIX_ETC/offsite.rclone" ]; then
+  /usr/local/sbin/orbix-offsite copy "$INSTANCE" >&2 \
+    || warn "the backup is on this server, but its off-server copy FAILED (retried tomorrow night)"
+fi
 echo "$OUT"

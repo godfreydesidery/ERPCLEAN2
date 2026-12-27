@@ -12,6 +12,8 @@ import { UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
 import { AccountDto, PostJournalLineRequest, PostJournalRequest } from './models/gl.model';
 import { GlService } from './gl.service';
+import { approvalCheck } from '../approvals/approval-check';
+import { PendingOperationsService } from '../approvals/pending-operations.service';
 import { todayLocal } from '../../../shared/date.util';
 import { manualPostingBlock } from './manual-posting.util';
 
@@ -52,6 +54,7 @@ export class PostJournalComponent {
   private readonly filterOptions = inject(ReportFilterOptionsService);
   private readonly alerts = inject(AlertService);
   private readonly router = inject(Router);
+  private readonly pendingOperations = inject(PendingOperationsService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ────────────────────────────────────────────────────────
@@ -110,6 +113,10 @@ export class PostJournalComponent {
     this.totalDebits() > 0 &&
     this.difference() < 0.000001,
   );
+
+  /** ADR-0084: a journal over the company's limit is sent for approval instead of being posted. */
+  private readonly approval = approvalCheck('MANUAL_JOURNAL', this.totalDebits, this.branchUid);
+  readonly needsApproval = this.approval.required;
 
   readonly canPost = computed(() => this.session.hasPermission('GL.POST'));
 
@@ -256,6 +263,11 @@ export class PostJournalComponent {
     this.posting.set(true);
     this.formError.set(null);
 
+    if (this.needsApproval()) {
+      this.sendForApproval(request);
+      return;
+    }
+
     this.glService.postJournal(request).subscribe({
       next: (created) => {
         this.posting.set(false);
@@ -263,10 +275,30 @@ export class PostJournalComponent {
         this.router.navigate(['/admin/gl/journals/uid', created.uid]);
       },
       error: (err) => {
-        this.formError.set(this.messageFrom(err, 'Could not post journal entry.'));
         this.posting.set(false);
+        this.refused(err, 'Could not post journal entry.');
       },
     });
+  }
+
+  private sendForApproval(request: PostJournalRequest): void {
+    this.pendingOperations.submit('MANUAL_JOURNAL', request).subscribe({
+      next: (op) => {
+        this.posting.set(false);
+        this.alerts.success('Sent for approval', op.summary);
+        void this.router.navigate(['/admin/approvals/waiting/uid', op.uid]);
+      },
+      error: (err: unknown) => {
+        this.posting.set(false);
+        this.refused(err, 'Could not send this for approval.');
+      },
+    });
+  }
+
+  /** Shows why it was refused; a policy may have changed meanwhile, so ask again which button applies. */
+  private refused(err: unknown, fallback: string): void {
+    this.formError.set(this.messageFrom(err, fallback));
+    if (err instanceof HttpErrorResponse && err.status === 409) this.approval.recheck().subscribe();
   }
 
   // ── Display helpers ────────────────────────────────────────────────────────

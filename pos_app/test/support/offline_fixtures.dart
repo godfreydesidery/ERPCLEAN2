@@ -188,7 +188,7 @@ PosTill till({bool allowed = true}) => PosTill(
       offlineAllowed: allowed,
     );
 
-AppData registerApp({bool tillAllowed = true}) => AppData(
+AppData registerApp({bool tillAllowed = true, Set<String> also = const {}}) => AppData(
       phase: AppPhase.register,
       me: Me(
         uid: 'U1',
@@ -197,7 +197,7 @@ AppData registerApp({bool tillAllowed = true}) => AppData(
         isRoot: false,
         activeCompanyUid: 'CO1',
         activeBranchUid: 'BR1',
-        permissions: const {'POS.SALE.CREATE', 'POS.SESSION.OPEN', 'POS.SESSION.CLOSE'},
+        permissions: {'POS.SALE.CREATE', 'POS.SESSION.OPEN', 'POS.SESSION.CLOSE', ...also},
       ),
       context: PosContext(
         organisationUid: 'ORG1',
@@ -237,11 +237,13 @@ class OfflineFixture {
     SecretCipher? cipher,
     BlobStore? store,
     List<Override> extra = const [],
+    AppData? app,
+    OfflineCatalog? cache,
   }) : queue = OfflineQueue(store ?? MemoryBlobStore(), cipher ?? TestCipher()) {
     container = ProviderContainer(overrides: [
-      appControllerProvider.overrideWith(() => StubApp(registerApp(tillAllowed: tillAllowed))),
+      appControllerProvider.overrideWith(() => StubApp(app ?? registerApp(tillAllowed: tillAllowed))),
       offlineQueueProvider.overrideWithValue(queue),
-      offlineCatalogProvider.overrideWithValue(OfflineCatalog(MemoryBlobStore())),
+      offlineCatalogProvider.overrideWithValue(cache ?? OfflineCatalog(MemoryBlobStore())),
       reachabilityProbeProvider.overrideWithValue(() async => reachable ? latency : null),
       ...extra,
     ]);

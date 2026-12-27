@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
-import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
+import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import { SalesInvoiceDto } from '../models/sales.model';
 import {
@@ -14,16 +14,22 @@ import {
   PostedHeldSaleDto,
   OpenSessionRequest,
   PosPayoutRequest,
+  PosSafeMoveRequest,
   PosSaleRequest,
   PosSessionDto,
   PosSessionStatus,
   PosTenderAccountDto,
   PosTillDto,
   PosTillHealthDto,
+  PosTopUpDto,
+  TipBalanceDto,
   ReconcileSessionRequest,
   SetPosTenderAccountRequest,
+  UpdatePosTillRequest,
   XReadDto,
   ZReadDto,
+  PosQuoteDto,
+  PosQuoteRequest,
 } from './models/pos.model';
 
 export interface PagedRows<T> {
@@ -68,6 +74,11 @@ export class PosService {
     return this.http.post<PosTillDto>(this.tillBase, request);
   }
 
+  /** ADR-0084 A-1: rename a till and set or clear its safe. POS.TILL.MANAGE. */
+  updateTill(uid: string, request: UpdatePosTillRequest): Observable<PosTillDto> {
+    return this.http.put<PosTillDto>(`${this.tillBase}/uid/${uid}`, request);
+  }
+
   /** Deactivate till. */
   deleteTill(uid: string): Observable<void> {
     return this.http.delete<void>(`${this.tillBase}/uid/${uid}`);
@@ -97,6 +108,11 @@ export class PosService {
   listTillHealth(companyId: string, branchId: string): Observable<PosTillHealthDto[]> {
     const params = new HttpParams().set('companyId', companyId).set('branchId', branchId);
     return this.http.get<PosTillHealthDto[]>(`${environment.apiBaseUrl}/pos/till-health`, { params });
+  }
+
+  /** Make, or stop making, a till the branch's restaurant main till without internet (POS.TILL.MANAGE). */
+  setTillRestaurantOffline(uid: string, main: boolean): Observable<PosTillDto> {
+    return this.http.put<PosTillDto>(`${this.tillBase}/uid/${uid}/restaurant-offline`, { main });
   }
 
   /** Allow / disallow offline selling on a till (POS.TILL.MANAGE). */
@@ -176,11 +192,47 @@ export class PosService {
     return this.http.post<void>(`${this.sessionBase}/uid/${sessionUid}/payouts`, request);
   }
 
+  /**
+   * ADR-0084 A-2: cash from the drawer to the till's safe. The key is minted once per entry and
+   * reused on every retry: a repeat replays the first result instead of moving the cash twice.
+   */
+  safeDrop(sessionUid: string, request: PosSafeMoveRequest, key: string): Observable<PosTopUpDto | null> {
+    return this.safeMove(sessionUid, 'safe-drops', request, key);
+  }
+
+  /** ADR-0084 A-3: cash from the safe to the drawer. */
+  topUp(sessionUid: string, request: PosSafeMoveRequest, key: string): Observable<PosTopUpDto | null> {
+    return this.safeMove(sessionUid, 'top-ups', request, key);
+  }
+
+  private safeMove(
+    sessionUid: string,
+    path: 'safe-drops' | 'top-ups',
+    request: PosSafeMoveRequest,
+    key: string,
+  ): Observable<PosTopUpDto | null> {
+    return this.http.post<PosTopUpDto | null>(`${this.sessionBase}/uid/${sessionUid}/${path}`, request, {
+      headers: { 'Idempotency-Key': key },
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
+  listTopUps(sessionUid: string): Observable<PosTopUpDto[]> {
+    return this.http.get<PosTopUpDto[]>(`${this.sessionBase}/uid/${sessionUid}/top-ups`, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
   closeSession(sessionUid: string, request: CloseSessionRequest): Observable<PosSessionDto> {
     return this.http.post<PosSessionDto>(`${this.sessionBase}/uid/${sessionUid}/close`, request);
   }
 
   /** Mid-shift snapshot. Server accepts it while OPEN or CLOSED, and 409s once RECONCILED. */
+  /** Tips the branch still owes each waiter (ADR-0085 A-5); they are paid at the till. */
+  tipBalances(sessionUid: string): Observable<TipBalanceDto[]> {
+    return this.http.get<TipBalanceDto[]>(`${this.sessionBase}/uid/${sessionUid}/tips/balances`);
+  }
+
   xRead(sessionUid: string): Observable<XReadDto> {
     return this.http.get<XReadDto>(`${this.sessionBase}/uid/${sessionUid}/x-read`);
   }
@@ -209,6 +261,21 @@ export class PosService {
    * revenue, VAT, COGS and stock issue. That is the shape of the doubled sales-report quantities
    * reported from the field, and it is why this parameter is not optional here.
    */
+  /** ADR-0086: whether the company has offers switched on. */
+  offersSwitch(companyId: string): Observable<{ offersEnabled: boolean }> {
+    return this.http.get<{ offersEnabled: boolean }>(`${environment.apiBaseUrl}/pos/offers`, {
+      params: new HttpParams().set('companyId', companyId),
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
+  /** ADR-0086: the server's price for the basket; records nothing. */
+  quote(request: PosQuoteRequest): Observable<PosQuoteDto> {
+    return this.http.post<PosQuoteDto>(`${this.saleBase}/quote`, request, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
   processSale(request: PosSaleRequest, idempotencyKey: string): Observable<SalesInvoiceDto> {
     return this.http.post<SalesInvoiceDto>(this.saleBase, request, {
       headers: { 'Idempotency-Key': idempotencyKey },

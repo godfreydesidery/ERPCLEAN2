@@ -104,6 +104,21 @@ final class BaseCurrencySql {
                 + " - (COALESCE(l.net_amount, 0) + COALESCE(l.vat_amount, 0)), 0)";
     }
 
+    /**
+     * The part of a line's discount an offer gave (ADR-0086), in face currency and VAT-inclusive
+     * like {@link #lineDiscountFace()}. Zero on a line with no offer.
+     */
+    static String offerSavingFace() {
+        String s = "COALESCE(l.promotion_discount_amount, 0)";
+        return "(CASE WHEN l.price_inclusive THEN " + s + " ELSE " + s + " + ROUND(" + s
+                + " * l.vat_rate, " + INVOICE_SCALE_SQL + ") END)";
+    }
+
+    /** Discount a person gave: everything taken off the line less what an offer gave. */
+    static String manualDiscountFace() {
+        return "GREATEST(" + lineDiscountFace() + " - " + offerSavingFace() + ", 0)";
+    }
+
     /** {@link #lineDiscountFace()} converted to base (see {@link #toBase}). */
     static String lineDiscountToBase(String rateExpr, int baseScale) {
         return toBase(lineDiscountFace(), rateExpr, baseScale);

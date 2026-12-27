@@ -4,47 +4,51 @@ import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../../core/api/api-response.model';
 import { SKIP_UNWRAP } from '../../../../core/api/http-context.tokens';
 import { environment } from '../../../../../environments/environment';
-import { StockBatchDto } from './stock-batch.model';
+import {
+  AssignBatchRequest,
+  BatchChoicesDto,
+  BatchReportRow,
+  BatchReportStatus,
+  BatchReportSummary,
+  BatchTraceDto,
+} from './stock-batch.model';
 
-export interface StockBatchPage {
-  rows: StockBatchDto[];
+export interface BatchReportPage {
+  rows: BatchReportRow[];
   meta: PageMeta;
 }
 
-/**
- * Stock Batch API client (read-only surface).
- * All list methods use SKIP_UNWRAP to read both data and PageMeta.
- * Base: /api/v1/stock-batches
- *
- * NOTE: The backend @RequestParam accepts Long numeric ids (companyId, locationId, productId).
- * Callers must pass the numeric `id` field from the relevant DTO, not the uid.
- */
+export interface BatchReportFilter {
+  branchUid: string;
+  productUid: string;
+  status: BatchReportStatus;
+}
+
 @Injectable({ providedIn: 'root' })
 export class StockBatchService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/stock-batches`;
 
-  getByUid(uid: string): Observable<StockBatchDto> {
-    return this.http.get<StockBatchDto>(`${this.base}/uid/${uid}`);
+  choices(productUid: string, locationUid?: string): Observable<BatchChoicesDto> {
+    let params = new HttpParams().set('productUid', productUid);
+    if (locationUid) params = params.set('locationUid', locationUid);
+    return this.http.get<BatchChoicesDto>(`${this.base}/choices`, { params });
   }
 
-  /** List batches at a given location for a product. All ids are numeric Long ids (strings on wire). */
-  listAtLocation(
-    companyId: string,
-    locationId: string,
-    productId: string,
-    page = 0,
-    size = 20,
-  ): Observable<StockBatchPage> {
-    const params = new HttpParams()
-      .set('companyId', companyId)
-      .set('locationId', locationId)
-      .set('productId', productId)
+  assign(request: AssignBatchRequest): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/assign`, request);
+  }
+
+  report(filter: BatchReportFilter, page = 0, size = 20): Observable<BatchReportPage> {
+    let params = new HttpParams()
+      .set('status', filter.status)
       .set('page', String(page))
       .set('size', String(size));
+    if (filter.branchUid) params = params.set('branchUid', filter.branchUid);
+    if (filter.productUid) params = params.set('productUid', filter.productUid);
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     return this.http
-      .get<ApiResponse<StockBatchDto[]>>(this.base, { params, context })
+      .get<ApiResponse<BatchReportRow[]>>(`${this.base}/report`, { params, context })
       .pipe(
         map((env) => ({
           rows: env.data ?? [],
@@ -53,30 +57,12 @@ export class StockBatchService {
       );
   }
 
-  /**
-   * List batches expiring on or before the given horizon.
-   * horizon: ISO date string 'YYYY-MM-DD'.
-   * Permission: INVENTORY.EXPIRY.VIEW
-   */
-  listExpiring(
-    companyId: string,
-    horizon: string,
-    page = 0,
-    size = 20,
-  ): Observable<StockBatchPage> {
-    const params = new HttpParams()
-      .set('companyId', companyId)
-      .set('horizon', horizon)
-      .set('page', String(page))
-      .set('size', String(size));
-    const context = new HttpContext().set(SKIP_UNWRAP, true);
-    return this.http
-      .get<ApiResponse<StockBatchDto[]>>(`${this.base}/expiring`, { params, context })
-      .pipe(
-        map((env) => ({
-          rows: env.data ?? [],
-          meta: env.meta ?? { page, size, totalElements: env.data?.length ?? 0, totalPages: 1, hasNext: false },
-        })),
-      );
+  summary(): Observable<BatchReportSummary> {
+    return this.http.get<BatchReportSummary>(`${this.base}/report/summary`);
+  }
+
+  trace(productUid: string, lotNumber: string): Observable<BatchTraceDto> {
+    const params = new HttpParams().set('productUid', productUid).set('lotNumber', lotNumber);
+    return this.http.get<BatchTraceDto>(`${this.base}/trace`, { params });
   }
 }

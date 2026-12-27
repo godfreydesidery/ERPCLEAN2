@@ -7,6 +7,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../l10n/l10n.dart';
 import '../models/catalog.dart';
 import '../models/parties.dart';
+import '../models/offers.dart';
+import '../models/pharmacy.dart';
+import '../models/stock_batch.dart';
 import 'cart_controller.dart';
 
 /// One line of a parked basket — enough to ring it again without a server
@@ -21,6 +24,7 @@ class ParkedLine {
     required this.lineDiscountAmount,
     this.saleAmount,
     this.serialNumbers = const [],
+    this.batch,
   });
 
   final Product product;
@@ -35,6 +39,9 @@ class ParkedLine {
   /// ERP ADR-0078 — the units of a tracked line.
   final List<String> serialNumbers;
 
+  /// The batch the cashier picked, null when automatic.
+  final StockBatch? batch;
+
   Map<String, dynamic> toJson() => {
         'product': product.toJson(),
         'unitUid': unitUid,
@@ -43,6 +50,7 @@ class ParkedLine {
         'lineDiscountAmount': lineDiscountAmount,
         'saleAmount': ?saleAmount,
         if (serialNumbers.isNotEmpty) 'serialNumbers': serialNumbers,
+        if (batch != null) 'batch': batch!.toJson(),
       };
 
   factory ParkedLine.fromJson(Map<String, dynamic> j) => ParkedLine(
@@ -55,6 +63,9 @@ class ParkedLine {
         serialNumbers: [
           for (final s in (j['serialNumbers'] as List?) ?? const []) s.toString(),
         ],
+        batch: j['batch'] is Map
+            ? StockBatch.fromJson((j['batch'] as Map).cast<String, dynamic>())
+            : null,
       );
 }
 
@@ -75,6 +86,8 @@ class ParkedSale {
     required this.currency,
     this.customer,
     this.notes,
+    this.prescriptions = const {},
+    this.billDiscount,
   });
 
   final String id;
@@ -83,6 +96,13 @@ class ParkedSale {
   final List<ParkedLine> lines;
   final Customer? customer;
   final String? notes;
+
+  /// Product id → prescription, by uid only (ERP ADR-0087): no patient names,
+  /// reasons or approvals wait on the till.
+  final Map<String, PrescriptionLink> prescriptions;
+
+  /// Kept without its approval, which was for that moment only.
+  final BillDiscount? billDiscount;
 
   /// The on-screen total when parked — a label for the Recall list only.
   final double previewTotal;
@@ -104,6 +124,9 @@ class ParkedSale {
         'notes': notes,
         'previewTotal': previewTotal,
         'currency': currency,
+        if (prescriptions.isNotEmpty)
+          'prescriptions': {for (final e in prescriptions.entries) e.key: e.value.toJson()},
+        'billDiscount': ?billDiscount?.toJson(),
       };
 
   factory ParkedSale.fromJson(Map<String, dynamic> j) => ParkedSale(
@@ -121,6 +144,11 @@ class ParkedSale {
         notes: j['notes']?.toString(),
         previewTotal: (j['previewTotal'] as num?)?.toDouble() ?? 0,
         currency: (j['currency'] ?? '').toString(),
+        prescriptions: {
+          for (final e in ((j['prescriptions'] as Map?) ?? const {}).entries)
+            e.key.toString(): PrescriptionLink.fromJson((e.value as Map).cast<String, dynamic>()),
+        },
+        billDiscount: BillDiscount.fromJson(j['billDiscount']),
       );
 
   /// Snapshot of the active (non-voided) lines of [cart].
@@ -142,12 +170,15 @@ class ParkedSale {
               lineDiscountAmount: l.lineDiscountAmount,
               saleAmount: l.saleAmount,
               serialNumbers: l.serialNumbers,
+              batch: l.batch,
             ),
         ],
         customer: cart.customer,
         notes: cart.notes,
         previewTotal: cart.previewSubtotal,
         currency: cart.currency,
+        prescriptions: cart.dispensing.links,
+        billDiscount: cart.billDiscount,
       );
 }
 

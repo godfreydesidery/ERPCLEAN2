@@ -90,6 +90,45 @@ public class SalesSettingsServiceImpl implements SalesSettingsService {
         if (req.posReturnDays() != null) {
             s.setPosReturnDays(req.posReturnDays());
         }
+        // V133: absent = leave alone, so an older client cannot loosen the expired-stock rule.
+        if (req.expiredStockAction() != null) {
+            s.setExpiredStockAction(req.expiredStockAction());
+        }
+        if (req.allowBatchChoice() != null) {
+            s.setAllowBatchChoice(req.allowBatchChoice());
+        }
+        if (req.nearExpiryDays() != null) {
+            if (req.nearExpiryDays() < 1
+                    || req.nearExpiryDays() > UpdateSalesSettingsRequest.NEAR_EXPIRY_MAX) {
+                throw new IllegalArgumentException(UpdateSalesSettingsRequest.NEAR_EXPIRY_MESSAGE);
+            }
+            s.setNearExpiryDays(req.nearExpiryDays());
+        }
+        // V136: absent = leave alone, so an older client cannot loosen the till cash controls.
+        if (req.posCountByDenomination() != null) {
+            s.setPosCountByDenomination(req.posCountByDenomination());
+        }
+        if (req.posVarianceTolerance() != null) {
+            if (req.posVarianceTolerance().signum() < 0) {
+                throw new IllegalArgumentException(
+                        UpdateSalesSettingsRequest.VARIANCE_TOLERANCE_MESSAGE);
+            }
+            s.setPosVarianceTolerance(req.posVarianceTolerance());
+        }
+        if (req.posAllowSelfReconcile() != null) {
+            s.setPosAllowSelfReconcile(req.posAllowSelfReconcile());
+        }
+        // V147: absent = leave alone.
+        if (req.prescriptionAction() != null) {
+            s.setPrescriptionAction(req.prescriptionAction());
+        }
+        if (req.controlledSecondPerson() != null) {
+            s.setControlledSecondPerson(req.controlledSecondPerson());
+        }
+        // V144: absent = leave alone.
+        if (req.offersEnabled() != null) {
+            s.setOffersEnabled(req.offersEnabled());
+        }
         if (req.currency() != null && !req.currency().isBlank()) {
             s.setCurrency(CurrencyCode.ofNullable(req.currency()));
         }

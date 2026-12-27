@@ -5,6 +5,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+import groovy.json.JsonSlurper
+import java.util.Base64
 import java.util.Properties
 
 // The release signing key, never the debug key (owner, 2026-11-03 - as OrbixPOS). Kept outside
@@ -16,6 +18,23 @@ val keyProperties = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 val hasReleaseKey = keyProperties.getProperty("storeFile") != null
+
+// The server this build is told to use (build-hq.ps1 passes HQ_HOST), or null: then the brand's own.
+val builtForServer: String? = (project.findProperty("dart-defines") as String?)
+    ?.split(",")
+    ?.map { String(Base64.getDecoder().decode(it)) }
+    ?.firstOrNull { it.startsWith("HQ_HOST=") }
+    ?.removePrefix("HQ_HOST=")
+
+// Unencrypted traffic (G-05) is allowed only where it is needed: the generic app (a shop's own
+// server on its local network has no certificate) and a brand whose server is still http://.
+// lib/core/config/hq_config.dart holds the same rule for the app's own requests.
+fun allowsCleartext(brandDir: File): Boolean {
+    if (brandDir.name == "orbix") return true
+    val profile = JsonSlurper().parse(File(brandDir, "brand.json")) as Map<*, *>
+    val server = builtForServer ?: profile["server"]?.toString().orEmpty()
+    return !server.startsWith("https://")
+}
 
 android {
     namespace = "net.otapp.orbix.hq"
@@ -57,6 +76,7 @@ android {
             create(dir.name) {
                 dimension = "brand"
                 if (dir.name != "orbix") applicationIdSuffix = "." + dir.name
+                manifestPlaceholders["usesCleartext"] = allowsCleartext(dir).toString()
             }
         }
     }

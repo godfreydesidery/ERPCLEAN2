@@ -78,6 +78,14 @@ public class PosSessionPayout extends UidEntity {
     @Column(name = "journal_entry_uid", length = 26)
     private String journalEntryUid;
 
+    /** The safe the cash went into (V136, FK → cash_bank_accounts.id); set exactly on a SAFE_DROP. */
+    @Column(name = "safe_account_id", updatable = false)
+    private Long safeAccountId;
+
+    /** Whose tips were paid out (V142, FK → app_users.id); set exactly on a TIP_PAYOUT. */
+    @Column(name = "tip_waiter_id", updatable = false)
+    private Long tipWaiterId;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -124,6 +132,26 @@ public class PosSessionPayout extends UidEntity {
         PosSessionPayout payout = new PosSessionPayout(companyId, branchId, posSessionId,
                 PosPayoutType.REFUND, amount, reason, createdBy);
         payout.sourceInvoiceUid = sourceInvoiceUid;
+        return payout;
+    }
+
+    /** Drawer cash moved into the till's safe (ADR-0084 A-2). */
+    public static PosSessionPayout safeDrop(Long companyId, Long branchId, Long posSessionId,
+                                            BigDecimal amount, String note, Long safeAccountId,
+                                            Long createdBy) {
+        PosSessionPayout payout = new PosSessionPayout(companyId, branchId, posSessionId,
+                PosPayoutType.SAFE_DROP, amount, note, createdBy);
+        payout.safeAccountId = safeAccountId;
+        return payout;
+    }
+
+    /** Tips given to their waiter from the drawer (ADR-0085 A-5). */
+    public static PosSessionPayout tips(Long companyId, Long branchId, Long posSessionId,
+                                        BigDecimal amount, String note, Long waiterId,
+                                        Long createdBy) {
+        PosSessionPayout payout = new PosSessionPayout(companyId, branchId, posSessionId,
+                PosPayoutType.TIP_PAYOUT, amount, note, createdBy);
+        payout.tipWaiterId = waiterId;
         return payout;
     }
 

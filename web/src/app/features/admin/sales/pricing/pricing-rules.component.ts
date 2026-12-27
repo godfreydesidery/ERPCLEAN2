@@ -87,6 +87,8 @@ export class PricingRulesComponent {
   readonly newTierProductUid = signal('');
   readonly newTierPriceListUid = signal('');
   readonly newTierMinQty = signal('');
+  /** ADR-0086: optional upper quantity. */
+  readonly newTierMaxQty = signal('');
   readonly newTierPrice = signal('');
   readonly newTierCurrency = signal('TZS');
   readonly tierSaving = signal(false);
@@ -231,6 +233,7 @@ export class PricingRulesComponent {
     this.newTierProductUid.set('');
     this.newTierPriceListUid.set('');
     this.newTierMinQty.set('');
+    this.newTierMaxQty.set('');
     this.newTierPrice.set('');
     this.newTierCurrency.set('TZS');
   }
@@ -250,6 +253,11 @@ export class PricingRulesComponent {
       this.tierFormError.set('Minimum quantity must be a positive number.');
       return;
     }
+    const maxQty = this.newTierMaxQty().trim();
+    if (maxQty && !(Number(maxQty) >= Number(minQty))) {
+      this.tierFormError.set('Maximum quantity must be empty or at least the minimum quantity.');
+      return;
+    }
     if (!price || isNaN(Number(price)) || Number(price) < 0) {
       this.tierFormError.set('Unit price must be a non-negative number.');
       return;
@@ -264,6 +272,7 @@ export class PricingRulesComponent {
       productUid,
       priceListUid,
       minQty,
+      ...(maxQty ? { maxQty } : {}),
       unitPriceAmount: price,
       currency,
     };

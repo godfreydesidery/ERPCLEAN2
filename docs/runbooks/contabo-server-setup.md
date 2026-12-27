@@ -254,9 +254,10 @@ ss -ltn | grep 5432          # 127.0.0.1, 10.0.0.1 and ::1 only
    `/etc/orbix/` first (§5).
 3. Restore each database from its latest backup with `orbix-restore ... --release <version>`; the
    images come from `ghcr.io`, so any built version can be used.
-4. **Gap:** backups currently live **only on this server**. Losing the server loses them. Until
-   off-server copies are set up (owner decision pending), a rebuild can only restore from whatever
-   copies were made elsewhere by hand.
+   To get a backup that was on the lost server, put `offsite.rclone` from the secrets folder in
+   `/etc/orbix/` (root, 600), then use `orbix-offsite list` and `orbix-offsite fetch`.
+4. **Until `orbix-offsite setup` has been run, backups live only on this server** and losing it loses
+   them. See "Off-server backup copies" in the deploy runbook.
 
 ## 11. Full inventory (as of 2026-12-20)
 
@@ -276,6 +277,7 @@ ss -ltn | grep 5432          # 127.0.0.1, 10.0.0.1 and ::1 only
 | `/opt/orbix/<instance>/deploy.state`, `maintenance.flag` | root | Last deploy record / "updating" page switch |
 | `/opt/orbix/shared/maintenance.html` | root | The "being updated" page |
 | `/etc/orbix/<instance>.conf` | root, 644 | Instance facts for the scripts: Coolify service id, ports, host (no secrets) |
+| `/etc/orbix/offsite.rclone` | root, 600 | Backblaze key and the encryption passwords of the off-server copies (a secret; copy kept in the secrets folder) |
 | `/etc/orbix/coolify-api.token` | root, 600 | Coolify API token (a secret) |
 | `/etc/orbix/coolify-project.uuid`, `coolify-server.uuid` | root, 600 | Coolify ids used by `orbix-setup-instance` |
 | `/data/coolify/services/<uuid>/` | root (parent 700) | Coolify's files for an instance: `docker-compose.yml` (generated) and `.env` = its settings, including the DB password (a secret) |
@@ -337,6 +339,7 @@ the containers, a role can only open the database of the same name (`pg_hba` `sa
 | Change an instance setting | Coolify panel → **Environment Variables** → edit → Restart. Then copy `/data/coolify/services/<uuid>/.env` to the secrets folder |
 | Change ports / memory limit | Re-run `orbix-setup-instance` with the new values (re-renders the compose file and nginx site), then Restart |
 | Back up now | `orbix-backup uat manual` |
+| Off-server copies | `orbix-offsite list uat`; `orbix-offsite fetch uat <file> <folder>` |
 | List backups | `ls -lh /opt/orbix/uat/backups/` |
 | Restore | `orbix-restore uat <file> --confirm uat [--release <version>]` (see the deploy runbook) |
 | Copy a backup to the PC | `scp -i <key> root@5.183.32.37:/opt/orbix/uat/backups/<file> .` |

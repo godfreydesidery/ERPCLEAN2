@@ -66,7 +66,9 @@ class PosOfflinePostHeldSaleTest {
                 mock(PosOfflinePeriodRepository.class), invoices, users, ingestor,
                 mock(ScopeGuard.class), mock(AuditService.class), json,
                 mock(SubscriptionGate.class), cashReclass,
-                mock(com.erp.modules.products.repository.ProductRepository.class));
+                mock(com.erp.modules.products.repository.ProductRepository.class),
+                mock(RestaurantOfflineOrders.class),
+                mock(com.erp.platform.security.PermissionResolver.class));
         RequestContext.set(new RequestContext.Principal(42L, "manager", false, COMPANY, BRANCH,
                 null, 1L));
         session = mock(PosSession.class);

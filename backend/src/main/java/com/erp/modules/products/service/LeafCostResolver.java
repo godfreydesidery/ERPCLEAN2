@@ -35,4 +35,10 @@ public interface LeafCostResolver {
      * @return map of productId to avg_cost; absent = no cost established
      */
     Map<Long, BigDecimal> avgCosts(Long companyId, Long branchId, List<Long> productIds);
+
+    /**
+     * The same costs for every branch of the company, in one query: {@code productId → branchId →
+     * avg_cost}. A branch, or a product, with no established cost is absent.
+     */
+    Map<Long, Map<Long, BigDecimal>> avgCostsByBranch(Long companyId, List<Long> productIds);
 }

@@ -19,19 +19,28 @@ import com.erp.modules.sales.domain.dto.PayoutSubtotalDto;
 import com.erp.modules.sales.domain.dto.PosExpenseRequest;
 import com.erp.modules.sales.domain.dto.PosPayoutDto;
 import com.erp.modules.sales.domain.dto.PosPayoutRequest;
+import com.erp.modules.sales.domain.dto.PosSessionCountDto;
 import com.erp.modules.sales.domain.dto.PosSessionDto;
+import com.erp.modules.sales.domain.dto.PosTopUpDto;
 import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
+import com.erp.modules.sales.domain.dto.SafeCashRequest;
 import com.erp.modules.sales.domain.dto.TenderSubtotalDto;
 import com.erp.modules.sales.domain.dto.TillExpenseCategoryTotalDto;
 import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
+import com.erp.modules.sales.domain.dto.TipBalanceDto;
+import com.erp.modules.sales.domain.dto.TipPayoutRequest;
 import com.erp.modules.sales.domain.dto.SessionReportDto;
+import com.erp.modules.sales.domain.dto.SessionDepositsDto;
+import com.erp.modules.sales.domain.dto.SessionVouchersDto;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
+import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.domain.entity.PosExpenseIdempotency;
 import com.erp.modules.sales.domain.entity.PosSession;
 import com.erp.modules.sales.domain.entity.PosSessionPayout;
 import com.erp.modules.sales.domain.enums.PosPayoutType;
 import com.erp.modules.sales.domain.enums.PosSessionStatus;
+import com.erp.modules.sales.domain.enums.TenderType;
 import com.erp.modules.sales.repository.PosExpenseIdempotencyRepository;
 import com.erp.modules.sales.repository.PosSessionPayoutRepository;
 import com.erp.modules.sales.repository.PosSessionRepository;
@@ -44,6 +53,7 @@ import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.common.domain.Ulid;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
@@ -55,6 +65,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,6 +82,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class PosSessionServiceImpl implements PosSessionService {
+
+    /** Payout types shown on the shift report only when the shift had one. */
+    private static final java.util.Set<PosPayoutType> LISTED_ONLY_WHEN_USED = java.util.EnumSet.of(
+            PosPayoutType.SAFE_DROP, PosPayoutType.TIP_PAYOUT, PosPayoutType.DEPOSIT_REFUND);
 
     private static final Logger log = LoggerFactory.getLogger(PosSessionServiceImpl.class);
 
@@ -137,17 +152,18 @@ public class PosSessionServiceImpl implements PosSessionService {
     private static final String READ_APPROVAL_PERMISSION = "POS.SESSION.RECONCILE";
 
     /**
-     * POS-02: the authority a cash REFUND payout needs - the same one a sale reversal needs
-     * ({@code PosSaleServiceImpl.REVERSAL_AUTHORITY_PERMISSION}). A refund payout hands cash back
-     * with no reversal of revenue, VAT, stock or GL, so it must never rest on a cashier's own say-so.
-     */
-    static final String REFUND_PAYOUT_APPROVAL_PERMISSION = "SALES.INVOICE.VOID";
-
-    /**
      * POS-05: the authority that approves a paid-out or till expense - the manager who settles the
      * till ({@code POS.SESSION.RECONCILE}: BRANCH_MANAGER holds it, CASHIER does not).
      */
     static final String PAYOUT_APPROVAL_PERMISSION = "POS.SESSION.RECONCILE";
+
+    /** Keep the keys of drops and top-ups apart from the till expenses' own (ADR-0084). */
+    private static final String SAFE_DROP_KEY = "drop:";
+    private static final String TIP_PAYOUT_KEY = "tips:";
+    private static final String TOP_UP_KEY    = "topup:";
+
+    /** {@code pos_sessions.variance_reason} is VARCHAR(255) (V136). */
+    private static final int MAX_VARIANCE_REASON_LENGTH = 255;
 
     /** Audit values for how a payout was authorised (POS-05). */
     private static final String PAYOUT_AUTH_SELF     = "SELF";
@@ -255,6 +271,33 @@ public class PosSessionServiceImpl implements PosSessionService {
     }
 
     /**
+     * ADR-0084: the safe, top-ups, counts and reconcile rules. Setter-injected like the others, but
+     * required: only the hand-built unit tests run without it.
+     */
+    private TillCashStore tillCash;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setTillCash(TillCashStore tillCash) {
+        this.tillCash = tillCash;
+    }
+
+    /** ADR-0085 A-5: waiters' tips held in the drawer. */
+    private RestaurantTipStore tips;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setTips(RestaurantTipStore tips) {
+        this.tips = tips;
+    }
+
+    /** ADR-0085 C-2: booking deposits taken and used on a shift. */
+    private RestaurantDepositLedger deposits;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDeposits(RestaurantDepositLedger deposits) {
+        this.deposits = deposits;
+    }
+
+    /**
      * The Session Report's extra reads (open bills) and the reports' branch rule — setter-injected
      * for the same reason as {@link #setZReadBreakdown}: the constructor and its hand-built unit
      * tests stay unchanged.
@@ -341,6 +384,15 @@ public class PosSessionServiceImpl implements PosSessionService {
         if (sessions.findByPosTillIdAndStatus(till.getId(), PosSessionStatus.OPEN).isPresent()) {
             throw new ConflictException("This till already has an OPEN session.");
         }
+        // ADR-0084 A-7: one shift per cashier, so one person answers for each drawer. A shift
+        // opened offline is created by the sync, not here, and is never refused.
+        sessions.findFirstByCompanyIdAndCashierIdAndStatus(till.getCompanyId(), actorId(),
+                PosSessionStatus.OPEN).ifPresent(mine -> {
+                    String name = tills.findByCompanyIdAndId(till.getCompanyId(), mine.getPosTillId())
+                            .map(t -> t.getName()).orElse("another till");
+                    throw new ConflictException("You already have a shift open on " + name
+                            + ". Close it before you open another.");
+                });
 
         var session = new PosSession(till.getCompanyId(), till.getBranchId(), till.getId(),
                 actorId(), numberGen.nextPosSession(till.getCompanyId()),
@@ -372,14 +424,15 @@ public class PosSessionServiceImpl implements PosSessionService {
         // for a cashier name and the repositories for a till and a branch per session — an N+1 that
         // grows with the page size, for what is three small lookups.
         SessionLabels labels = labelsFor(page.getContent());
-        return page.map(s -> toDto(s, labels));
+        SettleView view = settleView(companyId);
+        return page.map(s -> toDto(s, labels, view, null, null));
     }
 
     @Override
     public PosPayoutDto recordPayout(String sessionUid, PosPayoutRequest req) {
         var session = requireSession(sessionUid);
         scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
-        requireOpen(session);
+        requireOpenLocked(session);
 
         // An EXPENSE is a separately-permissioned capability (POS.EXPENSE.RECORD) and must carry a
         // category, so it cannot be filed through the generic payout form — otherwise anyone who can
@@ -389,9 +442,23 @@ public class PosSessionServiceImpl implements PosSessionService {
                     "Record a till expense on the expense form so it can be filed under a"
                     + " category and charged to the right account.");
         }
+        if (req.payoutType() == PosPayoutType.SAFE_DROP) {
+            throw new ConflictException("Use Safe drop to move cash from the till to the safe.");
+        }
+        if (req.payoutType() == PosPayoutType.TIP_PAYOUT) {
+            throw new ConflictException("Use Pay tips to give a waiter their tips.");
+        }
+        if (req.payoutType() == PosPayoutType.DEPOSIT_REFUND) {
+            throw new ConflictException("Give a deposit back from its reservation or customer.");
+        }
+        // ADR-0084 A-8: a refund goes through a return, which reverses the sale, its VAT and stock.
+        if (req.payoutType() == PosPayoutType.REFUND) {
+            throw new ConflictException("To give a customer their money back, return the items or"
+                    + " reverse the sale from Today's sales.");
+        }
 
         String reason = requireReason(req.reason());
-        PayoutApproval approval = requirePayoutAuthority(session, req.payoutType(),
+        PayoutApproval approval = requirePayoutAuthority(session, req.payoutType().name(), false,
                 req.authorisedByUid());
         var payout = new PosSessionPayout(session.getCompanyId(), session.getBranchId(),
                 session.getId(), req.payoutType(), req.amount(),
@@ -445,14 +512,14 @@ public class PosSessionServiceImpl implements PosSessionService {
             }
         }
 
-        requireOpen(session);
+        requireOpenLocked(session);
         String category = requireCategory(req.category());
         String reason   = requireReason(req.reason());
         if (!keyed) {
             rejectRepeatedExpense(session, req.amount(), category, reason);
         }
-        PayoutApproval approval = requirePayoutAuthority(session, PosPayoutType.EXPENSE,
-                req.authorisedByUid());
+        PayoutApproval approval = requirePayoutAuthority(session, PosPayoutType.EXPENSE.name(),
+                false, req.authorisedByUid());
 
         var payout = PosSessionPayout.expense(session.getCompanyId(), session.getBranchId(),
                 session.getId(), req.amount(), category, reason, actorId());
@@ -464,6 +531,324 @@ public class PosSessionServiceImpl implements PosSessionService {
             expenseIdempotency.stampPayoutUid(companyId, key, recorded.uid());
         }
         return recorded;
+    }
+
+    // ---- Safe drops and float top-ups (ADR-0084 A-2, A-3) ------------------------
+
+    @Override
+    public PosPayoutDto recordSafeDrop(String sessionUid, String idempotencyKey,
+                                       SafeCashRequest req) {
+        var session = requireSession(sessionUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
+        String key = SAFE_DROP_KEY + requireMoveKey(idempotencyKey, SAFE_DROP_KEY);
+        PosSessionStatus status = tillCash.lock(session);
+        String recorded = claimOrReplay(session, key);
+        if (recorded != null) {
+            return payouts.findByUid(recorded).map(PosSessionServiceImpl::toDto)
+                    .orElseThrow(PosSessionServiceImpl::moveInFlight);
+        }
+        requireOpen(session, status);
+        TillCashStore.Safe safe = requireSafe(session);
+        PayoutApproval approval = requirePayoutAuthority(session, PosPayoutType.SAFE_DROP.name(),
+                false, req.authorisedByUid());
+
+        PosSessionPayout drop = payouts.save(PosSessionPayout.safeDrop(session.getCompanyId(),
+                session.getBranchId(), session.getId(), req.amount(), blankToNull(req.note()),
+                safe.id(), actorId()));
+        drop.markPostedToGl(safe.glAccountId(),
+                postSafeMove(session, drop.getUid(), safe, req.amount(), true));
+        auditPayout(drop, approval);
+        expenseIdempotency.stampPayoutUid(session.getCompanyId(), key, drop.getUid());
+        return toDto(drop);
+    }
+
+    @Override
+    public PosTopUpDto recordTopUp(String sessionUid, String idempotencyKey, SafeCashRequest req) {
+        var session = requireSession(sessionUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
+        String key = TOP_UP_KEY + requireMoveKey(idempotencyKey, TOP_UP_KEY);
+        PosSessionStatus status = tillCash.lock(session);
+        String recorded = claimOrReplay(session, key);
+        if (recorded != null) {
+            return topUp(session, recorded);
+        }
+        requireOpen(session, status);
+        TillCashStore.Safe safe = requireSafe(session);
+        PayoutApproval approval =
+                requirePayoutAuthority(session, "TOP_UP", true, req.authorisedByUid());
+        Long approvedBy = approval.uid() == null ? actorId()
+                : userLookup.idByUid(approval.uid()).orElse(null);
+
+        String uid = Ulid.next();
+        String journalUid = postSafeMove(session, uid, safe, req.amount(), false);
+        tillCash.saveTopUp(session, uid, safe, req.amount(), blankToNull(req.note()), approvedBy,
+                journalUid, actorId());
+        audit.record(AuditEvent.of(AuditActions.POS_SESSION_TOP_UP, "pos_sessions",
+                session.getId(), session.getUid()).detail(Map.of(
+                        "topUpUid", uid,
+                        "amount", req.amount().toPlainString(),
+                        "glEntryUid", journalUid,
+                        "authorisation", approval.mode(),
+                        "authorisedByUid", approval.uid() == null ? "" : approval.uid())));
+        expenseIdempotency.stampPayoutUid(session.getCompanyId(), key, uid);
+        return topUp(session, uid);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PosTopUpDto> listTopUps(String sessionUid) {
+        var session = requireSession(sessionUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
+        return tillCash.topUps(session);
+    }
+
+    // ---- Waiters' tips (ADR-0085 A-5) -----------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<TipBalanceDto> tipBalances(String sessionUid) {
+        var session = requireSession(sessionUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
+        return tips.balances(session.getCompanyId(), session.getBranchId());
+    }
+
+    @Override
+    public PosPayoutDto payTips(String sessionUid, String idempotencyKey, TipPayoutRequest req) {
+        var session = requireSession(sessionUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
+        Long companyId = session.getCompanyId();
+        String key = TIP_PAYOUT_KEY + requireMoveKey(idempotencyKey, TIP_PAYOUT_KEY);
+        PosSessionStatus status = tillCash.lock(session);
+        String recorded = claimOrReplay(session, key);
+        if (recorded != null) {
+            return payouts.findByUid(recorded).map(PosSessionServiceImpl::toDto)
+                    .orElseThrow(PosSessionServiceImpl::moveInFlight);
+        }
+        requireOpen(session, status);
+        Long waiterId = userLookup.idByUid(req.waiterUid())
+                .orElseThrow(() -> new NotFoundException("Waiter not found."));
+        PayoutApproval approval = requirePayoutAuthority(session, PosPayoutType.TIP_PAYOUT.name(),
+                false, req.authorisedByUid());
+
+        tips.lockWaiter(waiterId);
+        BigDecimal unpaid = tips.unpaid(companyId, session.getBranchId(), waiterId);
+        if (req.amount().compareTo(unpaid) > 0) {
+            throw new ConflictException(unpaid.signum() <= 0
+                    ? "This waiter has no unpaid tips in this branch."
+                    : "This waiter has only " + unpaid.stripTrailingZeros().toPlainString()
+                            + " in unpaid tips.");
+        }
+        requireInDrawer(session, req.amount(), "There is not enough cash in this till to pay these"
+                + " tips. Add cash to the till first, or pay from another till.");
+
+        PosSessionPayout payout = payouts.save(PosSessionPayout.tips(companyId,
+                session.getBranchId(), session.getId(), req.amount(), "Tips", waiterId, actorId()));
+        postCashOwed(session, payout, GlConfigKey.TIPS_PAYABLE,
+                "Tips paid " + session.getSessionNumber(),
+                "These tips could not be recorded in the accounts, so no cash was taken out. Ask your"
+                        + " accountant to check the cash and tips account setup, then try again.");
+        auditPayout(payout, approval);
+        expenseIdempotency.stampPayoutUid(companyId, key, payout.getUid());
+        return toDto(payout);
+    }
+
+    /** Refuses more than the drawer should hold, without saying what that is (POS-04). */
+    private void requireInDrawer(PosSession session, BigDecimal amount, String message) {
+        BigDecimal inDrawer = expectedCash(session, computeCashTenderTotal(session),
+                payouts.totalPayoutsForSession(session.getId()));
+        if (amount.compareTo(inDrawer) > 0) {
+            throw new ConflictException(message);
+        }
+    }
+
+    /** DR what was owed / CR cash, dated today, in this transaction; and the cash book is told. */
+    private void postCashOwed(PosSession session, PosSessionPayout payout, GlConfigKey owedKey,
+                              String what, String refusal) {
+        Long companyId = session.getCompanyId();
+        String journalUid;
+        try {
+            Long owed = glConfig.resolve(companyId, owedKey).getId();
+            Long cash = glConfig.resolve(companyId, GlConfigKey.CASH).getId();
+            String currency = companies.findScopedById(companyId)
+                    .map(c -> c.getBaseCurrency()).orElse("TZS");
+            journalUid = glPosting.post(new JournalEntryDraft(companyId, session.getBranchId(),
+                    calendar.today(companyId), what, JournalSourceType.CASH_DIRECT, payout.getUid(),
+                    null, actorId(), List.of(
+                            new LineDraft(owed, payout.getAmount(), BigDecimal.ZERO, currency, what),
+                            new LineDraft(cash, BigDecimal.ZERO, payout.getAmount(), currency,
+                                    what)))).uid();
+            payout.markPostedToGl(owed, journalUid);
+        } catch (RuntimeException ex) {
+            log.warn("{} GL posting failed for company={}: {}", what, companyId, ex.toString());
+            throw new ConflictException(refusal);
+        }
+        publishCashMoved(session, payout.getId(), payout.getUid(),
+                com.erp.modules.sales.domain.dto.PosCashMovedPayload.KIND_PAYOUT, journalUid, what);
+    }
+
+    // ---- Booking deposits (ADR-0085 C-2) ----------------------------------------------
+
+    @Override
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public PosPayoutDto payDepositBack(String sessionUid, BigDecimal amount, String reason,
+                                       String approverUid) {
+        var session = requireSession(sessionUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
+        requireOpen(session, tillCash.lock(session));
+        requireInDrawer(session, amount, "There is not enough cash in this till to give this deposit"
+                + " back. Add cash to the till first, or use another till.");
+        PosSessionPayout payout = payouts.save(new PosSessionPayout(session.getCompanyId(),
+                session.getBranchId(), session.getId(), PosPayoutType.DEPOSIT_REFUND, amount,
+                shorten(reason), actorId()));
+        postCashOwed(session, payout, GlConfigKey.CUSTOMER_DEPOSITS,
+                "Deposit given back " + session.getSessionNumber(),
+                "This deposit could not be recorded in the accounts, so no cash was taken out. Ask"
+                        + " your accountant to check the cash and customer deposits account setup,"
+                        + " then try again.");
+        auditPayout(payout, approverUid == null ? new PayoutApproval(PAYOUT_AUTH_SELF, null, null)
+                : new PayoutApproval(PAYOUT_AUTH_APPROVED, null, approverUid));
+        return toDto(payout);
+    }
+
+    private static String shorten(String reason) {
+        return reason.length() <= 255 ? reason : reason.substring(0, 255);
+    }
+
+    private SessionDepositsDto depositsOf(PosSession session) {
+        return deposits == null ? SessionDepositsDto.NONE : deposits.ofSession(session);
+    }
+
+    /** A setter so hand-built services keep compiling. */
+    private RewardsStore rewards;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRewards(RewardsStore rewards) {
+        this.rewards = rewards;
+    }
+
+    /** ADR-0086: voucher money, by how it was paid, less what was handed back. */
+    private Map<TenderType, BigDecimal> voucherMoneyOf(PosSession session) {
+        Map<TenderType, BigDecimal> money = new EnumMap<>(TenderType.class);
+        if (rewards != null) {
+            for (var m : rewards.voucherMoneyOfShift(session.getCompanyId(), session.getId())) {
+                money.merge(TenderType.valueOf(m.tenderType()),
+                        "SOLD".equals(m.type()) ? m.amount() : m.amount().negate(),
+                        BigDecimal::add);
+            }
+        }
+        return money;
+    }
+
+    private SessionVouchersDto vouchersOf(PosSession session, List<TenderSubtotalDto> tendered) {
+        if (rewards == null) {
+            return SessionVouchersDto.NONE;
+        }
+        List<TenderSubtotalDto> sold = new java.util.ArrayList<>();
+        BigDecimal cancelledCash = BigDecimal.ZERO;
+        for (var m : rewards.voucherMoneyOfShift(session.getCompanyId(), session.getId())) {
+            if ("SOLD".equals(m.type())) {
+                sold.add(new TenderSubtotalDto(TenderType.valueOf(m.tenderType()), m.amount()));
+            } else if (TenderType.CASH.name().equals(m.tenderType())) {
+                cancelledCash = cancelledCash.add(m.amount());
+            }
+        }
+        return new SessionVouchersDto(sold, cancelledCash,
+                subtotal(tendered, TenderType.VOUCHER), subtotal(tendered, TenderType.POINTS));
+    }
+
+    private static BigDecimal subtotal(List<TenderSubtotalDto> tendered, TenderType tender) {
+        return tendered.stream().filter(t -> t.tenderType() == tender)
+                .map(TenderSubtotalDto::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** What the shift took in tips, by payment type; none for a shift that took none. */
+    private Map<TenderType, BigDecimal> tipsOf(PosSession session) {
+        return tips == null ? Map.of() : tips.ofSession(session);
+    }
+
+    private List<TenderSubtotalDto> tipSubtotals(PosSession session) {
+        return tipsOf(session).entrySet().stream()
+                .map(t -> new TenderSubtotalDto(t.getKey(), t.getValue())).toList();
+    }
+
+    private PosTopUpDto topUp(PosSession session, String uid) {
+        return tillCash.topUps(session).stream().filter(t -> t.uid().equals(uid)).findFirst()
+                .orElseThrow(PosSessionServiceImpl::moveInFlight);
+    }
+
+    private TillCashStore.Safe requireSafe(PosSession session) {
+        return tillCash.safeOf(session.getCompanyId(), session.getPosTillId())
+                .orElseThrow(() -> new ConflictException("This till has no safe it can use. Ask a"
+                        + " manager to choose one in the till's settings."));
+    }
+
+    private static String requireMoveKey(String raw, String prefix) {
+        String key = raw == null ? "" : raw.trim();
+        if (key.isEmpty() || prefix.length() + key.length() > MAX_IDEMPOTENCY_KEY_LENGTH) {
+            throw new IllegalArgumentException("The till did not send a usable reference for this"
+                    + " cash movement. Try again; if it keeps happening, report it to support.");
+        }
+        return key;
+    }
+
+    /**
+     * Claims the key, or answers the uid of the movement already recorded under it. Called with the
+     * shift locked, so a retry can only find a finished movement or none.
+     */
+    private String claimOrReplay(PosSession session, String key) {
+        Long companyId = session.getCompanyId();
+        if (expenseIdempotency.tryReserve(companyId, session.getId(), key) == 1) {
+            return null;
+        }
+        PosExpenseIdempotency marker = expenseIdempotency.findByCompanyIdAndIdemKey(companyId, key)
+                .orElseThrow(PosSessionServiceImpl::moveInFlight);
+        if (!session.getId().equals(marker.getPosSessionId())) {
+            throw new ConflictException("This cash movement was already recorded in another shift.");
+        }
+        if (marker.getPayoutUid() == null) {
+            throw moveInFlight();
+        }
+        return marker.getPayoutUid();
+    }
+
+    private static ConflictException moveInFlight() {
+        return PosSaleFlowException.inFlight("This cash movement is still being recorded. Wait a moment,"
+                + " then check the till before entering it again.");
+    }
+
+    /**
+     * Posts cash moving between the drawer and the safe, and tells the cash book. Dated today, like
+     * a payout. The two sides are the company CASH account and the safe's own account.
+     */
+    private String postSafeMove(PosSession session, String moveUid, TillCashStore.Safe safe,
+                                BigDecimal amount, boolean toSafe) {
+        Long companyId = session.getCompanyId();
+        String what = (toSafe ? "Safe drop " : "Float top-up ") + session.getSessionNumber();
+        String journalUid;
+        try {
+            Long cash = glConfig.resolve(companyId, GlConfigKey.CASH).getId();
+            String currency = companies.findScopedById(companyId)
+                    .map(c -> c.getBaseCurrency()).orElse("TZS");
+            journalUid = glPosting.post(new JournalEntryDraft(companyId, session.getBranchId(),
+                    calendar.today(companyId), what, JournalSourceType.CASH_TRANSFER, moveUid, null,
+                    actorId(), List.of(
+                            new LineDraft(toSafe ? safe.glAccountId() : cash, amount,
+                                    BigDecimal.ZERO, currency, what),
+                            new LineDraft(toSafe ? cash : safe.glAccountId(), BigDecimal.ZERO,
+                                    amount, currency, what)))).uid();
+        } catch (RuntimeException ex) {
+            log.warn("{} GL posting failed for company={}: {}", what, companyId, ex.toString());
+            throw new ConflictException("This cash movement could not be recorded in the accounts,"
+                    + " so nothing was saved. Ask your accountant to check the safe and cash account"
+                    + " setup, then try again.");
+        }
+        publishCashMoved(session, session.getId(), moveUid,
+                com.erp.modules.sales.domain.dto.PosCashMovedPayload.KIND_TRANSFER, journalUid, what);
+        return journalUid;
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     /**
@@ -504,7 +889,7 @@ public class PosSessionServiceImpl implements PosSessionService {
 
     /** The one message for "an earlier attempt at this same expense has not finished yet". */
     private static ConflictException expenseInFlight() {
-        return new ConflictException(
+        return PosSaleFlowException.inFlight(
                 "This expense is still being recorded. Wait a moment, then check the till's"
                 + " payout list before entering it again — the cash has not been taken twice.");
     }
@@ -560,17 +945,17 @@ public class PosSessionServiceImpl implements PosSessionService {
     public PosSessionDto closeSession(String sessionUid, CloseSessionRequest req) {
         var session = requireSession(sessionUid);
         scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
-        requireOpen(session);
+        requireOpenLocked(session);
 
-        // Compute expected cash: opening + cash-TENDER total − cash payouts (ADR-0029 D-3).
+        // Compute expected cash: opening + top-ups + cash-TENDER total − cash payouts (ADR-0029 D-3).
         // Only CASH tenders enter the physical drawer — card/mobile-money/cheque never do — so
         // the expected-cash formula must use the net CASH tender total, not invoice gross (busy-day
         // simulation bugfix: previously all tenders inflated "expected cash").
-        // All payouts (REFUND, PAID_OUT) are outflows — subtract the total from expected.
-        BigDecimal cashTenderTotal = computeCashTenderTotal(session);
-        BigDecimal totalPayouts    = payouts.totalPayoutsForSession(session.getId());
-        BigDecimal expected        = session.getOpeningFloatAmount()
-                .add(cashTenderTotal).subtract(totalPayouts);
+        // Cash tips are in the drawer until they are paid out (ADR-0085 A-5); so are cash deposits
+        // taken for bookings, until they are given back (C-2).
+        // All payouts (safe drops included) are outflows — subtract the total from expected.
+        BigDecimal expected = expectedCash(session, computeCashTenderTotal(session),
+                payouts.totalPayoutsForSession(session.getId()));
 
         session.setCountedCashAmount(req.countedCashAmount());
         session.setExpectedCashAmount(expected);
@@ -580,6 +965,18 @@ public class PosSessionServiceImpl implements PosSessionService {
         session.setNotes(req.notes());
         session.setUpdatedAt(Instant.now());
         session.setUpdatedBy(actorId());
+        if (tillCash != null && req.counts() != null && !req.counts().isEmpty()) {
+            Map<TenderType, BigDecimal> system = new EnumMap<>(TenderType.class);
+            computeTenderSubtotals(session).forEach(t -> system.put(t.tenderType(), t.amount()));
+            // Money received besides the sales: a tip by card is on the card machine's total too.
+            tipsOf(session).forEach((tender, amount) -> system.merge(tender, amount, BigDecimal::add));
+            depositsOf(session).taken()
+                    .forEach(t -> system.merge(t.tenderType(), t.amount(), BigDecimal::add));
+            voucherMoneyOf(session).forEach(
+                    (tender, amount) -> system.merge(tender, amount, BigDecimal::add));
+            system.put(TenderType.CASH, expected);
+            tillCash.saveCounts(session, req.counts(), system, actorId());
+        }
 
         audit.record(AuditEvent.of(AuditActions.POS_SESSION_CLOSE, "pos_sessions",
                 session.getId(), session.getUid())
@@ -626,6 +1023,7 @@ public class PosSessionServiceImpl implements PosSessionService {
         if (session.getStatus() != PosSessionStatus.CLOSED) {
             throw new ConflictException("Session must be CLOSED before reconciliation.");
         }
+        String varianceReason = checkReconcileRules(session, req);
 
         // Post variance GL entry if non-zero (ADR-0029 D-4).
         // postVarianceGl propagates on missing GL config — the operator's command fails fast
@@ -646,18 +1044,57 @@ public class PosSessionServiceImpl implements PosSessionService {
         if (req.notes() != null) {
             session.setNotes(req.notes());
         }
+        session.setVarianceReason(varianceReason);
         session.setStatus(PosSessionStatus.RECONCILED);
         session.setReconciledAt(Instant.now());
+        session.setReconciledBy(actorId());
         session.setUpdatedAt(Instant.now());
         session.setUpdatedBy(actorId());
 
         audit.record(AuditEvent.of(AuditActions.POS_SESSION_RECONCILE, "pos_sessions",
                 session.getId(), session.getUid())
-                .detail(Map.of("variance", variance == null ? "0" : variance.toPlainString())));
+                .detail(Map.of("variance", variance == null ? "0" : variance.toPlainString(),
+                        "reason", varianceReason == null ? "" : varianceReason)));
 
         // Built through the same helper the re-readable GET uses, so reprinting a Z-read can never
         // drift from the one the reconcile call returned.
         return buildZRead(session);
+    }
+
+    /**
+     * ADR-0084 A-6: not by the cashier of the shift (unless the company allows it, root included),
+     * and with a reason when the difference is above the tolerance. {@code notes} counts as the
+     * reason, because older tills send only that.
+     *
+     * @return the reason to keep on the shift, or null
+     */
+    private String checkReconcileRules(PosSession session, ReconcileSessionRequest req) {
+        String reason = blankToNull(req.varianceReason());
+        if (tillCash == null) {
+            return reason;
+        }
+        TillCashStore.Rules rules = tillCash.rules(session.getCompanyId());
+        if (!rules.allowSelf() && Objects.equals(session.getCashierId(), actorId())) {
+            throw new ConflictException("You cannot reconcile your own shift. Ask another person who"
+                    + " may reconcile tills to do it.");
+        }
+        if (!aboveTolerance(session, rules)) {
+            return reason;
+        }
+        if (reason == null) {
+            reason = blankToNull(req.notes());
+        }
+        if (reason == null || reason.length() < MIN_PAYOUT_REASON_LENGTH) {
+            throw new ConflictException("The counted cash does not match. Write the reason for the"
+                    + " difference, then reconcile again.");
+        }
+        return reason.length() <= MAX_VARIANCE_REASON_LENGTH ? reason
+                : reason.substring(0, MAX_VARIANCE_REASON_LENGTH);
+    }
+
+    private static boolean aboveTolerance(PosSession s, TillCashStore.Rules rules) {
+        return s.getVarianceAmount() != null
+                && s.getVarianceAmount().abs().compareTo(rules.tolerance()) > 0;
     }
 
     @Override
@@ -688,6 +1125,12 @@ public class PosSessionServiceImpl implements PosSessionService {
         }
 
         ZReadDto z = buildZRead(session);
+        var lateSales = lateSyncedSales(session);
+        // Before the shift is settled this report must not tell a cashier what they were short.
+        if (session.getStatus() != PosSessionStatus.RECONCILED && !maySettle()) {
+            z = z.withoutExpectedCash();
+            lateSales = blind(lateSales);
+        }
         Instant asAt = session.getClosedAt() != null ? session.getClosedAt() : Instant.now();
         return new SessionReportDto(session.getUid(), session.getSessionNumber(),
                 session.getStatus(), z.branchName(), z.tillName(), z.cashierName(),
@@ -697,7 +1140,7 @@ public class PosSessionServiceImpl implements PosSessionService {
                 zReadBreakdown.items(session.getCompanyId(), session.getId()),
                 zReadBreakdown.waiters(session.getCompanyId(), session.getId()),
                 sessionReportQuery.openBills(session.getCompanyId(), session.getBranchId(), asAt),
-                lateSyncedSales(session));
+                lateSales);
     }
 
     /** Read-write for the same reason as {@link #xReadAuthorised} — see the note there. */
@@ -847,8 +1290,7 @@ public class PosSessionServiceImpl implements PosSessionService {
         BigDecimal cashTenderTotal  = computeCashTenderTotal(session);
         BigDecimal grossTurnover    = computeGrossTurnoverTotal(session);
         BigDecimal totalPayouts     = payouts.totalPayoutsForSession(session.getId());
-        BigDecimal expected         = session.getOpeningFloatAmount()
-                .add(cashTenderTotal).subtract(totalPayouts);
+        BigDecimal expected         = expectedCash(session, cashTenderTotal, totalPayouts);
         long invoiceCount           = countPosInvoices(session);
         SessionLabels labels        = labelsFor(List.of(session));
 
@@ -858,7 +1300,32 @@ public class PosSessionServiceImpl implements PosSessionService {
                 session.getBranchId(), labels.branchName(session.getBranchId()),
                 session.getOpenedAt().toString(), session.getOpeningFloatAmount(),
                 grossTurnover, cashTenderTotal, totalPayouts, expected, invoiceCount,
-                computeTenderSubtotals(session), computePayoutSubtotals(session));
+                computeTenderSubtotals(session), computePayoutSubtotals(session),
+                safeDropTotal(session), topUpTotal(session), countsOf(session),
+                tipSubtotals(session), depositsOf(session),
+                vouchersOf(session, computeTenderSubtotals(session)));
+    }
+
+    private BigDecimal expectedCash(PosSession session, BigDecimal cashTaken, BigDecimal paidOut) {
+        return session.getOpeningFloatAmount().add(topUpTotal(session)).add(cashTaken)
+                .add(tipsOf(session).getOrDefault(TenderType.CASH, BigDecimal.ZERO))
+                .add(depositsOf(session).takenBy(TenderType.CASH))
+                .add(voucherMoneyOf(session).getOrDefault(TenderType.CASH, BigDecimal.ZERO))
+                .subtract(paidOut);
+    }
+
+    private BigDecimal topUpTotal(PosSession session) {
+        return tillCash == null ? BigDecimal.ZERO : tillCash.topUpTotal(session);
+    }
+
+    private BigDecimal safeDropTotal(PosSession session) {
+        return payouts.payoutBreakdownForSession(session.getId()).stream()
+                .filter(p -> p.payoutType() == PosPayoutType.SAFE_DROP)
+                .map(PayoutSubtotalDto::amount).findFirst().orElse(BigDecimal.ZERO);
+    }
+
+    private List<PosSessionCountDto> countsOf(PosSession session) {
+        return tillCash == null ? List.of() : tillCash.counts(session);
     }
 
     /**
@@ -901,19 +1368,26 @@ public class PosSessionServiceImpl implements PosSessionService {
                 computeTenderSubtotals(session),
                 computePayoutSubtotals(session),
                 zReadBreakdown == null ? null
-                        : zReadBreakdown.forSession(session.getCompanyId(), session.getId()));
+                        : zReadBreakdown.forSession(session.getCompanyId(), session.getId()),
+                safeDropTotal(session), topUpTotal(session), countsOf(session),
+                tipSubtotals(session), depositsOf(session),
+                vouchersOf(session, computeTenderSubtotals(session)));
     }
 
     /**
      * The one path that persists a payout: save the row, account for it, audit it. Both
-     * {@link #recordPayout} and {@link #recordExpense} go through here so a REFUND, a PAID_OUT and an
-     * EXPENSE cannot drift apart in how they are stored, posted or logged.
+     * {@link #recordPayout} and {@link #recordExpense} go through here so a PAID_OUT and an EXPENSE
+     * cannot drift apart in how they are stored, posted or logged.
      */
     private PosPayoutDto savePostAndAudit(PosSession session, PosSessionPayout payout,
                                           PayoutApproval approval) {
         PosSessionPayout saved = payouts.save(payout);
         postPayoutGl(session, saved);
+        auditPayout(saved, approval);
+        return toDto(saved);
+    }
 
+    private void auditPayout(PosSessionPayout saved, PayoutApproval approval) {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("type", saved.getPayoutType().name());
         detail.put("amount", saved.getAmount().toPlainString());
@@ -926,7 +1400,6 @@ public class PosSessionServiceImpl implements PosSessionService {
         detail.put("authorisedByUid", approval.uid() == null ? "" : approval.uid());
         audit.record(AuditEvent.of(AuditActions.POS_SESSION_PAYOUT, "pos_session_payouts",
                 saved.getId(), saved.getUid()).detail(detail));
-        return toDto(saved);
     }
 
     /**
@@ -938,55 +1411,49 @@ public class PosSessionServiceImpl implements PosSessionService {
      *   <li>Otherwise a manager's step-up uid is re-resolved here, exactly as a sale reversal's is:
      *       a real, active, different user who holds the authority in THIS session's company. A uid
      *       that does not check out is refused and the attempt audited.</li>
-     *   <li>No uid at all: a REFUND is refused - it returns cash with no reversal of revenue, VAT,
-     *       stock or GL, so it goes through the sale reversal instead. A PAID_OUT or EXPENSE is still
-     *       accepted so OrbixPOS 1.5.x tills keep working, and is audited {@code NONE}
+     *   <li>No uid at all: a float top-up is refused ({@code required}). A PAID_OUT, EXPENSE or safe
+     *       drop is still accepted so OrbixPOS 1.5.x tills keep working, and is audited {@code NONE}
      *       (unapproved) so the owner can see every one.</li>
      * </ul>
      *
-     * <p>The refusal for a REFUND without approval is a 409 with a plain sentence rather than a 403,
-     * because a 1.5.x till shows the server's text only for non-403 errors - a 403 would read as a
-     * bare "You do not have permission".
+     * <p>The refusal without approval is a 409 with a plain sentence rather than a 403, because a
+     * 1.5.x till shows the server's text only for non-403 errors - a 403 would read as a bare "You do
+     * not have permission".
      */
-    private PayoutApproval requirePayoutAuthority(PosSession session, PosPayoutType type,
+    private PayoutApproval requirePayoutAuthority(PosSession session, String type, boolean required,
                                                   String authorisedByUid) {
-        boolean refund = type == PosPayoutType.REFUND;
-        String needed = refund ? REFUND_PAYOUT_APPROVAL_PERMISSION : PAYOUT_APPROVAL_PERMISSION;
-        if (permissionResolver.hasPermission(RequestContext.get(), needed,
-                System.currentTimeMillis())) {
+        if (maySettle()) {
             return new PayoutApproval(PAYOUT_AUTH_SELF, null, null);
         }
 
         String uid = authorisedByUid == null || authorisedByUid.isBlank()
                 ? null : authorisedByUid.strip();
         if (uid == null) {
-            if (refund) {
+            if (required) {
                 auditPayoutRefusal(session, type, OUTCOME_NO_APPROVAL, null);
-                throw new ConflictException(
-                        "A cash refund needs a supervisor. To give a customer their money back, "
-                        + "reverse the sale from Today's sales instead.");
+                throw new ConflictException("Adding cash to the till needs a manager. "
+                        + "Ask a manager who can settle the till to approve it, then try again.");
             }
             return new PayoutApproval(PAYOUT_AUTH_NONE, null, null);
         }
 
-        var verdict = stepUpAuth.verifyAuthoriserUid(uid, needed, session.getCompanyId());
+        var verdict = stepUpAuth.verifyAuthoriserUid(
+                uid, PAYOUT_APPROVAL_PERMISSION, session.getCompanyId());
         if (!verdict.authorised()) {
             auditPayoutRefusal(session, type, OUTCOME_NOT_AUTHORISED, uid);
-            throw new ForbiddenException(refund
-                    ? "That supervisor is not authorised to approve a refund. "
-                      + "Ask a supervisor who can reverse sales to approve it, then try again."
-                    : "That manager is not authorised to approve cash out of the till. "
-                      + "Ask a manager who can settle the till to approve it, then try again.");
+            throw new ForbiddenException(
+                    "That manager is not authorised to approve cash in or out of the till. "
+                    + "Ask a manager who can settle the till to approve it, then try again.");
         }
         return new PayoutApproval(PAYOUT_AUTH_APPROVED, verdict.authoriserUsername(), uid);
     }
 
     /** A refused payout, recorded outside the transaction the refusal rolls back. */
-    private void auditPayoutRefusal(PosSession session, PosPayoutType type, String outcome,
+    private void auditPayoutRefusal(PosSession session, String type, String outcome,
                                     String attemptedApproverUid) {
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("outcome", outcome);
-        detail.put("type", type.name());
+        detail.put("type", type);
         detail.put("sessionUid", session.getUid());
         detail.put("authorisedByUid", attemptedApproverUid == null ? "" : attemptedApproverUid);
         audit.recordIndependent(AuditEvent.of(AuditActions.POS_SESSION_PAYOUT, "pos_sessions",
@@ -998,11 +1465,26 @@ public class PosSessionServiceImpl implements PosSessionService {
      * A manager-approved read was approved by exactly such a person, so it is served whole.
      */
     private XReadDto blindUnlessReconciler(XReadDto report, boolean managerApproved) {
-        if (managerApproved || permissionResolver.hasPermission(RequestContext.get(),
-                READ_APPROVAL_PERMISSION, System.currentTimeMillis())) {
-            return report;
-        }
-        return report.withoutExpectedCash();
+        return managerApproved || maySettle() ? report : report.withoutExpectedCash();
+    }
+
+    /** May the caller settle tills — and so see what a drawer should hold? */
+    private boolean maySettle() {
+        return permissionResolver.hasPermission(RequestContext.get(), PAYOUT_APPROVAL_PERMISSION,
+                System.currentTimeMillis());
+    }
+
+    /** What a list or a session shows this caller about reconciling: whether, and by what rules. */
+    private record SettleView(boolean maySettle, TillCashStore.Rules rules) {}
+
+    private SettleView settleView(Long companyId) {
+        return new SettleView(maySettle(), tillCash == null ? null : tillCash.rules(companyId));
+    }
+
+    private static com.erp.modules.sales.domain.dto.LateSyncedSalesDto blind(
+            com.erp.modules.sales.domain.dto.LateSyncedSalesDto late) {
+        return late == null ? null : new com.erp.modules.sales.domain.dto.LateSyncedSalesDto(
+                late.count(), late.grossTotalAmount(), late.cashAmount(), null);
     }
 
     /**
@@ -1374,13 +1856,15 @@ public class PosSessionServiceImpl implements PosSessionService {
      *
      * <p>EXPENSE is a real payout type since V94, so an expense no longer hides inside PAID_OUT: a
      * printed Z that lumped a refund together with a paid-out expense is the defect this fixes.
-     * Adding a value to {@link PosPayoutType} adds its line here automatically.
+     * Adding a value to {@link PosPayoutType} adds its line here automatically — except those in
+     * {@link #LISTED_ONLY_WHEN_USED}, so a shop without a safe, tips or deposits sees no change.
      */
     private List<PayoutSubtotalDto> computePayoutSubtotals(PosSession session) {
         Map<PosPayoutType, PayoutSubtotalDto> recorded = payouts
                 .payoutBreakdownForSession(session.getId()).stream()
                 .collect(Collectors.toMap(PayoutSubtotalDto::payoutType, row -> row));
         return Arrays.stream(PosPayoutType.values())
+                .filter(type -> !LISTED_ONLY_WHEN_USED.contains(type) || recorded.containsKey(type))
                 .map(type -> recorded.getOrDefault(type,
                         new PayoutSubtotalDto(type, BigDecimal.ZERO, 0L)))
                 .toList();
@@ -1390,8 +1874,13 @@ public class PosSessionServiceImpl implements PosSessionService {
         return invoices.countByPosSession(session.getId());
     }
 
-    private void requireOpen(PosSession session) {
-        if (session.getStatus() != PosSessionStatus.OPEN) {
+    /** {@link #requireOpen} on the status as it is once no other cash movement is running. */
+    private void requireOpenLocked(PosSession session) {
+        requireOpen(session, tillCash == null ? session.getStatus() : tillCash.lock(session));
+    }
+
+    private void requireOpen(PosSession session, PosSessionStatus status) {
+        if (status != PosSessionStatus.OPEN) {
             throw new ConflictException("Session " + session.getSessionNumber() + " is not OPEN.");
         }
     }
@@ -1420,12 +1909,8 @@ public class PosSessionServiceImpl implements PosSessionService {
     }
 
     private PosSessionDto toDto(PosSession s) {
-        return toDto(s, labelsFor(List.of(s)), lateSyncedSales(s));
-    }
-
-    /** List rows: no late-sales figure (one more read per row is not worth it on a list). */
-    private PosSessionDto toDto(PosSession s, SessionLabels labels) {
-        return toDto(s, labels, null);
+        return toDto(s, labelsFor(List.of(s)), settleView(s.getCompanyId()), lateSyncedSales(s),
+                countsOf(s));
     }
 
     /**
@@ -1453,8 +1938,11 @@ public class PosSessionServiceImpl implements PosSessionService {
         return new com.erp.modules.sales.domain.dto.LateSyncedSalesDto(count, gross, cash, adjusted);
     }
 
-    private PosSessionDto toDto(PosSession s, SessionLabels labels,
-                                com.erp.modules.sales.domain.dto.LateSyncedSalesDto lateSales) {
+    /** List rows pass no late sales and no counts: one more read per row is not worth it there. */
+    private PosSessionDto toDto(PosSession s, SessionLabels labels, SettleView view,
+                                com.erp.modules.sales.domain.dto.LateSyncedSalesDto lateSales,
+                                List<PosSessionCountDto> counts) {
+        boolean shown = view.maySettle();
         return new PosSessionDto(s.getId(), s.getUid(), s.getCompanyId(),
                 s.getBranchId(), labels.branchName(s.getBranchId()),
                 s.getPosTillId(), labels.tillName(s.getPosTillId()),
@@ -1464,8 +1952,15 @@ public class PosSessionServiceImpl implements PosSessionService {
                 s.getClosedAt() == null ? null : s.getClosedAt().toString(),
                 s.getReconciledAt() == null ? null : s.getReconciledAt().toString(),
                 s.getOpeningFloatAmount(), s.getCountedCashAmount(),
-                s.getExpectedCashAmount(), s.getVarianceAmount(),
-                s.getVarianceJournalId(), s.getNotes(), lateSales);
+                shown ? s.getExpectedCashAmount() : null, shown ? s.getVarianceAmount() : null,
+                s.getVarianceJournalId(), s.getNotes(), shown ? lateSales : blind(lateSales),
+                labels.safeName(s.getPosTillId()), s.getVarianceReason(),
+                s.getReconciledBy() == null ? null : labels.cashierName(s.getReconciledBy()),
+                shown ? counts : PosSessionCountDto.blind(counts),
+                shown && view.rules() != null
+                        ? Boolean.valueOf(s.getStatus() == PosSessionStatus.CLOSED
+                                && aboveTolerance(s, view.rules())) : null,
+                view.rules() != null && view.rules().countByDenomination());
     }
 
     // ---- who/where labels (UAT, 2026-08) ---------------------------------------
@@ -1496,12 +1991,13 @@ public class PosSessionServiceImpl implements PosSessionService {
         // One IAM call for every cashier across the whole set.
         Map<Long, String> cashierNames = userLookup.displayNamesByIds(
                 rows.stream()
-                        .map(PosSession::getCashierId)
+                        .flatMap(s -> java.util.stream.Stream.of(s.getCashierId(), s.getReconciledBy()))
                         .filter(Objects::nonNull)
                         .collect(Collectors.toSet()));
 
         Map<Long, String> tillNames   = new LinkedHashMap<>();
         Map<Long, String> branchNames = new LinkedHashMap<>();
+        Map<Long, String> safeNames   = new LinkedHashMap<>();
         rows.stream()
                 .filter(s -> s.getCompanyId() != null)
                 .collect(Collectors.groupingBy(PosSession::getCompanyId))
@@ -1513,6 +2009,9 @@ public class PosSessionServiceImpl implements PosSessionService {
                     if (!tillIds.isEmpty()) {
                         tills.findByCompanyIdAndIdIn(companyId, tillIds)
                                 .forEach(t -> tillNames.put(t.getId(), t.getName()));
+                        if (tillCash != null) {
+                            safeNames.putAll(tillCash.safeNames(companyId, tillIds));
+                        }
                     }
                     // A company's branch list is a handful of rows and is the only company-scoped
                     // branch finder that already exists — cheaper than adding another one, and it
@@ -1521,7 +2020,7 @@ public class PosSessionServiceImpl implements PosSessionService {
                             .forEach(b -> branchNames.put(b.getId(), b.getName()));
                 });
 
-        return new SessionLabels(cashierNames, tillNames, branchNames);
+        return new SessionLabels(cashierNames, tillNames, branchNames, safeNames);
     }
 
     /**
@@ -1535,9 +2034,15 @@ public class PosSessionServiceImpl implements PosSessionService {
      */
     private record SessionLabels(Map<Long, String> cashierNames,
                                   Map<Long, String> tillNames,
-                                  Map<Long, String> branchNames) {
+                                  Map<Long, String> branchNames,
+                                  Map<Long, String> safeNames) {
 
-        static final SessionLabels EMPTY = new SessionLabels(Map.of(), Map.of(), Map.of());
+        static final SessionLabels EMPTY =
+                new SessionLabels(Map.of(), Map.of(), Map.of(), Map.of());
+
+        String safeName(Long tillId) {
+            return tillId == null ? null : safeNames.get(tillId);
+        }
 
         String cashierName(Long cashierId) {
             return cashierId == null ? null : cashierNames.getOrDefault(cashierId, UNNAMED_CASHIER);

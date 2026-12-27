@@ -5,6 +5,7 @@ import com.erp.modules.sales.domain.dto.CreateRestaurantTableRequest;
 import com.erp.modules.sales.domain.dto.PrepStationCategoryDto;
 import com.erp.modules.sales.domain.dto.PrepStationDto;
 import com.erp.modules.sales.domain.dto.ReplaceCategoryRoutesRequest;
+import com.erp.modules.sales.domain.dto.RestaurantNextReservationDto;
 import com.erp.modules.sales.domain.dto.RestaurantTableDto;
 import com.erp.modules.sales.domain.dto.RestaurantWaiterDto;
 import com.erp.modules.sales.domain.dto.SetCategoryRouteRequest;
@@ -20,6 +21,7 @@ import com.erp.modules.sales.repository.PrepStationCategoryRepository;
 import com.erp.modules.sales.repository.PrepStationRepository;
 import com.erp.modules.sales.repository.RestaurantOrderLineRepository;
 import com.erp.modules.sales.repository.RestaurantOrderRepository;
+import com.erp.modules.sales.repository.RestaurantReservationRepository;
 import com.erp.modules.sales.repository.RestaurantTableRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -48,6 +50,9 @@ public class RestaurantSetupServiceImpl implements RestaurantSetupService {
     private static final List<RestaurantOrderStatus> LIVE =
             List.of(RestaurantOrderStatus.OPEN, RestaurantOrderStatus.BILLED);
 
+    /** How long before a booking its table shows as reserved. */
+    private static final java.time.Duration RESERVED_AHEAD = java.time.Duration.ofMinutes(60);
+
     private final RestaurantTableRepository tables;
     private final PrepStationRepository stations;
     private final PrepStationCategoryRepository routes;
@@ -57,6 +62,7 @@ public class RestaurantSetupServiceImpl implements RestaurantSetupService {
     private final AuditService audit;
     private final JdbcTemplate jdbc;
     private final PermissionResolver permissions;
+    private final RestaurantReservationRepository reservations;
 
     public RestaurantSetupServiceImpl(RestaurantTableRepository tables,
                                       PrepStationRepository stations,
@@ -66,7 +72,9 @@ public class RestaurantSetupServiceImpl implements RestaurantSetupService {
                                       RestaurantScope scope,
                                       AuditService audit,
                                       JdbcTemplate jdbc,
-                                      PermissionResolver permissions) {
+                                      PermissionResolver permissions,
+                                      RestaurantReservationRepository reservations) {
+        this.reservations = reservations;
         this.tables   = tables;
         this.stations = stations;
         this.routes   = routes;
@@ -94,10 +102,11 @@ public class RestaurantSetupServiceImpl implements RestaurantSetupService {
                 .filter(o -> o.getRestaurantTableId() != null)
                 .collect(Collectors.groupingBy(RestaurantOrder::getRestaurantTableId));
         Map<Long, Integer> ready = readyItemsByTable(liveByTable);
+        Map<Long, RestaurantNextReservationDto> next = nextByTable(companyId, branchId);
         return tables.findByCompanyIdAndBranchIdOrderBySortOrderAscNameAsc(companyId, branchId)
                 .stream()
                 .map(t -> toDto(t, liveByTable.getOrDefault(t.getId(), List.of()),
-                        ready.getOrDefault(t.getId(), 0)))
+                        ready.getOrDefault(t.getId(), 0), next.get(t.getId())))
                 .toList();
     }
 
@@ -120,7 +129,7 @@ public class RestaurantSetupServiceImpl implements RestaurantSetupService {
         t = tables.save(t);
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_TABLE_CREATE, "restaurant_tables",
                 t.getId(), t.getUid()).detail(Map.of("name", name)));
-        return toDto(t, List.of(), 0);
+        return toDto(t, List.of(), 0, null);
     }
 
     @Override
@@ -149,7 +158,8 @@ public class RestaurantSetupServiceImpl implements RestaurantSetupService {
                 t.getId(), t.getUid()).detail(Map.of("name", name, "status", t.getStatus().name())));
         var live = orders.findByCompanyIdAndBranchIdAndRestaurantTableIdAndStatusInOrderByOpenedAtAsc(
                 t.getCompanyId(), t.getBranchId(), t.getId(), LIVE);
-        return toDto(t, live, readyItemsByTable(Map.of(t.getId(), live)).getOrDefault(t.getId(), 0));
+        return toDto(t, live, readyItemsByTable(Map.of(t.getId(), live)).getOrDefault(t.getId(), 0),
+                nextByTable(t.getCompanyId(), t.getBranchId()).get(t.getId()));
     }
 
     // -------------------------------------------------------------------------
@@ -496,7 +506,20 @@ public class RestaurantSetupServiceImpl implements RestaurantSetupService {
         return out;
     }
 
-    static RestaurantTableDto toDto(RestaurantTable t, List<RestaurantOrder> live, int readyItems) {
+    /** Each table's booking that is running or due within the hour and not seated (ADR-0085 C-1). */
+    private Map<Long, RestaurantNextReservationDto> nextByTable(Long companyId, Long branchId) {
+        Instant now = Instant.now();
+        Map<Long, RestaurantNextReservationDto> out = new HashMap<>();
+        for (var r : reservations.findExpected(companyId, branchId, now, now.plus(RESERVED_AHEAD))) {
+            var dto = new RestaurantNextReservationDto(r.getUid(), r.getGuestName(),
+                    r.getPartySize(), r.getReservedFrom());
+            r.getTableIds().forEach(id -> out.putIfAbsent(id, dto));
+        }
+        return out;
+    }
+
+    static RestaurantTableDto toDto(RestaurantTable t, List<RestaurantOrder> live, int readyItems,
+                                    RestaurantNextReservationDto next) {
         RestaurantTableState state = live.isEmpty()
                 ? RestaurantTableState.FREE
                 : live.stream().anyMatch(o -> o.getStatus() == RestaurantOrderStatus.BILLED)
@@ -504,7 +527,7 @@ public class RestaurantSetupServiceImpl implements RestaurantSetupService {
                         : RestaurantTableState.OCCUPIED;
         return new RestaurantTableDto(t.getId(), t.getUid(), t.getBranchId(), t.getName(),
                 t.getSeats(), t.getArea(), t.getSortOrder(), t.getStatus(), state, live.size(),
-                readyItems);
+                readyItems, next);
     }
 
     static PrepStationDto toDto(PrepStation s) {

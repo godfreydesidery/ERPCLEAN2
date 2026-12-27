@@ -1,6 +1,7 @@
 package com.erp.modules.sales.domain.dto;
 
 import com.erp.modules.sales.domain.enums.RestaurantOrderType;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -21,8 +22,16 @@ public record CreateRestaurantOrderRequest(
         @Min(1) @Max(999) Short guestCount,
         @Size(max = 500) String notes,
         @Size(max = 26) String waiterUid,
-        @Size(max = 120) String customerName
+        @Size(max = 120) String customerName,
+        /** DELIVERY only, and required there together with {@code customerName} (ADR-0085). */
+        @Valid RestaurantDeliveryRequest delivery
 ) {
+
+    public CreateRestaurantOrderRequest(RestaurantOrderType orderType, String tableUid,
+                                        Short guestCount, String notes, String waiterUid,
+                                        String customerName) {
+        this(orderType, tableUid, guestCount, notes, waiterUid, customerName, null);
+    }
 
     public CreateRestaurantOrderRequest(RestaurantOrderType orderType, String tableUid,
                                         Short guestCount, String notes) {

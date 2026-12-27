@@ -1,0 +1,142 @@
+<section class="admin-page">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-bank me-2" aria-hidden="true"></i>New Bank Deposit</h1>
+      <p class="subtitle">Tick the shifts whose cash you are banking, then enter the slip number.</p>
+    </div>
+    <div class="erp-page-head__actions">
+      <a routerLink="/admin/cash/deposits" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>Bank Deposits
+      </a>
+    </div>
+  </div>
+
+  @if (companies().length > 1) {
+    <div class="mb-3" style="max-width:320px">
+      <label for="newDepositCompany" class="form-label">Company</label>
+      <select id="newDepositCompany" class="form-select" [ngModel]="companyId()"
+              (ngModelChange)="onCompanyChange($event)" [disabled]="saving()">
+        @for (c of companies(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+      </select>
+    </div>
+  }
+
+  <form (ngSubmit)="submit()" aria-label="New bank deposit">
+    <div class="erp-card mb-3">
+      <div class="erp-card__head"><h2>Closed shifts not banked yet</h2></div>
+      <div class="erp-card__body">
+        @switch (sessionsState()) {
+          @case ('loading') {
+            <output class="text-muted small">Loading shifts…</output>
+          }
+          @case ('error') {
+            <p class="text-danger small mb-0" role="alert">
+              Could not load the shifts. You can still save the deposit without them.
+            </p>
+          }
+          @default {
+            @if (sessions().length === 0) {
+              <p class="text-muted small mb-0">Every closed shift is already in a deposit.</p>
+            } @else {
+              <div class="erp-table-wrap">
+                <table class="erp-table">
+                  <caption class="visually-hidden">Closed shifts not banked yet</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Include</th>
+                      <th scope="col">Shift</th>
+                      <th scope="col">Till</th>
+                      <th scope="col">Cashier</th>
+                      <th scope="col">Closed at</th>
+                      <th scope="col" class="num">Counted cash</th>
+                      <th scope="col" class="num">Moved to the safe</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (s of sessions(); track s.uid) {
+                      <tr>
+                        <td>
+                          <input type="checkbox" class="form-check-input" [checked]="chosen().has(s.uid)"
+                                 [disabled]="saving()" (change)="toggle(s.uid)"
+                                 [attr.aria-label]="'Include shift ' + (s.sessionNumber || s.tillName || '')" />
+                        </td>
+                        <td class="mono">{{ s.sessionNumber || '—' }}</td>
+                        <td>{{ s.tillName || '—' }}</td>
+                        <td>{{ s.cashierName || '—' }}</td>
+                        <td>{{ (s.closedAt | appDate:'datetime') || '—' }}</td>
+                        <td class="num">{{ fmtMoney(s.countedCashAmount) }}</td>
+                        <td class="num">{{ fmtMoney(s.safeDropTotal) }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row" colspan="5">Ticked shifts</th>
+                      <td class="num fw-semibold">{{ fmtMoney(countedTotal()) }}</td>
+                      <td class="num fw-semibold">{{ fmtMoney(safeTotal()) }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            }
+          }
+        }
+      </div>
+    </div>
+
+    <div class="erp-card mb-3">
+      <div class="erp-card__head"><h2>Deposit</h2></div>
+      <div class="erp-card__body">
+        <div class="erp-form-grid">
+          <div class="erp-field">
+            <label class="form-label" for="depositDate">Date <span class="text-danger" aria-hidden="true">*</span></label>
+            <input id="depositDate" name="depositDate" type="date" class="form-control"
+                   [ngModel]="depositDate()" (ngModelChange)="depositDate.set($event)" [disabled]="saving()" />
+          </div>
+          <div class="erp-field">
+            <label class="form-label" for="slipNumber">Slip number <span class="text-danger" aria-hidden="true">*</span></label>
+            <input id="slipNumber" name="slipNumber" type="text" class="form-control" maxlength="60" autocomplete="off"
+                   [ngModel]="slipNumber()" (ngModelChange)="slipNumber.set($event)" [disabled]="saving()" />
+          </div>
+          <div class="erp-field">
+            <label class="form-label" id="depositFromLabel" for="depositFromAccount">
+              Cash taken from <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            <app-uid-picker [id]="'depositFromAccount'" [ariaLabelledby]="'depositFromLabel'" name="depositFromAccount"
+                            [options]="cashOptions()" [required]="true" placeholder="Choose the cash account"
+                            [ngModel]="fromAccountUid()" (ngModelChange)="fromAccountUid.set($event ?? '')" />
+            <app-lookup-notice [state]="accountsState()" what="cash and bank account" />
+          </div>
+          <div class="erp-field">
+            <label class="form-label" id="depositBankLabel" for="depositBankAccount">
+              Bank account <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            <app-uid-picker [id]="'depositBankAccount'" [ariaLabelledby]="'depositBankLabel'" name="depositBankAccount"
+                            [options]="bankOptions()" [required]="true" placeholder="Choose the bank account"
+                            [ngModel]="bankAccountUid()" (ngModelChange)="bankAccountUid.set($event ?? '')" />
+          </div>
+          <div class="erp-field">
+            <label class="form-label" for="depositAmount">Amount <span class="text-danger" aria-hidden="true">*</span></label>
+            <input id="depositAmount" name="depositAmount" type="number" class="form-control" min="0.01" step="0.01"
+                   aria-describedby="depositAmountHint"
+                   [ngModel]="amount()" (ngModelChange)="setAmount($event)" [disabled]="saving()" />
+            <p class="hint mb-0" id="depositAmountHint">
+              Filled in from the ticked shifts. Change it to what the bank slip says.
+            </p>
+          </div>
+          <div class="erp-field">
+            <label class="form-label" for="depositNote">Note</label>
+            <input id="depositNote" name="depositNote" type="text" class="form-control" maxlength="255" autocomplete="off"
+                   [ngModel]="note()" (ngModelChange)="note.set($event)" [disabled]="saving()" />
+          </div>
+        </div>
+        @if (formError(); as msg) {
+          <p class="text-danger small mt-2 mb-2" role="alert">{{ msg }}</p>
+        }
+        <button type="submit" class="btn btn-primary mt-2" [disabled]="saving()">
+          {{ saving() ? 'Saving…' : 'Save deposit' }}
+        </button>
+      </div>
+    </div>
+  </form>
+</section>

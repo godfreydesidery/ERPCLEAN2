@@ -39,7 +39,7 @@ install -d -m 755 -o root   -g root   /usr/local/lib/orbix /usr/local/share/orbi
 
 echo "== scripts"
 install -m 644 -o root -g root bin/orbix-common.sh /usr/local/lib/orbix/common.sh
-for s in orbix-backup orbix-deploy orbix-deploy-gate orbix-rollback orbix-restore \
+for s in orbix-backup orbix-offsite orbix-deploy orbix-deploy-gate orbix-rollback orbix-restore \
          orbix-refresh-uat orbix-status orbix-setup-instance; do
   install -m 755 -o root -g root "bin/$s" "/usr/local/sbin/$s"
 done

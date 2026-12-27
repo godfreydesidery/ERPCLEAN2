@@ -35,6 +35,12 @@ function makeBed(opts: { tablesError?: unknown } = {}) {
   const restaurant = {
     listTables: vi.fn(() => (opts.tablesError ? throwError(() => opts.tablesError) : of([table]))),
     listStations: vi.fn(() => of([kitchen, bar])),
+    settings: vi.fn(() => of({
+      serviceChargePercent: 0, serviceChargeDineIn: true, serviceChargeTakeaway: false,
+      serviceChargeProductUid: null, serviceChargeProductName: null,
+      deliveryFeeAmount: 0, deliveryFeeProductUid: null, deliveryFeeProductName: null,
+    })),
+    listRiders: vi.fn(() => of([])),
     listCategoryRoutes: vi.fn(() => of([
       { uid: 'R1', category: 'Drinks', prepStationUid: 'S2', prepStationName: 'Bar' },
     ])),

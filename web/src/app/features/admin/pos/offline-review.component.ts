@@ -25,6 +25,7 @@ const KIND_LABELS: Record<OfflineReviewKind, string> = {
   NEGATIVE_STOCK: 'Stock went below zero',
   CLOSED_PERIOD: 'Closed accounting period',
   BELOW_COST: 'Sold below cost',
+  NO_PRESCRIPTION: 'No prescription',
   HELD: 'Held — not posted',
 };
 

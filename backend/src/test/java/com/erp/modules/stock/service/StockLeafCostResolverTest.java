@@ -53,6 +53,33 @@ class StockLeafCostResolverTest {
         assertThat(result).isEmpty();
     }
 
+    // ── every branch in one query ────────────────────────────────────────────
+
+    @Test
+    void avgCostsByBranch_keepsEachBranchesOwnCost_andLeavesOutAnUncostedOne() {
+        StockOnHand here = at(2L, PRODUCT_A, "5", "10.00");
+        StockOnHand hereToo = at(2L, PRODUCT_A, "5", "20.00");
+        StockOnHand there = at(3L, PRODUCT_A, "1", "40.00");
+        StockOnHand uncosted = at(4L, PRODUCT_A, "1", null);
+        when(repo.findAllByCompanyIdAndProductIdIn(COMPANY_ID, List.of(PRODUCT_A, PRODUCT_B)))
+                .thenReturn(List.of(here, hereToo, there, uncosted));
+
+        Map<Long, Map<Long, BigDecimal>> result =
+                resolver.avgCostsByBranch(COMPANY_ID, List.of(PRODUCT_A, PRODUCT_B));
+
+        assertThat(result).containsOnlyKeys(PRODUCT_A);
+        assertThat(result.get(PRODUCT_A)).containsOnlyKeys(2L, 3L);
+        assertThat(result.get(PRODUCT_A).get(2L)).isEqualByComparingTo("15");
+        assertThat(result.get(PRODUCT_A).get(3L)).isEqualByComparingTo("40");
+    }
+
+    private StockOnHand at(Long branchId, Long productId, String qty, String cost) {
+        StockOnHand row = soh(new BigDecimal(qty), cost == null ? null : new BigDecimal(cost));
+        when(row.getBranchId()).thenReturn(branchId);
+        when(row.getProductId()).thenReturn(productId);
+        return row;
+    }
+
     // ── single-location product ──────────────────────────────────────────────
 
     @Test

@@ -22,6 +22,8 @@ export interface Company {
   city: string | null;
   region: string | null;
   country: string | null;
+  /** Whether the company charges and claims VAT (ADR-0082). Absent on older servers = yes. */
+  vatRegistered?: boolean;
 }
 
 export interface CreateCompanyRequest {
@@ -46,4 +48,5 @@ export interface UpdateCompanyRequest {
   city?: string;
   region?: string;
   country?: string;
+  vatRegistered?: boolean;
 }

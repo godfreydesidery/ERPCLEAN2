@@ -1,5 +1,7 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.sales.domain.dto.PosQuoteDto;
+import com.erp.modules.sales.domain.dto.SalePricingDto;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.parties.domain.entity.Agent;
@@ -19,6 +21,7 @@ import com.erp.modules.products.domain.entity.Product;
 import com.erp.modules.products.domain.entity.ProductBulkPack;
 import com.erp.modules.products.domain.entity.UnitOfMeasure;
 import com.erp.modules.products.domain.enums.DimensionType;
+import com.erp.modules.products.domain.enums.PriceSource;
 import com.erp.modules.products.repository.ProductBulkPackRepository;
 import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.products.repository.UnitOfMeasureRepository;
@@ -26,19 +29,23 @@ import com.erp.modules.products.service.PriceResolutionService;
 import com.erp.modules.sales.domain.dto.CreateTaxRateRequest;
 import com.erp.modules.sales.domain.dto.AddInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.AddPaymentRequest;
+import com.erp.modules.sales.domain.dto.BillExtra;
 import com.erp.modules.sales.domain.dto.CreateSalesInvoiceRequest;
 import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
 import com.erp.modules.sales.domain.dto.InvoicePostingTotalsDto;
+import com.erp.modules.sales.domain.dto.MarkInvoiceExportRequest;
 import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SaleFinalisedPayload;
 import com.erp.modules.sales.domain.dto.SaleVoidedPayload;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
+import com.erp.modules.sales.domain.dto.SetLineBatchesRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoicePaymentDto;
 import com.erp.modules.sales.domain.dto.TaxRateDto;
 import com.erp.modules.sales.domain.dto.UpdateInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.UpdateTaxRateRequest;
 import com.erp.modules.sales.domain.dto.VoidInvoiceRequest;
+import com.erp.modules.sales.domain.enums.VatReliefKind;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
@@ -157,6 +164,16 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     /** ADR-0078: the IMEI / serial numbers on a sale. Does nothing for untracked products. */
     private final SoldSerialService soldSerials;
 
+    /** ADR-0083: which batches a sale is made from. */
+    private final SoldBatchService soldBatches;
+    /** ADR-0082: the VAT each line is given, and the buyer copied onto the finalised invoice. */
+    private final LineVatPolicy lineVat;
+    private final InvoiceBuyerSnapshot buyerSnapshot;
+    private final com.erp.platform.common.tax.VatFacts vatFacts;
+    /** ADR-0086: offers and quantity prices on draft lines, and the count of their use. */
+    private final SaleOfferApplier offerApplier;
+    private final OfferUsageRecorder offerUsage;
+
     public SalesInvoiceServiceImpl(SalesInvoiceRepository invoices,
                                    SalesInvoiceLineRepository lines,
                                    SalesInvoicePaymentRepository payments,
@@ -194,8 +211,20 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                                    com.erp.modules.sales.repository.PosSaleReturnRepository posReturns,
                                    LateOfflineSaleVoidReversal lateSaleVoidReversal,
                                    com.erp.modules.iam.service.StepUpAuthService stepUpAuth,
-                                   SoldSerialService soldSerials) {
+                                   SoldSerialService soldSerials,
+                                   SoldBatchService soldBatches,
+                                   LineVatPolicy lineVat,
+                                   InvoiceBuyerSnapshot buyerSnapshot,
+                                   com.erp.platform.common.tax.VatFacts vatFacts,
+                                   SaleOfferApplier offerApplier,
+                                   OfferUsageRecorder offerUsage) {
+        this.offerApplier = offerApplier;
+        this.offerUsage = offerUsage;
+        this.lineVat = lineVat;
+        this.buyerSnapshot = buyerSnapshot;
+        this.vatFacts = vatFacts;
         this.soldSerials = soldSerials;
+        this.soldBatches = soldBatches;
         this.lateSaleVoidReversal = lateSaleVoidReversal;
         this.posReturns = posReturns;
         this.stepUpAuth = stepUpAuth;
@@ -277,6 +306,11 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             inv.setPaymentTermsId(createTermId);
         }
 
+        // ADR-0082: decided now and kept for the whole draft, so its lines never mix two rules.
+        if (LineVatPolicy.reliefOf(customer) != null && vatFacts.registered(companyId)) {
+            inv.relieveOfVat(VatReliefKind.EXEMPT_CUSTOMER, customer.getTaxExemptionRef());
+        }
+
         SalesInvoice saved = invoices.save(inv);
         audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_CREATE, "sales_invoices",
                         saved.getId(), saved.getUid())
@@ -293,7 +327,16 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     public SalesInvoiceDto getByUid(String uid) {
         SalesInvoice inv = requireInvoice(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
-        return toDto(inv);
+        SalesInvoiceDto dto = toDto(inv)
+                .withOfferSaving(lines.findByInvoiceIdOrderByLineNo(inv.getId()).stream()
+                        .map(l -> SaleOfferApplier.offerSaving(l, minorUnits.of(inv.getCurrency())))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add));
+        if (rewards == null) {
+            return dto;
+        }
+        int earned = rewards.earnedOn(inv.getCompanyId(), inv.getId());
+        return dto.withPoints(earned == 0 ? null : earned,
+                rewards.balance(inv.getCompanyId(), inv.getCustomerId()));
     }
 
     @Override
@@ -402,6 +445,19 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             throw new IllegalStateException("An offline sale must carry the time it was sold.");
         }
 
+        // ADR-0086: a back-office draft is never finalised at a price its user has not seen.
+        if (repricedForOffers(inv)) {
+            BigDecimal shown = inv.getGrossTotalAmount();
+            offerApplier.apply(inv, lineList, Instant.now(), null);
+            requireOfferedWeights(inv, lineList);
+            totalsCalc.recompute(inv, lineList);
+            if (inv.getGrossTotalAmount().compareTo(shown) != 0) {
+                throw new com.erp.platform.common.api.ConflictException(
+                        "Prices or offers have changed since these lines were added. "
+                                + "Use Refresh offers and check the total.");
+            }
+        }
+
         // Owner decision 2026-07-05 (V87, sales_settings.allow_negative_stock): synchronous
         // negative-stock pre-check — THE enforcement point (see NegativeStockGuard javadoc). Stock
         // for this invoice is deducted later, asynchronously, by SaleIssueStockHandler; the check
@@ -440,6 +496,18 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 ? soldSerials.finaliseLines(inv, lineList, calendar.dateOf(inv.getCompanyId(),
                         offline ? inv.getFinalisedAt() : Instant.now()))
                 : Map.of();
+        // ADR-0083: fixes the batches; after the claim above, whose lock keeps two tills apart.
+        if (issuesStock) {
+            soldBatches.finaliseLines(inv, lineList, calendar.dateOf(inv.getCompanyId(),
+                    offline ? inv.getFinalisedAt() : Instant.now()));
+        }
+
+        // ADR-0087: prescription medicines. An offline sale is handled by its sync, never refused.
+        if (issuesStock && !offline && dispensing != null) {
+            dispensing.finalised(dispensed(inv, lineList, Instant.now()), safeReq.dispensing());
+        }
+
+        buyerSnapshot.stamp(inv);
 
         // Recompute totals one final time and freeze
         totalsCalc.recompute(inv, lineList);
@@ -461,13 +529,18 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         if (issuesStock && !offline) {
             belowCostGuard.assertNotBelowCost(
                     inv.getCompanyId(), inv.getBranchId(), inv.getId(), inv.getUid(),
-                    lineList.stream()
+                    offerUsage.judgedForCost(inv.getCompanyId(), lineList).stream()
+                            // A service charge or delivery fee is not goods sold below cost.
+                            .filter(l -> l.getPriceSource() == null
+                                    || !l.getPriceSource().isBillExtra())
                             .map(l -> new BelowCostGuard.PricedLine(
                                     l.getProductId(), l.getProductName(),
                                     l.getNetAmount(), l.getQtyInBase()))
                             .toList(),
                     Boolean.TRUE.equals(safeReq.belowCostApproved()));
         }
+
+        offerUsage.record(inv, lineList, actorId(), offline);
 
         // ADR-0036 D-4: stamp the immutable FX rate-triple at finalise (totals are now frozen).
         // toBase converts the gross to company base currency; for a base-currency invoice it is the
@@ -536,79 +609,23 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             // the customer pays in full adds no exposure, so it is never a credit-limit question —
             // it used to be refused as "no permission to override the credit limit" whenever the
             // customer's existing balance was over the limit.
-            com.erp.platform.common.money.Money creditLimit = customer.getCreditLimit();
+            //
+            // ADR-0084 C-3: a hold is checked on the same condition, with the same override.
             BigDecimal unpaidOnThisInvoice = unpaidAfterCounterPayments(
                     inv.getGrossTotalAmount(), paymentList);
-            if (creditLimit != null && creditLimit.isPresent()
-                    && creditLimit.getAmount().compareTo(BigDecimal.ZERO) > 0
-                    && unpaidOnThisInvoice.signum() > 0) {
-                CreditExposureCalculator.Assessment exposure = creditExposure.assess(
-                        inv.getCompanyId(), inv.getCustomerId(), unpaidOnThisInvoice,
-                        com.erp.platform.common.money.CurrencyCode.value(inv.getCurrency()),
-                        creditLimit, calendar.today(inv.getCompanyId()));
-                if (exposure.breached()) {
-                    boolean hasOverride = permissionResolver.hasPermission(
-                            RequestContext.get(), "SALES.CREDIT.OVERRIDE", System.currentTimeMillis());
-                    // G-44: a cashier without the authority may still go over the limit when a
-                    // manager approved it at the till. The approval is re-resolved here, never
-                    // trusted: a real, active, different user who holds SALES.CREDIT.OVERRIDE in
-                    // THIS invoice's company.
-                    String approvedBy = null;
-                    String approverUid = safeReq.creditOverrideAuthorisedByUid();
-                    if (!hasOverride && approverUid != null && !approverUid.isBlank()) {
-                        var verdict = stepUpAuth.verifyAuthoriserUid(
-                                approverUid.strip(), "SALES.CREDIT.OVERRIDE", inv.getCompanyId());
-                        if (!verdict.authorised()) {
-                            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
-                                    com.erp.modules.sales.domain.exception.CreditLimitException
-                                            .APPROVAL_REFUSED,
-                                    "The approval to go over this customer's credit limit could not"
-                                            + " be confirmed. Ask a manager who can approve credit to"
-                                            + " approve it, then try again.");
-                        }
-                        approvedBy = verdict.authoriserUsername();
-                        hasOverride = true;
-                    }
-                    if (!hasOverride) {
-                        // ADR-0014 D-9 / SALES.CREDIT.OVERRIDE permission required for override
-                        if (exposure.rateMissing()) {
-                            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
-                                    com.erp.modules.sales.domain.exception.CreditLimitException
-                                            .LIMIT_EXCEEDED,
-                                    CreditExposureCalculator.missingRateSentence(
-                                            exposure.missingRateCurrencies())
-                                            + " You do not have permission to override the credit limit.");
-                        }
-                        // ARC-21: name the limit, the exposure and the shortfall so the counter can
-                        // tell the customer exactly how much to pay to continue.
-                        throw new com.erp.modules.sales.domain.exception.CreditLimitException(
-                                com.erp.modules.sales.domain.exception.CreditLimitException
-                                        .LIMIT_EXCEEDED,
-                                CreditExposureCalculator.breachSentence(exposure)
-                                        + " You do not have permission to override the credit limit.");
-                    }
-                    Map<String, Object> detail = new java.util.LinkedHashMap<>();
-                    if (approvedBy != null) {
-                        detail.put("authorisedBy", approvedBy);
-                        detail.put("authorisedByUid", approverUid.strip());
-                    }
-                    detail.put("customerUid", customer.getUid());
-                    detail.put("creditLimit", creditLimit.getAmount().toPlainString());
-                    detail.put("creditLimitCurrency", creditLimit.getCurrency().value());
-                    detail.put("projectedBalance", exposure.exposure().toPlainString());
-                    detail.put("projectedBalanceCurrency", exposure.baseCurrency());
-                    if (exposure.rateMissing()) {
-                        detail.put("rateMissingCurrencies",
-                                String.join(",", exposure.missingRateCurrencies()));
-                    }
-                    audit.record(AuditEvent.of(AuditActions.SALES_CREDIT_OVERRIDE, "sales_invoices",
-                                    inv.getId(), inv.getUid())
-                            .detail(detail));
-                }
+            if (unpaidOnThisInvoice.signum() > 0) {
+                assertCreditAllowed(inv, customer, unpaidOnThisInvoice,
+                        safeReq.creditOverrideAuthorisedByUid());
             }
         } else {
             // Cash customer: full paid-in-full invariant applies (ADR-0008 D-8, BR-SALES-07).
             assertPaidInFull(inv, paymentList);
+        }
+
+        // ADR-0086: points for the money paid at the till. Before the status changes, so this sale
+        // does not itself keep points alive that had already run out.
+        if (rewards != null && inv.getOrigin() == DocumentOrigin.POS) {
+            rewards.earn(rewardSale(inv), moneyPaid(inv, lineList, paymentList));
         }
 
         // Assign invoice number (ADR-0008 D-7, FR-SALES-23)
@@ -663,6 +680,91 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         "invoiceNumber", number,
                         "grossTotal", inv.getGrossTotalAmount().toPlainString(),
                         "vatTotal", inv.getVatTotalAmount().toPlainString())));
+    }
+
+    /** The hold and the credit limit, for the part of the invoice left unpaid. */
+    private void assertCreditAllowed(SalesInvoice inv, Customer customer, BigDecimal unpaid,
+                                     String approverUid) {
+        boolean onHold = customer.isOnCreditHold();
+        com.erp.platform.common.money.Money creditLimit = customer.getCreditLimit();
+        CreditExposureCalculator.Assessment exposure = null;
+        if (creditLimit != null && creditLimit.isPresent()
+                && creditLimit.getAmount().compareTo(BigDecimal.ZERO) > 0) {
+            exposure = creditExposure.assess(
+                    inv.getCompanyId(), inv.getCustomerId(), unpaid,
+                    com.erp.platform.common.money.CurrencyCode.value(inv.getCurrency()),
+                    creditLimit, calendar.today(inv.getCompanyId()), null, inv.getId());
+        }
+        boolean overLimit = exposure != null && exposure.breached();
+        if (!onHold && !overLimit) {
+            return;
+        }
+
+        boolean hasOverride = permissionResolver.hasPermission(
+                RequestContext.get(), "SALES.CREDIT.OVERRIDE", System.currentTimeMillis());
+        // G-44: a cashier without the authority may still go ahead when a manager approved it at
+        // the till. The approval is re-resolved here, never trusted: a real, active, different user
+        // who holds SALES.CREDIT.OVERRIDE in THIS invoice's company.
+        String approvedBy = null;
+        if (!hasOverride && approverUid != null && !approverUid.isBlank()) {
+            var verdict = stepUpAuth.verifyAuthoriserUid(
+                    approverUid.strip(), "SALES.CREDIT.OVERRIDE", inv.getCompanyId());
+            if (!verdict.authorised()) {
+                throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                        com.erp.modules.sales.domain.exception.CreditLimitException.APPROVAL_REFUSED,
+                        (onHold ? "The approval to sell on credit to a customer on hold could not"
+                                : "The approval to go over this customer's credit limit could not")
+                                + " be confirmed. Ask a manager who can approve credit to"
+                                + " approve it, then try again.");
+            }
+            approvedBy = verdict.authoriserUsername();
+            hasOverride = true;
+        }
+        if (!hasOverride) {
+            // ADR-0014 D-9 / SALES.CREDIT.OVERRIDE permission required for override
+            if (onHold) {
+                String reason = customer.getCreditHoldReason();
+                throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                        com.erp.modules.sales.domain.exception.CreditLimitException.ON_HOLD,
+                        "This customer's account is on hold"
+                                + (reason != null && !reason.isBlank() ? " (" + reason + ")" : "")
+                                + ", so nothing more can be sold to them on credit. Take full payment,"
+                                + " or ask someone allowed to override the credit hold.");
+            }
+            // ARC-21: name the limit, the exposure and the shortfall so the counter can tell the
+            // customer exactly how much to pay to continue.
+            throw new com.erp.modules.sales.domain.exception.CreditLimitException(
+                    com.erp.modules.sales.domain.exception.CreditLimitException.LIMIT_EXCEEDED,
+                    (exposure.rateMissing()
+                            ? CreditExposureCalculator.missingRateSentence(
+                                    exposure.missingRateCurrencies())
+                            : CreditExposureCalculator.breachSentence(exposure))
+                            + " You do not have permission to override the credit limit.");
+        }
+
+        Map<String, Object> detail = new java.util.LinkedHashMap<>();
+        if (approvedBy != null) {
+            detail.put("authorisedBy", approvedBy);
+            detail.put("authorisedByUid", approverUid.strip());
+        }
+        detail.put("customerUid", customer.getUid());
+        if (onHold) {
+            detail.put("onHold", "true");
+            detail.put("creditStatus", String.valueOf(customer.getCreditStatus()));
+        }
+        if (overLimit) {
+            detail.put("creditLimit", creditLimit.getAmount().toPlainString());
+            detail.put("creditLimitCurrency", creditLimit.getCurrency().value());
+            detail.put("projectedBalance", exposure.exposure().toPlainString());
+            detail.put("projectedBalanceCurrency", exposure.baseCurrency());
+            if (exposure.rateMissing()) {
+                detail.put("rateMissingCurrencies",
+                        String.join(",", exposure.missingRateCurrencies()));
+            }
+        }
+        audit.record(AuditEvent.of(AuditActions.SALES_CREDIT_OVERRIDE, "sales_invoices",
+                        inv.getId(), inv.getUid())
+                .detail(detail));
     }
 
     @Override
@@ -746,8 +848,18 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                     throw new com.erp.platform.common.api.ConflictException(
                             "This sale's till session is still open. Reverse it at the till instead.");
                 }
-                refunded = settled;
+                // A deposit used on the sale is held for its booking again, not handed back here.
+                refunded = settled.subtract(payments.findByInvoiceId(inv.getId()).stream()
+                        .filter(p -> p.getTenderType() == TenderType.DEPOSIT
+                                || p.getTenderType() == TenderType.VOUCHER
+                                || p.getTenderType() == TenderType.POINTS)
+                        .map(SalesInvoicePayment::getAmount)
+                        .reduce(BigDecimal.ZERO, BigDecimal::add));
             }
+        }
+        offerUsage.release(inv);
+        if (rewards != null) {
+            rewards.onVoided(rewardSale(inv));
         }
         inv.setStatus(InvoiceStatus.VOID);
         inv.setVoidedAt(Instant.now());
@@ -755,6 +867,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         inv.setVoidReason(req.reason());
         inv.setUpdatedAt(Instant.now());
         inv.setUpdatedBy(actorId());
+
+        if (dispensing != null) {
+            dispensing.voided(inv.getCompanyId(), inv.getUid());
+        }
 
         // ADR-0076 (G-15): a late offline sale's cash reclass is reversed with the void.
         lateSaleVoidReversal.reverseIfLate(inv);
@@ -796,6 +912,23 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                 .detail(detail));
     }
 
+    /** ADR-0087; a setter so hand-built services keep compiling. */
+    private DispensingRules dispensing;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDispensing(DispensingRules dispensing) {
+        this.dispensing = dispensing;
+    }
+
+    private static com.erp.modules.sales.domain.dto.DispensedSaleDto dispensed(
+            SalesInvoice inv, List<SalesInvoiceLine> lineList, Instant soldAt) {
+        return new com.erp.modules.sales.domain.dto.DispensedSaleDto(inv.getCompanyId(),
+                inv.getBranchId(), inv.getId(), inv.getUid(), soldAt, lineList.stream()
+                .map(l -> new com.erp.modules.sales.domain.dto.DispensedSaleDto.Line(l.getId(),
+                        l.getProductId(), l.getProductName(), l.getQtyInBase()))
+                .toList());
+    }
+
     @Override
     public void cancelDraft(String uid, String reason) {
         SalesInvoice inv = requireInvoice(uid);
@@ -826,6 +959,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         BigDecimal gross = inv.getGrossTotalAmount();
         payments.deleteAll(payments.findByInvoiceId(inv.getId()));
         soldSerials.clearDraftLines(inv.getCompanyId(), draftLines);
+        soldBatches.clearDraftLines(inv.getCompanyId(), draftLines);
         lines.deleteAll(draftLines);
         invoices.delete(inv);
 
@@ -890,113 +1024,17 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
         assertDraft(inv, "add a line to");
 
-        // Resolve product scoped to invoice company (F15)
-        Product product = resolveProduct(inv.getCompanyId(), req.productUid());
-        assertSellable(product);
-
-        // Resolve unit scoped to invoice company (F15)
-        UnitOfMeasure unit = resolveUnit(inv.getCompanyId(), req.unitUid());
-
-        // Reject a non-positive quantity in plain language (a @Positive annotation would leak the
-        // raw field name — the weighed-goods guards below all speak plainly, so this should too).
-        if (req.quantity() == null || req.quantity().signum() <= 0) {
-            throw new IllegalArgumentException("Quantity must be greater than zero.");
-        }
-
-        // Weighed goods (ADR-0044 D-1b): require a WEIGHT unit and normalise to the scale division.
-        // Runs before price resolution so a weighed product rung on a by-count unit gets the clear
-        // "sold by weight" message rather than the generic "unit not valid for this product".
-        // Sold by amount (#487): the scale division is skipped, so the total stays what was asked for;
-        // the quantity itself is worked out below, once the price is known.
+        DraftedLine drafted = draftLine(inv, req, offlineInclusive,
+                (short) (lines.findMaxLineNo(inv.getId()) + 1));
+        SalesInvoiceLine line = drafted.line();
+        Product product = drafted.product();
+        BigDecimal quantity = line.getQuantity();
+        BigDecimal listPrice = line.getListPriceAmount();
+        BigDecimal appliedPrice = line.getUnitPriceAmount();
+        UnitListPriceDto resolvedPrice = drafted.resolvedPrice();
+        boolean overridesListPrice = line.isPriceOverridden();
         boolean byAmount = req.saleAmount() != null;
         boolean serialTracked = SoldSerialService.isTracked(product);
-        if (byAmount && serialTracked) {
-            throw new IllegalArgumentException(product.getName() + " is tracked by IMEI / serial "
-                    + "number, so it cannot be sold by amount. Enter a quantity.");
-        }
-        if (byAmount && (req.lineDiscountAmount() != null || req.lineDiscountPercent() != null)) {
-            throw new IllegalArgumentException(
-                    "A line sold by amount cannot also have a discount. Remove one of them.");
-        }
-        // Pieces, boxes and the like are never split by amount. The unit's own "fractional" flag is not
-        // enough: the starter units are all created with it on, Pieces included.
-        if (byAmount && (!unit.isFractional() || unit.getDimensionType() == DimensionType.COUNT)) {
-            throw new IllegalArgumentException(product.getName() + " is sold in whole "
-                    + unit.getName() + " only, so it cannot be sold by amount.");
-        }
-        BigDecimal quantity = applyWeighedGoodsRules(product, unit, req.quantity(), !byAmount);
-
-        // Snapshot price from price list (BR-SALES-03) — carries the VAT-inclusive stance of the
-        // originating list (ADR-0056), threaded onto the line below. When the catalogue cannot price
-        // the line, a price stated on the request stands in for the list price (see
-        // LinePriceResolver) — otherwise a company with no price list can invoice nothing at all.
-        //
-        // Priced for THIS invoice's customer (PRD-01 / LSF-02): their contract price, else their
-        // default price list, else the company default list. A POS sale reaches here too, through
-        // PosSaleServiceImpl, so the till's posted price follows the same rule.
-        BigDecimal statedPrice = req.unitPriceOverride();
-        UnitListPriceDto resolvedPrice = LinePriceResolver.resolve(
-                priceResolutionService,
-                LinePriceResolver.query(inv.getCompanyId(), product.getId(), unit.getId(),
-                        LinePriceResolver.pricingCustomer(customers, inv.getCompanyId(),
-                                inv.getCustomerId()),
-                        inv.getCurrency() == null ? null : inv.getCurrency().value(), quantity,
-                        calendar.today(inv.getCompanyId()), inv.getBranchId()),
-                statedPrice);
-        BigDecimal listPrice = resolvedPrice.amount();
-
-        // A stated price that DIFFERS from the resolved list price is a genuine price override, and
-        // overriding a listed price is permissioned (the dedicated override-price endpoint is gated
-        // on SALES.INVOICE.OVERRIDE). Letting add-line accept any price ungated would have made that
-        // gate decorative. When the catalogue had no price, the resolver returned the stated price
-        // itself, so this is false and no permission is demanded — there was nothing to override.
-        boolean overridesListPrice = statedPrice != null && (statedPrice.compareTo(listPrice) != 0
-                || (offline && offlineInclusive != resolvedPrice.vatInclusive()));
-        if (overridesListPrice && !offline && !permissionResolver.hasPermission(
-                RequestContext.get(), "SALES.INVOICE.OVERRIDE", System.currentTimeMillis())) {
-            throw new IllegalArgumentException(
-                    "This product already has a catalogue price. Add the line at that price, then "
-                    + "ask a supervisor to approve a price change.");
-        }
-        BigDecimal appliedPrice = statedPrice != null ? statedPrice : listPrice;
-
-        // Snapshot VAT rate from tax_rates (ADR-0008 D-5b)
-        BigDecimal vatRate = resolveVatRate(inv.getCompanyId(), product);
-
-        if (byAmount) {
-            quantity = SaleByAmount.quantityFor(product.getName(), req.saleAmount(), appliedPrice,
-                    offline ? offlineInclusive : resolvedPrice.vatInclusive(), vatRate);
-            // The maximum sale weight still applies to the quantity actually sold.
-            quantity = applyWeighedGoodsRules(product, unit, quantity, false);
-        }
-
-        // Compute qty_in_base: qty × factor_to_base if bulk pack unit, else qty (base unit)
-        BigDecimal qtyInBase = computeQtyInBase(product, unit, quantity);
-
-        // Next line number
-        short nextLineNo = (short) (lines.findMaxLineNo(inv.getId()) + 1);
-
-        SalesInvoiceLine line = new SalesInvoiceLine(
-                inv, nextLineNo,
-                product.getId(), product.getCode(), product.getName(),
-                unit.getId(), unit.getName(),
-                quantity, qtyInBase,
-                listPrice, appliedPrice,   // applied = list unless a permitted override was stated
-                product.getVatStatus(), vatRate,
-                actorId());
-        line.setPriceInclusive(offline ? offlineInclusive : resolvedPrice.vatInclusive());
-        // Which rule priced the line (ADR-0029 D-6): the column existed since V42 but was never
-        // written, so "was this charged the branch price?" could only be read from the audit trail.
-        // Diagnostic only — nothing reads it to compute an amount. Null when the resolver had none.
-        line.setPriceSource(resolvedPrice.source());
-        // Stamp the override marks exactly as the dedicated override-price endpoint does, so a price
-        // changed at add-line time is as visible on the document as one changed afterwards.
-        if (overridesListPrice) {
-            line.setPriceOverridden(true);
-            line.setOverriddenBy(actorId());
-        }
-        // Record what the caller entered so weighed-goods scale-step rounding is visible (D-1b).
-        line.setRequestedQuantity(req.quantity());
         DiscountValidator.validateLineDiscount(req.lineDiscountAmount(), req.lineDiscountPercent());
         // K7: the discount ceiling. Runs BEFORE the line is saved, so a refused discount leaves the
         // draft exactly as it was — the cashier fixes the number, or fetches a manager, and retries.
@@ -1022,6 +1060,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         boolean serialsGiven = req.serialNumbers() != null && !req.serialNumbers().isEmpty();
         if (serialsGiven) {
             soldSerials.setOnDraftLine(inv, saved, product, req.serialNumbers());
+        }
+        if ((req.batches() != null && !req.batches().isEmpty())
+                || req.expiredAuthorisedByUid() != null) {
+            soldBatches.setOnDraftLine(inv, saved, req.batches(), req.expiredAuthorisedByUid());
         }
 
         // Recompute header totals
@@ -1071,9 +1113,232 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         return serialTracked ? withSerials(saved) : SalesInvoiceLineDto.from(saved);
     }
 
+    /** A line as priced from the catalogue, not yet checked for discount and not saved. */
+    private record DraftedLine(SalesInvoiceLine line, Product product,
+                               UnitListPriceDto resolvedPrice) {
+    }
+
+    /**
+     * Everything that decides what a line costs, shared by adding it and by the till's quote so the
+     * two can never differ.
+     */
+    private DraftedLine draftLine(SalesInvoice inv, AddInvoiceLineRequest req,
+                                  Boolean offlineInclusive, short lineNo) {
+        boolean offline = offlineInclusive != null;
+        // Resolve product scoped to invoice company (F15)
+        Product product = resolveProduct(inv.getCompanyId(), req.productUid());
+        assertSellable(product);
+
+        // Resolve unit scoped to invoice company (F15)
+        UnitOfMeasure unit = resolveUnit(inv.getCompanyId(), req.unitUid());
+
+        // Reject a non-positive quantity in plain language (a @Positive annotation would leak the
+        // raw field name — the weighed-goods guards below all speak plainly, so this should too).
+        if (req.quantity() == null || req.quantity().signum() <= 0) {
+            throw new IllegalArgumentException("Quantity must be greater than zero.");
+        }
+
+        // Weighed goods (ADR-0044 D-1b): require a WEIGHT unit and normalise to the scale division.
+        // Runs before price resolution so a weighed product rung on a by-count unit gets the clear
+        // "sold by weight" message rather than the generic "unit not valid for this product".
+        // Sold by amount (#487): the scale division is skipped, so the total stays what was asked for;
+        // the quantity itself is worked out below, once the price is known.
+        boolean byAmount = req.saleAmount() != null;
+        boolean serialTracked = SoldSerialService.isTracked(product);
+        if (byAmount && serialTracked) {
+            throw new IllegalArgumentException(product.getName() + " is tracked by IMEI / serial "
+                    + "number, so it cannot be sold by amount. Enter a quantity.");
+        }
+        if (byAmount && (req.lineDiscountAmount() != null || req.lineDiscountPercent() != null)) {
+            throw new IllegalArgumentException(
+                    "A line sold by amount cannot also have a discount. Remove one of them.");
+        }
+        // Pieces, boxes and the like are never split by amount. The unit's own "fractional" flag is not
+        // enough: the starter units are all created with it on, Pieces included.
+        if (byAmount && (!unit.isFractional() || unit.getDimensionType() == DimensionType.COUNT)) {
+            throw new IllegalArgumentException(product.getName() + " is sold in whole "
+                    + unit.getName() + " only, so it cannot be sold by amount.");
+        }
+        BigDecimal quantity = applyWeighedGoodsRules(product, unit, req.quantity(), !byAmount);
+
+        // Snapshot price from price list (BR-SALES-03) — carries the VAT-inclusive stance of the
+        // originating list (ADR-0056), threaded onto the line below. When the catalogue cannot price
+        // the line, a price stated on the request stands in for the list price (see
+        // LinePriceResolver) — otherwise a company with no price list can invoice nothing at all.
+        //
+        // Priced for THIS invoice's customer (PRD-01 / LSF-02): their contract price, else their
+        // default price list, else the company default list. A POS sale reaches here too, through
+        // PosSaleServiceImpl, so the till's posted price follows the same rule.
+        BigDecimal statedPrice = req.unitPriceOverride();
+        UnitListPriceDto resolvedPrice = LinePriceResolver.resolve(
+                priceResolutionService,
+                LinePriceResolver.vatFree(
+                        LinePriceResolver.query(inv.getCompanyId(), product.getId(), unit.getId(),
+                                LinePriceResolver.pricingCustomer(customers, inv.getCompanyId(),
+                                        inv.getCustomerId()),
+                                inv.getCurrency() == null ? null : inv.getCurrency().value(),
+                                quantity, calendar.today(inv.getCompanyId()), inv.getBranchId()),
+                        inv.getVatReliefKind() != null),
+                statedPrice);
+        BigDecimal listPrice = resolvedPrice.amount();
+
+        // A stated price that DIFFERS from the resolved list price is a genuine price override, and
+        // overriding a listed price is permissioned (the dedicated override-price endpoint is gated
+        // on SALES.INVOICE.OVERRIDE). Letting add-line accept any price ungated would have made that
+        // gate decorative. When the catalogue had no price, the resolver returned the stated price
+        // itself, so this is false and no permission is demanded — there was nothing to override.
+        boolean overridesListPrice = statedPrice != null && (statedPrice.compareTo(listPrice) != 0
+                || (offline && offlineInclusive != resolvedPrice.vatInclusive()));
+        if (overridesListPrice && !offline && !permissionResolver.hasPermission(
+                RequestContext.get(), "SALES.INVOICE.OVERRIDE", System.currentTimeMillis())) {
+            throw new IllegalArgumentException(
+                    "This product already has a catalogue price. Add the line at that price, then "
+                    + "ask a supervisor to approve a price change.");
+        }
+        BigDecimal appliedPrice = statedPrice != null ? statedPrice : listPrice;
+
+        // Snapshot the line's VAT (ADR-0008 D-5b, ADR-0082)
+        LineVatPolicy.LineVat vat = lineVat.of(
+                inv.getCompanyId(), product.getVatStatus(), inv.getVatReliefKind());
+        BigDecimal vatRate = vat.rate();
+
+        if (byAmount) {
+            quantity = SaleByAmount.quantityFor(product.getName(), req.saleAmount(), appliedPrice,
+                    offline ? offlineInclusive : resolvedPrice.vatInclusive(), vatRate);
+            // The maximum sale weight still applies to the quantity actually sold.
+            quantity = applyWeighedGoodsRules(product, unit, quantity, false);
+        }
+
+        // Compute qty_in_base: qty × factor_to_base if bulk pack unit, else qty (base unit)
+        BigDecimal qtyInBase = computeQtyInBase(product, unit, quantity);
+
+        SalesInvoiceLine line = new SalesInvoiceLine(
+                inv, lineNo,
+                product.getId(), product.getCode(), product.getName(),
+                unit.getId(), unit.getName(),
+                quantity, qtyInBase,
+                listPrice, appliedPrice,   // applied = list unless a permitted override was stated
+                vat.status(), vatRate,
+                actorId());
+        line.setPriceInclusive(offline ? offlineInclusive : resolvedPrice.vatInclusive());
+        // Which rule priced the line (ADR-0029 D-6): the column existed since V42 but was never
+        // written, so "was this charged the branch price?" could only be read from the audit trail.
+        // Diagnostic only — nothing reads it to compute an amount. Null when the resolver had none.
+        line.setPriceSource(resolvedPrice.source());
+        // Stamp the override marks exactly as the dedicated override-price endpoint does, so a price
+        // changed at add-line time is as visible on the document as one changed afterwards.
+        if (overridesListPrice) {
+            line.setPriceOverridden(true);
+            line.setOverriddenBy(actorId());
+        }
+        // Record what the caller entered so weighed-goods scale-step rounding is visible (D-1b).
+        // ADR-0086: with offers on, a line sold by amount is marked by having no requested
+        // quantity, so an offer can give more goods for the same money.
+        line.setRequestedQuantity(byAmount && offerApplier.switchedOn(inv.getCompanyId())
+                ? null : req.quantity());
+        return new DraftedLine(line, product, resolvedPrice);
+    }
+
+    @Override
+    public SalesInvoiceLineDto addBillExtraLine(String invoiceUid, BillExtra extra) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "add a line to");
+        if (inv.getOrigin() != com.erp.modules.sales.domain.enums.DocumentOrigin.POS) {
+            throw new IllegalStateException("Only a till sale can carry this charge.");
+        }
+        // Whether the item is still on sale is not asked: the settings chose it, and switching it
+        // off must not make an open table unpayable.
+        Product product = products.findByCompanyIdAndId(inv.getCompanyId(), extra.productId())
+                .orElseThrow(() -> new NotFoundException(
+                        "The item this charge is sold as was not found."));
+        UnitOfMeasure unit = product.getBaseUnit();
+        LineVatPolicy.LineVat vat = lineVat.of(
+                inv.getCompanyId(), product.getVatStatus(), inv.getVatReliefKind());
+        SalesInvoiceLine line = new SalesInvoiceLine(
+                inv, (short) (lines.findMaxLineNo(inv.getId()) + 1),
+                product.getId(), product.getCode(), product.getName(),
+                unit.getId(), unit.getName(),
+                BigDecimal.ONE, BigDecimal.ONE,
+                extra.grossAmount(), extra.grossAmount(),
+                vat.status(), vat.rate(),
+                actorId());
+        line.setPriceInclusive(true);
+        line.setPriceSource(extra.kind());
+        SalesInvoiceLine saved = lines.save(line);
+        recomputeTotals(inv);
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_LINE_ADD, "sales_invoice_lines",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of(
+                        "productUid", product.getUid(),
+                        "quantity", "1",
+                        "unitPrice", extra.grossAmount().toPlainString(),
+                        "priceSource", extra.kind().name())));
+        return SalesInvoiceLineDto.from(saved);
+    }
+
     /** BigDecimal → plain string for an audit detail, or "" when absent (JSONB, but keep it flat). */
     private static String plainOrEmpty(BigDecimal value) {
         return value != null ? value.toPlainString() : "";
+    }
+
+    @Override
+    public SalesInvoiceDto markExport(String uid, MarkInvoiceExportRequest req) {
+        SalesInvoice inv = requireInvoice(uid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "mark as an export");
+        if (inv.getOrigin() == DocumentOrigin.POS) {
+            throw new IllegalStateException("A till sale cannot be marked as an export. "
+                    + "Raise an invoice in the back office instead.");
+        }
+        if (inv.getVatReliefKind() == VatReliefKind.EXEMPT_CUSTOMER) {
+            throw new IllegalStateException("This customer is already exempt from VAT, "
+                    + "so the invoice cannot also be an export.");
+        }
+        if (!vatFacts.registered(inv.getCompanyId())) {
+            throw new IllegalStateException("This company is not registered for VAT, "
+                    + "so its invoices already carry none.");
+        }
+        List<SalesInvoiceLine> lineList = lines.findByInvoiceIdOrderByLineNo(inv.getId());
+        BigDecimal grossBefore = inv.getGrossTotalAmount();
+        BigDecimal rawBefore = rawTotal(lineList);
+        inv.relieveOfVat(VatReliefKind.EXPORT, req.exportReference());
+        for (SalesInvoiceLine line : lineList) {
+            line.relieveVat(LineVatPolicy.reliefStatus(VatReliefKind.EXPORT));
+            line.setUpdatedAt(Instant.now());
+            line.setUpdatedBy(actorId());
+        }
+        // A fixed discount on the whole invoice was agreed against prices with VAT in them; it keeps
+        // the same share of the new prices.
+        BigDecimal rawAfter = rawTotal(lineList);
+        if (inv.getDocDiscountAmount() != null && rawBefore.signum() > 0) {
+            inv.setDocDiscountAmount(inv.getDocDiscountAmount().multiply(rawAfter)
+                    .divide(rawBefore, 4, java.math.RoundingMode.HALF_UP));
+        }
+        recomputeTotals(inv);
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_UPDATE, "sales_invoices",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of(
+                        "vatRelief", VatReliefKind.EXPORT.name(),
+                        "exportReference", inv.getVatReliefRef(),
+                        "grossBefore", grossBefore.toPlainString(),
+                        "grossAfter", inv.getGrossTotalAmount().toPlainString())));
+        return toDto(inv);
+    }
+
+    /** Sum of price x quantity less line discounts, before any discount on the whole invoice. */
+    private static BigDecimal rawTotal(List<SalesInvoiceLine> lineList) {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (SalesInvoiceLine l : lineList) {
+            BigDecimal value = l.getUnitPriceAmount().multiply(l.getQuantity());
+            if (l.getLineDiscountAmount() != null) {
+                value = value.subtract(l.getLineDiscountAmount());
+            } else if (l.getLineDiscountPercent() != null) {
+                value = value.subtract(value.multiply(l.getLineDiscountPercent()).movePointLeft(2));
+            }
+            sum = sum.add(value.max(BigDecimal.ZERO));
+        }
+        return sum;
     }
 
     @Override
@@ -1123,6 +1388,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         line.setQuantity(quantity);
         line.setQtyInBase(qtyInBase);
         line.setRequestedQuantity(req.quantity());
+        // The discount entered here replaces whatever an offer had put on the line.
+        line.setPromotionId(null);
+        line.setPromotionName(null);
+        line.setPromotionDiscountAmount(null);
         line.setLineDiscountAmount(req.lineDiscountAmount());
         line.setLineDiscountPercent(req.lineDiscountPercent());
         // Re-stamped, not merged: the approval describes THIS discount. Editing an approved 60%
@@ -1134,6 +1403,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         boolean serialTracked = SoldSerialService.isTracked(product);
         if (serialTracked) {
             soldSerials.onDraftQuantityChanged(line);
+            soldBatches.clearDraftLines(inv.getCompanyId(), List.of(line));
         }
 
         recomputeTotals(inv);
@@ -1169,9 +1439,27 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         return withSerials(line);
     }
 
+    @Override
+    public SalesInvoiceLineDto setLineBatches(String invoiceUid, String lineUid,
+                                              SetLineBatchesRequest req) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "change the batches on");
+        SalesInvoiceLine line = requireLine(lineUid, inv.getId());
+        soldBatches.setOnDraftLine(inv, line, req.batches(), req.expiredAuthorisedByUid());
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_LINE_UPDATE, "sales_invoice_lines",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of("lineUid", lineUid, "batches", req.batches() == null ? "automatic"
+                        : String.valueOf(req.batches()))));
+        return withSerials(line);
+    }
+
+    private List<SalesInvoiceLineDto> describe(Long companyId, List<SalesInvoiceLineDto> dtos) {
+        return soldBatches.describe(companyId, soldSerials.describe(companyId, dtos));
+    }
+
     private SalesInvoiceLineDto withSerials(SalesInvoiceLine line) {
-        return soldSerials.describe(line.getCompanyId(), List.of(SalesInvoiceLineDto.from(line)))
-                .get(0);
+        return describe(line.getCompanyId(), List.of(SalesInvoiceLineDto.from(line))).get(0);
     }
 
     @Override
@@ -1182,6 +1470,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
 
         SalesInvoiceLine line = requireLine(lineUid, inv.getId());
         soldSerials.clearDraftLines(inv.getCompanyId(), List.of(line));
+        soldBatches.clearDraftLines(inv.getCompanyId(), List.of(line));
         lines.delete(line);
 
         recomputeTotals(inv);
@@ -1196,7 +1485,7 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     public List<SalesInvoiceLineDto> listLines(String invoiceUid) {
         SalesInvoice inv = requireInvoice(invoiceUid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
-        return soldSerials.describe(inv.getCompanyId(),
+        return describe(inv.getCompanyId(),
                 lines.findByInvoiceIdOrderByLineNo(inv.getId()).stream()
                         .map(SalesInvoiceLineDto::from)
                         .toList());
@@ -1245,6 +1534,16 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         SalesInvoice inv = requireInvoice(invoiceUid);
         scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
         assertDraft(inv, "add a payment to");
+        // ADR-0086: a voucher or points payment moves a balance, so only the till sale writes one.
+        if (req.tenderType() == TenderType.VOUCHER || req.tenderType() == TenderType.POINTS) {
+            throw new IllegalArgumentException(
+                    "Vouchers and points can only be used when ringing a sale at the till.");
+        }
+        // ADR-0085 C-2: only the server puts a booking's deposit on a sale, never a request.
+        if (req.tenderType() == TenderType.DEPOSIT) {
+            throw new IllegalArgumentException("A deposit can only be used on the bill of its own"
+                    + " booking. Choose another way to pay.");
+        }
 
         // Currency must match header (BR-CUR-07)
         if (!inv.getCurrency().value().equals(req.currency())) {
@@ -1267,6 +1566,70 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                         "tenderType", req.tenderType().name(),
                         "amount", req.amount().toPlainString())));
 
+        return SalesInvoicePaymentDto.from(saved);
+    }
+
+    @Override
+    public SalesInvoicePaymentDto addRewardPayment(String invoiceUid, TenderType tenderType,
+                                                   BigDecimal amount, String reference) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "add a payment to");
+        SalesInvoicePayment saved = payments.save(new SalesInvoicePayment(
+                inv, tenderType, amount, reference, actorId(), actorId()));
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_PAYMENT_ADD, "sales_invoice_payments",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of(
+                        "tenderType", tenderType.name(),
+                        "amount", amount.toPlainString())));
+        return SalesInvoicePaymentDto.from(saved);
+    }
+
+    /** ADR-0086; a setter so hand-built services keep compiling. */
+    private RewardsLedger rewards;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRewards(RewardsLedger rewards) {
+        this.rewards = rewards;
+    }
+
+    private static RewardsLedger.Sale rewardSale(SalesInvoice inv) {
+        return new RewardsLedger.Sale(inv.getCompanyId(), inv.getBranchId(), inv.getId(),
+                inv.getCustomerId(), inv.getCurrency().value());
+    }
+
+    /**
+     * Money actually paid for goods: what points are earned on. Points, vouchers, credit and the
+     * service charge or delivery fee earn nothing.
+     */
+    private static BigDecimal moneyPaid(SalesInvoice inv, List<SalesInvoiceLine> lineList,
+                                        List<SalesInvoicePayment> paymentList) {
+        BigDecimal paid = paymentList.stream()
+                .filter(p -> p.getTenderType() != TenderType.VOUCHER
+                        && p.getTenderType() != TenderType.POINTS
+                        && p.getTenderType() != TenderType.COMPLIMENTARY)
+                .map(p -> p.getChangeAmount() != null
+                        ? p.getAmount().subtract(p.getChangeAmount()) : p.getAmount())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal goods = inv.getGrossTotalAmount().subtract(lineList.stream()
+                .filter(l -> l.getPriceSource() != null && l.getPriceSource().isBillExtra())
+                .map(SalesInvoiceLine::getGrossAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add));
+        return paid.min(goods).max(BigDecimal.ZERO);
+    }
+
+    @Override
+    public SalesInvoicePaymentDto addDepositPayment(String invoiceUid, BigDecimal amount) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "add a payment to");
+        SalesInvoicePayment saved = payments.save(new SalesInvoicePayment(
+                inv, TenderType.DEPOSIT, amount, null, actorId(), actorId()));
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_PAYMENT_ADD, "sales_invoice_payments",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of(
+                        "tenderType", TenderType.DEPOSIT.name(),
+                        "amount", amount.toPlainString())));
         return SalesInvoicePaymentDto.from(saved);
     }
 
@@ -1350,9 +1713,13 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     @Transactional(readOnly = true)
     public List<TaxRateDto> listTaxRates(Long companyId) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        boolean registered = vatFacts.registered(companyId);
         return taxRates.findAll().stream()
                 .filter(r -> r.getCompanyId().equals(companyId))
                 .map(TaxRateDto::from)
+                // ADR-0082: tills work out VAT from this list, so a company that is not registered
+                // for VAT is told zero. The stored rates are kept for the day it registers.
+                .map(r -> registered ? r : r.withRate(BigDecimal.ZERO))
                 .toList();
     }
 
@@ -1445,7 +1812,10 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                             inv.getBaseGrossTotalAmount(),
                             inv.getRateAt(),
                             // ADR-0041 D1 — the term stamped at finalise (override or customer default)
-                            inv.getPaymentTermsId()
+                            inv.getPaymentTermsId(),
+                            // ADR-0085 A-4: the service charge has its own income account
+                            lines.sumNetByPriceSource(inv.getCompanyId(), inv.getId(),
+                                    PriceSource.SERVICE_CHARGE)
                     );
                 });
     }
@@ -1767,17 +2137,6 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
     }
 
     /**
-     * Snapshot the VAT rate from the company's tax_rates table (ADR-0008 D-5b, FR-SALES-10).
-     * Throws if the rate is not configured (should not happen post-seeder).
-     */
-    private BigDecimal resolveVatRate(Long companyId, Product product) {
-        return taxRates.findByCompanyIdAndVatStatus(companyId, product.getVatStatus())
-                .map(TaxRate::getRate)
-                .orElseThrow(() -> new IllegalStateException(
-                        "VAT rate not configured for status " + product.getVatStatus() + "."));
-    }
-
-    /**
      * Compute qty_in_base: base unit → 1:1; configured bulk-pack → multiply by factorToBase;
      * any other unit → rejected (data-integrity guard, prevents silent mis-conversion).
      */
@@ -1839,6 +2198,189 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                             + ". Please check the weight.");
         }
         return effective;
+    }
+
+    @Override
+    public void applyPricing(String invoiceUid, SalePricingDto pricing) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "price");
+        List<SalesInvoiceLine> lineList = lines.findByInvoiceIdOrderByLineNo(inv.getId());
+        price(inv, lineList, pricing, true);
+        inv.setUpdatedAt(Instant.now());
+        inv.setUpdatedBy(actorId());
+    }
+
+    @Override
+    public String applyOfflineOffer(String invoiceUid, String lineUid, String offerUid,
+                                    BigDecimal discount, BigDecimal quantity, Instant soldAt) {
+        SalesInvoice inv = requireInvoice(invoiceUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "add a line to");
+        String mismatch = offerApplier.takeTillOffer(
+                inv, requireLine(lineUid, inv.getId()), offerUid, discount, quantity, soldAt);
+        recomputeTotals(inv);
+        return mismatch;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PosQuoteDto quoteTillSale(Long companyId, Long branchId, Long customerId, String currency,
+                                     List<AddInvoiceLineRequest> requests, SalePricingDto pricing) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        Customer customer = customers.findByCompanyIdAndId(companyId, customerId)
+                .orElseThrow(() -> new NotFoundException("Customer not found."));
+        // Never saved: the same steps as a sale, on an invoice that exists only here.
+        SalesInvoice inv = new SalesInvoice(
+                companyId, branchId, customer.getId(), null, currency, actorId());
+        inv.setOrigin(DocumentOrigin.POS);
+        if (LineVatPolicy.reliefOf(customer) != null && vatFacts.registered(companyId)) {
+            inv.relieveOfVat(VatReliefKind.EXEMPT_CUSTOMER, customer.getTaxExemptionRef());
+        }
+        List<SalesInvoiceLine> lineList = new java.util.ArrayList<>();
+        for (AddInvoiceLineRequest req : requests) {
+            DraftedLine drafted = draftLine(inv, req, null, (short) (lineList.size() + 1));
+            DiscountValidator.validateLineDiscount(
+                    req.lineDiscountAmount(), req.lineDiscountPercent());
+            drafted.line().setLineDiscountAmount(req.lineDiscountAmount());
+            drafted.line().setLineDiscountPercent(req.lineDiscountPercent());
+            lineList.add(drafted.line());
+        }
+        price(inv, lineList, pricing, false);
+        return quoteOf(inv, lineList, pricing);
+    }
+
+    @Override
+    public SalesInvoiceDto refreshOffers(String uid) {
+        SalesInvoice inv = requireInvoice(uid);
+        scopeGuard.assertCanActIn(RequestContext.get(), inv.getCompanyId());
+        assertDraft(inv, "refresh offers on");
+        if (inv.getOrigin() != DocumentOrigin.DIRECT) {
+            throw new IllegalStateException("Offers can only be refreshed on a counter invoice.");
+        }
+        if (!offerApplier.switchedOn(inv.getCompanyId())) {
+            offerApplier.remove(inv, lines.findByInvoiceIdOrderByLineNo(inv.getId()));
+        }
+        recomputeTotals(inv);
+        audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_UPDATE, "sales_invoices",
+                        inv.getId(), inv.getUid())
+                .detail(Map.of("offersRefreshed", "true",
+                        "gross", inv.getGrossTotalAmount().toPlainString())));
+        return getByUid(uid);
+    }
+
+    /**
+     * Offers and quantity prices, then totals, then any discount on the whole bill.
+     *
+     * @param sale a real sale: the discount limit is enforced and the approver recorded
+     */
+    private void price(SalesInvoice inv, List<SalesInvoiceLine> lineList, SalePricingDto pricing,
+                       boolean sale) {
+        if (pricing.offers()) {
+            offerApplier.apply(inv, lineList, pricing.at(), orderedAt(lineList, pricing));
+            requireOfferedWeights(inv, lineList);
+        }
+        totalsCalc.recompute(inv, lineList);
+        var bill = pricing.billDiscount();
+        if (bill == null) {
+            return;
+        }
+        int scale = minorUnits.of(inv.getCurrency());
+        var shares = BillDiscount.shares(lineList.stream()
+                        .filter(l -> l.getPriceSource() == null || !l.getPriceSource().isBillExtra())
+                        .toList(),
+                bill.percent(), bill.amount(), scale);
+        if (sale) {
+            authoriseBillDiscount(inv, shares, bill.authorisedByUid());
+        }
+        BillDiscount.apply(inv, lineList, shares, totalsCalc, scale);
+        inv.setBillDiscountReason(bill.reason().name());
+        if (sale) {
+            audit.record(AuditEvent.of(AuditActions.SALES_INVOICE_UPDATE, "sales_invoices",
+                            inv.getId(), inv.getUid())
+                    .detail(Map.of("billDiscount",
+                                    String.valueOf(inv.getBillDiscountAmount()),
+                            "reason", bill.reason().name())));
+        }
+    }
+
+    private static java.util.function.Function<SalesInvoiceLine, Instant> orderedAt(
+            List<SalesInvoiceLine> lineList, SalePricingDto pricing) {
+        List<Instant> times = pricing.orderedAt();
+        if (times == null) {
+            return null;
+        }
+        return line -> {
+            int index = lineList.indexOf(line);
+            return index < times.size() ? times.get(index) : null;
+        };
+    }
+
+    /**
+     * The discount limit judges what a person gives away: the typed line discount plus this line's
+     * share of the bill discount, as a part of the price after any offer. The line with the highest
+     * part decides for the whole bill.
+     */
+    private void authoriseBillDiscount(SalesInvoice inv,
+                                       Map<SalesInvoiceLine, BigDecimal> shares,
+                                       String authoriserUid) {
+        SalesInvoiceLine worst = null;
+        BigDecimal worstBase = null;
+        BigDecimal worstGiven = null;
+        for (Map.Entry<SalesInvoiceLine, BigDecimal> entry : shares.entrySet()) {
+            SalesInvoiceLine line = entry.getKey();
+            BigDecimal value = line.getUnitPriceAmount().multiply(line.getQuantity());
+            BigDecimal offer = line.getPromotionDiscountAmount() == null
+                    ? BigDecimal.ZERO : line.getPromotionDiscountAmount();
+            BigDecimal stored = line.getLineDiscountAmount() == null
+                    ? BigDecimal.ZERO : line.getLineDiscountAmount();
+            BigDecimal typed = stored.subtract(offer).max(BigDecimal.ZERO);
+            BigDecimal share = line.isPriceInclusive() ? entry.getValue() : entry.getValue()
+                    .multiply(line.getNetAmount())
+                    .divide(line.getGrossAmount(), 4, java.math.RoundingMode.HALF_UP);
+            BigDecimal base = value.subtract(offer);
+            BigDecimal given = typed.add(share);
+            if (base.signum() > 0
+                    && (worst == null || given.multiply(worstBase)
+                            .compareTo(worstGiven.multiply(base)) > 0)) {
+                worst = line;
+                worstBase = base;
+                worstGiven = given;
+            }
+        }
+        if (worst == null) {
+            return;
+        }
+        Long approver = discountGuard.authoriseLineDiscount(
+                new DiscountAuthorisationGuard.DiscountRequest(
+                        inv.getCompanyId(), inv.getId(), inv.getUid(), "the bill",
+                        worstBase, worstGiven, null, authoriserUid));
+        if (approver != null) {
+            shares.keySet().forEach(line -> line.setDiscountAuthorisedBy(approver));
+        }
+    }
+
+    private PosQuoteDto quoteOf(SalesInvoice inv, List<SalesInvoiceLine> lineList,
+                                SalePricingDto pricing) {
+        List<PosQuoteDto.Line> quoted = lineList.stream()
+                .map(l -> new PosQuoteDto.Line(l.getLineNo(), l.getProductId(), l.getUnitId(),
+                        l.getProductName(), l.getUnitName(), l.getQuantity(), l.getUnitPriceAmount(),
+                        l.isPriceInclusive(), l.getPriceSource(), l.getPromotionId(),
+                        l.getPromotionName(), zeroIfNull(l.getPromotionDiscountAmount()),
+                        zeroIfNull(l.getLineDiscountAmount()), l.getNetAmount(), l.getVatAmount(),
+                        l.getGrossAmount()))
+                .toList();
+        int scale = minorUnits.of(inv.getCurrency());
+        BigDecimal saving = lineList.stream().map(l -> SaleOfferApplier.offerSaving(l, scale))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new PosQuoteDto(offerApplier.switchedOn(inv.getCompanyId()), 1, pricing.at(),
+                inv.getCurrency().value(), quoted, saving,
+                zeroIfNull(inv.getBillDiscountAmount()), inv.getNetTotalAmount(),
+                inv.getVatTotalAmount(), inv.getGrossTotalAmount());
+    }
+
+    private static BigDecimal zeroIfNull(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
 
     private void assertDraft(SalesInvoice inv, String operation) {
@@ -1946,11 +2488,42 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
         }
     }
 
+    /**
+     * An offer on goods sold by amount gives more of them for the same money, and that larger
+     * quantity still has to respect the item's maximum sale weight.
+     */
+    private void requireOfferedWeights(SalesInvoice inv, List<SalesInvoiceLine> lineList) {
+        for (SalesInvoiceLine line : lineList) {
+            if (line.getPromotionName() == null || line.getRequestedQuantity() != null) {
+                continue;
+            }
+            BigDecimal max = products.findByCompanyIdAndId(inv.getCompanyId(), line.getProductId())
+                    .map(Product::getMaxSaleWeight).orElse(null);
+            if (max != null && line.getQuantity().compareTo(max) > 0) {
+                throw new IllegalStateException(line.getProductName() + ": with the offer this "
+                        + "amount comes to " + line.getQuantity().stripTrailingZeros().toPlainString()
+                        + " " + line.getUnitName() + ", above the maximum sale weight of "
+                        + max.stripTrailingZeros().toPlainString() + " " + line.getUnitName()
+                        + ". Please ask for a smaller amount.");
+            }
+        }
+    }
+
     private void recomputeTotals(SalesInvoice inv) {
         List<SalesInvoiceLine> lineList = lines.findByInvoiceIdOrderByLineNo(inv.getId());
+        if (repricedForOffers(inv)) {
+            offerApplier.apply(inv, lineList, Instant.now(), null);
+            requireOfferedWeights(inv, lineList);
+        }
         totalsCalc.recompute(inv, lineList);
         inv.setUpdatedAt(Instant.now());
         inv.setUpdatedBy(actorId());
+    }
+
+    /** A back-office invoice with offers on: till sales are priced once, by the till's own call. */
+    private boolean repricedForOffers(SalesInvoice inv) {
+        return inv.getOrigin() == DocumentOrigin.DIRECT && inv.getStatus() == InvoiceStatus.DRAFT
+                && !inv.isSoldOffline() && offerApplier.switchedOn(inv.getCompanyId());
     }
 
     /**
@@ -1992,9 +2565,9 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
             }
         }
         String postedGlEntryUid = resolvePostedGlEntryUid(inv);
-        return SalesInvoiceDto.from(inv, customerName, agentName, routeUid, routeCode, routeName,
+        return withoutPatientNotes(SalesInvoiceDto.from(inv, customerName, agentName, routeUid, routeCode, routeName,
                 postedGlEntryUid, createdByName, customerUid)
-                .withFinalisedByName(finaliserNameOf(inv));
+                .withFinalisedByName(finaliserNameOf(inv)));
     }
 
     /**
@@ -2004,6 +2577,16 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
      * + the invoice uid (see {@code SaleVoidingHandler}, which finds the same entry to reverse it).
      * Defensive: never throws — null when unposted (DRAFT/VOID) or not found.
      */
+    /** ADR-0087: patient text in old notes is shown only to those who may see patients. */
+    private SalesInvoiceDto withoutPatientNotes(SalesInvoiceDto dto) {
+        String shown = com.erp.platform.common.domain.PatientNotes.strip(dto.notes());
+        if (java.util.Objects.equals(shown, dto.notes()) || permissionResolver.hasPermission(
+                RequestContext.get(), "PHARMACY.PRESCRIPTION.VIEW", System.currentTimeMillis())) {
+            return dto;
+        }
+        return dto.withNotes(shown);
+    }
+
     private String resolvePostedGlEntryUid(SalesInvoice inv) {
         if (inv.getStatus() != InvoiceStatus.FINALISED) {
             return null;

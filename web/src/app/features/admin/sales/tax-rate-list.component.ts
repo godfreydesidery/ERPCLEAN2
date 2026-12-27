@@ -62,7 +62,14 @@ export class TaxRateListComponent {
   readonly addSaving = signal(false);
   readonly addError = signal<string | null>(null);
 
-  readonly canManage = computed(() => this.session.hasPermission('TAXRATE.MANAGE'));
+  /** False when the company is marked as not registered for VAT; its rates then all read as zero. */
+  readonly vatRegistered = computed(
+    () => this.companies().find((c) => c.id === this.selectedCompanyId())?.vatRegistered ?? true,
+  );
+  /** Not while VAT is off: the form would open on the zero shown and overwrite the stored rate. */
+  readonly canManage = computed(
+    () => this.session.hasPermission('TAXRATE.MANAGE') && this.vatRegistered(),
+  );
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
   constructor() {

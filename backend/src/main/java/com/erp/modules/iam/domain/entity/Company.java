@@ -48,6 +48,11 @@ public class Company extends UidEntity {
     @Setter
     private String vrn;
 
+    /** Whether the company charges and claims VAT (ADR-0082). */
+    @Column(name = "vat_registered", nullable = false)
+    @Setter
+    private boolean vatRegistered = true;
+
     /** P2: company-level branding logo reference. */
     @Column(name = "logo_ref", length = 255)
     @Setter

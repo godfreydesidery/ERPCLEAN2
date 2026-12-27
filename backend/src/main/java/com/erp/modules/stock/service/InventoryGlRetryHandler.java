@@ -31,6 +31,7 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
     private static final Set<GlPostingFailureKind> KINDS = EnumSet.of(
             GlPostingFailureKind.STOCK_RECEIPT,
             GlPostingFailureKind.SALE_COGS,
+            GlPostingFailureKind.FOOD_WASTE,
             GlPostingFailureKind.UNCOSTED_ISSUE,
             GlPostingFailureKind.UNVALUED_INCREASE,
             GlPostingFailureKind.TRACKING_WRITE,
@@ -84,6 +85,9 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
                     : poster.postCogsInNewTx(r.companyId(), r.branchId(),
                             r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
                             list(a, CogsLeg.class));
+            case FOOD_WASTE -> poster.postFoodWasteInNewTx(r.companyId(), r.branchId(),
+                    r.postingDate(), r.sourceRef(), r.documentNumber(), currency,
+                    list(a, CogsLeg.class));
             case UNCOSTED_ISSUE -> repostUncosted(r, currency);
             case UNVALUED_INCREASE -> valuation.valueUnvaluedIncrease(r.companyId(),
                     text(a, "stockOnHandUid"), decimal(a, "qty"),
@@ -186,7 +190,7 @@ public class InventoryGlRetryHandler implements GlPostingRetryHandler {
                         text(a, "lotNumber"),
                         mapper.convertValue(a.path("manufactureDate"), java.time.LocalDate.class),
                         mapper.convertValue(a.path("expiryDate"), java.time.LocalDate.class),
-                        decimal(a, "qty"), null);
+                        decimal(a, "qty"), null, text(a, "movementUid"));
         // Same marker as the receipt handler: if the write actually landed (the receipt event was
         // retried after the exception was listed) the re-post resolves without writing it twice.
         isolator.writeOnce(text(a, "idempotencyKey"), write);

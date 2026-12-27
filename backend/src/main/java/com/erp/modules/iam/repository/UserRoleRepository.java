@@ -143,6 +143,41 @@ public interface UserRoleRepository extends JpaRepository<UserRole, Long> {
     List<Long> findUserIdsWithPermissionInCompany(@Param("companyId") Long companyId,
                                                   @Param("permissionCode") String permissionCode);
 
+    /** One grant of one permission to one user. */
+    interface PermissionHolder {
+        String getUserUid();
+
+        String getUsername();
+
+        String getDisplayName();
+
+        String getRoleName();
+
+        String getPermissionCode();
+    }
+
+    /**
+     * Who holds any of {@code codes} in the company, in any branch, and through which role: the same
+     * rows as {@link #resolvePermissionCodesAnyBranch}, for active non-root users.
+     */
+    @Query("""
+            SELECT DISTINCT u.uid AS userUid, u.username AS username, u.displayName AS displayName,
+                   r.name AS roleName, p.code AS permissionCode
+            FROM UserRole ur
+            JOIN ur.role r
+            JOIN r.permissions p
+            JOIN AppUser u ON u.id = ur.userId
+            WHERE ur.revokedAt IS NULL
+              AND r.status = com.erp.platform.common.domain.MasterStatus.ACTIVE
+              AND ur.companyId = :companyId
+              AND p.code IN :codes
+              AND u.root = false
+              AND u.status = com.erp.platform.common.domain.MasterStatus.ACTIVE
+            ORDER BY u.username
+            """)
+    List<PermissionHolder> findPermissionHolders(@Param("companyId") Long companyId,
+                                                 @Param("codes") java.util.Collection<String> codes);
+
     /** Guard the company-wide duplicate case (branch_id NULL) the partial index can't (DATA-MODEL §1.8). */
     @Query("""
             SELECT COUNT(ur) > 0 FROM UserRole ur

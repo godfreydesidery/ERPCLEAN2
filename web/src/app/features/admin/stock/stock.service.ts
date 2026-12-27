@@ -6,6 +6,7 @@ import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens
 import { environment } from '../../../../environments/environment';
 import {
   AdjustStockRequest,
+  AdjustmentReasonDto,
   LocationOnHandRowDto,
   OpeningBalanceRequest,
   SetReorderLevelRequest,
@@ -98,6 +99,13 @@ export class StockService {
   }
 
   // ── Adjustment ───────────────────────────────────────────────────────────────
+
+  /** What this user may record; an item with serial numbers has its own rules (ADR-0084 C-1). */
+  adjustmentReasons(serialTracked: boolean): Observable<AdjustmentReasonDto[]> {
+    return this.http.get<AdjustmentReasonDto[]>(`${this.base}/adjustments/reasons`, {
+      params: serialTracked ? { serialTracked: 'true' } : {},
+    });
+  }
 
   adjust(request: AdjustStockRequest): Observable<StockMovementDto> {
     return this.http.post<StockMovementDto>(`${this.base}/adjustments`, request);

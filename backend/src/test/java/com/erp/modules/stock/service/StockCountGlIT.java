@@ -217,7 +217,7 @@ class StockCountGlIT extends PostgresIntegrationTest {
         // During the day 3 leave the shelf (the ledger records them after the count).
         setCtx();
         stockService.adjust(new AdjustStockRequest(
-                p.uid(), new BigDecimal("-3"), AdjustmentReason.DAMAGE, "after counting",
+                p.uid(), new BigDecimal("-3"), AdjustmentReason.COUNT_CORRECTION, "after counting",
                 null, null, null));
         BigDecimal inventoryBefore = inventoryBalance();
 

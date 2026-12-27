@@ -20,6 +20,8 @@ public record PosCashMovedPayload(
 ) {
     public static final String KIND_PAYOUT   = "PAYOUT";
     public static final String KIND_VARIANCE = "VARIANCE";
+    /** ADR-0084: cash between the drawer and the safe; the cash book shows it as a transfer. */
+    public static final String KIND_TRANSFER = "TRANSFER";
     /**
      * A late offline sale was voided and its cash reclass journal reversed (ADR-0076): the cash
      * book mirrors the reversal journal's cash leg and links it to the reclass row.

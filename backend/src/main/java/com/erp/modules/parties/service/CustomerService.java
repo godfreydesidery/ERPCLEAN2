@@ -4,6 +4,7 @@ import com.erp.modules.parties.domain.dto.AssignPartyBranchRequest;
 import com.erp.modules.parties.domain.dto.CreateCustomerRequest;
 import com.erp.modules.parties.domain.dto.CustomerDto;
 import com.erp.modules.parties.domain.dto.PartyBranchDto;
+import com.erp.modules.parties.domain.dto.UpdateCustomerCreditRequest;
 import com.erp.modules.parties.domain.dto.UpdateCustomerRequest;
 import com.erp.modules.parties.domain.enums.CustomerKind;
 import java.util.List;
@@ -27,6 +28,9 @@ public interface CustomerService {
     }
 
     CustomerDto updateByUid(String uid, UpdateCustomerRequest request);
+
+    /** Sets the credit limit and the hold. Gate: CUSTOMER.CREDIT.MANAGE (ADR-0084 C-3). */
+    CustomerDto updateCreditByUid(String uid, UpdateCustomerCreditRequest request);
 
     void archiveByUid(String uid);
 

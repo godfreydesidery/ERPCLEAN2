@@ -8,6 +8,7 @@ import 'features/approvals_screen.dart';
 import 'features/cash_position_screen.dart';
 import 'features/change_password_screen.dart';
 import 'features/expiry_screen.dart';
+import 'features/find_serial_screen.dart';
 import 'features/lock/lock_gate.dart';
 import 'features/lock/pin_setup_screen.dart';
 import 'features/sales_breakdown_screen.dart';
@@ -206,6 +207,7 @@ class _ShellState extends State<_Shell> {
       'cash' => const CashPositionScreen(),
       'breakdown' => const SalesBreakdownScreen(),
       'expiry' => const ExpiryScreen(),
+      'imei' => const FindSerialScreen(),
       'quicksale' => const QuickSaleScreen(),
       'restaurant' => RestaurantDashboardScreen(
           onOpenReports: () => _navigate('restaurant-reports')),

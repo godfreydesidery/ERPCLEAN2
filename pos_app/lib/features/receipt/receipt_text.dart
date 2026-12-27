@@ -17,6 +17,7 @@ import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/enums.dart';
 import '../../models/sale.dart';
+import '../../models/stock_batch.dart';
 
 /// Standard column counts for the two supported paper widths.
 const int kCols58mm = 32;
@@ -142,6 +143,9 @@ String tenderPrintName(TenderType type, AppLocalizations t) => switch (type) {
       TenderType.cheque => t.prtTenderCheque,
       TenderType.card => t.prtTenderCard,
       TenderType.complimentary => t.prtTenderComplimentary,
+      TenderType.deposit => t.prtTenderDeposit,
+      TenderType.voucher => t.prtTenderVoucher,
+      TenderType.points => t.prtTenderPoints,
     };
 
 /// A VAT rate as a percentage label. The API has sent both 18 and 0.18.
@@ -172,6 +176,27 @@ List<String> serialLines(InvoiceLine l, int width, AppLocalizations t) {
     final next = i + 1 < l.serials.length ? l.serials[i + 1].warrantyUntil : null;
     if (until != null && next != s.warrantyUntil) {
       out.add('  ${t.prtWarrantyUntil} ${DateFormat('dd-MM-yyyy').format(until)}');
+    }
+  }
+  return out;
+}
+
+/// "Batch A12  Exp 31-12-2026" for each batch a line was sold from (ERP
+/// ADR-0083); on two rows when the paper is too narrow for one.
+List<String> batchLines(InvoiceLine l, int width, AppLocalizations t) {
+  final out = <String>[];
+  for (final b in l.batches) {
+    final lot = b.lotNumber?.trim() ?? '';
+    if (lot.isEmpty) continue;
+    final date = batchDate(b.expiryDate);
+    final batch = '${t.prtBatch} $lot';
+    final expiry = date == null ? null : '${t.prtExpiry} $date';
+    final row = expiry == null ? batch : '$batch  $expiry';
+    if (row.length <= width - 2) {
+      out.add('  $row');
+    } else {
+      out.addAll(wrapText(batch, width - 2).map((s) => '  $s'));
+      if (expiry != null) out.add('  $expiry');
     }
   }
   return out;
@@ -318,11 +343,19 @@ String buildReceiptText({
         if (l.quantity != 1) {
           lines.add('  @ ${formatAmount(l.unitPriceAmount)}');
         }
-        if (l.lineDiscountAmount > 0) {
-          lines.add(t.prtLessDiscount(formatAmount(l.lineDiscountAmount)));
+        if (l.offerDiscount > 0) {
+          final off = '-${formatAmount(l.offerDiscount)}';
+          final named = wrapText(l.offerName ?? '', _max(8, width - off.length - 3));
+          for (final part in named.take(named.length - 1)) {
+            lines.add('  $part');
+          }
+          lines.add(leftRight('  ${named.last}', off, width));
         }
+        final rest = l.lineDiscountAmount - l.offerDiscount;
+        if (rest > 0.0001) lines.add(t.prtLessDiscount(formatAmount(rest)));
       }
       lines.addAll(serialLines(l, width, t));
+      lines.addAll(batchLines(l, width, t));
     }
   }
   lines.add(doubleRule(width));
@@ -349,6 +382,12 @@ String buildReceiptText({
         labelValue(t.prtTotalTax, formatAmount(inv.vatTotalAmount), width));
     lines.addAll(labelValue(t.prtTotalInclTax,
         '${inv.currency} ${formatAmount(inv.grossTotalAmount)}', width));
+    if (inv.billDiscount > 0) {
+      lines.addAll(labelValue(t.prtBillDiscount, formatAmount(inv.billDiscount), width));
+    }
+    if (inv.offerSaving > 0) {
+      lines.addAll(labelValue(t.prtYouSaved, formatAmount(inv.offerSaving), width));
+    }
     lines.add(doubleRule(width));
     for (final p in receipt.payments) {
       if (p.goodsReturned > 0) {
@@ -368,6 +407,18 @@ String buildReceiptText({
     if (receipt.changeDue > 0) {
       lines.addAll(
           labelValue(t.prtChange, formatAmount(receipt.changeDue), width));
+    }
+    // ERP ADR-0086: what is left on a voucher, and the customer's points.
+    for (final v in receipt.vouchers) {
+      lines.addAll(labelValue(t.prtVoucherLeft(v.last4), formatAmount(v.balance), width));
+    }
+    if (inv.pointsEarned > 0) {
+      lines.addAll(
+          labelValue(t.prtPointsEarned, formatAmount(inv.pointsEarned, decimals: 0), width));
+    }
+    if (inv.pointsBalance != null) {
+      lines.addAll(
+          labelValue(t.prtPointsBalance, formatAmount(inv.pointsBalance!, decimals: 0), width));
     }
     // G-44: a sale put on the customer's account — what they still owe for it,
     // and a line for them to sign that they took the goods on credit.

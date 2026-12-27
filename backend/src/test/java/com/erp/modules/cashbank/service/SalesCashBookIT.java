@@ -150,8 +150,10 @@ class SalesCashBookIT extends PostgresIntegrationTest {
                 root.getId(), "cbk_root", true, company.getId(), branch.getId(), null));
 
         taxRateSeeder.seedDefaults(company.getId());
+        // One user runs the till and reconciles it here, as in a one-person shop.
         salesSettingsService.update(new UpdateSalesSettingsRequest(
-                company.getUid(), false, null, "TZS", true));
+                company.getUid(), false, null, "TZS", true, null, null, null, null, null, null, null,
+                null, null, null, null, true));
 
         pcsUid = unitService.create(
                 new CreateUnitOfMeasureRequest(company.getUid(), "PCS", "Pieces")).uid();

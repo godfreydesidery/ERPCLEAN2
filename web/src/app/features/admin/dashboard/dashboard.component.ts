@@ -20,6 +20,7 @@ import { SparklineComponent } from '../../../shared/charts/sparkline.component';
 import { TrendChartComponent, TrendSeries } from '../../../shared/charts/trend-chart.component';
 import {
   BiHeaderDto,
+  BranchStockDto,
   DashboardDto,
   FinanceSummaryDto,
   WorkingCapitalDto,
@@ -110,6 +111,19 @@ export class DashboardComponent {
    * assignment revoked mid-session — and without it every panel would just say "no permission".
    */
   readonly branchRefusal = signal<string | null>(null);
+
+  /**
+   * The user works in some branches only, so the server left the company-wide panels out. They are
+   * replaced by the branch figures and one explanation, never by "no data yet".
+   */
+  readonly companyFiguresHidden = signal(false);
+  readonly branchStock = signal<BranchStockDto | null>(null);
+
+  /** The server says "Branches: A, B" itself for a user limited to their own branches. */
+  readonly branchLine = computed(() => {
+    const label = this.header()?.branchLabel ?? '';
+    return label.startsWith('Branches:') ? label : `Branch: ${label}`;
+  });
 
   // ── Permissions ───────────────────────────────────────────────────────────────
   readonly canView = computed(() => this.session.hasPermission('BI.VIEW'));
@@ -339,6 +353,8 @@ export class DashboardComponent {
     this.health.set([]);
     this.header.set(null);
     this.branchRefusal.set(null);
+    this.companyFiguresHidden.set(false);
+    this.branchStock.set(null);
 
     const branchId = this.selectedBranchId() || undefined;
     const from = this.fromDate() || undefined;
@@ -361,6 +377,8 @@ export class DashboardComponent {
   private applyDto(dto: DashboardDto): void {
     this.health.set(dto.health ?? []);
     this.header.set(dto.header ?? null);
+    this.companyFiguresHidden.set(dto.companyFiguresHidden === true);
+    this.branchStock.set(dto.branchStock ?? null);
 
     // Finance panel
     if (dto.finance !== null && dto.finance !== undefined) {

@@ -13,6 +13,7 @@ import com.erp.modules.stock.service.InventoryGlPoster;
 import com.erp.modules.stock.service.InventoryValuationService;
 import com.erp.modules.stock.service.LocationResolver;
 import com.erp.modules.stock.service.RecipeExplosionResolver;
+import com.erp.modules.stock.service.RecipeUse;
 import com.erp.modules.stock.service.SoldSerialStockWriter;
 import com.erp.modules.stock.service.StockPostingService;
 import com.erp.platform.common.time.CompanyCalendar;
@@ -53,9 +54,13 @@ import org.springframework.transaction.annotation.Transactional;
  * quantity only, exactly as the void handler does.
  *
  * <h2>Kits and recipes</h2>
- * Decided exactly as at sale time ({@link RecipeExplosionResolver#shouldExplodeAtIssue}): a kit line
- * is exploded for the returned quantity and each stockable component is put back. The current recipe is
- * used; a component the invoice never issued (recipe changed since) is skipped with a WARN.
+ * The sale's own movements say which dish used each ingredient and how many were sold ({@link
+ * RecipeUse}), so the return puts back that share of what the sale took. The recipe, its yields and
+ * "made in batches" may all have changed since; none of them is read again (ADR-0085 B-3).
+ *
+ * <p>A sale from before that note existed is worked out from the current recipe, as it always was,
+ * with nothing lost in trimming, because no yield could be set when it was sold. A component the
+ * invoice never issued is skipped with a WARN.
  *
  * <p>Idempotency: {@link IdempotencyGuard} consumer {@code STOCK.POS_SALE_RETURN}, the per-posting
  * source keys of {@link MovementSourceKeys}, and the {@code uq_stock_movement_source_event} backstop.
@@ -67,6 +72,7 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
 
     static final String CONSUMER = "STOCK.POS_SALE_RETURN";
     private static final String DOC_TYPE = "POS_SALE_RETURN";
+    private static final int QTY_SCALE = 6;
 
     private final IdempotencyGuard          guard;
     private final StockPostingService       posting;
@@ -145,6 +151,8 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
                             a.value() == null || b.value() == null ? null : a.value().add(b.value())));
         }
 
+        Map<Long, DishUse> dishes = dishesOf(issuedMovements);
+
         RequestContext.Principal previous = RequestContext.get();
         RequestContext.set(RequestContext.Principal.system(event.getCompanyId(), event.getBranchId()));
         try {
@@ -153,21 +161,42 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
                     MovementSourceKeys.forLeg(event.getUid(), 'Q'),
                     MovementSourceKeys.forLeg(event.getUid(), 'q'));
 
+            int lineNo = 0;
             for (PosSaleReturnedPayload.LineItem line : payload.lines()) {
+                lineNo++;
                 ProductDto product = productService.getByUid(line.productUid());
                 boolean damaged = line.disposition() == PosReturnDisposition.DAMAGED;
-                if (explosion.shouldExplodeAtIssue(line.productUid(), product.stockable())) {
-                    for (RecipeExplosionResolver.ExplosionLine c
-                            : explosion.explode(line.productUid(), line.qtyReturnedBase())) {
+                DishUse dish = dishes.get(line.productId());
+                if (dish != null) {
+                    String note = new RecipeUse(line.productId(), lineNo, line.qtyReturnedBase())
+                            .note(product.name());
+                    for (Map.Entry<Long, BigDecimal> used : dish.issued().entrySet()) {
+                        BigDecimal back = used.getValue().multiply(line.qtyReturnedBase())
+                                .divide(dish.sold(), QTY_SCALE, RoundingMode.HALF_UP);
+                        totalValue = totalValue.add(putBack(event, payload, used.getKey(), back,
+                                note, issued, keys, damaged));
+                    }
+                    continue;
+                }
+                List<RecipeExplosionResolver.ExplosionLine> parts =
+                        explosion.hasIssueRecipe(line.productUid(), product.stockable())
+                                ? explosion.explodeWithoutYield(line.productUid(),
+                                        line.qtyReturnedBase())
+                                : null;
+                // The recipe was added after the sale: the item itself left stock then.
+                boolean soldAsItself = parts != null && issued.containsKey(line.productId())
+                        && parts.stream().noneMatch(c -> issued.containsKey(c.productId()));
+                if (parts != null && !soldAsItself) {
+                    for (RecipeExplosionResolver.ExplosionLine c : parts) {
                         totalValue = totalValue.add(putBack(event, payload, c.productId(),
-                                c.quantity().abs(), issued, keys, damaged));
+                                c.quantity().abs(), null, issued, keys, damaged));
                     }
                 } else if (!product.stockable()) {
                     log.info("PosSaleReturnStockHandler: non-stockable product uid={} on return uid={}"
                             + " — nothing to put back", line.productUid(), payload.returnUid());
                 } else {
                     totalValue = totalValue.add(putBack(event, payload, line.productId(),
-                            line.qtyReturnedBase(), issued, keys, damaged));
+                            line.qtyReturnedBase(), null, issued, keys, damaged));
                 }
             }
 
@@ -208,6 +237,27 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
         guard.markProcessed(CONSUMER, event.getUid());
     }
 
+    /** What the sale used for one dish: how many were sold, and each ingredient's total. */
+    private record DishUse(BigDecimal sold, Map<Long, BigDecimal> issued) { }
+
+    /** The dishes the sale's movements name; a dish sold on several lines is added up. */
+    private static Map<Long, DishUse> dishesOf(List<StockMovement> movements) {
+        Map<Long, Map<Integer, BigDecimal>> sold = new HashMap<>();
+        Map<Long, Map<Long, BigDecimal>> used = new HashMap<>();
+        for (StockMovement m : movements) {
+            RecipeUse.parse(m.getNote()).filter(u -> u.sold().signum() > 0).ifPresent(u -> {
+                // One entry per line: the line's quantity is repeated on each of its ingredients.
+                sold.computeIfAbsent(u.dishId(), k -> new HashMap<>()).put(u.line(), u.sold());
+                used.computeIfAbsent(u.dishId(), k -> new java.util.TreeMap<>())
+                        .merge(m.getProductId(), m.getQuantity().abs(), BigDecimal::add);
+            });
+        }
+        Map<Long, DishUse> out = new HashMap<>();
+        used.forEach((dish, parts) -> out.put(dish, new DishUse(sold.get(dish).values().stream()
+                .reduce(BigDecimal.ZERO, BigDecimal::add), parts)));
+        return out;
+    }
+
     /** The source keys of the three postings one returned product can need. */
     private record Keys(MovementSourceKeys back, MovementSourceKeys out, MovementSourceKeys in) { }
 
@@ -218,7 +268,7 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
      * @return the value put back (zero when none was known or the product was not issued)
      */
     private BigDecimal putBack(DomainEvent event, PosSaleReturnedPayload payload, Long productId,
-                               BigDecimal qty, Map<Long, Issued> issued, Keys keys,
+                               BigDecimal qty, String note, Map<Long, Issued> issued, Keys keys,
                                boolean damaged) {
         // Allocated before any early return so a skipped posting still consumes its slot.
         String sourceKey = keys.back().nextFor(productId);
@@ -255,7 +305,7 @@ public class PosSaleReturnStockHandler implements DomainEventHandler {
                 MovementType.SALE_REVERSAL,
                 sourceKey,
                 DOC_TYPE, payload.returnUid(),
-                null, null,
+                null, note,
                 payload.returnedAt(),
                 null,
                 unitCost,

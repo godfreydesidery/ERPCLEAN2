@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -13,6 +12,7 @@ import { notificationLink } from './notification-link.util';
 import { NotificationsService, NotificationPage } from './notifications.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 const DEFAULT_SIZE = 20;
 
@@ -24,7 +24,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-notification-inbox',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './notification-inbox.component.html',
   styleUrl: './notification-inbox.component.scss',
 })

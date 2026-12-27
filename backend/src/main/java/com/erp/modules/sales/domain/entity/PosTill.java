@@ -44,6 +44,11 @@ public class PosTill extends UidEntity {
     @Setter
     private Long cashBankAccountId;
 
+    /** FK → cash_bank_accounts(id); the safe this till drops cash into (V136). Null = no safe. */
+    @Column(name = "safe_account_id")
+    @Setter
+    private Long safeAccountId;
+
     /**
      * P3: default selling price list for this till — soft-FK to price_lists(id). Nullable.
      * Scalar Long per cross-module soft-FK convention.
@@ -70,6 +75,13 @@ public class PosTill extends UidEntity {
     @Column(name = "offline_allowed", nullable = false)
     @Setter
     private boolean offlineAllowed = false;
+
+    /**
+     * V141 (ADR-0085 D-1): the one till of its branch that takes restaurant orders without internet.
+     */
+    @Column(name = "restaurant_offline_main", nullable = false)
+    @Setter
+    private boolean restaurantOfflineMain = false;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();

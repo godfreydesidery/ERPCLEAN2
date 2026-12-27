@@ -1,5 +1,6 @@
 package com.erp.modules.sales.service;
 
+import com.erp.modules.sales.domain.dto.DispensedSaleDto;
 import com.erp.modules.gl.domain.dto.FiscalPeriodDto;
 import com.erp.modules.gl.domain.enums.PeriodStatus;
 import com.erp.modules.gl.service.FiscalCalendarService;
@@ -92,6 +93,16 @@ public class PosOfflineSaleIngestor {
     private final AuditService audit;
     /** ADR-0077. */
     private final PosTenderAccountService tenderAccounts;
+    /** ADR-0085 D: the restaurant part of a sale. */
+    private final RestaurantOfflineSales restaurant;
+
+    /** ADR-0086; a setter so hand-built services keep compiling. */
+    private OfferUsageRecorder offerUsage;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOfferUsage(OfferUsageRecorder offerUsage) {
+        this.offerUsage = offerUsage;
+    }
 
     public PosOfflineSaleIngestor(PosSessionRepository sessions, SalesInvoiceRepository invoices,
                                   SalesInvoiceService invoiceService, ProductRepository products,
@@ -104,7 +115,9 @@ public class PosOfflineSaleIngestor {
                                   SalesInvoiceLineRepository invoiceLines,
                                   FiscalCalendarService fiscalCalendar, CompanyCalendar calendar,
                                   SalesDepthNumberGenerator numberGen, AuditService audit,
-                                  PosTenderAccountService tenderAccounts) {
+                                  PosTenderAccountService tenderAccounts,
+                                  RestaurantOfflineSales restaurant) {
+        this.restaurant = restaurant;
         this.tenderAccounts = tenderAccounts;
         this.sessions = sessions;
         this.invoices = invoices;
@@ -123,6 +136,14 @@ public class PosOfflineSaleIngestor {
         this.calendar = calendar;
         this.numberGen = numberGen;
         this.audit = audit;
+    }
+
+    /** ADR-0087; a setter so hand-built ingestors keep compiling. */
+    private DispensingRules dispensing;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setDispensing(DispensingRules dispensing) {
+        this.dispensing = dispensing;
     }
 
     // -------------------------------------------------------------------------
@@ -179,7 +200,12 @@ public class PosOfflineSaleIngestor {
     }
 
     /** Result of {@link #ingest}: either a posted/already-posted answer, or a reason to hold. */
-    public record IngestOutcome(SaleResult result, String holdReason, Long sessionId) {
+    public record IngestOutcome(SaleResult result, String holdReason, Long sessionId,
+                                String followOnOrderUid) {
+        public IngestOutcome(SaleResult result, String holdReason, Long sessionId) {
+            this(result, holdReason, sessionId, null);
+        }
+
         static IngestOutcome done(SaleResult r) {
             return new IngestOutcome(r, null, null);
         }
@@ -232,6 +258,9 @@ public class PosOfflineSaleIngestor {
 
         // 2 — Rules offline selling never permits: hold, post nothing.
         String refusal = offlineRuleViolation(till, sale, sessionId, intoClosedShift);
+        if (refusal == null && sale.restaurant() != null) {
+            refusal = restaurant.refusal(till, sale);
+        }
         if (refusal != null) {
             return IngestOutcome.hold(refusal, sessionId);
         }
@@ -266,6 +295,13 @@ public class PosOfflineSaleIngestor {
                             null, null, null, line.unitPrice(), line.saleAmount(),
                             line.serialNumbers()),
                     Boolean.TRUE.equals(line.priceInclusive()));
+            if (line.offerUid() != null && line.offerDiscount() != null) {
+                String mismatch = invoiceService.applyOfflineOffer(draft.uid(), added.uid(),
+                        line.offerUid(), line.offerDiscount(), line.quantity(), sale.soldAt());
+                if (mismatch != null) {
+                    priceNotes.add(mismatch);
+                }
+            }
             if (added.priceOverridden()) {
                 priceNotes.add(product.getName() + ": sold at " + line.unitPrice().toPlainString()
                         + ", price now " + added.listPriceAmount().toPlainString());
@@ -273,6 +309,11 @@ public class PosOfflineSaleIngestor {
             if (product.isStockable()) {
                 stockable.put(product.getId(), new String[] {product.getUid(), product.getName()});
             }
+        }
+
+        if (sale.restaurant() != null) {
+            restaurant.addCharge(draft.uid(), till, sale,
+                    invoiceService.getByUid(draft.uid()).grossTotalAmount());
         }
 
         for (var t : sale.tenders()) {
@@ -290,6 +331,22 @@ public class PosOfflineSaleIngestor {
         invoiceService.finalise(draft.uid(), new FinaliseInvoiceRequest());
         idempotency.stampInvoiceUid(companyId, sale.idempotencyKey(), draft.uid());
         SalesInvoiceDto posted = invoiceService.getByUid(draft.uid());
+        String followOnOrderUid = null;
+        if (sale.restaurant() != null) {
+            var completed = restaurant.complete(till, sale,
+                    invoices.findByUid(draft.uid())
+                            .orElseThrow(() -> new NotFoundException("Invoice not found.")),
+                    sessions.findByCompanyIdAndId(companyId, sessionId)
+                            .orElseThrow(() -> new NotFoundException("Shift not found.")),
+                    intoClosedShift, invoice.getCreatedBy());
+            followOnOrderUid = completed.followOnOrderUid();
+            priceNotes.addAll(completed.notes());
+            if (posted.grossTotalAmount().compareTo(sale.grossTotal()) != 0) {
+                priceNotes.add("The bill showed " + sale.grossTotal().toPlainString()
+                        + ", the sale was recorded as " + posted.grossTotalAmount().toPlainString()
+                        + ".");
+            }
+        }
 
         // 5 — What it broke goes on the manager's review list.
         Set<String> flags = new LinkedHashSet<>();
@@ -316,7 +373,10 @@ public class PosOfflineSaleIngestor {
                     OfflineReviewKind.NEGATIVE_STOCK, String.join("; ", shortNotes), actor));
         }
         List<String> belowCost = belowCostGuard.offlineBelowCostDetails(companyId, till.getBranchId(),
-                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId()).stream()
+                offerUsage.judgedForCost(companyId,
+                                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId())).stream()
+                        // A charge has no cost to be below.
+                        .filter(l -> l.getPriceSource() == null || !l.getPriceSource().isBillExtra())
                         .map(l -> new BelowCostGuard.PricedLine(l.getProductId(), l.getProductName(),
                                 l.getNetAmount(), l.getQtyInBase()))
                         .toList());
@@ -336,6 +396,20 @@ public class PosOfflineSaleIngestor {
                     + " GL posting exceptions until the period is reopened.", actor));
         }
 
+        // ADR-0087: the sale stands; a missing prescription is only listed, naming no patient.
+        String noRx = dispensing == null ? null : dispensing.offline(new DispensedSaleDto(companyId,
+                till.getBranchId(), invoice.getId(), invoice.getUid(), sale.soldAt(),
+                invoiceLines.findByInvoiceIdOrderByLineNo(invoice.getId()).stream()
+                        .map(l -> new DispensedSaleDto.Line(l.getId(), l.getProductId(),
+                                l.getProductName(), l.getQtyInBase()))
+                        .toList()), sale.prescription());
+        if (noRx != null) {
+            flags.add(OfflineReviewKind.NO_PRESCRIPTION.name());
+            reviews.save(PosOfflineReview.flagged(companyId, till.getBranchId(), till.getId(),
+                    sessionId, invoice.getId(), sale.offlineNumber(),
+                    OfflineReviewKind.NO_PRESCRIPTION, noRx, actor));
+        }
+
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("tillUid", till.getUid());
         detail.put("offlineNumber", sale.offlineNumber());
@@ -347,8 +421,9 @@ public class PosOfflineSaleIngestor {
         audit.record(AuditEvent.of(AuditActions.POS_OFFLINE_SALE_SYNC, "sales_invoices",
                 invoice.getId(), invoice.getUid()).detail(detail));
 
-        return IngestOutcome.done(new SaleResult(sale.offlineNumber(), sale.idempotencyKey(),
-                "POSTED", posted.uid(), posted.invoiceNumber(), List.copyOf(flags), null));
+        return new IngestOutcome(new SaleResult(sale.offlineNumber(), sale.idempotencyKey(),
+                "POSTED", posted.uid(), posted.invoiceNumber(), List.copyOf(flags), null),
+                null, null, followOnOrderUid);
     }
 
     /**

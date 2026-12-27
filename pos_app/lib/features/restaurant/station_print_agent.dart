@@ -102,7 +102,9 @@ class StationPrintAgent {
         if (!failed && !printed.contains(slip.key)) continue; // printed by this till's own Send
         // G-64: the log is read on this screen, so it follows the screen language.
         final t = L10n.ui;
-        final where = slip.takeaway ? t.prtBillTakeaway : t.prtBillTable(slip.tableName ?? '');
+        final where = slip.delivery != null
+            ? t.prtSlipDelivery
+            : slip.takeaway ? t.prtBillTakeaway : t.prtBillTable(slip.tableName ?? '');
         _note(
             failed
                 ? t.prtAgentRetrying(slip.stationName, slip.orderNumber)

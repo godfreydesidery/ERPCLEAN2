@@ -262,8 +262,8 @@ class CustomerDisplay {
             ? DisplayTotal(label: _t.poleTotal, amount: total, decimals: decimals)
             : DisplayItem(
                 name: line.product.name,
-                quantity: line.quantity,
-                unitPrice: line.unitPricePreview,
+                quantity: line.shownQuantity,
+                unitPrice: line.shownUnitPrice,
                 lineTotal: line.unitPricePreview == null ? null : line.previewGross,
                 runningTotal: total,
                 decimals: decimals));

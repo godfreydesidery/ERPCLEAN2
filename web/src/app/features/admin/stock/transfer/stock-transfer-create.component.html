@@ -116,7 +116,7 @@
                 <label class="form-label" id="srcLocLabel">Source Location <span aria-hidden="true">*</span></label>
                 <app-uid-picker
                   [ngModel]="sourceLocationUid()"
-                  (ngModelChange)="sourceLocationUid.set($event)"
+                  (ngModelChange)="onSourceLocationChange($event)"
                   [options]="sourceLocationOptions()"
                   placeholder="Select source location"
                   [required]="true"
@@ -225,6 +225,20 @@
                          [name]="'lineCost' + i"
                          aria-describedby="unitCostHelp" />
                 </div>
+                @if (line.lotTracked) {
+                  <div class="col-md-4 order-md-last">
+                    <label [for]="'lineBatch' + i" class="form-label">Batch (optional)</label>
+                    <select [id]="'lineBatch' + i" [name]="'lineBatch' + i" class="form-select form-select-sm"
+                            [ngModel]="line.lotNumber" (ngModelChange)="updateLineBatch(i, $event)">
+                      <option value="">Earliest expiry first</option>
+                      @for (b of line.batches; track b.uid) {
+                        <option [value]="b.lotNumber">
+                          {{ b.lotNumber }} ({{ b.qty }} in stock@if (b.expiryDate) {, expires {{ b.expiryDate | appDate }}})
+                        </option>
+                      }
+                    </select>
+                  </div>
+                }
                 <div class="col-md-2">
                   @if (lines().length > 1) {
                     <button type="button" class="btn btn-outline-danger btn-sm w-100"

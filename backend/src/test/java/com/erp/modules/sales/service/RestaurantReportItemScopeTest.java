@@ -32,7 +32,9 @@ class RestaurantReportItemScopeTest {
         assertThat(s.productJoin("l", "p")).isEmpty();
         assertThat(s.invoiceExists("i.id"))
                 .isEqualTo(" AND EXISTS (SELECT 1 FROM sales_invoice_lines xl"
-                        + " WHERE xl.invoice_id = i.id AND xl.product_id = ?)");
+                        + " WHERE xl.invoice_id = i.id AND xl.product_id = ?"
+                        // A service charge or delivery fee is not an item sold (ADR-0085).
+                        + BillExtraSql.foodOnly("xl") + ")");
     }
 
     @Test

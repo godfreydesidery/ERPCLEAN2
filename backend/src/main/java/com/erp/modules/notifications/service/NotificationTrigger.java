@@ -17,6 +17,8 @@ import java.util.Map;
  * @param sourceUid            the source entity uid (deep-link target)
  * @param templateValues       already-formatted strings for placeholder substitution (D-5)
  * @param triggerKey           dedup key: event.uid() for events; "scan:TYPE:key" for scans
+ * @param titleOverride        ready-made title used instead of the type's template; null = template
+ * @param bodyOverride         ready-made body used instead of the type's template; null = template
  */
 public record NotificationTrigger(
         Long companyId,
@@ -26,5 +28,15 @@ public record NotificationTrigger(
         String sourceAggregateType,
         String sourceUid,
         Map<String, String> templateValues,
-        String triggerKey
-) {}
+        String triggerKey,
+        String titleOverride,
+        String bodyOverride
+) {
+    /** A trigger whose text comes from the type's own templates. */
+    public NotificationTrigger(Long companyId, Long branchId, String typeKey, String audiencePermission,
+                               String sourceAggregateType, String sourceUid,
+                               Map<String, String> templateValues, String triggerKey) {
+        this(companyId, branchId, typeKey, audiencePermission, sourceAggregateType, sourceUid,
+                templateValues, triggerKey, null, null);
+    }
+}

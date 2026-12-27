@@ -14,6 +14,7 @@ import {
   OverrideLinePriceRequest,
   SalesInvoiceDto,
   SalesInvoiceLineDto,
+  SetLineBatchesRequest,
   SalesInvoicePaymentDto,
   TaxRateDto,
   UpdateTaxRateRequest,
@@ -83,6 +84,11 @@ export class SalesService {
     return this.http.put<void>(`${this.base}/uid/${uid}/finalize`, request);
   }
 
+  /** ADR-0086: reprice a draft with the offers and quantity prices that apply now. */
+  refreshOffers(uid: string): Observable<unknown> {
+    return this.http.post<unknown>(`${this.base}/uid/${uid}/refresh-offers`, {});
+  }
+
   void(uid: string, request: VoidInvoiceRequest): Observable<void> {
     return this.http.put<void>(`${this.base}/uid/${uid}/void`, request);
   }
@@ -117,8 +123,18 @@ export class SalesService {
       `${this.base}/uid/${uid}/lines/${lineUid}/serials`, { serialNumbers });
   }
 
+  /** ADR-0083: an empty list lets the server choose. */
+  setLineBatches(uid: string, lineUid: string, request: SetLineBatchesRequest): Observable<SalesInvoiceLineDto> {
+    return this.http.put<SalesInvoiceLineDto>(`${this.base}/uid/${uid}/lines/${lineUid}/batches`, request);
+  }
+
   removeLine(uid: string, lineUid: string): Observable<void> {
     return this.http.delete<void>(`${this.base}/uid/${uid}/lines/${lineUid}`);
+  }
+
+  /** Mark a DRAFT as an export: its VAT comes off (ADR-0082). Requires SALES.INVOICE.OVERRIDE. */
+  markExport(uid: string, exportReference: string): Observable<SalesInvoiceDto> {
+    return this.http.post<SalesInvoiceDto>(`${this.base}/uid/${uid}/export`, { exportReference });
   }
 
   /** Override a DRAFT line's unit price (FR-SALES-08, BR-SALES-09). Requires SALES.INVOICE.OVERRIDE. */

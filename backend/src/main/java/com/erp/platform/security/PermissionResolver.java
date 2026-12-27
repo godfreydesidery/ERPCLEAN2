@@ -169,6 +169,12 @@ public class PermissionResolver {
                 || subscriptions.permits(principal.organisationId(), permissionCode);
     }
 
+    /** Whether the tenant's plan includes it; tells a plan refusal from a permission one. */
+    public boolean isInPlan(RequestContext.Principal principal, String permissionCode) {
+        return principal == null || principal.root() || subscriptions == null
+                || subscriptions.permits(principal.organisationId(), permissionCode);
+    }
+
     private Optional<Entitlement> entitlementOfCompany(Long companyId) {
         if (subscriptions == null || companyTenants == null || companyId == null) {
             return Optional.empty();

@@ -128,20 +128,20 @@ public class UnitPriceLookupServiceImpl implements UnitPriceLookupService {
      * branch price (ADR-0073) shows on the till exactly as it will be charged.
      */
     private record PriceAudience(Long customerId, Long customerPriceListId, String currency,
-                                 Long branchId) {
+                                 Long branchId, boolean vatFree) {
     }
 
     private PriceAudience audienceOf(Long companyId, String customerUid, String currency,
                                      Long branchId) {
         if (customerUid == null) {
-            return new PriceAudience(null, null, currency, branchId);
+            return new PriceAudience(null, null, currency, branchId, false);
         }
         // A customer uid that is not in the caller's company reads as "not found", never as another
         // tenant's prices.
         Customer customer = customers.findByCompanyIdAndUid(companyId, customerUid)
                 .orElseThrow(() -> new NotFoundException("Customer not found."));
         return new PriceAudience(customer.getId(), customer.getDefaultPriceListId(), currency,
-                branchId);
+                branchId, customer.isVatExempt());
     }
 
     /**
@@ -167,7 +167,7 @@ public class UnitPriceLookupServiceImpl implements UnitPriceLookupService {
         UnitPriceQuoteResult result = priceResolution.findSellingPriceQuote(new SellingPriceQuery(
                 product.getCompanyId(), product.getId(), unitId,
                 audience.customerId(), audience.customerPriceListId(), audience.currency(),
-                null, calendar.today(product.getCompanyId()), audience.branchId()));
+                null, calendar.today(product.getCompanyId()), audience.branchId(), audience.vatFree()));
         Optional<UnitPriceQuoteDto> quote = result.quote();
         if (quote.isEmpty()) {
             // NO_PRICE (no usable price row) or UNIT_NOT_APPLICABLE (the requested unit is neither
