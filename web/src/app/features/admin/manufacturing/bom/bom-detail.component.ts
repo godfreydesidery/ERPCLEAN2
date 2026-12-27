@@ -23,6 +23,8 @@ import {
 import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../../shared/date.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -35,7 +37,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-bom-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './bom-detail.component.html',
   styleUrl: './bom-detail.component.scss',
 })
@@ -93,7 +95,7 @@ export class BomDetailComponent {
 
   // ── Activate form ─────────────────────────────────────────────────────────
   readonly showActivateForm = signal(false);
-  readonly fEffectiveFrom = signal('');
+  readonly fEffectiveFrom = signal(todayLocal());
   readonly activating = signal(false);
   readonly activateError = signal<string | null>(null);
 
@@ -232,7 +234,7 @@ export class BomDetailComponent {
   toggleActivateForm(): void {
     this.showActivateForm.update((v) => !v);
     this.activateError.set(null);
-    if (!this.showActivateForm()) this.fEffectiveFrom.set('');
+    if (!this.showActivateForm()) this.fEffectiveFrom.set(todayLocal());
   }
 
   activate(): void {
@@ -252,7 +254,7 @@ export class BomDetailComponent {
         this.patchForm(updated);
         this.activating.set(false);
         this.showActivateForm.set(false);
-        this.fEffectiveFrom.set('');
+        this.fEffectiveFrom.set(todayLocal());
         this.alerts.success('BOM activated');
       },
       error: (err: unknown) => {

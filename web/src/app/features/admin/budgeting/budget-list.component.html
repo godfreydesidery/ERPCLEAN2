@@ -19,7 +19,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -67,7 +67,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New budget" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createBudgetForm"
+      <form appRequiredFields id="createBudgetForm"
             (ngSubmit)="create()" aria-label="Create budget">
         <div>
           <div class="erp-form-grid">
@@ -78,7 +78,7 @@
               <input id="fName" name="fName" type="text" class="form-control"
                      placeholder="e.g. FY2025 Operating Budget"
                      [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                     [disabled]="saving()" autocomplete="off" maxlength="160" />
+                     [disabled]="saving()" autocomplete="off" maxlength="160" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fFiscalYearUid">
@@ -90,6 +90,7 @@
                               placeholder="Select fiscal year"
                               [required]="true"
                               [disabled]="saving()" />
+              <app-lookup-notice [state]="fiscalYearsState()" what="fiscal year" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fInitialLabel">Version label (optional)</label>
@@ -145,9 +146,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-calculator"></i> No budgets yet. Create one above.
-          </div>
+          <app-empty-list icon="bi-calculator" [filtered]="!!filterStatus()" (cleared)="filterStatus.set('')">
+            No budgets yet. Create one above.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

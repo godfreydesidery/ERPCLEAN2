@@ -7,7 +7,7 @@
   </div>
 
   @if (!canRecord()) {
-    <div class="alert alert-warning" role="alert">You do not have permission to record entries (CASH.ENTRY.RECORD).</div>
+    <div class="alert alert-warning" role="alert">You do not have permission to record entries.</div>
   } @else {
 
     @if (savedEntry()) {
@@ -108,7 +108,7 @@
                     required>
               <option value="">— select counter GL account —</option>
               @for (gl of counterGlOptions(); track gl.uid) {
-                <option [value]="gl.uid">{{ gl.accountCode }} — {{ gl.name }} ({{ gl.accountType }})</option>
+                <option [value]="gl.uid">{{ gl.accountCode }} — {{ gl.name }} ({{ gl.accountType | enumLabel }})</option>
               }
             </select>
           </div>
@@ -172,7 +172,7 @@
                       @for (t of recentEntries(); track t.uid) {
                         <tr>
                           <td class="mono">{{ t.txnNumber }}</td>
-                          <td>{{ t.txnDate }}</td>
+                          <td>{{ t.txnDate | appDate }}</td>
                           <td>
                             <span class="status-tag"
                                   [class.status-tag--ok]="t.direction === 'IN'"

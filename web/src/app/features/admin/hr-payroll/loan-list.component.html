@@ -53,7 +53,7 @@
 
     @if (showCreateForm()) {
       <app-modal title="New loan" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createLoanForm"
+      <form appRequiredFields id="createLoanForm"
             (ngSubmit)="create()" aria-label="Create loan">
         <div>
           <div class="erp-form-grid">
@@ -64,6 +64,7 @@
               <app-uid-picker [(ngModel)]="fEmployeeUid" [options]="employeeOptions()"
                               placeholder="Select employee" [required]="true"
                               name="lnEmpUid" [ariaLabelledby]="'lnEmpLabel'" />
+              <app-lookup-notice [state]="employeesState()" what="employee" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lnPrincipal">
@@ -71,7 +72,7 @@
               </label>
               <input id="lnPrincipal" name="lnPrincipal" type="number" step="0.01" class="form-control"
                      [ngModel]="fPrincipalAmount()" (ngModelChange)="fPrincipalAmount.set(coerceNumStr($event))"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lnInstalment">
@@ -79,7 +80,7 @@
               </label>
               <input id="lnInstalment" name="lnInstalment" type="number" step="0.01" class="form-control"
                      [ngModel]="fInstallmentAmount()" (ngModelChange)="fInstallmentAmount.set(coerceNumStr($event))"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lnCurrency">Currency</label>
@@ -90,12 +91,12 @@
             </div>
             <div class="erp-field">
               <label class="form-label" for="lnGl">
-                GL Account ID <span class="text-danger" aria-hidden="true">*</span>
+                Loan account <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="lnGl" name="lnGl" type="text" class="form-control"
-                     placeholder="Numeric id"
-                     [ngModel]="fGlAccountId()" (ngModelChange)="fGlAccountId.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <app-reference-picker id="lnGl" name="lnGl" kind="account" valueKey="id"
+                                    [companyId]="selectedCompanyId()"
+                                    [ngModel]="fGlAccountId()" (ngModelChange)="fGlAccountId.set($event)"
+                                    [required]="true" [disabled]="saving()" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lnStart">
@@ -103,7 +104,7 @@
               </label>
               <input id="lnStart" name="lnStart" type="date" class="form-control"
                      [ngModel]="fStartDate()" (ngModelChange)="fStartDate.set($event)"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
           </div>
 
@@ -175,7 +176,7 @@
                     <td class="num mono">{{ l.currency }} {{ +l.principalAmount | number:'1.2-2' }}</td>
                     <td class="num mono">{{ l.currency }} {{ +l.installmentAmount | number:'1.2-2' }}</td>
                     <td class="num mono">{{ l.currency }} {{ +l.outstandingAmount | number:'1.2-2' }}</td>
-                    <td class="text-muted">{{ l.startDate }}</td>
+                    <td class="text-muted">{{ l.startDate | appDate }}</td>
                     <td>
                       <span class="status-tag"
                         [class.status-tag--ok]="l.status === 'ACTIVE'"

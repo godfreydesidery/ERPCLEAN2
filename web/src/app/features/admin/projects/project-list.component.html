@@ -19,7 +19,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -55,7 +55,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New project" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createProjectForm" (ngSubmit)="create()" aria-label="Create project">
+          <form appRequiredFields id="createProjectForm" (ngSubmit)="create()" aria-label="Create project">
             <div class="erp-form-grid">
               <!-- Name -->
               <div class="erp-field full">
@@ -65,7 +65,7 @@
                 <input id="fName" name="fName" type="text" class="form-control"
                        placeholder="Project name"
                        [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                       [disabled]="saving()" autocomplete="off" />
+                       [disabled]="saving()" autocomplete="off" required />
               </div>
 
               <!-- Budget -->
@@ -179,8 +179,8 @@
                             <span class="status-tag__dot" aria-hidden="true"></span>{{ p.projectStatus | enumLabel }}
                           </span>
                         </td>
-                        <td class="text-muted small">{{ p.plannedStartDate }}</td>
-                        <td class="text-muted small">{{ p.plannedEndDate }}</td>
+                        <td class="text-muted small">{{ p.plannedStartDate | appDate }}</td>
+                        <td class="text-muted small">{{ p.plannedEndDate | appDate }}</td>
                         <td class="num">{{ p.currency }} {{ +p.budgetAmount | number:'1.2-2' }}</td>
                         <td>
                           <a class="btn btn-sm btn-outline-primary"

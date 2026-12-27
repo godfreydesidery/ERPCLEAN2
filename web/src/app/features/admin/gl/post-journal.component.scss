@@ -1,4 +1,5 @@
 @use '../admin.styles' as *;
+@use '../line-table.styles' as *;
 
 .totals-bar {
   background: var(--erp-surface, #f8f9fa);

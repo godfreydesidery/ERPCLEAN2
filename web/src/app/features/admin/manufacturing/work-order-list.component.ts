@@ -25,6 +25,10 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -37,7 +41,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-work-order-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, EmptyListComponent, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './work-order-list.component.html',
   styleUrl: './work-order-list.component.scss',
 })
@@ -52,7 +56,11 @@ export class WorkOrderListComponent {
 
   // ── Picker options ────────────────────────────────────────────────────────
   readonly branchOptions = signal<UidOption[]>([]);
+  /** Why the branch list could not be loaded, or null. */
+  readonly branchesState = signal<LookupFailure | null>(null);
   readonly productOptions = signal<UidOption[]>([]);
+  /** Why the product list could not be loaded, or null. */
+  readonly productsState = signal<LookupFailure | null>(null);
 
   // ── Company context ───────────────────────────────────────────────────────
   readonly companies = signal<Company[]>([]);
@@ -158,23 +166,25 @@ export class WorkOrderListComponent {
   }
 
   private loadPickerOptions(companyUid: string, companyId: string): void {
+    this.branchesState.set(null);
     this.branchService.list(companyUid).subscribe({
       next: (branches) => {
         this.branchOptions.set(
           branches.filter((b) => b.status === 'ACTIVE').map((b) => ({ uid: b.uid, label: b.name, hint: b.code })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.branchesState.set(lookupFailure(err)),
     });
     // A SEED for the finished-product picker, not the catalogue — anything past this first page is
     // reached by typing, which goes to the server via searchProducts.
+    this.productsState.set(null);
     this.productService.list(companyId, undefined, 0, 500).subscribe({
       next: ({ rows }) => {
         this.productOptions.set(
           rows.filter((p) => p.status === 'ACTIVE').map((p) => ({ uid: p.uid, label: p.name, hint: p.code })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.productsState.set(lookupFailure(err)),
     });
   }
 
@@ -243,7 +253,7 @@ export class WorkOrderListComponent {
     const branchUid = this.newBranchUid().trim();
 
     if (!productUid) {
-      this.formError.set('Finished product UID is required.');
+      this.formError.set('Finished product is required.');
       return;
     }
     if (!plannedQty || isNaN(Number(plannedQty)) || Number(plannedQty) <= 0) {
@@ -251,7 +261,7 @@ export class WorkOrderListComponent {
       return;
     }
     if (!branchUid) {
-      this.formError.set('Branch UID is required.');
+      this.formError.set('Branch is required.');
       return;
     }
 

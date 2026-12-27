@@ -19,7 +19,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -68,7 +68,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New work order" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createWorkOrderForm" (ngSubmit)="create()" aria-label="Create work order">
+          <form appRequiredFields id="createWorkOrderForm" (ngSubmit)="create()" aria-label="Create work order">
             <div class="erp-form-grid">
               <!-- Finished product: picker carries its own aria-label via placeholder -->
               <div class="erp-field">
@@ -79,6 +79,7 @@
                                 [search]="searchProducts"
                                 placeholder="Select finished product" [required]="true"
                                 name="newProductUid" />
+                <app-lookup-notice [state]="productsState()" what="product" />
               </div>
 
               <!-- Planned qty -->
@@ -89,7 +90,7 @@
                 <input id="newPlannedQty" name="newPlannedQty" type="number" class="form-control"
                        placeholder="0.000000" min="0.000001" step="0.000001"
                        [ngModel]="newPlannedQty()" (ngModelChange)="newPlannedQty.set(String($event ?? ''))"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
 
               <!-- Branch: picker carries its own aria-label via placeholder -->
@@ -100,15 +101,16 @@
                 <app-uid-picker [(ngModel)]="newBranchUid" [options]="branchOptions()"
                                 placeholder="Select branch" [required]="true"
                                 name="newBranchUid" />
+                <app-lookup-notice [state]="branchesState()" what="branch" />
               </div>
 
               <!-- BOM UID -->
               <div class="erp-field">
-                <label for="newBomUid">BOM UID (optional)</label>
-                <input id="newBomUid" name="newBomUid" type="text" class="form-control"
-                       placeholder="pin specific BOM…"
-                       [ngModel]="newBomUid()" (ngModelChange)="newBomUid.set($event)"
-                       [disabled]="saving()" autocomplete="off" />
+                <label for="newBomUid">Recipe (optional)</label>
+                <app-reference-picker id="newBomUid" name="newBomUid" kind="recipe" valueKey="uid"
+                                      [companyId]="selectedCompanyId()" [parentUid]="newProductUid()"
+                                      [ngModel]="newBomUid()" (ngModelChange)="newBomUid.set($event)"
+                                      placeholder="Active recipe" [disabled]="saving()" />
               </div>
 
               <!-- Planned date -->
@@ -169,10 +171,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-gear" aria-hidden="true"></i>
+          <app-empty-list icon="bi-gear" [filtered]="!!statusFilter()" (cleared)="statusFilter.set('')">
             No work orders yet. Create one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-card">
             <div class="erp-table-wrap">

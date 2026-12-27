@@ -129,7 +129,7 @@
         <h2>Project Details</h2>
       </div>
       <div class="erp-card__body">
-        <form (ngSubmit)="save()" aria-label="Edit project">
+        <form appRequiredFields (ngSubmit)="save()" aria-label="Edit project">
           <div class="erp-form-grid">
             <div class="erp-field full">
               <label for="fName">
@@ -137,7 +137,7 @@
               </label>
               <input id="fName" name="fName" type="text" class="form-control"
                      [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                     [disabled]="saving() || !canManage()" />
+                     [disabled]="saving() || !canManage()" required />
             </div>
             <div class="erp-field">
               <label for="fBudget">Budget Amount</label>
@@ -169,6 +169,7 @@
                               [(ngModel)]="fCustomerUid"
                               [options]="customerOptions()"
                               placeholder="Select customer" />
+              <app-lookup-notice [state]="customersState()" what="customer" />
             </div>
             <div class="erp-field">
               <label for="fManagerUid">Manager (optional)</label>
@@ -176,6 +177,7 @@
                               [(ngModel)]="fManagerUid"
                               [options]="userOptions()"
                               placeholder="Select user" />
+              <app-lookup-notice [state]="usersState()" what="user" />
             </div>
           </div>
 
@@ -213,7 +215,7 @@
 
       <div class="erp-card__body">
         @if (showTaskForm()) {
-          <form id="taskForm" class="erp-card mb-3"
+          <form appRequiredFields id="taskForm" class="erp-card mb-3"
                 style="background:var(--erp-primary-soft);border-color:var(--erp-primary)"
                 (ngSubmit)="saveTask()" aria-label="Task form">
             <div class="erp-card__head">
@@ -227,7 +229,7 @@
                   </label>
                   <input id="tCode" name="tCode" type="text" class="form-control form-control-sm"
                          [ngModel]="tCode()" (ngModelChange)="tCode.set($event)"
-                         [disabled]="savingTask()" autocomplete="off" />
+                         [disabled]="savingTask()" autocomplete="off" required />
                 </div>
                 <div class="erp-field">
                   <label for="tName">
@@ -235,7 +237,7 @@
                   </label>
                   <input id="tName" name="tName" type="text" class="form-control form-control-sm"
                          [ngModel]="tName()" (ngModelChange)="tName.set($event)"
-                         [disabled]="savingTask()" autocomplete="off" />
+                         [disabled]="savingTask()" autocomplete="off" required />
                 </div>
                 <div class="erp-field">
                   <label for="tHours">Planned Hours</label>
@@ -376,7 +378,7 @@
 
         <div class="erp-card__body">
           @if (showTimesheetForm()) {
-            <form id="timesheetForm" class="erp-card mb-3"
+            <form appRequiredFields id="timesheetForm" class="erp-card mb-3"
                   style="background:var(--erp-primary-soft);border-color:var(--erp-primary)"
                   (ngSubmit)="recordTimesheet()" aria-label="Record timesheet">
               <div class="erp-card__head">
@@ -386,12 +388,12 @@
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label for="tsUserId">
-                      User ID <span class="text-danger" aria-hidden="true">*</span>
+                      Staff member <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="tsUserId" name="tsUserId" type="text" class="form-control form-control-sm"
-                           placeholder="Numeric user ID"
-                           [ngModel]="tsUserId()" (ngModelChange)="tsUserId.set($event)"
-                           [disabled]="savingTs()" autocomplete="off" />
+                    <app-reference-picker id="tsUserId" name="tsUserId" kind="user" valueKey="id"
+                                          [companyId]="''"
+                                          [ngModel]="tsUserId()" (ngModelChange)="tsUserId.set($event)"
+                                          [required]="true" [disabled]="savingTs()" />
                   </div>
                   <div class="erp-field">
                     <label for="tsWorkDate">
@@ -399,7 +401,7 @@
                     </label>
                     <input id="tsWorkDate" name="tsWorkDate" type="date" class="form-control form-control-sm"
                            [ngModel]="tsWorkDate()" (ngModelChange)="tsWorkDate.set($event)"
-                           [disabled]="savingTs()" />
+                           [disabled]="savingTs()" required />
                   </div>
                   <div class="erp-field">
                     <label for="tsHours">
@@ -408,7 +410,7 @@
                     <input id="tsHours" name="tsHours" type="text" class="form-control form-control-sm"
                            placeholder="0.00"
                            [ngModel]="tsHours()" (ngModelChange)="tsHours.set($event)"
-                           [disabled]="savingTs()" autocomplete="off" />
+                           [disabled]="savingTs()" autocomplete="off" required />
                   </div>
                   <div class="erp-field">
                     <label for="tsRate">Rate (optional)</label>
@@ -490,7 +492,7 @@
                     <tbody>
                       @for (ts of timesheets(); track ts.uid) {
                         <tr>
-                          <td class="small">{{ ts.workDate }}</td>
+                          <td class="small">{{ ts.workDate | appDate }}</td>
                           <td class="small">{{ userDisplayName(ts.userId) }}</td>
                           <td class="num">{{ +ts.hours | number:'1.2-2' }}</td>
                           <td>
@@ -536,7 +538,7 @@
               <div>
                 <strong>Issued: {{ result.issueNumber }}</strong>
                 — Total value: {{ result.currency }} {{ +result.totalValue | number:'1.2-2' }}
-                — <a [routerLink]="['/admin/gl/journals/uid', result.cogsGlEntryUid]">View COGS Entry</a>
+                — <a [routerLink]="['/admin/gl/journals/uid', result.cogsGlEntryUid]">View journal</a>
               </div>
             </div>
           }
@@ -562,6 +564,7 @@
                                       [search]="searchProducts"
                                       placeholder="Select product"
                                       [required]="true" />
+                      <app-lookup-notice [state]="productsState()" what="product" />
                     </div>
                     <div class="erp-field">
                       <label [for]="'lineQty' + i">

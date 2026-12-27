@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -22,6 +21,7 @@ import {
 import { PurchaseReportPickersService } from './purchase-report-pickers.service';
 import { PurchaseReportService } from './purchase-report.service';
 import { serverMessage } from './purchase-report.utils';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -37,7 +37,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-goods-received-register',
-  imports: [FormsModule, DatePipe, RouterLink, UidPickerComponent, PaginatorComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent, PaginatorComponent],
   templateUrl: './goods-received-register.component.html',
   styleUrl: './purchase-reports.scss',
 })

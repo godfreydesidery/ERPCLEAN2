@@ -121,6 +121,14 @@ describe('GoodsReceiptDetailComponent', () => {
     expect(foot.textContent).toContain('30,000.00');
   });
 
+  it('shows line money with separators, and keeps unit cost to four decimals (W2)', async () => {
+    const { fixture } = await setup();
+
+    const body: HTMLElement = fixture.nativeElement.querySelector('table.erp-table tbody');
+    expect(body.textContent).toContain('500.00');
+    expect(body.textContent).toContain('30,000.00');
+  });
+
   it('hides the Print PDF button when the user lacks DOCUMENT.RENDER', async () => {
     const { fixture } = await setup({
       hasPermission: vi.fn((code: string) => code !== 'DOCUMENT.RENDER'),

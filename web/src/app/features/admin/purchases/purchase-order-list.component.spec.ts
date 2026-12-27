@@ -127,6 +127,29 @@ describe('PurchaseOrderListComponent', () => {
     expect(listOrdersSpy.mock.calls.length).toBeGreaterThan(callsBefore);
   });
 
+  it('says nothing matches while a search is on, and Clear brings the list back', async () => {
+    const { listOrdersSpy } = makeBed({ listOrdersSpy: vi.fn(() => of(emptyPage())) });
+    const fixture = TestBed.createComponent(PurchaseOrderListComponent);
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-empty-list').textContent).toContain('No purchase orders yet');
+
+    fixture.componentInstance.searchQ.set('zzz');
+    fixture.componentInstance.onStatusChange('CLOSED');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    const empty: HTMLElement = fixture.nativeElement.querySelector('app-empty-list');
+    expect(empty.textContent).toContain('Nothing matches your search');
+    expect(empty.textContent).not.toContain('No purchase orders yet');
+
+    listOrdersSpy.mockImplementation(() => of(poPage()));
+    empty.querySelector('button')!.click();
+    await vi.runAllTimersAsync();
+    expect(fixture.componentInstance.searchQ()).toBe('');
+    expect(fixture.componentInstance.statusFilter()).toBe('');
+    expect(fixture.componentInstance.rows()).toHaveLength(1);
+  });
+
   // ── 3. Create — no supplier → formError ───────────────────────────────────
 
   it('sets formError and does NOT call createOrder when supplier is missing', async () => {

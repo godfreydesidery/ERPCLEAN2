@@ -10,6 +10,7 @@ import { OrganisationService } from '../../organisation/organisation.service';
 import { HrDepartmentService } from './hr-department.service';
 import { CreateDepartmentRequest, DepartmentDto } from '../models/hr-payroll.model';
 import { ModalComponent } from '../../../../shared/modal/modal.component';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 /**
  * HR Department list with inline create and edit.
@@ -18,7 +19,7 @@ import { ModalComponent } from '../../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-department-list',
-  imports: [ModalComponent, FormsModule],
+  imports: [RequiredFieldsDirective, ModalComponent, FormsModule],
   templateUrl: './department-list.component.html',
   styleUrl: './department-list.component.scss',
 })

@@ -140,10 +140,10 @@ describe('RecordTransferComponent — source≠dest guard', () => {
     makeBed();
     const comp = TestBed.createComponent(RecordTransferComponent).componentInstance as any;
     // Money arrives as number on the wire — NEVER call .startsWith/.trim on it
-    expect(comp.fmtMoney(5000)).toBe('5000.00');
+    expect(comp.fmtMoney(5000)).toBe('5,000.00');
     expect(comp.fmtMoney(0)).toBe('0.00');
     expect(comp.fmtMoney(null)).toBe('0.00');
     expect(comp.fmtMoney(undefined)).toBe('0.00');
-    expect(comp.fmtMoney('1500.5')).toBe('1500.50');
+    expect(comp.fmtMoney('1500.5')).toBe('1,500.50');
   });
 });

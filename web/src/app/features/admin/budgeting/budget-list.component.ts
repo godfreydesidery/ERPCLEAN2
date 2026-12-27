@@ -21,6 +21,9 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { GlService } from '../gl/gl.service';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 
 const DEFAULT_SIZE = 20;
 
@@ -32,7 +35,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-budget-list',
-  imports: [ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, EmptyListComponent, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
   templateUrl: './budget-list.component.html',
   styleUrl: './budget-list.component.scss',
 })
@@ -51,6 +54,8 @@ export class BudgetListComponent {
 
   // ── Picker options ────────────────────────────────────────────────────────────
   readonly fiscalYearOptions = signal<UidOption[]>([]);
+  /** Why the fiscal year list could not be loaded, or null. */
+  readonly fiscalYearsState = signal<LookupFailure | null>(null);
 
   // ── Filters ───────────────────────────────────────────────────────────────────
   readonly filterStatus = signal<BudgetVersionStatus | ''>('');
@@ -140,11 +145,12 @@ export class BudgetListComponent {
   }
 
   private loadFiscalYears(companyId: string): void {
+    this.fiscalYearsState.set(null);
     this.glService.listFiscalYears(companyId).subscribe({
       next: (list) => this.fiscalYearOptions.set(
         list.map((fy) => ({ uid: fy.uid, label: fy.yearCode, hint: fy.status })),
       ),
-      error: () => {},
+      error: (err: unknown) => this.fiscalYearsState.set(lookupFailure(err)),
     });
   }
 

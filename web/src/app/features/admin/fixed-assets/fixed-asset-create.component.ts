@@ -15,6 +15,10 @@ import {
   RegisterAssetRequest,
 } from './models/fixed-assets.model';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 
 /**
  * Register a new fixed asset (DRAFT). Route: /admin/fixed-assets/create
@@ -22,7 +26,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
  */
 @Component({
   selector: 'app-fixed-asset-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, ReferencePickerComponent, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './fixed-asset-create.component.html',
   styleUrl: './fixed-asset-create.component.scss',
 })
@@ -45,6 +49,8 @@ export class FixedAssetCreateComponent {
 
   // ── Branch picker ─────────────────────────────────────────────────────────────
   readonly branchOptions = signal<UidOption[]>([]);
+  /** Why the branch list could not be loaded, or null. */
+  readonly branchesState = signal<LookupFailure | null>(null);
   /** Map from branch uid → branch id (numeric string), for RegisterAssetRequest.branchId. */
   private readonly branchIdByUid = new Map<string, string>();
   /** The picker model is bound to branch UID; the request uses branchId derived from it. */
@@ -59,8 +65,8 @@ export class FixedAssetCreateComponent {
   readonly fMethod = signal<DepreciationMethod>('STRAIGHT_LINE');
   readonly fLifePeriods = signal('');
   readonly fReducingRate = signal('');
-  readonly fAcquisitionDate = signal('');
-  readonly fDepStartDate = signal('');
+  readonly fAcquisitionDate = signal(todayLocal());
+  readonly fDepStartDate = signal(todayLocal());
   readonly fLocation = signal('');
   readonly fCostCentreId = signal('');
   readonly fAssetTag = signal('');
@@ -103,6 +109,7 @@ export class FixedAssetCreateComponent {
   }
 
   private loadBranchOptions(companyUid: string): void {
+    this.branchesState.set(null);
     this.branchService.list(companyUid).subscribe({
       next: (branches) => {
         this.branchIdByUid.clear();
@@ -120,7 +127,7 @@ export class FixedAssetCreateComponent {
           if (defaultBranch) this.fBranchUid.set(defaultBranch.uid);
         }
       },
-      error: () => {},
+      error: (err: unknown) => this.branchesState.set(lookupFailure(err)),
     });
   }
 
@@ -163,7 +170,7 @@ export class FixedAssetCreateComponent {
 
     if (!categoryId) { this.formError.set('Category is required.'); return; }
     if (!branchUid) { this.formError.set('Branch is required.'); return; }
-    if (!branchId) { this.formError.set('Could not resolve branch ID — please re-select the branch.'); return; }
+    if (!branchId) { this.formError.set('Choose the branch again.'); return; }
     if (!name) { this.formError.set('Asset name is required.'); return; }
     if (!acquisitionCost || isNaN(Number(acquisitionCost))) { this.formError.set('Acquisition cost is required.'); return; }
     if (!lifePeriods || lifePeriods < 1) { this.formError.set('Life periods must be at least 1.'); return; }

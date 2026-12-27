@@ -7,6 +7,7 @@ import { formatMoney } from '../../../shared/money.util';
 import { DocumentsService } from '../documents/documents.service';
 import { HrPayrollService } from './hr-payroll.service';
 import { PayslipDto } from './models/hr-payroll.model';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 /**
  * Individual payslip view — read-only, handed to the employee.
@@ -18,7 +19,7 @@ import { PayslipDto } from './models/hr-payroll.model';
  */
 @Component({
   selector: 'app-payslip-detail',
-  imports: [RouterLink],
+  imports: [AppDatePipe, RouterLink],
   templateUrl: './payslip-detail.component.html',
   styleUrl: './payslip-detail.component.scss',
 })

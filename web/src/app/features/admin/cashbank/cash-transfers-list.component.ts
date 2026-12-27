@@ -12,6 +12,8 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { PageMeta } from '../../../core/api/api-response.model';
 import { Subject, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 const DEFAULT_SIZE = 20;
 
@@ -27,7 +29,7 @@ interface LoadTrigger { companyId: string; page: number }
  */
 @Component({
   selector: 'app-cash-transfers-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './cash-transfers-list.component.html',
   styleUrl: './cash-transfers-list.component.scss',
 })
@@ -136,11 +138,8 @@ export class CashTransfersListComponent {
   accountName(uid: string | null | undefined): string {
     if (!uid) return '—';
     const acc = this.accountsByUid().get(uid);
-    return acc ? `${acc.code} — ${acc.name}` : uid;
+    return acc ? `${acc.code} — ${acc.name}` : '—';
   }
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 }

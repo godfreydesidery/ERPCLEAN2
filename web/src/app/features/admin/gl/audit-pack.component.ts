@@ -8,6 +8,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { exportErrorMessage } from '../reporting/ledger-export.util';
 import { downloadBlob } from '../reporting/reporting.utils';
 import { GlService } from './gl.service';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 /** One section of the pack and the permission(s) that bring it in — mirrors the server's list. */
 interface PackSection {
@@ -26,7 +27,7 @@ interface PackSection {
  */
 @Component({
   selector: 'app-audit-pack',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './audit-pack.component.html',
 })
 export class AuditPackComponent {

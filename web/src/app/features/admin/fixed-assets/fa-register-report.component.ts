@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -23,6 +22,7 @@ import {
   FixedAssetStatus,
 } from './models/fixed-assets.model';
 import { todayLocal } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -43,7 +43,7 @@ interface CategoryGroup {
  */
 @Component({
   selector: 'app-fa-register-report',
-  imports: [FormsModule, DatePipe, RouterLink, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './fa-register-report.component.html',
   styleUrl: './fa-register-report.component.scss',
 })

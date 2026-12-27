@@ -48,24 +48,24 @@
                 </div>
               }
 
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="is-from">Period from</label>
                 <input id="is-from" name="is-from" type="date" class="form-control"
                        [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="is-to">Period to</label>
                 <input id="is-to" name="is-to" type="date" class="form-control"
                        [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="is-cmpfrom">
                   Comparative from <span class="text-muted small">(optional)</span>
                 </label>
                 <input id="is-cmpfrom" name="is-cmpfrom" type="date" class="form-control"
                        [ngModel]="cmpFrom()" (ngModelChange)="cmpFrom.set($event)" />
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="is-cmpto">
                   Comparative to <span class="text-muted small">(optional)</span>
                 </label>

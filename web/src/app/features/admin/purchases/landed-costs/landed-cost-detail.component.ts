@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../../core/feedback/alert.service';
@@ -8,11 +8,12 @@ import { LandedCostDto } from '../../models/purchases.model';
 import { LandedCostService } from './landed-cost.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 @Component({
   selector: 'app-landed-cost-detail',
-  imports: [EnumLabelPipe, RouterLink, DatePipe, DecimalPipe],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './landed-cost-detail.component.html',
   styleUrl: './landed-cost-detail.component.scss',
 })

@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,13 +14,15 @@ import { PurchaseRequisitionDto } from './purchase-requisition.model';
 import { PurchaseRequisitionService } from './purchase-requisition.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { EmptyListComponent } from '../../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { status: string; page: number }
 
 @Component({
   selector: 'app-requisition-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, PaginatorComponent],
+  imports: [AppDatePipe, EmptyListComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './requisition-list.component.html',
   styleUrl: './requisition-list.component.scss',
 })

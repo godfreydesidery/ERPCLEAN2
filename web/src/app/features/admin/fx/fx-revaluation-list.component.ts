@@ -19,8 +19,9 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
-import { formatDate } from '../../../shared/date.util';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { formatDate, todayLocal } from '../../../shared/date.util';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * FX revaluation run list + preview/post/reverse screen (ADR-0036 T5).
@@ -34,7 +35,7 @@ import { RequiredFieldsDirective } from '../../../shared/required-fields/require
  */
 @Component({
   selector: 'app-fx-revaluation-list',
-  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './fx-revaluation-list.component.html',
   styleUrl: './fx-revaluation-list.component.scss',
 })
@@ -73,7 +74,7 @@ export class FxRevaluationListComponent {
   readonly previewError = signal<string | null>(null);
 
   // ── Post action (from preview) ─────────────────────────────────────────────
-  readonly postingDate = signal('');
+  readonly postingDate = signal(todayLocal());
   readonly posting = signal(false);
   readonly postError = signal<string | null>(null);
 
@@ -177,7 +178,7 @@ export class FxRevaluationListComponent {
     this.previewState.set('idle');
     this.previewFiscalPeriodUid.set('');
     this.previewSpotRateDate.set('');
-    this.postingDate.set('');
+    this.postingDate.set(todayLocal());
     this.postError.set(null);
   }
 
@@ -279,9 +280,7 @@ export class FxRevaluationListComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtAmt(v: string | null | undefined): string {
-    return formatMoney(v);
-  }
+  readonly fmtAmt = formatMoney;
 
   deltaClass(v: string | null | undefined): string {
     const n = +(v ?? 0);
@@ -299,7 +298,7 @@ export class FxRevaluationListComponent {
 
   periodLabel(uid: string): string {
     const p = this.fiscalPeriods().find((fp) => fp.uid === uid);
-    return p ? `Period ${p.periodNo} (${formatDate(p.startDate)} – ${formatDate(p.endDate)})` : uid;
+    return p ? `Period ${p.periodNo} (${formatDate(p.startDate)} – ${formatDate(p.endDate)})` : '—';
   }
 
   private messageFrom(err: unknown, fallback: string): string {

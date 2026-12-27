@@ -193,7 +193,7 @@
                       <span class="text-muted">—</span>
                     }
                   </td>
-                  <td>{{ row.source || '—' }}</td>
+                  <td>{{ (row.source | enumLabel) || '—' }}</td>
                   <td>
                     @if (row.active) {
                       <span class="status-tag status-tag--ok">

@@ -17,9 +17,9 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
-import { todayLocal } from '../../../shared/date.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 /**
  * Currency-rate maintenance screen (ADR-0036 T5).
  * - Lists effective-dated rates for the selected company, paginated.

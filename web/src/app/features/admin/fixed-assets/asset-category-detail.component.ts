@@ -13,6 +13,8 @@ import {
 import { FixedAssetsService } from './fixed-assets.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -21,7 +23,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-asset-category-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './asset-category-detail.component.html',
   styleUrl: './asset-category-detail.component.scss',
 })

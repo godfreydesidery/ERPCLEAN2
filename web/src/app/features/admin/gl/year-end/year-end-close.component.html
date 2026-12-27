@@ -112,8 +112,8 @@
                 @for (year of fiscalYears(); track year.uid) {
                   <tr [class.is-muted]="year.status === 'CLOSED'">
                     <td class="fw-semibold">{{ year.yearCode }}</td>
-                    <td class="small">{{ year.startDate }}</td>
-                    <td class="small">{{ year.endDate }}</td>
+                    <td class="small">{{ year.startDate | appDate }}</td>
+                    <td class="small">{{ year.endDate | appDate }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="year.status === 'OPEN'"
@@ -123,7 +123,7 @@
                     </td>
                     <td class="small text-muted">
                       @if (year.closedAt) {
-                        {{ year.closedAt | slice:0:10 }}
+                        {{ year.closedAt | appDate }}
                       } @else {
                         <span class="text-muted">—</span>
                       }

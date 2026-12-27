@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -12,6 +11,7 @@ import { GrniFilter, GrniReportDto, fmtMoney, fmtQty } from './models/purchase-r
 import { PurchaseReportPickersService } from './purchase-report-pickers.service';
 import { PurchaseReportService } from './purchase-report.service';
 import { serverMessage } from './purchase-report.utils';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -31,7 +31,7 @@ export const GRNI_PERMISSIONS = ['PURCHASE.GOODS_RECEIPT.VIEW', 'AP.VIEW'] as co
  */
 @Component({
   selector: 'app-grni-report',
-  imports: [FormsModule, DatePipe, RouterLink, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './grni-report.component.html',
   styleUrl: './purchase-reports.scss',
 })

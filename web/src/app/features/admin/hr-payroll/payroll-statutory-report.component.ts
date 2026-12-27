@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +14,9 @@ import {
 import { todayLocal } from '../../../shared/date.util';
 import { CashbankService } from '../cashbank/cashbank.service';
 import { CashAccountOptionDto } from '../cashbank/models/cashbank.model';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden' | 'invalid';
 
@@ -28,7 +30,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden' | 'invalid';
  */
 @Component({
   selector: 'app-payroll-statutory-report',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink],
   templateUrl: './payroll-statutory-report.component.html',
   styleUrl: './payroll-statutory-report.component.scss',
 })

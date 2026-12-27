@@ -55,7 +55,7 @@
               <div class="col-sm-3">
                 <div class="erp-kpi">
                   <span class="erp-kpi__label">Pay Date</span>
-                  <span class="erp-kpi__value">{{ r.payDate }}</span>
+                  <span class="erp-kpi__value">{{ r.payDate | appDate }}</span>
                 </div>
               </div>
               <div class="col-sm-3">
@@ -212,7 +212,7 @@
 
         <!-- Disburse form -->
         @if (showDisburseForm()) {
-          <form id="disburseForm" class="erp-card mb-3"
+          <form appRequiredFields id="disburseForm" class="erp-card mb-3"
                 (ngSubmit)="disburse()" aria-label="Disburse payroll">
             <div class="erp-card__head">
               <h2>Disburse Payroll</h2>
@@ -221,12 +221,12 @@
               <div class="erp-form-grid">
                 <div class="erp-field">
                   <label class="form-label" for="dCashAcct">
-                    Cash / Bank Account UID <span class="text-danger" aria-hidden="true">*</span>
+                    Cash or bank account <span class="text-danger" aria-hidden="true">*</span>
                   </label>
-                  <input id="dCashAcct" name="dCashAcct" type="text" class="form-control"
-                         placeholder="Account uid"
-                         [ngModel]="fCashBankAccountUid()" (ngModelChange)="fCashBankAccountUid.set($event)"
-                         [disabled]="disbursing()" autocomplete="off" />
+                  <app-reference-picker id="dCashAcct" name="dCashAcct" kind="cashAccount" valueKey="uid"
+                                        [companyId]="r.companyId"
+                                        [ngModel]="fCashBankAccountUid()" (ngModelChange)="fCashBankAccountUid.set($event)"
+                                        [required]="true" [disabled]="disbursing()" />
                 </div>
                 <div class="erp-field">
                   <label class="form-label" for="dTxnDate">

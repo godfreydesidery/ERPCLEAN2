@@ -33,7 +33,7 @@
         </div>
       }
 
-      <form (ngSubmit)="submit()" aria-label="Create RFQ">
+      <form appRequiredFields (ngSubmit)="submit()" aria-label="Create RFQ">
 
         <!-- Header fields -->
         <div class="erp-form-grid mb-4">
@@ -61,7 +61,7 @@
         <p class="small text-muted mb-2">At least one product line is required.</p>
 
         <div class="erp-table-wrap mb-2">
-          <table class="erp-table">
+          <table class="erp-table line-table">
             <caption class="visually-hidden">RFQ line items</caption>
             <thead>
               <tr>
@@ -73,8 +73,8 @@
             </thead>
             <tbody>
               @for (line of lines(); track $index; let i = $index) {
-                <tr>
-                  <td>
+                <tr class="line-card">
+                  <td data-label="Product">
                     <label class="visually-hidden" [for]="'product-' + i">
                       Product for line {{ i + 1 }}
                     </label>
@@ -88,8 +88,9 @@
                       [required]="true"
                       [disabled]="saving()"
                       (ngModelChange)="onProductPicked(i, $event)" />
+                    <app-lookup-notice [state]="productsState()" what="product" />
                   </td>
-                  <td>
+                  <td data-label="Unit">
                     <label class="visually-hidden" [for]="'unit-' + i">
                       Unit for line {{ i + 1 }}
                     </label>
@@ -110,7 +111,7 @@
                         (ngModelChange)="onUnitPicked(i, $event)" />
                     }
                   </td>
-                  <td>
+                  <td data-label="Qty">
                     <label class="visually-hidden" [for]="'qty-' + i">
                       Quantity for line {{ i + 1 }}
                     </label>
@@ -120,7 +121,7 @@
                            [ngModel]="line.quantity"
                            (ngModelChange)="onQtyChange(i, $event)"
                            [disabled]="saving()"
-                           placeholder="0" />
+                           placeholder="0" required />
                   </td>
                   <td class="text-center">
                     @if (lines().length > 1) {
@@ -179,6 +180,7 @@
               [options]="availableSupplierOptions()"
               placeholder="Select supplier to add"
               [disabled]="saving()" />
+            <app-lookup-notice [state]="suppliersState()" what="supplier" />
           </div>
           <button type="button" class="btn btn-outline-secondary"
                   (click)="addSupplier()"

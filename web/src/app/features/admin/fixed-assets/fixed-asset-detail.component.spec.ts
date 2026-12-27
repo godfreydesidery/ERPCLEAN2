@@ -18,6 +18,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { FixedAssetsService } from './fixed-assets.service';
 import { FixedAssetDetailComponent } from './fixed-asset-detail.component';
 import type { FixedAssetDto } from './models/fixed-assets.model';
+import { ReferenceOptionsService } from '../reference-picker/reference-options.service';
 
 vi.useFakeTimers();
 
@@ -68,6 +69,8 @@ function makeBed(
     imports: [FixedAssetDetailComponent],
     providers: [
       provideRouter([]),
+      // The pickers' own lists are covered by the reference picker's spec.
+      { provide: ReferenceOptionsService, useValue: { load: () => of([]) } },
       { provide: FixedAssetsService, useValue: svc },
       { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
       { provide: OrganisationService, useValue: { current: vi.fn(() => of({ uid: 'org-1' })) } },

@@ -18,6 +18,10 @@ import { CashbankService } from './cashbank.service';
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 /**
  * Bank Reconciliation screen. Gated CASH.RECONCILE.
  *
@@ -35,7 +39,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-bank-reconciliation',
-  imports: [EnumLabelPipe, FormsModule],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule],
   templateUrl: './bank-reconciliation.component.html',
   styleUrl: './bank-reconciliation.component.scss',
 })
@@ -54,6 +58,8 @@ export class BankReconciliationComponent {
 
   // ── Bank accounts ──────────────────────────────────────────────────────────
   readonly bankAccounts = signal<CashBankAccountDto[]>([]);
+  /** Why the bank account list could not be loaded, or null. */
+  readonly accountsState = signal<LookupFailure | null>(null);
   readonly selectedAccountUid = signal('');
 
   // ── Open-reconciliation form ───────────────────────────────────────────────
@@ -157,9 +163,10 @@ export class BankReconciliationComponent {
   }
 
   private loadBankAccounts(companyId: string): void {
+    this.accountsState.set(null);
     this.cashbankService.listAllAccounts(companyId).subscribe({
       next: (list) => this.bankAccounts.set(list.filter((a) => a.accountType === 'BANK')),
-      error: () => {},
+      error: (err: unknown) => this.accountsState.set(lookupFailure(err)),
     });
   }
 
@@ -331,10 +338,7 @@ export class BankReconciliationComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

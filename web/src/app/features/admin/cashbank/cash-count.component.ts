@@ -20,6 +20,7 @@ import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../sh
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 const DENOMINATION_LADDER = CASH_DENOMINATIONS;
 
 type VarianceTone = 'ok' | 'danger' | 'neutral';
@@ -39,7 +40,7 @@ type VarianceTone = 'ok' | 'danger' | 'neutral';
  */
 @Component({
   selector: 'app-cash-count',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, LookupNoticeComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, LookupNoticeComponent],
   templateUrl: './cash-count.component.html',
   styleUrl: './cash-count.component.scss',
 })

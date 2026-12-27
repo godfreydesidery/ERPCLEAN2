@@ -14,6 +14,10 @@ import { CustomerService } from '../parties/customer.service';
 import { ArReceiptDto } from './models/ar.model';
 import { ArService } from './ar.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
+import { formatMoney } from '../../../shared/money.util';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 const DEFAULT_SIZE = 20;
 
@@ -29,7 +33,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-ar-receipts-list',
-  imports: [FormsModule, RouterLink, PaginatorComponent],
+  imports: [EnumLabelPipe, AppDatePipe, EmptyListComponent, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './ar-receipts-list.component.html',
   styleUrl: './ar-receipts-list.component.scss',
 })
@@ -169,10 +173,7 @@ export class ArReceiptsListComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

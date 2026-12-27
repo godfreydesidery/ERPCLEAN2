@@ -17,6 +17,7 @@ import {
 import { CostCentreService } from './cost-centre.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 const SLOT_OPTIONS: Array<{ value: DimensionSlot; label: string }> = [
@@ -35,7 +36,7 @@ const SLOT_OPTIONS: Array<{ value: DimensionSlot; label: string }> = [
  */
 @Component({
   selector: 'app-costing-report',
-  imports: [EnumLabelPipe, FormsModule, DecimalPipe],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, DecimalPipe],
   templateUrl: './costing-report.component.html',
   styleUrl: './costing-report.component.scss',
 })

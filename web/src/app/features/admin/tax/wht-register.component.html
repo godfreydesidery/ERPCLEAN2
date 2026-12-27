@@ -91,7 +91,7 @@
 
   <!-- States -->
   @if (state() === 'forbidden') {
-    <div class="alert alert-warning" role="alert">You do not have permission to view WHT register (WHT.VIEW).</div>
+    <div class="alert alert-warning" role="alert">You do not have permission to view WHT register.</div>
   } @else if (state() === 'error') {
     <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
       <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
@@ -138,7 +138,7 @@
       </div>
       @if (showPayForm()) {
         <div class="erp-card__body border-bottom">
-          <form aria-label="Record WHT payment" (ngSubmit)="submitPayment()">
+          <form appRequiredFields aria-label="Record WHT payment" (ngSubmit)="submitPayment()">
             @if (payError()) {
               <div class="alert alert-danger py-2" role="alert">{{ payError() }}</div>
             }
@@ -209,12 +209,12 @@
                   <td class="mono">{{ row.whtNumber }}</td>
                   <td>
                     <div class="fw-semibold">{{ row.partyName }}</div>
-                    <small class="text-muted">{{ row.partyKind }}</small>
+                    <small class="text-muted">{{ row.partyKind | enumLabel }}</small>
                   </td>
-                  <td class="mono small">{{ row.sourceRef ? (row.sourceRef.length > 12 ? (row.sourceRef.slice(0, 12) + '…') : row.sourceRef) : '—' }}</td>
+                  <td class="mono small">{{ shortRef(row.sourceRef) }}</td>
                   <td class="num">{{ fmtMoney(row.taxableBase) }}</td>
                   <td class="num text-danger fw-semibold">{{ fmtMoney(row.whtAmount) }}</td>
-                  <td>{{ row.certificateDate }}</td>
+                  <td>{{ row.certificateDate | appDate }}</td>
                   <td>{{ row.remitted ? 'Remitted' : 'Unpaid' }}</td>
                 </tr>
               }
@@ -267,12 +267,12 @@
                   <td class="mono">{{ row.whtNumber }}</td>
                   <td>
                     <div class="fw-semibold">{{ row.partyName }}</div>
-                    <small class="text-muted">{{ row.partyKind }}</small>
+                    <small class="text-muted">{{ row.partyKind | enumLabel }}</small>
                   </td>
-                  <td class="mono small">{{ row.sourceRef ? (row.sourceRef.length > 12 ? (row.sourceRef.slice(0, 12) + '…') : row.sourceRef) : '—' }}</td>
+                  <td class="mono small">{{ shortRef(row.sourceRef) }}</td>
                   <td class="num">{{ fmtMoney(row.taxableBase) }}</td>
                   <td class="num text-success fw-semibold">{{ fmtMoney(row.whtAmount) }}</td>
-                  <td>{{ row.certificateDate }}</td>
+                  <td>{{ row.certificateDate | appDate }}</td>
                 </tr>
               }
             </tbody>

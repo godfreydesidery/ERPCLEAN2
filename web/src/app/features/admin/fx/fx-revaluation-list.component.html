@@ -45,25 +45,10 @@
               <label class="form-label" for="previewPeriod">
                 Fiscal Period <span aria-hidden="true">*</span>
               </label>
-              @if (fiscalPeriods().length > 0) {
-                <select id="previewPeriod" class="form-select form-select-sm"
-                        [ngModel]="previewFiscalPeriodUid()"
-                        (ngModelChange)="previewFiscalPeriodUid.set($event)"
-                        name="previewPeriod" required>
-                  <option value="">— select a period —</option>
-                  @for (p of fiscalPeriods(); track p.uid) {
-                    <option [value]="p.uid">
-                      Period {{ p.periodNo }} — {{ p.startDate | appDate }} to {{ p.endDate | appDate }}
-                      ({{ p.status | enumLabel }})
-                    </option>
-                  }
-                </select>
-              } @else {
-                <input id="previewPeriod" type="text" class="form-control form-control-sm"
-                       [ngModel]="previewFiscalPeriodUid()"
-                       (ngModelChange)="previewFiscalPeriodUid.set($event)"
-                       name="previewPeriod" placeholder="Fiscal period" required />
-              }
+              <app-reference-picker id="previewPeriod" name="previewPeriod" kind="fiscalPeriod" valueKey="uid"
+                                    [companyId]="selectedCompanyId()" [required]="true"
+                                    [ngModel]="previewFiscalPeriodUid()"
+                                    (ngModelChange)="previewFiscalPeriodUid.set($event)" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="previewSpotDate">

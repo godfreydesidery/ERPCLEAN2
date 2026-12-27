@@ -4,6 +4,8 @@ import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../../core/auth/session.store';
 import { CashBankAccountDto, CashTransferDto } from './models/cashbank.model';
 import { CashbankService } from './cashbank.service';
+import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 /**
  * Cash Transfer detail view. Loaded by uid. Gated CASH.VIEW.
@@ -11,7 +13,7 @@ import { CashbankService } from './cashbank.service';
  */
 @Component({
   selector: 'app-cash-transfer-detail',
-  imports: [RouterLink],
+  imports: [AppDatePipe, RouterLink],
   templateUrl: './cash-transfer-detail.component.html',
   styleUrl: './cash-transfer-detail.component.scss',
 })
@@ -59,11 +61,8 @@ export class CashTransferDetailComponent {
   accountName(uid: string | null | undefined): string {
     if (!uid) return '—';
     const acc = this.accountsByUid().get(uid);
-    return acc ? `${acc.code} — ${acc.name}` : uid;
+    return acc ? `${acc.code} — ${acc.name}` : '—';
   }
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 }

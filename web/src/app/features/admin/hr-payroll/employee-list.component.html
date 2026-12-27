@@ -19,7 +19,7 @@
     @case ('error') {
       <output class="d-block text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </output>
     }
     @default {
@@ -55,7 +55,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New employee" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createEmployeeForm"
+      <form appRequiredFields id="createEmployeeForm"
             (ngSubmit)="create()" aria-label="Create employee">
         <div>
           <div class="erp-form-grid">
@@ -65,7 +65,7 @@
               </label>
               <input id="fFirstName" name="fFirstName" type="text" class="form-control"
                      [ngModel]="fFirstName()" (ngModelChange)="fFirstName.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+                     [disabled]="saving()" autocomplete="off" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fLastName">
@@ -73,7 +73,7 @@
               </label>
               <input id="fLastName" name="fLastName" type="text" class="form-control"
                      [ngModel]="fLastName()" (ngModelChange)="fLastName.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+                     [disabled]="saving()" autocomplete="off" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fHireDate">
@@ -81,7 +81,7 @@
               </label>
               <input id="fHireDate" name="fHireDate" type="date" class="form-control"
                      [ngModel]="fHireDate()" (ngModelChange)="fHireDate.set($event)"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fJobTitle">Job Title</label>
@@ -205,7 +205,7 @@
                         <span class="status-tag__dot" aria-hidden="true"></span>{{ e.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="text-muted">{{ e.hireDate }}</td>
+                    <td class="text-muted">{{ e.hireDate | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/hr/employees/uid', e.uid]"

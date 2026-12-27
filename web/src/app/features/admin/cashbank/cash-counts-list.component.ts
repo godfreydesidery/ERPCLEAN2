@@ -14,6 +14,7 @@ import { CashbankService } from './cashbank.service';
 import { formatMoney } from '../../../shared/money.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 interface LoadTrigger {
   companyId: string;
   accountId: string;
@@ -30,7 +31,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-cash-counts-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, LookupNoticeComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, LookupNoticeComponent],
   templateUrl: './cash-counts-list.component.html',
   styleUrl: './cash-counts-list.component.scss',
 })

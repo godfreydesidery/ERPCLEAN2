@@ -18,6 +18,8 @@ import { OrganisationService } from '../../organisation/organisation.service';
 import { PurchasesService } from '../purchases.service';
 import { PurchaseReturnService } from './purchase-return.service';
 import { UidPickerComponent, UidOption, UidSearchFn } from '../../../../shared/uid-picker/uid-picker.component';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
 
 interface ReturnLineEntry {
   line: GoodsReceiptLineDto;
@@ -27,7 +29,7 @@ interface ReturnLineEntry {
 
 @Component({
   selector: 'app-purchase-return-create',
-  imports: [FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './purchase-return-create.component.html',
   styleUrl: './purchase-return-create.component.scss',
 })
@@ -46,6 +48,8 @@ export class PurchaseReturnCreateComponent {
 
   // ── GR picker ──────────────────────────────────────────────────────────────
   readonly grOptions = signal<UidOption[]>([]);
+  /** Why the goods receipt list could not be loaded, or null. */
+  readonly receiptsState = signal<LookupFailure | null>(null);
   readonly selectedGrUid = signal('');
   readonly grState = signal<'idle' | 'loading' | 'error'>('idle');
 
@@ -93,6 +97,7 @@ export class PurchaseReturnCreateComponent {
     if (!companyId) return;
     // PUR-08: the newest 50 as a seed (the server lists newest first); anything older is found by
     // typing its number — the picker searches the server.
+    this.receiptsState.set(null);
     this.purchasesService.listReceipts(companyId, undefined, 0, 50).subscribe({
       next: ({ rows }) => {
         // PUR-03: a voided receipt cannot take a return (the server refuses it too).
@@ -104,7 +109,7 @@ export class PurchaseReturnCreateComponent {
           })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.receiptsState.set(lookupFailure(err)),
     });
   }
 

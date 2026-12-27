@@ -17,6 +17,7 @@ import {
   FinalPayDto,
   FinalPayFlags,
   LeaveRequestDto,
+  LeaveTypeDto,
   PayComponentDto,
   PayrollLineDto,
   PayrollRunDto,
@@ -249,6 +250,12 @@ export class HrPayrollService {
 
   getPayslipByUid(uid: string): Observable<PayslipDto> {
     return this.http.get<PayslipDto>(`${this.payslipBase}/uid/${uid}`);
+  }
+
+  // ── Leave types ──────────────────────────────────────────────────────────────
+
+  listLeaveTypes(companyId: string): Observable<LeaveTypeDto[]> {
+    return this.http.get<LeaveTypeDto[]>(`${environment.apiBaseUrl}/hr/leave-types`, { params: { companyId } });
   }
 
   // ── Leave Requests ─────────────────────────────────────────────────────────────

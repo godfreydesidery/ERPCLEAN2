@@ -29,10 +29,12 @@ import {
   isInvalidAmount,
   normaliseAmount,
   parseAmount,
+  formatMoney,
 } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * A UI-only allocation row — wraps an ArInvoiceDto with the user's input.
  */
@@ -85,7 +87,7 @@ export function suggestAccountForTender(tender: TenderType, options: CashAccount
  */
 @Component({
   selector: 'app-record-receipt',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent],
   templateUrl: './record-receipt.component.html',
   styleUrl: './record-receipt.component.scss',
 })
@@ -477,11 +479,7 @@ export class RecordReceiptComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  /** Coerce money value — number or string on wire — to display string. */
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   /** Returns CSS class for an allocation row: danger when over outstanding, warning when partial. */
   allocationRowClass(row: AllocationRow): string {

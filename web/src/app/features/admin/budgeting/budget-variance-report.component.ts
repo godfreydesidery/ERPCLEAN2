@@ -11,6 +11,9 @@ import { BudgetingService } from './budgeting.service';
 import { AccountType, VarianceReportDto } from './models/budgeting.model';
 import { GlService } from '../gl/gl.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -20,7 +23,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-budget-variance-report',
-  imports: [FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [LookupNoticeComponent, EnumLabelPipe, ReferencePickerComponent, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './budget-variance-report.component.html',
   styleUrl: './budget-variance-report.component.scss',
 })
@@ -39,6 +42,8 @@ export class BudgetVarianceReportComponent {
 
   // ── Picker options ────────────────────────────────────────────────────────
   readonly fiscalYearOptions = signal<UidOption[]>([]);
+  /** Why the fiscal year list could not be loaded, or null. */
+  readonly fiscalYearsState = signal<LookupFailure | null>(null);
 
   // ── Report params ─────────────────────────────────────────────────────────
   readonly fFiscalYearUid = signal('');
@@ -96,11 +101,12 @@ export class BudgetVarianceReportComponent {
   }
 
   private loadFiscalYears(companyId: string): void {
+    this.fiscalYearsState.set(null);
     this.glService.listFiscalYears(companyId).subscribe({
       next: (list) => this.fiscalYearOptions.set(
         list.map((fy) => ({ uid: fy.uid, label: fy.yearCode, hint: fy.status })),
       ),
-      error: () => {},
+      error: (err: unknown) => this.fiscalYearsState.set(lookupFailure(err)),
     });
   }
 

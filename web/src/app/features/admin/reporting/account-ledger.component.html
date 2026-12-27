@@ -55,12 +55,12 @@
                                 placeholder="Select account"
                                 [required]="true" />
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="al-from">Period from</label>
                 <input id="al-from" name="al-from" type="date" class="form-control"
                        [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="al-to">Period to</label>
                 <input id="al-to" name="al-to" type="date" class="form-control"
                        [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
@@ -167,17 +167,17 @@
 
                 @for (row of l.rows; track row.entryUid + row.postingDate) {
                   <tr>
-                    <td class="text-nowrap">{{ row.postingDate }}</td>
-                    <td>{{ row.sourceType }}</td>
-                    <td class="mono" [attr.title]="row.sourceRef">
+                    <td class="text-nowrap">{{ row.postingDate | appDate }}</td>
+                    <td>{{ ledgerLabel(row.sourceType) }}</td>
+                    <td class="mono">
                       @if (canOpenJournal() && row.entryUid) {
                         <a [routerLink]="['/admin/gl/journals/uid', row.entryUid]"
-                           [attr.aria-label]="'Open journal entry ' + (row.sourceRef ? shortRef(row.sourceRef) : 'for ' + row.postingDate)">{{ row.sourceRef ? shortRef(row.sourceRef) : 'View' }}</a>
+                           [attr.aria-label]="'Open journal entry for ' + (row.postingDate | appDate)">{{ shortRef(row.sourceRef) === '—' ? 'View' : shortRef(row.sourceRef) }}</a>
                       } @else {
                         {{ shortRef(row.sourceRef) }}
                       }
                     </td>
-                    <td class="text-muted">{{ row.lineMemo ?? '' }}</td>
+                    <td class="text-muted">{{ row.lineMemo | withoutIds }}</td>
                     <td class="num">
                       @if (+(row.debit ?? 0) !== 0) {
                         {{ fmtMoney(row.debit) }}

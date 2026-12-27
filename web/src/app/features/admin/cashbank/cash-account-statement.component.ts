@@ -18,6 +18,8 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage, firstOfMonthIso, todayIso } from '../reporting/ledger-export.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 /**
@@ -29,7 +31,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-cash-account-statement',
-  imports: [EnumLabelPipe, FormsModule],
+  imports: [LookupNoticeComponent, AppDatePipe, EnumLabelPipe, FormsModule],
   templateUrl: './cash-account-statement.component.html',
   styleUrl: './cash-account-statement.component.scss',
 })
@@ -46,6 +48,8 @@ export class CashAccountStatementComponent {
 
   // ── Account picker ─────────────────────────────────────────────────────────
   readonly accounts = signal<CashBankAccountDto[]>([]);
+  /** Why the account list could not be loaded, or null. */
+  readonly accountsState = signal<LookupFailure | null>(null);
   readonly selectedAccountUid = signal('');
 
   // ── Statement data ─────────────────────────────────────────────────────────
@@ -117,9 +121,10 @@ export class CashAccountStatementComponent {
   }
 
   private loadAccounts(companyId: string): void {
+    this.accountsState.set(null);
     this.cashbankService.listAllAccounts(companyId).subscribe({
       next: (list) => this.accounts.set(list),
-      error: () => {},
+      error: (err: unknown) => this.accountsState.set(lookupFailure(err)),
     });
   }
 

@@ -75,10 +75,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-building-gear" aria-hidden="true"></i>
-            No fixed assets found. Register one above.
-          </div>
+          <app-empty-list icon="bi-building-gear" [filtered]="!!filterStatus()" (cleared)="filterStatus.set('')">
+            No fixed assets yet. Register one above.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -112,7 +111,7 @@
                     <td class="small">{{ asset.depreciationMethod === 'STRAIGHT_LINE' ? 'SL' : 'RB' }}</td>
                     <td class="num mono">{{ +asset.acquisitionCost | number:'1.2-2' }}</td>
                     <td class="num mono">{{ +asset.nbv | number:'1.2-2' }}</td>
-                    <td class="small text-muted">{{ asset.acquisitionDate }}</td>
+                    <td class="small text-muted">{{ asset.acquisitionDate | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/fixed-assets/uid', asset.uid]"
