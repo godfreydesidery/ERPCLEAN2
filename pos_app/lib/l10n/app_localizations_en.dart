@@ -2048,6 +2048,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String regNoItemFound(String query) {
+    return 'No item found for \"$query\".';
+  }
+
+  @override
+  String regNoItemYet(String query) {
+    return 'No item named \"$query\". Press Enter to look it up as a barcode.';
+  }
+
+  @override
   String regNoMatch(String query) {
     return 'No match for \"$query\".';
   }
@@ -2075,7 +2085,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get regPreviewNote => 'preview — ERP is authoritative';
+  String get regPreviewNote => 'Final total is checked at payment';
 
   @override
   String get regPayKey => 'PAY  ·  F12';
@@ -2251,8 +2261,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String regLinesItems(int lines, String items) {
-    return '$lines lines · $items items';
+  String regLinesItems(int lines, num count, String items) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lines,
+      locale: localeName,
+      other: '$lines lines',
+      one: '1 line',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$items items',
+      one: '1 item',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override

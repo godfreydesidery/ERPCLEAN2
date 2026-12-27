@@ -3528,6 +3528,18 @@ abstract class AppLocalizations {
   /// **'{name} is sold in whole {unit}, so its price label cannot be used. Enter the quantity.'**
   String regPriceLabelWholeUnit(String name, String unit);
 
+  /// where: Register > row under the search box when the typed text matches nothing
+  ///
+  /// In en, this message translates to:
+  /// **'No item found for \"{query}\".'**
+  String regNoItemFound(String query);
+
+  /// where: Register > row under the search box when text that may be a barcode matches no name or code
+  ///
+  /// In en, this message translates to:
+  /// **'No item named \"{query}\". Press Enter to look it up as a barcode.'**
+  String regNoItemYet(String query);
+
   /// where: Register > toast when a scan or search finds nothing
   ///
   /// In en, this message translates to:
@@ -3573,7 +3585,7 @@ abstract class AppLocalizations {
   /// where: Register > note under the total
   ///
   /// In en, this message translates to:
-  /// **'preview — ERP is authoritative'**
+  /// **'Final total is checked at payment'**
   String get regPreviewNote;
 
   /// where: Register > pay button with its key
@@ -3867,8 +3879,8 @@ abstract class AppLocalizations {
   /// where: Register > total card > line and item count
   ///
   /// In en, this message translates to:
-  /// **'{lines} lines · {items} items'**
-  String regLinesItems(int lines, String items);
+  /// **'{lines, plural, =1{1 line} other{{lines} lines}} · {count, plural, =1{1 item} other{{items} items}}'**
+  String regLinesItems(int lines, num count, String items);
 
   /// where: Register > number pad target toggle (keyboard till)
   ///

@@ -2878,6 +2878,24 @@
       }
     }
   },
+  "regNoItemFound": "No item found for \"{query}\".",
+  "@regNoItemFound": {
+    "description": "where: Register > row under the search box when the typed text matches nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "regNoItemYet": "No item named \"{query}\". Press Enter to look it up as a barcode.",
+  "@regNoItemYet": {
+    "description": "where: Register > row under the search box when text that may be a barcode matches no name or code",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "regNoMatch": "No match for \"{query}\".",
   "@regNoMatch": {
     "description": "where: Register > toast when a scan or search finds nothing",
@@ -2921,7 +2939,7 @@
       }
     }
   },
-  "regPreviewNote": "preview — ERP is authoritative",
+  "regPreviewNote": "Final total is checked at payment",
   "@regPreviewNote": {
     "description": "where: Register > note under the total"
   },
@@ -3178,12 +3196,15 @@
       }
     }
   },
-  "regLinesItems": "{lines} lines · {items} items",
+  "regLinesItems": "{lines, plural, =1{1 line} other{{lines} lines}} · {count, plural, =1{1 item} other{{items} items}}",
   "@regLinesItems": {
     "description": "where: Register > total card > line and item count",
     "placeholders": {
       "lines": {
         "type": "int"
+      },
+      "count": {
+        "type": "num"
       },
       "items": {
         "type": "String"

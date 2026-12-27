@@ -30,6 +30,11 @@ class _BasketListState extends State<BasketList> with SingleTickerProviderStateM
     super.initState();
     _mark = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1200), value: 1);
+    // A basket that comes back whole (from hold) opens at its last line.
+    if (widget.lines.length > 1) {
+      _markedId = widget.lines.last.localId;
+      _follow();
+    }
   }
 
   @override

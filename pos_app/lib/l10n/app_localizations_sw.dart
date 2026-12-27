@@ -2057,6 +2057,16 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String regNoItemFound(String query) {
+    return 'Hakuna bidhaa ya \"$query\".';
+  }
+
+  @override
+  String regNoItemYet(String query) {
+    return 'Hakuna bidhaa yenye jina \"$query\". Bonyeza Enter kuitafuta kama barcode.';
+  }
+
+  @override
   String regNoMatch(String query) {
     return 'Hakuna kinacholingana na \"$query\".';
   }
@@ -2084,7 +2094,7 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get regPreviewNote => 'makadirio — ERP ndiyo sahihi';
+  String get regPreviewNote => 'Jumla ya mwisho huhakikiwa wakati wa malipo';
 
   @override
   String get regPayKey => 'LIPA  ·  F12';
@@ -2262,7 +2272,7 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String regLinesItems(int lines, String items) {
+  String regLinesItems(int lines, num count, String items) {
     return 'mistari $lines · bidhaa $items';
   }
 
