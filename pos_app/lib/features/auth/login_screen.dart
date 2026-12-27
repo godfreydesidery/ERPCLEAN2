@@ -11,6 +11,7 @@ import '../../widgets/on_screen_keyboard.dart';
 import '../../widgets/pin_pad.dart';
 import '../../widgets/ui.dart';
 import '../restaurant/waiter_tiles.dart';
+import '../settings/language_dialog.dart';
 import 'setup_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -356,6 +357,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 style: TextButton.styleFrom(foregroundColor: AppColors.ink2),
               ),
             ),
+            Center(
+              child: TextButton.icon(
+                key: const ValueKey('login-language'),
+                onPressed: () => showLanguageDialog(context),
+                icon: const Icon(Icons.language, size: 16),
+                label: Text(context.l10n.languageSectionTitle),
+                style: TextButton.styleFrom(foregroundColor: AppColors.ink2),
+              ),
+            ),
             // Shown only when the ERP could not be reached — a new till, or a
             // server that moved — so it can be fixed without knowing the taps.
             if (app.serverUnreachable)
@@ -433,10 +443,12 @@ class _Aside extends StatelessWidget {
           stops: [0, .6, 1],
         ),
       ),
-      child: Padding(
+      // Centred, and scrolls on a screen too short for it.
+      alignment: Alignment.center,
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(60),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(

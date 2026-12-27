@@ -187,7 +187,8 @@ void main() {
     test('mobile and card need a reference; cash does not', () {
       expect(debtPaymentProblem(amount: 100, tenderType: TenderType.cash), isNull);
       expect(debtPaymentProblem(amount: 100, tenderType: TenderType.mobileMoney), isNotNull);
-      expect(debtPaymentProblem(amount: 100, tenderType: TenderType.card), isNotNull);
+      expect(debtPaymentProblem(amount: 100, tenderType: TenderType.card), isNull,
+          reason: "optional, as on a sale");
       expect(debtPaymentProblem(amount: 0, tenderType: TenderType.cash), isNotNull);
       expect(debtPaymentProblem(amount: 5, tenderType: TenderType.complimentary), isNotNull);
     });

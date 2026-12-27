@@ -227,9 +227,10 @@ public class PosCustomerAccountServiceImpl implements PosCustomerAccountService 
         }
         String reference = req.reference() == null || req.reference().isBlank()
                 ? null : req.reference().strip();
-        if (tender != TenderType.CASH && reference == null) {
+        // As on a sale: a card approval number is kept when given, but never insisted on.
+        if (tender == TenderType.MOBILE_MONEY && reference == null) {
             throw new ConflictException(
-                    "Enter the mobile money or card reference for this payment.");
+                    "Enter the mobile money reference for this payment.");
         }
         if (req.amount() == null || req.amount().signum() <= 0) {
             throw new ConflictException("Enter the amount the customer is paying.");

@@ -12,7 +12,7 @@ import java.math.BigDecimal;
  * applied to the customer's oldest open invoices first; anything left over stays on account.
  *
  * <p>{@code tenderType} is CASH, MOBILE_MONEY or CARD. {@code reference} is required for mobile
- * money and card (the transaction code), at most 40 characters.
+ * money (the transaction code) and optional for card (the approval number), at most 40 characters.
  */
 public record PosDebtPaymentRequest(
         @NotBlank @Size(max = 26) String customerUid,

@@ -812,10 +812,6 @@
   "@msgDebtKeyMobileRef": {
     "description": "where: Customer account > debt payment: problem"
   },
-  "msgDebtKeyCardApproval": "Key the card approval number.",
-  "@msgDebtKeyCardApproval": {
-    "description": "where: Customer account > debt payment: problem"
-  },
   "msgCreditNeedsOnline": "Credit and debt payments need the till to be online.",
   "@msgCreditNeedsOnline": {
     "description": "where: Payment sheet / customer account: offline note"
@@ -5186,16 +5182,16 @@
   "@sessionSignOutQuestion": {
     "description": "where: Sign out while offline dialog > title"
   },
-  "sessionSignOutOfflineBody": "{count, plural, =1{The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The 1 offline sale stay safely on the device.} other{The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The {count} offline sales stay safely on the device.}}",
+  "sessionSignOutOfflineBody": "{count, plural, =1{The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The 1 offline sale stays safely on the device.} other{The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The {count} offline sales stay safely on the device.}}",
   "@sessionSignOutOfflineBody": {
-    "description": "where: Sign out while offline dialog > body (English \"The 1 offline sale stay\" kept exactly as before)",
+    "description": "where: Sign out while offline dialog > body",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "sessionSignOutWaitingBody": "{count, plural, =1{1 offline sale is still waiting to sync. They stay safely on the device and are sent after the next sign-in.} other{{count} offline sales are still waiting to sync. They stay safely on the device and are sent after the next sign-in.}}",
+  "sessionSignOutWaitingBody": "{count, plural, =1{1 offline sale is still waiting to sync. It stays safely on the device and is sent after the next sign-in.} other{{count} offline sales are still waiting to sync. They stay safely on the device and are sent after the next sign-in.}}",
   "@sessionSignOutWaitingBody": {
     "description": "where: Sign out with sales waiting to sync dialog > body",
     "placeholders": {
