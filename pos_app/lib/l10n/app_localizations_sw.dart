@@ -24,6 +24,9 @@ class AppLocalizationsSw extends AppLocalizations {
   String get commonBack => 'Rudi';
 
   @override
+  String get sessionPleaseWait => 'Tafadhali subiri…';
+
+  @override
   String get commonRetry => 'Jaribu tena';
 
   @override
