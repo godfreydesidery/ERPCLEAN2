@@ -5313,7 +5313,7 @@ Goods may be sold up to and including the expiry date. After that, the **Expired
 
 ### 7.1 Viewing batches and near-expiry stock
 
-Navigate to **Inventory › Stock Batches** (`/admin/stock/batches`). Requires `INVENTORY.EXPIRY.VIEW` (Storekeeper, Branch Manager).
+Navigate to **Inventory › Stock Batches** (`/admin/stock/batches`). Requires `INVENTORY.EXPIRY.VIEW` (Storekeeper, Branch Manager, Pharmacist).
 
 Two cards at the top, **Near expiry** and **Expired**, show how many batches there are and what they are worth. Use the filters **Branch**, **Product** and **Status** to narrow the list. It shows **Product**, **Batch**, the branch and location, **Manufactured**, **Expires**, **Days left**, **In stock**, **Value** and **Status** (*OK*, *Near expiry* or *Expired*).
 
@@ -5329,7 +5329,7 @@ Use this when a supplier recalls a batch, or a customer asks about one.
 2. The page shows how much is in stock, was received and was sold, and every movement with the customer or supplier and their phone number.
 3. Click **Print** to make a call list.
 
-Tracing needs `INVENTORY.BATCH.VIEW` (Storekeeper, Production Manager). If you do not see **Trace**, ask your administrator.
+Tracing needs `INVENTORY.BATCH.VIEW` (Storekeeper, Branch Manager, Pharmacist, Production Manager). If you do not see **Trace**, ask your administrator.
 
 ### 7.4 Giving stock a batch
 
