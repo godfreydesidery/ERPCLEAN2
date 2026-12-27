@@ -6,9 +6,9 @@ import '../../core/config/till_language.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/ui.dart';
 
-/// G-64: switch this till's screen and receipt language while signed in. The
-/// change applies at once (no restart) and is stored on the device. The same
-/// two settings are on the Setup dialog at the sign-in screen.
+/// G-64: switch this till's screen and receipt language, from the sign-in screen
+/// or the session menu. The change applies at once (no restart) and is stored on
+/// the device. The same two settings are on the Setup dialog.
 Future<void> showLanguageDialog(BuildContext context) => showDialog<void>(
       context: context,
       builder: (_) => const _LanguageDialog(),
@@ -40,42 +40,45 @@ class _LanguageDialogState extends ConsumerState<_LanguageDialog> {
       title: Text(t.languageSectionTitle),
       content: SizedBox(
         width: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(t.languageScreen,
-                style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.ink2)),
-            RadioGroup<String>(
-              groupValue: _value.screen,
-              onChanged: (v) => setState(() => _value = _value.copyWith(screen: v)),
-              child: Column(children: [
-                for (final code in kTillLanguages)
+        // A short till screen scrolls the choices; Save stays in view.
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(t.languageScreen,
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.ink2)),
+              RadioGroup<String>(
+                groupValue: _value.screen,
+                onChanged: (v) => setState(() => _value = _value.copyWith(screen: v)),
+                child: Column(children: [
+                  for (final code in kTillLanguages)
+                    RadioListTile<String>(
+                        dense: true, value: code, title: Text(_name(t, code))),
+                ]),
+              ),
+              const SizedBox(height: 8),
+              Text(t.languageReceipt,
+                  style: const TextStyle(
+                      fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.ink2)),
+              RadioGroup<String>(
+                groupValue: _value.receipt,
+                onChanged: (v) =>
+                    setState(() => _value = _value.copyWith(receipt: v ?? '')),
+                child: Column(children: [
                   RadioListTile<String>(
-                      dense: true, value: code, title: Text(_name(t, code))),
-              ]),
-            ),
-            const SizedBox(height: 8),
-            Text(t.languageReceipt,
-                style: const TextStyle(
-                    fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.ink2)),
-            RadioGroup<String>(
-              groupValue: _value.receipt,
-              onChanged: (v) =>
-                  setState(() => _value = _value.copyWith(receipt: v ?? '')),
-              child: Column(children: [
-                RadioListTile<String>(
-                    dense: true, value: '', title: Text(t.languageReceiptSameAsScreen)),
-                for (final code in kTillLanguages)
-                  RadioListTile<String>(
-                      dense: true, value: code, title: Text(_name(t, code))),
-              ]),
-            ),
-            const SizedBox(height: 4),
-            Text(t.languageReceiptHint,
-                style: const TextStyle(color: AppColors.ink3, fontSize: 11)),
-          ],
+                      dense: true, value: '', title: Text(t.languageReceiptSameAsScreen)),
+                  for (final code in kTillLanguages)
+                    RadioListTile<String>(
+                        dense: true, value: code, title: Text(_name(t, code))),
+                ]),
+              ),
+              const SizedBox(height: 4),
+              Text(t.languageReceiptHint,
+                  style: const TextStyle(color: AppColors.ink3, fontSize: 11)),
+            ],
+          ),
         ),
       ),
       actions: [

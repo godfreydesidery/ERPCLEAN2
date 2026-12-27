@@ -169,10 +169,9 @@ String? debtPaymentProblem({
   if (!kDebtPaymentTenders.contains(tenderType)) {
     return t.msgDebtTenderTypes;
   }
-  if (tenderType != TenderType.cash && (reference?.trim() ?? '').isEmpty) {
-    return tenderType == TenderType.mobileMoney
-        ? t.msgDebtKeyMobileRef
-        : t.msgDebtKeyCardApproval;
+  // As on a sale: a mobile money reference is a must, a card approval number is not.
+  if (tenderType == TenderType.mobileMoney && (reference?.trim() ?? '').isEmpty) {
+    return t.msgDebtKeyMobileRef;
   }
   return null;
 }
