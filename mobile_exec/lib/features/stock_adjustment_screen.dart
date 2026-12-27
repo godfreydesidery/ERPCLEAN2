@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
@@ -34,6 +36,10 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
   /// on the way out — the owner counts cartons, the ledger records pieces.
   List<TxUnit> _units = const [];
   TxUnit? _unit;
+
+  /// The stock this adjustment will act on. Null while it loads, when the user
+  /// may not see stock, or when it could not be read.
+  AdjustTarget? _target;
 
   @override
   void dispose() {
@@ -96,11 +102,26 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
         _reasons = reasons;
         _reason = null;
         _delta = 0;
+        _target = null;
       });
+      unawaited(_loadTarget(p));
     } on ApiException catch (e) {
       if (mounted) _showError(e.message);
     } catch (_) {
       if (mounted) _showError('Could not load the details of ${p.name}.');
+    }
+  }
+
+  /// Loaded beside the form, never in its way: an adjustment can be posted
+  /// without it.
+  Future<void> _loadTarget(ProductItem p) async {
+    final scope = AppScope.of(context);
+    if (!scope.session.can('STOCK.VIEW')) return;
+    try {
+      final t = await scope.stock.adjustTarget(p);
+      if (mounted && identical(_product, p)) setState(() => _target = t);
+    } catch (_) {
+      // No figure is better than a wrong one.
     }
   }
 
@@ -160,6 +181,37 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
         content: Text(message),
       ),
     );
+  }
+
+  List<Widget> _onHand(AdjustTarget target) {
+    final session = AppScope.of(context).session;
+    final now = target.quantity;
+    if (now == null) {
+      return const [
+        Divider(height: 16),
+        Text(
+          'This item is kept in more than one place in this branch. Adjust it '
+          'on the web, where the place can be chosen.',
+          style: HqText.tiny,
+        ),
+      ];
+    }
+    final unit = _product!.unit;
+    final after = double.parse((now + _deltaInBase).toStringAsFixed(6));
+    final where = [
+      if (session.allBranches) ?session.activeBranch?.name,
+      ?target.locationName,
+    ].join(' · ');
+    return [
+      const Divider(height: 16),
+      FigureRow(label: 'On hand now', value: '${exactQty(now)} $unit'),
+      FigureRow(
+        label: 'After this change',
+        value: '${exactQty(after)} $unit',
+        valueColor: after < 0 ? HqColors.bad : null,
+      ),
+      if (where.isNotEmpty) Text(where, style: HqText.tiny),
+    ];
   }
 
   @override
@@ -292,6 +344,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                             style: HqText.tiny,
                           ),
                         ],
+                        if (_target != null) ..._onHand(_target!),
                       ],
                     ),
                   ),

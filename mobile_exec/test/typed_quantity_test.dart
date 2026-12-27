@@ -158,7 +158,7 @@ void main() {
       await tester.until(find.text('Adjust by'));
       await tester.enterText(_box, '-1.125');
       await tester.pump();
-      expect(find.text('-1.125 KG'), findsOneWidget);
+      expect(find.text('-1.125 KG'), findsWidgets);
       tester
           .widget<HqDropdown>(find.byType(HqDropdown))
           .onChanged('Stock count correction');
