@@ -42,7 +42,7 @@
       <div class="erp-field erp-toolbar__search" style="max-width:320px">
         <label for="quoteSearch">Search</label>
         <input id="quoteSearch" name="quoteSearch" type="search" class="form-control"
-               placeholder="Customer, number or branch…" autocomplete="off"
+               placeholder="Customer or quote number…" autocomplete="off"
                [ngModel]="searchQ()" (ngModelChange)="searchQ.set($event)" />
       </div>
       <span class="erp-toolbar__spacer"></span>
@@ -224,18 +224,7 @@
           <app-empty-list icon="bi-file-earmark-text" [filtered]="!!searchQ().trim()" (cleared)="searchQ.set('')">
             No quotations yet. Create one above.
           </app-empty-list>
-          @if (searchQ().trim() && meta().totalPages > 1) {
-            <p class="text-muted small text-center">
-              The search looks at this page only. Clear it and page through for more.
-            </p>
-          }
         } @else {
-          @if (searchQ().trim() && meta().totalPages > 1) {
-            <p class="text-muted small mb-2">
-              <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-              The search looks at this page only ({{ filteredRows().length }} of {{ rows().length }} shown). Page through for more.
-            </p>
-          }
           <div class="erp-table-wrap">
             <table class="erp-table">
               <caption class="visually-hidden">Quotations</caption>
@@ -254,7 +243,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (q of filteredRows(); track q.uid) {
+                @for (q of rows(); track q.uid) {
                   <tr>
                     <td class="mono">{{ quoteLabel(q) }}</td>
                     <td>{{ q.customerName ?? '—' }}</td>

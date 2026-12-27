@@ -75,6 +75,8 @@ export class DeliveryDetailComponent {
     return lines.length > 0 && lines.every((l) => +l.qtyInvoicedBase >= +l.qtyDeliveredBase);
   });
 
+  readonly canViewInvoice = computed(() => this.session.hasPermission('SALES.INVOICE.VIEW'));
+
   readonly deliveryLabel = computed(() => this.delivery()?.deliveryNumber ?? 'DRAFT');
 
   constructor() {

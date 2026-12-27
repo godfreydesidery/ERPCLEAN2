@@ -56,8 +56,9 @@ public class QuotationController {
     @GetMapping
     @PreAuthorize("@perm.has('SALES.QUOTE.VIEW')")
     public ApiResponse<List<QuotationDto>> list(@RequestParam Long companyId,
+                                                 @RequestParam(required = false) String q,
                                                  Pageable pageable) {
-        Page<QuotationDto> page = quotationService.list(companyId, pageable);
+        Page<QuotationDto> page = quotationService.list(companyId, q, pageable);
         return ApiResponse.ok(page.getContent(), PageMeta.from(page));
     }
 

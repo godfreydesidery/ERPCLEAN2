@@ -301,15 +301,15 @@ describe('QuotationListComponent — customer, branch and search (W14)', () => {
     expect(row).toContain('Main Shop');
   });
 
-  it('finds by customer, says when only this page is searched, and offers to clear', async () => {
+  it('searches every quotation on the server, and offers to clear when nothing is found', async () => {
     const { fixture, comp, el } = await open(3);
-    comp.searchQ.set('beta');
+    const list = vi.spyOn(TestBed.inject(SalesOrdersService), 'listQuotations').mockReturnValue(
+      of({ rows: [], meta: { page: 0, size: 20, totalElements: 0, totalPages: 0, hasNext: false } }));
+    comp.searchQ.set(' nobody ');
     fixture.detectChanges();
-    expect(el.querySelectorAll('tbody tr').length).toBe(1);
-    expect(el.textContent).toContain('this page only');
-
-    comp.searchQ.set('nobody');
+    await vi.runAllTimersAsync();
     fixture.detectChanges();
+    expect(list.mock.calls.at(-1)?.slice(1)).toEqual([0, 20, 'nobody']);
     expect(el.textContent).toContain('Nothing matches your search');
     expect(el.textContent).not.toContain('No quotations yet');
   });

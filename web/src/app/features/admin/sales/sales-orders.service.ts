@@ -57,11 +57,12 @@ export class SalesOrdersService {
 
   // ── Quotations ────────────────────────────────────────────────────────────────
 
-  listQuotations(companyId: string, page = 0, size = 20): Observable<QuotationPage> {
-    const params = new HttpParams()
+  listQuotations(companyId: string, page = 0, size = 20, q = ''): Observable<QuotationPage> {
+    let params = new HttpParams()
       .set('companyId', companyId)
       .set('page', String(page))
       .set('size', String(size));
+    if (q) params = params.set('q', q);
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     return this.http
       .get<ApiResponse<QuotationDto[]>>(this.quoteBase, { params, context })

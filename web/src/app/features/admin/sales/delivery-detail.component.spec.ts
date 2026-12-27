@@ -146,7 +146,7 @@ describe('DeliveryDetailComponent — already invoiced (W12)', () => {
 
   async function open(invoiced: string): Promise<{ text: string; create: boolean }> {
     const line = { uid: 'L1', lineNo: 1, qtyDeliveredBase: '10', qtyInvoicedBase: invoiced };
-    makeBed({ delivery: { ...STUB_DELIVERY, lines: [line] } as unknown as typeof STUB_DELIVERY });
+    makeBed({ delivery: { ...STUB_DELIVERY, lines: [line], invoiceUid: 'INV-1', invoiceNumber: 'INV-0007' } as unknown as typeof STUB_DELIVERY });
     const fixture = TestBed.createComponent(DeliveryDetailComponent);
     fixture.componentRef.setInput('uid', 'DEL-UID-1');
     await vi.runAllTimersAsync();
@@ -162,6 +162,7 @@ describe('DeliveryDetailComponent — already invoiced (W12)', () => {
     const r = await open('10.000');
     expect(r.create).toBe(false);
     expect(r.text).toContain('Invoiced');
+    expect(r.text).toContain('View Invoice INV-0007');
   });
 
   it('still offers it while part of the delivery is not invoiced', async () => {

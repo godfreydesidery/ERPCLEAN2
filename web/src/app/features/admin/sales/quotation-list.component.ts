@@ -64,16 +64,7 @@ export class QuotationListComponent {
   readonly currentPage = signal(0);
 
   // ── Search ──────────────────────────────────────────────────────────────────
-  // GET /quotations takes no search text, so the search narrows the loaded page only (the same
-  // way the sales-order status filter works) and the screen says so when there are more pages.
   readonly searchQ = signal('');
-  readonly filteredRows = computed(() => {
-    const q = this.searchQ().trim().toLowerCase();
-    if (!q) return this.rows();
-    return this.rows().filter((r) =>
-      [this.quoteLabel(r), r.customerName, this.branchName(r)].some((t) => (t ?? '').toLowerCase().includes(q)),
-    );
-  });
   /** Branch id to name; the list carries the id only. Empty when the branches cannot be read. */
   readonly branchNames = signal<ReadonlyMap<string, string>>(new Map());
 
@@ -101,7 +92,7 @@ export class QuotationListComponent {
   private readonly agentSearch$ = new Subject<string>();
 
   readonly canCreate = computed(() => this.session.hasPermission('SALES.QUOTE.CREATE'));
-  readonly isEmpty = computed(() => this.state() === 'idle' && this.filteredRows().length === 0);
+  readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
   readonly statusOptions: Array<{ value: QuotationStatus | ''; label: string }> = [
     { value: '', label: 'All statuses' },
@@ -120,14 +111,22 @@ export class QuotationListComponent {
       map((): LoadTrigger => ({ page: 0 })),
     );
 
-    merge(typingTrigger$, this.immediateTrigger$)
+    const searchTrigger$ = toObservable(this.searchQ).pipe(
+      skip(1),
+      map((q) => q.trim()),
+      debounceTime(300),
+      distinctUntilChanged(),
+      map((): LoadTrigger => ({ page: 0 })),
+    );
+
+    merge(typingTrigger$, searchTrigger$, this.immediateTrigger$)
       .pipe(
         switchMap(({ page }) => {
           const companyId = this.selectedCompanyId();
           if (!companyId) return [];
           this.state.set('loading');
           this.currentPage.set(page);
-          return this.soService.listQuotations(companyId, page, DEFAULT_SIZE);
+          return this.soService.listQuotations(companyId, page, DEFAULT_SIZE, this.searchQ().trim());
         }),
         takeUntilDestroyed(),
       )

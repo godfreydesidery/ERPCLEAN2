@@ -64,6 +64,13 @@
                 </a>
               } @else if (fullyInvoiced()) {
                 <span class="status-tag status-tag--ok align-self-center">Invoiced</span>
+                @if (d.invoiceUid && canViewInvoice()) {
+                  <a class="btn btn-outline-success"
+                     [routerLink]="['/admin/sales-invoices/uid', d.invoiceUid]">
+                    <i class="bi bi-receipt me-1" aria-hidden="true"></i>
+                    View Invoice {{ d.invoiceNumber ?? 'DRAFT' }}
+                  </a>
+                }
               } @else {
                 <button type="button" class="btn btn-success"
                         [disabled]="invoicing()"
