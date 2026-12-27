@@ -22,6 +22,7 @@ import {
   StandingFrequency,
 } from './standing-order.model';
 import { StandingOrderService } from './standing-order.service';
+import { todayLocal } from '../../../../shared/date.util';
 
 interface LineEntry {
   productUid: string;
@@ -92,7 +93,7 @@ export class StandingOrderCreateComponent {
   // ── Form fields ──────────────────────────────────────────────────────────────
   readonly fCurrency = signal('TZS');
   readonly fFrequency = signal<StandingFrequency>('MONTHLY');
-  readonly fStartDate = signal('');
+  readonly fStartDate = signal(todayLocal());
   readonly fEndDate = signal('');
   readonly fNotes = signal('');
 

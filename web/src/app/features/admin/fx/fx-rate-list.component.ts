@@ -17,6 +17,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { todayLocal } from '../../../shared/date.util';
 /**
  * Currency-rate maintenance screen (ADR-0036 T5).
  * - Lists effective-dated rates for the selected company, paginated.
@@ -60,7 +61,7 @@ export class FxRateListComponent {
   readonly newFromCurrency = signal('');
   readonly newToCurrency = signal('');
   readonly newRate = signal('');
-  readonly newEffectiveDate = signal('');
+  readonly newEffectiveDate = signal(todayLocal());
   readonly newRateType = signal('');
   readonly newSource = signal('');
 
@@ -140,7 +141,7 @@ export class FxRateListComponent {
     this.newFromCurrency.set('');
     this.newToCurrency.set('');
     this.newRate.set('');
-    this.newEffectiveDate.set('');
+    this.newEffectiveDate.set(todayLocal());
     this.newRateType.set('');
     this.newSource.set('');
   }

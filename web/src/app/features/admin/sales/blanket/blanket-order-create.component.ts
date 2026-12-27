@@ -22,6 +22,7 @@ import {
   CreateBlanketOrderRequest,
 } from './blanket-order.model';
 import { CurrencySelectComponent } from '../../../../shared/currency-select/currency-select.component';
+import { todayLocal } from '../../../../shared/date.util';
 
 interface LineEntry {
   productId: string;
@@ -71,7 +72,7 @@ export class BlanketOrderCreateComponent {
 
   // ── Header fields ────────────────────────────────────────────────────────
   readonly currency = signal('TZS');
-  readonly validFrom = signal('');
+  readonly validFrom = signal(todayLocal());
   readonly validTo = signal('');
   readonly notes = signal('');
 

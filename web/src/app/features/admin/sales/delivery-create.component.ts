@@ -31,6 +31,7 @@ import {
   expiredRefusal,
   linesNamedIn,
 } from './expired-approval';
+import { todayLocal } from '../../../shared/date.util';
 
 interface DeliveryLineEntry {
   line: SalesOrderLineDto;
@@ -84,7 +85,7 @@ export class DeliveryCreateComponent {
   readonly orderState = signal<LoadState>('loading');
   readonly lineEntries = signal<DeliveryLineEntry[]>([]);
 
-  readonly deliveryDate = signal('');
+  readonly deliveryDate = signal(todayLocal());
   readonly notes = signal('');
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);

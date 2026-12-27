@@ -22,6 +22,7 @@ import {
 } from './stock-transfer.model';
 import { StockTransferService } from './stock-transfer.service';
 import { StockService } from '../stock.service';
+import { todayLocal } from '../../../../shared/date.util';
 
 interface LineEntry {
   productUid: string;
@@ -133,7 +134,7 @@ export class StockTransferCreateComponent {
 
   // ── Transfer header ───────────────────────────────────────────────────────────
   readonly transferMode = signal<'INSTANT' | 'IN_TRANSIT'>('IN_TRANSIT');
-  readonly transferDate = signal('');
+  readonly transferDate = signal(todayLocal());
   readonly notes = signal('');
 
   // ── Product options ───────────────────────────────────────────────────────────

@@ -22,6 +22,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { todayLocal } from '../../../shared/date.util';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -71,7 +72,7 @@ export class SalesOrderListComponent {
   // ── Create form ─────────────────────────────────────────────────────────────
   readonly showCreateForm = signal(false);
   readonly newCurrency = signal('TZS');
-  readonly newOrderDate = signal('');
+  readonly newOrderDate = signal(todayLocal());
   readonly newNotes = signal('');
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -285,7 +286,7 @@ export class SalesOrderListComponent {
 
   private resetCreateForm(): void {
     this.newCurrency.set('TZS');
-    this.newOrderDate.set('');
+    this.newOrderDate.set(todayLocal());
     this.newNotes.set('');
     this.selectedCustomer.set(null);
     this.customerSearchQ.set('');
