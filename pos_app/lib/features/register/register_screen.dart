@@ -206,6 +206,8 @@ class _TopBar extends ConsumerWidget {
     final compact = width < 900;
     // A phone: the brand mark alone, and the mode switch as a dropdown.
     final phone = width < 600;
+    // On a small till the three pills only fit scaled down to nothing.
+    final menu = width < 1200;
     return Container(
       height: 60,
       padding: EdgeInsets.symmetric(horizontal: phone ? 8 : 18),
@@ -242,11 +244,14 @@ class _TopBar extends ConsumerWidget {
           const Spacer(),
           // A waiter works the restaurant only; the other modes sell over a till.
           if (!app.isWaiter && !app.isKitchenOnly)
-            compact
-                ? const _ModeMenu()
-                : const Flexible(
-                    flex: 4,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: _ModeSwitch())),
+            Expanded(
+              flex: 20,
+              child: Center(
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: menu ? const _ModeMenu() : const _ModeSwitch()),
+              ),
+            ),
           const Spacer(),
           IconButton(
             tooltip: context.l10n.regSessionMenu,
