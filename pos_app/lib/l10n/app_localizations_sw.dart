@@ -2372,12 +2372,12 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String restDlgOrderAtTableSub(String waiter, String count) {
+  String restDlgOrderAtTableSub(String waiter, int count) {
     return '$waiter · bidhaa $count';
   }
 
   @override
-  String restDlgOrderAtTableSubBilled(String waiter, String count) {
+  String restDlgOrderAtTableSubBilled(String waiter, int count) {
     return '$waiter · bidhaa $count · bili imechapishwa';
   }
 
@@ -2550,7 +2550,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'Hakuna oda nyingine iliyo wazi katika tawi hili.';
 
   @override
-  String restDlgMergeSub(String count, String waiter) {
+  String restDlgMergeSub(int count, String waiter) {
     return 'Bidhaa $count · $waiter';
   }
 
@@ -6134,7 +6134,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get rwdNoCashBack => 'Hakuna pesa taslimu ya kurudisha';
 
   @override
-  String rwdReturnConfirm(String count, String amount) {
+  String rwdReturnConfirm(int count, String amount) {
     return 'Rejesha bidhaa $count zenye thamani ya takriban $amount?';
   }
 
@@ -6218,7 +6218,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get vchReturnAs => 'Rudisha pesa kwa vocha';
 
   @override
-  String vchReturnConfirm(String count, String amount) {
+  String vchReturnConfirm(int count, String amount) {
     return 'Pokea bidhaa $count na utoe vocha ya $amount?';
   }
 

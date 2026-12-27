@@ -917,7 +917,8 @@ class _CashUpDialogState extends ConsumerState<CashUpDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _row(context.l10n.shiftCounted, session.countedCashAmount ?? 0),
+          if (session.countedCashAmount case final counted?)
+            _row(context.l10n.shiftCounted, counted),
           const SizedBox(height: 8),
           Text(context.l10n.sessionBlindClosedNote,
               style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
@@ -930,7 +931,8 @@ class _CashUpDialogState extends ConsumerState<CashUpDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _row(context.l10n.shiftExpected, expected),
-        _row(context.l10n.shiftCounted, session.countedCashAmount ?? 0),
+        if (session.countedCashAmount case final counted?)
+            _row(context.l10n.shiftCounted, counted),
         _row(context.l10n.shiftVariance, variance, danger: short),
         const SizedBox(height: 8),
         Text(context.l10n.shiftSupervisorReconciles,

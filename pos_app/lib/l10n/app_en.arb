@@ -2663,7 +2663,7 @@
   "@dashByDay": {
     "description": "where: Sales dashboard > card title"
   },
-  "dashDaySales": "{count} sales",
+  "dashDaySales": "{count, plural, =1{1 sale} other{{count} sales}}",
   "@dashDaySales": {
     "description": "where: Sales dashboard > by day > note beside a day",
     "placeholders": {
@@ -2680,7 +2680,7 @@
   "@dashByDepartment": {
     "description": "where: Sales dashboard > card title"
   },
-  "dashDeptItems": "{count} items",
+  "dashDeptItems": "{count, plural, =1{1 item} other{{count} items}}",
   "@dashDeptItems": {
     "description": "where: Sales dashboard > by department > note beside a department",
     "placeholders": {
@@ -3042,7 +3042,7 @@
   "@regNoSalesOnHold": {
     "description": "where: Register > toast on Recall"
   },
-  "regItemsNotRestored": "{count} item(s) could not be restored — their unit is no longer set up. Scan them again.",
+  "regItemsNotRestored": "{count, plural, =1{1 item could not be restored — its unit is no longer set up. Scan it again.} other{{count} items could not be restored — their units are no longer set up. Scan them again.}}",
   "@regItemsNotRestored": {
     "description": "where: Register > toast after Recall",
     "placeholders": {
@@ -3092,7 +3092,7 @@
   "@regNumberPad": {
     "description": "where: Phone register > number pad button tooltip"
   },
-  "regPayLines": "PAY · {count} lines",
+  "regPayLines": "PAY · {count, plural, =1{1 line} other{{count} lines}}",
   "@regPayLines": {
     "description": "where: Phone register > pay button",
     "placeholders": {
@@ -3319,7 +3319,7 @@
       }
     }
   },
-  "restDlgOrderAtTableSub": "{waiter} · {count} items",
+  "restDlgOrderAtTableSub": "{waiter} · {count, plural, =1{1 item} other{{count} items}}",
   "@restDlgOrderAtTableSub": {
     "description": "where: Restaurant > busy table order picker > order row subtitle (count is always \"items\" in English)",
     "placeholders": {
@@ -3327,11 +3327,11 @@
         "type": "String"
       },
       "count": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
-  "restDlgOrderAtTableSubBilled": "{waiter} · {count} items · bill printed",
+  "restDlgOrderAtTableSubBilled": "{waiter} · {count, plural, =1{1 item} other{{count} items}} · bill printed",
   "@restDlgOrderAtTableSubBilled": {
     "description": "where: Restaurant > busy table order picker > order row subtitle when the bill is printed",
     "placeholders": {
@@ -3339,7 +3339,7 @@
         "type": "String"
       },
       "count": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -3574,12 +3574,12 @@
   "@restDlgMergeNone": {
     "description": "where: Restaurant > merge order dialog > empty list"
   },
-  "restDlgMergeSub": "{count} items · {waiter}",
+  "restDlgMergeSub": "{count, plural, =1{1 item} other{{count} items}} · {waiter}",
   "@restDlgMergeSub": {
     "description": "where: Restaurant > merge order dialog > order row subtitle (count is always \"items\" in English)",
     "placeholders": {
       "count": {
-        "type": "String"
+        "type": "int"
       },
       "waiter": {
         "type": "String"
@@ -4118,7 +4118,7 @@
   "@restRegNoneOpen": {
     "description": "where: Restaurant register > floor > open orders panel, empty"
   },
-  "restRegItemCount": "{count} items",
+  "restRegItemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@restRegItemCount": {
     "description": "where: Restaurant register > floor > open orders panel, order line subtitle",
     "placeholders": {
@@ -4198,7 +4198,7 @@
   "@restRegNoPrice": {
     "description": "where: Restaurant register > order screen > menu tile without a price"
   },
-  "restRegGuestCount": "{count} guests",
+  "restRegGuestCount": "{count, plural, =1{1 guest} other{{count} guests}}",
   "@restRegGuestCount": {
     "description": "where: Restaurant register > order header, after the order number",
     "placeholders": {
@@ -4780,9 +4780,9 @@
   "@sessionExpectedCash": {
     "description": "where: X-read sheet > row label"
   },
-  "sessionInvoiceCount": "{count} invoices",
+  "sessionInvoiceCount": "{count, plural, =1{1 invoice} other{{count} invoices}}",
   "@sessionInvoiceCount": {
-    "description": "where: X-read / Z-read sheet > invoice count (always plural in English)",
+    "description": "where: X-read / Z-read sheet > invoice count",
     "placeholders": {
       "count": {
         "type": "int"
@@ -5328,9 +5328,9 @@
   "@sessionOfWhichVat": {
     "description": "where: Session report sheet > row label (VAT inside net sales)"
   },
-  "sessionPaidSales": "{count} paid sales",
+  "sessionPaidSales": "{count, plural, =1{1 paid sale} other{{count} paid sales}}",
   "@sessionPaidSales": {
-    "description": "where: Session report sheet > count of paid sales (always plural in English)",
+    "description": "where: Session report sheet > count of paid sales",
     "placeholders": {
       "count": {
         "type": "int"
@@ -5358,7 +5358,7 @@
       }
     }
   },
-  "sessionWaiterGuests": "{count} guests",
+  "sessionWaiterGuests": "{count, plural, =1{1 guest} other{{count} guests}}",
   "@sessionWaiterGuests": {
     "description": "where: Session report sheet > Waiters row, inside the brackets (only when > 0)",
     "placeholders": {
@@ -8211,10 +8211,10 @@
   "rwdOnlineOnly": "Points and vouchers need internet.",
   "rwdEstimatedRefund": "Estimated refund",
   "rwdNoCashBack": "No cash to give back",
-  "rwdReturnConfirm": "Take back {count} item(s) worth about {amount}?",
+  "rwdReturnConfirm": "Take back {count, plural, =1{1 item} other{{count} items}} worth about {amount}?",
   "@rwdReturnConfirm": {
     "placeholders": {
-      "count": {"type": "String"},
+      "count": {"type": "int"},
       "amount": {"type": "String"}
     }
   },
@@ -8278,11 +8278,11 @@
   "vchPrintAgain": "Print again",
   "vchGiven": "Customer has it",
   "vchReturnAs": "Give the refund as a voucher",
-  "vchReturnConfirm": "Take back {count} item(s) and give a voucher for {amount}?",
+  "vchReturnConfirm": "Take back {count, plural, =1{1 item} other{{count} items}} and give a voucher for {amount}?",
   "@vchReturnConfirm": {
     "placeholders": {
       "count": {
-        "type": "String"
+        "type": "int"
       },
       "amount": {
         "type": "String"

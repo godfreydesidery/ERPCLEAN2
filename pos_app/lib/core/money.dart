@@ -61,7 +61,8 @@ NumberFormat _grouped(int decimals) {
 /// `1234.5` -> `1,234.50`. Decimals default to 2; pass 0 for whole numbers,
 /// or 3 for quantities/weights.
 String formatAmount(num value, {int decimals = 2}) =>
-    _grouped(decimals).format(value);
+    // `-payouts` of nothing is -0.0, which would read "-0.00".
+    _grouped(decimals).format(value == 0 ? 0 : value);
 
 /// `1234.5` typed in a money box -> `1,234.5`: only the thousands are marked,
 /// nothing is rounded or filled up. Text that is not a number stays as it is.

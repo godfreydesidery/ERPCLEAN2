@@ -3345,7 +3345,7 @@ abstract class AppLocalizations {
   /// where: Sales dashboard > by day > note beside a day
   ///
   /// In en, this message translates to:
-  /// **'{count} sales'**
+  /// **'{count, plural, =1{1 sale} other{{count} sales}}'**
   String dashDaySales(int count);
 
   /// where: Sales dashboard > card title
@@ -3363,7 +3363,7 @@ abstract class AppLocalizations {
   /// where: Sales dashboard > by department > note beside a department
   ///
   /// In en, this message translates to:
-  /// **'{count} items'**
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String dashDeptItems(int count);
 
   /// where: Add product > problems after saving > clause: department station not saved
@@ -3735,7 +3735,7 @@ abstract class AppLocalizations {
   /// where: Register > toast after Recall
   ///
   /// In en, this message translates to:
-  /// **'{count} item(s) could not be restored — their unit is no longer set up. Scan them again.'**
+  /// **'{count, plural, =1{1 item could not be restored — its unit is no longer set up. Scan it again.} other{{count} items could not be restored — their units are no longer set up. Scan them again.}}'**
   String regItemsNotRestored(int count);
 
   /// where: Register > F-key legend; grid column
@@ -3795,7 +3795,7 @@ abstract class AppLocalizations {
   /// where: Phone register > pay button
   ///
   /// In en, this message translates to:
-  /// **'PAY · {count} lines'**
+  /// **'PAY · {count, plural, =1{1 line} other{{count} lines}}'**
   String regPayLines(int count);
 
   /// where: Phone register > discount chip label (keep the trailing space)
@@ -4023,14 +4023,14 @@ abstract class AppLocalizations {
   /// where: Restaurant > busy table order picker > order row subtitle (count is always "items" in English)
   ///
   /// In en, this message translates to:
-  /// **'{waiter} · {count} items'**
-  String restDlgOrderAtTableSub(String waiter, String count);
+  /// **'{waiter} · {count, plural, =1{1 item} other{{count} items}}'**
+  String restDlgOrderAtTableSub(String waiter, int count);
 
   /// where: Restaurant > busy table order picker > order row subtitle when the bill is printed
   ///
   /// In en, this message translates to:
-  /// **'{waiter} · {count} items · bill printed'**
-  String restDlgOrderAtTableSubBilled(String waiter, String count);
+  /// **'{waiter} · {count, plural, =1{1 item} other{{count} items}} · bill printed'**
+  String restDlgOrderAtTableSubBilled(String waiter, int count);
 
   /// where: Restaurant > busy table order picker > button
   ///
@@ -4299,8 +4299,8 @@ abstract class AppLocalizations {
   /// where: Restaurant > merge order dialog > order row subtitle (count is always "items" in English)
   ///
   /// In en, this message translates to:
-  /// **'{count} items · {waiter}'**
-  String restDlgMergeSub(String count, String waiter);
+  /// **'{count, plural, =1{1 item} other{{count} items}} · {waiter}'**
+  String restDlgMergeSub(int count, String waiter);
 
   /// where: Restaurant > move table dialog > title
   ///
@@ -4839,7 +4839,7 @@ abstract class AppLocalizations {
   /// where: Restaurant register > floor > open orders panel, order line subtitle
   ///
   /// In en, this message translates to:
-  /// **'{count} items'**
+  /// **'{count, plural, =1{1 item} other{{count} items}}'**
   String restRegItemCount(int count);
 
   /// where: Restaurant register > floor > open orders panel, subtitle of a billed order; amount formatted
@@ -4929,7 +4929,7 @@ abstract class AppLocalizations {
   /// where: Restaurant register > order header, after the order number
   ///
   /// In en, this message translates to:
-  /// **'{count} guests'**
+  /// **'{count, plural, =1{1 guest} other{{count} guests}}'**
   String restRegGuestCount(int count);
 
   /// where: Restaurant register > order header
@@ -5664,10 +5664,10 @@ abstract class AppLocalizations {
   /// **'Expected cash'**
   String get sessionExpectedCash;
 
-  /// where: X-read / Z-read sheet > invoice count (always plural in English)
+  /// where: X-read / Z-read sheet > invoice count
   ///
   /// In en, this message translates to:
-  /// **'{count} invoices'**
+  /// **'{count, plural, =1{1 invoice} other{{count} invoices}}'**
   String sessionInvoiceCount(int count);
 
   /// where: X-read sheet > footnote
@@ -6262,10 +6262,10 @@ abstract class AppLocalizations {
   /// **'of which VAT'**
   String get sessionOfWhichVat;
 
-  /// where: Session report sheet > count of paid sales (always plural in English)
+  /// where: Session report sheet > count of paid sales
   ///
   /// In en, this message translates to:
-  /// **'{count} paid sales'**
+  /// **'{count, plural, =1{1 paid sale} other{{count} paid sales}}'**
   String sessionPaidSales(int count);
 
   /// where: Session report sheet > section title
@@ -6295,7 +6295,7 @@ abstract class AppLocalizations {
   /// where: Session report sheet > Waiters row, inside the brackets (only when > 0)
   ///
   /// In en, this message translates to:
-  /// **'{count} guests'**
+  /// **'{count, plural, =1{1 guest} other{{count} guests}}'**
   String sessionWaiterGuests(int count);
 
   /// where: Session report sheet > Waiters row, inside the brackets (formatted quantity)
@@ -10074,8 +10074,8 @@ abstract class AppLocalizations {
   /// No description provided for @rwdReturnConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Take back {count} item(s) worth about {amount}?'**
-  String rwdReturnConfirm(String count, String amount);
+  /// **'Take back {count, plural, =1{1 item} other{{count} items}} worth about {amount}?'**
+  String rwdReturnConfirm(int count, String amount);
 
   /// No description provided for @rwdReturnNote.
   ///
@@ -10212,8 +10212,8 @@ abstract class AppLocalizations {
   /// No description provided for @vchReturnConfirm.
   ///
   /// In en, this message translates to:
-  /// **'Take back {count} item(s) and give a voucher for {amount}?'**
-  String vchReturnConfirm(String count, String amount);
+  /// **'Take back {count, plural, =1{1 item} other{{count} items}} and give a voucher for {amount}?'**
+  String vchReturnConfirm(int count, String amount);
 
   /// No description provided for @vchReturned.
   ///

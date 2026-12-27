@@ -1136,7 +1136,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                                       color: line.unitFactor == 1
                                           ? const Color(0xFF5F6368)
                                           : AppColors.brand)),
-                              const Icon(Icons.arrow_drop_down, size: 16, color: Color(0xFF9AA0A6)),
+                              const Icon(Icons.arrow_drop_down, size: 16, color: AppColors.ink3),
                             ]),
                             onTap: voided
                                 ? null
@@ -1543,7 +1543,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             cell(
                 Text('$idx',
                     style: const TextStyle(
-                        fontSize: 12, color: Color(0xFF9AA0A6))),
+                        fontSize: 12, color: AppColors.ink3)),
                 width: c.idx,
                 align: Alignment.center,
                 bg: AppColors.xlHead,
@@ -1615,7 +1615,7 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
                                 : AppColors.brand)),
                   ),
                   const Icon(Icons.arrow_drop_down,
-                      size: 14, color: Color(0xFF9AA0A6)),
+                      size: 14, color: AppColors.ink3),
                 ],
               ),
               width: c.unit,

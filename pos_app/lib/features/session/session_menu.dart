@@ -1352,7 +1352,7 @@ class _PayoutBreakdown extends StatelessWidget {
                           fontSize: 12, color: AppColors.ink3)),
                   const SizedBox(width: 8),
                   Flexible(
-                    child: NumText('-${formatAmount(s.amount)}',
+                    child: NumText(formatAmount(-s.amount),
                         style: numStyle(size: 12.5)),
                   ),
                 ],
@@ -2219,7 +2219,8 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _vrow(context.l10n.sessionCounted, s.countedCashAmount ?? 0),
+          if (s.countedCashAmount case final counted?)
+            _vrow(context.l10n.sessionCounted, counted),
           _otherCounts(s),
           const SizedBox(height: 8),
           Text(context.l10n.sessionBlindClosedNote,
@@ -2233,7 +2234,8 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _vrow(context.l10n.sessionExpected, expected),
-        _vrow(context.l10n.sessionCounted, s.countedCashAmount ?? 0),
+        if (s.countedCashAmount case final counted?)
+            _vrow(context.l10n.sessionCounted, counted),
         Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 2),
           child: Text(

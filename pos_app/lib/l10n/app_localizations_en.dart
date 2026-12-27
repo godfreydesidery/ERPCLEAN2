@@ -1928,7 +1928,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dashDaySales(int count) {
-    return '$count sales';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sales',
+      one: '1 sale',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1939,7 +1945,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dashDeptItems(int count) {
-    return '$count items';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2173,7 +2185,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String regItemsNotRestored(int count) {
-    return '$count item(s) could not be restored — their unit is no longer set up. Scan them again.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count items could not be restored — their units are no longer set up. Scan them again.',
+      one:
+          '1 item could not be restored — its unit is no longer set up. Scan it again.',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2207,7 +2227,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String regPayLines(int count) {
-    return 'PAY · $count lines';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return 'PAY · $_temp0';
   }
 
   @override
@@ -2361,13 +2387,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String restDlgOrderAtTableSub(String waiter, String count) {
-    return '$waiter · $count items';
+  String restDlgOrderAtTableSub(String waiter, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$waiter · $_temp0';
   }
 
   @override
-  String restDlgOrderAtTableSubBilled(String waiter, String count) {
-    return '$waiter · $count items · bill printed';
+  String restDlgOrderAtTableSubBilled(String waiter, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$waiter · $_temp0 · bill printed';
   }
 
   @override
@@ -2538,8 +2576,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'There are no other open orders in this branch.';
 
   @override
-  String restDlgMergeSub(String count, String waiter) {
-    return '$count items · $waiter';
+  String restDlgMergeSub(int count, String waiter) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0 · $waiter';
   }
 
   @override
@@ -2889,7 +2933,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String restRegItemCount(int count) {
-    return '$count items';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2945,7 +2995,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String restRegGuestCount(int count) {
-    return '$count guests';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count guests',
+      one: '1 guest',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3392,7 +3448,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionInvoiceCount(int count) {
-    return '$count invoices';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count invoices',
+      one: '1 invoice',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3791,7 +3853,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionPaidSales(int count) {
-    return '$count paid sales';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count paid sales',
+      one: '1 paid sale',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3816,7 +3884,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String sessionWaiterGuests(int count) {
-    return '$count guests';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count guests',
+      one: '1 guest',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6114,8 +6188,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rwdNoCashBack => 'No cash to give back';
 
   @override
-  String rwdReturnConfirm(String count, String amount) {
-    return 'Take back $count item(s) worth about $amount?';
+  String rwdReturnConfirm(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return 'Take back $_temp0 worth about $amount?';
   }
 
   @override
@@ -6198,8 +6278,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vchReturnAs => 'Give the refund as a voucher';
 
   @override
-  String vchReturnConfirm(String count, String amount) {
-    return 'Take back $count item(s) and give a voucher for $amount?';
+  String vchReturnConfirm(int count, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count items',
+      one: '1 item',
+    );
+    return 'Take back $_temp0 and give a voucher for $amount?';
   }
 
   @override
