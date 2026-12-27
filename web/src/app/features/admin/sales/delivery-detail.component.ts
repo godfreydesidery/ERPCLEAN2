@@ -68,6 +68,12 @@ export class DeliveryDetailComponent {
   readonly isDraft = computed(() => this.delivery()?.status === 'DRAFT');
   readonly isConfirmed = computed(() => this.delivery()?.status === 'CONFIRMED');
 
+  /** Nothing left to invoice: the server refuses a second invoice, so the button is not offered (W12). */
+  readonly fullyInvoiced = computed(() => {
+    const lines = this.delivery()?.lines ?? [];
+    return lines.length > 0 && lines.every((l) => +l.qtyInvoicedBase >= +l.qtyDeliveredBase);
+  });
+
   readonly deliveryLabel = computed(() => this.delivery()?.deliveryNumber ?? 'DRAFT');
 
   constructor() {

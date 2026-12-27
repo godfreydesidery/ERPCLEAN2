@@ -62,6 +62,8 @@
                   <i class="bi bi-receipt me-1" aria-hidden="true"></i>
                   View Invoice {{ inv.invoiceNumber ?? 'DRAFT' }}
                 </a>
+              } @else if (fullyInvoiced()) {
+                <span class="status-tag status-tag--ok align-self-center">Invoiced</span>
               } @else {
                 <button type="button" class="btn btn-success"
                         [disabled]="invoicing()"
