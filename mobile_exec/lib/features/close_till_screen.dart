@@ -83,7 +83,7 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
         title: Text('Close $till?'),
         content: Text(
           '${own ? 'This ends your shift. To sell again you start a new one.' : 'This ends $cashier\'s shift. Any sale they try after this is '
-              'refused and they will need to open a new session.'}\n\n'
+                    'refused and they will need to open a new session.'}\n\n'
           'Counted cash: ${tzs(_countedValue ?? 0)}',
         ),
         actions: [
@@ -127,7 +127,8 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
         await showDoneSheet(
           context,
           title: 'Till closed',
-          detail: '${widget.session.tillName} · '
+          detail:
+              '${widget.session.tillName} · '
               '${closedTillMessage(_closed!)}',
         );
         if (mounted) Navigator.of(context).pop(true);
@@ -136,10 +137,12 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
       if (mounted) _showError(e.message);
     } catch (_) {
       if (mounted) {
-        _showError(_closed == null
-            ? 'The till could not be closed.'
-            : 'The till is closed, but reconciling did not go through. '
-                'Try again, or reconcile it later from Closed tills.');
+        _showError(
+          _closed == null
+              ? 'The till could not be closed.'
+              : 'The till is closed, but reconciling did not go through. '
+                    'Try again, or reconcile it later from Closed tills.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -174,8 +177,10 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
       child: Scaffold(
         backgroundColor: HqColors.bg,
         appBar: AppBar(
-          title: Text(z == null ? 'Close till' : 'Till closed',
-              style: HqText.title),
+          title: Text(
+            z == null ? 'Close till' : 'Till closed',
+            style: HqText.title,
+          ),
           leading: BackButton(
             onPressed: _busy
                 ? null
@@ -200,15 +205,15 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
                   _Warning(
                     text: _closed == null
                         ? _own
-                            ? 'This ends your shift. Count the cash and type '
-                                'it.'
-                            : 'Closing ends ${widget.session.cashierName}\'s '
-                                'shift on ${widget.session.tillName}. Make '
-                                'sure they have stopped selling and the till '
-                                'is online, so every sale has reached the '
-                                'server first.'
+                              ? 'This ends your shift. Count the cash and type '
+                                    'it.'
+                              : 'Closing ends ${widget.session.cashierName}\'s '
+                                    'shift on ${widget.session.tillName}. Make '
+                                    'sure they have stopped selling and the till '
+                                    'is online, so every sale has reached the '
+                                    'server first.'
                         : 'The till is already closed. Only the reconcile '
-                            'is left to do.',
+                              'is left to do.',
                   ),
                   const SizedBox(height: 18),
                   SectionLabel(text: widget.session.tillName.toUpperCase()),
@@ -217,36 +222,36 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
                   // to the figure being hidden, so they are hidden too.
                   if (read.expectedKnown)
                     HqCard(
-                    child: Column(
-                      children: [
-                        FigureRow(
-                          label: 'Total takings',
-                          value: tzs(read.totalSales),
-                        ),
-                        const Divider(height: 14),
-                        FigureRow(
-                          label: 'Opening float',
-                          value: tzs(read.openingFloat),
-                        ),
-                        const Divider(height: 14),
-                        FigureRow(
-                          label: 'Cash sales',
-                          value: tzs(read.cashTender),
-                        ),
-                        const Divider(height: 14),
-                        FigureRow(
-                          label: 'Paid out',
-                          value: tzs(read.payoutsNet),
-                        ),
-                        const Divider(height: 16, thickness: 1.4),
-                        FigureRow(
-                          label: 'Cash the drawer should hold',
-                          value: tzs(read.expectedCash),
-                          emphasise: true,
-                        ),
-                      ],
+                      child: Column(
+                        children: [
+                          FigureRow(
+                            label: 'Total takings',
+                            value: tzs(read.totalSales),
+                          ),
+                          const Divider(height: 14),
+                          FigureRow(
+                            label: 'Opening float',
+                            value: tzs(read.openingFloat),
+                          ),
+                          const Divider(height: 14),
+                          FigureRow(
+                            label: 'Cash sales',
+                            value: tzs(read.cashTender),
+                          ),
+                          const Divider(height: 14),
+                          FigureRow(
+                            label: 'Paid out',
+                            value: tzs(read.payoutsNet),
+                          ),
+                          const Divider(height: 16, thickness: 1.4),
+                          FigureRow(
+                            label: 'Cash the drawer should hold',
+                            value: tzs(read.expectedCash),
+                            emphasise: true,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   if (!read.expectedKnown)
                     HqCard(
                       child: Text(
@@ -265,8 +270,9 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
                     hint: _own || !read.expectedKnown
                         ? 'What you counted'
                         : 'The figure the shop sent you',
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     suffixText: 'TZS',
                   ),
                   if (counted != null && read.expectedKnown) ...[
@@ -276,8 +282,7 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
                         label: 'Over / short',
                         value: overShort(counted - read.expectedCash),
                         emphasise: true,
-                        valueColor:
-                            overShortColor(counted - read.expectedCash),
+                        valueColor: overShortColor(counted - read.expectedCash),
                       ),
                     ),
                   ],
@@ -326,11 +331,13 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
                               color: Colors.white,
                             ),
                           )
-                        : Text(_closed != null
-                            ? 'Reconcile'
-                            : (canReconcile && _reconcile
-                                ? 'Close and reconcile'
-                                : 'Close till')),
+                        : Text(
+                            _closed != null
+                                ? 'Reconcile'
+                                : (canReconcile && _reconcile
+                                      ? 'Close and reconcile'
+                                      : 'Close till'),
+                          ),
                   ),
                 ],
               ),
@@ -355,8 +362,11 @@ class _Warning extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded,
-              size: 19, color: HqColors.warn),
+          const Icon(
+            Icons.warning_amber_rounded,
+            size: 19,
+            color: HqColors.warn,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

@@ -34,7 +34,7 @@ class MobileTillStatus {
     this.sessionNumber,
     this.sessionOpenedAt,
     this.salesCount = 0,
-    this.salesTotal = 0,
+    this.salesTotal,
   });
 
   factory MobileTillStatus.fromJson(Map<String, dynamic> j) => MobileTillStatus(
@@ -53,7 +53,7 @@ class MobileTillStatus {
         sessionNumber: asStr(j['sessionNumber']),
         sessionOpenedAt: asDate(j['sessionOpenedAt']),
         salesCount: asIntOr(j['salesCount']),
-        salesTotal: asNumOr(j['salesTotal']),
+        salesTotal: asNum(j['salesTotal']),
       );
 
   final bool canSell;
@@ -77,7 +77,10 @@ class MobileTillStatus {
   final String? sessionNumber;
   final DateTime? sessionOpenedAt;
   final int salesCount;
-  final double salesTotal;
+
+  /// Null when there is no figure to show: the server withholds it from a
+  /// seller who counts the till blind.
+  final double? salesTotal;
 
   /// The till is open and the user may ring sales on it.
   bool get ready => canSell && sessionUid != null;

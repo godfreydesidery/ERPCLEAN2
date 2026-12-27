@@ -63,14 +63,18 @@ String buildXReadText({
       openedAt: x.openedAt, printedAt: now ?? DateTime.now());
 
   lines.add(rule(width));
-  _row(lines, t.prtSalesAllTenders, formatAmount(x.totalSalesAmount), width);
+  // Withheld with the expected cash: a dash, never 0.00.
+  _row(lines, t.prtSalesAllTenders,
+      x.takingsHidden ? '-' : formatAmount(x.totalSalesAmount), width);
   _tenderBreakdown(lines, x.tenderSubtotals, width, t);
   _tips(lines, x.tips, x.tipsTotal, width, t);
 
   lines.add(rule(width));
   _row(lines, t.prtOpeningFloat, formatAmount(x.openingFloatAmount), width);
   _floatAdded(lines, x.topUpTotal, width, t);
-  _row(lines, t.prtCashSales, formatAmount(x.cashTenderAmount), width);
+  if (!x.takingsHidden) {
+    _row(lines, t.prtCashSales, formatAmount(x.cashTenderAmount), width);
+  }
   _addedCash(lines, t.prtTipsCash, x.cashTips, width);
   _addedCash(lines, t.prtDepositsCash, x.depositCashTaken, width);
   _payouts(lines, x.otherPayoutsAmount, x.otherPayoutSubtotals, width, t);

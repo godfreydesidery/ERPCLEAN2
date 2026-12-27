@@ -1030,8 +1030,13 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _ReportRow(context.l10n.sessionSalesAllTenders, x.totalSalesAmount,
-                  currency: app.currency),
+              if (x.takingsHidden)
+                Text(context.l10n.sessionTakingsHidden,
+                    style: const TextStyle(color: AppColors.ink3))
+              else
+                _ReportRow(
+                    context.l10n.sessionSalesAllTenders, x.totalSalesAmount,
+                    currency: app.currency),
               if (x.tenderSubtotals.isNotEmpty)
                 _TenderBreakdown(subtotals: x.tenderSubtotals),
               if (x.tipsTotal != 0) ...[
@@ -1044,8 +1049,9 @@ class _XReadDialogState extends ConsumerState<_XReadDialog> {
               if (x.topUpTotal != 0)
                 _ReportRow(context.l10n.sessionFloatAdded, x.topUpTotal,
                     currency: app.currency),
-              _ReportRow(context.l10n.sessionCashSales, x.cashTenderAmount,
-                  currency: app.currency),
+              if (!x.takingsHidden)
+                _ReportRow(context.l10n.sessionCashSales, x.cashTenderAmount,
+                    currency: app.currency),
               if (x.cashTips != 0)
                 _ReportRow(context.l10n.sessionTipsCash, x.cashTips, currency: app.currency),
               if (x.depositCashTaken != 0)

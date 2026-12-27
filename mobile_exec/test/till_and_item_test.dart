@@ -136,6 +136,7 @@ void main() {
     test('how customers paid is exported without a made-up count (P2)', () {
       const sent = {
         'tillName': 'Till 1',
+        'expectedCashAmount': '100000',
         'tenderSubtotals': [
           {'tenderType': 'CASH', 'amount': '100000'},
         ],

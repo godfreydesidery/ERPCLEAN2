@@ -4789,6 +4789,10 @@
       }
     }
   },
+  "sessionTakingsHidden": "Sales and payment totals are hidden from the person who counts the drawer. A manager can open the full report.",
+  "@sessionTakingsHidden": {
+    "description": "where: Session menu > X-read dialog, in place of the sales figures for a cashier who counts blind"
+  },
   "sessionXReadNote": "An X-read does not close the shift and resets nothing.",
   "@sessionXReadNote": {
     "description": "where: X-read sheet > footnote"

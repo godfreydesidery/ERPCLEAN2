@@ -470,6 +470,7 @@ class XRead {
     this.tips = const [],
     this.depositCashTaken = 0,
     this.counts = const [],
+    this.takingsHidden = false,
   });
 
   final String sessionUid;
@@ -477,6 +478,11 @@ class XRead {
   final double openingFloatAmount;
   final double totalSalesAmount;
   final double cashTenderAmount;
+
+  /// The server withheld the takings (sales, cash taken, payment types): the
+  /// reader counts blind, and those figures give the expected cash away. The
+  /// amounts above are then 0 and must not be shown.
+  final bool takingsHidden;
   final double totalPayoutsNetAmount;
 
   /// Null when the server withheld it (POS-04 blind cash-up): the reader may
@@ -516,6 +522,8 @@ class XRead {
         sessionUid: asStrOr(j['sessionUid']),
         openedAt: asDate(j['openedAt']),
         openingFloatAmount: asNumOr(j['openingFloatAmount']),
+        takingsHidden:
+            j.containsKey('totalSalesAmount') && j['totalSalesAmount'] == null,
         totalSalesAmount: asNumOr(j['totalSalesAmount']),
         cashTenderAmount: asNumOr(j['cashTenderAmount']),
         totalPayoutsNetAmount: asNumOr(j['totalPayoutsNetAmount']),

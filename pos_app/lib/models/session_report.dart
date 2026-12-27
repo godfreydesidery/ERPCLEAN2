@@ -29,7 +29,7 @@ class SessionSearchRow {
         cashierName: asStrOr(j['cashierName']),
         openedAt: asDate(j['openedAt']),
         closedAt: asDate(j['closedAt']),
-        salesAmount: asNumOr(j['salesAmount']),
+        salesAmount: asNum(j['salesAmount']),
         salesCount: asIntOr(j['salesCount']),
       );
 
@@ -41,7 +41,9 @@ class SessionSearchRow {
   final String cashierName;
   final DateTime? openedAt;
   final DateTime? closedAt;
-  final double salesAmount;
+
+  /// Null when withheld: an unsettled shift, read by someone who counts blind.
+  final double? salesAmount;
   final int salesCount;
 }
 
@@ -135,10 +137,12 @@ class SessionReport {
     required this.items,
     required this.waiters,
     required this.openBills,
+    this.takingsHidden = false,
   });
 
   factory SessionReport.fromJson(Map<String, dynamic> j) {
     final ob = j['openBills'] is Map ? asMap(j['openBills']) : const <String, dynamic>{};
+    final z = asMap(j['zRead']);
     return SessionReport(
       sessionUid: asStrOr(j['sessionUid']),
       sessionNumber: asStrOr(j['sessionNumber']),
@@ -150,10 +154,12 @@ class SessionReport {
       closedAt: asDate(j['closedAt']),
       reconciledAt: asDate(j['reconciledAt']),
       provisional: asBool(j['provisional'], true),
-      zRead: ZRead.fromJson(asMap(j['zRead'])),
+      zRead: ZRead.fromJson(z),
       items: asList(j['items'], SessionItem.fromJson),
       waiters: asList(j['waiters'], SessionWaiter.fromJson),
       openBills: asList(ob['bills'], SessionOpenBill.fromJson),
+      takingsHidden:
+          z.containsKey('totalSalesAmount') && z['totalSalesAmount'] == null,
     );
   }
 
@@ -171,6 +177,10 @@ class SessionReport {
   final List<SessionItem> items;
   final List<SessionWaiter> waiters;
   final List<SessionOpenBill> openBills;
+
+  /// The server withheld the takings: the shift is not settled and the signed-in
+  /// user counts blind. The figures are unknown here, not zero.
+  final bool takingsHidden;
 
   double get itemsTotal => items.fold(0.0, (s, i) => s + i.amount);
 }

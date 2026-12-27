@@ -5670,6 +5670,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 invoice} other{{count} invoices}}'**
   String sessionInvoiceCount(int count);
 
+  /// where: Session menu > X-read dialog, in place of the sales figures for a cashier who counts blind
+  ///
+  /// In en, this message translates to:
+  /// **'Sales and payment totals are hidden from the person who counts the drawer. A manager can open the full report.'**
+  String get sessionTakingsHidden;
+
   /// where: X-read sheet > footnote
   ///
   /// In en, this message translates to:

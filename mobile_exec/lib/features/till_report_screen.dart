@@ -73,7 +73,8 @@ class _TillReportScreenState extends State<TillReportScreen> {
               emptyTitle: 'No till is open',
               emptyDetail: 'A cashier must open a session first.',
               builder: (context, sessions) {
-                final chosen = _session != null &&
+                final chosen =
+                    _session != null &&
                         sessions.any((s) => s.uid == _session!.uid)
                     ? _session!
                     : sessions.first;
@@ -125,8 +126,11 @@ class _ReadNote extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.info_outline_rounded,
-              size: 19, color: HqColors.brand),
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 19,
+            color: HqColors.brand,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -163,46 +167,54 @@ class _ReadPanel extends StatelessWidget {
           children: [
             _Header(read: read),
             const SizedBox(height: 16),
-            const SectionLabel(text: 'HOW THEY PAID'),
-            const SizedBox(height: 10),
-            HqCard(
-              child: Column(
-                children: [
-                  if (read.tenders.isEmpty)
-                    Text('No sales on this till yet.', style: HqText.body)
-                  else
-                    for (var i = 0; i < read.tenders.length; i++) ...[
-                      if (i > 0) const Divider(height: 14),
-                      FigureRow(
-                        label: read.tenders[i].label,
-                        value: tzs(read.tenders[i].amount),
-                      ),
-                    ],
-                  const Divider(height: 16, thickness: 1.4),
-                  FigureRow(
-                    label: 'Total takings',
-                    value: tzs(read.totalSales),
-                    emphasise: true,
-                    valueColor: HqColors.brand,
-                  ),
-                ],
+            // Someone who counts blind is told so once, with no figures.
+            if (!read.expectedKnown)
+              HqCard(
+                child: Text(
+                  'The sales and cash of this till are hidden, because you '
+                  'count the drawer. They are shown to people who may '
+                  'reconcile it.',
+                  style: HqText.body,
+                ),
+              )
+            else ...[
+              const SectionLabel(text: 'HOW THEY PAID'),
+              const SizedBox(height: 10),
+              HqCard(
+                child: Column(
+                  children: [
+                    if (read.tenders.isEmpty)
+                      Text('No sales on this till yet.', style: HqText.body)
+                    else
+                      for (var i = 0; i < read.tenders.length; i++) ...[
+                        if (i > 0) const Divider(height: 14),
+                        FigureRow(
+                          label: read.tenders[i].label,
+                          value: tzs(read.tenders[i].amount),
+                        ),
+                      ],
+                    const Divider(height: 16, thickness: 1.4),
+                    FigureRow(
+                      label: 'Total takings',
+                      value: tzs(read.totalSales),
+                      emphasise: true,
+                      valueColor: HqColors.brand,
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 18),
-            const SectionLabel(text: 'CASH IN THE DRAWER'),
-            const SizedBox(height: 10),
-            HqCard(
-              child: Column(
-                children: [
-                  // A blind counter would only have to add these up.
-                  if (read.expectedKnown) ...[
+              const SizedBox(height: 18),
+              const SectionLabel(text: 'CASH IN THE DRAWER'),
+              const SizedBox(height: 10),
+              HqCard(
+                child: Column(
+                  children: [
                     FigureRow(
                       label: 'Opening float',
                       value: tzs(read.openingFloat),
                     ),
                     const Divider(height: 14),
-                    FigureRow(
-                        label: 'Cash sales', value: tzs(read.cashTender)),
+                    FigureRow(label: 'Cash sales', value: tzs(read.cashTender)),
                     const Divider(height: 14),
                     FigureRow(
                       label: 'Paid out',
@@ -210,16 +222,15 @@ class _ReadPanel extends StatelessWidget {
                       valueColor: read.payoutsNet > 0 ? HqColors.bad : null,
                     ),
                     const Divider(height: 16, thickness: 1.4),
+                    FigureRow(
+                      label: 'Cash the drawer should hold',
+                      value: tzs(read.expectedCash),
+                      emphasise: true,
+                    ),
                   ],
-                  FigureRow(
-                    label: 'Cash the drawer should hold',
-                    value:
-                        read.expectedKnown ? tzs(read.expectedCash) : 'Hidden',
-                    emphasise: true,
-                  ),
-                ],
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 18),
             OutlinedButton.icon(
               onPressed: () => showShareSheet(context, xReadDoc(read)),
@@ -274,8 +285,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: Colors.white.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
@@ -294,7 +304,9 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Amount(
-            tzs(read.totalSales),
+            read.expectedKnown
+                ? tzs(read.totalSales)
+                : countOf(read.invoiceCount, 'sale'),
             style: const TextStyle(
               fontSize: 34,
               fontWeight: FontWeight.w700,
@@ -305,7 +317,9 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${read.cashierName} · ${countOf(read.invoiceCount, 'sale')}',
+            read.expectedKnown
+                ? '${read.cashierName} · ${countOf(read.invoiceCount, 'sale')}'
+                : read.cashierName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12.5, color: HqOnDark.secondary),
@@ -395,28 +409,22 @@ class _SessionCard extends StatelessWidget {
 /// An X read as a document — the figures a manager is asked to account for,
 /// in the order they are counted at the drawer.
 ExportDoc xReadDoc(TillRead read) => ExportDoc(
-      title: 'X read - ${read.tillName}',
-      subtitle: 'Cashier ${read.cashierName}',
-      meta: [
-        'Opened ${when(read.openedAt)}',
-        'A read only - the till stays open.',
-      ],
-      columns: const ['Tender', 'Amount'],
-      rows: [
-        for (final t in read.tenders)
-          [
-            Cell.text(t.label),
-            Cell.money(t.amount),
-          ],
-      ],
-      totals: [
-        DocTotal('Invoices', Cell.number(read.invoiceCount.toDouble())),
-        DocTotal('Total sales', Cell.money(read.totalSales)),
-        if (read.expectedKnown) ...[
-          DocTotal('Opening float', Cell.money(read.openingFloat)),
-          DocTotal('Cash sales', Cell.money(read.cashTender)),
-          DocTotal('Paid out', Cell.money(read.payoutsNet)),
-          DocTotal('Cash the drawer should hold', Cell.money(read.expectedCash)),
-        ],
-      ],
-    );
+  title: 'X read - ${read.tillName}',
+  subtitle: 'Cashier ${read.cashierName}',
+  meta: ['Opened ${when(read.openedAt)}', 'A read only - the till stays open.'],
+  columns: const ['Tender', 'Amount'],
+  rows: [
+    if (read.expectedKnown)
+      for (final t in read.tenders) [Cell.text(t.label), Cell.money(t.amount)],
+  ],
+  totals: [
+    DocTotal('Invoices', Cell.number(read.invoiceCount.toDouble())),
+    if (read.expectedKnown) ...[
+      DocTotal('Total sales', Cell.money(read.totalSales)),
+      DocTotal('Opening float', Cell.money(read.openingFloat)),
+      DocTotal('Cash sales', Cell.money(read.cashTender)),
+      DocTotal('Paid out', Cell.money(read.payoutsNet)),
+      DocTotal('Cash the drawer should hold', Cell.money(read.expectedCash)),
+    ],
+  ],
+);

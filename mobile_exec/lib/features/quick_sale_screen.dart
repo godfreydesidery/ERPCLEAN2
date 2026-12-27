@@ -901,8 +901,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
               ),
             if (status?.ready ?? false)
               Amount(
-                '${countOf(status!.salesCount, 'sale')} · '
-                '${_money(status.salesTotal)}',
+                [
+                  countOf(status!.salesCount, 'sale'),
+                  if (status.salesTotal case final total?) _money(total),
+                ].join(' · '),
                 style: HqText.tiny,
               ),
           ],

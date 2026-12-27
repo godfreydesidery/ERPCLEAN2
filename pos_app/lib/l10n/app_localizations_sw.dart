@@ -3411,6 +3411,10 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String get sessionTakingsHidden =>
+      'Jumla za mauzo na malipo hazionyeshwi kwa anayehesabu droo. Meneja anaweza kufungua ripoti kamili.';
+
+  @override
   String get sessionXReadNote => 'X-read haifungi zamu wala haifuti chochote.';
 
   @override

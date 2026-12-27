@@ -25,14 +25,14 @@
       </div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="smr-from">
               From date <span class="text-danger" aria-hidden="true">*</span>
             </label>
             <input id="smr-from" name="smr-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" required />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="smr-to">
               To date <span class="text-danger" aria-hidden="true">*</span>
             </label>

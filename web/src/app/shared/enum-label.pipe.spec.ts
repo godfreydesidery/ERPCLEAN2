@@ -9,6 +9,8 @@ describe('enumLabel', () => {
     ['VAT_EXEMPT', 'VAT exempt'],
     ['POS_SALE', 'POS sale'],
     ['GRN', 'GRN'],
+    ['COGS', 'COGS'],
+    ['GRNI', 'GRNI'],
     ['OVER_90', 'Over 90'],
   ])('%s → %s', (code, label) => {
     expect(enumLabel(code)).toBe(label);

@@ -198,6 +198,15 @@ void main() {
       expect(noShift.ready, isFalse);
       expect(open.ready, isTrue);
       expect(open.salesCount, 3);
+      // Withheld from a seller who counts blind: unknown, not zero (P7).
+      expect(
+        MobileTillStatus.fromJson(const {
+          'canSell': true,
+          'salesCount': 3,
+          'salesTotal': null,
+        }).salesTotal,
+        isNull,
+      );
     });
 
     test('an old shift must be closed first', () {

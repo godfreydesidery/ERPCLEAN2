@@ -306,7 +306,8 @@ void main() {
 
     test('an X read exported for a blind counter leaves them out too', () {
       final labels = [for (final t in xReadDoc(blind).totals) t.label];
-      expect(labels, ['Invoices', 'Total sales']);
+      expect(labels, ['Invoices']);
+      expect(xReadDoc(blind).rows, isEmpty);
       expect([
         for (final t in xReadDoc(seen).totals) t.label,
       ], contains('Cash the drawer should hold'));

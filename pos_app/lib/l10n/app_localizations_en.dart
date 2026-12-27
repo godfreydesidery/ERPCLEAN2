@@ -3458,6 +3458,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sessionTakingsHidden =>
+      'Sales and payment totals are hidden from the person who counts the drawer. A manager can open the full report.';
+
+  @override
   String get sessionXReadNote =>
       'An X-read does not close the shift and resets nothing.';
 

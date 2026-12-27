@@ -928,6 +928,7 @@
   "sessionPayouts": "Pesa iliyotolewa droo",
   "sessionExpectedCash": "Pesa inayotarajiwa",
   "sessionInvoiceCount": "Ankara {count}",
+  "sessionTakingsHidden": "Jumla za mauzo na malipo hazionyeshwi kwa anayehesabu droo. Meneja anaweza kufungua ripoti kamili.",
   "sessionXReadNote": "X-read haifungi zamu wala haifuti chochote.",
   "sessionApprovedBy": "Imeidhinishwa na {name}.",
   "sessionFinishShift": "Maliza zamu",

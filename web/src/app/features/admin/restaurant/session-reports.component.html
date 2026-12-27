@@ -14,12 +14,12 @@
     <form class="erp-card mb-3" (ngSubmit)="search()" aria-label="Find sessions">
       <div class="erp-card__body">
         <div class="row g-2 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="sr-from">From date <span class="text-danger" aria-hidden="true">*</span></label>
             <input id="sr-from" name="sr-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" required />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="sr-to">To date <span class="text-danger" aria-hidden="true">*</span></label>
             <input id="sr-to" name="sr-to" type="date" class="form-control"
                    [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" required />

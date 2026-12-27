@@ -53,7 +53,7 @@ void main() {
       final r = await sessions.report(row.uid);
       final total = r.zRead.totalSalesAmount;
       expect(r.sessionNumber, row.sessionNumber);
-      expect((total - row.salesAmount).abs() < 0.01, isTrue, reason: '${r.sessionNumber} row');
+      expect((total - row.salesAmount!).abs() < 0.01, isTrue, reason: '${r.sessionNumber} row');
       expect((r.itemsTotal - total).abs() < 0.01, isTrue, reason: '${r.sessionNumber} items');
       final waiters = r.waiters.fold(0.0, (s, w) => s + w.amount);
       expect((waiters - total).abs() < 0.01, isTrue, reason: '${r.sessionNumber} waiters');

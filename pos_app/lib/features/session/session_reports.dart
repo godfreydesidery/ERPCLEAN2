@@ -165,7 +165,10 @@ class _SessionReportsDialogState extends ConsumerState<_SessionReportsDialog> {
                             ? const SizedBox(
                                 width: 20, height: 20,
                                 child: CircularProgressIndicator(strokeWidth: 2))
-                            : Text(formatMoneyParts(r.salesAmount, app.currency),
+                            : Text(
+                                r.salesAmount == null
+                                    ? '-'
+                                    : formatMoneyParts(r.salesAmount!, app.currency),
                                 style: numStyle(weight: FontWeight.w700)),
                         onTap: _opening == null ? () => _open(r) : null,
                       );
@@ -284,8 +287,12 @@ class _SessionReportSheetState extends ConsumerState<_SessionReportSheet> {
                     style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
               ],
               const Divider(),
-              _ReportRow(b == null ? context.l10n.sessionSales : context.l10n.sessionNetSales,
-                  z.totalSalesAmount, currency: cur, bold: true),
+              if (r.takingsHidden)
+                Text(context.l10n.sessionTakingsHidden,
+                    style: const TextStyle(fontSize: 12.5, color: AppColors.ink2))
+              else
+                _ReportRow(b == null ? context.l10n.sessionSales : context.l10n.sessionNetSales,
+                    z.totalSalesAmount, currency: cur, bold: true),
               if (b != null) ...[
                 _ReportRow(context.l10n.sessionDiscounts, b.discount, currency: cur),
                 _ReportRow(context.l10n.sessionOfWhichVat, b.vat, currency: cur),
@@ -316,14 +323,16 @@ class _SessionReportSheetState extends ConsumerState<_SessionReportSheet> {
                       ].join(', ')})',
                       formatMoneyParts(w.amount, cur)),
               ],
-              const Divider(),
-              _SectionTitle(context.l10n.sessionItemsSold),
-              Text(
-                  r.items.isEmpty
-                      ? context.l10n.sessionNothingSold
-                      : context.l10n.sessionItemsSoldSummary(
-                          r.items.length, formatMoneyParts(r.itemsTotal, cur)),
-                  style: const TextStyle(fontSize: 12.5)),
+              if (!r.takingsHidden) ...[
+                const Divider(),
+                _SectionTitle(context.l10n.sessionItemsSold),
+                Text(
+                    r.items.isEmpty
+                        ? context.l10n.sessionNothingSold
+                        : context.l10n.sessionItemsSoldSummary(
+                            r.items.length, formatMoneyParts(r.itemsTotal, cur)),
+                    style: const TextStyle(fontSize: 12.5)),
+              ],
               if (r.openBills.isNotEmpty) ...[
                 const Divider(),
                 _SectionTitle(r.closedAt == null
@@ -343,7 +352,7 @@ class _SessionReportSheetState extends ConsumerState<_SessionReportSheet> {
         ),
       ),
       actions: [
-        if (printer)
+        if (printer && !r.takingsHidden)
           OrbixButton(
               label: context.l10n.sessionPrintItemsSold,
               icon: Icons.list_alt_outlined,
