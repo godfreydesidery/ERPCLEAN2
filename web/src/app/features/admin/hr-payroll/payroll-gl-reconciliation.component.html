@@ -116,7 +116,7 @@
               <div class="erp-card__head">
                 <h2 class="erp-section-title mb-0">
                   <a [routerLink]="['/admin/hr/payroll-runs/uid', run.runUid]">{{ run.runNumber }}</a>
-                  <span class="text-muted small ms-2">pay date {{ run.payDate | appDate }} · {{ run.status }}</span>
+                  <span class="text-muted small ms-2">pay date {{ run.payDate | appDate }} · {{ run.status | enumLabel }}</span>
                 </h2>
                 <span class="spacer"></span>
                 @if (run.reconciled) {

@@ -46,7 +46,7 @@
               <dd class="col-sm-9">{{ v.lines?.length ?? 0 }}</dd>
               @if (v.status !== 'DRAFT') {
                 <dt class="col-sm-3 text-muted">Note</dt>
-                <dd class="col-sm-9 text-muted fst-italic">Lines are read-only — version is {{ v.status }}. Recall to DRAFT to edit.</dd>
+                <dd class="col-sm-9 text-muted fst-italic">Lines cannot be changed now ({{ v.status | enumLabel }}). Recall the budget to draft to edit it.</dd>
               }
             </dl>
           </div>
@@ -168,7 +168,7 @@
                            [disabled]="upserting()" min="0" step="0.01" />
                   </div>
                 </div>
-                <p class="text-muted small">Amount will be spread evenly across 12 fiscal periods (HALF_UP rounding, remainder on last period).</p>
+                <p class="text-muted small">Amount will be spread evenly across 12 fiscal periods (any rounding difference goes on the last period).</p>
               }
 
               <!-- SEED mode -->

@@ -15,8 +15,9 @@ import { GlService } from '../gl/gl.service';
 import { AccountDto } from '../gl/models/gl.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { todayLocal } from '../../../shared/date.util';
-import { shortRef } from '../gl/journal-source-link';
+import { ledgerLabel, shortRef } from '../gl/journal-source-link';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { WithoutIdsPipe } from '../gl/without-ids.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -28,11 +29,12 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-account-ledger',
-  imports: [AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent, RouterLink],
+  imports: [WithoutIdsPipe, AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent, RouterLink],
   templateUrl: './account-ledger.component.html',
   styleUrl: './account-ledger.component.scss',
 })
 export class AccountLedgerComponent implements OnInit {
+  protected readonly ledgerLabel = ledgerLabel;
   private readonly reportingService = inject(ReportingService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -209,7 +211,7 @@ export class AccountLedgerComponent implements OnInit {
     this.exporting.set(true);
     this.reportingService.exportAccountLedger(companyId, uid, from, to, format).subscribe({
       next: (blob) => {
-        const name = this.ledger()?.accountCode ?? uid;
+        const name = this.ledger()?.accountCode ?? 'account';
         downloadBlob(blob, `account-ledger_${name}_${from}_${to}.${format.toLowerCase()}`);
         this.exporting.set(false);
       },

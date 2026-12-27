@@ -58,7 +58,7 @@
                     (click)="selectPo(p)"
                     (keydown.enter)="selectPo(p)"
                     tabindex="0">
-                  <strong class="mono">{{ p.orderNumber ?? 'DRAFT' }}</strong>
+                  <strong class="mono">{{ p.orderNumber ?? 'Draft' }}</strong>
                   — {{ p.supplierName }}
                   <span class="status-tag status-tag--info ms-1">{{ p.status | enumLabel }}</span>
                 </li>
@@ -88,13 +88,13 @@
       <div class="erp-card__body">
         <dl class="row g-1 mb-0" style="font-size:0.875rem">
           <dt class="col-sm-2 text-muted fw-normal">PO #</dt>
-          <dd class="col-sm-10 mb-0 mono">{{ p.orderNumber ?? 'DRAFT' }}</dd>
+          <dd class="col-sm-10 mb-0 mono">{{ p.orderNumber ?? 'Draft' }}</dd>
           <dt class="col-sm-2 text-muted fw-normal">Supplier</dt>
           <dd class="col-sm-10 mb-0">{{ p.supplierCode }} — {{ p.supplierName }}</dd>
           <dt class="col-sm-2 text-muted fw-normal">Currency</dt>
           <dd class="col-sm-10 mb-0">{{ p.currency }}</dd>
           <dt class="col-sm-2 text-muted fw-normal">Status</dt>
-          <dd class="col-sm-10 mb-0">{{ p.status }}</dd>
+          <dd class="col-sm-10 mb-0">{{ p.status | enumLabel }}</dd>
         </dl>
       </div>
     </div>

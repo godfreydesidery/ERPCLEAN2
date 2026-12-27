@@ -115,6 +115,6 @@ describe('JournalEntryDetailComponent — source document link (F-32)', () => {
   it('shows plain text, no link, for a source with no detail screen', async () => {
     const { fixture } = await create({ ...MANUAL, sourceType: 'SALES_REVERSAL', sourceRef: '01HZZZZZZZZZZZZZZZZZZZZZZZ' });
     expect(fixture.componentInstance.sourceRoute()).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('01HZZZZZZZZZ…');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('01HZZZZZZZZZ');
   });
 });

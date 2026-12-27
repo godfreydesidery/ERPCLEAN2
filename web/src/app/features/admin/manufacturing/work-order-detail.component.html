@@ -213,7 +213,7 @@
               <div>
                 <h3 class="erp-section-title">Release Work Order</h3>
                 <p class="small text-muted mb-2">
-                  Pins the bill of materials this order will use and sets the status to RELEASED.
+                  Fixes the recipe this order will use and releases the order.
                   No stock or ledger effect, and no component lines yet — those are created when
                   you issue components. Choose a recipe only to use one other than the active one.
                 </p>
@@ -244,8 +244,8 @@
               <div>
                 <h3 class="erp-section-title">Issue Components</h3>
                 <p class="small text-muted mb-2">
-                  Posts PRODUCTION_ISSUE movements (DR WIP 1320 / CR Inventory 1300). First issue
-                  transitions RELEASED → IN_PROGRESS. Use <strong>Issue All Components</strong> to post
+                  Takes the components out of stock and adds their cost to this order. The first issue
+                  starts the order. Use <strong>Issue All Components</strong> to post
                   the full planned recipe qty, or enter an actual qty per line in the table below
                   (defaulted to the remaining planned qty) and use
                   <strong>Issue Entered Quantities</strong> to post those amounts instead.
@@ -285,8 +285,7 @@
               <div>
                 <h3 class="erp-section-title">Apply Labour / Overhead Cost</h3>
                 <p class="small text-muted mb-2">
-                  DR WIP 1320 / CR Labour Applied 2350 / CR Overhead Applied 2360.
-                  Optionally link to a specific operation UID.
+                  Adds labour and overhead to the cost of this order. You can link it to one operation.
                 </p>
                 <div class="d-flex gap-2 align-items-end flex-wrap">
                   <div class="erp-field" style="max-width:160px">
@@ -336,9 +335,8 @@
               <div>
                 <h3 class="erp-section-title">Complete Work Order</h3>
                 <p class="small text-muted mb-2">
-                  Computes unit cost = relieable WIP / good qty.
-                  Posts PRODUCTION_RECEIPT + recompute; DR Finished Goods 1300 / CR WIP 1320.
-                  Sets status → COMPLETED.
+                  Works out the unit cost from the cost of this order and the good quantity, and puts the
+                  finished goods into stock. The order is then completed.
                 </p>
                 <div class="d-flex gap-2 align-items-end flex-wrap">
                   <div class="erp-field" style="max-width:160px">

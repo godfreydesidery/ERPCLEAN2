@@ -15,6 +15,8 @@ import { SupplierService } from '../parties/supplier.service';
 import { ApService } from './ap.service';
 import { ApDebitNoteDto, ApplyDebitNoteLine, SupplierBillDto } from './models/ap.model';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { WithoutIdsPipe } from '../gl/without-ids.pipe';
 
 const PAGE_SIZE = 100;
 /** Bills that carry an open balance a debit note can reduce (same set Record Payment lists). */
@@ -34,7 +36,7 @@ interface ApplyRow {
  */
 @Component({
   selector: 'app-debit-notes-list',
-  imports: [AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent],
+  imports: [WithoutIdsPipe, EnumLabelPipe, AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent],
   templateUrl: './debit-notes-list.component.html',
   styleUrl: './debit-notes-list.component.scss',
 })

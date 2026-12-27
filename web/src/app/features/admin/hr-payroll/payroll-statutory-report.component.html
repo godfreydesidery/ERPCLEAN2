@@ -232,7 +232,7 @@
                     </td>
                     <td>{{ period(row.periodYear, row.periodMonth) }}</td>
                     <td>{{ row.payDate | appDate }}</td>
-                    <td>{{ row.status }}</td>
+                    <td>{{ row.status | enumLabel }}</td>
                     <td class="num mono">{{ row.employeeCount }}</td>
                     <td class="num mono">{{ fmtMoney(row.grossTotal) }}</td>
                     <td class="num mono">{{ fmtMoney(row.payeTotal) }}</td>

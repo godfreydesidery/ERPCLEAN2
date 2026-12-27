@@ -7,7 +7,7 @@
   </div>
 
   @if (!canReconcile()) {
-    <div class="alert alert-warning" role="alert">You do not have permission (CASH.RECONCILE).</div>
+    <div class="alert alert-warning" role="alert">You do not have permission.</div>
   } @else {
 
     <!-- Company + Account selectors -->
@@ -221,7 +221,7 @@
                     </span>
                   </td>
                   <td class="num mono">{{ fmtMoney(txn.amount) }}</td>
-                  <td style="font-size:0.82rem">{{ txn.txnType }}</td>
+                  <td style="font-size:0.82rem">{{ txn.txnType | enumLabel }}</td>
                   <td style="font-size:0.82rem;color:var(--erp-text-2)">{{ txn.memo ?? '—' }}</td>
                 </tr>
               }

@@ -1,3 +1,5 @@
+import { enumLabel } from '../../../shared/enum-label.pipe';
+
 /**
  * Drill-down from a journal to the business document that posted it (F-32).
  *
@@ -33,8 +35,20 @@ export function sourceDocumentRoute(
   return base ? [base, sourceRef] : null;
 }
 
-/** A machine ref shortened for display (12 chars + ellipsis); '—' when absent. */
+/** The 26-character id the system gives every record; it means nothing to staff (W19). */
+const RECORD_ID = /\s*\[?\b[0-7][0-9A-HJKMNP-TV-Z]{25}\b\]?/g;
+
+/** Server text without the record ids in it: "Return PR-7 [01J…]: torn" → "Return PR-7: torn". */
+export function withoutIds(text: string | null | undefined): string {
+  return (text ?? '').replace(RECORD_ID, '').trim();
+}
+
+/** The reference as staff know it; '—' when there is none or it is only a record id. */
 export function shortRef(ref: string | null | undefined): string {
-  if (!ref) return '—';
-  return ref.length > 12 ? ref.slice(0, 12) + '…' : ref;
+  return withoutIds(ref) || '—';
+}
+
+/** A journal source or posting account code in words; COGS and the like keep their capitals. */
+export function ledgerLabel(code: string | null | undefined): string {
+  return enumLabel(code).replace(/\b(cogs|grni|heslb)\b/gi, (w) => w.toUpperCase());
 }

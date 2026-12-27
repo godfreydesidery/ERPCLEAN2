@@ -61,7 +61,7 @@ export class CashTransferDetailComponent {
   accountName(uid: string | null | undefined): string {
     if (!uid) return '—';
     const acc = this.accountsByUid().get(uid);
-    return acc ? `${acc.code} — ${acc.name}` : uid;
+    return acc ? `${acc.code} — ${acc.name}` : '—';
   }
 
   readonly fmtMoney = formatMoney;

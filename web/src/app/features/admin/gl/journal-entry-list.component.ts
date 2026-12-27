@@ -14,11 +14,12 @@ import { GlService } from './gl.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
-import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ExportFormat } from '../reporting/models/reporting.model';
 import { downloadBlob } from '../reporting/reporting.utils';
 import { firstOfMonthIso, todayIso } from '../reporting/ledger-export.util';
 import { formatMoney } from '../../../shared/money.util';
+import { WithoutIdsPipe } from './without-ids.pipe';
+import { ledgerLabel, shortRef } from './journal-source-link';
 const DEFAULT_SIZE = 20;
 
 /** Source-type filter choices (the backend JournalSourceType names). */
@@ -55,11 +56,12 @@ export const JOURNAL_SOURCE_TYPES: ReadonlyArray<{ value: string; label: string 
  */
 @Component({
   selector: 'app-journal-entry-list',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [WithoutIdsPipe, AppDatePipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './journal-entry-list.component.html',
   styleUrl: './journal-entry-list.component.scss',
 })
 export class JournalEntryListComponent {
+  protected readonly ledgerLabel = ledgerLabel;
   private readonly glService = inject(GlService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -220,11 +222,9 @@ export class JournalEntryListComponent {
     });
   }
 
-  /** The document a person recognises: its number when known, else a shortened machine ref. */
+  /** The document a person recognises: its number when known, never its record id. */
   documentLabel(e: JournalEntryDto): string {
-    if (e.documentRef) return e.documentRef;
-    if (!e.sourceRef) return '—';
-    return e.sourceRef.length > 12 ? e.sourceRef.slice(0, 12) + '…' : e.sourceRef;
+    return e.documentRef || shortRef(e.sourceRef);
   }
 
   load(page: number): void {

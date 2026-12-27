@@ -19,7 +19,7 @@
     @case ('error') {
       <output class="d-block text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </output>
     }
     @default {
@@ -380,7 +380,7 @@
                       <td class="text-muted">{{ rs.effectiveFrom }}</td>
                       <td class="num mono">{{ rs.employeeRate ? rs.employeeRate + '%' : '—' }}</td>
                       <td class="num mono">{{ rs.employerRate ? rs.employerRate + '%' : '—' }}</td>
-                      <td class="text-muted">{{ rs.basis }}</td>
+                      <td class="text-muted">{{ rs.basis | enumLabel }}</td>
                       <td class="num mono">{{ rs.ceilingAmount === null || rs.ceilingAmount === undefined ? '—' : (+rs.ceilingAmount | number:'1.2-2') }}</td>
                       <td>
                         <span class="status-tag"

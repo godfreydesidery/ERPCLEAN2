@@ -21,6 +21,8 @@ import {
   StuckDomainEventSummaryDto,
 } from './models/gl.model';
 import { formatDate } from '../../../shared/date.util';
+import { WithoutIdsPipe } from './without-ids.pipe';
+import { shortRef } from './journal-source-link';
 
 const DEFAULT_SIZE = 20;
 
@@ -54,11 +56,12 @@ function isoDate(d: Date): string {
  */
 @Component({
   selector: 'app-posting-exceptions',
-  imports: [FormsModule, RouterLink, PaginatorComponent, AppDatePipe],
+  imports: [WithoutIdsPipe, FormsModule, RouterLink, PaginatorComponent, AppDatePipe],
   templateUrl: './posting-exceptions.component.html',
   styleUrl: './posting-exceptions.component.scss',
 })
 export class PostingExceptionsComponent {
+  protected readonly shortRef = shortRef;
   private readonly glService = inject(GlService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);

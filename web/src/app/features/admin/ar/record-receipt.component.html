@@ -28,7 +28,7 @@
         <li>Amount: <span class="mono">{{ fmtMoney(receipt.amount) }} {{ receipt.currency }}</span></li>
         <li>Unallocated (on-account): <span class="mono">{{ fmtMoney(receipt.unallocatedAmount) }}</span></li>
         <li>Date: {{ receipt.receiptDate | appDate }}</li>
-        <li>Tender: {{ receipt.tenderType }}</li>
+        <li>Tender: {{ receipt.tenderType | enumLabel }}</li>
         @if (receipt.bankReference) {
           <li>Reference: <span class="mono">{{ receipt.bankReference }}</span></li>
         }

@@ -92,7 +92,7 @@
                 @for (p of periods(); track p.uid) {
                   <option [value]="p.id">
                     P{{ p.periodNo }}: {{ p.startDate | appDate }} – {{ p.endDate | appDate }}
-                    ({{ p.status }})
+                    ({{ p.status | enumLabel }})
                   </option>
                 }
               </select>

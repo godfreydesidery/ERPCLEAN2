@@ -478,12 +478,12 @@ export class FixedAssetDetailComponent {
 
   branchDisplay(branchId: string): string {
     const b = this.branchById().get(branchId);
-    return b ? `${b.code} — ${b.name}` : branchId;
+    return b ? `${b.code} — ${b.name}` : '—';
   }
 
   categoryLabel(categoryId: string): string {
     const c = this.categoryById().get(categoryId);
-    return c ? `${c.code} — ${c.name}` : categoryId;
+    return c ? `${c.code} — ${c.name}` : '—';
   }
 
   categoryUid(categoryId: string): string {

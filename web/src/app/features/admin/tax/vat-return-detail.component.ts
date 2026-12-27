@@ -29,6 +29,7 @@ import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { WithoutIdsPipe } from '../gl/without-ids.pipe';
 /**
  * VAT Return detail / face screen (FR-VAT-02/08 / US-VAT-02/03/04).
  *
@@ -56,7 +57,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
  */
 @Component({
   selector: 'app-vat-return-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
+  imports: [WithoutIdsPipe, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './vat-return-detail.component.html',
   styleUrl: './vat-return-detail.component.scss',
 })

@@ -169,7 +169,7 @@ export class CashAccountsListComponent {
     const type = this.newType();
     if (type === 'BANK') {
       if (!String(this.newBankName() ?? '').trim()) {
-        this.createError.set('Bank name is required for a BANK account.');
+        this.createError.set('Bank name is required for a bank account.');
         return;
       }
     }

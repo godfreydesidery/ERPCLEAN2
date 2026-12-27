@@ -322,7 +322,7 @@
                             {{ fmtMoney(r.unallocatedAmount) }}
                           </td>
                           <td>{{ r.currency }}</td>
-                          <td class="text-muted">{{ r.tenderType }}</td>
+                          <td class="text-muted">{{ r.tenderType | enumLabel }}</td>
                         </tr>
                       }
                     </tbody>

@@ -121,7 +121,7 @@
                               (ngModelChange)="updateChargeType(i, $event)"
                               [disabled]="submitting()">
                         @for (t of chargeTypeOptions; track t) {
-                          <option [value]="t">{{ t }}</option>
+                          <option [value]="t">{{ t | enumLabel }}</option>
                         }
                       </select>
                     </td>

@@ -8,6 +8,7 @@ import { formatMoney } from '../../../shared/money.util';
 import { HrPayrollService } from './hr-payroll.service';
 import { PayrollGlReconciliationDto } from './models/payroll-gl-reconciliation.model';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden' | 'invalid';
 
@@ -22,7 +23,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden' | 'invalid';
  */
 @Component({
   selector: 'app-payroll-gl-reconciliation',
-  imports: [AppDatePipe, FormsModule, RouterLink],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink],
   templateUrl: './payroll-gl-reconciliation.component.html',
   styleUrl: './payroll-gl-reconciliation.component.scss',
 })

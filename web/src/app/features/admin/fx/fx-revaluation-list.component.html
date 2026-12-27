@@ -117,7 +117,7 @@
                 <tbody>
                   @for (line of pr.lines; track line.currency + line.sourceType) {
                     <tr>
-                      <td>{{ line.sourceType }}</td>
+                      <td>{{ line.sourceType | enumLabel }}</td>
                       <td class="mono">{{ line.currency }}</td>
                       <td class="num">{{ fmtAmt(line.outstandingTxnAmount) }}</td>
                       <td class="num">{{ fmtAmt(line.carryingBaseAmount) }}</td>
@@ -183,7 +183,7 @@
     }
     @case ('forbidden') {
       <div class="alert alert-warning" role="alert">
-        You do not have permission to view revaluation runs (FX.EXPOSURE.VIEW).
+        You do not have permission to view revaluation runs.
       </div>
     }
     @case ('error') {
@@ -315,7 +315,7 @@
                             <tbody>
                               @for (line of run.lines; track line.uid) {
                                 <tr>
-                                  <td>{{ line.sourceType }}</td>
+                                  <td>{{ line.sourceType | enumLabel }}</td>
                                   <td class="mono">{{ line.currency }}</td>
                                   <td class="num">{{ fmtAmt(line.outstandingTxnAmount) }}</td>
                                   <td class="num">{{ fmtAmt(line.carryingBaseAmount) }}</td>

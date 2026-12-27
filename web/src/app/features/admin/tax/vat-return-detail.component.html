@@ -247,7 +247,7 @@
             <tbody>
               @for (band of vatReturn()!.bands; track band.id) {
                 <tr>
-                  <td>{{ band.taxBand }}</td>
+                  <td>{{ band.taxBand | enumLabel }}</td>
                   <td class="num">{{ fmtMoney(band.taxableBase) }}</td>
                   <td class="num">{{ fmtMoney(band.outputVat) }}</td>
                 </tr>
@@ -493,8 +493,8 @@
                     <td></td>
                     <td class="small text-muted" colspan="3">
                       {{ tieOutKindLabel(item.kind) }} — {{ item.date | appDate }}
-                      {{ item.reference ?? '' }}
-                      @if (item.description) { · {{ item.description }} }
+                      {{ item.reference | withoutIds }}
+                      @if (item.description) { · {{ item.description | withoutIds }} }
                       @if (item.journalUid) {
                         <a [routerLink]="['/admin/gl/journals/uid', item.journalUid]"
                            class="ms-1 text-decoration-none">View journal</a>

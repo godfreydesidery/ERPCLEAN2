@@ -15,6 +15,8 @@ import { CustomerService } from '../parties/customer.service';
 import { ArService } from './ar.service';
 import { AllocationLineRequest, ArCreditNoteDto, ArInvoiceDto } from './models/ar.model';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { WithoutIdsPipe } from '../gl/without-ids.pipe';
 
 const PAGE_SIZE = 100;
 const CUSTOMER_LOOKUP_SIZE = 1000;
@@ -32,7 +34,7 @@ interface ApplyRow {
  */
 @Component({
   selector: 'app-ar-credit-notes-list',
-  imports: [AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent],
+  imports: [WithoutIdsPipe, EnumLabelPipe, AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent],
   templateUrl: './ar-credit-notes-list.component.html',
   styleUrl: './ar-credit-notes-list.component.scss',
 })

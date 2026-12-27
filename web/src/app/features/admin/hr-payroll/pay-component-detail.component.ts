@@ -12,6 +12,7 @@ import { GlService } from '../gl/gl.service';
 import { HrPayrollService } from './hr-payroll.service';
 import { CreatePayComponentRequest, PayComponentBasis, PayComponentDto, PayComponentKind } from './models/hr-payroll.model';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 /**
  * Pay-component detail + edit + deactivate screen.
@@ -19,7 +20,7 @@ import { ReferencePickerComponent } from '../reference-picker/reference-picker.c
  */
 @Component({
   selector: 'app-pay-component-detail',
-  imports: [ReferencePickerComponent, FormsModule, RouterLink],
+  imports: [EnumLabelPipe, ReferencePickerComponent, FormsModule, RouterLink],
   templateUrl: './pay-component-detail.component.html',
   styleUrl: './pay-component-detail.component.scss',
 })

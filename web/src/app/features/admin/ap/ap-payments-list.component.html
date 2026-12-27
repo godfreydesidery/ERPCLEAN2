@@ -239,7 +239,7 @@
                         {{ row.kind | enumLabel }}
                       </span>
                     </td>
-                    <td>{{ row.tenderType }}</td>
+                    <td>{{ row.tenderType | enumLabel }}</td>
                     <td class="num">{{ row.currency }} {{ fmtMoney(row.amount) }}</td>
                     <td class="text-end">
                       <a [routerLink]="['/admin/ap/payments/uid', row.uid]"

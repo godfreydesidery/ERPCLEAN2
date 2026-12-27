@@ -120,7 +120,7 @@
           <!-- Detail rows -->
           @if (!r.rows || r.rows.length === 0) {
             <div class="erp-empty">
-              <i class="bi bi-table"></i> No rows returned for the selected parameters.
+              <i class="bi bi-table"></i> Nothing was posted for this choice.
             </div>
           } @else {
             <div class="erp-table-wrap">
@@ -148,8 +148,8 @@
                       </td>
                       <td class="mono small">{{ row.accountCode }}</td>
                       <td class="small">{{ row.accountName }}</td>
-                      <td class="small text-muted">{{ row.accountType }}</td>
-                      <td class="small text-muted">{{ row.normalBalance }}</td>
+                      <td class="small text-muted">{{ row.accountType | enumLabel }}</td>
+                      <td class="small text-muted">{{ row.normalBalance | enumLabel }}</td>
                       <td class="num mono small">{{ +row.actualAmount | number:'1.2-2' }}</td>
                     </tr>
                   }

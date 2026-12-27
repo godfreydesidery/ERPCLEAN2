@@ -15,7 +15,7 @@
   </div>
 
   @if (!canManage() && isNewMode()) {
-    <div class="alert alert-warning" role="alert">You do not have permission to open a cash count (CASH.COUNT.MANAGE).</div>
+    <div class="alert alert-warning" role="alert">You do not have permission to open a cash count.</div>
   }
 
   <!-- Detail-mode loading / error / forbidden -->
@@ -76,7 +76,7 @@
             @if (tillsState() !== 'idle') {
               <app-lookup-notice [state]="tillsState()" what="till" />
             } @else if (tills().length === 0) {
-              <div class="form-text">No CASH-type accounts found for this company.</div>
+              <div class="form-text">No cash accounts found for this company.</div>
             }
           </div>
 

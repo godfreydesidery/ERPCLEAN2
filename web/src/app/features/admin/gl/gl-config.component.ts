@@ -8,6 +8,8 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { AccountDto, GlConfigDto, SetGlConfigRequest } from './models/gl.model';
 import { GlService } from './gl.service';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ledgerLabel } from './journal-source-link';
 
 /**
  * GL posting accounts configuration. Gated GL.MANAGE.
@@ -16,11 +18,12 @@ import { GlService } from './gl.service';
  */
 @Component({
   selector: 'app-gl-config',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './gl-config.component.html',
   styleUrl: './gl-config.component.scss',
 })
 export class GlConfigComponent {
+  protected readonly ledgerLabel = ledgerLabel;
   private readonly glService = inject(GlService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -109,7 +112,7 @@ export class GlConfigComponent {
   openSetForm(configKey: string): void {
     const existing = this.configs().find((c) => c.configKey === configKey);
     this.setConfigKey.set(configKey);
-    this.setAccountUid.set(existing?.accountId ?? '');
+    this.setAccountUid.set(this.accounts().find((a) => a.id === existing?.accountId)?.uid ?? '');
     this.setError.set(null);
     this.showSetForm.set(true);
   }
@@ -125,7 +128,7 @@ export class GlConfigComponent {
     const accountUid = String(this.setAccountUid() ?? '').trim();
 
     if (!configKey || !accountUid) {
-      this.setError.set('Config key and account are required.');
+      this.setError.set('Choose an account.');
       return;
     }
 
@@ -155,7 +158,7 @@ export class GlConfigComponent {
       next: () => {
         this.setting.set(false);
         this.showSetForm.set(false);
-        this.alerts.success('Posting account saved', configKey);
+        this.alerts.success('Posting account saved', ledgerLabel(configKey));
         this.loadConfigs(companyId);
       },
       error: (err) => {

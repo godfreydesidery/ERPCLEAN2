@@ -32,7 +32,7 @@
             <div class="row g-3">
               <div class="col-sm-3">
                 <p class="small text-muted mb-1">Requisition #</p>
-                <p class="fw-bold mono mb-0">{{ r.requisitionNumber ?? 'DRAFT' }}</p>
+                <p class="fw-bold mono mb-0">{{ r.requisitionNumber ?? 'Draft' }}</p>
               </div>
               <div class="col-sm-2">
                 <p class="small text-muted mb-1">Status</p>
@@ -78,7 +78,7 @@
             <!-- Approval info -->
             @if (r.approvalStatus) {
               <div class="mt-2 pt-2 border-top">
-                <p class="small text-muted mb-0"><strong>Approval status:</strong> {{ r.approvalStatus }}</p>
+                <p class="small text-muted mb-0"><strong>Approval status:</strong> {{ r.approvalStatus | enumLabel }}</p>
               </div>
             }
           </div>

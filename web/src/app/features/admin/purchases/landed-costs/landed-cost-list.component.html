@@ -95,7 +95,7 @@
                         {{ lc.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="small">{{ lc.basis }}</td>
+                    <td class="small">{{ lc.basis | enumLabel }}</td>
                     <td class="small">{{ lc.currency }}</td>
                     <td class="num">{{ +lc.totalChargeAmount | number:'1.2-2' }}</td>
                     <td class="small text-muted">{{ lc.createdAt | appDate }}</td>

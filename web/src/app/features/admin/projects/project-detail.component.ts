@@ -587,7 +587,7 @@ export class ProjectDetailComponent {
 
   userDisplayName(userId: string): string {
     const u = this.userById().get(String(userId));
-    return u ? u.displayName : userId;
+    return u ? u.displayName : '—';
   }
 
   private messageFrom(err: unknown, fallback: string): string {

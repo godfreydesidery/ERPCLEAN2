@@ -261,7 +261,7 @@ export class RfqCreateComponent {
 
   supplierLabel(uid: string): string {
     const opt = this.supplierOptions().find((o) => o.uid === uid);
-    return opt ? `${opt.hint} — ${opt.label}` : uid;
+    return opt ? `${opt.hint} — ${opt.label}` : '—';
   }
 
   // ── Submit ─────────────────────────────────────────────────────────────────

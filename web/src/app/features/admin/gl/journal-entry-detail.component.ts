@@ -7,11 +7,11 @@ import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { JournalEntryDto } from './models/gl.model';
 import { GlService } from './gl.service';
-import { shortRef, sourceDocumentRoute } from './journal-source-link';
+import { ledgerLabel, shortRef, sourceDocumentRoute } from './journal-source-link';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
-import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { WithoutIdsPipe } from './without-ids.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -22,11 +22,12 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-journal-entry-detail',
-  imports: [EnumLabelPipe, AppDatePipe, RouterLink, FormsModule],
+  imports: [WithoutIdsPipe, AppDatePipe, RouterLink, FormsModule],
   templateUrl: './journal-entry-detail.component.html',
   styleUrl: './journal-entry-detail.component.scss',
 })
 export class JournalEntryDetailComponent {
+  protected readonly ledgerLabel = ledgerLabel;
   private readonly glService = inject(GlService);
   private readonly alerts = inject(AlertService);
   private readonly router = inject(Router);
@@ -60,10 +61,12 @@ export class JournalEntryDetailComponent {
     const e = this.entry();
     return e ? sourceDocumentRoute(e.sourceType, e.sourceRef) : null;
   });
-  /** The document a person recognises: its number when known, else the shortened ref. */
+  /** The document a person recognises: its number when known, never its record id. */
   readonly sourceLabel = computed(() => {
     const e = this.entry();
-    return e ? (e.documentRef || shortRef(e.sourceRef)) : '—';
+    if (!e) return '—';
+    const known = e.documentRef || shortRef(e.sourceRef);
+    return known === '—' && this.sourceRoute() ? 'View document' : known;
   });
 
   readonly canReverse = computed(() =>

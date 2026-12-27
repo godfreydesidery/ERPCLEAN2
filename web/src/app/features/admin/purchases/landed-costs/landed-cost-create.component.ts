@@ -18,6 +18,7 @@ import { PurchasesService } from '../purchases.service';
 import { LandedCostService } from './landed-cost.service';
 import { UidPickerComponent, UidOption, UidSearchFn } from '../../../../shared/uid-picker/uid-picker.component';
 import { map, tap } from 'rxjs';
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 
 interface ChargeEntry {
   chargeType: LandedCostChargeType;
@@ -26,7 +27,7 @@ interface ChargeEntry {
 
 @Component({
   selector: 'app-landed-cost-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './landed-cost-create.component.html',
   styleUrl: './landed-cost-create.component.scss',
 })
@@ -143,7 +144,7 @@ export class LandedCostCreateComponent {
     );
 
   grLabel(uid: string): string {
-    return this.grOptions().find((o) => o.uid === uid)?.label ?? this.searchedGrLabels.get(uid) ?? uid;
+    return this.grOptions().find((o) => o.uid === uid)?.label ?? this.searchedGrLabels.get(uid) ?? '—';
   }
 
   addCharge(): void {

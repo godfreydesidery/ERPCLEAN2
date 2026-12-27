@@ -108,7 +108,7 @@
         @if (lastDisposal(); as d) {
           <div class="alert alert-info mb-4" aria-live="polite">
             <strong>Disposal recorded.</strong>
-            Type: {{ d.disposalType }} | Date: {{ d.disposalDate | appDate }} |
+            Type: {{ d.disposalType | enumLabel }} | Date: {{ d.disposalDate | appDate }} |
             Proceeds: {{ +d.proceedsAmount | number:'1.2-2' }} |
             NBV at disposal: {{ +d.nbvAtDisposal | number:'1.2-2' }} |
             <span [class.text-success]="+d.gainLossAmount >= 0" [class.text-danger]="+d.gainLossAmount < 0">
@@ -170,7 +170,7 @@
           <div class="erp-card mb-4">
             <div class="erp-card__head">
               <h2>Edit Asset</h2>
-              <span class="text-muted small ms-2">(DRAFT — financial fields locked after place-in-service)</span>
+              <span class="text-muted small ms-2">(Draft. The money fields are locked once the asset is in service.)</span>
             </div>
             <div class="erp-card__body">
               <form (ngSubmit)="save()" aria-label="Edit fixed asset">
@@ -226,8 +226,8 @@
             </div>
             <div class="erp-card__body">
               <p class="small text-muted mb-3">
-                This will generate the depreciation schedule and post the capitalisation journal (DR Fixed Asset / CR Clearing account).
-                The fiscal period for the posting date must be OPEN.
+                This will generate the depreciation schedule and post the asset to the ledger.
+                The fiscal period of the posting date must be open.
               </p>
               <form (ngSubmit)="placeInService()" aria-label="Place asset in service">
                 <div class="erp-form-grid">
@@ -315,8 +315,8 @@
             </div>
             <div class="erp-card__body">
               <p class="small text-muted mb-3">
-                UP: DR Fixed Asset / CR Revaluation Reserve, carrying_cost increases.<br>
-                DOWN: DR Loss / CR Fixed Asset, carrying_cost decreases. Remaining schedule regenerated.
+                Up raises the asset value and the revaluation reserve. Down lowers the asset value and records a loss.
+                The remaining depreciation is worked out again.
               </p>
               <form (ngSubmit)="revalue()" aria-label="Revalue asset">
                 <div class="erp-form-grid">
@@ -326,7 +326,7 @@
                             [ngModel]="fRevalDirection()" (ngModelChange)="fRevalDirection.set($event)"
                             [disabled]="revaluing()">
                       @for (d of directionOptions; track d) {
-                        <option [value]="d">{{ d }}</option>
+                        <option [value]="d">{{ d | enumLabel }}</option>
                       }
                     </select>
                   </div>
@@ -425,7 +425,7 @@
             </div>
             <div class="erp-card__body">
               <p class="small text-muted mb-3">
-                Proceeds = 0, Loss = full NBV. Asset transitions to WRITTEN_OFF status.
+                Nothing is received for the asset, so its full book value is recorded as a loss. It is then marked as written off.
               </p>
               <form (ngSubmit)="writeOff()" aria-label="Write off asset">
                 <div class="erp-form-grid">

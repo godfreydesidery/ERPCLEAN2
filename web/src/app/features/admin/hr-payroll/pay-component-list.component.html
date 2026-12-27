@@ -19,7 +19,7 @@
     @case ('error') {
       <output class="d-block text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </output>
     }
     @default {
@@ -196,7 +196,7 @@
                         {{ p.kind | enumLabel }}
                       </span>
                     </td>
-                    <td class="text-muted">{{ p.basis }}</td>
+                    <td class="text-muted">{{ p.basis | enumLabel }}</td>
                     <td>
                       @if (p.taxable) {
                         <i role="img" class="bi bi-check-circle-fill text-success" aria-label="Yes" aria-hidden="false"></i>

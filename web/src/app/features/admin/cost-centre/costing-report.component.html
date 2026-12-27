@@ -5,7 +5,7 @@
       <p class="subtitle">
         <i class="bi bi-bar-chart-steps me-1" aria-hidden="true"></i>
         View debits, credits, and net per account broken down by cost centre or department dimension.
-        Requires COSTING.VIEW + GL.VIEW. Note: dimension slices do not net to zero.
+        The figures for one cost centre need not net to zero.
       </p>
     </div>
   </header>
@@ -13,7 +13,7 @@
   @if (!canView()) {
     <div class="erp-empty">
       <i class="bi bi-shield-lock"></i>
-      You need both COSTING.VIEW and GL.VIEW permissions to access this report.
+      You don't have permission to view this report. It needs access to both cost centres and the general ledger.
     </div>
   } @else {
     <!-- Company selector -->

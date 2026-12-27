@@ -189,11 +189,11 @@ describe('VatReturnDetailComponent — Turnover by rate band table', () => {
 
     const rows: HTMLTableRowElement[] = Array.from(table!.querySelectorAll('tbody tr'));
     expect(rows.length).toBe(3);
-    expect(rows[0].textContent).toContain('STANDARD');
+    expect(rows[0].textContent).toContain('Standard');
     expect(rows[0].textContent).toContain('930,000.00');
     expect(rows[0].textContent).toContain('167,400.00');
-    expect(rows[1].textContent).toContain('ZERO_RATED');
-    expect(rows[2].textContent).toContain('EXEMPT');
+    expect(rows[1].textContent).toContain('Zero rated');
+    expect(rows[2].textContent).toContain('Exempt');
   });
 
   it('renders a total row with the return-level salesTurnover + outputVat', () => {

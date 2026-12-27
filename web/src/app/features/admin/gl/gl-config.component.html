@@ -3,8 +3,7 @@
     <div class="erp-page-head__titles">
       <h1><i class="bi bi-gear me-2" aria-hidden="true"></i>Posting Accounts</h1>
       <p class="subtitle">
-        Map config keys to GL accounts. These mappings drive automated journal posting for sales,
-        purchases, and other system transactions.
+        Choose the ledger account each kind of transaction posts to: sales, purchases, stock and others.
       </p>
     </div>
   </header>
@@ -12,7 +11,7 @@
   @if (!canManage()) {
     <div class="erp-empty mt-3" role="alert">
       <i class="bi bi-shield-lock"></i>
-      You don't have permission to manage GL configuration.
+      You don't have permission to manage posting accounts.
     </div>
   } @else {
 
@@ -53,7 +52,7 @@
           <div class="erp-card__head">
             <h2>
               Set Posting Account —
-              <span class="font-monospace text-primary">{{ setConfigKey() }}</span>
+              <span class="text-primary">{{ ledgerLabel(setConfigKey()) }}</span>
             </h2>
           </div>
           <div class="erp-card__body">
@@ -74,7 +73,7 @@
                     <option value="">— select account —</option>
                     @for (a of accounts(); track a.uid) {
                       <option [value]="a.uid">
-                        {{ a.accountCode }} — {{ a.name }} ({{ a.accountType }})
+                        {{ a.accountCode }} — {{ a.name }} ({{ a.accountType | enumLabel }})
                       </option>
                     }
                   </select>
@@ -106,7 +105,7 @@
       @switch (configsState()) {
         @case ('loading') {
           <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
-            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading config…
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading posting accounts…
           </p>
         }
         @case ('error') {
@@ -119,7 +118,7 @@
           @if (configs().length === 0) {
             <div class="erp-empty">
               <i class="bi bi-gear"></i>
-              No posting accounts configured yet. Use the button below to add the first mapping.
+              No posting accounts configured yet. 
             </div>
           } @else {
             <div class="erp-table-wrap mb-3">
@@ -127,7 +126,7 @@
                 <caption class="visually-hidden">GL posting account mappings</caption>
                 <thead>
                   <tr>
-                    <th scope="col">Config Key</th>
+                    <th scope="col">Used for</th>
                     <th scope="col">Account Code</th>
                     <th scope="col">Account Name</th>
                     <th scope="col"><span class="visually-hidden">Edit</span></th>
@@ -136,13 +135,13 @@
                 <tbody>
                   @for (cfg of configs(); track cfg.uid) {
                     <tr>
-                      <td class="mono small fw-semibold">{{ cfg.configKey ?? '—' }}</td>
+                      <td class="small fw-semibold">{{ ledgerLabel(cfg.configKey) || '—' }}</td>
                       <td class="mono small">{{ cfg.accountCode }}</td>
                       <td class="small">{{ cfg.accountName }}</td>
                       <td>
                         <button type="button" class="btn btn-sm btn-outline-primary"
                                 (click)="openSetForm(cfg.configKey ?? '')"
-                                [attr.aria-label]="'Edit posting account for ' + cfg.configKey">
+                                [attr.aria-label]="'Edit posting account for ' + ledgerLabel(cfg.configKey)">
                           <i class="bi bi-pencil me-1" aria-hidden="true"></i>Edit
                         </button>
                       </td>
@@ -152,15 +151,6 @@
               </table>
             </div>
           }
-
-          <!-- Add new config key button -->
-          <div>
-            <button type="button" class="btn btn-outline-primary btn-sm"
-                    (click)="openSetForm('')">
-              <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
-              Add Posting Account
-            </button>
-          </div>
         }
       }
     }

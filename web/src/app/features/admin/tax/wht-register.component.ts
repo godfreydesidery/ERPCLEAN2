@@ -16,6 +16,8 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage } from '../reporting/ledger-export.util';
 import { formatMoney } from '../../../shared/money.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { shortRef } from '../gl/journal-source-link';
 
 type WhtPeriod = { year: number; month: number } | { periodStart: string; periodEnd: string };
 
@@ -30,11 +32,12 @@ type WhtPeriod = { year: number; month: number } | { periodStart: string; period
  */
 @Component({
   selector: 'app-wht-register',
-  imports: [AppDatePipe, FormsModule],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule],
   templateUrl: './wht-register.component.html',
   styleUrl: './wht-register.component.scss',
 })
 export class WhtRegisterComponent {
+  protected readonly shortRef = shortRef;
   private readonly taxService = inject(TaxService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);

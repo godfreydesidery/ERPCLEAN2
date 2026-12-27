@@ -154,7 +154,7 @@
                         {{ inv.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="text-muted">{{ inv.source }}</td>
+                    <td class="text-muted">{{ inv.source | enumLabel }}</td>
                     <td class="text-end text-nowrap">
                       @if (canWriteOff() && (inv.status === 'OPEN' || inv.status === 'PARTIAL')) {
                         <button type="button"

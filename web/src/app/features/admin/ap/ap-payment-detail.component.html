@@ -66,7 +66,7 @@
               <dt class="col-sm-3">Amount</dt>
               <dd class="col-sm-9 mono">{{ p.currency }} {{ fmtMoney(p.amount) }}</dd>
               <dt class="col-sm-3">Tender</dt>
-              <dd class="col-sm-9">{{ p.tenderType }}</dd>
+              <dd class="col-sm-9">{{ p.tenderType | enumLabel }}</dd>
               <!--
                 Which account this drew on (UAT 2026-08). The account is optional on the request
                 and defaults to the company default, so it has to be stated on the posted payment

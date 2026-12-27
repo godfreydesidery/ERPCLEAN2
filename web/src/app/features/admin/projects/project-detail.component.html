@@ -536,7 +536,7 @@
               <div>
                 <strong>Issued: {{ result.issueNumber }}</strong>
                 — Total value: {{ result.currency }} {{ +result.totalValue | number:'1.2-2' }}
-                — <a [routerLink]="['/admin/gl/journals/uid', result.cogsGlEntryUid]">View COGS Entry</a>
+                — <a [routerLink]="['/admin/gl/journals/uid', result.cogsGlEntryUid]">View journal</a>
               </div>
             </div>
           }

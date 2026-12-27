@@ -18,7 +18,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -274,7 +274,7 @@
                       @for (r of c.rows; track r.sourceRef + r.mirror) {
                         <tr>
                           <td>{{ mirrorLabel(r.mirror) }}</td>
-                          <td>{{ r.documentNumber ?? r.sourceRef }}</td>
+                          <td>{{ r.documentNumber ?? shortRef(r.sourceRef) }}</td>
                           <td class="num">{{ r.cashRows }}</td>
                           <td>{{ r.outcome === 'WILL_WRITE' ? 'Will be written' : r.outcome === 'WRITTEN' ? 'Written' : 'Failed' }}</td>
                         </tr>
@@ -351,7 +351,7 @@
                     <td class="small">{{ sourceLabel(e.sourceType) }}</td>
                     <td class="small mono">{{ documentLabel(e) }}</td>
                     <td class="num mono small">{{ e.amount != null ? money(e.amount) : '—' }}</td>
-                    <td class="small">{{ e.reason }}</td>
+                    <td class="small">{{ e.reason | withoutIds }}</td>
                     <td>
                       @if (e.status === 'OPEN') {
                         <span class="status-tag status-tag--warn">Open</span>

@@ -37,7 +37,7 @@
               </div>
               <div class="col-sm-3">
                 <div class="small text-muted">Basis</div>
-                <div>{{ lc.basis }}</div>
+                <div>{{ lc.basis | enumLabel }}</div>
               </div>
               <div class="col-sm-3">
                 <div class="small text-muted">Currency</div>
@@ -127,7 +127,7 @@
                 @for (charge of lc.charges; track charge.uid) {
                   <tr>
                     <td class="small text-muted">{{ charge.lineNo }}</td>
-                    <td>{{ charge.chargeType }}</td>
+                    <td>{{ charge.chargeType | enumLabel }}</td>
                     <td class="num small">{{ +charge.amount | number:'1.2-2' }}</td>
                     <td class="small">{{ charge.currency }}</td>
                     <td>

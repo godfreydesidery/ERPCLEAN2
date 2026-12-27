@@ -96,7 +96,7 @@
                   @for (s of sections; track s.title) {
                     <tr>
                       <td>{{ s.title }}</td>
-                      <td>{{ s.basis }}</td>
+                      <td>{{ s.basis | enumLabel }}</td>
                       <td>
                         @if (included(s)) {
                           Yes

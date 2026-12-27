@@ -8,6 +8,7 @@ import { isInvalidAmount, normaliseAmount, parseAmount, formatMoney } from '../.
 import { AllocationLineRequest, ArInvoiceDto, ArReceiptDto } from './models/ar.model';
 import { ArService } from './ar.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 /** One open invoice in the "Apply to invoices" editor, with what the user wants to apply to it. */
 interface ApplyRow {
@@ -29,7 +30,7 @@ interface ApplyRow {
  */
 @Component({
   selector: 'app-ar-receipt-detail',
-  imports: [AppDatePipe, RouterLink, FormsModule],
+  imports: [EnumLabelPipe, AppDatePipe, RouterLink, FormsModule],
   templateUrl: './ar-receipt-detail.component.html',
   styleUrl: './ar-receipt-detail.component.scss',
 })

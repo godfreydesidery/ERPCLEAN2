@@ -168,16 +168,16 @@
                 @for (row of l.rows; track row.entryUid + row.postingDate) {
                   <tr>
                     <td class="text-nowrap">{{ row.postingDate | appDate }}</td>
-                    <td>{{ row.sourceType }}</td>
-                    <td class="mono" [attr.title]="row.sourceRef">
+                    <td>{{ ledgerLabel(row.sourceType) }}</td>
+                    <td class="mono">
                       @if (canOpenJournal() && row.entryUid) {
                         <a [routerLink]="['/admin/gl/journals/uid', row.entryUid]"
-                           [attr.aria-label]="'Open journal entry ' + (row.sourceRef ? shortRef(row.sourceRef) : 'for ' + row.postingDate)">{{ row.sourceRef ? shortRef(row.sourceRef) : 'View' }}</a>
+                           [attr.aria-label]="'Open journal entry for ' + (row.postingDate | appDate)">{{ shortRef(row.sourceRef) === '—' ? 'View' : shortRef(row.sourceRef) }}</a>
                       } @else {
                         {{ shortRef(row.sourceRef) }}
                       }
                     </td>
-                    <td class="text-muted">{{ row.lineMemo ?? '' }}</td>
+                    <td class="text-muted">{{ row.lineMemo | withoutIds }}</td>
                     <td class="num">
                       @if (+(row.debit ?? 0) !== 0) {
                         {{ fmtMoney(row.debit) }}

@@ -57,7 +57,7 @@
                     [ngModel]="selectedDimensionUid()"
                     (ngModelChange)="onDimensionChange($event)">
               @for (d of dimensions(); track d.uid) {
-                <option [value]="d.uid">{{ d.name }} ({{ d.slot }})</option>
+                <option [value]="d.uid">{{ d.name }}</option>
               }
             </select>
           </div>

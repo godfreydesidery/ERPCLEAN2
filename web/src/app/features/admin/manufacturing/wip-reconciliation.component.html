@@ -4,8 +4,7 @@
       <h1>WIP Reconciliation</h1>
       <p class="subtitle">
         <i class="bi bi-bank me-1" aria-hidden="true"></i>
-        Reconciles the sum of open work-order WIP (RELEASED/IN_PROGRESS/COMPLETED)
-        against the WIP Inventory GL account (1320).
+        Compares the work in progress on open work orders with the work in progress account (1320) in the ledger.
       </p>
     </div>
   </header>
@@ -19,7 +18,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -95,14 +94,13 @@
                 <div class="small text-muted">Computed WIP (open work orders)</div>
                 <div class="font-monospace fs-5">{{ +r.computed | number:'1.2-4' }}</div>
                 <div class="small text-muted mt-1">
-                  Sum of (wip_debit_total - wip_credit_total) for
-                  RELEASED / IN_PROGRESS / COMPLETED orders
+                  Costs added less costs taken out, for orders released, in progress or completed
                 </div>
               </div>
               <div class="col-sm-6">
                 <div class="small text-muted">Expected (GL 1320 balance)</div>
                 <div class="font-monospace fs-5">{{ +r.expected | number:'1.2-4' }}</div>
-                <div class="small text-muted mt-1">WIP_INVENTORY account balance</div>
+                <div class="small text-muted mt-1">Balance of the work in progress account</div>
               </div>
               <div class="col-12">
                 <hr class="my-1" />
