@@ -8,6 +8,7 @@ import { NotificationTypeDto } from './models/notifications.model';
 import { NotificationsService } from './notifications.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { channelText } from './notification-channels';
 /**
  * Admin: notification type catalogue — list + per-company enable/disable toggle.
  * Route: /admin/notification-types
@@ -19,6 +20,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
   styleUrl: './notification-types.component.scss',
 })
 export class NotificationTypesComponent {
+  protected readonly channelText = channelText;
   private readonly svc = inject(NotificationsService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
