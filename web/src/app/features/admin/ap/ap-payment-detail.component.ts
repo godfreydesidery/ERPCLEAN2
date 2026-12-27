@@ -8,6 +8,8 @@ import { ApPaymentDto } from './models/ap.model';
 import { ApService } from './ap.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * AP Payment detail view. Loaded by uid. Gated AP.VIEW.
  *
@@ -17,7 +19,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-ap-payment-detail',
-  imports: [EnumLabelPipe, RouterLink, FormsModule],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, FormsModule],
   templateUrl: './ap-payment-detail.component.html',
   styleUrl: './ap-payment-detail.component.scss',
 })
@@ -89,10 +91,7 @@ export class ApPaymentDetailComponent {
     });
   }
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

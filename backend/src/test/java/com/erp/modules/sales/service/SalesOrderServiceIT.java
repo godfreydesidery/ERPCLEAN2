@@ -196,6 +196,18 @@ class SalesOrderServiceIT extends PostgresIntegrationTest {
         // Send allocates QUOTE-####
         setCtx();
         QuotationDto sent = quotationService.send(quote.uid());
+
+        // The list search covers number and customer name, whatever the case (#563 W14).
+        org.springframework.data.domain.Pageable first =
+                org.springframework.data.domain.PageRequest.of(0, 50);
+        String customerPart = quotationService.getByUid(quote.uid()).customerName().toUpperCase();
+        assertThat(quotationService.list(company.getId(), " " + customerPart + " ", first))
+                .extracting(QuotationDto::uid).contains(quote.uid());
+        assertThat(quotationService.list(company.getId(), sent.quoteNumber().toLowerCase(), first))
+                .extracting(QuotationDto::uid).containsExactly(quote.uid());
+        assertThat(quotationService.list(company.getId(), "no such customer", first)).isEmpty();
+        assertThat(quotationService.list(company.getId(), null, first))
+                .extracting(QuotationDto::uid).contains(quote.uid());
         assertThat(sent.status()).isEqualTo(QuotationStatus.SENT.name());
         assertThat(sent.quoteNumber()).startsWith("QUOTE-");
 

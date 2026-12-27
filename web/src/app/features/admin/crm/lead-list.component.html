@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -53,7 +53,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New lead" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createLeadForm"
+      <form appRequiredFields id="createLeadForm"
             (ngSubmit)="create()" aria-label="Create lead">
         <div>
           <div class="row g-2 mb-2">
@@ -61,7 +61,7 @@
               <label class="form-label small text-muted mb-1" for="newDisplayName">
                 Name <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="newDisplayName" name="newDisplayName" type="text" class="form-control"
+              <input id="newDisplayName" required name="newDisplayName" type="text" class="form-control"
                      placeholder="Lead / contact name"
                      [ngModel]="newDisplayName()" (ngModelChange)="newDisplayName.set($event)"
                      [disabled]="saving()" autocomplete="off" />
@@ -183,7 +183,7 @@
                     <td class="mono">{{ row.leadNumber }}</td>
                     <td>{{ row.displayName }}</td>
                     <td class="small text-muted">{{ row.companyName ?? '—' }}</td>
-                    <td class="small">{{ row.leadSource }}</td>
+                    <td class="small">{{ row.leadSource | enumLabel }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--warn]="row.leadStatus === 'NEW'"

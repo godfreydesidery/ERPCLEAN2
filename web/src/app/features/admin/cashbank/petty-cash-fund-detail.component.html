@@ -15,7 +15,7 @@
   </div>
 
   @if (!canManage() && isNewMode()) {
-    <div class="alert alert-warning" role="alert">You do not have permission to create a petty cash fund (PETTY_CASH.MANAGE).</div>
+    <div class="alert alert-warning" role="alert">You do not have permission to create a petty cash fund.</div>
   }
 
   <!-- Detail-mode loading / error / forbidden -->
@@ -280,7 +280,7 @@
                     @for (t of transactions(); track t.uid) {
                       <tr>
                         <td class="mono">{{ t.txnNumber }}</td>
-                        <td>{{ t.txnDate }}</td>
+                        <td class="text-nowrap">{{ t.txnDate | appDate }}</td>
                         <td>
                           <span class="status-tag"
                                 [class.status-tag--ok]="t.txnType === 'REPLENISHMENT'"

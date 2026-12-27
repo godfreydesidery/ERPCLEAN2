@@ -8,6 +8,9 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { AccountDto, GlConfigDto, SetGlConfigRequest } from './models/gl.model';
 import { GlService } from './gl.service';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ledgerLabel } from './journal-source-link';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * GL posting accounts configuration. Gated GL.MANAGE.
@@ -16,11 +19,12 @@ import { GlService } from './gl.service';
  */
 @Component({
   selector: 'app-gl-config',
-  imports: [FormsModule],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule],
   templateUrl: './gl-config.component.html',
   styleUrl: './gl-config.component.scss',
 })
 export class GlConfigComponent {
+  protected readonly ledgerLabel = ledgerLabel;
   private readonly glService = inject(GlService);
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
@@ -42,6 +46,10 @@ export class GlConfigComponent {
 
   // ── Set config form ────────────────────────────────────────────────────────
   readonly showSetForm = signal(false);
+  /** True while the form adds a use, false while it changes an existing one. */
+  readonly adding = signal(false);
+  /** The uses with no account yet, sorted by name. Empty when all are set or it cannot be read. */
+  readonly unsetKeys = signal<string[]>([]);
   readonly setConfigKey = signal('');
   readonly setAccountUid = signal('');
   readonly setting = signal(false);
@@ -83,6 +91,11 @@ export class GlConfigComponent {
       },
       error: () => this.configsState.set('error'),
     });
+    this.glService.listUnsetConfigKeys(companyId).subscribe({
+      next: (keys) =>
+        this.unsetKeys.set([...keys].sort((a, b) => ledgerLabel(a).localeCompare(ledgerLabel(b)))),
+      error: () => this.unsetKeys.set([]),
+    });
   }
 
   private loadAccounts(companyId: string): void {
@@ -99,6 +112,8 @@ export class GlConfigComponent {
   onCompanyChange(id: string): void {
     this.selectedCompanyId.set(id);
     this.configs.set([]);
+    this.unsetKeys.set([]);
+    this.showSetForm.set(false);
     this.accounts.set([]);
     if (id) {
       this.loadConfigs(id);
@@ -106,10 +121,19 @@ export class GlConfigComponent {
     }
   }
 
+  openAddForm(): void {
+    this.adding.set(true);
+    this.setConfigKey.set('');
+    this.setAccountUid.set('');
+    this.setError.set(null);
+    this.showSetForm.set(true);
+  }
+
   openSetForm(configKey: string): void {
+    this.adding.set(false);
     const existing = this.configs().find((c) => c.configKey === configKey);
     this.setConfigKey.set(configKey);
-    this.setAccountUid.set(existing?.accountId ?? '');
+    this.setAccountUid.set(this.accounts().find((a) => a.id === existing?.accountId)?.uid ?? '');
     this.setError.set(null);
     this.showSetForm.set(true);
   }
@@ -124,8 +148,12 @@ export class GlConfigComponent {
     const configKey = String(this.setConfigKey() ?? '').trim();
     const accountUid = String(this.setAccountUid() ?? '').trim();
 
-    if (!configKey || !accountUid) {
-      this.setError.set('Config key and account are required.');
+    if (!configKey) {
+      this.setError.set('Choose what the account is used for.');
+      return;
+    }
+    if (!accountUid) {
+      this.setError.set('Choose an account.');
       return;
     }
 
@@ -155,7 +183,7 @@ export class GlConfigComponent {
       next: () => {
         this.setting.set(false);
         this.showSetForm.set(false);
-        this.alerts.success('Posting account saved', configKey);
+        this.alerts.success('Posting account saved', ledgerLabel(configKey));
         this.loadConfigs(companyId);
       },
       error: (err) => {

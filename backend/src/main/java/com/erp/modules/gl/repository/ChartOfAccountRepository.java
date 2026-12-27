@@ -22,6 +22,15 @@ public interface ChartOfAccountRepository extends JpaRepository<ChartOfAccount, 
 
     Page<ChartOfAccount> findByCompanyId(Long companyId, Pageable pageable);
 
+    /** {@code pattern}: a lower-cased LIKE pattern ('!' escapes), matched on "code name". */
+    @Query("""
+            SELECT a FROM ChartOfAccount a
+            WHERE a.companyId = :companyId
+              AND LOWER(CONCAT(a.accountCode, ' ', a.name)) LIKE :pattern ESCAPE '!'
+            """)
+    Page<ChartOfAccount> search(@Param("companyId") Long companyId,
+                                @Param("pattern") String pattern, Pageable pageable);
+
     /** Single-column projection for ScopeGuard case "account" (ADR-0013 D-10). */
     @Query("SELECT a.companyId FROM ChartOfAccount a WHERE a.uid = :uid")
     Optional<Long> findCompanyIdByUid(@Param("uid") String uid);

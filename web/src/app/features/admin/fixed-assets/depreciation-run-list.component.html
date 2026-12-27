@@ -3,7 +3,7 @@
     <h1 class="h4 mb-1">Depreciation Runs</h1>
     <p class="subtitle">
       <i class="bi bi-calendar3 me-1" aria-hidden="true"></i>
-      Posted depreciation runs per fiscal period. Each run is idempotent per company + period.
+      Depreciation posted for each fiscal period. A company has one run for each period.
     </p>
   </header>
 
@@ -90,7 +90,7 @@
                   <tr>
                     <td class="mono">{{ run.runNumber }}</td>
                     <td class="small">{{ periodLabel(run.fiscalPeriodId) }}</td>
-                    <td class="small text-muted">{{ run.postingDate }}</td>
+                    <td class="text-nowrap small text-muted">{{ run.postingDate | appDate }}</td>
                     <td>
                       <span class="status-tag status-tag--ok">
                         <span class="status-tag__dot" aria-hidden="true"></span>{{ run.status | enumLabel }}
@@ -98,7 +98,7 @@
                     </td>
                     <td class="num mono">{{ run.currency }} {{ +run.totalChargeAmount | number:'1.2-2' }}</td>
                     <td class="num">{{ run.assetCount }}</td>
-                    <td class="small text-muted">{{ run.executedAt.substring(0, 16) }}</td>
+                    <td class="text-nowrap small text-muted">{{ run.executedAt | appDate:'datetime' }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/depreciation-runs/uid', run.uid]"

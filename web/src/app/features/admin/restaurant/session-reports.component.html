@@ -14,12 +14,12 @@
     <form class="erp-card mb-3" (ngSubmit)="search()" aria-label="Find sessions">
       <div class="erp-card__body">
         <div class="row g-2 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="sr-from">From date <span class="text-danger" aria-hidden="true">*</span></label>
             <input id="sr-from" name="sr-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" required />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="sr-to">To date <span class="text-danger" aria-hidden="true">*</span></label>
             <input id="sr-to" name="sr-to" type="date" class="form-control"
                    [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" required />
@@ -27,7 +27,8 @@
           @if (branchOptions().length > 1) {
             <div class="col-sm-6 col-lg-2">
               <label class="form-label" for="sr-branch">Branch <span class="text-muted small">(optional)</span></label>
-              <app-uid-picker id="sr-branch" name="sr-branch" [(ngModel)]="branchUid"
+              <app-uid-picker id="sr-branch" name="sr-branch" [ngModel]="branchUid()"
+                              (ngModelChange)="onBranchChange($event)"
                               [options]="branchOptions()" placeholder="All branches" />
             </div>
           }
@@ -104,10 +105,10 @@
                   <td>{{ r.branchName }}</td>
                   <td>{{ r.tillName }}</td>
                   <td>{{ r.cashierName }}</td>
-                  <td>{{ r.openedAt | appDate:'datetime' }}</td>
-                  <td>{{ r.closedAt ? (r.closedAt | appDate:'datetime') : '—' }}</td>
+                  <td class="text-nowrap">{{ r.openedAt | appDate:'datetime' }}</td>
+                  <td class="text-nowrap">{{ r.closedAt ? (r.closedAt | appDate:'datetime') : '—' }}</td>
                   <td>{{ statusLabel(r.status) }}</td>
-                  <td class="num">{{ fmtMoney(r.salesAmount) }}</td>
+                  <td class="num">{{ r.salesAmount === null ? 'Hidden' : fmtMoney(r.salesAmount) }}</td>
                   <td class="num">{{ r.salesCount }}</td>
                 </tr>
               }

@@ -6,6 +6,7 @@ import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import {
   ApprovalPolicyDto,
+  ApproverRoleDto,
   ApprovalRequestDto,
   CreateApprovalPolicyRequest,
   DecideRequest,
@@ -34,6 +35,11 @@ export class ApprovalsService {
   private readonly requestBase = `${environment.apiBaseUrl}/approvals/requests`;
 
   // ── Approval Policies ──────────────────────────────────────────────────────
+
+  /** The roles a step can name; readable by anyone who may open the policies. */
+  listApproverRoles(): Observable<ApproverRoleDto[]> {
+    return this.http.get<ApproverRoleDto[]>(`${this.policyBase}/approver-roles`);
+  }
 
   listPolicies(companyId: string, documentType?: string, page = 0, size = 20): Observable<ApprovalPolicyPage> {
     let params = new HttpParams()

@@ -105,10 +105,9 @@
       Failed to load routes. <button class="btn btn-link btn-sm p-0 ms-1" type="button" (click)="load(currentPage())">Retry</button>
     </div>
   } @else if (isEmpty()) {
-    <div class="erp-empty">
-      <i class="bi bi-signpost-split" aria-hidden="true"></i>
+    <app-empty-list icon="bi-signpost-split" [filtered]="!!searchQ().trim()" (cleared)="clearSearch()">
       No routes found.
-    </div>
+    </app-empty-list>
   } @else {
     <!-- ── Table ─────────────────────────────────────────────────────────── -->
     <div class="erp-table-wrap">

@@ -77,6 +77,20 @@ describe('JournalEntryDetailComponent — reversal', () => {
     expect(again.fixture.componentInstance.canReverse()).toBe(false);
   });
 
+  it('shows line amounts and totals with thousands separators (W2)', async () => {
+    const { fixture } = await create({
+      ...MANUAL,
+      lines: [
+        { ...MANUAL.lines[0], debitAmount: '12566500' },
+        { ...MANUAL.lines[1], creditAmount: '12566500' },
+      ],
+    });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text.match(/12,566,500\.00/g)?.length).toBe(4);
+    expect(text).not.toContain('12566500');
+    expect(fixture.componentInstance.isBalanced()).toBe(true);
+  });
+
   it('has no axe violations with the reversal form open', async () => {
     const { fixture } = await create(MANUAL);
     fixture.componentInstance.openReverseForm();
@@ -101,6 +115,6 @@ describe('JournalEntryDetailComponent — source document link (F-32)', () => {
   it('shows plain text, no link, for a source with no detail screen', async () => {
     const { fixture } = await create({ ...MANUAL, sourceType: 'SALES_REVERSAL', sourceRef: '01HZZZZZZZZZZZZZZZZZZZZZZZ' });
     expect(fixture.componentInstance.sourceRoute()).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('01HZZZZZZZZZ…');
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('01HZZZZZZZZZ');
   });
 });

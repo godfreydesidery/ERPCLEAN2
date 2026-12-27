@@ -36,6 +36,11 @@ import { ProductModel } from '../models/product.model';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const DEFAULT_TS_SIZE = 20;
@@ -54,7 +59,7 @@ const DEFAULT_TS_SIZE = 20;
  */
 @Component({
   selector: 'app-project-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -112,7 +117,7 @@ export class ProjectDetailComponent {
   readonly tsPage = signal(0);
   readonly showTimesheetForm = signal(false);
   readonly tsUserId = signal('');
-  readonly tsWorkDate = signal('');
+  readonly tsWorkDate = signal(todayLocal());
   readonly tsHours = signal('');
   readonly tsBillable = signal(false);
   readonly tsRate = signal('');
@@ -139,8 +144,14 @@ export class ProjectDetailComponent {
 
   // ── Picker option lists ────────────────────────────────────────────────────
   readonly pickerCustomers = signal<CustomerModel[]>([]);
+  /** Why the customer list could not be loaded, or null. */
+  readonly customersState = signal<LookupFailure | null>(null);
   readonly pickerUsers = signal<User[]>([]);
+  /** Why the user list could not be loaded, or null. */
+  readonly usersState = signal<LookupFailure | null>(null);
   readonly pickerProducts = signal<ProductModel[]>([]);
+  /** Why the product list could not be loaded, or null. */
+  readonly productsState = signal<LookupFailure | null>(null);
   /** Company whose catalogue backs the product picker — kept so searchProducts can scope its query. */
   private readonly pickerCompanyId = signal('');
 
@@ -256,23 +267,26 @@ export class ProjectDetailComponent {
       error: () => undefined,
     });
     // Users are not scoped to company
+    this.usersState.set(null);
     this.userService.list().subscribe({
       next: (rows) => this.pickerUsers.set(rows),
-      error: () => undefined,
+      error: (err: unknown) => this.usersState.set(lookupFailure(err)),
     });
   }
 
   private loadPickerOptions(companyId: string): void {
     this.pickerCompanyId.set(companyId);
+    this.customersState.set(null);
     this.customerService.list(companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => this.pickerCustomers.set(rows),
-      error: () => undefined,
+      error: (err: unknown) => this.customersState.set(lookupFailure(err)),
     });
     // A SEED for the product picker, not the catalogue — everything past this first page is
     // reached by typing, which goes to the server via searchProducts.
+    this.productsState.set(null);
     this.productService.list(companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => this.pickerProducts.set(rows),
-      error: () => undefined,
+      error: (err: unknown) => this.productsState.set(lookupFailure(err)),
     });
   }
 
@@ -455,7 +469,7 @@ export class ProjectDetailComponent {
 
   private resetTimesheetForm(): void {
     this.tsUserId.set('');
-    this.tsWorkDate.set('');
+    this.tsWorkDate.set(todayLocal());
     this.tsHours.set('');
     this.tsBillable.set(false);
     this.tsRate.set('');
@@ -467,7 +481,7 @@ export class ProjectDetailComponent {
     const userId = this.tsUserId().trim();
     const workDate = this.tsWorkDate().trim();
     const hours = this.tsHours().trim();
-    if (!userId) { this.tsFormError.set('User ID is required.'); return; }
+    if (!userId) { this.tsFormError.set('Staff member is required.'); return; }
     if (!workDate) { this.tsFormError.set('Work date is required.'); return; }
     if (!hours) { this.tsFormError.set('Hours is required.'); return; }
 
@@ -585,7 +599,7 @@ export class ProjectDetailComponent {
 
   userDisplayName(userId: string): string {
     const u = this.userById().get(String(userId));
-    return u ? u.displayName : userId;
+    return u ? u.displayName : '—';
   }
 
   private messageFrom(err: unknown, fallback: string): string {

@@ -98,18 +98,32 @@ class GLPostingSafeInvokerTenderSplitTest {
     void serviceCharge_isCreditedToItsOwnAccount_andRevenueIsTheRest() {
         invoker.postSaleWithTendersInNewTx(CO, 1L, "INV", "TZS", new BigDecimal("15576"),
                 new BigDecimal("13200"), new BigDecimal("2376"), true, List.of(),
-                LocalDate.of(2026, 12, 26), null, null, null, null, new BigDecimal("1200"));
+                LocalDate.of(2026, 12, 26), null, null, null, null, new BigDecimal("1200"), "SI-0042");
 
         assertThat(line(SERVICE).creditAmount()).isEqualByComparingTo("1200");
         assertThat(line(REVENUE).creditAmount()).isEqualByComparingTo("12000");
         assertBalanced();
     }
 
+    /** #563 W19: the journal names the invoice number; the record id stays in the source ref only. */
+    @Test
+    void description_namesTheInvoiceNumber_neverTheRecordId() {
+        String uid = "01JABCDEFGHJKMNPQRSTVWXYZ0";
+        for (String number : new String[] {"SI-0042", null}) {
+            invoker.postSaleWithTendersInNewTx(CO, 1L, uid, "TZS", new BigDecimal("11800"),
+                    new BigDecimal("10000"), new BigDecimal("1800"), true, List.of(),
+                    LocalDate.of(2026, 12, 26), null, null, null, null, null, number);
+            assertThat(draft.getValue().description())
+                    .isEqualTo(number == null ? "Sale" : "Sale SI-0042");
+            assertThat(draft.getValue().sourceRef()).isEqualTo(uid);
+        }
+    }
+
     @Test
     void noServiceCharge_postsTheSameLinesAsBefore() {
         invoker.postSaleWithTendersInNewTx(CO, 1L, "INV", "TZS", new BigDecimal("14160"),
                 new BigDecimal("12000"), new BigDecimal("2160"), true, List.of(),
-                LocalDate.of(2026, 12, 26), null, null, null, null, BigDecimal.ZERO);
+                LocalDate.of(2026, 12, 26), null, null, null, null, BigDecimal.ZERO, null);
         List<LineDraft> withZero = draft.getValue().lines();
         invoker.postSaleWithTendersInNewTx(CO, 1L, "INV", "TZS", new BigDecimal("14160"),
                 new BigDecimal("12000"), new BigDecimal("2160"), true, List.of(),

@@ -13,6 +13,8 @@ import { FiscalPeriodDto } from '../gl/models/gl.model';
 import { GlService } from '../gl/gl.service';
 import { FixedAssetsService } from './fixed-assets.service';
 import { DepreciationRunDto, DepreciationRunPreviewDto, RunDepreciationRequest } from './models/fixed-assets.model';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { formatDate, todayLocal } from '../../../shared/date.util';
 
 /**
  * Depreciation preview + post screen. Route: /admin/depreciation-runs/post
@@ -22,7 +24,7 @@ import { DepreciationRunDto, DepreciationRunPreviewDto, RunDepreciationRequest }
  */
 @Component({
   selector: 'app-depreciation-post',
-  imports: [FormsModule, RouterLink, DecimalPipe],
+  imports: [ReferencePickerComponent, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './depreciation-post.component.html',
   styleUrl: './depreciation-post.component.scss',
 })
@@ -45,7 +47,7 @@ export class DepreciationPostComponent {
 
   // ── Form ──────────────────────────────────────────────────────────────────────
   readonly fFiscalPeriodUid = signal('');
-  readonly fPostingDate = signal('');
+  readonly fPostingDate = signal(todayLocal());
 
   // ── Preview ───────────────────────────────────────────────────────────────────
   readonly preview = signal<DepreciationRunPreviewDto | null>(null);
@@ -101,14 +103,14 @@ export class DepreciationPostComponent {
 
   periodLabel(fiscalPeriodId: string): string {
     const p = this.periodById().get(fiscalPeriodId);
-    return p ? `Period ${p.periodNo} (${p.startDate})` : fiscalPeriodId;
+    return p ? `Period ${p.periodNo} (${formatDate(p.startDate)})` : '—';
   }
 
   runPreview(): void {
     const companyId = this.selectedCompanyId();
     const fiscalPeriodUid = this.fFiscalPeriodUid().trim();
     if (!companyId) { this.previewError.set('Select a company.'); return; }
-    if (!fiscalPeriodUid) { this.previewError.set('Fiscal period UID is required.'); return; }
+    if (!fiscalPeriodUid) { this.previewError.set('Accounting period is required.'); return; }
 
     this.previewing.set(true);
     this.previewError.set(null);
@@ -132,7 +134,7 @@ export class DepreciationPostComponent {
     const postingDate = this.fPostingDate().trim();
 
     if (!companyId) { this.postError.set('Select a company.'); return; }
-    if (!fiscalPeriodUid) { this.postError.set('Fiscal period UID is required.'); return; }
+    if (!fiscalPeriodUid) { this.postError.set('Accounting period is required.'); return; }
     if (!postingDate) { this.postError.set('Posting date is required.'); return; }
     const ok = await this.confirmDialog.confirm({
       title: 'Post this depreciation run?',

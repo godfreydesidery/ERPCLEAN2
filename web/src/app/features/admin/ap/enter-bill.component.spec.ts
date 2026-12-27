@@ -492,7 +492,7 @@ describe('EnterBillComponent', () => {
     fixture.detectChanges();
 
     const el: HTMLElement = fixture.nativeElement;
-    expect(el.textContent).toContain('Goods Receipt Line');
+    expect(el.textContent).toContain('Goods receipt line');
     // The picker is a real labelled <select>, not a uid text box.
     const picker = el.querySelector<HTMLSelectElement>('select[aria-labelledby="grLineLabel_0"]');
     expect(picker).not.toBeNull();

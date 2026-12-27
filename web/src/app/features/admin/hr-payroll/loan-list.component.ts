@@ -19,6 +19,11 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -29,7 +34,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-loan-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent, CurrencySelectComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './loan-list.component.html',
   styleUrl: './loan-list.component.scss',
 })
@@ -52,6 +57,8 @@ export class LoanListComponent {
 
   // ── Employee picker options ────────────────────────────────────────────────
   readonly employeeOptions = signal<UidOption[]>([]);
+  /** Why the employee list could not be loaded, or null. */
+  readonly employeesState = signal<LookupFailure | null>(null);
   /** Map from employee uid → employee id (numeric string), for request building. */
   private readonly employeeIdByUid = new Map<string, string>();
 
@@ -62,7 +69,7 @@ export class LoanListComponent {
   readonly fPrincipalAmount = signal('');
   readonly fInstallmentAmount = signal('');
   readonly fGlAccountId = signal('');
-  readonly fStartDate = signal('');
+  readonly fStartDate = signal(todayLocal());
   readonly fCurrency = signal('TZS');
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -126,6 +133,7 @@ export class LoanListComponent {
   }
 
   private loadEmployeeOptions(companyId: string): void {
+    this.employeesState.set(null);
     this.hrService.listEmployees(companyId, 0, 500).subscribe({
       next: ({ rows }) => {
         this.employeeIdByUid.clear();
@@ -140,7 +148,7 @@ export class LoanListComponent {
             })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.employeesState.set(lookupFailure(err)),
     });
   }
 
@@ -173,7 +181,7 @@ export class LoanListComponent {
     this.fPrincipalAmount.set('');
     this.fInstallmentAmount.set('');
     this.fGlAccountId.set('');
-    this.fStartDate.set('');
+    this.fStartDate.set(todayLocal());
     this.fCurrency.set('TZS');
   }
 
@@ -191,10 +199,10 @@ export class LoanListComponent {
     const startDate = this.fStartDate().trim();
 
     if (!employeeUid) { this.formError.set('Employee is required.'); return; }
-    if (!employeeId) { this.formError.set('Could not resolve employee ID — please re-select the employee.'); return; }
+    if (!employeeId) { this.formError.set('Choose the employee again.'); return; }
     if (!principalAmount || parseFloat(principalAmount) <= 0) { this.formError.set('Principal amount must be positive.'); return; }
     if (!installmentAmount || parseFloat(installmentAmount) <= 0) { this.formError.set('Installment amount must be positive.'); return; }
-    if (!glAccountId) { this.formError.set('GL Account ID is required.'); return; }
+    if (!glAccountId) { this.formError.set('Loan account is required.'); return; }
     if (!startDate) { this.formError.set('Start date is required.'); return; }
 
     this.saving.set(true);

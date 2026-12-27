@@ -13,6 +13,7 @@ import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-pi
 import { formatMoney } from '../../../shared/money.util';
 import { MassPriceChangeRequest, MassPriceChangeResult, PriceChangeType } from './mass-price-change.model';
 import { MassPriceChangeService } from './mass-price-change.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * Rule-based mass price change: preview (dryRun) then apply a PERCENT/AMOUNT/SET change across
@@ -24,7 +25,7 @@ import { MassPriceChangeService } from './mass-price-change.service';
  */
 @Component({
   selector: 'app-mass-price-change',
-  imports: [FormsModule, UidPickerComponent],
+  imports: [RequiredFieldsDirective, FormsModule, UidPickerComponent],
   templateUrl: './mass-price-change.component.html',
   styleUrl: './mass-price-change.component.scss',
 })

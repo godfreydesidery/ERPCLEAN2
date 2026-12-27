@@ -494,9 +494,9 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
           title: Text(ctx.l10n.returnConfirmTitle),
           content: Text(_asVoucher
-              ? ctx.l10n.vchReturnConfirm('$count', amount)
+              ? ctx.l10n.vchReturnConfirm(count, amount)
               : (ref.read(rewardsProvider('')).value?.any ?? false)
-                  ? '${ctx.l10n.rwdReturnConfirm('$count', amount)}\n\n${ctx.l10n.rwdReturnNote}'
+                  ? '${ctx.l10n.rwdReturnConfirm(count, amount)}\n\n${ctx.l10n.rwdReturnNote}'
                   : ctx.l10n.returnConfirmBody(count, amount)),
           actions: [
             TextButton(

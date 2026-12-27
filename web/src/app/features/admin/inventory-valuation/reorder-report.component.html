@@ -133,7 +133,7 @@
           <p class="text-muted small mb-3">
             Branch: {{ r.branchName ?? 'All branches' }}
             @if (r.supplierName) { · Supplier: {{ r.supplierName }} }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           @if (canSelect() && r.rows.length > 0) {

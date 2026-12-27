@@ -45,6 +45,7 @@
                             [(ngModel)]="branchUid"
                             [options]="branchOptions()"
                             placeholder="All branches" />
+            <app-lookup-notice [state]="branchesFailure()" what="branch" />
           </div>
           <div class="col-auto">
             <button type="button" class="btn btn-primary"
@@ -148,10 +149,10 @@
 
           <h2 class="h5">Profitability</h2>
           <p class="text-muted small mb-3">
-            {{ r.fromDate }} to {{ r.toDate }}
+            {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             · Branch: {{ r.branchName ?? 'All branches' }}
             · Currency: {{ r.currency }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <!-- The summary the manager asked for: the whole period on one line, before the detail. -->

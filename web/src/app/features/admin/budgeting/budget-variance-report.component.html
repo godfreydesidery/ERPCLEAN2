@@ -58,6 +58,7 @@
                                 [options]="fiscalYearOptions()"
                                 placeholder="Select fiscal year"
                                 [required]="true" />
+                <app-lookup-notice [state]="fiscalYearsState()" what="fiscal year" />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="fFromPeriod">From Period</label>
@@ -82,11 +83,11 @@
                 </select>
               </div>
               <div class="erp-field">
-                <label class="form-label" for="fCostCentreUid">Cost Centre UID (optional)</label>
-                <input id="fCostCentreUid" name="fCostCentreUid" type="text" class="form-control"
-                       placeholder="Leave blank for all"
-                       [ngModel]="fCostCentreUid()" (ngModelChange)="fCostCentreUid.set($event)"
-                       autocomplete="off" />
+                <label class="form-label" for="fCostCentreUid">Cost centre (optional)</label>
+                <app-reference-picker id="fCostCentreUid" name="fCostCentreUid" kind="costCentre" valueKey="uid"
+                                      [companyId]="selectedCompanyId()"
+                                      [ngModel]="fCostCentreUid()" (ngModelChange)="fCostCentreUid.set($event)"
+                                      placeholder="All cost centres" />
               </div>
             </div>
             <div class="mt-3">
@@ -128,7 +129,7 @@
           @if (r.header.noApprovedBudget) {
             <div class="alert alert-warning d-flex align-items-center gap-2" role="alert">
               <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-              <span>No <strong>APPROVED</strong> budget version found for this scope — all budget amounts are zero.</span>
+              <span>There is no approved budget for this choice, so every budget amount shows as zero.</span>
             </div>
           }
 
@@ -206,7 +207,7 @@
                     <tr>
                       <td class="mono small">{{ row.accountCode }}</td>
                       <td class="small">{{ row.accountName }}</td>
-                      <td class="small text-muted">{{ row.accountType }}</td>
+                      <td class="small text-muted">{{ row.accountType | enumLabel }}</td>
                       <td class="small text-muted">{{ row.costCentreValueName ?? '—' }}</td>
                       <td class="num mono small">{{ +row.budgetAmount | number:'1.2-2' }}</td>
                       <td class="num mono small">{{ +row.actualAmount | number:'1.2-2' }}</td>

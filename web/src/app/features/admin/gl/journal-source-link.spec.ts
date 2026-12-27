@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { shortRef, sourceDocumentRoute } from './journal-source-link';
+import { ledgerLabel, shortRef, sourceDocumentRoute, withoutIds } from './journal-source-link';
 
 describe('journal source links (F-32)', () => {
   it('maps a sale journal to its sales invoice', () => {
@@ -18,8 +18,21 @@ describe('journal source links (F-32)', () => {
     expect(sourceDocumentRoute('SALES', null)).toBeNull();
   });
 
-  it('shortens long refs for display', () => {
-    expect(shortRef('01HZZZZZZZZZZZZZZZZZZZZZZZ')).toBe('01HZZZZZZZZZ…');
+  it('never shows a record id, and keeps the words around it', () => {
+    const id = '01HZZZZZZZZZZZZZZZZZZZZZZZ';
+    expect(withoutIds(`Purchase return PR-7 [${id}]: torn bags`)).toBe('Purchase return PR-7: torn bags');
+    expect(withoutIds(`Reversal of entry ${id} — wrong account`)).toBe('Reversal of entry — wrong account');
+    expect(withoutIds('Sale INV-1')).toBe('Sale INV-1');
+    expect(withoutIds(null)).toBe('');
+  });
+
+  it('puts ledger codes in words', () => {
+    expect(ledgerLabel('COGS')).toBe('COGS');
+    expect(ledgerLabel('UNREALIZED_FX_LOSS')).toBe('Unrealized FX loss');
+  });
+
+  it('shows a reference only when staff would know it', () => {
+    expect(shortRef('01HZZZZZZZZZZZZZZZZZZZZZZZ')).toBe('—');
     expect(shortRef('INV-1')).toBe('INV-1');
     expect(shortRef(null)).toBe('—');
   });

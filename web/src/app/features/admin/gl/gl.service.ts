@@ -65,6 +65,10 @@ export class GlService {
 
   // ── Accounts ──────────────────────────────────────────────────────────────
 
+  /**
+   * The server's account list has no search, so a typed search reads every page and matches the
+   * code and name here; the result comes back as one page.
+   */
   listAccounts(
     companyId: string,
     q?: string,
@@ -355,6 +359,11 @@ export class GlService {
 
   setConfig(request: SetGlConfigRequest): Observable<GlConfigDto> {
     return this.http.post<GlConfigDto>(`${this.base}/configs`, request);
+  }
+
+  /** The uses with no posting account yet, for the "Add" form. */
+  listUnsetConfigKeys(companyId: string): Observable<string[]> {
+    return this.http.get<string[]>(`${this.base}/configs/unset-keys`, { params: { companyId } });
   }
 
   // ── Trial Balance ─────────────────────────────────────────────────────────

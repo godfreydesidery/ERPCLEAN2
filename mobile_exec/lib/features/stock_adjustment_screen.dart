@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
@@ -23,7 +25,7 @@ class StockAdjustmentScreen extends StatefulWidget {
 
 class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
   ProductItem? _product;
-  int _delta = 0;
+  double _delta = 0;
   AdjustReason? _reason;
   List<AdjustReason> _reasons = const [];
   final _note = TextEditingController();
@@ -34,6 +36,15 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
   /// on the way out — the owner counts cartons, the ledger records pieces.
   List<TxUnit> _units = const [];
   TxUnit? _unit;
+
+  /// The stock this adjustment will act on. Null while it loads, when the user
+  /// may not see stock, or when it could not be read.
+  AdjustTarget? _target;
+
+  /// The place picked, for an item kept in more than one.
+  AdjustPlace? _place;
+
+  bool get _needsPlace => _target?.places.isNotEmpty ?? false;
 
   @override
   void dispose() {
@@ -46,10 +57,12 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
       _delta != 0 &&
       _reason != null &&
       _unit != null &&
+      (!_needsPlace || _place != null) &&
       !_busy;
 
   /// The signed change in BASE units — what actually gets posted.
-  double get _deltaInBase => (_unit?.factor ?? 1) * _delta;
+  double get _deltaInBase =>
+      double.parse(((_unit?.factor ?? 1) * _delta).toStringAsFixed(6));
 
   /// The reasons that fit the direction of the change.
   List<AdjustReason> get _choices =>
@@ -60,7 +73,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
       _delta < 0 &&
       !_reasons.any((r) => r.code == 'DAMAGE' && r.allowDecrease);
 
-  void _setDelta(int value) => setState(() {
+  void _setDelta(double value) => setState(() {
         _delta = value;
         if (!(_reason?.allows(value) ?? true)) _reason = null;
       });
@@ -95,11 +108,27 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
         _reasons = reasons;
         _reason = null;
         _delta = 0;
+        _target = null;
+        _place = null;
       });
+      unawaited(_loadTarget(p));
     } on ApiException catch (e) {
       if (mounted) _showError(e.message);
     } catch (_) {
       if (mounted) _showError('Could not load the details of ${p.name}.');
+    }
+  }
+
+  /// Loaded beside the form, never in its way: an adjustment can be posted
+  /// without it.
+  Future<void> _loadTarget(ProductItem p) async {
+    final scope = AppScope.of(context);
+    if (!scope.session.can('STOCK.VIEW')) return;
+    try {
+      final t = await scope.stock.adjustTarget(p);
+      if (mounted && identical(_product, p)) setState(() => _target = t);
+    } catch (_) {
+      // No figure is better than a wrong one.
     }
   }
 
@@ -130,16 +159,18 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
             quantity: _deltaInBase,
             reasonCode: _reason!.code,
             note: _note.text.trim(),
+            locationUid: _place?.uid,
           );
       if (!mounted) return;
-      final entered = '${_delta > 0 ? '+' : ''}$_delta ${unit.code}';
+      final entered = '${_delta > 0 ? '+' : ''}${exactQty(_delta)} ${unit.code}';
       final posted = '${_deltaInBase > 0 ? '+' : ''}'
-          '${qty(_deltaInBase)} ${_product!.unit}';
+          '${exactQty(_deltaInBase)} ${_product!.unit}';
       await showDoneSheet(
         context,
         title: 'Adjustment posted',
         detail: '${_product!.name}\n'
-            '${unit.isBase ? posted : '$entered = $posted'} · ${_reason!.label}',
+            '${unit.isBase ? posted : '$entered = $posted'} · ${_reason!.label}'
+            '${_place == null ? '' : '\n${_place!.name}'}',
       );
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
@@ -159,6 +190,31 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
         content: Text(message),
       ),
     );
+  }
+
+  String _placeLabel(AdjustPlace p) =>
+      '${p.name}: ${exactQty(p.quantity)} ${_product!.unit}';
+
+  List<Widget> _onHand(AdjustTarget target) {
+    final session = AppScope.of(context).session;
+    final now = _needsPlace ? _place?.quantity : target.quantity;
+    if (now == null) return const [];
+    final unit = _product!.unit;
+    final after = double.parse((now + _deltaInBase).toStringAsFixed(6));
+    final where = [
+      if (session.allBranches) ?session.activeBranch?.name,
+      ?(_place?.name ?? target.locationName),
+    ].join(' · ');
+    return [
+      const Divider(height: 16),
+      FigureRow(label: 'On hand now', value: '${exactQty(now)} $unit'),
+      FigureRow(
+        label: 'After this change',
+        value: '${exactQty(after)} $unit',
+        valueColor: after < 0 ? HqColors.bad : null,
+      ),
+      if (where.isNotEmpty) Text(where, style: HqText.tiny),
+    ];
   }
 
   @override
@@ -200,6 +256,19 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                 ],
                 if (_product != null && _unit != null) ...[
                   const SizedBox(height: 20),
+                  if (_needsPlace) ...[
+                    HqDropdown(
+                      label: 'Place',
+                      required: true,
+                      items: [for (final p in _target!.places) _placeLabel(p)],
+                      value: _place == null ? null : _placeLabel(_place!),
+                      hint: 'Kept in more than one place. Which one?',
+                      onChanged: (v) => setState(() => _place = _target!.places
+                          .where((p) => _placeLabel(p) == v)
+                          .firstOrNull),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
                   Row(
                     children: [
                       Text('Adjust by', style: HqText.label),
@@ -235,6 +304,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                   QtyStepper(
                     value: _delta,
                     allowNegative: true,
+                    allowDecimals: _unit!.decimals,
                     unit: _unit!.code,
                     onChanged: _setDelta,
                   ),
@@ -244,7 +314,8 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                       for (final step in const [-10, -1, 1, 10]) ...[
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => _setDelta(_delta + step),
+                            onPressed: () => _setDelta(double.parse(
+                                (_delta + step).toStringAsFixed(3))),
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size.fromHeight(40),
                               padding: EdgeInsets.zero,
@@ -275,7 +346,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                           // the ledger moves, whatever was typed above.
                           label: 'Change to post',
                           value: '${_deltaInBase > 0 ? '+' : ''}'
-                              '${qty(_deltaInBase)} ${_product!.unit}',
+                              '${exactQty(_deltaInBase)} ${_product!.unit}',
                           emphasise: true,
                           valueColor:
                               _delta < 0 ? HqColors.bad : HqColors.brand,
@@ -283,11 +354,13 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                         if (!_unit!.isBase) ...[
                           const SizedBox(height: 4),
                           Text(
-                            '$_delta ${_unit!.code} x ${_unit!.factorLabel} '
+                            '${exactQty(_delta)} ${_unit!.code} x '
+                            '${_unit!.factorLabel} '
                             '${_product!.unit}',
                             style: HqText.tiny,
                           ),
                         ],
+                        if (_target != null) ..._onHand(_target!),
                       ],
                     ),
                   ),

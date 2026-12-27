@@ -41,10 +41,10 @@
             <!-- Metadata -->
             <dl class="row g-1 mb-0 flex-grow-1" style="font-size:0.875rem">
               <dt class="col-sm-3 text-muted fw-normal">Delivery Date</dt>
-              <dd class="col-sm-9 mb-0">{{ d.deliveryDate }}</dd>
+              <dd class="col-sm-9 mb-0">{{ d.deliveryDate | appDate }}</dd>
               @if (d.confirmedAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Confirmed</dt>
-                <dd class="col-sm-9 mb-0">{{ d.confirmedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                <dd class="col-sm-9 mb-0">{{ d.confirmedAt | appDate:'datetime' }}</dd>
               }
               @if (d.notes) {
                 <dt class="col-sm-3 text-muted fw-normal">Notes</dt>
@@ -62,6 +62,15 @@
                   <i class="bi bi-receipt me-1" aria-hidden="true"></i>
                   View Invoice {{ inv.invoiceNumber ?? 'DRAFT' }}
                 </a>
+              } @else if (fullyInvoiced()) {
+                <span class="status-tag status-tag--ok align-self-center">Invoiced</span>
+                @if (d.invoiceUid && canViewInvoice()) {
+                  <a class="btn btn-outline-success"
+                     [routerLink]="['/admin/sales-invoices/uid', d.invoiceUid]">
+                    <i class="bi bi-receipt me-1" aria-hidden="true"></i>
+                    View Invoice {{ d.invoiceNumber ?? 'DRAFT' }}
+                  </a>
+                }
               } @else {
                 <button type="button" class="btn btn-success"
                         [disabled]="invoicing()"
@@ -136,7 +145,7 @@
                       {{ ret.status | enumLabel }}
                     </span>
                   </td>
-                  <td class="small text-muted">{{ ret.returnDate }}</td>
+                  <td class="text-nowrap small text-muted">{{ ret.returnDate | appDate }}</td>
                   <td class="num small">{{ ret.currency }} {{ +ret.grossAmount | number:'1.2-2' }}</td>
                   <td>
                     <a class="btn btn-sm btn-outline-primary"
@@ -193,7 +202,7 @@
                           @if (s.returned) {
                             <span class="text-muted"> returned</span>
                           } @else if (s.warrantyUntil) {
-                            <span class="text-muted"> warranty until {{ s.warrantyUntil }}</span>
+                            <span class="text-muted"> warranty until {{ s.warrantyUntil | appDate }}</span>
                           }
                         </span>
                       }

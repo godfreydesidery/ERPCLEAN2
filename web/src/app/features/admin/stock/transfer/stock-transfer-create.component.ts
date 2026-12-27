@@ -22,6 +22,8 @@ import {
 } from './stock-transfer.model';
 import { StockTransferService } from './stock-transfer.service';
 import { StockService } from '../stock.service';
+import { todayLocal } from '../../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 interface LineEntry {
   productUid: string;
@@ -83,7 +85,7 @@ function costString(n: number): string {
  */
 @Component({
   selector: 'app-stock-transfer-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent, AppDatePipe],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent, AppDatePipe],
   templateUrl: './stock-transfer-create.component.html',
   styleUrl: './stock-transfer-create.component.scss',
 })
@@ -133,7 +135,7 @@ export class StockTransferCreateComponent {
 
   // ── Transfer header ───────────────────────────────────────────────────────────
   readonly transferMode = signal<'INSTANT' | 'IN_TRANSIT'>('IN_TRANSIT');
-  readonly transferDate = signal('');
+  readonly transferDate = signal(todayLocal());
   readonly notes = signal('');
 
   // ── Product options ───────────────────────────────────────────────────────────

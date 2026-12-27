@@ -1,6 +1,7 @@
 package com.erp.api;
 
 import com.erp.modules.approvals.domain.dto.ApprovalPolicyDto;
+import com.erp.modules.approvals.domain.dto.ApproverRoleDto;
 import com.erp.modules.approvals.domain.dto.CreateApprovalPolicyRequest;
 import com.erp.modules.approvals.domain.dto.UpdateApprovalPolicyRequest;
 import com.erp.modules.approvals.service.ApprovalPolicyService;
@@ -54,6 +55,13 @@ public class ApprovalPolicyController {
     @PreAuthorize("@perm.scoped(#uid,'approvalpolicy','APPROVALS.POLICY.MANAGE')")
     public ApprovalPolicyDto deactivate(@PathVariable String uid) {
         return policyService.deactivate(uid);
+    }
+
+    /** The roles a step can name, for the policy form and the policy page (#563 W19). */
+    @GetMapping("/approver-roles")
+    @PreAuthorize("@perm.has('APPROVALS.POLICY.VIEW') or @perm.has('APPROVALS.POLICY.MANAGE')")
+    public List<ApproverRoleDto> approverRoles() {
+        return policyService.approverRoles();
     }
 
     @GetMapping("/uid/{uid}")

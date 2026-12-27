@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -63,14 +63,14 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New sales order" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createSoForm" (ngSubmit)="create()" aria-label="Create sales order">
+          <form appRequiredFields id="createSoForm" (ngSubmit)="create()" aria-label="Create sales order">
             <div class="erp-form-grid">
               <!-- Customer picker -->
               <div class="erp-field position-relative">
                 <label for="customerSearch">
                   Customer <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="customerSearch" name="customerSearch" type="search"
+                <input id="customerSearch" required name="customerSearch" type="search"
                        class="form-control"
                        placeholder="Search by name or code…"
                        [ngModel]="customerSearchQ()"
@@ -120,7 +120,7 @@
                 <label for="newOrderDate">
                   Order Date <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="newOrderDate" name="newOrderDate" type="date" class="form-control"
+                <input id="newOrderDate" required name="newOrderDate" type="date" class="form-control"
                        [ngModel]="newOrderDate()" (ngModelChange)="newOrderDate.set($event)"
                        [disabled]="saving()" />
               </div>
@@ -215,14 +215,12 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-bag-check"></i>
-            @if (filterHidAllRows()) {
-              No orders on this page match the "{{ statusFilter() }}" status.
-            } @else {
-              No sales orders yet. Create one above.
-            }
-          </div>
+          <app-empty-list icon="bi-bag-check" [filtered]="filterHidAllRows()" (cleared)="statusFilter.set('')">
+            No sales orders yet. Create one above.
+          </app-empty-list>
+          @if (filterHidAllRows() && meta().totalPages > 1) {
+            <p class="text-muted small text-center">Only the orders on this page were checked for the status.</p>
+          }
         } @else {
           @if (statusFilter() && meta().totalPages > 1) {
             <p class="text-muted small mb-2">
@@ -288,7 +286,7 @@
                         <span class="text-muted small" aria-hidden="true">—</span>
                       }
                     </td>
-                    <td>{{ o.orderDate }}</td>
+                    <td class="text-nowrap">{{ o.orderDate | appDate }}</td>
                     <td class="num">{{ o.currency }} {{ +o.grossTotalAmount | number:'1.2-2' }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"

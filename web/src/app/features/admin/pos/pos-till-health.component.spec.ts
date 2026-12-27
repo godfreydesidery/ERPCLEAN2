@@ -81,6 +81,14 @@ describe('PosTillHealthComponent (G-54)', () => {
     http.verify();
   });
 
+  it('adds up review counts that arrive as text (W5)', () => {
+    const { http, fixture, el } = setup();
+    flushBranch(http, '20', [till({ openReviewCount: '0' }), till({ tillUid: 'T2', openReviewCount: '2' })]);
+    flushBranch(http, '21', [till({ tillUid: 'T9', openReviewCount: '1' })]);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('· 3 offline sales waiting for review');
+  });
+
   it('flags an open shift that has gone quiet', () => {
     const { http, fixture, el } = setup();
     flushBranch(http, '20', [till({

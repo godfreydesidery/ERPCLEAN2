@@ -683,7 +683,7 @@ class _DepositDialog extends ConsumerStatefulWidget {
 class _DepositDialogState extends ConsumerState<_DepositDialog>
     with MoneyFormMixin<_DepositDialog> {
   late final _amount = TextEditingController(
-      text: _taking ? '' : _held.toStringAsFixed(_held % 1 == 0 ? 0 : 2));
+      text: _taking ? '' : groupAmount(_held.toStringAsFixed(_held % 1 == 0 ? 0 : 2)));
   final _reference = TextEditingController();
   final _reason = TextEditingController();
   TenderType _type = TenderType.cash;
@@ -704,7 +704,7 @@ class _DepositDialogState extends ConsumerState<_DepositDialog>
     final t = context.l10n;
     final move = widget.move;
     final keeping = move == _DepositMove.keep;
-    final amount = keeping ? _held : double.tryParse(_amount.text.trim()) ?? 0;
+    final amount = keeping ? _held : parseAmount(_amount.text) ?? 0;
     final reference = _type == TenderType.cash ? '' : _reference.text.trim();
     final reason = _reason.text.trim();
     String? approver;
@@ -789,7 +789,7 @@ class _DepositDialogState extends ConsumerState<_DepositDialog>
               autofocus: true,
               big: true,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [decimalInputFormatter]),
+              inputFormatters: [amountInputFormatter]),
         if (_taking && _type != TenderType.cash) ...[
           const SizedBox(height: 12),
           OrbixField(

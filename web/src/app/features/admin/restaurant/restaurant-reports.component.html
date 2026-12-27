@@ -49,14 +49,14 @@
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
           @if (needsDates()) {
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="rr-from">
                 From date <span class="text-danger" aria-hidden="true">*</span>
               </label>
               <input id="rr-from" name="rr-from" type="date" class="form-control"
                      [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" required />
             </div>
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="rr-to">
                 To date <span class="text-danger" aria-hidden="true">*</span>
               </label>
@@ -203,8 +203,8 @@
         @if (kind() === 'waiter-sales' && sales(); as r) {
           <h2 class="h5">Sales by waiter</h2>
           <p class="text-muted small mb-3">
-            Period: {{ r.fromDate }} to {{ r.toDate }} · Waiter: {{ r.waiterName ?? 'All waiters' }}
-            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }} · Waiter: {{ r.waiterName ?? 'All waiters' }}
+            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -248,8 +248,8 @@
         @if (kind() === 'bills' && bills(); as r) {
           <h2 class="h5">Bills paid</h2>
           <p class="text-muted small mb-3">
-            Period: {{ r.fromDate }} to {{ r.toDate }} · Waiter: {{ r.waiterName ?? 'All waiters' }}
-            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }} · Waiter: {{ r.waiterName ?? 'All waiters' }}
+            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -271,7 +271,7 @@
               <tbody>
                 @for (row of r.rows; track row.orderUid) {
                   <tr [class.text-muted]="row.invoiceStatus !== 'FINALISED'">
-                    <td class="mono">{{ row.paidAt }}</td>
+                    <td class="text-nowrap mono">{{ row.paidAt | appDate:'datetime' }}</td>
                     <td class="mono">{{ row.orderNumber }}</td>
                     <td>{{ row.servedAt }}</td>
                     <td>{{ row.waiterName }}</td>
@@ -306,7 +306,7 @@
         @if (kind() === 'pending-bills' && pending(); as r) {
           <h2 class="h5">Pending bills</h2>
           <p class="text-muted small mb-3">
-            Orders not yet paid, as of {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Orders not yet paid, as of {{ r.generatedAt | appDate:'datetime' }}
             · Waiter: {{ r.waiterName ?? 'All waiters' }} · Currency: {{ r.currency }}
           </p>
           <div class="d-flex flex-wrap align-items-end gap-2 mb-2">
@@ -344,7 +344,7 @@
               <tbody>
                 @for (row of r.rows; track row.orderUid) {
                   <tr [class.table-warning]="isStale(row)">
-                    <td class="mono">{{ row.openedAt }}</td>
+                    <td class="text-nowrap mono">{{ row.openedAt | appDate:'datetime' }}</td>
                     <td class="mono">{{ row.orderNumber }}</td>
                     <td>{{ row.servedAt }}</td>
                     <td>{{ row.waiterName }}</td>
@@ -380,8 +380,8 @@
         @if (kind() === 'waiter-items' && waiterItems(); as r) {
           <h2 class="h5">Sales by waiter — items</h2>
           <p class="text-muted small mb-3">
-            Period: {{ r.fromDate }} to {{ r.toDate }} · Waiter: {{ r.waiterName ?? 'All waiters' }}
-            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }} · Waiter: {{ r.waiterName ?? 'All waiters' }}
+            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -431,8 +431,8 @@
         @if (kind() === 'bills-summary' && billsSummary(); as r) {
           <h2 class="h5">Bills paid — summary</h2>
           <p class="text-muted small mb-3">
-            Period: {{ r.fromDate }} to {{ r.toDate }} · Waiter: {{ r.waiterName ?? 'All waiters' }}
-            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }} · Waiter: {{ r.waiterName ?? 'All waiters' }}
+            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -483,7 +483,7 @@
         @if (kind() === 'pending-summary' && pendingSummary(); as r) {
           <h2 class="h5">Pending bills — summary</h2>
           <p class="text-muted small mb-3">
-            Orders not yet paid, as of {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Orders not yet paid, as of {{ r.generatedAt | appDate:'datetime' }}
             · Waiter: {{ r.waiterName ?? 'All waiters' }} · Currency: {{ r.currency }}
           </p>
           <div class="erp-table-wrap">
@@ -507,7 +507,7 @@
                     <td class="num mono">{{ fmtCount(row.billed) }}</td>
                     <td class="num mono">{{ fmtCount(row.items) }}</td>
                     <td class="num mono">{{ fmtMoney(row.billedAmount) }}</td>
-                    <td class="mono">{{ row.oldestOpenedAt ?? '—' }}</td>
+                    <td class="text-nowrap mono">{{ (row.oldestOpenedAt | appDate:'datetime') || '—' }}</td>
                   </tr>
                 } @empty {
                   <tr><td colspan="6" class="text-center text-muted py-4">No pending bills.</td></tr>
@@ -520,7 +520,7 @@
                   <td class="num mono">{{ fmtCount(r.totals.billed) }}</td>
                   <td class="num mono">{{ fmtCount(r.totals.items) }}</td>
                   <td class="num mono">{{ fmtMoney(r.totals.billedAmount) }}</td>
-                  <td class="mono">{{ r.totals.oldestOpenedAt ?? '' }}</td>
+                  <td class="text-nowrap mono">{{ (r.totals.oldestOpenedAt | appDate:'datetime') || '' }}</td>
                 </tr>
               </tfoot>
             </table>
@@ -534,8 +534,8 @@
         @if (kind() === 'daypart' && daypart(); as r) {
           <h2 class="h5">Sales by hour &amp; day</h2>
           <p class="text-muted small mb-3">
-            Period: {{ r.fromDate }} to {{ r.toDate }} · Branch: {{ r.branchName ?? 'All branches' }}
-            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }} · Branch: {{ r.branchName ?? 'All branches' }}
+            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           @for (section of [{ title: 'By hour of the day', head: 'Time', slots: r.hours }, { title: 'By day of the week', head: 'Day', slots: r.weekdays }]; track section.title) {
             <h3 class="h6 mt-3">{{ section.title }}</h3>
@@ -592,8 +592,8 @@
         @if (kind() === 'payments' && payments(); as r) {
           <h2 class="h5">Payments &amp; completion</h2>
           <p class="text-muted small mb-3">
-            Period: {{ r.fromDate }} to {{ r.toDate }} · Branch: {{ r.branchName ?? 'All branches' }}
-            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }} · Branch: {{ r.branchName ?? 'All branches' }}
+            · Currency: {{ r.currency }} · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <div class="row g-3 mb-3">
@@ -692,7 +692,7 @@
               <tbody>
                 @for (x of r.voidedReceipts; track $index) {
                   <tr>
-                    <td class="mono">{{ x.soldAt }}</td>
+                    <td class="text-nowrap mono">{{ x.soldAt | appDate:'datetime' }}</td>
                     <td class="mono">{{ x.receiptNumber }}</td>
                     <td>{{ x.by }}</td>
                     <td class="num mono">{{ fmtMoney(x.amount) }}</td>
@@ -722,11 +722,11 @@
               <tbody>
                 @for (x of r.cancelledOrders; track $index) {
                   <tr>
-                    <td class="mono">{{ x.cancelledAt }}</td>
+                    <td class="text-nowrap mono">{{ x.cancelledAt | appDate:'datetime' }}</td>
                     <td class="mono">{{ x.orderNumber }}</td>
                     <td>{{ x.servedAt }}</td>
                     <td>{{ x.waiterName }}</td>
-                    <td class="mono">{{ x.openedAt }}</td>
+                    <td class="text-nowrap mono">{{ x.openedAt | appDate:'datetime' }}</td>
                     <td>{{ x.reason }}</td>
                     <td class="num mono">{{ fmtCount(x.items) }}</td>
                   </tr>
@@ -755,7 +755,7 @@
               <tbody>
                 @for (x of r.voidedItems; track $index) {
                   <tr>
-                    <td class="mono">{{ x.voidedAt }}</td>
+                    <td class="text-nowrap mono">{{ x.voidedAt | appDate:'datetime' }}</td>
                     <td class="mono">{{ x.orderNumber }}</td>
                     <td>{{ x.servedAt }}</td>
                     <td>{{ x.waiterName }}</td>

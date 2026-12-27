@@ -20,14 +20,14 @@
       </div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="sr-from">
               From date <span class="text-danger" aria-hidden="true">*</span>
             </label>
             <input id="sr-from" name="sr-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" required />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="sr-to">
               To date <span class="text-danger" aria-hidden="true">*</span>
             </label>
@@ -35,7 +35,7 @@
                    [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" required />
           </div>
           @if (canFilterAgent()) {
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="sr-agent">
                 Agent <span class="text-muted small">(optional)</span>
               </label>
@@ -43,10 +43,11 @@
                               [(ngModel)]="agentUid"
                               [options]="agentOptions()"
                               placeholder="All agents" />
+              <app-lookup-notice [state]="agentsFailure()" what="agent" />
             </div>
           }
           @if (canFilterRoute()) {
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="sr-route">
                 Route <span class="text-muted small">(optional)</span>
               </label>
@@ -54,10 +55,11 @@
                               [(ngModel)]="routeUid"
                               [options]="routeOptions()"
                               placeholder="All routes" />
+              <app-lookup-notice [state]="routesFailure()" what="route" />
             </div>
           }
           @if (canFilterSupplier()) {
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="sr-supplier">
                 Supplier <span class="text-muted small">(optional)</span>
               </label>
@@ -65,11 +67,12 @@
                               [(ngModel)]="supplierUid"
                               [options]="supplierOptions()"
                               placeholder="All suppliers" />
+              <app-lookup-notice [state]="suppliersFailure()" what="supplier" />
             </div>
           }
           <!-- RPT-08: the shared branch picker. Blank = All branches — for branch-limited staff
                that is the branches they work in, never the whole company. -->
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="sr-branch">
               Branch <span class="text-muted small">(optional)</span>
             </label>
@@ -165,12 +168,12 @@
 
           <h2 class="h5">Sales Report</h2>
           <p class="text-muted small mb-3">
-            Period: {{ r.fromDate }} to {{ r.toDate }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             @if (r.agentName) { · Agent: {{ r.agentName }} }
             @if (r.routeName) { · Route: {{ r.routeName }} }
             @if (r.supplierName) { · Supplier: {{ r.supplierName }} }
             · Currency: {{ r.currency }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <div class="erp-table-wrap">

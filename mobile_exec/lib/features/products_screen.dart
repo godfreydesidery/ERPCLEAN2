@@ -53,7 +53,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           'Selling prices from ${report.priceListName}'
               '${report.priceIncludesVat ? ' (VAT included)' : ' (before VAT)'}',
         'Buying price is the average cost of the stock on hand.',
-        if (report.generatedAt != null) 'Generated ${report.generatedAt}',
+        if (report.generatedAt != null) 'Generated ${when(report.generatedAt)}',
       ],
       columns: const [
         'Item',
@@ -316,7 +316,7 @@ class _ProductRow extends StatelessWidget {
                 children: [
                   Text(
                     line.name,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 14,

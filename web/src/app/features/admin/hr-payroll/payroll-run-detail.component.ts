@@ -13,6 +13,9 @@ import { DisburseRequest, PayrollLineDto, PayrollRunDto, PayslipDto } from './mo
 import { PayrollRunStatutoryReportDto, StatutoryExportFormat } from './models/payroll-statutory.model';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Payroll run detail screen with full lifecycle actions:
  * calculate -> approve -> post -> disburse -> reverse
@@ -20,7 +23,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-payroll-run-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './payroll-run-detail.component.html',
   styleUrl: './payroll-run-detail.component.scss',
 })
@@ -307,7 +310,7 @@ export class PayrollRunDetailComponent {
 
   disburse(): void {
     const cashBankAccountUid = this.fCashBankAccountUid().trim();
-    if (!cashBankAccountUid) { this.disburseError.set('Cash/Bank account UID is required.'); return; }
+    if (!cashBankAccountUid) { this.disburseError.set('Cash or bank account is required.'); return; }
     if (this.disbursing()) return;
     this.disbursing.set(true);
     this.disburseError.set(null);

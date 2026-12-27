@@ -19,7 +19,7 @@
     @case ('error') {
       <output class="d-block text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </output>
     }
     @default {
@@ -55,7 +55,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New payroll run" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createPayRunForm"
+      <form appRequiredFields id="createPayRunForm"
             (ngSubmit)="create()" aria-label="Create payroll run">
         <div>
           <p class="text-muted small mb-3">
@@ -70,7 +70,7 @@
               <input id="prYear" name="prYear" type="number" class="form-control"
                      placeholder="2025"
                      [ngModel]="fPeriodYear()" (ngModelChange)="fPeriodYear.set($event)"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="prMonth">
@@ -78,7 +78,7 @@
               </label>
               <select id="prMonth" name="prMonth" class="form-select"
                       [ngModel]="fPeriodMonth()" (ngModelChange)="fPeriodMonth.set($event)"
-                      [disabled]="saving()">
+                      [disabled]="saving()" required>
                 <option value="">— select —</option>
                 @for (m of MONTHS; track m.value) {
                   <option [value]="m.value">{{ m.label }}</option>
@@ -91,14 +91,14 @@
               </label>
               <input id="prPayDate" name="prPayDate" type="date" class="form-control"
                      [ngModel]="fPayDate()" (ngModelChange)="fPayDate.set($event)"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
-              <label class="form-label" for="prBranchId">Branch ID</label>
-              <input id="prBranchId" name="prBranchId" type="text" class="form-control"
-                     placeholder="Optional"
-                     [ngModel]="fBranchId()" (ngModelChange)="fBranchId.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <label class="form-label" for="prBranchId">Branch</label>
+              <app-reference-picker id="prBranchId" name="prBranchId" kind="branch" valueKey="id"
+                                    [companyId]="selectedCompanyId()"
+                                    [ngModel]="fBranchId()" (ngModelChange)="fBranchId.set($event)"
+                                    placeholder="All branches" [disabled]="saving()" />
             </div>
           </div>
 
@@ -167,7 +167,7 @@
                   <tr>
                     <td class="mono">{{ r.runNumber }}</td>
                     <td>{{ r.periodYear }}-{{ r.periodMonth | number:'2.0-0' }}</td>
-                    <td class="text-muted">{{ r.payDate }}</td>
+                    <td class="text-nowrap text-muted">{{ r.payDate | appDate }}</td>
                     <td>
                       <span class="status-tag"
                         [class.status-tag--ok]="r.status === 'PAID' || r.status === 'POSTED'"

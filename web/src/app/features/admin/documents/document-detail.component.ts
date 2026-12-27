@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
-import { DocumentsService } from './documents.service';
+import { DocumentsService, fileSize } from './documents.service';
 import { GeneratedDocumentDto } from './models/documents.model';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 /**
@@ -17,7 +17,7 @@ type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-document-detail',
-  imports: [EnumLabelPipe, RouterLink, SlicePipe],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink],
   templateUrl: './document-detail.component.html',
   styleUrl: './document-detail.component.scss',
 })
@@ -33,6 +33,7 @@ export class DocumentDetailComponent {
   readonly state = signal<LoadState>('loading');
   readonly saveError = signal<string | null>(null);
   readonly downloading = signal(false);
+  protected readonly fileSize = fileSize;
 
   readonly canRender = computed(() => this.session.hasPermission('DOCUMENT.RENDER'));
 

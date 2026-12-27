@@ -9,6 +9,8 @@ import { DimensionValueDto, UpdateDimensionValueRequest } from './models/cost-ce
 import { CostCentreService } from './cost-centre.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -19,7 +21,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-dimension-value-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './dimension-value-detail.component.html',
   styleUrl: './dimension-value-detail.component.scss',
 })

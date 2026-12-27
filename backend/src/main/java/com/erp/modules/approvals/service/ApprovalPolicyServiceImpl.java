@@ -1,6 +1,7 @@
 package com.erp.modules.approvals.service;
 
 import com.erp.modules.approvals.domain.dto.ApprovalPolicyDto;
+import com.erp.modules.approvals.domain.dto.ApproverRoleDto;
 import com.erp.modules.approvals.domain.dto.ApprovalPolicyStepDto;
 import com.erp.modules.approvals.domain.dto.CreateApprovalPolicyRequest;
 import com.erp.modules.approvals.domain.dto.PolicyStepInputDto;
@@ -179,6 +180,16 @@ public class ApprovalPolicyServiceImpl implements ApprovalPolicyService {
                     .getId();
         }
         return null;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ApproverRoleDto> approverRoles() {
+        RequestContext.Principal caller = RequestContext.get();
+        return roleRepo.findVisibleTo(caller == null ? null : caller.organisationId()).stream()
+                .map(r -> new ApproverRoleDto(r.getCode(), r.getName(),
+                        r.getStatus() == MasterStatus.ACTIVE))
+                .toList();
     }
 
     private void validateSteps(List<PolicyStepInputDto> steps) {

@@ -69,9 +69,14 @@ function makeBed(opts: {
   setAgentImpl?: () => any;
   submitForApprovalImpl?: () => any;
   canCreate?: boolean;
+  /** Exact permissions; overrides canCreate. */
+  permissions?: string[];
+  approvalOn?: boolean;
 } = {}) {
-  const { order = agentlessOrder, lines = [], setAgentImpl, submitForApprovalImpl, canCreate = true } = opts;
+  const { lines = [], setAgentImpl, submitForApprovalImpl, canCreate = true } = opts;
+  const order: SalesOrderDto = { ...(opts.order ?? agentlessOrder), approvalEnabled: opts.approvalOn ?? true };
   const sessionStore = makeSessionStore(canCreate);
+  if (opts.permissions) sessionStore.hasPermission = vi.fn((c?: string) => opts.permissions!.includes(c ?? '')) as never;
 
   TestBed.configureTestingModule({
     imports: [SalesOrderDetailComponent],
@@ -337,6 +342,25 @@ describe('SalesOrderDetailComponent — submit for approval', () => {
     const el = fixture.nativeElement as HTMLElement;
     const buttons = Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim());
     expect(buttons.some((t) => t?.includes('Submit for Approval'))).toBe(true);
+  });
+
+  it('hides "Submit for Approval" when the company does not use order approval (W25)', async () => {
+    makeBed({ order: draftOrder, approvalOn: false });
+    const comp = createComponent();
+    await vi.runAllTimersAsync();
+    expect(comp.canSubmitForApprovalNow()).toBe(false);
+  });
+
+  it('goes by the order alone, whether or not the user may confirm (W25)', async () => {
+    for (const permissions of [['SALES.ORDER.CREATE'], ['SALES.ORDER.CREATE', 'SALES.ORDER.CONFIRM']]) {
+      for (const approvalOn of [true, false]) {
+        TestBed.resetTestingModule();
+        makeBed({ order: draftOrder, permissions, approvalOn });
+        const comp = createComponent();
+        await vi.runAllTimersAsync();
+        expect(comp.canSubmitForApprovalNow()).toBe(approvalOn);
+      }
+    }
   });
 
   it('hides "Submit for Approval" once the order is not DRAFT', async () => {

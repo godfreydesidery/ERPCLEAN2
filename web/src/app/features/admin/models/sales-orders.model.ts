@@ -184,6 +184,8 @@ export interface SalesOrderDto {
    * when the order was never submitted for approval.
    */
   approvalStatus?: SalesOrderApprovalStatus | null;
+  /** Whether the company uses order approval. Null on list rows. */
+  approvalEnabled?: boolean | null;
 }
 
 // ── DeliveryLineDto ───────────────────────────────────────────────────────────────
@@ -233,6 +235,9 @@ export interface DeliveryDto {
   confirmedAt: string | null;
   notes: string | null;
   lines: DeliveryLineDto[];
+  /** Additive: the invoice raised from this delivery. Only on the single delivery, not on lists. */
+  invoiceUid?: string | null;
+  invoiceNumber?: string | null;
 }
 
 // ── Request DTOs ───────────────────────────────────────────────────────────────────

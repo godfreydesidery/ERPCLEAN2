@@ -14,7 +14,7 @@ class AppColors {
   // ink (text)
   static const ink = Color(0xFF0F172A);
   static const ink2 = Color(0xFF475569);
-  static const ink3 = Color(0xFF94A3B8);
+  static const ink3 = Color(0xFF5B6B82);
 
   // hairlines
   static const line = Color(0xFFE2E8F0);

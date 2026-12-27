@@ -69,7 +69,7 @@ class DropshipFulfilCogsHandlerTest {
     void handle_postsCogsJournal_balancedDrCogsCrGrni() throws Exception {
         DropshipFulfilledPayload payload = new DropshipFulfilledPayload(
                 "SOL-001", "PO-001", 1L, 2L, 100L,
-                new BigDecimal("10"), new BigDecimal("100.00"), "TZS");
+                new BigDecimal("10"), new BigDecimal("100.00"), "TZS", "SO-0001");
 
         DomainEvent event = buildEvent(payload, "EVT-001");
 
@@ -128,7 +128,7 @@ class DropshipFulfilCogsHandlerTest {
     void handle_alreadyProcessed_noGlPost() throws Exception {
         DropshipFulfilledPayload payload = new DropshipFulfilledPayload(
                 "SOL-002", "PO-002", 1L, 2L, 100L,
-                new BigDecimal("5"), new BigDecimal("50.00"), "TZS");
+                new BigDecimal("5"), new BigDecimal("50.00"), "TZS", "SO-0001");
 
         DomainEvent event = buildEvent(payload, "EVT-002");
         when(guard.alreadyProcessed(DropshipFulfilCogsHandler.CONSUMER, "EVT-002")).thenReturn(true);
@@ -147,7 +147,7 @@ class DropshipFulfilCogsHandlerTest {
     void handle_cogsAmount_roundsHalfUp() throws Exception {
         DropshipFulfilledPayload payload = new DropshipFulfilledPayload(
                 "SOL-003", "PO-003", 1L, 2L, 100L,
-                new BigDecimal("3"), new BigDecimal("1.0050"), "TZS");
+                new BigDecimal("3"), new BigDecimal("1.0050"), "TZS", "SO-0001");
 
         DomainEvent event = buildEvent(payload, "EVT-003");
         when(guard.alreadyProcessed(DropshipFulfilCogsHandler.CONSUMER, "EVT-003")).thenReturn(false);
@@ -175,7 +175,7 @@ class DropshipFulfilCogsHandlerTest {
     void handle_zeroQty_skipsGlAndMarksProcessed() throws Exception {
         DropshipFulfilledPayload payload = new DropshipFulfilledPayload(
                 "SOL-004", "PO-004", 1L, 2L, 100L,
-                BigDecimal.ZERO, new BigDecimal("100.00"), "TZS");
+                BigDecimal.ZERO, new BigDecimal("100.00"), "TZS", "SO-0001");
 
         DomainEvent event = buildEvent(payload, "EVT-004");
         when(guard.alreadyProcessed(DropshipFulfilCogsHandler.CONSUMER, "EVT-004")).thenReturn(false);

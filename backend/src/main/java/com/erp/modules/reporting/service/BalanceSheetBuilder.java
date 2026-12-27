@@ -169,7 +169,7 @@ public class BalanceSheetBuilder {
 
         // Self-check (BR-REP-02): ASSET == LIABILITY + EQUITY
         ReconciliationDto recon = ReconciliationDto.of(
-                "ASSET == LIABILITY + EQUITY", totalAssets, totalLiabEquity);
+                "Assets equal liabilities plus equity", totalAssets, totalLiabEquity);
 
         List<StatementSectionDto> sectionList = List.of(
                 new StatementSectionDto(StatementSection.CURRENT_ASSETS, "Current Assets",

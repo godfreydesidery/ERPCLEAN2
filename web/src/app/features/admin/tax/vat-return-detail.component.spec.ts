@@ -189,11 +189,11 @@ describe('VatReturnDetailComponent — Turnover by rate band table', () => {
 
     const rows: HTMLTableRowElement[] = Array.from(table!.querySelectorAll('tbody tr'));
     expect(rows.length).toBe(3);
-    expect(rows[0].textContent).toContain('STANDARD');
+    expect(rows[0].textContent).toContain('Standard');
     expect(rows[0].textContent).toContain('930,000.00');
     expect(rows[0].textContent).toContain('167,400.00');
-    expect(rows[1].textContent).toContain('ZERO_RATED');
-    expect(rows[2].textContent).toContain('EXEMPT');
+    expect(rows[1].textContent).toContain('Zero rated');
+    expect(rows[2].textContent).toContain('Exempt');
   });
 
   it('renders a total row with the return-level salesTurnover + outputVat', () => {
@@ -347,7 +347,7 @@ describe('VatReturnDetailComponent — earlier-month documents and ledger tie-ou
     const table = el.querySelector('table[aria-label="Earlier-month documents on this return"]');
     expect(table).toBeTruthy();
     const cells = Array.from(table!.querySelectorAll('tbody td')).map((td) => td.textContent?.trim());
-    expect(cells).toContain('2026-05-20');
+    expect(cells).toContain('20-May-2026');
     expect(cells).toContain('VATR-0005');
     expect(el.textContent).toContain('of which earlier-month documents');
     expect(el.textContent).toContain('(180.00)');

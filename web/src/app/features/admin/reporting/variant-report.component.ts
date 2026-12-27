@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +20,7 @@ import {
 } from './report-filter-options.service';
 import { downloadBlob } from './reporting.utils';
 import { VariantReportService } from './variant-report.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -36,7 +36,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-variant-report',
-  imports: [FormsModule, DatePipe, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './variant-report.component.html',
   styleUrl: './variant-report.component.scss',
 })

@@ -19,7 +19,7 @@
     @case ('error') {
       <output class="d-block text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </output>
     }
     @default {
@@ -75,7 +75,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New contract" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createContractForm"
+      <form appRequiredFields id="createContractForm"
             (ngSubmit)="create()" aria-label="Create employment contract">
         <div>
           <div class="erp-form-grid">
@@ -97,7 +97,7 @@
               </label>
               <input id="fBaseSalary" name="fBaseSalary" type="number" min="0" class="form-control"
                      [ngModel]="fBaseSalary()" (ngModelChange)="fBaseSalary.set(coerceNumStr($event))"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fStartDate">
@@ -105,7 +105,7 @@
               </label>
               <input id="fStartDate" name="fStartDate" type="date" class="form-control"
                      [ngModel]="fStartDate()" (ngModelChange)="fStartDate.set($event)"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fEndDate">End Date</label>
@@ -170,7 +170,7 @@
 
     @if (terminating(); as tc) {
       <app-modal title="Terminate contract" size="md" [busy]="tSaving()" (closed)="cancelTerminate()">
-        <form id="terminateContractForm" (ngSubmit)="confirmTerminate()" aria-label="Terminate employment contract">
+        <form appRequiredFields id="terminateContractForm" (ngSubmit)="confirmTerminate()" aria-label="Terminate employment contract">
           <p class="text-muted small">
             The employee is paid up to and including their last working day in that month's payroll
             (pro-rated by calendar days) and is left out of later payrolls. Any loan balance is
@@ -260,8 +260,8 @@
                         <span class="status-tag status-tag--info">{{ c.contractType | enumLabel }}</span>
                       </td>
                       <td class="num mono">{{ c.currency }} {{ +c.baseSalaryAmount | number:'1.2-2' }}</td>
-                      <td class="text-muted">{{ c.startDate }}</td>
-                      <td class="text-muted">{{ c.endDate ?? '—' }}</td>
+                      <td class="text-nowrap text-muted">{{ c.startDate | appDate }}</td>
+                      <td class="text-nowrap text-muted">{{ (c.endDate | appDate) || '—' }}</td>
                       <td>
                         <span class="status-tag"
                           [class.status-tag--ok]="c.active"

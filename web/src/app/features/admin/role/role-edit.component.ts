@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { Permission, Role, ScreenReadGap } from '../models/role.model';
 import { RoleService } from './role.service';
 import { AlertService } from '../../../core/feedback/alert.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** Groups permissions by module for the checkbox UI. */
 interface PermissionGroup {
@@ -20,7 +21,7 @@ interface PermissionGroup {
  */
 @Component({
   selector: 'app-role-edit',
-  imports: [FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink],
   templateUrl: './role-edit.component.html',
   styleUrl: './role-edit.component.scss',
 })

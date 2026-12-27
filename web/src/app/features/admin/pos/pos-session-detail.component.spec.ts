@@ -209,6 +209,14 @@ describe('PosSessionDetailComponent — shift report matches the session status'
     await assertA11y(fixture);
   }, 20_000);
 
+  it('says the sales are hidden, never zero, to someone who counts blind (P7)', async () => {
+    const { text } = await renderFor(stubSession, {
+      xRead: vi.fn(() => of({ ...stubXRead, totalSalesAmount: null, expectedCashAmount: null })),
+    });
+    expect(text).toContain('Hidden. Shown to people who may reconcile the till.');
+    expect(text).not.toContain('Expected Cash');
+  });
+
   it('says nothing about tips where there is no restaurant', async () => {
     const { text } = await renderFor(stubSession, {
       tipBalances: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 403 }))),

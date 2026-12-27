@@ -7,6 +7,9 @@ import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { NotificationPreferenceDto, SetPreferenceRequest } from './models/notifications.model';
 import { NotificationsService } from './notifications.service';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { enumLabel } from '../../../shared/enum-label.pipe';
+import { CHANNELS, channelCodes, channelText } from './notification-channels';
 
 /**
  * Notification preferences — per-user upsert of muted + channelsEnabled per typeKey.
@@ -14,7 +17,7 @@ import { NotificationsService } from './notifications.service';
  */
 @Component({
   selector: 'app-notification-preferences',
-  imports: [FormsModule],
+  imports: [EnumLabelPipe, FormsModule],
   templateUrl: './notification-preferences.component.html',
   styleUrl: './notification-preferences.component.scss',
 })
@@ -82,6 +85,20 @@ export class NotificationPreferencesComponent {
     return this.channelsEdits()[typeKey] ?? '';
   }
 
+  /** Only the ways the server really sends by today. */
+  protected readonly channels = CHANNELS.filter((c) => c.code === 'IN_APP' || c.code === 'EMAIL');
+  protected readonly channelText = channelText;
+
+  hasChannel(typeKey: string, code: string): boolean {
+    return channelCodes(this.getChannels(typeKey)).includes(code);
+  }
+
+  /** Codes this screen has no tick box for are kept. */
+  toggleChannel(typeKey: string, code: string): void {
+    const now = channelCodes(this.getChannels(typeKey));
+    this.setChannels(typeKey, (now.includes(code) ? now.filter((c) => c !== code) : [...now, code]).join(','));
+  }
+
   setChannels(typeKey: string, v: string): void {
     this.channelsEdits.update((m) => ({ ...m, [typeKey]: v }));
   }
@@ -102,13 +119,13 @@ export class NotificationPreferencesComponent {
         this.rows.update((rows) =>
           rows.map((r) => r.typeKey === typeKey ? updated : r),
         );
-        this.alerts.success('Preference saved', typeKey);
+        this.alerts.success('Choice saved', enumLabel(typeKey));
       },
       error: (err: unknown) => {
         this.busyKey.set(null);
         this.rowError.update((e) => ({
           ...e,
-          [typeKey]: this.messageFrom(err, 'Could not save preference.'),
+          [typeKey]: this.messageFrom(err, 'Could not save your choice.'),
         }));
       },
     });

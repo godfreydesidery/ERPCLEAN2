@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -14,10 +13,12 @@ import { RouteDto } from '../routes/models/route.model';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { ExportFormat } from './models/reporting.model';
 import { SalesReportDto } from './models/sales-report.model';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 import { ReportFilterOptionsService } from './report-filter-options.service';
 import { ReportingService } from './reporting.service';
 import { downloadBlob } from './reporting.utils';
 import { todayLocal } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -32,7 +33,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-sales-report',
-  imports: [FormsModule, UidPickerComponent, DatePipe],
+  imports: [LookupNoticeComponent, AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './sales-report.component.html',
   styleUrl: './sales-report.component.scss',
 })
@@ -79,6 +80,10 @@ export class SalesReportComponent implements OnInit {
    */
   readonly branchUid = signal('');
   readonly branchOptions = signal<UidOption[]>([]);
+  /** Why a filter's list is empty, when it could not be read (#563 W22). */
+  readonly agentsFailure = signal<LookupFailure | null>(null);
+  readonly routesFailure = signal<LookupFailure | null>(null);
+  readonly suppliersFailure = signal<LookupFailure | null>(null);
 
   // ── Report data ────────────────────────────────────────────────────────────
   readonly report = signal<SalesReportDto | null>(null);
@@ -115,19 +120,19 @@ export class SalesReportComponent implements OnInit {
             if (this.canFilterAgent()) {
               this.agentService.list(companyId, undefined, 0, 200).subscribe({
                 next: ({ rows }) => this.agents.set(rows),
-                error: () => undefined,
+                error: (err: unknown) => this.agentsFailure.set(lookupFailure(err)),
               });
             }
             if (this.canFilterRoute()) {
               this.routesService.list(companyId, undefined, 0, 200).subscribe({
                 next: ({ rows }) => this.routeList.set(rows),
-                error: () => undefined,
+                error: (err: unknown) => this.routesFailure.set(lookupFailure(err)),
               });
             }
             if (this.canFilterSupplier()) {
               this.supplierService.list(companyId, undefined, 0, 200).subscribe({
                 next: ({ rows }) => this.suppliers.set(rows),
-                error: () => undefined,
+                error: (err: unknown) => this.suppliersFailure.set(lookupFailure(err)),
               });
             }
           },

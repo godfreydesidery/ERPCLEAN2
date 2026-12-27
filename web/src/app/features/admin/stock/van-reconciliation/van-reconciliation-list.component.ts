@@ -10,6 +10,7 @@ import { VanReconciliationDto } from './van-reconciliation.model';
 import { VanReconciliationService } from './van-reconciliation.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -30,7 +31,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-van-reconciliation-list',
-  imports: [EnumLabelPipe, RouterLink, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, PaginatorComponent],
   templateUrl: './van-reconciliation-list.component.html',
   styleUrl: './van-reconciliation-list.component.scss',
 })

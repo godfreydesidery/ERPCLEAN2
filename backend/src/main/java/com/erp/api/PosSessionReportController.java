@@ -119,9 +119,16 @@ public class PosSessionReportController {
         header.add("Opened: " + stamp(r.openedAt(), now) + "    Closed: " + stamp(r.closedAt(), now)
                 + (r.reconciledAt() != null ? "    Reconciled: " + stamp(r.reconciledAt(), now) : ""));
 
+        // The service withholds an unsettled shift's takings from someone who counts blind; say so
+        // instead of printing empty sections that read as "no sales".
+        boolean hidden = z.totalSalesAmount() == null;
+
         List<List<String>> rows = new ArrayList<>();
         section(rows, "SUMMARY", true);
-        if (b != null) {
+        if (hidden) {
+            rows.add(List.of("Sales", "", String.valueOf(z.invoiceCount()),
+                    "sales; amounts are hidden until the till is reconciled"));
+        } else if (b != null) {
             rows.add(row("Gross sales", b.grossSalesAmount(), null, ""));
             rows.add(row("Discounts", b.discountAmount(), null, ""));
             rows.add(row("Net sales", b.netSalesAmount(), b.transactionCount(), "sales"));
@@ -133,7 +140,9 @@ public class PosSessionReportController {
             rows.add(row("Sales", z.totalSalesAmount(), z.invoiceCount(), "sales"));
         }
 
-        section(rows, "PAYMENT TYPES", false);
+        if (!hidden) {
+            section(rows, "PAYMENT TYPES", false);
+        }
         for (TenderSubtotalDto t : z.tenderSubtotals()) {
             rows.add(row(label(t.tenderType() == null ? null : t.tenderType().name()), t.amount(),
                     null, ""));
@@ -144,7 +153,9 @@ public class PosSessionReportController {
         if (z.topUpTotal() != null && z.topUpTotal().signum() != 0) {
             rows.add(row("Added from the safe", z.topUpTotal(), null, ""));
         }
-        rows.add(row("Cash taken", z.cashTenderAmount(), null, ""));
+        if (!hidden) {
+            rows.add(row("Cash taken", z.cashTenderAmount(), null, ""));
+        }
         BigDecimal cashTips = tip(z, TenderType.CASH);
         if (cashTips.signum() != 0) {
             rows.add(row("Tips in cash", cashTips, null, ""));
@@ -153,10 +164,14 @@ public class PosSessionReportController {
             rows.add(row("Booking deposits in cash", z.deposits().takenBy(TenderType.CASH), null, ""));
         }
         rows.add(row("Paid out of the drawer", z.totalPayoutsNetAmount(), null, ""));
-        rows.add(row("Expected in the drawer", z.expectedCashAmount(), null, ""));
+        if (!hidden) {
+            rows.add(row("Expected in the drawer", z.expectedCashAmount(), null, ""));
+        }
         rows.add(List.of("Counted", ExportLetterhead.fmtAmt(z.countedCashAmount()), "",
                 z.countedCashAmount() == null ? "not counted yet" : ""));
-        rows.add(row("Variance", z.varianceAmount(), null, ""));
+        if (!hidden) {
+            rows.add(row("Variance", z.varianceAmount(), null, ""));
+        }
         // ADR-0076 D-6: offline sales that reached the server after the shift closed were posted
         // into it; their cash was already counted, so it explains part of the over/short.
         if (r.lateSyncedSales() != null) {
@@ -182,7 +197,9 @@ public class PosSessionReportController {
             }
         }
 
-        section(rows, "WAITERS", false);
+        if (!hidden) {
+            section(rows, "WAITERS", false);
+        }
         for (SessionReportDto.Waiter w : r.waiters()) {
             List<String> notes = new ArrayList<>();
             notes.add("average " + ExportLetterhead.fmtAmt(w.averageBill()));
@@ -198,7 +215,9 @@ public class PosSessionReportController {
             rows.add(row(w.name(), w.amount(), w.bills(), "bills; " + String.join(", ", notes)));
         }
 
-        section(rows, "ITEMS SOLD", false);
+        if (!hidden) {
+            section(rows, "ITEMS SOLD", false);
+        }
         for (SessionReportDto.Item i : r.items()) {
             rows.add(List.of(text(i.productCode()) + "  " + text(i.productName()),
                     ExportLetterhead.fmtAmt(i.amount()), qty(i.quantity()), text(i.unitName())));

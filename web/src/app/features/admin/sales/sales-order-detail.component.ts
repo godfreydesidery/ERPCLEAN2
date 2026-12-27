@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -23,6 +23,8 @@ import { baseToUnit, lineFactor } from './line-units';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { BranchStockComponent } from '../stock/branch-stock.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -35,7 +37,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-order-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, BranchStockComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, BranchStockComponent],
   templateUrl: './sales-order-detail.component.html',
   styleUrl: './sales-order-detail.component.scss',
 })
@@ -142,7 +144,9 @@ export class SalesOrderDetailComponent {
    */
   readonly canSubmitForApprovalNow = computed(() => {
     if (!this.isDraft() || !this.canCreate()) return false;
-    return this.order()?.approvalStatus == null;
+    if (this.order()?.approvalStatus != null) return false;
+    // W25: only when the company uses order approval, which the order itself says.
+    return this.order()?.approvalEnabled === true;
   });
 
   /**
@@ -248,6 +252,11 @@ export class SalesOrderDetailComponent {
    */
   inLineUnit(line: SalesOrderLineDto, baseQty: string | number | null | undefined): number {
     return baseToUnit(baseQty, lineFactor(line));
+  }
+
+  /** Some of what is still to deliver has no stock reserved for it: the only case shown in red (W24). */
+  notAllReserved(line: SalesOrderLineDto): boolean {
+    return +line.openQtyBase > +line.qtyReservedBase;
   }
 
   loadLines(): void {
@@ -407,6 +416,8 @@ export class SalesOrderDetailComponent {
       error: (err: unknown) => {
         this.confirmError.set(this.messageFrom(err, 'Could not confirm order.'));
         this.confirming.set(false);
+        // A refused confirm may have sent the order for approval: show its new state.
+        this.refetchOrder();
       },
     });
   }

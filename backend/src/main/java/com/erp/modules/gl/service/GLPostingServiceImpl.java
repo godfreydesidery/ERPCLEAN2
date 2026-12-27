@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -295,11 +296,13 @@ public class GLPostingServiceImpl implements GLPostingService {
                 ))
                 .toList();
 
-        // Build the description: always start with "Reversal of entry <uid>" and append the
+        // Build the description: say what is reversed (the original is linked by
+        // reversal_of_id, so no record id goes in the text, #563 W19) and append the
         // caller-supplied reason when present (issue #30 — preserve audit trail).
         String description = (reason != null && !reason.isBlank())
-                ? "Reversal of entry " + originalEntryUid + " — " + reason.trim()
-                : "Reversal of entry " + originalEntryUid;
+                ? "Reversal of " + reversedLabel(original, reason.trim().length())
+                        + " — " + reason.trim()
+                : "Reversal of " + reversedLabel(original, 0);
 
         JournalEntryDraft reversalDraft = new JournalEntryDraft(
                 original.getCompanyId(),
@@ -559,6 +562,25 @@ public class GLPostingServiceImpl implements GLPostingService {
         return account.getName() != null && !account.getName().isBlank()
                 ? account.getAccountCode() + " (" + account.getName() + ")"
                 : account.getAccountCode();
+    }
+
+    /** The description column's length. */
+    private static final int DESCRIPTION_MAX = 255;
+    /** Record ids that entries posted before #563 W19 carry in their description. */
+    private static final Pattern RECORD_ID = Pattern.compile("\\s*\\b[0-9A-HJKMNP-TV-Z]{26}\\b");
+
+    /**
+     * What the reversed entry was, in words. Shortened when the reason needs the room: the reason
+     * is the audit trail, and the original is linked anyway.
+     */
+    private static String reversedLabel(JournalEntry original, int reasonLength) {
+        String label = original.getDescription() == null ? ""
+                : RECORD_ID.matcher(original.getDescription()).replaceAll("").trim();
+        if (label.isEmpty()) {
+            return "an entry";
+        }
+        int room = Math.max(20, DESCRIPTION_MAX - "Reversal of ".length() - " — ".length() - reasonLength);
+        return label.length() <= room ? label : label.substring(0, room - 1) + "…";
     }
 
     private JournalEntryDto toDto(JournalEntry entry, String batchNumber, List<JournalLine> lineList) {

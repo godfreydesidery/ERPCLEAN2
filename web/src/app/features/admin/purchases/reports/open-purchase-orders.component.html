@@ -125,10 +125,10 @@
 
           <h2 class="h5">Open Purchase Orders</h2>
           <p class="text-muted small mb-1">
-            As at {{ r.asOfDate }}
+            As at {{ r.asOfDate | appDate }}
             @if (r.branchName) { · Branch: {{ r.branchName }} } @else { · All branches }
             @if (r.supplierName) { · Supplier: {{ r.supplierName }} }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <p class="text-muted small mb-3">
             Quantities are in the unit ordered. Values exclude VAT.
@@ -178,9 +178,9 @@
                     <td class="mono">
                       <a [routerLink]="['/admin/purchase-orders/uid', row.orderUid]">{{ row.orderNumber }}</a>
                     </td>
-                    <td class="small">{{ row.orderDate ?? '—' }}</td>
+                    <td class="text-nowrap small">{{ (row.orderDate | appDate) || '—' }}</td>
                     <td class="small">
-                      {{ row.expectedDate ?? '—' }}
+                      {{ (row.expectedDate | appDate) || '—' }}
                       @if (row.overdue) { <span class="status-tag status-tag--warn ms-1">Late</span> }
                     </td>
                     <td>{{ row.supplierName }}</td>

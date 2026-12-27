@@ -115,7 +115,7 @@
                       <td><span class="status-tag" [class]="'status-tag ' + stageTagClass(t.stage)">{{ stageLabel(t.stage) }}</span></td>
                       <td>
                         @if (t.dueDate) {
-                          {{ t.dueDate | date: 'mediumDate' }}
+                          {{ t.dueDate | appDate }}
                           @if (t.daysToDue !== null) {
                             <span class="text-muted small">({{ t.daysToDue < 0 ? (-t.daysToDue) + ' days overdue' : t.daysToDue === 0 ? 'today' : 'in ' + t.daysToDue + ' days' }})</span>
                           }
@@ -195,11 +195,11 @@
                       </th>
                       <td>{{ r.moduleName || 'A plan upgrade' }}</td>
                       <td>{{ r.note || '—' }}</td>
-                      <td>{{ r.createdAt | date: 'medium' }}{{ r.requestedBy ? ' by ' + r.requestedBy : '' }}</td>
+                      <td>{{ r.createdAt | appDate:'datetime' }}{{ r.requestedBy ? ' by ' + r.requestedBy : '' }}</td>
                       <td>
-                        {{ r.status }}
+                        {{ r.status | enumLabel }}
                         @if (r.status !== 'OPEN') {
-                          <div class="small text-muted">{{ r.handledBy }} {{ r.handledAt | date: 'medium' }}{{ r.handledNote ? ': ' + r.handledNote : '' }}</div>
+                          <div class="small text-muted">{{ r.handledBy }} {{ r.handledAt | appDate:'datetime' }}{{ r.handledNote ? ': ' + r.handledNote : '' }}</div>
                         }
                       </td>
                       <td>

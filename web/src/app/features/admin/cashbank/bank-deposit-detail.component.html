@@ -61,7 +61,7 @@
                 <td class="mono">{{ s.sessionNumber || '—' }}</td>
                 <td>{{ s.tillName || '—' }}</td>
                 <td>{{ s.cashierName || '—' }}</td>
-                <td>{{ (s.closedAt | appDate:'datetime') || '—' }}</td>
+                <td class="text-nowrap">{{ (s.closedAt | appDate:'datetime') || '—' }}</td>
                 <td class="num">{{ fmtMoney(s.countedCashAmount) }}</td>
                 <td class="num">{{ fmtMoney(s.safeDropTotal) }}</td>
               </tr>

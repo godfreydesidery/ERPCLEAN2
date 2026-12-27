@@ -3,8 +3,7 @@
     <h1>Notification Types</h1>
     <p class="subtitle">
       <i class="bi bi-toggles me-1" aria-hidden="true"></i>
-      Enable or disable notification types company-wide. Disabling a type suppresses all deliveries
-      for that type in the active company.
+      Turn a kind of notification on or off for the whole company.
     </p>
   </header>
 
@@ -38,19 +37,17 @@
             <caption class="visually-hidden">Notification type catalogue</caption>
             <thead>
               <tr>
-                <th scope="col">Type Key</th>
-                <th scope="col">Display Name</th>
-                <th scope="col">Severity</th>
+                <th scope="col">Notification</th>
+                <th scope="col">Importance</th>
                 <th scope="col">Channels</th>
                 <th scope="col">Status</th>
-                <th scope="col">Company Enabled</th>
+                <th scope="col">On for the company</th>
                 <th scope="col"><span class="visually-hidden">Actions</span></th>
               </tr>
             </thead>
             <tbody>
               @for (t of rows(); track t.typeKey) {
                 <tr>
-                  <td class="mono">{{ t.typeKey }}</td>
                   <td>
                     <strong>{{ t.displayName }}</strong>
                     @if (t.description) {
@@ -66,7 +63,7 @@
                       {{ t.severity | enumLabel }}
                     </span>
                   </td>
-                  <td class="mono text-muted">{{ t.defaultChannels }}</td>
+                  <td class="text-muted">{{ channelText(t.defaultChannels) }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--ok]="t.status === 'ACTIVE'"
@@ -89,7 +86,7 @@
                               [class.btn-outline-primary]="!t.companyEnabled"
                               [disabled]="busyKey() === t.typeKey"
                               (click)="toggleEnabled(t)"
-                              [attr.aria-label]="(t.companyEnabled ? 'Disable' : 'Enable') + ' type ' + t.typeKey">
+                              [attr.aria-label]="(t.companyEnabled ? 'Disable' : 'Enable') + ' ' + t.displayName">
                         @if (busyKey() === t.typeKey) {
                           <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
                         } @else if (t.companyEnabled) {

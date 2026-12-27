@@ -13,6 +13,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { fmtMoneyOrDash } from '../reporting/report-filter-options.service';
 import { CashbankService } from './cashbank.service';
 import { CashAccountOptionDto, OpenDepositSessionDto, RecordBankDepositRequest } from './models/cashbank.model';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * Records cash taken to the bank (ADR-0084 A-10): tick the closed shifts it came from and the amount
@@ -24,7 +25,7 @@ import { CashAccountOptionDto, OpenDepositSessionDto, RecordBankDepositRequest }
  */
 @Component({
   selector: 'app-record-deposit',
-  imports: [AppDatePipe, FormsModule, LookupNoticeComponent, RouterLink, UidPickerComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, FormsModule, LookupNoticeComponent, RouterLink, UidPickerComponent],
   templateUrl: './record-deposit.component.html',
 })
 export class RecordDepositComponent {

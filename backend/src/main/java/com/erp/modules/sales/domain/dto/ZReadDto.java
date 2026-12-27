@@ -68,14 +68,18 @@ public record ZReadDto(
         SessionVouchersDto vouchers
 ) {
 
-    /** The same report with what the drawer should have held withheld. */
+    /**
+     * The same report for someone who counts blind, while the shift is not settled: without what
+     * the drawer should hold, and without the takings it can be worked out from (#563 P7, owner
+     * ruling 2026-12-27). Amounts carry null and lists are empty; the number of sales stays.
+     */
     public ZReadDto withoutExpectedCash() {
         return new ZReadDto(sessionUid, posTillId, tillName, cashierId, cashierName, branchId,
-                branchName, openedAt, closedAt, reconciledAt, openingFloatAmount, totalSalesAmount,
-                cashTenderAmount, totalPayoutsNetAmount, null, countedCashAmount, null,
-                varianceJournalId, invoiceCount, tenderSubtotals, payoutSubtotals, breakdown,
-                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts), tips,
-                deposits, vouchers);
+                branchName, openedAt, closedAt, reconciledAt, openingFloatAmount, null,
+                null, totalPayoutsNetAmount, null, countedCashAmount, null,
+                varianceJournalId, invoiceCount, List.of(), payoutSubtotals, null,
+                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts), List.of(),
+                SessionDepositsDto.NONE, SessionVouchersDto.NONE);
     }
 
     /** The shape before the safe and the counts. */

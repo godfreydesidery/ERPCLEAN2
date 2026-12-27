@@ -12,6 +12,7 @@ public record NotificationDeliveryDto(
         Long companyId,
         String typeKey,
         Long recipientUserId,
+        String recipientName,
         String channel,
         String outcome,
         String suppressionReason,

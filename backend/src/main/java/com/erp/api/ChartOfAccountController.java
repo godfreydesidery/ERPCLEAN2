@@ -79,10 +79,17 @@ public class ChartOfAccountController {
     //
     // AP-16: Enter Bill's per-line expense-account picker fires it for an AP.BILL.ENTER holder, so
     // rent / utilities / services can be billed to an expense account instead of Purchases.
+    //
+    // #563 W22 (owner ruling 2026-12-27): the staff loan, pay component and asset category forms ask
+    // for an account too. The rows carry names and settings, never a balance.
     @PreAuthorize("@perm.has('GL.VIEW') or @perm.has('CASH.ENTRY.RECORD') or @perm.has('CASH.VIEW') "
-            + "or @perm.has('PETTY_CASH.MANAGE') or @perm.has('AP.BILL.ENTER')")
-    public ApiResponse<List<AccountDto>> list(@RequestParam Long companyId, Pageable pageable) {
-        Page<AccountDto> page = service.list(companyId, pageable);
+            + "or @perm.has('PETTY_CASH.MANAGE') or @perm.has('AP.BILL.ENTER') "
+            + "or @perm.has('HR.LOAN.MANAGE') or @perm.has('HR.PAYCOMPONENT.MANAGE') "
+            + "or @perm.has('FA.CATEGORY.MANAGE')")
+    public ApiResponse<List<AccountDto>> list(@RequestParam Long companyId,
+                                              @RequestParam(required = false) String q,
+                                              Pageable pageable) {
+        Page<AccountDto> page = service.list(companyId, q, pageable);
         return ApiResponse.ok(page.getContent(), PageMeta.from(page));
     }
 }

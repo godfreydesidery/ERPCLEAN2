@@ -24,7 +24,7 @@
       </div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="sa-asof">As of</label>
             <input id="sa-asof" name="sa-asof" type="date" class="form-control"
                    [ngModel]="asOf()" (ngModelChange)="asOf.set($event)" />
@@ -141,7 +141,7 @@
             Branch: {{ r.branchName ?? 'All branches' }}
             · Currency: {{ r.currency }}
             · Never sold: {{ r.neverSoldProducts }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
             @if (r.valuedAtCurrentCost) {
               <br />Quantities are as of {{ r.asOf }}; values use today's average cost.
             }

@@ -35,7 +35,7 @@
   @if (showCreateForm()) {
     <app-modal title="New exchange rate" size="lg" [busy]="creating()" (closed)="cancelCreate()">
       <div>
-        <form aria-label="Add exchange rate" (ngSubmit)="submitCreate()">
+        <form appRequiredFields aria-label="Add exchange rate" (ngSubmit)="submitCreate()">
           @if (createError()) {
             <div class="alert alert-danger py-2" role="alert">{{ createError() }}</div>
           }
@@ -141,7 +141,7 @@
     }
     @case ('forbidden') {
       <div class="alert alert-warning" role="alert">
-        You do not have permission to view exchange rates (CURRENCY.VIEW).
+        You do not have permission to view exchange rates.
       </div>
     }
     @case ('error') {
@@ -180,7 +180,7 @@
                   <td class="mono fw-semibold">{{ row.fromCurrency }}</td>
                   <td class="mono fw-semibold">{{ row.toCurrency }}</td>
                   <td class="num">{{ fmtRate(row.rate) }}</td>
-                  <td>{{ row.effectiveDate }}</td>
+                  <td class="text-nowrap">{{ row.effectiveDate | appDate }}</td>
                   <td>
                     @if (row.rateType) {
                       <span class="status-tag"
@@ -193,7 +193,7 @@
                       <span class="text-muted">—</span>
                     }
                   </td>
-                  <td>{{ row.source || '—' }}</td>
+                  <td>{{ (row.source | enumLabel) || '—' }}</td>
                   <td>
                     @if (row.active) {
                       <span class="status-tag status-tag--ok">

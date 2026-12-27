@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -11,13 +11,14 @@ import { DocumentsService } from '../../documents/documents.service';
 import { PurchaseReturnExportFormat, PurchaseReturnService } from './purchase-return.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const EXTENSIONS: Record<PurchaseReturnExportFormat, string> = { PDF: 'pdf', XLSX: 'xlsx', CSV: 'csv' };
 
 @Component({
   selector: 'app-purchase-return-detail',
-  imports: [EnumLabelPipe, RouterLink, DatePipe, DecimalPipe],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './purchase-return-detail.component.html',
   styleUrl: './purchase-return-detail.component.scss',
 })

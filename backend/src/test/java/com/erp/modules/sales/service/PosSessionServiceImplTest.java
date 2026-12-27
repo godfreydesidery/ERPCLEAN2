@@ -1951,6 +1951,11 @@ class PosSessionServiceImplTest {
         var xRead = service.xRead("W2-7");
 
         assertThat(xRead.expectedCashAmount()).as("blind cash-up (POS-04)").isNull();
-        assertThat(xRead.totalSalesAmount()).isEqualByComparingTo(new BigDecimal("800.00"));
+        // ...nor the takings it can be worked out from (#563 P7).
+        assertThat(xRead.totalSalesAmount()).isNull();
+        assertThat(xRead.cashTenderAmount()).isNull();
+        assertThat(xRead.tenderSubtotals()).isEmpty();
+        assertThat(xRead.tips()).isEmpty();
+        assertThat(xRead.openingFloatAmount()).isEqualByComparingTo(new BigDecimal("1000.00"));
     }
 }

@@ -24,12 +24,12 @@
       </div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="ps-from">From</label>
             <input id="ps-from" name="ps-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="ps-to">To</label>
             <input id="ps-to" name="ps-to" type="date" class="form-control"
                    [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
@@ -130,10 +130,10 @@
 
           <h2 class="h5">Takings by payment method</h2>
           <p class="text-muted small mb-3">
-            {{ r.fromDate }} to {{ r.toDate }}
+            {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             · Branch: {{ r.branchName ?? 'All branches' }}
             · Cashier: {{ r.cashierName ?? 'All cashiers' }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <div class="erp-table-wrap">
@@ -157,7 +157,7 @@
               <tbody>
                 @for (row of r.rows; track $index) {
                   <tr>
-                    <td>{{ row.date }}</td>
+                    <td class="text-nowrap">{{ row.date | appDate }}</td>
                     <td>{{ row.cashierName }}</td>
                     <td>{{ row.currency }}</td>
                     <td class="num">{{ fmtAmount(row.cash) }}</td>

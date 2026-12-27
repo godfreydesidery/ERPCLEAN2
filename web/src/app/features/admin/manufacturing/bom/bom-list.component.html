@@ -19,7 +19,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -67,7 +67,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New bill of materials" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createBomForm" (ngSubmit)="create()" aria-label="Create bill of materials">
+          <form appRequiredFields id="createBomForm" (ngSubmit)="create()" aria-label="Create bill of materials">
             <div class="erp-form-grid">
               <!-- Parent product: picker self-labels via placeholder -->
               <div class="erp-field full">
@@ -78,6 +78,7 @@
                                 [search]="searchProducts"
                                 placeholder="Select finished product" [required]="true"
                                 name="newParentProductUid" />
+                <app-lookup-notice [state]="productsState()" what="product" />
               </div>
 
               <div class="erp-field">
@@ -150,14 +151,13 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-diagram-3" aria-hidden="true"></i>
-            No BOMs found for this company.
+          <app-empty-list icon="bi-diagram-3" [filtered]="!!statusFilter()" (cleared)="statusFilter.set('')">
+            No recipes yet.
             @if (canManage()) {
               <button type="button" class="btn btn-sm btn-outline-primary ms-2"
                       (click)="toggleCreateForm()">Create one</button>
             }
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-card">
             <div class="erp-table-wrap">

@@ -41,11 +41,11 @@
                   <span class="status-tag" [class]="'status-tag ' + stageTagClass(sub.stage)">{{ stageLabel(sub.stage) }}</span>
                 </dd>
                 <dt class="col-sm-3">Due date</dt>
-                <dd class="col-sm-9">{{ sub.dueDate ? (sub.dueDate | date: 'mediumDate') : 'None, never lapses' }}</dd>
+                <dd class="col-sm-9">{{ sub.dueDate ? (sub.dueDate | appDate) : 'None, never lapses' }}</dd>
                 <dt class="col-sm-3">Read-only from</dt>
-                <dd class="col-sm-9">{{ sub.readOnlyFrom ? (sub.readOnlyFrom | date: 'mediumDate') : 'Not applicable' }}</dd>
+                <dd class="col-sm-9">{{ sub.readOnlyFrom ? (sub.readOnlyFrom | appDate) : 'Not applicable' }}</dd>
                 <dt class="col-sm-3">Suspended from</dt>
-                <dd class="col-sm-9">{{ sub.suspendedFrom ? (sub.suspendedFrom | date: 'mediumDate') : 'Not applicable' }}</dd>
+                <dd class="col-sm-9">{{ sub.suspendedFrom ? (sub.suspendedFrom | appDate) : 'Not applicable' }}</dd>
               </dl>
             }
           </div>
@@ -280,10 +280,10 @@
                     @for (inv of sub.invoices; track inv.uid) {
                       <tr>
                         <th scope="row">{{ inv.invoiceNo }}</th>
-                        <td>{{ inv.periodStart | date: 'mediumDate' }} to {{ inv.periodEnd | date: 'mediumDate' }}</td>
-                        <td>{{ inv.dueOn | date: 'mediumDate' }}</td>
+                        <td>{{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }}</td>
+                        <td class="text-nowrap">{{ inv.dueOn | appDate }}</td>
                         <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
-                        <td>{{ inv.status }}</td>
+                        <td>{{ inv.status | enumLabel }}</td>
                         <td>
                           <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="viewInvoice(inv)"
                                   [attr.aria-label]="'View invoice ' + inv.invoiceNo">View</button>
@@ -333,7 +333,7 @@
             @if (payInvoice(); as pi) {
               <p class="mb-2" data-testid="pay-invoice-note">
                 Paying invoice <strong>{{ pi.invoiceNo }}</strong>. The amount and currency must equal the invoice total,
-                and the paid-until date becomes the invoice period end ({{ pi.periodEnd | date: 'mediumDate' }}).
+                and the paid-until date becomes the invoice period end ({{ pi.periodEnd | appDate }}).
                 <button type="button" class="btn btn-sm btn-link" (click)="clearPayInvoice()">Pay without an invoice</button>
               </p>
             }
@@ -394,8 +394,8 @@
             @if (earlierPending()) {
               <div class="alert alert-warning" role="alert" data-testid="earlier-confirm">
                 <p class="mb-2">
-                  The new paid-until date ({{ payPaidUntil() | date: 'mediumDate' }}) is earlier than the current one
-                  ({{ sub.paidUntil | date: 'mediumDate' }}). This shortens the subscription. Continue?
+                  The new paid-until date ({{ payPaidUntil() | appDate }}) is earlier than the current one
+                  ({{ sub.paidUntil | appDate }}). This shortens the subscription. Continue?
                 </p>
                 <button type="button" class="btn btn-warning me-2" (click)="confirmEarlierPayment()">Yes, move paid-until earlier</button>
                 <button type="button" class="btn btn-outline-secondary" (click)="cancelEarlierPayment()">Cancel</button>
@@ -439,12 +439,12 @@
                   <tbody>
                     @for (p of sub.payments; track p.uid) {
                       <tr>
-                        <td>{{ p.paidOn | date: 'mediumDate' }}</td>
+                        <td class="text-nowrap">{{ p.paidOn | appDate }}</td>
                         <td>{{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}</td>
-                        <td>{{ p.paidUntil | date: 'mediumDate' }}</td>
+                        <td class="text-nowrap">{{ p.paidUntil | appDate }}</td>
                         <td>{{ p.reference || '—' }}</td>
                         <td>{{ p.note || '—' }}</td>
-                        <td>{{ p.recordedAt | date: 'medium' }}{{ p.recordedBy ? ' by ' + p.recordedBy : '' }}</td>
+                        <td>{{ p.recordedAt | appDate:'datetime' }}{{ p.recordedBy ? ' by ' + p.recordedBy : '' }}</td>
                       </tr>
                     }
                   </tbody>

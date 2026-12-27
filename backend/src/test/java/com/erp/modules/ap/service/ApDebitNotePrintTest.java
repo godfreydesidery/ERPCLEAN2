@@ -111,6 +111,19 @@ class ApDebitNotePrintTest {
         assertThat(p.amount()).isEqualByComparingTo("84960");
     }
 
+    /** #563 W19: notes raised now carry no record id; the return's number is still found. */
+    @Test
+    void printByUid_readsTheReturnNumber_fromAReasonWithoutARecordId() {
+        note("Purchase return PRET-0013: Torn: two bags", null);
+        when(suppliers.findByCompanyIdAndIdIn(10L, List.of(5L))).thenReturn(List.of());
+        when(allocations.findByDebitNoteId(1L)).thenReturn(List.of());
+
+        ApDebitNotePrintDto p = service.printByUid("DN-UID");
+
+        assertThat(p.purchaseReturnNumber()).isEqualTo("PRET-0013");
+        assertThat(p.reason()).isEqualTo("Purchase return PRET-0013: Torn: two bags");
+    }
+
     @Test
     void printByUid_standaloneNote_hasNoReturnOrBill() {
         note("Short delivery", null);

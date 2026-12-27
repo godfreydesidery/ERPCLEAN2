@@ -39,6 +39,7 @@ export interface GeneratedDocumentDto {
   byteSize: string;
   mimeType: string;
   generatedBy: string;
+  generatedByName?: string | null;
   generatedAt: string; // Instant — ISO-8601
   downloadUrl: string;
 }

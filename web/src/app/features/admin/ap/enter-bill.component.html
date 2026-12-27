@@ -445,24 +445,21 @@
           </div>
           <div class="erp-card__body p-0">
             <div class="erp-table-wrap">
-              <table class="erp-table">
+              <table class="erp-table line-table">
                 <caption class="visually-hidden">Bill lines editor</caption>
                 <thead>
                   <tr>
                     <th scope="col" style="min-width:200px">Description <span class="text-danger" aria-hidden="true">*</span></th>
-                    <th scope="col" class="num" style="min-width:110px">Billed Qty</th>
-                    <th scope="col" class="num" style="min-width:130px">Unit Cost</th>
-                    <th scope="col" class="num" style="min-width:130px">Line Net</th>
-                    <th scope="col" style="min-width:200px">Account <span class="text-muted small">(non-stock)</span></th>
-                    <th scope="col" style="min-width:180px">PO Line <span class="text-muted small">(opt.)</span></th>
-                    <th scope="col" style="min-width:230px">Goods Receipt Line <span class="text-muted small">(checks the qty)</span></th>
-                    <th scope="col"><span class="visually-hidden">Remove</span></th>
+                    <th scope="col" class="num" style="width:7rem">Billed Qty</th>
+                    <th scope="col" class="num" style="width:9rem">Unit Cost</th>
+                    <th scope="col" class="num" style="width:10rem">Line Net</th>
+                    <th scope="col" style="width:3.5rem"><span class="visually-hidden">Remove</span></th>
                   </tr>
                 </thead>
-                <tbody>
-                  @for (line of lines(); track $index; let i = $index) {
-                    <tr>
-                      <td>
+                @for (line of lines(); track $index; let i = $index) {
+                  <tbody class="line-card">
+                    <tr class="line-main">
+                      <td data-label="Description">
                         <label [for]="'desc_' + i" class="visually-hidden">Description for line {{ i + 1 }}</label>
                         <input [id]="'desc_' + i" [name]="'desc_' + i" type="text"
                                class="form-control form-control-sm" placeholder="Item description"
@@ -470,7 +467,7 @@
                                (ngModelChange)="updateLine(i, 'description', $event)"
                                [disabled]="submitting()" autocomplete="off" />
                       </td>
-                      <td>
+                      <td data-label="Billed qty">
                         <label [for]="'qty_' + i" class="visually-hidden">Billed qty for line {{ i + 1 }}</label>
                         <input [id]="'qty_' + i" [name]="'qty_' + i" type="text" inputmode="decimal"
                                class="form-control form-control-sm text-end font-monospace" placeholder="0"
@@ -478,7 +475,7 @@
                                (ngModelChange)="updateLine(i, 'billedQty', $event)"
                                [disabled]="submitting()" autocomplete="off" />
                       </td>
-                      <td>
+                      <td data-label="Unit cost">
                         <label [for]="'cost_' + i" class="visually-hidden">Unit cost for line {{ i + 1 }}</label>
                         <input [id]="'cost_' + i" [name]="'cost_' + i" type="text" inputmode="decimal"
                                class="form-control form-control-sm text-end font-monospace" placeholder="0.00"
@@ -486,58 +483,8 @@
                                (ngModelChange)="updateLine(i, 'unitCostAmount', $event)"
                                [disabled]="submitting()" autocomplete="off" />
                       </td>
-                      <td class="num fw-semibold">
+                      <td data-label="Line net" class="num fw-semibold">
                         {{ fmtMoney(lineNetAmount(line)) }}
-                      </td>
-                      <td>
-                        <span [id]="'acctLabel_' + i" class="visually-hidden">Account for line {{ i + 1 }}</span>
-                        @if (isStockLine(line)) {
-                          <p class="form-text mb-0">Stock — posts through the receipt.</p>
-                        } @else if (accountOptions().length > 0) {
-                          <app-uid-picker [ngModel]="line.glAccountUid"
-                                          (ngModelChange)="updateLine(i, 'glAccountUid', $event)"
-                                          [options]="accountOptions()"
-                                          placeholder="Purchases (default)"
-                                          [name]="'acct_' + i"
-                                          [ariaLabelledby]="'acctLabel_' + i" />
-                        } @else {
-                          <p class="form-text mb-0">Purchases</p>
-                        }
-                      </td>
-                      <td>
-                        <span [id]="'poLineLabel_' + i" class="visually-hidden">PO line for line {{ i + 1 }}</span>
-                        <app-uid-picker [ngModel]="line.poLineUid"
-                                        (ngModelChange)="updateLine(i, 'poLineUid', $event)"
-                                        [options]="poLineOptions()"
-                                        placeholder="Select PO line"
-                                        [name]="'poline_' + i"
-                                        [ariaLabelledby]="'poLineLabel_' + i" />
-                      </td>
-                      <td>
-                        <span [id]="'grLineLabel_' + i" class="visually-hidden">
-                          Goods receipt line for line {{ i + 1 }}
-                        </span>
-                        @if (grLineOptions().length > 0) {
-                          <app-uid-picker [ngModel]="line.grLineUid"
-                                          (ngModelChange)="updateLine(i, 'grLineUid', $event)"
-                                          [options]="grLineOptions()"
-                                          placeholder="Select GRN line"
-                                          [name]="'grline_' + i"
-                                          [ariaLabelledby]="'grLineLabel_' + i" />
-                          @if (receiptMissing(line)) {
-                            <p class="form-text text-warning mb-0 d-flex align-items-start gap-1">
-                              <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1" aria-hidden="true"></i>
-                              <span>Not attached — the quantity billed will not be checked.</span>
-                            </p>
-                          }
-                        } @else if (grLookupState() === 'idle') {
-                          <p class="form-text mb-0">Choose a supplier to list their goods receipts.</p>
-                        } @else {
-                          <p class="form-text mb-0">
-                            <span aria-hidden="true">—</span>
-                            <span class="visually-hidden">Nothing to attach — see the note above the table.</span>
-                          </p>
-                        }
                       </td>
                       <td>
                         @if (lines().length > 1) {
@@ -549,13 +496,67 @@
                         }
                       </td>
                     </tr>
-                  }
-                </tbody>
+                    <tr>
+                      <td colspan="5">
+                        <div class="line-extra">
+                          <div>
+                            <span [id]="'acctLabel_' + i" class="small text-muted">Account (non-stock)<span class="visually-hidden"> for line {{ i + 1 }}</span></span>
+                            @if (isStockLine(line)) {
+                              <p class="form-text mb-0">Stock — posts through the receipt.</p>
+                            } @else if (accountOptions().length > 0) {
+                              <app-uid-picker [ngModel]="line.glAccountUid"
+                                              (ngModelChange)="updateLine(i, 'glAccountUid', $event)"
+                                              [options]="accountOptions()"
+                                              placeholder="Purchases (default)"
+                                              [name]="'acct_' + i"
+                                              [ariaLabelledby]="'acctLabel_' + i" />
+                            } @else {
+                              <p class="form-text mb-0">Purchases</p>
+                            }
+                          </div>
+                          <div>
+                            <span [id]="'poLineLabel_' + i" class="small text-muted">PO line (optional)<span class="visually-hidden"> for line {{ i + 1 }}</span></span>
+                            <app-uid-picker [ngModel]="line.poLineUid"
+                                            (ngModelChange)="updateLine(i, 'poLineUid', $event)"
+                                            [options]="poLineOptions()"
+                                            placeholder="Select PO line"
+                                            [name]="'poline_' + i"
+                                            [ariaLabelledby]="'poLineLabel_' + i" />
+                          </div>
+                          <div>
+                            <span [id]="'grLineLabel_' + i" class="small text-muted">Goods receipt line (checks the quantity)<span class="visually-hidden"> for line {{ i + 1 }}</span></span>
+                            @if (grLineOptions().length > 0) {
+                              <app-uid-picker [ngModel]="line.grLineUid"
+                                              (ngModelChange)="updateLine(i, 'grLineUid', $event)"
+                                              [options]="grLineOptions()"
+                                              placeholder="Select GRN line"
+                                              [name]="'grline_' + i"
+                                              [ariaLabelledby]="'grLineLabel_' + i" />
+                              @if (receiptMissing(line)) {
+                                <p class="form-text text-warning mb-0 d-flex align-items-start gap-1">
+                                  <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1" aria-hidden="true"></i>
+                                  <span>Not attached — the quantity billed will not be checked.</span>
+                                </p>
+                              }
+                            } @else if (grLookupState() === 'idle') {
+                              <p class="form-text mb-0">Choose a supplier to list their goods receipts.</p>
+                            } @else {
+                              <p class="form-text mb-0">
+                                <span aria-hidden="true">—</span>
+                                <span class="visually-hidden">Nothing to attach — see the note above the table.</span>
+                              </p>
+                            }
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  </tbody>
+                }
                 <tfoot class="erp-tfoot">
                   <tr>
                     <td colspan="3" class="text-end small fw-semibold">Total Net:</td>
                     <td class="num fw-bold">{{ fmtMoney(totalNet) }}</td>
-                    <td colspan="4"></td>
+                    <td></td>
                   </tr>
                 </tfoot>
               </table>

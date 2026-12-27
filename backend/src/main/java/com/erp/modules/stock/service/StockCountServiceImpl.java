@@ -527,9 +527,17 @@ public class StockCountServiceImpl implements StockCountService {
     public Page<StockCountDto> list(Pageable pageable) {
         RequestContext.Principal principal = RequestContext.get();
         scopeGuard.assertCanActIn(principal, principal.companyId());
-        return counts.findByCompanyIdAndBranchId(
-                        principal.companyId(), principal.branchId(), pageable)
-                .map(c -> toDto(c, List.of()));
+        Page<StockCount> page = counts.findByCompanyIdAndBranchId(
+                principal.companyId(), principal.branchId(), pageable);
+        // The list carries the number of lines, not the lines: one query for the whole page.
+        Map<Long, Integer> lineCounts = new HashMap<>();
+        if (!page.isEmpty()) {
+            for (Object[] row : countLines.countLinesByCount(
+                    principal.companyId(), page.map(StockCount::getId).toList())) {
+                lineCounts.put((Long) row[0], ((Number) row[1]).intValue());
+            }
+        }
+        return page.map(c -> toDto(c, List.of(), lineCounts.getOrDefault(c.getId(), 0)));
     }
 
     // -------------------------------------------------------------------------
@@ -587,6 +595,10 @@ public class StockCountServiceImpl implements StockCountService {
     }
 
     private StockCountDto toDto(StockCount c, List<StockCountLine> lines) {
+        return toDto(c, lines, lines.size());
+    }
+
+    private StockCountDto toDto(StockCount c, List<StockCountLine> lines, int lineCount) {
         // Blind count: only those who may post the variance see the book side and the cost.
         boolean valuesHidden = !perm.has(SEE_VALUES_PERMISSION);
         Map<Long, List<String>> barcodes = lines.isEmpty()
@@ -624,6 +636,6 @@ public class StockCountServiceImpl implements StockCountService {
                 c.getCountNumber(), c.getStatus(), c.getCountType(),
                 c.getLocationId(), c.getCountDate(),
                 c.getFrozenAt(), c.getPostedAt(), c.getCancelledAt(),
-                c.getVarianceGlEntryUid(), c.getNotes(), lineDtos, valuesHidden);
+                c.getVarianceGlEntryUid(), c.getNotes(), lineDtos, valuesHidden, lineCount);
     }
 }

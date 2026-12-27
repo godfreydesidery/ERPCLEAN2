@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -11,6 +10,7 @@ import { downloadBlob } from '../../reporting/reporting.utils';
 import { FulfilmentPickersService } from './fulfilment-pickers.service';
 import { BackorderReportDto, BackorderRowDto, FulfilmentFilter, fmtQty } from './fulfilment-report.model';
 import { FulfilmentReportService } from './fulfilment-report.service';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -23,7 +23,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-backorders',
-  imports: [FormsModule, DatePipe, RouterLink, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './backorders.component.html',
 })
 export class BackordersComponent implements OnInit {

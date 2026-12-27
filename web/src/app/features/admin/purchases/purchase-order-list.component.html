@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -99,7 +99,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New purchase order" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createPoForm" (ngSubmit)="create()" aria-label="Create purchase order">
+          <form appRequiredFields id="createPoForm" (ngSubmit)="create()" aria-label="Create purchase order">
             <div class="erp-form-grid mb-2">
               <!-- Supplier picker -->
               <div class="erp-field position-relative" style="grid-column:span 2">
@@ -116,7 +116,7 @@
                        [attr.aria-expanded]="supplierResults().length > 0"
                        aria-haspopup="listbox"
                        aria-autocomplete="list"
-                       [attr.aria-label]="selectedSupplier() ? 'Supplier: ' + selectedSupplier()!.label : 'Search supplier'" />
+                       [attr.aria-label]="selectedSupplier() ? 'Supplier: ' + selectedSupplier()!.label : 'Search supplier'" required />
                 @if (selectedSupplier()) {
                   <div class="d-flex align-items-center gap-1 mt-1">
                     <i class="bi bi-check-circle-fill text-success small" aria-hidden="true"></i>
@@ -211,10 +211,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-cart"></i>
+          <app-empty-list icon="bi-cart" [filtered]="!!searchQ().trim() || !!statusFilter()" (cleared)="clearFilters()">
             No purchase orders yet. Create one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -252,7 +251,7 @@
                       </span>
                     </td>
                     <td class="num">{{ po.currency }} {{ +po.orderTotalAmount | number:'1.2-2' }}</td>
-                    <td class="small text-muted">{{ po.createdAt | appDate }}</td>
+                    <td class="text-nowrap small text-muted">{{ po.createdAt | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/purchase-orders/uid', po.uid]"

@@ -25,6 +25,7 @@ import {
   offerSentence,
 } from './offer-text';
 import { OfferService } from './offer.service';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 const BELOW_COST = 'SALES.BELOW_COST.OVERRIDE';
 
@@ -37,7 +38,7 @@ type Who = 'ALL' | 'SEGMENT' | 'CUSTOMER';
  */
 @Component({
   selector: 'app-offer-form',
-  imports: [FormsModule, ModalComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, FormsModule, ModalComponent, UidPickerComponent],
   template: `
     <app-modal [title]="existing() ? 'Change offer' : 'New offer'" size="lg" [busy]="saving()" (closed)="close()">
       @if (belowCost(); as saved) {
@@ -70,7 +71,7 @@ type Who = 'ALL' | 'SEGMENT' | 'CUSTOMER';
           }
         </div>
       } @else {
-        <form (ngSubmit)="save()" aria-label="Offer">
+        <form appRequiredFields (ngSubmit)="save()" aria-label="Offer">
           <fieldset class="mb-3">
             <legend class="fs-6 fw-semibold">What kind of offer?</legend>
             <div class="row g-1">
@@ -92,13 +93,13 @@ type Who = 'ALL' | 'SEGMENT' | 'CUSTOMER';
             <div class="row g-2">
               <div class="col-12 col-md-8">
                 <label class="form-label" for="offerName">Name of the offer <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="offerName" name="offerName" class="form-control" maxlength="120" autocomplete="off"
+                <input id="offerName" required name="offerName" class="form-control" maxlength="120" autocomplete="off"
                        aria-describedby="offerNameHint" [ngModel]="name()" (ngModelChange)="name.set($event)" />
                 <span class="hint" id="offerNameHint">Printed on the receipt.</span>
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label" for="offerCode">Code <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="offerCode" name="offerCode" class="form-control" maxlength="30" autocomplete="off"
+                <input id="offerCode" required name="offerCode" class="form-control" maxlength="30" autocomplete="off"
                        [disabled]="!!existing()" [ngModel]="code()" (ngModelChange)="code.set($event)" />
               </div>
 
@@ -209,12 +210,12 @@ type Who = 'ALL' | 'SEGMENT' | 'CUSTOMER';
 
               <div class="col-6 col-md-3">
                 <label class="form-label" for="offerFrom">First day <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="offerFrom" name="offerFrom" type="date" class="form-control"
+                <input id="offerFrom" required name="offerFrom" type="date" class="form-control"
                        [ngModel]="from()" (ngModelChange)="from.set($event)" />
               </div>
               <div class="col-6 col-md-3">
                 <label class="form-label" for="offerTo">Last day <span class="text-danger" aria-hidden="true">*</span></label>
-                <input id="offerTo" name="offerTo" type="date" class="form-control"
+                <input id="offerTo" required name="offerTo" type="date" class="form-control"
                        [ngModel]="to()" (ngModelChange)="to.set($event)" />
               </div>
               <div class="col-6 col-md-3">

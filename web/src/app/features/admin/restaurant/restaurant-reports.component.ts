@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -27,6 +26,7 @@ import {
 } from './models/restaurant-report.model';
 import { RestaurantItemFilterOptionsService } from './restaurant-item-filter-options.service';
 import { RestaurantReportService } from './restaurant-report.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -69,7 +69,7 @@ const ALL_KINDS: readonly RestaurantReportKind[] = [
  */
 @Component({
   selector: 'app-restaurant-reports',
-  imports: [FormsModule, UidPickerComponent, DatePipe],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './restaurant-reports.component.html',
 })
 export class RestaurantReportsComponent implements OnInit {

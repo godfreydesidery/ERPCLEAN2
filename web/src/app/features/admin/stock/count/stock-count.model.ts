@@ -52,6 +52,8 @@ export interface StockCountDto {
   varianceGlEntryUid: string | null;
   notes: string | null;
   lines: StockCountLineDto[];
+  /** Additive: number of lines; the list sends no lines, only this. Absent on older servers. */
+  lineCount?: number;
   /**
    * Additive: true when the caller may not post counts, so lines carry no system qty, variance
    * or cost (blind count). Absent on older servers = values shown.

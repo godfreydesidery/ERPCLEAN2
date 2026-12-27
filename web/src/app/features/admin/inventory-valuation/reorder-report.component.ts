@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -30,6 +29,7 @@ import {
 import { downloadBlob } from '../reporting/reporting.utils';
 import { ReorderReportDto, ReorderReportFilter, ReorderRowDto } from './models/reorder-report.model';
 import { StockReorderAgeingService } from './stock-reorder-ageing.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -74,7 +74,7 @@ interface PlannedLine {
  */
 @Component({
   selector: 'app-reorder-report',
-  imports: [FormsModule, DatePipe, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './reorder-report.component.html',
   styleUrl: './reorder-report.component.scss',
 })

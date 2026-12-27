@@ -29,7 +29,7 @@
         </div>
       }
 
-      <form (ngSubmit)="submit()" aria-label="Create purchase return">
+      <form appRequiredFields (ngSubmit)="submit()" aria-label="Create purchase return">
         <div class="erp-form-grid mb-3">
           <!-- GR picker -->
           <div class="erp-field">
@@ -44,6 +44,7 @@
               placeholder="Select goods receipt"
               [required]="true"
               (ngModelChange)="onGrPick($event)" />
+            <app-lookup-notice [state]="receiptsState()" what="goods receipt" />
           </div>
 
           <!-- Reason -->
@@ -54,7 +55,7 @@
             <input id="reason" name="reason" type="text" class="form-control"
                    placeholder="Reason for return…"
                    [ngModel]="reason()" (ngModelChange)="reason.set($event)"
-                   [disabled]="submitting()" autocomplete="off" />
+                   [disabled]="submitting()" autocomplete="off" required />
           </div>
         </div>
 

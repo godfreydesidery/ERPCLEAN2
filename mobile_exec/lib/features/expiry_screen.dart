@@ -121,7 +121,7 @@ class _ExpiryScreenState extends State<ExpiryScreen> {
                             text: 'SOONEST FIRST',
                             trailing: d.truncated
                                 ? 'FIRST ${d.batches.length}'
-                                : '${d.batches.length} BATCHES',
+                                : countOf(d.batches.length, 'BATCH', 'BATCHES'),
                           ),
                           HqCard(
                             padding: const EdgeInsets.symmetric(

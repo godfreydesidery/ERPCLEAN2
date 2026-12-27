@@ -18,7 +18,8 @@ export interface SessionSearchRow {
   cashierName: string | null;
   openedAt: string | null;
   closedAt: string | null;
-  salesAmount: Amount;
+  /** Null while the shift is unsettled and the reader counts blind. */
+  salesAmount: Amount | null;
   salesCount: Count;
 }
 
@@ -53,6 +54,7 @@ export interface SessionBreakdown {
 
 export interface SessionZRead {
   openingFloatAmount: Amount | null;
+  /** Null when the takings are withheld: an unsettled shift, read by someone who counts blind. */
   totalSalesAmount: Amount | null;
   cashTenderAmount: Amount | null;
   totalPayoutsNetAmount: Amount | null;

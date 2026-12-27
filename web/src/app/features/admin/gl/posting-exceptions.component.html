@@ -18,7 +18,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -72,7 +72,7 @@
     <!-- Sales vs GL tie-out -->
     <div class="card mb-3" aria-labelledby="peTieOutTitle">
       <div class="card-body">
-        <h2 id="peTieOutTitle" class="h6 mb-2">Sales vs ledger ({{ from() || '…' }} to {{ to() || '…' }})</h2>
+        <h2 id="peTieOutTitle" class="h6 mb-2">Sales vs ledger ({{ (from() | appDate) || '…' }} to {{ (to() | appDate) || '…' }})</h2>
         @switch (tieOutState()) {
           @case ('loading') {
             <p class="text-muted small mb-0" aria-live="polite">Checking sales against the ledger…</p>
@@ -274,7 +274,7 @@
                       @for (r of c.rows; track r.sourceRef + r.mirror) {
                         <tr>
                           <td>{{ mirrorLabel(r.mirror) }}</td>
-                          <td>{{ r.documentNumber ?? r.sourceRef }}</td>
+                          <td>{{ r.documentNumber ?? shortRef(r.sourceRef) }}</td>
                           <td class="num">{{ r.cashRows }}</td>
                           <td>{{ r.outcome === 'WILL_WRITE' ? 'Will be written' : r.outcome === 'WRITTEN' ? 'Written' : 'Failed' }}</td>
                         </tr>
@@ -347,11 +347,11 @@
               <tbody>
                 @for (e of rows(); track e.uid) {
                   <tr>
-                    <td class="small">{{ e.postingDate ?? '—' }}</td>
+                    <td class="text-nowrap small">{{ (e.postingDate | appDate) || '—' }}</td>
                     <td class="small">{{ sourceLabel(e.sourceType) }}</td>
                     <td class="small mono">{{ documentLabel(e) }}</td>
                     <td class="num mono small">{{ e.amount != null ? money(e.amount) : '—' }}</td>
-                    <td class="small">{{ e.reason }}</td>
+                    <td class="small">{{ e.reason | withoutIds }}</td>
                     <td>
                       @if (e.status === 'OPEN') {
                         <span class="status-tag status-tag--warn">Open</span>
@@ -395,7 +395,7 @@
           </p>
           <div class="mb-2" style="max-width:240px">
             <label class="form-label small text-muted mb-1" for="peRepostDate">
-              Post on date (leave empty for {{ target.postingDate }})
+              Post on date (leave empty for {{ target.postingDate | appDate }})
             </label>
             <input id="peRepostDate" name="peRepostDate" type="date" class="form-control"
                    [ngModel]="repostDate()" (ngModelChange)="repostDate.set($event)" />

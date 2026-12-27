@@ -85,11 +85,11 @@ describe('JournalEntryListComponent', () => {
     });
   });
 
-  it('falls back to a shortened ref when no document number is known', () => {
+  it('never shows a record id when no document number is known', () => {
     makeBed();
     const fixture = TestBed.createComponent(JournalEntryListComponent);
     const c = fixture.componentInstance;
-    expect(c.documentLabel({ ...SALE, documentRef: null })).toBe('01HZZZZZZZZZ…');
+    expect(c.documentLabel({ ...SALE, documentRef: null })).toBe('—');
     expect(c.documentLabel({ ...SALE, documentRef: null, sourceRef: null })).toBe('—');
   });
 

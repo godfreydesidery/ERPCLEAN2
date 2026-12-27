@@ -19,6 +19,7 @@ import '../../state/pharmacy_policy.dart';
 import '../../state/providers.dart';
 import '../../state/scan_lookup.dart';
 import '../../state/stock_cache.dart';
+import '../../widgets/basket_list.dart';
 import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart';
@@ -274,7 +275,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       if (found.refusal != null) scanRefusal = found.refusal;
       if (found.handled) return;
     }
-    // Fresh server search — an exact product-code match wins, else the first hit.
+    // Fresh server search — an exact product-code match wins, then a lone match.
     List<Product> hits;
     try {
       hits = await ref
@@ -298,15 +299,17 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       }
     }
     // POS-G27: an alphanumeric or short code that is not a product code may be
-    // a box label — ask the barcode lookup before taking the first hit, so the
+    // a box label — ask the barcode lookup before the name matches, so the
     // label's pack unit is kept.
     if (exact == null && mayBeBarcode(v)) {
       final found = await _addByBarcode(v);
       if (found.refusal != null) scanRefusal = found.refusal;
       if (!mounted || found.handled) return;
     }
-    // Found by generic name: the dispenser chooses, Enter never does.
-    if (exact == null && medicinesNeedChoice(hits, v)) {
+    // Several medicines match, or it was found by generic name: the dispenser
+    // chooses, Enter never does. Adding the first of them hands out the wrong one.
+    final several = hits.length > 1 && collapseVariants(hits, v).rows.length > 1;
+    if (exact == null && (several || medicinesNeedChoice(hits, v))) {
       final chosen = await _chooseMedicine(v, hits);
       if (!mounted) return;
       if (chosen == null) {
@@ -571,43 +574,38 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     if (mounted) _refocusSearch();
   }
 
-  /// Under a medicine: its class, its prescription, and the equal medicines.
-  Widget _medicineRow(CartLine l) {
+  /// Beside a medicine's unit: its class, its prescription, and the equal medicines.
+  List<Widget> _medicineTags(CartLine l) {
     final m = l.product.medicine;
-    if (l.voided || m == null) return const SizedBox.shrink();
+    if (l.voided || m == null) return const [];
     final link = ref.watch(cartProvider).dispensing.links[l.product.id];
     final hasEqual = (m.genericName ?? '').trim().isNotEmpty;
-    if (!m.medicineClass.restricted && !hasEqual && link == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          MedicineBadge(m.medicineClass),
-          if (link != null)
-            Text(context.l10n.pharmRxLinked(link.number ?? '✓'),
-                style: const TextStyle(
-                    fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.payD)),
-          if (hasEqual)
-            InkWell(
-              key: Key('equal-of-${l.product.uid}'),
-              onTap: () => _openEqual(l),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
-                child: Text(context.l10n.pharmEqualTitle,
-                    style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.brand,
-                        decoration: TextDecoration.underline)),
-              ),
-            ),
-        ],
-      ),
-    );
+    if (!m.medicineClass.restricted && !hasEqual && link == null) return const [];
+    return [
+      MedicineBadge(m.medicineClass),
+      if (link != null)
+        Text(context.l10n.pharmRxLinked(link.number ?? '✓'),
+            style: const TextStyle(
+                fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.payD)),
+      if (hasEqual)
+        InkWell(
+          key: Key('equal-of-${l.product.uid}'),
+          onTap: () => _openEqual(l),
+          child: _link(Text(context.l10n.pharmEqualTitle,
+              style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.brand,
+                  decoration: TextDecoration.underline))),
+        ),
+    ];
   }
+
+  /// Room for a finger around a small text link.
+  Widget _link(Widget child) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 40),
+        child: Center(widthFactor: 1, heightFactor: 1, child: child),
+      );
 
   Widget _rxBar({bool narrow = false}) {
     final cart = ref.watch(cartProvider);
@@ -688,80 +686,99 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     return Container(
       decoration: BoxDecoration(
           color: AppColors.panel, border: Border.all(color: AppColors.line)),
-      child: ListView.separated(
-        itemCount: cart.lines.length,
-        separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.line),
-        itemBuilder: (context, i) {
+      child: BasketList(
+        lines: cart.lines,
+        divider: AppColors.line,
+        itemBuilder: (i) {
           final l = cart.lines[i];
+          final what = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The tags go under the name when there is no room beside it.
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(l.product.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  if (l.product.restrictedKind.isRestricted)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 6),
+                      child: Icon(Icons.warning_amber,
+                          size: 14, color: AppColors.warn),
+                    ),
+                  if (!l.voided) _shortStockTag(l), if (!l.voided) SerialTag(l),
+                ],
+              ),
+              // The unit shown is the LINE's unit, not the product's
+              // base unit — a box line must not read as a strip. Tap to
+              // switch between the base unit and any configured pack.
+              Wrap(
+                spacing: 14,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  InkWell(
+                    key: Key('unit-${l.localId}'),
+                    onTap: l.voided ? null : () => _pickUnit(l),
+                    child: _link(Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text('${l.product.code}  ·  ${l.unit.name}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: l.unitFactor == 1
+                                      ? FontWeight.w400
+                                      : FontWeight.w700,
+                                  color: l.unitFactor == 1
+                                      ? AppColors.ink3
+                                      : AppColors.brand)),
+                        ),
+                        const Icon(Icons.arrow_drop_down,
+                            size: 14, color: AppColors.ink3),
+                      ],
+                    )),
+                  ),
+                  ..._medicineTags(l),
+                ],
+              ),
+            ],
+          );
+          final amount = NumText(formatAmount(l.previewGross),
+              style: numStyle(weight: FontWeight.w700));
+          final remove = IconButton(
+            onPressed: () => ctrl.removeLine(l.localId),
+            icon: const Icon(Icons.close, size: 16, color: AppColors.ink3),
+          );
+          // A phone has no room for the name beside keys a finger can hit.
+          final phone = narrow && MediaQuery.sizeOf(context).width < 600;
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: BatchLine(
-                line: l,
-                child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // The tags go under the name when there is no room beside it.
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(l.product.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontWeight: FontWeight.w600)),
-                          if (l.product.restrictedKind.isRestricted)
-                            const Padding(
-                              padding: EdgeInsets.only(left: 6),
-                              child: Icon(Icons.warning_amber,
-                                  size: 14, color: AppColors.warn),
-                            ),
-                          if (!l.voided) _shortStockTag(l), if (!l.voided) SerialTag(l),
-                        ],
-                      ),
-                      // The unit shown is the LINE's unit, not the product's
-                      // base unit — a box line must not read as a strip. Tap to
-                      // switch between the base unit and any configured pack.
-                      InkWell(
-                        onTap: l.voided ? null : () => _pickUnit(l),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text('${l.product.code}  ·  ${l.unit.name}',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: l.unitFactor == 1
-                                          ? FontWeight.w400
-                                          : FontWeight.w700,
-                                      color: l.unitFactor == 1
-                                          ? AppColors.ink3
-                                          : AppColors.brand)),
-                            ),
-                            const Icon(Icons.arrow_drop_down,
-                                size: 14, color: AppColors.ink3),
-                          ],
-                        ),
-                      ),
-                      _medicineRow(l),
-                    ],
-                  ),
-                ),
-                _qtyStepper(l, ctrl),
-                SizedBox(
-                  width: narrow ? 84 : 108,
-                  child: NumText(formatAmount(l.previewGross),
-                      style: numStyle(weight: FontWeight.w700)),
-                ),
-                IconButton(
-                  onPressed: () => ctrl.removeLine(l.localId),
-                  icon: const Icon(Icons.close, size: 16, color: AppColors.ink3),
-                ),
-              ],
-            )),
+              line: l,
+              child: phone
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        what,
+                        Row(children: [
+                          _qtyStepper(l, ctrl),
+                          const SizedBox(width: 8),
+                          Expanded(child: amount),
+                          remove,
+                        ]),
+                      ],
+                    )
+                  : Row(children: [
+                      Expanded(child: what),
+                      _qtyStepper(l, ctrl),
+                      SizedBox(width: narrow ? 84 : 108, child: amount),
+                      remove,
+                    ]),
+            ),
           );
         },
       ),
@@ -778,8 +795,8 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
           borderRadius: AppRadii.brSm,
           onTap: l.voided ? null : () => _editQuantity(l),
           child: Container(
-            width: 40,
-            height: 36,
+            width: 44,
+            height: 40,
             alignment: Alignment.center,
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -806,13 +823,13 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
         borderRadius: AppRadii.brSm,
         onTap: onTap,
         child: Container(
-          width: 28,
-          height: 28,
+          width: 40,
+          height: 40,
           alignment: Alignment.center,
           decoration: BoxDecoration(
               borderRadius: AppRadii.brSm,
               border: Border.all(color: AppColors.line2)),
-          child: Icon(i, size: 16, color: AppColors.ink2),
+          child: Icon(i, size: 18, color: AppColors.ink2),
         ),
       );
 

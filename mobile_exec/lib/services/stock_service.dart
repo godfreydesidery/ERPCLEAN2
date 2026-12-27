@@ -1,6 +1,7 @@
 import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../core/session.dart';
+import 'catalog_service.dart';
 
 /// A row of `StockOnHandDto`.
 class StockRow {
@@ -12,6 +13,7 @@ class StockRow {
     required this.low,
     required this.negative,
     this.reorderLevel,
+    this.locationUid,
     this.locationName,
   });
 
@@ -23,6 +25,7 @@ class StockRow {
         low: asBool(j['low']),
         negative: asBool(j['negative']),
         reorderLevel: asNum(j['reorderLevel']),
+        locationUid: asStr(j['locationUid']),
         locationName: asStr(j['locationName']),
       );
 
@@ -33,7 +36,39 @@ class StockRow {
   final bool low;
   final bool negative;
   final double? reorderLevel;
+  final String? locationUid;
   final String? locationName;
+}
+
+/// The stock a manual adjustment will act on.
+class AdjustTarget {
+  const AdjustTarget(this.quantity, {this.locationName}) : places = const [];
+
+  /// Held in more than one place of the branch: the server refuses an
+  /// adjustment that does not name the place, so the user picks one of
+  /// [places].
+  const AdjustTarget.several(this.places)
+      : quantity = null,
+        locationName = null;
+
+  final double? quantity;
+  final String? locationName;
+
+  /// Empty unless the item is held in more than one place.
+  final List<AdjustPlace> places;
+}
+
+/// One place of the branch that holds the item.
+class AdjustPlace {
+  const AdjustPlace({
+    required this.uid,
+    required this.name,
+    required this.quantity,
+  });
+
+  final String uid;
+  final String name;
+  final double quantity;
 }
 
 /// A stock-valuation row from `/stock/reports/stock-value`.
@@ -347,7 +382,7 @@ class AdjustReason {
   String get label => kAdjustReasons[code] ?? code;
 
   /// Whether it may be used for a change of [delta]; 0 means not entered yet.
-  bool allows(int delta) =>
+  bool allows(num delta) =>
       delta == 0 || (delta > 0 ? allowIncrease : allowDecrease);
 }
 
@@ -388,6 +423,61 @@ class StockService {
     int maxPages = 50,
   }) async {
     if (session.allBranches) throw const AllBranchesUnavailable();
+    return _onHandHere(search: search, maxPages: maxPages);
+  }
+
+  /// What [product] holds where [adjust] will correct it, by the server's own
+  /// rule for an adjustment that names no place: goods in transit and places
+  /// holding zero do not count; one place left is the one; none left means the
+  /// branch's default place, holding nothing. Needs STOCK.VIEW.
+  ///
+  /// In the all-branches view an adjustment goes to the anchor branch, and so
+  /// does this read.
+  Future<AdjustTarget> adjustTarget(ProductItem product) async {
+    final here = await _onHandHere(search: product.code);
+    var held = [
+      for (final r in here.rows)
+        if (r.productCode == product.code && r.quantity != 0) r,
+    ];
+    if (held.isNotEmpty) {
+      // The branch list names a place but not its code, and the code is what
+      // tells the in-transit place apart.
+      final places = asList(
+        await session.api.get(
+          '/stock/on-hand/by-product/uid/${product.uid}',
+          query: {'companyId': session.companyId},
+        ),
+        (j) => (uid: asStr(j['locationUid']), code: asStrOr(j['locationCode'])),
+      );
+      final transit = {
+        for (final p in places)
+          if (p.code.trim().toUpperCase().startsWith('TRANSIT-')) p.uid,
+      };
+      held = [
+        for (final r in held)
+          if (!transit.contains(r.locationUid)) r,
+      ];
+    }
+    if (held.length > 1) {
+      return AdjustTarget.several([
+        for (final r in held)
+          if (r.locationUid != null)
+            AdjustPlace(
+              uid: r.locationUid!,
+              name: r.locationName ?? 'Unnamed place',
+              quantity: r.quantity,
+            ),
+      ]);
+    }
+    if (held.isEmpty) return const AdjustTarget(0);
+    return AdjustTarget(held.single.quantity,
+        locationName: held.single.locationName);
+  }
+
+  Future<({List<StockRow> rows, bool truncated})> _onHandHere({
+    String? search,
+    int maxPages = 50,
+  }) async {
     const size = 200;
     final all = <StockRow>[];
     for (var page = 0; page < maxPages; page++) {
@@ -404,18 +494,31 @@ class StockService {
     return (rows: all, truncated: true);
   }
 
+  /// What the branch holds of the items matching [search], by item code, over
+  /// all its places, as the till counts it. Needs STOCK.VIEW.
+  Future<Map<String, double>> onHandByCode(String search) async {
+    final held = <String, double>{};
+    for (final r in (await _onHandHere(search: search, maxPages: 2)).rows) {
+      held.update(r.productCode, (q) => q + r.quantity,
+          ifAbsent: () => r.quantity);
+    }
+    return held;
+  }
+
   /// Signed delta — positive adds, negative removes.
   Future<void> adjust({
     required String productUid,
     required double quantity,
     required String reasonCode,
     String? note,
+    String? locationUid,
   }) async {
     await session.api.post('/stock/adjustments', body: {
       'productUid': productUid,
       'quantity': quantity,
       'reasonCode': reasonCode,
       if (note != null && note.isNotEmpty) 'note': note,
+      'locationUid': ?locationUid,
     });
   }
 

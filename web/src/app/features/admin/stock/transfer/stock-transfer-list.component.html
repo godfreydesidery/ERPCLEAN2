@@ -41,7 +41,7 @@
                   (change)="setFilter('status', $any($event.target).value)">
             <option value="">Any</option>
             @for (s of statusOptions; track s) {
-              <option [value]="s">{{ s }}</option>
+              <option [value]="s">{{ s | enumLabel }}</option>
             }
           </select>
         </div>
@@ -89,7 +89,9 @@
     }
     @default {
       @if (isEmpty()) {
-        <div class="erp-empty"><i class="bi bi-arrow-left-right"></i> No stock transfers found.</div>
+        <app-empty-list icon="bi-arrow-left-right" [filtered]="hasFilter()" (cleared)="clearFilters()">
+          No stock transfers found.
+        </app-empty-list>
       } @else {
         <div class="erp-table-wrap">
           <table class="erp-table">
@@ -108,8 +110,8 @@
               @for (row of rows(); track row.uid) {
                 <tr>
                   <td class="mono">{{ transferLabel(row) }}</td>
-                  <td>{{ row.transferDate | appDate }}</td>
-                  <td>{{ row.transferMode }}</td>
+                  <td class="text-nowrap">{{ row.transferDate | appDate }}</td>
+                  <td>{{ row.transferMode | enumLabel }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--warn]="row.status === 'DRAFT'"

@@ -19,12 +19,12 @@
       <div class="erp-card__head"><h2>Filters</h2></div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="ks-from">From</label>
             <input id="ks-from" name="ks-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="ks-to">To</label>
             <input id="ks-to" name="ks-to" type="date" class="form-control"
                    [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
@@ -87,9 +87,9 @@
             </div>
           }
           <p class="text-muted small mb-3">
-            {{ r.fromDate }} to {{ r.toDate }}
+            {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             · @if (r.branchName) { Branch: {{ r.branchName }} } @else { All branches }
-            · Times in minutes · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Times in minutes · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           @if (r.total.linesSent > 0 && r.total.linesReady === 0) {
             <p class="alert alert-info small" role="status">

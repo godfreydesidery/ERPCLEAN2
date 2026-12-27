@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
@@ -69,7 +68,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
       showToast(context, context.l10n.shiftPickTillFirst);
       return;
     }
-    final float = double.tryParse(_float.text.trim()) ?? 0;
+    final float = parseAmount(_float.text) ?? 0;
     // The till row travels with the shift: its code numbers offline sales and
     // its setting says whether it may sell offline (ERP ADR-0068).
     PosTill? till;
@@ -86,10 +85,14 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
   @override
   Widget build(BuildContext context) {
     final app = ref.watch(appControllerProvider);
-    final phone = MediaQuery.sizeOf(context).width < 600;
+    final screen = MediaQuery.sizeOf(context);
+    final phone = screen.width < 600;
+    // On a low screen the float and Open session stay put under the scroll.
+    final pinned = screen.height < 720;
     return Scaffold(
       body: SafeArea(
-        child: RefreshIndicator(
+        child: Column(children: [
+          Expanded(child: RefreshIndicator(
           onRefresh: _reload,
           child: Center(
             child: SingleChildScrollView(
@@ -139,14 +142,28 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
                       ],
                     ),
                     _tillGrid(app),
-                    const SizedBox(height: 24),
-                    _floatRow(app, phone: phone),
+                    if (!pinned) ...[
+                      const SizedBox(height: 24),
+                      _floatRow(app, phone: phone),
+                    ],
                   ],
                 ),
               ),
             ),
           ),
-        ),
+          )),
+          if (pinned)
+            Container(
+              alignment: Alignment.center,
+              padding: EdgeInsets.symmetric(horizontal: phone ? 16 : 24, vertical: 10),
+              decoration: const BoxDecoration(
+                  color: AppColors.panel,
+                  border: Border(top: BorderSide(color: AppColors.line))),
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: _floatRow(app, phone: phone)),
+            ),
+        ]),
       ),
     );
   }
@@ -527,7 +544,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
       await ctrl.attachPeriodToCurrentShift();
       return;
     }
-    final float = double.tryParse(_float.text.trim()) ?? 0;
+    final float = parseAmount(_float.text) ?? 0;
     await notifier.openOfflineShift(float, app.mode);
     final err = ref.read(appControllerProvider).error;
     if (err != null && mounted) showToast(context, err);
@@ -540,7 +557,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
       controller: _float,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+        amountInputFormatter
       ],
       big: true,
       prefixIcon: Icons.savings_outlined,
@@ -738,7 +755,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
     if (!mounted) return;
     final closed = await showDialog<bool>(
       context: context,
-      builder: (_) => _CashUpDialog(
+      builder: (_) => CashUpDialog(
           sessionUid: sessionUid, tillName: t.name, currency: app.currency),
     );
     if (closed == true && mounted) {
@@ -798,8 +815,9 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
 /// drawer, so the field starts EMPTY and is never pre-filled with the expected
 /// figure — a defaulted count would post a fake zero variance and hide a
 /// genuine shortage. Requires `POS.SESSION.CLOSE`, which the cashier role holds.
-class _CashUpDialog extends ConsumerStatefulWidget {
-  const _CashUpDialog({
+class CashUpDialog extends ConsumerStatefulWidget {
+  const CashUpDialog({
+    super.key,
     required this.sessionUid,
     required this.tillName,
     required this.currency,
@@ -810,10 +828,10 @@ class _CashUpDialog extends ConsumerStatefulWidget {
   final String currency;
 
   @override
-  ConsumerState<_CashUpDialog> createState() => _CashUpDialogState();
+  ConsumerState<CashUpDialog> createState() => _CashUpDialogState();
 }
 
-class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
+class _CashUpDialogState extends ConsumerState<CashUpDialog> {
   final _counted = TextEditingController();
   bool _busy = false;
   PosSession? _closed;
@@ -825,7 +843,7 @@ class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
   }
 
   Future<void> _close() async {
-    final counted = double.tryParse(_counted.text.trim());
+    final counted = parseAmount(_counted.text);
     if (counted == null) {
       showToast(context, context.l10n.shiftCountDrawerFirst);
       return;
@@ -869,7 +887,7 @@ class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
                     inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                      amountInputFormatter
                     ]),
               ],
             )
@@ -890,14 +908,31 @@ class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
   }
 
   Widget _variance(PosSession session) {
-    final variance = session.varianceAmount ?? 0;
+    final expected = session.expectedCashAmount;
+    final variance = session.varianceAmount;
+    // POS-04 blind cash-up: the server withholds both from a cashier who may not
+    // settle the till. Hidden is not zero, so never print a drawer that agrees.
+    if (expected == null || variance == null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (session.countedCashAmount case final counted?)
+            _row(context.l10n.shiftCounted, counted),
+          const SizedBox(height: 8),
+          Text(context.l10n.sessionBlindClosedNote,
+              style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
+        ],
+      );
+    }
     final short = variance < 0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _row(context.l10n.shiftExpected, session.expectedCashAmount ?? 0),
-        _row(context.l10n.shiftCounted, session.countedCashAmount ?? 0),
+        _row(context.l10n.shiftExpected, expected),
+        if (session.countedCashAmount case final counted?)
+            _row(context.l10n.shiftCounted, counted),
         _row(context.l10n.shiftVariance, variance, danger: short),
         const SizedBox(height: 8),
         Text(context.l10n.shiftSupervisorReconciles,

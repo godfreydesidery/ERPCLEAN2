@@ -58,6 +58,7 @@
                                 [options]="fiscalYearOptions()"
                                 placeholder="Select fiscal year"
                                 [required]="true" />
+                <app-lookup-notice [state]="fiscalYearsState()" what="fiscal year" />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="fFromPeriod">From Period</label>
@@ -112,7 +113,7 @@
             <div class="erp-card__body py-2">
               <dl class="row mb-0 small">
                 <dt class="col-sm-2 text-muted">Date Range</dt>
-                <dd class="col-sm-4">{{ r.fromDate }} – {{ r.toDate }}</dd>
+                <dd class="col-sm-4">{{ r.fromDate | appDate }} – {{ r.toDate | appDate }}</dd>
               </dl>
             </div>
           </div>
@@ -120,7 +121,7 @@
           <!-- Detail rows -->
           @if (!r.rows || r.rows.length === 0) {
             <div class="erp-empty">
-              <i class="bi bi-table"></i> No rows returned for the selected parameters.
+              <i class="bi bi-table"></i> Nothing was posted for this choice.
             </div>
           } @else {
             <div class="erp-table-wrap">
@@ -148,8 +149,8 @@
                       </td>
                       <td class="mono small">{{ row.accountCode }}</td>
                       <td class="small">{{ row.accountName }}</td>
-                      <td class="small text-muted">{{ row.accountType }}</td>
-                      <td class="small text-muted">{{ row.normalBalance }}</td>
+                      <td class="small text-muted">{{ row.accountType | enumLabel }}</td>
+                      <td class="small text-muted">{{ row.normalBalance | enumLabel }}</td>
                       <td class="num mono small">{{ +row.actualAmount | number:'1.2-2' }}</td>
                     </tr>
                   }

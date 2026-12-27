@@ -255,9 +255,10 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
       _resto?.price.total ?? offlineGross(offlineLinesFrom(ref.read(cartProvider)), _minor);
   double get _paid => _tenders.fold(0.0, (s, t) => s + t.amount);
   double get _left => (_due - _paid).clamp(0, double.infinity);
-  double get _typed => double.tryParse(_amount.text.trim()) ?? 0;
+  double get _typed => parseAmount(_amount.text) ?? 0;
 
-  void _set(String v) {
+  void _set(String amount) {
+    final v = groupAmount(amount);
     _amount.value = TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
     setState(() {});
   }
@@ -349,7 +350,8 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
               );
       final receipt = offlineReceipt(sale, tendered: tenders, minorUnits: _minor);
       if (!mounted) return;
-      Navigator.of(context).pop(receipt);
+      Navigator.of(context)
+          .pop(receipt.withVouchers(const [], cashTip: cashTips(_tips)));
     } on OfflineSaleRefused catch (e) {
       if (mounted) setState(() => _problem = e.message);
     } on ApiException catch (e) {
@@ -444,7 +446,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                   big: true,
                   enabled: !_busy,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [decimalInputFormatter],
+                  inputFormatters: [amountInputFormatter],
                   onChanged: (_) => setState(() {}),
                 ),
                 if (needsRef) ...[
@@ -575,9 +577,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
   List<Widget> _tipRows(double change) {
     if (!(_resto?.tips ?? false)) return const [];
     final t = context.l10n;
-    final cash = _tips
-        .where((x) => x.tenderType == TenderType.cash)
-        .fold(0.0, (s, x) => s + x.amount);
+    final cash = cashTips(_tips);
     return [
       Row(children: [
         Expanded(

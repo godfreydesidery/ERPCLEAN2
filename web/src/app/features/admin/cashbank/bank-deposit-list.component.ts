@@ -11,13 +11,14 @@ import { Company } from '../models/company.model';
 import { OrganisationService } from '../organisation/organisation.service';
 import { CashbankService } from './cashbank.service';
 import { BankDepositDto } from './models/cashbank.model';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 
 const PAGE_SIZE = 20;
 
 /** Cash taken to the bank, one row per slip (ADR-0084 A-10). CASH.VIEW or CASH.DEPOSIT.RECORD. */
 @Component({
   selector: 'app-bank-deposit-list',
-  imports: [AppDatePipe, FormsModule, PaginatorComponent, RouterLink],
+  imports: [EmptyListComponent, AppDatePipe, FormsModule, PaginatorComponent, RouterLink],
   templateUrl: './bank-deposit-list.component.html',
 })
 export class BankDepositListComponent {
@@ -54,6 +55,12 @@ export class BankDepositListComponent {
 
   onCompanyChange(id: string): void {
     this.companyId.set(id);
+    this.load(0);
+  }
+
+  clearFilters(): void {
+    this.from.set('');
+    this.to.set('');
     this.load(0);
   }
 

@@ -15,6 +15,7 @@ import com.erp.modules.sales.domain.entity.SalesOrder;
 import com.erp.modules.sales.domain.entity.SalesOrderLine;
 import com.erp.modules.sales.domain.enums.DocumentOrigin;
 import com.erp.modules.sales.domain.enums.SalesOrderStatus;
+import com.erp.modules.sales.domain.enums.InvoiceStatus;
 import com.erp.modules.sales.repository.DeliveryLineRepository;
 import com.erp.modules.sales.repository.DeliveryRepository;
 import com.erp.modules.sales.repository.SalesInvoiceLineRepository;
@@ -305,7 +306,11 @@ public class DeliveryServiceImpl implements DeliveryService {
     public DeliveryDto getByUid(String uid) {
         Delivery d = requireDelivery(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), d.getCompanyId());
-        return toDto(d, deliveryLines.findByDeliveryIdOrderByLineNo(d.getId()));
+        DeliveryDto dto = toDto(d, deliveryLines.findByDeliveryIdOrderByLineNo(d.getId()));
+        return invoices.findFirstByCompanyIdAndSourceDeliveryUidAndStatusNotOrderByIdDesc(
+                        d.getCompanyId(), d.getUid(), InvoiceStatus.VOID)
+                .map(i -> dto.withInvoice(i.getUid(), i.getInvoiceNumber()))
+                .orElse(dto);
     }
 
     @Override

@@ -701,6 +701,8 @@ void main() {
 
       expect(t.appState.phase, AppPhase.login);
       expect(t.appState.error, AppController.startupFailedMessage);
+      expect(t.appState.serverUnreachable, isTrue,
+          reason: 'the message names Server setup, so sign-in must show that button');
     });
   });
 

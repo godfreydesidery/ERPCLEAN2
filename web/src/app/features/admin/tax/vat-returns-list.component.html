@@ -37,7 +37,7 @@
         <h2>New VAT Return — Select Period</h2>
       </div>
       <div class="erp-card__body">
-        <form aria-label="Open new VAT return" (ngSubmit)="submitNew()">
+        <form appRequiredFields aria-label="Open new VAT return" (ngSubmit)="submitNew()">
           @if (createError()) {
             <div class="alert alert-danger py-2" role="alert">{{ createError() }}</div>
           }
@@ -81,7 +81,7 @@
       <span class="spinner-border text-primary" role="status"></span>
     </div>
   } @else if (state() === 'forbidden') {
-    <div class="alert alert-warning" role="alert">You do not have permission to view VAT returns (VAT.VIEW).</div>
+    <div class="alert alert-warning" role="alert">You do not have permission to view VAT returns.</div>
   } @else if (state() === 'error') {
     <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
       <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
@@ -118,7 +118,7 @@
                 [attr.aria-label]="'Open return ' + ret.returnNumber">
               <td class="mono fw-semibold">{{ ret.returnNumber }}</td>
               <td>{{ periodLabel(ret) }}</td>
-              <td>{{ ret.dueDate }}</td>
+              <td class="text-nowrap">{{ ret.dueDate | appDate }}</td>
               <td>
                 <span class="status-tag"
                       [class.status-tag--warn]="ret.status === 'DRAFT'"

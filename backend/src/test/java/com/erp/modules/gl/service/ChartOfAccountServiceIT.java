@@ -96,13 +96,48 @@ class ChartOfAccountServiceIT extends PostgresIntegrationTest {
         RequestContext.clear();
     }
 
+    /** #563: the search runs on the server, over code and name, inside the company only. */
+    @Test
+    void list_searchesCodeAndName_inThisCompanyOnly() {
+        assertThat(codes("receivable")).contains("1200").doesNotContain("1000");
+        assertThat(codes(" 1200 ")).containsExactly("1200");
+        assertThat(codes("1200 accounts")).containsExactly("1200");
+        // LIKE wildcards are ordinary characters.
+        assertThat(codes("%")).isEmpty();
+        assertThat(codes("_")).isEmpty();
+        assertThat(codes("!")).isEmpty();
+
+        Company other = companies.save(new Company(
+                organisations.save(new Organisation("CoA IT Other Org")), "COAOT", "CoA IT Other"));
+        chartOfAccountService.seedDefaults(other.getId());
+        assertThat(codes("1200")).containsExactly("1200");
+    }
+
+    private List<String> codes(String q) {
+        return chartOfAccountService.list(company.getId(), q, Pageable.unpaged()).getContent()
+                .stream().map(AccountDto::accountCode).toList();
+    }
+
+    /** #563: every use offered by "Add Posting Account" can really be saved, then is not offered. */
+    @Test
+    void unsetPostingKeys_canAllBeSet_andThenNoneAreLeft() {
+        String account = accountRepo.findByCompanyIdAndAccountCode(company.getId(), "1000")
+                .orElseThrow().getUid();
+        var unset = glConfigService.unsetKeys(company.getId());
+        assertThat(unset).isNotEmpty()
+                .doesNotContain(com.erp.modules.gl.domain.enums.GlConfigKey.CASH);
+        unset.forEach(k -> glConfigService.set(new com.erp.modules.gl.domain.dto.SetGlConfigRequest(
+                company.getUid(), k, account)));
+        assertThat(glConfigService.unsetKeys(company.getId())).isEmpty();
+    }
+
     // =========================================================================
     // seedDefaults: expected TZ CoA accounts present with correct type + normal balance
     // =========================================================================
 
     @Test
     void seedDefaults_producesExpectedAccounts_withCorrectTypeAndNormalBalance() {
-        Page<AccountDto> page = chartOfAccountService.list(company.getId(), Pageable.unpaged());
+        Page<AccountDto> page = chartOfAccountService.list(company.getId(), null, Pageable.unpaged());
         List<AccountDto> all  = page.getContent();
 
         // Must contain the floor required by gl.md §3.1 + ADR-0013 D-15

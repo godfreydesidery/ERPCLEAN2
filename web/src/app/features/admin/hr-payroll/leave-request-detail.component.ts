@@ -8,13 +8,14 @@ import { HrPayrollService } from './hr-payroll.service';
 import { DecideLeaveRequest, LeaveRequestDto } from './models/hr-payroll.model';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * Leave request detail screen with approve/reject lifecycle actions.
  * Route: /admin/hr/leave-requests/uid/:uid
  */
 @Component({
   selector: 'app-leave-request-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './leave-request-detail.component.html',
   styleUrl: './leave-request-detail.component.scss',
 })

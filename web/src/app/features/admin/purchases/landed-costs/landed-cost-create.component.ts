@@ -18,6 +18,9 @@ import { PurchasesService } from '../purchases.service';
 import { LandedCostService } from './landed-cost.service';
 import { UidPickerComponent, UidOption, UidSearchFn } from '../../../../shared/uid-picker/uid-picker.component';
 import { map, tap } from 'rxjs';
+import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
 
 interface ChargeEntry {
   chargeType: LandedCostChargeType;
@@ -26,7 +29,7 @@ interface ChargeEntry {
 
 @Component({
   selector: 'app-landed-cost-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './landed-cost-create.component.html',
   styleUrl: './landed-cost-create.component.scss',
 })
@@ -45,6 +48,8 @@ export class LandedCostCreateComponent {
 
   // ── GR multi-select ────────────────────────────────────────────────────────
   readonly grOptions = signal<UidOption[]>([]);
+  /** Why the goods receipt list could not be loaded, or null. */
+  readonly receiptsState = signal<LookupFailure | null>(null);
   /** The GR the user has currently selected in the picker — added to selectedGrUids on click. */
   readonly pickedGrUid = signal('');
   readonly selectedGrUids = signal<string[]>([]);
@@ -95,6 +100,7 @@ export class LandedCostCreateComponent {
     if (!companyId) return;
     // PUR-08: the newest 50 as a seed (the server lists newest first); anything older is found by
     // typing its number — the picker searches the server.
+    this.receiptsState.set(null);
     this.purchasesService.listReceipts(companyId, undefined, 0, 50).subscribe({
       next: ({ rows }) => {
         this.grOptions.set(
@@ -107,7 +113,7 @@ export class LandedCostCreateComponent {
             })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.receiptsState.set(lookupFailure(err)),
     });
   }
 
@@ -143,7 +149,7 @@ export class LandedCostCreateComponent {
     );
 
   grLabel(uid: string): string {
-    return this.grOptions().find((o) => o.uid === uid)?.label ?? this.searchedGrLabels.get(uid) ?? uid;
+    return this.grOptions().find((o) => o.uid === uid)?.label ?? this.searchedGrLabels.get(uid) ?? '—';
   }
 
   addCharge(): void {

@@ -43,9 +43,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -89,6 +91,8 @@ public class FxRevaluationRunServiceImpl implements FxRevaluationRunService {
 
     /** Minor-unit scale for base amounts. Resolved from currencies master; 2 is the safe default. */
     private static final int DEFAULT_BASE_MINOR_UNITS = 2;
+    /** A date as people read it, for the journal's description. */
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd-MMM-yyyy", Locale.ENGLISH);
 
     private final FxRevaluationRunRepository     runs;
     private final FxRevaluationRunLineRepository runLines;
@@ -569,7 +573,7 @@ public class FxRevaluationRunServiceImpl implements FxRevaluationRunService {
 
         JournalEntryDraft draft = new JournalEntryDraft(
                 companyId, null, postingDate,
-                "Period-end FX revaluation run " + runUid,
+                "Period-end FX revaluation at " + postingDate.format(DAY),
                 JournalSourceType.FX_REVALUATION, runUid,
                 null, actorId(), lines);
 

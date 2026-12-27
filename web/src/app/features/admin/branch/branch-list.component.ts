@@ -13,6 +13,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Lists a company's branches and manages them — create, set-default, archive. The
  * company uid comes from the route (`/admin/companies/:companyUid/branches`). Set-default is the
@@ -20,7 +21,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-branch-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule],
+  imports: [RequiredFieldsDirective, ModalComponent, EnumLabelPipe, FormsModule],
   templateUrl: './branch-list.component.html',
   styleUrl: './branch-list.component.scss',
 })

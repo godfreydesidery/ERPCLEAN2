@@ -7,7 +7,7 @@
   </div>
 
   @if (!canView()) {
-    <div class="alert alert-warning" role="alert">You do not have permission to view statements (CASH.VIEW).</div>
+    <div class="alert alert-warning" role="alert">You do not have permission to view statements.</div>
   } @else {
 
     <!-- Selectors -->
@@ -27,9 +27,10 @@
               [ngModel]="selectedAccountUid()" (ngModelChange)="onAccountChange($event)">
         <option value="">— select account —</option>
         @for (acc of accounts(); track acc.uid) {
-          <option [value]="acc.uid">{{ acc.code }} — {{ acc.name }} ({{ acc.accountType }})</option>
+          <option [value]="acc.uid">{{ acc.code }} — {{ acc.name }} ({{ acc.accountType | enumLabel }})</option>
         }
       </select>
+      <app-lookup-notice [state]="accountsState()" what="account" />
 
       @if (selectedAccountUid()) {
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="refresh()"
@@ -159,7 +160,7 @@
               @for (txn of txnsWithRunning(); track txn.uid) {
                 <tr>
                   <td class="mono">{{ txn.txnNumber }}</td>
-                  <td>{{ txn.txnDate }}</td>
+                  <td class="text-nowrap">{{ txn.txnDate | appDate }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--ok]="txn.direction === 'IN'"
@@ -172,7 +173,7 @@
                       [style.color]="txn.runningBalance >= 0 ? 'var(--erp-ok)' : 'var(--erp-danger)'">
                     {{ fmtMoney(txn.runningBalance) }}
                   </td>
-                  <td style="font-size:0.82rem">{{ txn.txnType }}</td>
+                  <td style="font-size:0.82rem">{{ txn.txnType | enumLabel }}</td>
                   <td>
                     @if (txn.cleared) {
                       <i role="img" class="bi bi-check-circle-fill" style="color:var(--erp-ok)" aria-label="Cleared" title="Cleared"></i>

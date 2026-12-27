@@ -61,7 +61,7 @@
         <h2>Details</h2>
       </div>
       <div class="erp-card__body">
-        <form (ngSubmit)="save()" aria-label="Edit agent">
+        <form appRequiredFields (ngSubmit)="save()" aria-label="Edit agent">
           <div class="row g-3">
             <div class="col-sm-6">
               <label class="form-label small text-muted mb-1" for="fDisplayName">Display name <span aria-hidden="true" class="text-danger">*</span></label>
@@ -102,7 +102,7 @@
                       [ngModel]="fAgentKind()" (ngModelChange)="fAgentKind.set($event)"
                       [disabled]="saving() || !canManage()">
                 <option value="EXTERNAL">External</option>
-                <option value="INTERNAL">Internal (IAM user)</option>
+                <option value="INTERNAL">Internal (one of our users)</option>
               </select>
             </div>
 
@@ -110,7 +110,7 @@
             @if (isInternal()) {
               <div class="col-sm-8">
                 <label class="form-label small text-muted mb-1" for="fAppUserId">
-                  IAM User <span aria-hidden="true" class="text-danger">*</span>
+                  User <span aria-hidden="true" class="text-danger">*</span>
                   <span class="text-muted small">(required for internal agents)</span>
                 </label>
                 @switch (usersState()) {
@@ -266,7 +266,7 @@
                     @for (pb of branches(); track pb.branchId) {
                       <tr>
                         <td>{{ branchDisplay(pb.branchId) }}</td>
-                        <td class="small text-muted">{{ pb.assignedAt ?? '—' }}</td>
+                        <td class="text-nowrap small text-muted">{{ (pb.assignedAt | appDate:'datetime') || '—' }}</td>
                         @if (canAssign()) {
                           <td>
                             <button type="button" class="btn btn-sm btn-outline-danger"
@@ -290,7 +290,7 @@
         }
 
         @if (canAssign()) {
-          <form class="border-top pt-3" (ngSubmit)="assign()" aria-label="Associate a branch with this agent">
+          <form appRequiredFields class="border-top pt-3" (ngSubmit)="assign()" aria-label="Associate a branch with this agent">
             <p class="erp-section-title mb-2">Associate Branch</p>
             @switch (companiesState()) {
               @case ('loading') {
@@ -319,7 +319,7 @@
                         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading…
                       </div>
                     } @else {
-                      <select id="assignBranch" name="assignBranch" class="form-select"
+                      <select id="assignBranch" required name="assignBranch" class="form-select"
                               [ngModel]="selectedBranchUid()" (ngModelChange)="selectedBranchUid.set($event)"
                               [disabled]="assigning() || !selectedCompanyUid()">
                         <option value="">— select branch —</option>

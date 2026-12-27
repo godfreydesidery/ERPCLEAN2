@@ -18,6 +18,7 @@ import { ProductModel } from '../../models/product.model';
 import { CreateStockCountRequest } from './stock-count.model';
 import { StockCountService } from './stock-count.service';
 import { todayLocal } from '../../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 /**
  * Create a new stock count document.
@@ -26,7 +27,7 @@ import { todayLocal } from '../../../../shared/date.util';
  */
 @Component({
   selector: 'app-stock-count-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './stock-count-create.component.html',
   styleUrl: './stock-count-create.component.scss',
 })

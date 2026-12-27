@@ -228,6 +228,35 @@ void main() {
     expect(dropdownRow(a), findsNothing);
   });
 
+  testWidgets('typing something unknown says so at once, before Enter', (tester) async {
+    await pumpRegister(tester);
+    final row = find.byKey(const Key('no-item-found'));
+
+    await tester.enterText(find.byType(TextField).first, 'zzz');
+    await settle(tester);
+    expect(row, findsOneWidget);
+    expect(find.text('No item found for "zzz".'), findsOneWidget);
+
+    // Digits may be a barcode, which only Enter looks up: not called unknown.
+    await tester.enterText(find.byType(TextField).first, '999999');
+    await settle(tester);
+    expect(find.textContaining('Press Enter to look it up as a barcode'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'Product');
+    await settle(tester);
+    expect(row, findsNothing);
+    await tester.enterText(find.byType(TextField).first, '');
+    await settle(tester);
+    expect(row, findsNothing);
+
+    // No answer is not "nothing found".
+    catalog.offline = true;
+    await tester.enterText(find.byType(TextField).first, 'zzz');
+    await settle(tester);
+    expect(row, findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('a dropped connection says so instead of "No match" (POS-17)',
       (tester) async {
     await pumpRegister(tester);

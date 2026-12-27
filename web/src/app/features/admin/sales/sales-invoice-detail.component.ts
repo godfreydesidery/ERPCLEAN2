@@ -52,6 +52,8 @@ import {
   linesNamedIn,
 } from './expired-approval';
 import { concat, last } from 'rxjs';
+import { formatMoney } from '../../../shared/money.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -72,7 +74,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-invoice-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent, BranchStockComponent, SerialNumbersComponent, LineBatchTagsComponent, LineBatchesComponent],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, ManagerApprovalDialogComponent, BranchStockComponent, SerialNumbersComponent, LineBatchTagsComponent, LineBatchesComponent],
   templateUrl: './sales-invoice-detail.component.html',
   styleUrl: './sales-invoice-detail.component.scss',
 })
@@ -289,6 +291,8 @@ export class SalesInvoiceDetailComponent {
   readonly fiscalIssueLabel = computed(() =>
     this.fiscalReceipt() ? 'Retry EFD receipt' : 'Issue EFD receipt',
   );
+
+  protected readonly fmtMoney = formatMoney;
 
   /** Running paid total from server-returned payment amounts. */
   readonly totalPaid = computed(() =>

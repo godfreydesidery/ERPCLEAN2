@@ -27,8 +27,8 @@
       <ul class="mb-0 small">
         <li>Amount: <span class="mono">{{ fmtMoney(receipt.amount) }} {{ receipt.currency }}</span></li>
         <li>Unallocated (on-account): <span class="mono">{{ fmtMoney(receipt.unallocatedAmount) }}</span></li>
-        <li>Date: {{ receipt.receiptDate }}</li>
-        <li>Tender: {{ receipt.tenderType }}</li>
+        <li>Date: {{ receipt.receiptDate | appDate }}</li>
+        <li>Tender: {{ receipt.tenderType | enumLabel }}</li>
         @if (receipt.bankReference) {
           <li>Reference: <span class="mono">{{ receipt.bankReference }}</span></li>
         }
@@ -329,8 +329,8 @@
                       @for (row of allocationRows(); track row.invoice.uid; let i = $index) {
                         <tr [class]="allocationRowClass(row)">
                           <td class="mono fw-semibold">{{ row.invoice.documentNo }}</td>
-                          <td>{{ row.invoice.invoiceDate }}</td>
-                          <td>{{ row.invoice.dueDate ?? '—' }}</td>
+                          <td class="text-nowrap">{{ row.invoice.invoiceDate | appDate }}</td>
+                          <td class="text-nowrap">{{ (row.invoice.dueDate | appDate) || '—' }}</td>
                           <td class="num">{{ fmtMoney(row.invoice.originalAmount) }}</td>
                           <td class="num fw-semibold">{{ fmtMoney(row.invoice.outstandingAmount) }}</td>
                           <td>

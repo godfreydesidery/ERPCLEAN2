@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -18,6 +18,9 @@ import { PaginatorComponent } from '../../../../shared/paginator/paginator.compo
 import { PageMeta } from '../../../../core/api/api-response.model';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
 /** Per-line entry in the capture-quote form. */
 interface QuoteLineEntry {
   rfqLineId: string;
@@ -38,7 +41,7 @@ interface QuoteLineEntry {
  */
 @Component({
   selector: 'app-rfq-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, UidPickerComponent, PaginatorComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent, PaginatorComponent],
   templateUrl: './rfq-detail.component.html',
   styleUrl: './rfq-detail.component.scss',
 })
@@ -62,6 +65,8 @@ export class RfqDetailComponent {
 
   // ── Supplier options for the capture form ─────────────────────────────────
   readonly supplierOptions = signal<UidOption[]>([]);
+  /** Why the supplier list could not be loaded, or null. */
+  readonly suppliersState = signal<LookupFailure | null>(null);
 
   // ── Capture quote form ─────────────────────────────────────────────────────
   readonly showCaptureForm = signal(false);
@@ -111,6 +116,7 @@ export class RfqDetailComponent {
   private loadSupplierOptions(rfq: RfqDto): void {
     // We have the supplier uids; fetch per-uid to build options.
     // Use a single list call with companyId derived from rfq.companyId.
+    this.suppliersState.set(null);
     this.supplierService.list(rfq.companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => {
         const invited = new Set(rfq.supplierUids);
@@ -120,7 +126,7 @@ export class RfqDetailComponent {
             .map((s) => ({ uid: s.uid, label: s.displayName, hint: s.code })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.suppliersState.set(lookupFailure(err)),
     });
   }
 
@@ -292,7 +298,7 @@ export class RfqDetailComponent {
 
   supplierLabel(uid: string): string {
     const opt = this.supplierOptions().find((o) => o.uid === uid);
-    return opt ? `${opt.hint} — ${opt.label}` : uid;
+    return opt ? `${opt.hint} — ${opt.label}` : '—';
   }
 
   private messageFrom(err: unknown, fallback: string): string {

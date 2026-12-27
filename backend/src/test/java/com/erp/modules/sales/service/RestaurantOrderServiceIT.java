@@ -1928,9 +1928,30 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
         BigDecimal takings = sessionService.xRead(sessionUid).cashTenderAmount();
         setCashierCtx();
         sessionService.closeSession(sessionUid, new CloseSessionRequest(takings, null));
+        // Not settled yet: the cashier, who counts blind, is given no takings anywhere (#563 P7).
+        java.time.LocalDate closeDay = java.time.LocalDate.now(java.time.ZoneId.of("Africa/Dar_es_Salaam"));
+        SessionReportDto blind = sessionService.sessionReport(sessionUid);
+        assertThat(blind.zRead().invoiceCount()).isEqualTo(2);
+        assertThat(blind.zRead().totalSalesAmount()).isNull();
+        assertThat(blind.zRead().cashTenderAmount()).isNull();
+        assertThat(blind.zRead().tenderSubtotals()).isEmpty();
+        assertThat(blind.zRead().breakdown()).isNull();
+        assertThat(blind.items()).isEmpty();
+        assertThat(blind.waiters()).isEmpty();
+        assertThat(sessionReports.search(company.getId(), new SessionReportQuery.Search(
+                closeDay, closeDay, null, null, null, blind.sessionNumber()), 0, 20).getContent())
+                .singleElement().satisfies(row -> assertThat(row.salesAmount()).isNull());
         setRootCtx();
+        assertThat(sessionReports.search(company.getId(), new SessionReportQuery.Search(
+                closeDay, closeDay, null, null, null, blind.sessionNumber()), 0, 20).getContent())
+                .singleElement().satisfies(row -> assertThat(row.salesAmount()).isNotNull());
         ZReadDto z = sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
         BigDecimal total = z.totalSalesAmount();
+        // Settled: the same cashier now sees the finished report.
+        setCashierCtx();
+        assertThat(sessionService.sessionReport(sessionUid).zRead().totalSalesAmount())
+                .isEqualByComparingTo(total);
+        setRootCtx();
 
         // Bills opened after the close are not "open at close".
         setCashierCtx();

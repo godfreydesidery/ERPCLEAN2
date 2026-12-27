@@ -25,12 +25,12 @@
       <form class="erp-card__body" (ngSubmit)="run()">
         <div class="row g-3 align-items-end">
           @if (canSeeSales()) {
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="vr-from">Sales from</label>
               <input id="vr-from" name="vr-from" type="date" class="form-control"
                      [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
             </div>
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="vr-to">Sales to</label>
               <input id="vr-to" name="vr-to" type="date" class="form-control"
                      [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
@@ -128,11 +128,11 @@
           }
 
           <p class="text-muted small mb-3">
-            @if (r.salesVisible) { Sales {{ r.fromDate }} to {{ r.toDate }} · }
+            @if (r.salesVisible) { Sales {{ r.fromDate | appDate }} to {{ r.toDate | appDate }} · }
             {{ r.branchLabel }}
             @if (r.attributeFilter) { · Only {{ r.attributeFilter }} }
             @if (r.salesVisible) { · Currency: {{ r.currency }} }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <div class="erp-table-wrap">

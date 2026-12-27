@@ -48,7 +48,7 @@ class _StockValuationScreenState extends State<StockValuationScreen> {
         if (data.saleTotal != null)
           'Sales value at the default selling price'
               '${data.priceIncludesVat ? ', VAT included' : ', before VAT'}.',
-        if (data.generatedAt != null) 'Generated ${data.generatedAt}',
+        if (data.generatedAt != null) 'Generated ${when(data.generatedAt)}',
       ],
       columns: const [
         'Item',
@@ -88,14 +88,18 @@ class _StockValuationScreenState extends State<StockValuationScreen> {
     );
   }
 
+  /// "1 of 5 lines has", "3 of 5 lines have".
+  static String _someLines(int n, int lines) =>
+      '${qty(n)} of ${countOf(lines, 'line')} ${n == 1 ? 'has' : 'have'}';
+
   static String? _footnote(ValuationResult data, int lines) {
     final notes = [
       if (data.unvaluedCount > 0)
-        '${data.unvaluedCount} of $lines lines have never been valued and '
-            'count as zero in the cost total.',
+        '${_someLines(data.unvaluedCount, lines)} never been valued. That '
+            'stock is zero in the cost total.',
       if (data.unpricedCount > 0)
-        '${data.unpricedCount} of $lines lines have no selling price and are '
-            'left out of the sales value.',
+        '${_someLines(data.unpricedCount, lines)} no selling price. That '
+            'stock is left out of the sales value.',
     ];
     return notes.isEmpty ? null : notes.join(' ');
   }
@@ -176,7 +180,7 @@ class _StockValuationScreenState extends State<StockValuationScreen> {
                                 ],
                                 const SizedBox(height: 10),
                                 Text(
-                                  '${data.rows.length} lines · '
+                                  '${countOf(data.rows.length, 'line')} · '
                                   '${data.branchName ?? 'all branches'}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -191,9 +195,9 @@ class _StockValuationScreenState extends State<StockValuationScreen> {
                           if (data.unpricedCount > 0) ...[
                             const SizedBox(height: 12),
                             _Warn(
-                              text: '${data.unpricedCount} of '
-                                  '${data.rows.length} lines have no selling '
-                                  'price and are left out of the sales value.',
+                              text: '${_someLines(data.unpricedCount, data.rows.length)} '
+                                  'no selling price. That stock is left out '
+                                  'of the sales value.',
                             ),
                           ],
                           if (data.unvaluedCount > 0) ...[
@@ -212,9 +216,9 @@ class _StockValuationScreenState extends State<StockValuationScreen> {
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      '${data.unvaluedCount} of '
-                                      '${data.rows.length} lines have never '
-                                      'been valued and count as zero here.',
+                                      '${_someLines(data.unvaluedCount, data.rows.length)} '
+                                      'never been valued. That stock counts '
+                                      'as zero here.',
                                       style: const TextStyle(
                                         fontSize: 13,
                                         height: 1.35,
@@ -241,7 +245,9 @@ class _StockValuationScreenState extends State<StockValuationScreen> {
                                   RankRow(
                                     shown[i].label,
                                     shown[i].value,
-                                    tzs(shown[i].value),
+                                    shown[i].unvalued
+                                        ? 'Not valued'
+                                        : tzs(shown[i].value),
                                     status: i == 0
                                         ? RankStatus.best
                                         : RankStatus.normal,
@@ -416,7 +422,7 @@ class _ValRow extends StatelessWidget {
           flex: 4,
           child: Text(
             row.label,
-            maxLines: 1,
+            maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 14,
@@ -429,8 +435,8 @@ class _ValRow extends StatelessWidget {
           flex: 2,
           child: Text(
             unit.isEmpty
-                ? row.quantity.toStringAsFixed(0)
-                : '${row.quantity.toStringAsFixed(0)} $unit',
+                ? qty(row.quantity)
+                : '${qty(row.quantity)} $unit',
             textAlign: TextAlign.right,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -439,9 +445,9 @@ class _ValRow extends StatelessWidget {
         ),
         Expanded(
           flex: 3,
-          child: Text(
-            tzs(row.value),
-            textAlign: TextAlign.right,
+          child: Amount(
+            row.unvalued ? 'Not valued' : tzs(row.value),
+            alignment: Alignment.centerRight,
             style: const TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w700,

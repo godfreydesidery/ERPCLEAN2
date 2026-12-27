@@ -10,6 +10,7 @@ import com.erp.modules.purchases.repository.PurchaseOrderRepository;
 import com.erp.modules.purchases.service.PurchaseOrderService;
 import com.erp.modules.sales.domain.dto.DropshipFulfilledPayload;
 import com.erp.modules.sales.domain.dto.SalesOrderLineDto;
+import com.erp.modules.sales.domain.entity.SalesOrder;
 import com.erp.modules.sales.domain.entity.SalesOrderLine;
 import com.erp.modules.sales.domain.enums.FulfilmentMode;
 import com.erp.modules.sales.repository.SalesOrderLineRepository;
@@ -98,10 +99,11 @@ public class DropshipServiceImpl implements DropshipService {
         // Raise the drop-ship PO
         var poLineReq = new AddPurchaseOrderLineRequest(
                 product.getUid(), unit.getUid(),
-                line.getQtyOrderedBase(), BigDecimal.ZERO, "Drop-ship for SO " + orderUid);
+                line.getQtyOrderedBase(), BigDecimal.ZERO,
+                "Drop-ship for SO " + order.getOrderNumber());
         var poDto = purchaseOrderService.create(new CreatePurchaseOrderRequest(
                 company.getUid(), supplierUid, order.getCurrency().value(),
-                "Drop-ship for SO " + orderUid, null, List.of(poLineReq)));
+                "Drop-ship for SO " + order.getOrderNumber(), null, List.of(poLineReq)));
 
         // Stamp the drop-ship PO's ship_to_customer_id and source SO uid on the PO entity
         var poEntity = purchaseOrders.findByUid(poDto.uid())
@@ -148,7 +150,9 @@ public class DropshipServiceImpl implements DropshipService {
                 line.getCompanyId(), line.getBranchId(),
                 new DropshipFulfilledPayload(salesOrderLineUid, purchaseOrderUid,
                         line.getCompanyId(), line.getBranchId(),
-                        line.getProductId(), qtyBase, supplierUnitCost, currency));
+                        line.getProductId(), qtyBase, supplierUnitCost, currency,
+                        salesOrders.findByCompanyIdAndId(line.getCompanyId(), line.getSalesOrderId())
+                                .map(SalesOrder::getOrderNumber).orElse(null)));
 
         audit.record(AuditEvent.of(AuditActions.DROPSHIP_FULFILLED, "sales_order_lines",
                 line.getId(), line.getUid())

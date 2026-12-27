@@ -19,6 +19,9 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -29,7 +32,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-employee-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './employee-list.component.html',
   styleUrl: './employee-list.component.scss',
 })
@@ -61,7 +64,7 @@ export class EmployeeListComponent {
   readonly showCreateForm = signal(false);
   readonly fFirstName = signal('');
   readonly fLastName = signal('');
-  readonly fHireDate = signal('');
+  readonly fHireDate = signal(todayLocal());
   readonly fJobTitle = signal('');
   readonly fGender = signal('');
   readonly fNationalId = signal('');
@@ -175,7 +178,7 @@ export class EmployeeListComponent {
   private resetCreateForm(): void {
     this.fFirstName.set('');
     this.fLastName.set('');
-    this.fHireDate.set('');
+    this.fHireDate.set(todayLocal());
     this.fJobTitle.set('');
     this.fGender.set('');
     this.fNationalId.set('');

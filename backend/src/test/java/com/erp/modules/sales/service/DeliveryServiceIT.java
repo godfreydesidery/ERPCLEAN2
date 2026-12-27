@@ -848,11 +848,17 @@ class DeliveryServiceIT extends PostgresIntegrationTest {
         setCtx();
         assertThat(salesOrderService.getByUid(so.uid()).status())
                 .isEqualTo(SalesOrderStatus.CLOSED.name());
+        // The delivery names its invoice (#563 W12), but never a voided one.
+        setCtx();
+        assertThat(deliveryService.getByUid(d.uid()).invoiceUid()).isEqualTo(inv.uid());
+        assertThat(deliveryService.getByUid(d.uid()).invoiceNumber()).isNotBlank();
 
         setCtx();
         salesInvoiceService.voidInvoice(inv.uid(),
                 new com.erp.modules.sales.domain.dto.VoidInvoiceRequest("Billed in error"));
 
+        setCtx();
+        assertThat(deliveryService.getByUid(d.uid()).invoiceUid()).isNull();
         setCtx();
         assertThat(deliveryService.getByUid(d.uid()).lines().get(0).qtyInvoicedBase())
                 .isEqualByComparingTo("0");

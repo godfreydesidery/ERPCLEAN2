@@ -21,6 +21,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -31,7 +32,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-lead-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [RequiredFieldsDirective, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './lead-list.component.html',
   styleUrl: './lead-list.component.scss',
 })

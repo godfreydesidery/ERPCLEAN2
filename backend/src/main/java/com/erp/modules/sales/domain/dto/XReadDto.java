@@ -56,15 +56,16 @@ public record XReadDto(
 ) {
 
     /**
-     * The same report with {@code expectedCashAmount} withheld (POS-04, blind cash-up). The field
-     * stays in the payload - older clients parse it - but carries null, so a cashier cannot read
-     * what the drawer "should" hold and then count to it.
+     * The same report for someone who counts blind (POS-04): without {@code expectedCashAmount},
+     * and without the takings it can be worked out from (#563 P7, owner ruling 2026-12-27) - total
+     * sales, cash taken, the payment types, tips, booking deposits and vouchers. The fields stay in
+     * the payload - older clients parse them - but the amounts carry null and the lists are empty.
      */
     public XReadDto withoutExpectedCash() {
         return new XReadDto(sessionUid, posTillId, tillName, cashierId, cashierName, branchId,
-                branchName, openedAt, openingFloatAmount, totalSalesAmount, cashTenderAmount,
-                totalPayoutsNetAmount, null, invoiceCount, tenderSubtotals, payoutSubtotals,
-                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts), tips,
-                deposits, vouchers);
+                branchName, openedAt, openingFloatAmount, null, null,
+                totalPayoutsNetAmount, null, invoiceCount, List.of(), payoutSubtotals,
+                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts), List.of(),
+                SessionDepositsDto.NONE, SessionVouchersDto.NONE);
     }
 }

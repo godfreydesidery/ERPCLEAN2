@@ -418,7 +418,7 @@ public class PurchaseReturnServiceImpl implements PurchaseReturnService {
                     calendar.today(ret.getCompanyId()),
                     totalReturnValue,
                     vatTotal,
-                    "Purchase return " + ret.getReturnNumber() + " [" + ret.getUid() + "]: " + ret.getReason(),
+                    "Purchase return " + ret.getReturnNumber() + ": " + ret.getReason(),
                     "PURCHASE_RETURN");                  // origin matches CHECK constraint in ap_debit_notes
 
             ApDebitNoteDto debitNote = apDebitNoteService.raiseForPurchaseReturn(

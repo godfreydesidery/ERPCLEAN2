@@ -174,6 +174,15 @@ export interface PayslipDto {
 
 // ── Leave Requests ─────────────────────────────────────────────────────────────
 
+/** A kind of leave (annual, sick, ...) as GET /hr/leave-types lists it; the picker's fields only. */
+export interface LeaveTypeDto {
+  id: string;
+  uid: string;
+  code: string;
+  name: string;
+  active: boolean;
+}
+
 export type LeaveRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
 
 export interface LeaveRequestDto {

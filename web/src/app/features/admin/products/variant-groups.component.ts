@@ -8,6 +8,7 @@ import { CompanyService } from '../company/company.service';
 import { Company } from '../models/company.model';
 import { OrganisationService } from '../organisation/organisation.service';
 import { ProductAttribute, ProductVariantService, VariantGroup, reasonFrom } from './product-variant.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 const PAGE_SIZE = 20;
 const MAX_ATTRIBUTES = 4;
@@ -15,7 +16,7 @@ const MAX_ATTRIBUTES = 4;
 /** The items sold in several colours or sizes (#489). */
 @Component({
   selector: 'app-variant-groups',
-  imports: [FormsModule, RouterLink, ModalComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, ModalComponent],
   templateUrl: './variant-groups.component.html',
 })
 export class VariantGroupsComponent {

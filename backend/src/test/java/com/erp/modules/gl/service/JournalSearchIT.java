@@ -141,7 +141,10 @@ class JournalSearchIT extends PostgresIntegrationTest {
         JournalEntryDto reversal = journals.postManualReversal(rent.uid(), feb.plusDays(1),
                 "Posted to the wrong month");
         assertThat(reversal.postingDate()).isEqualTo(feb.plusDays(1));
-        assertThat(reversal.description()).contains("Posted to the wrong month");
+        // #563 W19: says what was reversed and why, without a record id.
+        assertThat(reversal.description())
+                .isEqualTo("Reversal of " + rent.description() + " — Posted to the wrong month")
+                .doesNotContain(rent.uid());
         assertThat(reversal.reversalOfId()).isEqualTo(rent.id());
     }
 

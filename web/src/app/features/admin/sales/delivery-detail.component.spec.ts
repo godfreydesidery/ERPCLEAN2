@@ -139,3 +139,33 @@ describe('DeliveryDetailComponent — Print PDF', () => {
     expect(comp.printError()).toBe('Document templates aren’t set up.');
   });
 });
+
+describe('DeliveryDetailComponent — already invoiced (W12)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function open(invoiced: string): Promise<{ text: string; create: boolean }> {
+    const line = { uid: 'L1', lineNo: 1, qtyDeliveredBase: '10', qtyInvoicedBase: invoiced };
+    makeBed({ delivery: { ...STUB_DELIVERY, lines: [line], invoiceUid: 'INV-1', invoiceNumber: 'INV-0007' } as unknown as typeof STUB_DELIVERY });
+    const fixture = TestBed.createComponent(DeliveryDetailComponent);
+    fixture.componentRef.setInput('uid', 'DEL-UID-1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    return {
+      text: el.textContent ?? '',
+      create: Array.from(el.querySelectorAll('button')).some((b) => /invoice this delivery/i.test(b.textContent ?? '')),
+    };
+  }
+
+  it('does not offer a second invoice once everything delivered is invoiced', async () => {
+    const r = await open('10.000');
+    expect(r.create).toBe(false);
+    expect(r.text).toContain('Invoiced');
+    expect(r.text).toContain('View Invoice INV-0007');
+  });
+
+  it('still offers it while part of the delivery is not invoiced', async () => {
+    expect((await open('4')).create).toBe(true);
+  });
+});

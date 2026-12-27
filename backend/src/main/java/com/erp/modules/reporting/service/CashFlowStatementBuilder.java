@@ -158,7 +158,7 @@ public class CashFlowStatementBuilder {
 
         // Self-check (BR-REP-04)
         ReconciliationDto recon = ReconciliationDto.of(
-                "CF net change == Cash + Bank GL movement", netChange, expectedDelta);
+                "Net change in cash agrees with the cash and bank accounts", netChange, expectedDelta);
 
         List<StatementSectionDto> sectionList = List.of(
                 new StatementSectionDto(StatementSection.OPERATING,  "Operating Activities",

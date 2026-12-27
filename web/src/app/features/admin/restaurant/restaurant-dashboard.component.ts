@@ -20,6 +20,7 @@ import {
 } from './models/restaurant-report.model';
 import { RestaurantItemFilterOptionsService } from './restaurant-item-filter-options.service';
 import { RestaurantReportService } from './restaurant-report.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 type QuickRange = 'today' | 'yesterday' | 'week' | 'month';
@@ -69,7 +70,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  */
 @Component({
   selector: 'app-restaurant-dashboard',
-  imports: [FormsModule, RouterLink, UidPickerComponent, TrendChartComponent, BarListComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent, TrendChartComponent, BarListComponent],
   templateUrl: './restaurant-dashboard.component.html',
 })
 export class RestaurantDashboardComponent implements OnInit {

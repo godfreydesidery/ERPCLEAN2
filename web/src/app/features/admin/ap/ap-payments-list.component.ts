@@ -20,6 +20,10 @@ import { CashBankAccountDto } from '../cashbank/models/cashbank.model';
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { companyId: string; supplierUid: string; page: number }
@@ -31,7 +35,7 @@ interface LoadTrigger { companyId: string; supplierUid: string; page: number }
  */
 @Component({
   selector: 'app-ap-payments-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EmptyListComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './ap-payments-list.component.html',
   styleUrl: './ap-payments-list.component.scss',
 })
@@ -298,10 +302,7 @@ export class ApPaymentsListComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

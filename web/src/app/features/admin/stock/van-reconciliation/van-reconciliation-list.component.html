@@ -30,7 +30,7 @@
     @case ('error') {
       <div class="erp-empty" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load van reconciliations. Is the API running?
+        Could not load van reconciliations. Check your connection and try again.
       </div>
     }
     @default {
@@ -59,7 +59,7 @@
                   <td class="mono">{{ row.reconNumber }}</td>
                   <td>{{ row.vanLocationName }}</td>
                   <td>{{ row.agentName ?? '—' }}</td>
-                  <td>{{ row.businessDate }}</td>
+                  <td class="text-nowrap">{{ row.businessDate | appDate }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--warn]="row.status === 'OPEN'"

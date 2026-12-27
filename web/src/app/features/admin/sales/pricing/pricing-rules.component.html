@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -61,13 +61,14 @@
     @if (activeTab() === 'tiers') {
       <div role="tabpanel" aria-label="Price Tiers">
 
-        <!-- PRD-02: tiers are stored but the selling-price resolver does not apply them yet. -->
-        <div class="alert alert-warning d-flex align-items-start gap-2 mb-3" role="note">
-          <i class="bi bi-exclamation-triangle mt-1" aria-hidden="true"></i>
+        <!-- ADR-0086: tiers apply together with offers, on the same setting. -->
+        <div class="alert alert-info d-flex align-items-start gap-2 mb-3" role="note">
+          <i class="bi bi-info-circle mt-1" aria-hidden="true"></i>
           <div>
-            <strong>Not applied to sales yet.</strong>
-            Quantity-break tiers are saved here, but invoices, orders, quotations and the till do not
-            use them yet. Customer prices (next tab) and each customer's default price list are applied.
+            <strong>Price tiers need offers to be switched on.</strong>
+            Sales use these quantity prices only when "Use offers at the till and on invoices" is on
+            in Sales Settings. While it is off, tiers are saved but not used. Customer prices (next
+            tab) always apply.
           </div>
         </div>
 
@@ -89,6 +90,7 @@
                             [options]="priceListOptions()"
                             placeholder="Select price list"
                             [required]="false" />
+            <app-lookup-notice [state]="priceListsFailure()" what="selling price" />
           </div>
           <button type="button" class="btn btn-outline-primary align-self-end"
                   (click)="loadTiers()"
@@ -112,7 +114,7 @@
           <div class="erp-card mb-3" style="max-width:580px">
             <div class="erp-card__head"><h2>New Price Tier</h2></div>
             <div class="erp-card__body">
-              <form (ngSubmit)="createTier()" aria-label="Create price tier">
+              <form appRequiredFields (ngSubmit)="createTier()" aria-label="Create price tier">
                 <div class="erp-form-grid">
                   <div class="erp-field full">
                     <label for="newTierProduct">Product <span class="text-danger" aria-hidden="true">*</span></label>
@@ -135,7 +137,7 @@
                   </div>
                   <div class="erp-field">
                     <label for="newTierMinQty">Min Quantity <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input id="newTierMinQty" name="newTierMinQty" type="text" class="form-control"
+                    <input id="newTierMinQty" required name="newTierMinQty" type="text" class="form-control"
                            [ngModel]="newTierMinQty()" (ngModelChange)="newTierMinQty.set($event)"
                            [disabled]="tierSaving()" placeholder="e.g. 10" autocomplete="off" />
                   </div>
@@ -149,7 +151,7 @@
                   </div>
                   <div class="erp-field">
                     <label for="newTierPrice">Unit Price <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input id="newTierPrice" name="newTierPrice" type="text" class="form-control"
+                    <input id="newTierPrice" required name="newTierPrice" type="text" class="form-control"
                            [ngModel]="newTierPrice()" (ngModelChange)="newTierPrice.set($event)"
                            [disabled]="tierSaving()" placeholder="e.g. 950.00" autocomplete="off" />
                   </div>
@@ -307,7 +309,7 @@
           <div class="erp-card mb-3" style="max-width:580px">
             <div class="erp-card__head"><h2>New Customer Price</h2></div>
             <div class="erp-card__body">
-              <form (ngSubmit)="createCustomerPrice()" aria-label="Create customer price">
+              <form appRequiredFields (ngSubmit)="createCustomerPrice()" aria-label="Create customer price">
                 <div class="erp-form-grid">
                   <div class="erp-field full">
                     <label for="newCpCustomer">Customer <span class="text-danger" aria-hidden="true">*</span></label>
@@ -330,7 +332,7 @@
                   </div>
                   <div class="erp-field">
                     <label for="newCpPrice">Unit Price <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input id="newCpPrice" name="newCpPrice" type="text" class="form-control"
+                    <input id="newCpPrice" required name="newCpPrice" type="text" class="form-control"
                            [ngModel]="newCpPrice()" (ngModelChange)="newCpPrice.set($event)"
                            [disabled]="cpSaving()" placeholder="e.g. 1200.00" autocomplete="off" />
                   </div>
@@ -427,8 +429,8 @@
                         <td class="small">{{ productLabel(cp.productId) }}</td>
                         <td class="num mono">{{ +cp.unitPriceAmount | number:'1.2-2' }}</td>
                         <td class="small">{{ cp.currency }}</td>
-                        <td class="small text-muted">{{ cp.effectiveFrom ?? '—' }}</td>
-                        <td class="small text-muted">{{ cp.effectiveTo ?? '—' }}</td>
+                        <td class="text-nowrap small text-muted">{{ (cp.effectiveFrom | appDate) || '—' }}</td>
+                        <td class="text-nowrap small text-muted">{{ (cp.effectiveTo | appDate) || '—' }}</td>
                         <td>
                           <span class="status-tag"
                                 [class.status-tag--ok]="cp.status === 'ACTIVE'"

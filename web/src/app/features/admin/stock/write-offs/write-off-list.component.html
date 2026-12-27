@@ -92,7 +92,10 @@
     }
     @default {
       @if (rows().length === 0) {
-        <div class="erp-empty">No write-offs found.</div>
+        <app-empty-list icon="bi-trash3" (cleared)="setFilter({ status: '', reason: '', from: '', to: '' })"
+                        [filtered]="!!(filter().status || filter().reason || filter().from || filter().to)">
+          No write-offs yet.
+        </app-empty-list>
       } @else {
         <div class="erp-table-wrap">
           <table class="erp-table">
@@ -114,7 +117,7 @@
               @for (row of rows(); track row.uid) {
                 <tr>
                   <td class="mono">{{ row.number }}</td>
-                  <td>{{ row.createdAt | appDate }}</td>
+                  <td class="text-nowrap">{{ row.createdAt | appDate }}</td>
                   <td>{{ row.locationName }}<br><span class="small text-muted">{{ row.branchName }}</span></td>
                   <td>{{ reasonLabel(row.reason) }}</td>
                   <td>

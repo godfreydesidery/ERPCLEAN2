@@ -20,6 +20,9 @@ import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid
 import { ModalComponent } from '../../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { EmptyListComponent } from '../../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -32,7 +35,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-bom-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, EmptyListComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './bom-list.component.html',
   styleUrl: './bom-list.component.scss',
 })
@@ -46,6 +49,8 @@ export class BomListComponent {
 
   // ── Picker options ────────────────────────────────────────────────────────
   readonly productOptions = signal<UidOption[]>([]);
+  /** Why the product list could not be loaded, or null. */
+  readonly productsState = signal<LookupFailure | null>(null);
 
   // ── Company context ───────────────────────────────────────────────────────
   readonly companies = signal<Company[]>([]);
@@ -152,6 +157,7 @@ export class BomListComponent {
    * for productLabel(), so it is kept generous.
    */
   private loadProductOptions(companyId: string): void {
+    this.productsState.set(null);
     this.productService.list(companyId, undefined, 0, 500).subscribe({
       next: ({ rows }) => {
         this.productOptions.set(
@@ -160,7 +166,7 @@ export class BomListComponent {
             .map((p) => ({ uid: p.uid, label: p.name, hint: p.code })),
         );
       },
-      error: () => {},
+      error: (err: unknown) => this.productsState.set(lookupFailure(err)),
     });
   }
 

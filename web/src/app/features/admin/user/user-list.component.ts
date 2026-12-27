@@ -8,6 +8,7 @@ import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { OrganisationService } from '../organisation/organisation.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Lists all users and provides an inline create form (username, displayName, temp password).
  * Per-row actions: Disable/Enable (toggled by status), Unlock (only when locked), Set password
@@ -17,7 +18,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-user-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './user-list.component.html',
   styleUrl: './user-list.component.scss',
 })

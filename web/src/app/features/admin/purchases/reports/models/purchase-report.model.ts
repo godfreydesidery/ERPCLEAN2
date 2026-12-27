@@ -1,4 +1,5 @@
 import { ReportCompanyHeaderDto } from '../../../models/report-company-header.model';
+import { formatDate } from '../../../../../shared/date.util';
 
 /**
  * Purchase reports — mirror the backend DTOs on `GET /api/v1/reports/purchases/...` exactly.
@@ -296,12 +297,10 @@ export function firstOfMonthIso(): string {
 }
 
 /**
- * The calendar day of a server timestamp, as `dd/MM/yyyy`. Read from the string itself rather than
+ * The calendar day of a server timestamp, in the shared date style. Read from the string itself rather than
  * through a Date: the server already renders it in the COMPANY's offset, and re-zoning it to the
  * browser's could move a late-evening receipt onto the next day.
  */
 export function fmtDay(iso: string | null | undefined): string {
-  if (!iso || iso.length < 10) return '—';
-  const [y, m, d] = iso.slice(0, 10).split('-');
-  return `${d}/${m}/${y}`;
+  return formatDate(iso?.slice(0, 10)) || '—';
 }

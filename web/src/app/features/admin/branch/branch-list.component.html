@@ -5,17 +5,19 @@
     </header>
   }
 
-  <div class="erp-toolbar mb-3">
-    <span class="erp-toolbar__spacer"></span>
-    <button type="button" class="btn btn-primary" (click)="toggleCreateForm()" aria-haspopup="dialog">
-      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
-      Add branch
-    </button>
-  </div>
+  @if (canManage()) {
+    <div class="erp-toolbar mb-3">
+      <span class="erp-toolbar__spacer"></span>
+      <button type="button" class="btn btn-primary" (click)="toggleCreateForm()" aria-haspopup="dialog">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
+        Add branch
+      </button>
+    </div>
+  }
 
   @if (showCreateForm()) {
   <app-modal title="New branch" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-  <form (ngSubmit)="create()" aria-label="Create branch">
+  <form appRequiredFields (ngSubmit)="create()" aria-label="Create branch">
     <div class="row g-2 align-items-end">
       <div class="col-sm-4">
         <label class="form-label small text-muted mb-1" for="branchCode">Code</label>
@@ -147,7 +149,7 @@
       @if (branches().length === 0) {
         <div class="erp-empty">
           <i class="bi bi-diagram-2" aria-hidden="true"></i>
-          No branches yet. Add one above.
+          No branches yet.@if (canManage()) { Add one above.}
         </div>
       } @else {
         <div class="erp-table-wrap">
@@ -181,7 +183,7 @@
                   <td>
                     @if (b.isDefault) {
                       <span class="status-tag status-tag--ok">Default</span>
-                    } @else {
+                    } @else if (canManage() && b.status === 'ACTIVE') {
                       <button type="button" class="btn btn-sm btn-outline-secondary"
                               [disabled]="busyUid() !== null"
                               (click)="setDefault(b)"
@@ -226,7 +228,7 @@
                                 (click)="startEdit(b)"
                                 [attr.aria-label]="'Edit branch ' + b.name">Edit</button>
                       }
-                      @if (!b.isDefault) {
+                      @if (canManage() && !b.isDefault && b.status === 'ACTIVE') {
                         <button type="button" class="btn btn-sm btn-outline-danger"
                                 [disabled]="busyUid() !== null || editingUid() !== null"
                                 (click)="archive(b)"

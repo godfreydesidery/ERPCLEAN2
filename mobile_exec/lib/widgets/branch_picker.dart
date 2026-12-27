@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../app/format.dart';
 import '../app/theme.dart';
 import '../core/scope.dart';
 import '../core/session.dart';
@@ -89,7 +90,7 @@ class _BranchSheet extends StatelessWidget {
                         _tile(
                           context,
                           title: 'All branches',
-                          subtitle: '${g.branches.length} branches together',
+                          subtitle: '${countOf(g.branches.length, 'branch', 'branches')} together',
                           active: session.allBranches &&
                               session.companyUid == g.companyUid,
                           onTap: () => session.showAllBranches(g.companyUid),

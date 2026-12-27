@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { SessionStore } from '../../../core/auth/session.store';
 import { AlertService } from '../../../core/feedback/alert.service';
-import { isInvalidAmount, normaliseAmount, parseAmount } from '../../../shared/money.util';
+import { isInvalidAmount, normaliseAmount, parseAmount, formatMoney } from '../../../shared/money.util';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { CompanyService } from '../company/company.service';
@@ -14,6 +14,9 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { CustomerService } from '../parties/customer.service';
 import { ArService } from './ar.service';
 import { AllocationLineRequest, ArCreditNoteDto, ArInvoiceDto } from './models/ar.model';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { WithoutIdsPipe } from '../gl/without-ids.pipe';
 
 const PAGE_SIZE = 100;
 const CUSTOMER_LOOKUP_SIZE = 1000;
@@ -31,7 +34,7 @@ interface ApplyRow {
  */
 @Component({
   selector: 'app-ar-credit-notes-list',
-  imports: [FormsModule, PaginatorComponent, UidPickerComponent],
+  imports: [WithoutIdsPipe, EnumLabelPipe, AppDatePipe, FormsModule, PaginatorComponent, UidPickerComponent],
   templateUrl: './ar-credit-notes-list.component.html',
   styleUrl: './ar-credit-notes-list.component.scss',
 })
@@ -247,10 +250,7 @@ export class ArCreditNotesListComponent {
     });
   }
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

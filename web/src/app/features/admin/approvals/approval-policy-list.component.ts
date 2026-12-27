@@ -14,6 +14,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { BranchService } from '../branch/branch.service';
 import { documentTypeLabel, documentTypeOptions } from './document-type.util';
 import { ApprovalsService } from './approvals.service';
+import { ApproverRoleSelectComponent } from './approver-role-select.component';
 import type { ApprovalPolicyPage } from './approvals.service';
 import {
   ApprovalPolicyDto,
@@ -26,6 +27,8 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -36,7 +39,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-approval-policy-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [ApproverRoleSelectComponent, RequiredFieldsDirective, EmptyListComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './approval-policy-list.component.html',
   styleUrl: './approval-policy-list.component.scss',
 })
@@ -235,7 +238,7 @@ export class ApprovalPolicyListComponent {
       }
     }
     if (branchScope === 'BRANCH' && !this.newBranchUid().trim()) {
-      this.formError.set('Branch UID is required when branch scope is BRANCH.');
+      this.formError.set('Choose the branch this rule is for.');
       return;
     }
 

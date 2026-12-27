@@ -263,6 +263,7 @@ describe('EmployeeListComponent — create form validation', () => {
     const comp = fixture.componentInstance;
     comp.fFirstName.set('Jane');
     comp.fLastName.set('Doe');
+    comp.fHireDate.set('');
     comp.create();
 
     expect(svc.createEmployee).not.toHaveBeenCalled();

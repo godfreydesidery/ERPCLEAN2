@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -34,6 +33,10 @@ import { LookupFailure, lookupFailure } from '../../../shared/lookup-access';
 import { BatchFieldsComponent } from './batches/batch-fields.component';
 import { SerialNumbersComponent, parseSerials } from '../../../shared/serial-numbers/serial-numbers.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /** Display label for an on-hand row — always built from the denormalised fields. */
 function rowProductLabel(row: StockOnHandDto): string {
   return `${row.productCode} — ${row.productName}`;
@@ -52,7 +55,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-stock-list',
-  imports: [EnumLabelPipe, FormsModule, DatePipe, PaginatorComponent, SerialNumbersComponent, AdjustReasonComponent, BatchFieldsComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent, SerialNumbersComponent, AdjustReasonComponent, BatchFieldsComponent],
   templateUrl: './stock-list.component.html',
   styleUrl: './stock-list.component.scss',
 })
@@ -926,8 +929,7 @@ export class StockListComponent {
 
   fmtMoney(v: number | string | null | undefined): string {
     if (v === null || v === undefined) return '—';   // hidden: caller lacks the valuation permission
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
+    return formatMoney(v);
   }
 
   // ── Display helpers ───────────────────────────────────────────────────────────

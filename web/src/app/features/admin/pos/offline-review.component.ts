@@ -220,7 +220,7 @@ export class OfflineReviewComponent {
         this.postBusyUid.set(null);
         const moved = this.money(res.cashReclassAmount);
         const detail = res.glPending
-          ? 'Its cash journal waits in the GL posting exceptions (closed period).'
+          ? 'Its cash entry is waiting because the accounting period is closed.'
           : `TZS ${moved} of cash moved out of over/short.`;
         this.alerts.success(`Posted as ${res.invoiceNumber}`, detail);
         if (this.expandedUid() === item.uid) this.expandedUid.set(null);

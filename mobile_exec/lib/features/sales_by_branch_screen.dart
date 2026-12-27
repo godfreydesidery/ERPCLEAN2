@@ -25,25 +25,9 @@ class SalesByBranchScreen extends StatefulWidget {
 }
 
 class _SalesByBranchScreenState extends State<SalesByBranchScreen> {
-  static const _periods = ['Today', 'Yesterday', 'This month', 'Last month'];
-
   final _view = GlobalKey<AsyncViewState<BranchSales>>();
-  int _period = 0;
-
-  DateTimeRange get _range {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return switch (_period) {
-      1 => DateTimeRange(
-          start: today.subtract(const Duration(days: 1)),
-          end: today.subtract(const Duration(days: 1))),
-      2 => DateTimeRange(start: DateTime(now.year, now.month, 1), end: today),
-      3 => DateTimeRange(
-          start: DateTime(now.year, now.month - 1, 1),
-          end: DateTime(now.year, now.month, 0)),
-      _ => DateTimeRange(start: today, end: today),
-    };
-  }
+  ReportPeriod _period = ReportPeriod.today;
+  late DateTimeRange _range = _period.range();
 
   ExportDoc _doc(BranchSales d, String company) => ExportDoc(
         title: 'Sales by branch',
@@ -95,12 +79,14 @@ class _SalesByBranchScreenState extends State<SalesByBranchScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                  child: FilterChipsRow(
-                    options: _periods,
-                    selected: _period,
-                    onSelected: (i) {
-                      if (i == _period) return;
-                      setState(() => _period = i);
+                  child: PeriodBar(
+                    period: _period,
+                    range: _range,
+                    onChanged: (period, range) {
+                      setState(() {
+                        _period = period;
+                        _range = range;
+                      });
                       _view.currentState?.reload();
                     },
                   ),
@@ -136,8 +122,8 @@ class _SalesByBranchScreenState extends State<SalesByBranchScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${d.invoiceCount} invoices · '
-                                '${d.rows.length} branches',
+                                '${countOf(d.invoiceCount, 'invoice')} · '
+                                '${countOf(d.rows.length, 'branch', 'branches')}',
                                 style: HqText.tiny,
                               ),
                             ],
@@ -195,7 +181,7 @@ class _BranchRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   row.branchName,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
@@ -205,7 +191,7 @@ class _BranchRow extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 10),
-              Flexible(
+              Expanded(
                 child: Amount(
                   tzs(row.total),
                   alignment: Alignment.centerRight,
@@ -231,7 +217,7 @@ class _BranchRow extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text('${row.count} invoices · ${pct(share * 100)}',
+          Text('${countOf(row.count, 'invoice')} · ${pct(share * 100)}',
               style: HqText.tiny),
         ],
       ),

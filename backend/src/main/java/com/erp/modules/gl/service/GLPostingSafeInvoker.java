@@ -153,7 +153,7 @@ public class GLPostingSafeInvoker {
                     .orElse("TZS");
             return postSale(companyId, branchId, invoiceUid, currency, gross, net, vat, cashSale,
                     List.of(), postingDate, costCentreValueId, departmentValueId,
-                    projectId, projectTaskId, baseCurrency, null);
+                    projectId, projectTaskId, baseCurrency, null, null);
         } catch (Exception ex) {
             rollBackQuietly();
             log.warn("GLPostingSafeInvoker: sale GL post failed for company={} invoice={} — "
@@ -161,7 +161,7 @@ public class GLPostingSafeInvoker {
                     companyId, invoiceUid, ex.getMessage());
             recordSaleFailure(companyId, branchId, invoiceUid, currency, gross, net, vat,
                     cashSale, List.of(), postingDate, costCentreValueId, departmentValueId,
-                    projectId, projectTaskId, null, ex);
+                    projectId, projectTaskId, null, null, ex);
             return null;
         }
     }
@@ -177,7 +177,8 @@ public class GLPostingSafeInvoker {
                                    List<InvoicePostingTenderDto> tenders, LocalDate postingDate,
                                    Long costCentreValueId, Long departmentValueId,
                                    Long projectId, Long projectTaskId,
-                                   BigDecimal serviceChargeNet, Exception ex) {
+                                   BigDecimal serviceChargeNet, String invoiceNumber,
+                                   Exception ex) {
         if (failures == null) {
             return;
         }
@@ -190,6 +191,7 @@ public class GLPostingSafeInvoker {
                 .arg("vat", vat)
                 .arg("cashSale", cashSale)
                 .arg("tenders", tenders == null ? List.of() : tenders)
+                .arg("invoiceNumber", invoiceNumber)
                 .arg("costCentreValueId", costCentreValueId)
                 .arg("departmentValueId", departmentValueId)
                 .arg("projectId", projectId)
@@ -228,6 +230,7 @@ public class GLPostingSafeInvoker {
      *
      * @param serviceChargeNet the part of {@code net} that is a restaurant's service charge
      *                         (ADR-0085 A-4), credited to its own income account; null or 0 for none
+     * @param invoiceNumber    the invoice's number, named in the journal's description; may be null
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public JournalEntryDto postSaleWithTendersInNewTx(Long companyId, Long branchId,
@@ -239,7 +242,8 @@ public class GLPostingSafeInvoker {
                                                       Long costCentreValueId,
                                                       Long departmentValueId,
                                                       Long projectId, Long projectTaskId,
-                                                      BigDecimal serviceChargeNet) {
+                                                      BigDecimal serviceChargeNet,
+                                                      String invoiceNumber) {
         try {
             JournalEntryDto existing = alreadyPosted(companyId, JournalSourceType.SALES, invoiceUid);
             if (existing != null) {
@@ -250,7 +254,8 @@ public class GLPostingSafeInvoker {
                     .orElse("TZS");
             return postSale(companyId, branchId, invoiceUid, currency, gross, net, vat, cashSale,
                     tenders == null ? List.of() : tenders, postingDate, costCentreValueId,
-                    departmentValueId, projectId, projectTaskId, baseCurrency, serviceChargeNet);
+                    departmentValueId, projectId, projectTaskId, baseCurrency, serviceChargeNet,
+                    invoiceNumber);
         } catch (Exception ex) {
             rollBackQuietly();
             log.warn("GLPostingSafeInvoker: sale GL post failed for company={} invoice={} — "
@@ -258,7 +263,7 @@ public class GLPostingSafeInvoker {
                     companyId, invoiceUid, ex.getMessage());
             recordSaleFailure(companyId, branchId, invoiceUid, currency, gross, net, vat,
                     cashSale, tenders, postingDate, costCentreValueId, departmentValueId,
-                    projectId, projectTaskId, serviceChargeNet, ex);
+                    projectId, projectTaskId, serviceChargeNet, invoiceNumber, ex);
             return null;
         }
     }
@@ -276,7 +281,7 @@ public class GLPostingSafeInvoker {
                                                       Long projectId, Long projectTaskId) {
         return postSaleWithTendersInNewTx(companyId, branchId, invoiceUid, currency, gross, net,
                 vat, cashSale, tenders, postingDate, costCentreValueId, departmentValueId,
-                projectId, projectTaskId, null);
+                projectId, projectTaskId, null, null);
     }
 
     /**
@@ -462,7 +467,7 @@ public class GLPostingSafeInvoker {
                                      List<InvoicePostingTenderDto> tenders, LocalDate postingDate,
                                      Long costCentreValueId, Long departmentValueId,
                                      Long projectId, Long projectTaskId, String baseCurrency,
-                                     BigDecimal serviceChargeNet) {
+                                     BigDecimal serviceChargeNet, String invoiceNumber) {
         // Convert each leg independently HALF_UP, then compute ONE debit leg as the BALANCING
         // PLUG so Σbase == 0 exactly, absorbing any rounding residual. (D-3/D-8)
         ConvertedAmount netConv = fxConverter.toBase(net, currency, companyId, postingDate);
@@ -581,7 +586,9 @@ public class GLPostingSafeInvoker {
                     postCurrency, "VAT payable"));
         }
         JournalEntryDraft draft = new JournalEntryDraft(
-                companyId, branchId, postingDate, "Sale " + invoiceUid,
+                companyId, branchId, postingDate,
+                // The number people know; the uid stays in source_ref (#563 W19).
+                invoiceNumber == null || invoiceNumber.isBlank() ? "Sale" : "Sale " + invoiceNumber,
                 JournalSourceType.SALES, invoiceUid, null, null, lines);
         return postingService.post(draft);
     }

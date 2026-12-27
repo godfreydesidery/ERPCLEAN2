@@ -41,7 +41,7 @@
               <dd class="col-sm-9 mono">{{ t.transferNumber }}</dd>
 
               <dt class="col-sm-3">Date</dt>
-              <dd class="col-sm-9">{{ t.transferDate }}</dd>
+              <dd class="col-sm-9">{{ t.transferDate | appDate }}</dd>
 
               <dt class="col-sm-3">Amount</dt>
               <dd class="col-sm-9 mono">{{ t.currency }} {{ fmtMoney(t.amount) }}</dd>

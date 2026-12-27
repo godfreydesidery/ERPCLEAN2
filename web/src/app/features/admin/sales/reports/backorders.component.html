@@ -83,7 +83,7 @@
             @if (r.customerName) { · Customer: {{ r.customerName }} }
             · Outstanding = ordered − delivered; on hand = stock at the order's branch now, before
             other orders' reservations; quantities in each product's base unit
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           @if (r.rows.length > 0) {
             <p class="small mb-2" aria-live="polite">
@@ -122,8 +122,8 @@
                     <td class="mono">
                       <a [routerLink]="['/admin/sales-orders/uid', row.orderUid]">{{ row.orderNumber }}</a>
                     </td>
-                    <td class="small">{{ row.orderDate ?? '—' }}</td>
-                    <td class="small">{{ row.requestedDate ?? '—' }}</td>
+                    <td class="text-nowrap small">{{ (row.orderDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small">{{ (row.requestedDate | appDate) || '—' }}</td>
                     <td>{{ row.customerName }}</td>
                     <td class="small">{{ row.branchName }}</td>
                     <td>

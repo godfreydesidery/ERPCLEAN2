@@ -12,6 +12,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Lists companies for the deployment's organisation and creates new ones. The organisation is
  * resolved automatically by name via {@link OrganisationService} (single-org-per-deployment model) —
@@ -20,7 +21,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-company-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './company-list.component.html',
   styleUrl: './company-list.component.scss',
 })

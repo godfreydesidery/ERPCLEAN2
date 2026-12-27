@@ -105,17 +105,30 @@ class ProductFull {
 
 /// A unit of measure the company has configured (`UnitOfMeasureDto`).
 class UnitRef {
-  const UnitRef({required this.uid, required this.code, required this.name});
+  const UnitRef({
+    required this.uid,
+    required this.code,
+    required this.name,
+    this.measured = false,
+  });
 
   factory UnitRef.fromJson(Map<String, dynamic> j) => UnitRef(
         uid: asStrOr(j['uid']),
         code: asStrOr(j['code']),
         name: asStrOr(j['name'], asStrOr(j['code'])),
+        measured: asBool(j['fractional']) &&
+            asStr(j['dimensionType']) != null &&
+            asStr(j['dimensionType']) != 'COUNT',
       );
 
   final String uid;
   final String code;
   final String name;
+
+  /// Weighed or measured rather than counted, so 2.5 of it makes sense. The
+  /// server's own rule (see `QsUnit.sellsByAmount`): `fractional` alone is not
+  /// enough, it is set even on pieces.
+  final bool measured;
 
   /// "Carton (CTN)" — the name an owner recognises, with the code they see on
   /// every report.
@@ -161,21 +174,27 @@ class TxUnit {
     required this.code,
     required this.name,
     required this.factor,
+    this.decimals = false,
   });
 
-  factory TxUnit.base(ProductItem p) => TxUnit(
+  factory TxUnit.base(ProductItem p, {bool decimals = false}) => TxUnit(
         uid: p.baseUnitUid,
         code: p.unit,
         name: p.unit,
         factor: 1,
+        decimals: decimals,
       );
 
-  factory TxUnit.pack(PackSize pack) => TxUnit(
+  factory TxUnit.pack(PackSize pack, {bool decimals = false}) => TxUnit(
         uid: pack.unitUid,
         code: pack.unitCode,
         name: pack.unitName,
         factor: pack.factorToBase,
+        decimals: decimals,
       );
+
+  /// Whether 2.5 of this unit may be entered; otherwise whole numbers only.
+  final bool decimals;
 
   final String uid;
   final String code;
@@ -445,16 +464,42 @@ class CatalogService {
   /// missing carton option means the owner types "10" meaning cartons and the
   /// server stores 10 pieces; a visible error is the safe direction.
   Future<List<TxUnit>> transactionUnits(ProductItem p) async {
-    final list = <TxUnit>[TxUnit.base(p)];
+    // One unit per IMEI / serial number, whatever it is measured in.
+    final measured =
+        p.serialTracked ? const <String>{} : await _measuredUnits();
+    final list = <TxUnit>[
+      TxUnit.base(p, decimals: measured.contains(p.baseUnitUid)),
+    ];
     for (final pack in await packs(p.uid)) {
       // Skip a non-positive factor (defensive — the DB forbids it) and any pack
       // defined on the base unit, which would duplicate the entry above.
       if (pack.factorToBase <= 0) continue;
       if (pack.unitUid == p.baseUnitUid) continue;
       if (list.any((u) => u.uid == pack.unitUid)) continue;
-      list.add(TxUnit.pack(pack));
+      list.add(TxUnit.pack(pack, decimals: measured.contains(pack.unitUid)));
     }
     return list;
+  }
+
+  int? _measuredFor;
+  Set<String> _measured = const {};
+
+  /// The units that take decimals, read once per company. When they cannot be
+  /// read, whole numbers only: that is never a wrong quantity.
+  Future<Set<String>> _measuredUnits() async {
+    final company = session.companyId;
+    if (company != null && _measuredFor == company) return _measured;
+    try {
+      final all = await units();
+      _measured = {
+        for (final u in all)
+          if (u.measured) u.uid,
+      };
+      _measuredFor = company;
+      return _measured;
+    } catch (_) {
+      return const {};
+    }
   }
 
   /// Add a pack size. [factorToBase] is how many BASE units one pack holds.

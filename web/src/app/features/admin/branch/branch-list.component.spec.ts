@@ -28,7 +28,13 @@ describe('BranchListComponent — inline rename', () => {
     status: 'ACTIVE',
   };
 
-  async function setup(perms: string[]): Promise<void> {
+  function actions(): string[] {
+    return Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'))
+      .map((b) => b.textContent?.trim() ?? '')
+      .filter((t) => /^(Add branch|Archive|Make default|Set default)/i.test(t));
+  }
+
+  async function setup(perms: string[], rows: Branch[] = [branch]): Promise<void> {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -41,7 +47,7 @@ describe('BranchListComponent — inline rename', () => {
     await Promise.resolve(); // flush the constructor's queueMicrotask(load)
     httpMock
       .expectOne((r) => r.url === branchesUrl && r.params.get('companyUid') === 'C1')
-      .flush([branch]);
+      .flush(rows);
     fixture.detectChanges();
   }
 
@@ -85,6 +91,21 @@ describe('BranchListComponent — inline rename', () => {
       ((b as HTMLButtonElement).getAttribute('aria-label') ?? '').startsWith('Edit branch '),
     );
     expect(editButtons.length).toBe(0);
+  });
+
+  it('offers a view-only user no way to add, archive or change the default (W13)', async () => {
+    await setup([], [branch, { ...branch, uid: 'B2', name: 'Second', isDefault: false }]);
+    expect(actions()).toEqual([]);
+  });
+
+  it('offers Archive and Make default on an active branch, not on an archived one (W13)', async () => {
+    const other = { ...branch, uid: 'B2', name: 'Other', isDefault: false };
+    await setup(['BRANCH.MANAGE'], [branch, other]);
+    expect(actions().filter((t) => !t.startsWith('Add')).length).toBeGreaterThan(0);
+    httpMock.verify();
+    TestBed.resetTestingModule();
+    await setup(['BRANCH.MANAGE'], [branch, { ...other, status: 'ARCHIVED' }]);
+    expect(actions().filter((t) => !t.startsWith('Add'))).toEqual([]);
   });
 
   it('does not call the API when the name is unchanged', async () => {

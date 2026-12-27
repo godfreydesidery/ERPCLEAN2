@@ -16,7 +16,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -75,7 +75,7 @@
     @if (showCreateForm()) {
       <app-modal title="New account" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
         <div>
-          <form id="createAccountForm"
+          <form appRequiredFields id="createAccountForm"
                 (ngSubmit)="create()" aria-label="Create account">
             <div class="erp-form-grid">
             <div class="erp-field">
@@ -104,7 +104,7 @@
                       [ngModel]="newAccountType()" (ngModelChange)="newAccountType.set($event)"
                       [disabled]="saving()">
                 @for (t of accountTypes; track t) {
-                  <option [value]="t">{{ t }}</option>
+                  <option [value]="t">{{ t | enumLabel }}</option>
                 }
               </select>
             </div>
@@ -153,10 +153,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-diagram-3"></i>
+          <app-empty-list icon="bi-diagram-3" [filtered]="!!searchQ().trim()" (cleared)="clearSearch()">
             No accounts yet. Create one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -188,7 +187,7 @@
                         {{ a.accountType | enumLabel }}
                       </span>
                     </td>
-                    <td class="small text-muted">{{ a.normalBalance }}</td>
+                    <td class="small text-muted">{{ a.normalBalance | enumLabel }}</td>
                     <td>
                       @if (a.active) {
                         <span role="img" aria-label="Active"><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i></span>

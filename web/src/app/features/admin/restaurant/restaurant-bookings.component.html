@@ -132,11 +132,11 @@
 
   @if (formOpen()) {
     <app-modal [title]="editing() ? 'Edit booking' : 'New booking'" size="md" [busy]="busy()" (closed)="formOpen.set(false)">
-      <form (ngSubmit)="save()" aria-label="Booking">
+      <form appRequiredFields (ngSubmit)="save()" aria-label="Booking">
         <div class="row g-2">
           <div class="col-sm-6">
             <label class="form-label" for="guestName">Guest name <span class="text-danger" aria-hidden="true">*</span></label>
-            <input id="guestName" name="guestName" class="form-control" maxlength="120" autocomplete="off"
+            <input id="guestName" required name="guestName" class="form-control" maxlength="120" autocomplete="off"
                    [ngModel]="guestName()" (ngModelChange)="guestName.set($event)" />
           </div>
           <div class="col-sm-6">
@@ -146,22 +146,22 @@
           </div>
           <div class="col-6 col-sm-3">
             <label class="form-label" for="partySize">People</label>
-            <input id="partySize" name="partySize" type="number" min="1" class="form-control"
+            <input id="partySize" required name="partySize" type="number" min="1" class="form-control"
                    [ngModel]="partySize()" (ngModelChange)="partySize.set($event)" />
           </div>
           <div class="col-6 col-sm-3">
             <label class="form-label" for="bookingDate">Date</label>
-            <input id="bookingDate" name="bookingDate" type="date" class="form-control"
+            <input id="bookingDate" required name="bookingDate" type="date" class="form-control"
                    [ngModel]="date()" (ngModelChange)="date.set($event)" />
           </div>
           <div class="col-6 col-sm-3">
             <label class="form-label" for="fromTime">From</label>
-            <input id="fromTime" name="fromTime" type="time" class="form-control"
+            <input id="fromTime" required name="fromTime" type="time" class="form-control"
                    [ngModel]="fromTime()" (ngModelChange)="fromTime.set($event)" />
           </div>
           <div class="col-6 col-sm-3">
             <label class="form-label" for="untilTime">Until</label>
-            <input id="untilTime" name="untilTime" type="time" class="form-control"
+            <input id="untilTime" required name="untilTime" type="time" class="form-control"
                    [ngModel]="untilTime()" (ngModelChange)="untilTime.set($event)" />
           </div>
           <div class="col-12">
@@ -195,9 +195,9 @@
 
   @if (seating(); as b) {
     <app-modal [title]="'Seat ' + b.guestName" size="sm" [busy]="busy()" (closed)="seating.set(null)">
-      <form (ngSubmit)="seat()" aria-label="Seat the guests">
+      <form appRequiredFields (ngSubmit)="seat()" aria-label="Seat the guests">
         <label class="form-label" for="seatTable">Table</label>
-        <select id="seatTable" name="seatTable" class="form-select mb-2"
+        <select id="seatTable" required name="seatTable" class="form-select mb-2"
                 [ngModel]="seatTable()" (ngModelChange)="seatTable.set($event)">
           <option value="">Choose a table</option>
           @for (t of tables(); track t.uid) {
@@ -232,9 +232,9 @@
           <button type="button" class="btn btn-outline-secondary" (click)="cancelling.set(null)">Close</button>
         </div>
       } @else {
-        <form (ngSubmit)="cancel()" aria-label="Cancel the booking">
+        <form appRequiredFields (ngSubmit)="cancel()" aria-label="Cancel the booking">
           <label class="form-label" for="cancelBookingReason">Reason</label>
-          <input id="cancelBookingReason" name="cancelBookingReason" class="form-control" maxlength="255"
+          <input id="cancelBookingReason" required name="cancelBookingReason" class="form-control" maxlength="255"
                  [ngModel]="cancelReason()" (ngModelChange)="cancelReason.set($event)" />
           @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
           <div class="app-modal__actions">
@@ -253,13 +253,13 @@
                                    (approved)="onApproved($event)" (cancelled)="approving.set(false)" />
     } @else {
       <app-modal [title]="'Keep deposit of ' + b.guestName" size="sm" [busy]="busy()" (closed)="keeping.set(null)">
-        <form (ngSubmit)="keepDeposit()" aria-label="Keep the deposit">
+        <form appRequiredFields (ngSubmit)="keepDeposit()" aria-label="Keep the deposit">
           <p>
             {{ money(b.depositHeld) }} {{ b.currency }} will be kept by the restaurant. It can no longer be given back
             or used on a bill.
           </p>
           <label class="form-label" for="keepDepositReason">Reason</label>
-          <input id="keepDepositReason" name="keepDepositReason" class="form-control" maxlength="255"
+          <input id="keepDepositReason" required name="keepDepositReason" class="form-control" maxlength="255"
                  [ngModel]="keepReason()" (ngModelChange)="keepReason.set($event)" />
           @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
           <div class="app-modal__actions">

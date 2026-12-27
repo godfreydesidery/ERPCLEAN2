@@ -18,6 +18,7 @@ import {
 } from '../models/hr-payroll.model';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 interface BandRow {
   bandNo: number;
   lowerBound: string;
@@ -34,7 +35,7 @@ interface BandRow {
  */
 @Component({
   selector: 'app-statutory',
-  imports: [EnumLabelPipe, FormsModule, DecimalPipe],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule, DecimalPipe],
   templateUrl: './statutory.component.html',
   styleUrl: './statutory.component.scss',
 })

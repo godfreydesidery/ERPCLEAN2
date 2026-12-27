@@ -1,5 +1,5 @@
 import { Component, OnInit, WritableSignal, computed, inject, input, signal } from '@angular/core';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -23,6 +23,8 @@ import {
 } from './subscription.model';
 import { SubscriptionService } from './subscription.service';
 import { SubscriptionInvoiceComponent } from './subscription-invoice.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 const CAP_ORDER: CapResource[] = ['USERS', 'BRANCHES', 'TILLS', 'COMPANIES', 'PRODUCTS'];
 
@@ -33,7 +35,7 @@ const CAP_ORDER: CapResource[] = ['USERS', 'BRANCHES', 'TILLS', 'COMPANIES', 'PR
  */
 @Component({
   selector: 'app-tenant-subscription',
-  imports: [FormsModule, DatePipe, DecimalPipe, RouterLink, SubscriptionInvoiceComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, RouterLink, SubscriptionInvoiceComponent],
   templateUrl: './tenant-subscription.component.html',
   styleUrl: './tenant-list.component.scss',
 })

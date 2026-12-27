@@ -108,7 +108,7 @@
                     </p>
                     <dl class="row mb-0">
                       <dt class="col-sm-4">As at</dt>
-                      <dd class="col-sm-8">{{ rec.asAt ?? asAt() }}</dd>
+                      <dd class="col-sm-8">{{ rec.asAt ?? asAt() | appDate }}</dd>
                       <dt class="col-sm-4">Customer sub-ledger total</dt>
                       <dd class="col-sm-8 mono">{{ rec.currency }} {{ fmtMoney(rec.subLedgerTotal) }}</dd>
                       <dt class="col-sm-4">GL control account balance</dt>

@@ -28,7 +28,8 @@ class HqColors {
   // ink
   static const ink = Color(0xFF0F172A);
   static const ink2 = Color(0xFF475569);
-  static const ink3 = Color(0xFF94A3B8);
+  // Small print and headings: at least 4.5:1 on white and on [bg].
+  static const ink3 = Color(0xFF5B6B82);
 
   // hairlines
   static const line = Color(0xFFE2E8F0);
@@ -45,7 +46,7 @@ class HqColors {
   // trust bands
   static const posted = Color(0xFF15803D);
   static const provisional = Color(0xFFB45309);
-  static const estimated = Color(0xFF64748B);
+  static const estimated = ink3;
 }
 
 class HqRadii {
@@ -122,6 +123,14 @@ ThemeData buildHqTheme() {
     ),
   );
 }
+
+/// A filled button as wide as its words, for pop-ups and rows. The theme
+/// makes every other button as wide as the screen, which in a pop-up pushes
+/// Cancel onto a line of its own.
+final ButtonStyle hqInlineButton = FilledButton.styleFrom(
+  minimumSize: const Size(88, 44),
+  padding: const EdgeInsets.symmetric(horizontal: 18),
+);
 
 /// Type ramp. Executive screens are read at arm's length, often in sunlight.
 class HqText {

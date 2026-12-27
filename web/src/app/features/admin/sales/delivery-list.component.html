@@ -91,10 +91,10 @@
                         {{ d.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="small text-muted">{{ d.deliveryDate }}</td>
+                    <td class="text-nowrap small text-muted">{{ d.deliveryDate | appDate }}</td>
                     <td class="small text-muted">
                       @if (d.confirmedAt) {
-                        {{ d.confirmedAt | date:'dd/MM/yyyy HH:mm' }}
+                        {{ d.confirmedAt | appDate:'datetime' }}
                       } @else {
                         —
                       }

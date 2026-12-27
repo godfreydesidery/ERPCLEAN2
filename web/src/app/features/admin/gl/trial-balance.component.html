@@ -91,8 +91,8 @@
                 <option value="">— All periods —</option>
                 @for (p of periods(); track p.uid) {
                   <option [value]="p.id">
-                    P{{ p.periodNo }}: {{ p.startDate }} – {{ p.endDate }}
-                    ({{ p.status }})
+                    P{{ p.periodNo }}: {{ p.startDate | appDate }} – {{ p.endDate | appDate }}
+                    ({{ p.status | enumLabel }})
                   </option>
                 }
               </select>
@@ -142,7 +142,7 @@
             @if (rangeRows().length === 0) {
               <div class="erp-empty">
                 <i class="bi bi-calculator" aria-hidden="true"></i>
-                No account activity up to {{ r.asAt }}.
+                No account activity up to {{ r.asAt | appDate }}.
               </div>
             } @else {
               @if (isBalanced()) {

@@ -22,12 +22,12 @@
       <div class="erp-card__head"><h2>Filters</h2></div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="lk-from">From</label>
             <input id="lk-from" name="lk-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="lk-to">To</label>
             <input id="lk-to" name="lk-to" type="date" class="form-control"
                    [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
@@ -100,10 +100,10 @@
             </div>
           }
           <p class="text-muted small mb-3">
-            {{ r.fromDate }} to {{ r.toDate }}
+            {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             · {{ r.scope || 'All branches' }}
             · @if (r.type) { {{ label(r.type) }} } @else { Every type }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           @if (r.totals.length > 0) {
@@ -153,7 +153,7 @@
                 }
                 @for (e of r.events; track $index) {
                   <tr>
-                    <td class="small">{{ e.at | date:'dd/MM/yyyy HH:mm' }}</td>
+                    <td class="text-nowrap small">{{ e.at | appDate:'datetime' }}</td>
                     <td>{{ label(e.type) }}</td>
                     <td>{{ e.personName }}</td>
                     <td class="small">{{ e.branchName }}</td>

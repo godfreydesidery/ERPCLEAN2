@@ -53,7 +53,7 @@
 
     @if (showCreateForm()) {
       <app-modal title="New leave request" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="submitLeaveForm"
+      <form appRequiredFields id="submitLeaveForm"
             (ngSubmit)="submit()" aria-label="Submit leave request">
         <div>
           <div class="erp-form-grid">
@@ -64,15 +64,16 @@
               <app-uid-picker [(ngModel)]="fEmployeeUid" [options]="employeeOptions()"
                               placeholder="Select employee" [required]="true"
                               name="lrEmpUid" [ariaLabelledby]="'lrEmpLabel'" />
+              <app-lookup-notice [state]="employeesState()" what="employee" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lrLeaveTypeId">
-                Leave Type ID <span class="text-danger" aria-hidden="true">*</span>
+                Leave type <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="lrLeaveTypeId" name="lrLeaveTypeId" type="text" class="form-control"
-                     placeholder="Numeric id"
-                     [ngModel]="fLeaveTypeId()" (ngModelChange)="fLeaveTypeId.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <app-reference-picker id="lrLeaveTypeId" name="lrLeaveTypeId" kind="leaveType" valueKey="id"
+                                    [companyId]="selectedCompanyId()"
+                                    [ngModel]="fLeaveTypeId()" (ngModelChange)="fLeaveTypeId.set($event)"
+                                    [required]="true" [disabled]="saving()" />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lrFrom">
@@ -80,7 +81,7 @@
               </label>
               <input id="lrFrom" name="lrFrom" type="date" class="form-control"
                      [ngModel]="fFromDate()" (ngModelChange)="fFromDate.set($event)"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lrTo">
@@ -88,7 +89,7 @@
               </label>
               <input id="lrTo" name="lrTo" type="date" class="form-control"
                      [ngModel]="fToDate()" (ngModelChange)="fToDate.set($event)"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lrDays">
@@ -96,7 +97,7 @@
               </label>
               <input id="lrDays" name="lrDays" type="number" step="0.5" class="form-control"
                      [ngModel]="fDays()" (ngModelChange)="fDays.set(coerceNumStr($event))"
-                     [disabled]="saving()" />
+                     [disabled]="saving()" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="lrReason">Reason</label>
@@ -170,8 +171,8 @@
                   <tr>
                     <td>{{ r.employeeName }}</td>
                     <td>{{ r.leaveTypeName }}</td>
-                    <td class="text-muted">{{ r.fromDate }}</td>
-                    <td class="text-muted">{{ r.toDate }}</td>
+                    <td class="text-nowrap text-muted">{{ r.fromDate | appDate }}</td>
+                    <td class="text-nowrap text-muted">{{ r.toDate | appDate }}</td>
                     <td class="num mono">{{ r.days }}</td>
                     <td>
                       <span class="status-tag"

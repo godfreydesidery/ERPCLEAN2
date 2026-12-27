@@ -241,7 +241,9 @@ class _SecurityCard extends StatelessWidget {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: HqColors.bad),
+            style: hqInlineButton.copyWith(
+              backgroundColor: const WidgetStatePropertyAll(HqColors.bad),
+            ),
             child: const Text('Sign out everywhere'),
           ),
         ],

@@ -75,9 +75,9 @@
         <select id="serialStatusFilter" class="form-select form-select-sm"
                 [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); onFilterChange()">
           <option value="">All</option>
-          <option value="IN_STOCK">IN_STOCK</option>
-          <option value="ISSUED">ISSUED</option>
-          <option value="RETURNED">RETURNED</option>
+          <option value="IN_STOCK">In stock</option>
+          <option value="ISSUED">Issued</option>
+          <option value="RETURNED">Returned</option>
         </select>
       </div>
     }
@@ -161,7 +161,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty"><i class="bi bi-upc-scan"></i> No serial numbers found for the selected filters.</div>
+          <app-empty-list icon="bi-upc-scan" [filtered]="!!statusFilter()" (cleared)="statusFilter.set(''); onFilterChange()">
+            No serial numbers here.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -189,7 +191,7 @@
                     </td>
                     <td>{{ row.receivedDocumentUid ? 'Yes' : '—' }}</td>
                     <td>{{ row.issuedDocumentUid ? 'Yes' : '—' }}</td>
-                    <td>{{ row.createdAt ? (row.createdAt | slice:0:10) : '—' }}</td>
+                    <td class="text-nowrap">{{ row.createdAt ? (row.createdAt | appDate) : '—' }}</td>
                   </tr>
                 }
               </tbody>

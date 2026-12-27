@@ -23,6 +23,8 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage, firstOfMonthIso, todayIso } from '../reporting/ledger-export.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 const BUCKET_ORDER: AgeingBucket[] = [
@@ -47,7 +49,7 @@ const BUCKET_LABEL: Record<AgeingBucket, string> = {
  */
 @Component({
   selector: 'app-supplier-statement',
-  imports: [EnumLabelPipe, FormsModule],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule],
   templateUrl: './supplier-statement.component.html',
   styleUrl: './supplier-statement.component.scss',
 })
@@ -313,11 +315,7 @@ export class SupplierStatementComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  /** Coerce money — number or string on wire — to display string. */
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   bucketBadgeClass(bucket: AgeingBucket): string {
     switch (bucket) {

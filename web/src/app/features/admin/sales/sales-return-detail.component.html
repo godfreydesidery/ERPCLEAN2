@@ -44,7 +44,7 @@
             <!-- Metadata + totals -->
             <dl class="row g-1 mb-0 flex-grow-1" style="font-size:0.875rem">
               <dt class="col-sm-3 text-muted fw-normal">Return Date</dt>
-              <dd class="col-sm-9 mb-0">{{ r.returnDate }}</dd>
+              <dd class="col-sm-9 mb-0">{{ r.returnDate | appDate }}</dd>
               @if (r.reason) {
                 <dt class="col-sm-3 text-muted fw-normal">Reason</dt>
                 <dd class="col-sm-9 mb-0">{{ r.reason }}</dd>

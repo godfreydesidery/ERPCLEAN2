@@ -186,9 +186,10 @@ class _PointsDialogState extends State<_PointsDialog> {
 
   String? _problem(AppLocalizations t) {
     if (_points < 1) return t.ptsEnter;
-    if (_points > _most) return t.ptsTooMany('$_most');
+    if (_points > _most) return t.ptsTooMany(_most, '$_most');
     if (_points < widget.rewards.minPointsToUse) {
-      return t.ptsAtLeast(formatAmount(widget.rewards.minPointsToUse, decimals: 0));
+      return t.ptsAtLeast(widget.rewards.minPointsToUse.round(),
+          formatAmount(widget.rewards.minPointsToUse, decimals: 0));
     }
     return null;
   }
@@ -212,7 +213,7 @@ class _PointsDialogState extends State<_PointsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.ptsHas(formatAmount(r.points, decimals: 0),
+              Text(t.ptsHas(r.points.round(), formatAmount(r.points, decimals: 0),
                   formatMoneyParts(r.points * r.pointValue, widget.currency))),
               const SizedBox(height: 12),
               TextField(
@@ -305,7 +306,7 @@ class _SellVoucherDialogState extends ConsumerState<_SellVoucherDialog>
   Future<void> _save() async {
     final t = context.l10n;
     final session = ref.read(appControllerProvider).shift;
-    final amount = double.tryParse(_amount.text.trim()) ?? 0;
+    final amount = parseAmount(_amount.text) ?? 0;
     final reference = _reference.text.trim();
     if (!waiting) {
       if (ref.read(offlineControllerProvider).offline) return showToast(context, t.rwdOnlineOnly);
@@ -359,7 +360,7 @@ class _SellVoucherDialogState extends ConsumerState<_SellVoucherDialog>
             autofocus: true,
             big: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [decimalInputFormatter]),
+            inputFormatters: [amountInputFormatter]),
         const SizedBox(height: 12),
         MoneyTenderField(value: _type, onChanged: (v) => setState(() => _type = v)),
         if (_type != TenderType.cash) ...[

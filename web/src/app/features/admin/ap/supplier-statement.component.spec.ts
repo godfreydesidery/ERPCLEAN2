@@ -184,11 +184,11 @@ describe('SupplierStatementComponent', () => {
     makeBed();
     const comp = TestBed.createComponent(SupplierStatementComponent).componentInstance as any;
     // Money arrives as number on the wire — must NOT call .startsWith/.trim on it
-    expect(comp.fmtMoney(2000)).toBe('2000.00');
+    expect(comp.fmtMoney(2000)).toBe('2,000.00');
     expect(comp.fmtMoney(0)).toBe('0.00');
     expect(comp.fmtMoney(null)).toBe('0.00');
     expect(comp.fmtMoney(undefined)).toBe('0.00');
-    expect(comp.fmtMoney('1500.5')).toBe('1500.50');
+    expect(comp.fmtMoney('1500.5')).toBe('1,500.50');
   });
 
   it('isEmpty true initially before any supplier selected', () => {

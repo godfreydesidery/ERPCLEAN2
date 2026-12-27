@@ -15,6 +15,7 @@ import { StandingOrderService } from './standing-order.service';
 import type { StandingOrderPage } from './standing-order.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -26,7 +27,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-standing-order-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './standing-order-list.component.html',
   styleUrl: './standing-order-list.component.scss',
 })

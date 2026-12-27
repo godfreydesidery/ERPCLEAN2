@@ -508,7 +508,7 @@ class _RankedRow extends StatelessWidget {
             Expanded(
               child: Text(
                 row.label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: HqText.label.copyWith(
                   color: strong ? HqColors.ink : HqColors.ink2,

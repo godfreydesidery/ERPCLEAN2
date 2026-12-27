@@ -21,7 +21,7 @@
               @for (row of list; track row.uid) {
                 <tr>
                   <td class="mono">{{ row.number }}</td>
-                  <td>{{ row.createdAt | appDate }}</td>
+                  <td class="text-nowrap">{{ row.createdAt | appDate }}</td>
                   <td>{{ reasonLabel(row.reason) }}</td>
                   <td>
                     <span class="status-tag"

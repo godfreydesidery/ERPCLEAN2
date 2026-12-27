@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DecimalPipe, SlicePipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -13,6 +13,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { documentTypeLabel } from './document-type.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -24,7 +25,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-approval-inbox',
-  imports: [EnumLabelPipe, RouterLink, DecimalPipe, SlicePipe, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './approval-inbox.component.html',
   styleUrl: './approval-inbox.component.scss',
 })

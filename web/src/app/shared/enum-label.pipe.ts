@@ -5,7 +5,7 @@ import { Pipe, PipeTransform } from '@angular/core';
  * users read as abbreviations (VAT, GRN, POS…), never as words.
  */
 const ACRONYMS = new Set([
-  'AP', 'AR', 'BOM', 'CRM', 'EFD', 'FX', 'GL', 'GRN', 'HQ', 'HR', 'ID', 'KPI', 'LPO', 'MPESA',
+  'AP', 'AR', 'BOM', 'COGS', 'CRM', 'EFD', 'FX', 'GL', 'GRN', 'GRNI', 'HESLB', 'HQ', 'HR', 'ID', 'KPI', 'LPO', 'MPESA',
   'NSSF', 'OK', 'PAYE', 'PDF', 'PO', 'POS', 'SDL', 'SKU', 'SMS', 'TIN', 'TRA', 'TZS', 'UOM', 'USD',
   'VAT', 'VRN', 'WCF', 'WHT', 'WIP', 'Z',
 ]);

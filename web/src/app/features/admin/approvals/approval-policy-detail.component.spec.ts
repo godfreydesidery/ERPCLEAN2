@@ -47,6 +47,7 @@ function makeBed(
 ) {
   const svc = {
     getPolicyByUid: vi.fn(() => of(makePolicy())),
+    listApproverRoles: vi.fn(() => of([{ code: 'FINANCE_MGR', name: 'Finance manager', active: true }])),
     updatePolicy: vi.fn(() => of(makePolicy())),
     deactivatePolicy: vi.fn(() => of(makePolicy({ status: 'INACTIVE', active: false }))),
     ...approvalsService,
@@ -197,7 +198,7 @@ describe('ApprovalPolicyDetailComponent — form validation', () => {
     comp.fBranchUid.set('');
     comp.save();
 
-    expect(comp.saveError()).toMatch(/Branch UID/);
+    expect(comp.saveError()).toMatch(/Choose the branch/);
   });
 });
 

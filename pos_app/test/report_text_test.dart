@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_app/features/receipt/receipt_text.dart';
 import 'package:pos_app/features/receipt/report_text.dart';
+import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/enums.dart';
 import 'package:pos_app/models/pos.dart';
 
@@ -117,6 +118,18 @@ void main() {
       expect(t, contains('Paid out (3)'));
     });
 
+    test('nothing paid out prints 0.00, never -0.00', () {
+      final t = buildXReadText(
+        x: _x(payouts: [
+          PayoutSubtotal(payoutType: PosPayoutType.refund, amount: 0, count: 0),
+        ]),
+        ctx: _ctx,
+        width: kCols80mm,
+      );
+      expect(t, isNot(contains('-0.00')));
+      expect(t, matches(RegExp(r'Refund +0\.00')));
+    });
+
     test('an older server sending no breakdown still prints the total', () {
       final t = buildXReadText(
           x: _x(payouts: const []), ctx: _ctx, width: kCols58mm);
@@ -184,6 +197,28 @@ void main() {
           buildZReadText(z: _z(), ctx: _ctx, width: kCols58mm), mode: 'escpos');
       expect(_containsSeq(b, kick), isFalse);
     });
+  });
+
+  test('an X-read for someone who counts blind prints no takings, never 0.00', () {
+    final x = XRead.fromJson(const {
+      'sessionUid': 'S1',
+      'openingFloatAmount': 50000,
+      'totalSalesAmount': null,
+      'cashTenderAmount': null,
+      'totalPayoutsNetAmount': 0,
+      'expectedCashAmount': null,
+      'invoiceCount': 7,
+      'tenderSubtotals': <Object>[],
+    });
+    expect(x.takingsHidden, isTrue);
+    final text = buildXReadText(x: x, ctx: _ctx, width: 42);
+    final sales = text.split('\n').firstWhere((l) => l.startsWith(L10n.en.prtSalesAllTenders));
+    expect(sales.trimRight(), endsWith('-'));
+    expect(text, isNot(contains(L10n.en.prtCashSales)));
+    expect(text, contains('50,000'));
+
+    // A server that does send them, or an older one, is read as before.
+    expect(XRead.fromJson(const {'totalSalesAmount': 0}).takingsHidden, isFalse);
   });
 }
 

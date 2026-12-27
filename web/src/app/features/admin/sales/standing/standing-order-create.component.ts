@@ -22,6 +22,8 @@ import {
   StandingFrequency,
 } from './standing-order.model';
 import { StandingOrderService } from './standing-order.service';
+import { todayLocal } from '../../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 interface LineEntry {
   productUid: string;
@@ -43,7 +45,7 @@ interface LineEntry {
  */
 @Component({
   selector: 'app-standing-order-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './standing-order-create.component.html',
   styleUrl: './standing-order-create.component.scss',
 })
@@ -92,7 +94,7 @@ export class StandingOrderCreateComponent {
   // ── Form fields ──────────────────────────────────────────────────────────────
   readonly fCurrency = signal('TZS');
   readonly fFrequency = signal<StandingFrequency>('MONTHLY');
-  readonly fStartDate = signal('');
+  readonly fStartDate = signal(todayLocal());
   readonly fEndDate = signal('');
   readonly fNotes = signal('');
 

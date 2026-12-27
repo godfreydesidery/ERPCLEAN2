@@ -88,18 +88,18 @@
               <dt class="col-sm-3 text-muted fw-normal">Currency</dt>
               <dd class="col-sm-9 mb-0">{{ o.currency }}</dd>
               <dt class="col-sm-3 text-muted fw-normal">Order Date</dt>
-              <dd class="col-sm-9 mb-0">{{ o.orderDate }}</dd>
+              <dd class="col-sm-9 mb-0">{{ o.orderDate | appDate }}</dd>
               @if (o.notes) {
                 <dt class="col-sm-3 text-muted fw-normal">Notes</dt>
                 <dd class="col-sm-9 mb-0">{{ o.notes }}</dd>
               }
               @if (o.confirmedAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Confirmed</dt>
-                <dd class="col-sm-9 mb-0">{{ o.confirmedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                <dd class="col-sm-9 mb-0">{{ o.confirmedAt | appDate:'datetime' }}</dd>
               }
               @if (o.cancelledAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Cancelled</dt>
-                <dd class="col-sm-9 mb-0 text-danger">{{ o.cancelledAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                <dd class="col-sm-9 mb-0 text-danger">{{ o.cancelledAt | appDate:'datetime' }}</dd>
               }
               @if (o.cancelReason) {
                 <dt class="col-sm-3 text-muted fw-normal">Cancel reason</dt>
@@ -225,10 +225,10 @@
             <div class="erp-card erp-card--overflow-visible mt-2 mb-3" style="max-width:480px">
               <div class="erp-card__head"><h2>{{ hasAgent() ? 'Change Agent' : 'Assign Agent' }}</h2></div>
               <div class="erp-card__body">
-                <form (ngSubmit)="submitAgent()" aria-label="Set sales order agent">
+                <form appRequiredFields (ngSubmit)="submitAgent()" aria-label="Set sales order agent">
                   <div class="erp-field mb-3 position-relative">
                     <label for="agentSearch">Agent <span class="text-danger" aria-hidden="true">*</span></label>
-                    <input id="agentSearch" name="agentSearch" type="search" class="form-control"
+                    <input id="agentSearch" required name="agentSearch" type="search" class="form-control"
                            placeholder="Search by name or code…"
                            [ngModel]="agentSearchQ()"
                            (ngModelChange)="onAgentSearchChange($event)"
@@ -361,14 +361,14 @@
           <div class="erp-card erp-card--overflow-visible mb-3">
             <div class="erp-card__head"><h3>Add Line</h3></div>
             <div class="erp-card__body">
-              <form (ngSubmit)="addLine()" aria-label="Add line to order">
+              <form appRequiredFields (ngSubmit)="addLine()" aria-label="Add line to order">
                 <div class="row g-2 align-items-start">
                   <!-- Product picker -->
-                  <div class="col-sm-4 position-relative">
+                  <div class="col-sm-6 col-lg-3 position-relative">
                     <label class="form-label small text-muted mb-1" for="lineProductSearch">
                       Product <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="lineProductSearch" name="lineProductSearch" type="search"
+                    <input id="lineProductSearch" required name="lineProductSearch" type="search"
                            class="form-control form-control-sm"
                            placeholder="Search by name or code…"
                            [ngModel]="productSearchQ()"
@@ -403,7 +403,7 @@
                   </div>
 
                   <!-- Unit (product-scoped: populated only after a product is selected) -->
-                  <div class="col-sm-2">
+                  <div class="col-sm-6 col-lg-3">
                     <label class="form-label small text-muted mb-1" for="lineUnit">
                       Unit <span class="text-danger" aria-hidden="true">*</span>
                     </label>
@@ -415,7 +415,7 @@
                     } @else if (lineUnitsState() === 'error') {
                       <p class="small text-danger mb-0" role="alert">Could not load units.</p>
                     } @else {
-                      <select id="lineUnit" name="lineUnit" class="form-select form-select-sm"
+                      <select id="lineUnit" required name="lineUnit" class="form-select form-select-sm"
                               [ngModel]="newLineUnitUid()"
                               (ngModelChange)="newLineUnitUid.set($event)"
                               [disabled]="addingLine() || !selectedProduct()">
@@ -433,18 +433,18 @@
                   </div>
 
                   <!-- Qty -->
-                  <div class="col-sm-1">
+                  <div class="col-4 col-lg-1">
                     <label class="form-label small text-muted mb-1" for="lineQty">
                       Qty <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="lineQty" name="lineQty" type="number" min="0.001" step="any"
+                    <input id="lineQty" required name="lineQty" type="number" min="0.001" step="any"
                            class="form-control form-control-sm"
                            [ngModel]="newLineQty()" (ngModelChange)="newLineQty.set($event)"
                            [disabled]="addingLine()" />
                   </div>
 
                   <!-- Price override -->
-                  <div class="col-sm-2">
+                  <div class="col-4 col-lg-2">
                     <label class="form-label small text-muted mb-1" for="lineUnitPrice">Price Override</label>
                     <input id="lineUnitPrice" name="lineUnitPrice" type="number" min="0" step="any"
                            class="form-control form-control-sm"
@@ -454,7 +454,7 @@
                   </div>
 
                   <!-- Discount % -->
-                  <div class="col-sm-1">
+                  <div class="col-4 col-lg-1">
                     <label class="form-label small text-muted mb-1" for="lineDiscountPct">Disc %</label>
                     <input id="lineDiscountPct" name="lineDiscountPct" type="number" min="0" max="100" step="any"
                            class="form-control form-control-sm"
@@ -462,14 +462,14 @@
                            [disabled]="addingLine()" />
                   </div>
 
-                  <div class="col-sm-2 d-flex align-items-end">
-                    <button type="submit" class="btn btn-sm btn-primary w-100" [disabled]="addingLine()">
+                  <div class="col-12 col-lg-2 pt-lg-4">
+                    <button type="submit" class="btn btn-sm btn-primary text-nowrap" [disabled]="addingLine()">
                       @if (addingLine()) {
                         <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
                       } @else {
-                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>
                       }
-                      <span class="visually-hidden">Add line</span>
+                      Add line
                     </button>
                   </div>
                 </div>
@@ -499,7 +499,7 @@
                   <th scope="col" class="num">Reserved</th>
                   <th scope="col" class="num">Fulfilled</th>
                   <th scope="col" class="num">Invoiced</th>
-                  <th scope="col" class="num">Open (backorder)</th>
+                  <th scope="col" class="num">Still to deliver</th>
                   <th scope="col" class="num">Unit Price</th>
                   <th scope="col" class="num">Disc %</th>
                   <th scope="col" class="num">Net</th>
@@ -523,7 +523,7 @@
                     <td class="num">{{ inLineUnit(line, line.qtyFulfilledBase) | number:'1.3-3' }}</td>
                     <td class="num">{{ inLineUnit(line, line.qtyInvoicedBase) | number:'1.3-3' }}</td>
                     <td class="num"
-                        [class.text-danger]="+line.openQtyBase > 0 && !isDraft()">
+                        [class.text-danger]="notAllReserved(line) && !isDraft()">
                       {{ inLineUnit(line, line.openQtyBase) | number:'1.3-3' }}
                     </td>
                     <td class="num">
@@ -616,10 +616,10 @@
                           {{ d.status | enumLabel }}
                         </span>
                       </td>
-                      <td>{{ d.deliveryDate }}</td>
+                      <td class="text-nowrap">{{ d.deliveryDate | appDate }}</td>
                       <td>
                         @if (d.confirmedAt) {
-                          {{ d.confirmedAt | date:'dd/MM/yyyy HH:mm' }}
+                          {{ d.confirmedAt | appDate:'datetime' }}
                         } @else {
                           —
                         }

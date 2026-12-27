@@ -60,7 +60,7 @@ describe('GoodsReceivedRegisterComponent', () => {
     expect(rows[2].textContent).toContain('Voided');
     expect(rows[2].textContent).toContain('-200.00');
     expect(rows[1].textContent).toContain('Direct');
-    expect(rows[0].textContent).toContain('05/03/2026');
+    expect(rows[0].textContent).toContain('05-Mar-2026');
     expect(el.querySelector('tfoot')?.textContent).toContain('1,020.00');
     expect(el.querySelector('tfoot')?.textContent).toContain('1 void(s)');
   });
