@@ -23,17 +23,17 @@
       </div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="grr-from">From</label>
             <input id="grr-from" name="grr-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="grr-to">To</label>
             <input id="grr-to" name="grr-to" type="date" class="form-control"
                    [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="grr-branch">
               Branch <span class="text-muted small">(optional)</span>
             </label>
@@ -42,7 +42,7 @@
                             [options]="branchOptions()"
                             placeholder="All branches" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="grr-supplier">
               Supplier <span class="text-muted small">(optional)</span>
             </label>
@@ -52,7 +52,7 @@
                             [search]="pickers.searchSuppliers"
                             placeholder="All suppliers" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="grr-product">
               Product <span class="text-muted small">(optional)</span>
             </label>

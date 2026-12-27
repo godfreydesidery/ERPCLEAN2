@@ -100,19 +100,19 @@
 
         @if (charges().length > 0) {
           <div class="erp-table-wrap mb-3">
-            <table class="erp-table">
+            <table class="erp-table line-table">
               <caption class="visually-hidden">Charge lines</caption>
               <thead>
                 <tr>
                   <th scope="col">Charge Type</th>
-                  <th scope="col" class="num">Amount</th>
+                  <th scope="col" class="num" style="width:12rem">Amount</th>
                   <th scope="col"><span class="visually-hidden">Remove</span></th>
                 </tr>
               </thead>
               <tbody>
                 @for (charge of charges(); track $index; let i = $index) {
-                  <tr>
-                    <td>
+                  <tr class="line-card">
+                    <td data-label="Charge type">
                       <select class="form-select form-select-sm"
                               [id]="'chargeType-' + i"
                               [name]="'chargeType-' + i"
@@ -125,9 +125,8 @@
                         }
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Amount">
                       <input type="number" class="form-control form-control-sm"
-                             style="max-width:140px"
                              [id]="'chargeAmt-' + i"
                              [name]="'chargeAmt-' + i"
                              [attr.aria-label]="'Amount for charge ' + (i + 1)"

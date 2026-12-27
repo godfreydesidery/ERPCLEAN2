@@ -72,7 +72,7 @@
         <p class="text-danger small" role="alert">Could not load products.</p>
       } @else {
         <div class="erp-table-wrap mb-2">
-          <table class="erp-table" aria-label="Requisition line items">
+          <table class="erp-table line-table" aria-label="Requisition line items">
             <caption class="visually-hidden">Requisition lines</caption>
             <thead>
               <tr>
@@ -92,8 +92,8 @@
             </thead>
             <tbody>
               @for (line of lines(); track $index; let i = $index) {
-                <tr>
-                  <td>
+                <tr class="line-card">
+                  <td data-label="Product">
                     <app-uid-picker
                       [ngModel]="line.productUid"
                       (ngModelChange)="onLineProductChange(i, $event)"
@@ -105,7 +105,7 @@
                       [ariaLabel]="'Product for line ' + (i + 1)"
                       [disabled]="saving()" />
                   </td>
-                  <td>
+                  <td data-label="Unit">
                     <app-uid-picker
                       [ngModel]="line.unitUid"
                       (ngModelChange)="updateLine(i, { unitUid: $event })"
@@ -116,7 +116,7 @@
                       [ariaLabel]="'Unit for line ' + (i + 1)"
                       [disabled]="saving() || line.lineUnitsLoading || !line.productUid" />
                   </td>
-                  <td>
+                  <td data-label="Qty">
                     <input type="number" class="form-control form-control-sm"
                            [id]="'reqQty_' + i"
                            [name]="'reqQty_' + i"
@@ -126,7 +126,7 @@
                            [attr.aria-label]="'Requested quantity for line ' + (i + 1)"
                            [disabled]="saving()" required />
                   </td>
-                  <td>
+                  <td data-label="Est. unit cost">
                     <input type="number" class="form-control form-control-sm"
                            [id]="'reqCost_' + i"
                            [name]="'reqCost_' + i"
@@ -136,7 +136,7 @@
                            [attr.aria-label]="'Estimated unit cost for line ' + (i + 1)"
                            [disabled]="saving()" />
                   </td>
-                  <td>
+                  <td data-label="Note">
                     <input type="text" class="form-control form-control-sm"
                            [id]="'reqNote_' + i"
                            [name]="'reqNote_' + i"

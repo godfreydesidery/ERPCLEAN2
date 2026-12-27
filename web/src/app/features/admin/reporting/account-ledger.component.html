@@ -55,12 +55,12 @@
                                 placeholder="Select account"
                                 [required]="true" />
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="al-from">Period from</label>
                 <input id="al-from" name="al-from" type="date" class="form-control"
                        [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="al-to">Period to</label>
                 <input id="al-to" name="al-to" type="date" class="form-control"
                        [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />

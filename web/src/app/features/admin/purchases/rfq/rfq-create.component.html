@@ -61,7 +61,7 @@
         <p class="small text-muted mb-2">At least one product line is required.</p>
 
         <div class="erp-table-wrap mb-2">
-          <table class="erp-table">
+          <table class="erp-table line-table">
             <caption class="visually-hidden">RFQ line items</caption>
             <thead>
               <tr>
@@ -73,8 +73,8 @@
             </thead>
             <tbody>
               @for (line of lines(); track $index; let i = $index) {
-                <tr>
-                  <td>
+                <tr class="line-card">
+                  <td data-label="Product">
                     <label class="visually-hidden" [for]="'product-' + i">
                       Product for line {{ i + 1 }}
                     </label>
@@ -89,7 +89,7 @@
                       [disabled]="saving()"
                       (ngModelChange)="onProductPicked(i, $event)" />
                   </td>
-                  <td>
+                  <td data-label="Unit">
                     <label class="visually-hidden" [for]="'unit-' + i">
                       Unit for line {{ i + 1 }}
                     </label>
@@ -110,7 +110,7 @@
                         (ngModelChange)="onUnitPicked(i, $event)" />
                     }
                   </td>
-                  <td>
+                  <td data-label="Qty">
                     <label class="visually-hidden" [for]="'qty-' + i">
                       Quantity for line {{ i + 1 }}
                     </label>

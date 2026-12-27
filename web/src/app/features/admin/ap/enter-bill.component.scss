@@ -1,1 +1,13 @@
-// Enter Bill — no custom styles needed; Bootstrap handles layout.
+@use '../line-table.styles' as *;
+
+/* A line is two rows: what was billed, then its account and what it is checked against. */
+.line-table .line-main td { border-bottom: 0; }
+.line-table .line-card tr:last-child td {
+  border-bottom: 1px solid var(--erp-border-soft);
+  height: auto;
+  padding-bottom: 0.75rem;
+}
+
+@media (max-width: 767.98px) {
+  .line-table .line-card tr:last-child td { border-bottom: 0; padding-bottom: 0; }
+}

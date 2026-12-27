@@ -25,12 +25,12 @@
       <form class="erp-card__body" (ngSubmit)="run()">
         <div class="row g-3 align-items-end">
           @if (canSeeSales()) {
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="vr-from">Sales from</label>
               <input id="vr-from" name="vr-from" type="date" class="form-control"
                      [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
             </div>
-            <div class="col-sm-6 col-lg-2">
+            <div class="col-sm-6 col-lg-2" style="min-width:11rem">
               <label class="form-label" for="vr-to">Sales to</label>
               <input id="vr-to" name="vr-to" type="date" class="form-control"
                      [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
