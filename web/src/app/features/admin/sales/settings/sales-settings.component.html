@@ -3,7 +3,7 @@
     <h1 class="h4 mb-1">Sales Settings</h1>
     <p class="subtitle">
       <i class="bi bi-gear me-1" aria-hidden="true"></i>
-      Configure SO approval, stock and pricing policies per company.
+      Rules for sales orders, stock, prices and the till, for each company.
     </p>
   </header>
 
@@ -51,13 +51,11 @@
         }
         @default {
           @if (settings()) {
-            <div class="erp-card" style="max-width:560px">
-              <div class="erp-card__head">
-                <h2>SO Approval</h2>
-              </div>
-              <div class="erp-card__body">
-                <form (ngSubmit)="save()" aria-label="Sales settings">
-
+            <form (ngSubmit)="save()" aria-label="Sales settings">
+            <div class="settings-cards">
+              <section class="erp-card">
+                <div class="erp-card__head"><h2>Sales orders</h2></div>
+                <div class="erp-card__body">
                   <div class="mb-3">
                     <div class="form-check form-switch">
                       <input class="form-check-input" type="checkbox" role="switch"
@@ -67,7 +65,7 @@
                              name="soApprovalEnabled"
                              [disabled]="saving() || !canEdit()" />
                       <label class="form-check-label" for="soApprovalEnabled">
-                        Enable SO Approval Workflow
+                        Sales orders need approval
                       </label>
                     </div>
                   </div>
@@ -96,7 +94,11 @@
                       </div>
                     </div>
                   }
-
+                </div>
+              </section>
+              <section class="erp-card">
+                <div class="erp-card__head"><h2>Stock and expiry</h2></div>
+                <div class="erp-card__body">
                   <div class="mb-3">
                     <div class="form-check form-switch">
                       <!--
@@ -121,6 +123,46 @@
                     </span>
                   </div>
 
+                  <div class="mb-3">
+                    <label class="form-label small text-muted mb-1" for="expiredStockAction">Expired stock</label>
+                    <select id="expiredStockAction" name="expiredStockAction" class="form-select"
+                            style="max-width:320px" aria-describedby="expiredStockHint"
+                            [ngModel]="fExpiredStockAction()" (ngModelChange)="fExpiredStockAction.set($event)"
+                            [disabled]="saving() || !canEdit()">
+                      <option value="APPROVE">Sell only with approval</option>
+                      <option value="BLOCK">Not allowed</option>
+                    </select>
+                    <span class="hint" id="expiredStockHint">
+                      With approval, a supervisor signs before an expired batch is sold.
+                    </span>
+                  </div>
+
+                  <div class="mb-3">
+                    <div class="form-check form-switch">
+                      <input class="form-check-input" type="checkbox" role="switch" id="allowBatchChoice"
+                             name="allowBatchChoice" [ngModel]="fAllowBatchChoice()"
+                             (ngModelChange)="fAllowBatchChoice.set($event)"
+                             [disabled]="saving() || !canEdit()" />
+                      <label class="form-check-label" for="allowBatchChoice">Let cashiers choose the batch</label>
+                    </div>
+                    <span class="hint">When off, the batch that expires first is used.</span>
+                  </div>
+
+                  <div class="mb-3">
+                    <label class="form-label small text-muted mb-1" for="nearExpiryDays">
+                      Warn when stock expires within (days)
+                    </label>
+                    <input id="nearExpiryDays" name="nearExpiryDays" type="number" class="form-control"
+                           style="max-width:320px" inputmode="numeric" min="1" max="730" step="1"
+                           [ngModel]="fNearExpiryDays()"
+                           (ngModelChange)="fNearExpiryDays.set(String($event ?? ''))"
+                           [disabled]="saving() || !canEdit()" />
+                  </div>
+                </div>
+              </section>
+              <section class="erp-card">
+                <div class="erp-card__head"><h2>Prices and discounts</h2></div>
+                <div class="erp-card__body">
                   <div class="mb-3">
                     <label class="form-label small text-muted mb-1" for="belowCostAction">
                       Selling at or below cost
@@ -190,7 +232,11 @@
                       </span>
                     </div>
                   }
-
+                </div>
+              </section>
+              <section class="erp-card">
+                <div class="erp-card__head"><h2>Till</h2></div>
+                <div class="erp-card__body">
                   <!--
                     Till shift time limit (V113). The hours box appears only with "Set my own limit";
                     with the other choices a number would do nothing.
@@ -260,42 +306,6 @@
                     </span>
                   </div>
 
-                  <div class="mb-3">
-                    <label class="form-label small text-muted mb-1" for="expiredStockAction">Expired stock</label>
-                    <select id="expiredStockAction" name="expiredStockAction" class="form-select"
-                            style="max-width:320px" aria-describedby="expiredStockHint"
-                            [ngModel]="fExpiredStockAction()" (ngModelChange)="fExpiredStockAction.set($event)"
-                            [disabled]="saving() || !canEdit()">
-                      <option value="APPROVE">Sell only with approval</option>
-                      <option value="BLOCK">Not allowed</option>
-                    </select>
-                    <span class="hint" id="expiredStockHint">
-                      With approval, a supervisor signs before an expired batch is sold.
-                    </span>
-                  </div>
-
-                  <div class="mb-3">
-                    <div class="form-check form-switch">
-                      <input class="form-check-input" type="checkbox" role="switch" id="allowBatchChoice"
-                             name="allowBatchChoice" [ngModel]="fAllowBatchChoice()"
-                             (ngModelChange)="fAllowBatchChoice.set($event)"
-                             [disabled]="saving() || !canEdit()" />
-                      <label class="form-check-label" for="allowBatchChoice">Let cashiers choose the batch</label>
-                    </div>
-                    <span class="hint">When off, the batch that expires first is used.</span>
-                  </div>
-
-                  <div class="mb-3">
-                    <label class="form-label small text-muted mb-1" for="nearExpiryDays">
-                      Warn when stock expires within (days)
-                    </label>
-                    <input id="nearExpiryDays" name="nearExpiryDays" type="number" class="form-control"
-                           style="max-width:320px" inputmode="numeric" min="1" max="730" step="1"
-                           [ngModel]="fNearExpiryDays()"
-                           (ngModelChange)="fNearExpiryDays.set(String($event ?? ''))"
-                           [disabled]="saving() || !canEdit()" />
-                  </div>
-
                   <!-- Till cash controls (ADR-0084) -->
                   <div class="mb-3">
                     <div class="form-check form-switch">
@@ -344,98 +354,101 @@
                       the shop.
                     </span>
                   </div>
-
-                  <!-- Offers (ADR-0086) -->
-                  @if (settings()?.offersEnabled !== undefined) {
-                    <fieldset class="mb-3">
-                      <legend class="fs-6 fw-semibold">Offers</legend>
-                      <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" role="switch" id="offersEnabled"
-                               name="offersEnabled" aria-describedby="offersEnabledHint"
-                               [ngModel]="fOffersEnabled()" (ngModelChange)="setOffersEnabled($event)"
-                               [disabled]="saving() || !canEdit()" />
-                        <label class="form-check-label" for="offersEnabled">Use offers at the till and on invoices</label>
-                      </div>
-                      <span class="hint" id="offersEnabledHint">
-                        Off: offers, quantity prices and offer prices are not applied anywhere.
-                      </span>
-                      @if (turningOffersOn()) {
-                        <div class="alert alert-warning mt-2 mb-0" role="status">
-                          <strong>When you save, these start to apply:</strong>
-                          <ul class="mb-1">
-                            <li>Quantity prices you have set up in Pricing Rules.</li>
-                            <li>Every offer below, on its own dates and hours.</li>
-                          </ul>
-                          @if (liveOffersFailed()) {
-                            <p class="mb-0">The list of offers could not be read. Check Offers before you save.</p>
-                          } @else if (liveOffers() === null) {
-                            <p class="mb-0">Reading the offers…</p>
-                          } @else {
-                            <ul class="mb-1" aria-label="Offers that start to apply">
-                              @for (o of liveOffers(); track o.uid) {
-                                <li><strong>{{ o.name }}</strong>: {{ offerSentenceOf(o) }}</li>
-                              } @empty {
-                                <li>No current offers.</li>
-                              }
-                            </ul>
+                </div>
+              </section>
+              <!-- Offers (ADR-0086) -->
+              @if (settings()?.offersEnabled !== undefined) {
+                <section class="erp-card">
+                  <div class="erp-card__head"><h2>Offers</h2></div>
+                  <div class="erp-card__body">
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="offersEnabled"
+                           name="offersEnabled" aria-describedby="offersEnabledHint"
+                           [ngModel]="fOffersEnabled()" (ngModelChange)="setOffersEnabled($event)"
+                           [disabled]="saving() || !canEdit()" />
+                    <label class="form-check-label" for="offersEnabled">Use offers at the till and on invoices</label>
+                  </div>
+                  <span class="hint" id="offersEnabledHint">
+                    Off: offers, quantity prices and offer prices are not applied anywhere.
+                  </span>
+                  @if (turningOffersOn()) {
+                    <div class="alert alert-warning mt-2 mb-0" role="status">
+                      <strong>When you save, these start to apply:</strong>
+                      <ul class="mb-1">
+                        <li>Quantity prices you have set up in Pricing Rules.</li>
+                        <li>Every offer below, on its own dates and hours.</li>
+                      </ul>
+                      @if (liveOffersFailed()) {
+                        <p class="mb-0">The list of offers could not be read. Check Offers before you save.</p>
+                      } @else if (liveOffers() === null) {
+                        <p class="mb-0">Reading the offers…</p>
+                      } @else {
+                        <ul class="mb-1" aria-label="Offers that start to apply">
+                          @for (o of liveOffers(); track o.uid) {
+                            <li><strong>{{ o.name }}</strong>: {{ offerSentenceOf(o) }}</li>
+                          } @empty {
+                            <li>No current offers.</li>
                           }
-                          <p class="small mb-0">Special prices set for one customer already apply today.</p>
-                        </div>
+                        </ul>
                       }
-                    </fieldset>
-                  }
-
-                  <!-- Pharmacy (ADR-0087) -->
-                  @if (pharmacySettings()) {
-                    <fieldset class="mb-3">
-                      <legend class="fs-6 fw-semibold">Pharmacy</legend>
-                      <div class="mb-3">
-                        <label class="form-label small text-muted mb-1" for="prescriptionAction">Prescription medicines</label>
-                        <select id="prescriptionAction" name="prescriptionAction" class="form-select"
-                                style="max-width:320px" aria-describedby="prescriptionActionHint"
-                                [ngModel]="fPrescriptionAction()" (ngModelChange)="fPrescriptionAction.set($event)"
-                                [disabled]="saving() || !canEdit()">
-                          <option value="OFF">No check</option>
-                          <option value="RECORD">Allow, and list for the pharmacist</option>
-                          <option value="REQUIRE">Require a prescription</option>
-                        </select>
-                        <span class="hint" id="prescriptionActionHint">{{ prescriptionHint() }}</span>
-                      </div>
-                      <div class="form-check form-switch">
-                        <input class="form-check-input" type="checkbox" role="switch" id="controlledSecondPerson"
-                               name="controlledSecondPerson" aria-describedby="controlledSecondPersonHint"
-                               [ngModel]="fControlledSecondPerson()" (ngModelChange)="fControlledSecondPerson.set($event)"
-                               [disabled]="saving() || !canEdit()" />
-                        <label class="form-check-label" for="controlledSecondPerson">
-                          Two people for every controlled medicine sale
-                        </label>
-                      </div>
-                      <span class="hint" id="controlledSecondPersonHint">
-                        A second person signs at the till. Leave off if one person dispenses.
-                      </span>
-                    </fieldset>
-                  }
-
-                  @if (saveError(); as msg) {
-                    <p class="text-danger small mb-2" role="alert">{{ msg }}</p>
-                  }
-
-                  @if (canEdit()) {
-                    <div>
-                      <button type="submit" class="btn btn-primary" [disabled]="saving()">
-                        @if (saving()) {
-                          <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                          Saving…
-                        } @else {
-                          <i class="bi bi-save me-1" aria-hidden="true"></i>Save Settings
-                        }
-                      </button>
+                      <p class="small mb-0">Special prices set for one customer already apply today.</p>
                     </div>
                   }
-
-                </form>
-              </div>
+                  </div>
+                </section>
+              }
+              <!-- Pharmacy (ADR-0087) -->
+              @if (pharmacySettings()) {
+                <section class="erp-card">
+                  <div class="erp-card__head"><h2>Pharmacy</h2></div>
+                  <div class="erp-card__body">
+                  <div class="mb-3">
+                    <label class="form-label small text-muted mb-1" for="prescriptionAction">Prescription medicines</label>
+                    <select id="prescriptionAction" name="prescriptionAction" class="form-select"
+                            style="max-width:320px" aria-describedby="prescriptionActionHint"
+                            [ngModel]="fPrescriptionAction()" (ngModelChange)="fPrescriptionAction.set($event)"
+                            [disabled]="saving() || !canEdit()">
+                      <option value="OFF">No check</option>
+                      <option value="RECORD">Allow, and list for the pharmacist</option>
+                      <option value="REQUIRE">Require a prescription</option>
+                    </select>
+                    <span class="hint" id="prescriptionActionHint">{{ prescriptionHint() }}</span>
+                  </div>
+                  <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" role="switch" id="controlledSecondPerson"
+                           name="controlledSecondPerson" aria-describedby="controlledSecondPersonHint"
+                           [ngModel]="fControlledSecondPerson()" (ngModelChange)="fControlledSecondPerson.set($event)"
+                           [disabled]="saving() || !canEdit()" />
+                    <label class="form-check-label" for="controlledSecondPerson">
+                      Two people for every controlled medicine sale
+                    </label>
+                  </div>
+                  <span class="hint" id="controlledSecondPersonHint">
+                    A second person signs at the till. Leave off if one person dispenses.
+                  </span>
+                  </div>
+                </section>
+              }
             </div>
+
+            @if (canEdit() || saveError()) {
+              <div class="settings-save">
+                @if (saveError(); as msg) {
+                  <p class="text-danger small mb-2" role="alert">{{ msg }}</p>
+                }
+                @if (canEdit()) {
+                  <button type="submit" class="btn btn-primary" [disabled]="saving()">
+                    @if (saving()) {
+                      <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                      Saving…
+                    } @else {
+                      <i class="bi bi-save me-1" aria-hidden="true"></i>Save Settings
+                    }
+                  </button>
+                }
+              </div>
+            }
+            </form>
           }
         }
       }

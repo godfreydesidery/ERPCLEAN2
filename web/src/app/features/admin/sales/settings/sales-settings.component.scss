@@ -1,1 +1,22 @@
 // Styles provided by global ERP UI kit (styles.scss) and admin.styles.scss.
+
+// One card per subject, two or three abreast when there is room.
+.settings-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 1rem;
+  align-items: start;
+
+  .erp-card { margin-top: 0; }
+}
+
+// Save stays in view while the cards scroll.
+.settings-save {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 1rem;
+  padding: 0.75rem 0;
+  background: var(--erp-canvas);
+  border-top: 1px solid var(--erp-border);
+}
