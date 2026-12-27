@@ -98,11 +98,14 @@ export class PipelineDashboardComponent {
   private loadBranches(companyUid: string): void {
     this.branchState.set('loading');
     this.branchService.list(companyUid).subscribe({
-      next: (list) => {
+      next: (all) => {
+        const list = all.filter((b) => b.status === 'ACTIVE');
         this.branches.set(list);
         this.branchState.set('idle');
         if (list.length > 0) {
-          this.selectedBranchId.set(list[0].id);
+          // Open on the branch the user is working in, not the first of the list (W26).
+          const working = list.find((b) => b.uid === this.session.activeBranchUid());
+          this.selectedBranchId.set((working ?? list[0]).id);
           this.runAllReports();
         }
       },
