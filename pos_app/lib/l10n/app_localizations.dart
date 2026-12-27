@@ -128,6 +128,12 @@ abstract class AppLocalizations {
   /// **'Back'**
   String get commonBack;
 
+  /// where: Session menu > Close session / Reconcile button while the server is asked
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait…'**
+  String get sessionPleaseWait;
+
   /// Common button
   ///
   /// In en, this message translates to:

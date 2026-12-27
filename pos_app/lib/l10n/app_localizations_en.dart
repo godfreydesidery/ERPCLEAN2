@@ -24,6 +24,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonBack => 'Back';
 
   @override
+  String get sessionPleaseWait => 'Please wait…';
+
+  @override
   String get commonRetry => 'Retry';
 
   @override

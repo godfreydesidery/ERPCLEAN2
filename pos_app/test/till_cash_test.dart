@@ -2,6 +2,8 @@
 // shift by payment type and by note and coin, a reason for a cash difference,
 // and the X/Z lines. The same till must work against an older server, which
 // knows none of it.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +39,20 @@ class _Server implements ApiClient {
   Map<String, dynamic> Function(_Call call)? reply;
 
   @override
-  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async => session;
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
+    gets.add(path);
+    if (path.contains('restaurant') && orders != null) return orders!.future;
+    await hold?.future;
+    return session;
+  }
+
+  final List<String> gets = [];
+
+  /// While set, a read of the session waits for it: a slow line.
+  Completer<void>? hold;
+
+  /// While set, the open restaurant orders wait for it.
+  Completer<List<dynamic>>? orders;
 
   @override
   Future<dynamic> post(String path,
@@ -196,6 +211,48 @@ final _timeout =
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  group('a slow line', () {
+    testWidgets('Close session says it is working and takes one press', (t) async {
+      final server = _Server(_new());
+      await _open(t, server);
+      server.hold = Completer<void>();
+      server.gets.clear();
+      await t.tap(find.text('Close session'));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.text('Please wait…'), findsOneWidget);
+      await t.tap(find.text('Please wait…'));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(server.gets, hasLength(1), reason: 'the second press asks nothing');
+      server.hold!.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Counted cash (TZS)'), findsOneWidget);
+    });
+
+    testWidgets('restaurant orders that never answer do not hold up the close', (t) async {
+      final server = _Server(_new())..orders = Completer();
+      await _open(t, server, perms: {..._cashier, Perms.restaurantOrderManage});
+      await t.tap(find.text('Close session'));
+      await t.pump(const Duration(seconds: 2));
+      expect(find.text('Please wait…'), findsOneWidget);
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(find.text('Counted cash (TZS)'), findsOneWidget);
+    });
+
+    testWidgets('Reconcile says it is working too', (t) async {
+      final server = _Server(_new(status: 'CLOSED'));
+      await _open(t, server, perms: _supervisor);
+      server.hold = Completer<void>();
+      await t.tap(find.text(L10n.en.sessionReconcileTitle).last);
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.text('Please wait…'), findsOneWidget);
+      server.hold!.complete();
+      await t.pumpAndSettle();
+      expect(find.text('Please wait…'), findsNothing);
+      expect(find.byType(AlertDialog), findsOneWidget);
+    });
+  });
 
   group('safe drop and add float', () {
     testWidgets('hidden on a till with no safe, and on an older server', (t) async {
