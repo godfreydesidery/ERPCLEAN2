@@ -24,6 +24,7 @@ import '../../state/price_cache.dart';
 import '../../state/scan_lookup.dart';
 import '../../state/providers.dart';
 import '../../state/stock_cache.dart';
+import '../../widgets/basket_list.dart';
 import '../../widgets/category_bar.dart';
 import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
@@ -1020,10 +1021,10 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
       ),
       child: cart.lines.isEmpty
           ? _emptyGrid()
-          : ListView.separated(
-              itemCount: cart.lines.length,
-              separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.xlLine),
-              itemBuilder: (context, i) => _phoneRow(cart.lines[i], cart.selectedId),
+          : BasketList(
+              lines: cart.lines,
+              divider: AppColors.xlLine,
+              itemBuilder: (i) => _phoneRow(cart.lines[i], cart.selectedId),
             ),
     );
   }
@@ -1369,9 +1370,9 @@ class _SupermarketRegisterState extends ConsumerState<SupermarketRegister> {
             Expanded(
               child: cart.lines.isEmpty
                   ? _emptyGrid()
-                  : ListView.builder(
-                      itemCount: cart.lines.length,
-                      itemBuilder: (context, i) {
+                  : BasketList(
+                      lines: cart.lines,
+                      itemBuilder: (i) {
                         final line = cart.lines[i];
                         final row = _gridRow(line, i + 1, cart.selectedId, cols);
                         return BatchLine(

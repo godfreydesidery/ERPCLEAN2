@@ -19,6 +19,7 @@ import '../../state/pharmacy_policy.dart';
 import '../../state/providers.dart';
 import '../../state/scan_lookup.dart';
 import '../../state/stock_cache.dart';
+import '../../widgets/basket_list.dart';
 import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart';
@@ -688,10 +689,10 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     return Container(
       decoration: BoxDecoration(
           color: AppColors.panel, border: Border.all(color: AppColors.line)),
-      child: ListView.separated(
-        itemCount: cart.lines.length,
-        separatorBuilder: (_, _) => const Divider(height: 1, color: AppColors.line),
-        itemBuilder: (context, i) {
+      child: BasketList(
+        lines: cart.lines,
+        divider: AppColors.line,
+        itemBuilder: (i) {
           final l = cart.lines[i];
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
