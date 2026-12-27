@@ -360,7 +360,19 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       }
       var qty = quantity ?? 1;
       if (labelAmount != null) {
-        final fromLabel = quantityForAmount(labelAmount, price.amount);
+        if (!(unit ?? _units[p.baseUnitUid])!.sellsByAmount) {
+          _toast(
+            '${p.name} is not sold by weight, so its price label cannot be '
+            'used. Add it by hand.',
+            bad: true,
+          );
+          return false;
+        }
+        final fromLabel = quantityForAmount(
+          labelAmount,
+          price,
+          _vat[p.vatStatus] ?? 0,
+        );
         if (fromLabel == null) {
           _toast(
             'The label on ${p.name} could not be read. Add it by hand.',
@@ -380,6 +392,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         vatFraction: _vat[p.vatStatus] ?? 0,
         minorUnits: _minor,
         quantity: qty,
+        saleAmount: labelAmount,
       );
       if (serial != null) line.serials = [serial];
       setState(() {
@@ -434,6 +447,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         _lines.remove(l);
       } else {
         l.quantity = q;
+        l.saleAmount = null;
         // A discount bigger than the smaller line would turn it negative.
         final before = l.grossBeforeDiscount;
         if (l.discount > before) l.discount = before;
@@ -455,7 +469,11 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
       if (result.remove) {
         _lines.remove(l);
       } else {
-        l.quantity = result.quantity;
+        // Saved without a change, a line from a price label keeps its amount.
+        if (result.discount > 0 || qty(result.quantity) != qty(l.quantity)) {
+          l.saleAmount = null;
+        }
+        if (l.saleAmount == null) l.quantity = result.quantity;
         if (result.discount != l.discount) {
           l.discount = result.discount;
           l.discountAuthorisedByUid = null;
@@ -503,7 +521,10 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
           customerUid: _customerUidForPricing,
           currency: _currency,
         );
-        if (p != null) l.price = p;
+        if (p != null) {
+          l.price = p;
+          l.applySaleAmount();
+        }
       }
     } on ApiException catch (e) {
       _toast(e.message, bad: true);

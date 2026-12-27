@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,20 +15,27 @@ import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/catalog.dart';
 import '../../models/restaurant.dart';
+import '../../offline/offline_controller.dart';
 import '../../services/restaurant_service.dart';
 import '../../state/app_controller.dart';
 import '../../state/cart_controller.dart';
 import '../../state/price_cache.dart';
 import '../../state/providers.dart';
+import '../../state/sold_out_store.dart';
 import '../../widgets/category_bar.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../payment/payment_sheet.dart';
 import '../receipt/receipt_view.dart';
+import '../restaurant/bookings.dart';
+import '../restaurant/delivery.dart';
 import '../restaurant/restaurant_dialogs.dart';
 import '../restaurant/restaurant_printing.dart';
 import '../restaurant/slip_text.dart';
+import '../restaurant/sold_out.dart';
 import '../restaurant/station_print_agent.dart';
+import '../restaurant/tips.dart';
+import 'variant_picker.dart';
 
 /// Restaurant register (ERP ADR-0065): the floor, then one order at a time.
 ///
@@ -70,9 +79,13 @@ class RestaurantRegister extends ConsumerStatefulWidget {
 
 enum _Load { loading, ready, error, forbidden, unsupported }
 
+
 class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   // ---------------------------------------------------------------- floor
   _Load _load = _Load.loading;
+
+  /// Why the saved floor could not be shown, while offline.
+  String? _loadProblem;
   List<RestaurantTable> _tables = const [];
   List<RestaurantOrder> _live = const [];
 
@@ -94,6 +107,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   /// group uids). Empty against a server without them.
   List<ModifierGroup> _groups = const [];
   Map<String, List<String>> _links = const {};
+
+  /// Round 6 (ADR-0085). The settings are null on an older server, which then
+  /// has no tips, charges or cooked question either; riders null = no
+  /// deliveries. Each is asked once and stays hidden after a "no such thing".
+  RestaurantSettings? _settings;
+  List<Rider>? _riders;
+  bool _bookings = false;
+  final Set<String> _asked = {};
 
   // ---------------------------------------------------------------- order
   RestaurantOrder? _order;
@@ -118,6 +139,11 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   // ---------------------------------------------------------------- menu
   final _q = TextEditingController();
   List<Product> _menu = const [];
+
+  /// Everything the menu read returned, and the tiles that stand for a whole
+  /// variant group (#489).
+  List<Product> _hits = const [];
+  Set<String> _groupTiles = const {};
   bool _menuLoading = true;
 
   /// The product categories, and the one the menu shows (null = all).
@@ -131,6 +157,27 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   final _printing = const RestaurantPrinting();
 
   RestaurantService get _svc => ref.read(restaurantServiceProvider);
+
+  /// This till runs the restaurant without internet now (ERP ADR-0085 D).
+  bool get _offline => ref.read(offlineControllerProvider).restaurantOffline;
+
+  /// The orders taken without internet are still on their way to the server.
+  bool get _locked => ref.read(offlineControllerProvider).floorLocked;
+
+  /// Waiters picked by name only while offline: their orders say so (D-8).
+  final Set<String> _unconfirmed = {};
+
+  /// Says why nothing happened when [offline] stops an action, before anyone is
+  /// asked a question or sent for a manager.
+  bool _stopped(String Function(AppLocalizations t) why) {
+    if (!_offline) return false;
+    showToast(context, why(context.l10n));
+    return true;
+  }
+
+  bool _needsInternet() => _stopped((t) => t.restOffNeedsInternet);
+  bool _needsManager() => _stopped((t) => t.restOffNeedsManager);
+  bool _notPossible() => _stopped((t) => t.restOffNotPossible);
 
   /// Only a till with an open shift takes money; a waiter's device does not.
   bool get _canTakePayment {
@@ -205,8 +252,57 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     _applyDeviceSettings();
   }
 
+  /// The offline state is told which order is on screen, so the till does not
+  /// go back online in the middle of one.
+  OfflineController? _ctrl;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _ctrl ??= ref.read(offlineControllerProvider.notifier);
+  }
+
+  void _setOrder(RestaurantOrder? o) {
+    _order = o;
+    // After the frame: this runs inside setState, and it changes a provider.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _ctrl?.orderOnScreen(o != null));
+  }
+
+  /// The till went offline, came back, or was unlocked: the same screen, now
+  /// read from the other side.
+  Future<void> _sideChanged(OfflineState? was, OfflineState now) async {
+    if (_kitchenOnly) return;
+    if (was?.restaurantOffline == now.restaurantOffline && was?.floorLocked == now.floorLocked) {
+      return;
+    }
+    if (now.floorLocked) {
+      if (_order != null) setState(() => _setOrder(null));
+      return;
+    }
+    // Waiters who only gave a name are asked properly again.
+    if (!now.restaurantOffline && _unconfirmed.contains(_waiter?.uid)) _signOutWaiter();
+    if (!now.restaurantOffline) _unconfirmed.clear();
+    final open = _order;
+    if (open != null) {
+      try {
+        final fresh = await _svc.get(open.uid);
+        if (!mounted) return;
+        if (_order?.uid == open.uid) _showOrder(fresh);
+      } on ApiException catch (_) {
+        if (!mounted) return;
+        setState(() => _setOrder(null));
+      }
+    }
+    await _loadFloor();
+    unawaited(_browse());
+  }
+
   @override
   void dispose() {
+    final ctrl = _ctrl;
+    if (_order != null && ctrl != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => ctrl.orderOnScreen(false));
+    }
     _debounce?.cancel();
     _floorTicker?.cancel();
     _waiterLock?.cancel();
@@ -258,8 +354,25 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     return w.uid;
   }
 
+  /// Who is serving: signed in with their PIN — or, without internet, only
+  /// picked by name, because the till cannot check a PIN (ADR-0085 D-8).
+  Future<({String uid, String name})?> _askWaiter({RestaurantWaiter? include}) async {
+    if (!_offline) return askWaiterSignIn(context, ref, include: include);
+    final cfg = await AppConfig.load();
+    if (!mounted) return null;
+    final others = cfg.waiters.where((w) => w.uid != include?.uid).toList();
+    if (others.isEmpty && include == null) {
+      showToast(context, context.l10n.restRegNoOtherWaiters);
+      return null;
+    }
+    final w = await pickWaiter(context, context.l10n.restRegWhoServing, [?include, ...others]);
+    if (w == null) return null;
+    if (w.uid != ref.read(appControllerProvider).me?.uid) _unconfirmed.add(w.uid);
+    return (uid: w.uid, name: w.name);
+  }
+
   Future<bool> _signInWaiter() async {
-    final w = await askWaiterSignIn(context, ref);
+    final w = await _askWaiter();
     if (w == null || !mounted) return false;
     setState(() {
       _waiter = w;
@@ -294,7 +407,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
             uid: me.uid,
             name: app.isWaiter ? me.displayName : context.l10n.restRegCashierTile(me.displayName),
             username: me.username);
-    final w = await askWaiterSignIn(context, ref, include: self);
+    final w = await _askWaiter(include: self);
     if (w == null || !mounted) return false;
     setState(() => _actor = (uid: w.uid, name: w.name, cashier: !app.isWaiter && w.uid == me?.uid));
     return true;
@@ -350,6 +463,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         _stations = stations;
         _load = _Load.ready;
       });
+      unawaited(ref.read(soldOutProvider.notifier).refresh());
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _load = e.isForbidden ? _Load.forbidden : _Load.error);
@@ -359,6 +473,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   // ================================================================ data
 
   Future<void> _loadFloor() async {
+    if (_locked) return;
     setState(() => _load = _Load.loading);
     try {
       final results = await Future.wait([
@@ -383,9 +498,40 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           : e.isNotFound
               ? _Load.unsupported
               : _Load.error);
+      _loadProblem = _offline ? e.message : null;
       return;
     }
     await _loadChoices();
+    await _loadExtras();
+  }
+
+  /// What this server offers of round 6. Best effort: a failed ask hides
+  /// nothing that was there and is tried again on the next load.
+  Future<void> _loadExtras() async {
+    if (!mounted) return;
+    unawaited(ref.read(soldOutProvider.notifier).refresh());
+    Future<void> ask(String what, Future<void> Function() read) async {
+      if (_asked.contains(what) || !mounted) return;
+      try {
+        await read();
+        _asked.add(what);
+      } catch (_) {}
+    }
+
+    await ask('settings', () async {
+      final s = await _svc.settings();
+      if (mounted) setState(() => _settings = s);
+    });
+    // Deliveries and bookings live on the server; asked for when it is back.
+    if (_offline) return;
+    await ask('riders', () async {
+      final r = await _svc.listRiders();
+      if (mounted) setState(() => _riders = r);
+    });
+    await ask('bookings', () async {
+      final b = await _svc.listReservations(DateTime.now());
+      if (mounted) setState(() => _bookings = b != null);
+    });
   }
 
   /// Best effort: a menu without choices (or an older server) just adds plain.
@@ -414,7 +560,12 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   /// and nothing else is under way. A missed refresh is not worth a message —
   /// the next one tries again.
   Future<void> _refreshLive() async {
+    // The sold-out badges follow the kitchen while an order is open too.
+    if (mounted && _load == _Load.ready) {
+      unawaited(ref.read(soldOutProvider.notifier).refresh());
+    }
     if (!mounted || _order != null || _busy || _doing != null || _load != _Load.ready) return;
+    if (_locked) return;
     try {
       final results = await Future.wait([_svc.listTables(), _svc.listLiveOrders()]);
       if (!mounted || _order != null) return;
@@ -514,7 +665,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   void _setMenu(List<Product> hits) {
     if (!mounted) return;
     setState(() {
-      _menu = hits;
+      final listed = collapseVariants(hits, _q.text);
+      _hits = hits;
+      _menu = listed.rows;
+      _groupTiles = listed.groups;
       for (final p in hits) {
         _seen[p.id] = p;
       }
@@ -537,7 +691,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   /// Runs one server action with the busy flag up, showing any refusal.
   Future<T?> _run<T>(Future<T> Function() action) async {
-    if (_busy) return null;
+    if (_busy || _stoppedByLock()) return null;
     setState(() => _busy = true);
     try {
       return await action();
@@ -549,15 +703,42 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     }
   }
 
-  void _showOrder(RestaurantOrder o) => setState(() => _order = o);
+  /// [_run] for putting [name] on an order: a sold-out refusal is said in the
+  /// cashier's language, and a product with a count left is counted again.
+  Future<T?> _runItem<T>(String name, String? productUid, Future<T> Function() action) async {
+    if (_busy || _stoppedByLock()) return null;
+    setState(() => _busy = true);
+    try {
+      final done = await action();
+      if (ref.read(soldOutProvider).of(productUid) != null) {
+        unawaited(ref.read(soldOutProvider.notifier).refresh());
+      }
+      return done;
+    } on ApiException catch (e) {
+      final said = await soldOutMessage(ref, e, productName: name, productUid: productUid);
+      if (mounted) showToast(context, said ?? e.message);
+      return null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// An action that was still under way when the floor was locked.
+  bool _stoppedByLock() {
+    if (!_locked) return false;
+    showToast(context, context.l10n.restOffSending);
+    return true;
+  }
+
+  void _showOrder(RestaurantOrder o) => setState(() => _setOrder(o));
 
   Future<void> _backToFloor() async {
     setState(() {
-      _order = null;
+      _setOrder(null);
       _actor = null;  // "ask every time": the next order asks again
     });
     // A paid sale cleared the price cache; re-price the menu for the next order.
-    _refreshPrices(_menu);
+    _refreshPrices(_hits);
     await _loadFloor();
   }
 
@@ -581,7 +762,19 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         return;
       }
     }
+    final booked = t.nextReservation;
+    final guests =
+        booked == null || here.isNotEmpty ? ReservedAnswer.others : await askReserved(context, t);
+    if (guests == null || !mounted) return;
+    if (guests == ReservedAnswer.theirs && _needsInternet()) return;
     if (!await _ensureWaiter() || !mounted) return;
+    if (guests == ReservedAnswer.theirs) {
+      final waiterUid = _serverWaiterUid;
+      final opened = await _run(
+          () => _svc.seatReservation(booked!.uid, tableUid: t.uid, waiterUid: waiterUid));
+      if (opened != null) _showOrder(opened);
+      return;
+    }
     final asked = await askGuestCount(context, t.name);
     if (asked == null || !mounted) return;
     final waiterUid = _serverWaiterUid;
@@ -589,6 +782,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         tableUid: t.uid,
         guestCount: asked.guests == 0 ? null : asked.guests,
         waiterUid: waiterUid,
+        waiterUnconfirmed: _unconfirmed.contains(waiterUid),
         customerName: asked.name));
     if (opened != null) _showOrder(opened);
   }
@@ -597,8 +791,83 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (!await _confirmActor() || !mounted) return;
     if (!await _ensureWaiter() || !mounted) return;
     final waiterUid = _serverWaiterUid;
-    final opened = await _run(() => _svc.open(waiterUid: waiterUid));
+    final opened = await _run(() => _svc.open(
+        waiterUid: waiterUid, waiterUnconfirmed: _unconfirmed.contains(waiterUid)));
     if (opened != null) _showOrder(opened);
+  }
+
+  /// A delivery order: who and where first, then the food (ADR-0085 C-4).
+  Future<void> _newDelivery() async {
+    if (_needsInternet()) return;
+    if (!await _confirmActor() || !mounted) return;
+    if (!await _ensureWaiter() || !mounted) return;
+    final riders = await _run(_svc.listRiders);
+    if (riders == null || !mounted) return;
+    final answer = await askDelivery(context,
+        riders: riders,
+        currency: ref.read(cartProvider).currency,
+        usualFee: _settings?.deliveryFeeAmount ?? 0);
+    if (answer == null || !mounted) return;
+    final waiterUid = _serverWaiterUid;
+    final opened = await _run(() => _svc.open(
+        waiterUid: waiterUid, customerName: answer.name, delivery: answer.info));
+    if (opened != null) _showOrder(opened);
+  }
+
+  Future<void> _openDeliveries() async {
+    if (_needsInternet()) return;
+    final chosen = await showDeliveries(context, restricted: _hasRestricted);
+    if (!mounted) return;
+    chosen == null ? await _refreshLive() : await _openExisting(chosen);
+  }
+
+  /// The day's bookings; seating one opens its order.
+  Future<void> _openBookings() async {
+    if (_needsInternet()) return;
+    if (!await _confirmActor() || !mounted) return;
+    final opened =
+        await showBookings(context, tables: _tables, waiterUid: () => _serverWaiterUid);
+    if (!mounted) return;
+    opened == null ? await _refreshLive() : _showOrder(opened);
+  }
+
+  /// Where a delivery order goes, the fee and the rider.
+  Future<void> _changeDelivery() async {
+    final order = _order;
+    if (order == null || _needsInternet()) return;
+    final riders = await _run(_svc.listRiders);
+    if (riders == null || !mounted) return;
+    final answer = await askDelivery(context,
+        riders: riders, currency: ref.read(cartProvider).currency, order: order);
+    if (answer == null || !mounted) return;
+    final saved = await _run(() => _svc.changeDelivery(order.uid, answer.info));
+    if (saved != null) _showOrder(saved);
+  }
+
+  /// Takes the service charge off with a reason, or puts it back (A-3).
+  Future<void> _serviceCharge({required bool remove}) async {
+    final order = _order;
+    if (order == null || _needsManager()) return;
+    final t = context.l10n;
+    var reason = '';
+    if (remove) {
+      final asked = await askMoneyReason(context,
+          title: t.chargeRemoveTitle, action: t.chargeRemove, hint: t.chargeRemoveHint);
+      if (asked == null || !mounted) return;
+      reason = asked;
+    }
+    final auth = await managerOrSelf(context, ref,
+        action: GatedAction.serviceCharge,
+        detail: remove
+            ? '${order.orderNumber}: ${t.chargeRemove} — $reason'
+            : '${order.orderNumber}: ${t.chargeRestore}');
+    if (!auth.ok || !mounted) return;
+    final changed = await _run(() => remove
+        ? _svc.removeServiceCharge(order.uid, reason: reason, authorisedByUid: auth.uid)
+        : _svc.restoreServiceCharge(order.uid, authorisedByUid: auth.uid));
+    if (changed == null || !mounted) return;
+    _showOrder(changed);
+    showToast(context, remove ? t.chargeRemoved : t.chargeRestored, ok: true);
   }
 
   Future<void> _openExisting(RestaurantOrder o) async {
@@ -609,16 +878,41 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   // ================================================================ order actions
 
+  /// The dish a tile stands for: itself, or the size/kind picked from its group.
+  Future<Product?> _chosen(Product p) async {
+    if (!_groupTiles.contains(p.uid)) return p;
+    final cart = ref.read(cartProvider);
+    final v = await chooseVariantOf(context, ref.read(catalogServiceProvider),
+        companyId: _companyId,
+        p: p,
+        found: _hits,
+        hint: _tilePrice,
+        load: (all) => _prices.refreshFor(all.map((x) => x.uid),
+            customerUid: cart.customer?.uid, currency: cart.currency));
+    if (v == null || !mounted) return null;
+    _seen[v.id] = v;
+    return v;
+  }
+
   /// A tap: straight onto the order, unless the item asks a choice ("Milk?").
-  Future<void> _add(Product p) async {
+  Future<void> _add(Product tile) async {
     if (_lockedOut()) return;
-    if (_groupsFor(p).isNotEmpty) return _addWithChoices(p);
+    final p = await _chosen(tile);
+    if (p == null || !mounted || stoppedBySoldOut(context, ref, p)) return;
+    if (_groupsFor(p).isNotEmpty) return _askChoices(p);
     await _addItem(p);
   }
 
   /// A long-press (or an item with choices): choices, course, hold and a note.
-  Future<void> _addWithChoices(Product p) async {
+  Future<void> _addWithChoices(Product tile) async {
     if (_lockedOut()) return;
+    final p = await _chosen(tile);
+    if (p == null || !mounted || stoppedBySoldOut(context, ref, p)) return;
+    await _askChoices(p);
+  }
+
+  Future<void> _askChoices(Product p) async {
+    if (!mounted) return;
     final choice = await askItemChoices(context, p.name, _groupsFor(p));
     if (choice == null || !mounted) return;
     await _addItem(p,
@@ -637,7 +931,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       showToast(context, context.l10n.restRegNoUsableUnit(p.name));
       return;
     }
-    final updated = await _run(() => _svc.addItem(order.uid,
+    final updated = await _runItem(p.name, p.uid, () => _svc.addItem(order.uid,
         productId: p.id,
         unitId: unit.id,
         note: note,
@@ -648,17 +942,28 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   }
 
   /// Hold an unsent item back, or release it (ADR-0066 D-5).
-  Future<void> _toggleHold(RestaurantOrderLine l) => _plan(l, held: !l.held);
+  Future<void> _toggleHold(List<RestaurantOrderLine> row) =>
+      _plan(row, held: !row.first.held);
 
   /// Moves an unsent item to the next course (1 → 2 → 3 → 1).
-  Future<void> _nextCourse(RestaurantOrderLine l) => _plan(l, course: l.course % 3 + 1);
+  Future<void> _nextCourse(List<RestaurantOrderLine> row) =>
+      _plan(row, course: row.first.course % 3 + 1);
 
-  Future<void> _plan(RestaurantOrderLine l, {int? course, bool? held}) async {
+  Future<void> _plan(List<RestaurantOrderLine> row, {int? course, bool? held}) => _eachOf(
+      row,
+      (order, l) => _svc.changeItem(order, l.uid,
+          quantity: l.quantity, note: l.note, course: course, held: held));
+
+  /// Does the same to every line behind one row; stops at the first refusal.
+  Future<void> _eachOf(List<RestaurantOrderLine> row,
+      Future<RestaurantOrder> Function(String orderUid, RestaurantOrderLine l) action) async {
     final order = _order;
     if (order == null) return;
-    final updated = await _run(() => _svc.changeItem(order.uid, l.uid,
-        quantity: l.quantity, note: l.note, course: course, held: held));
-    if (updated != null) _showOrder(updated);
+    for (final l in row) {
+      final updated = await _run(() => action(order.uid, l));
+      if (updated == null || !mounted) return;
+      _showOrder(updated);
+    }
   }
 
   /// Fires held items: the one course waiting, or the one the waiter picks.
@@ -687,18 +992,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     final order = _order;
     if (order == null) return;
     final next = l.quantity + delta;
-    final updated = await _run(() => next < 1
+    final updated = await _runItem(l.productName, l.productUid, () => next < 1
         ? _svc.removeItem(order.uid, l.uid)
         : _svc.changeItem(order.uid, l.uid, quantity: next, note: l.note));
     if (updated != null) _showOrder(updated);
   }
 
-  Future<void> _remove(RestaurantOrderLine l) async {
-    final order = _order;
-    if (order == null) return;
-    final updated = await _run(() => _svc.removeItem(order.uid, l.uid));
-    if (updated != null) _showOrder(updated);
-  }
+  Future<void> _remove(List<RestaurantOrderLine> row) =>
+      _eachOf(row, (order, l) => _svc.removeItem(order, l.uid));
 
   Future<void> _send({bool quiet = false}) => _doingWhile('send', () => _sendNow(quiet: quiet));
 
@@ -722,17 +1023,26 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       }
       return;
     }
+    // A delivery slip says where it goes, even when the server left it out.
+    final order = _order;
+    if (order != null) slips = [for (final s in slips) s.forOrder(order)];
     final failures = await _printing.printSlips(slips, mode: mode);
-    final handedOff = await _printing.handedOff(slips);
+    final unprinted = await _printing.handedOffSlips(slips);
+    final handedOff = {for (final s in unprinted) s.stationName}.toList();
     if (!mounted) return;
     final t = context.l10n;
+    // Without internet no other device can print it: somebody has to walk over.
+    if (_offline && handedOff.isNotEmpty) {
+      await showTellStations(context, unprinted);
+      if (failures.isEmpty || !mounted) return;
+    }
     if (failures.isEmpty) {
       // A shared till is where the station printers are normally chosen, so a
       // slip it did not print is a setup gap to point at. A waiter's own device
       // relies on a kitchen till printing for every device; saying so each time
       // would only nag.
       if (handedOff.isNotEmpty && _sharedTill) {
-        final missing = handedOff.join(t.restRegListAnd);
+        final missing = stationList(handedOff, t);
         final action = okMessage ?? t.restRegSent;
         showToast(
             context,
@@ -744,7 +1054,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       }
       if (okMessage != null) {
         showToast(context,
-            t.restRegSentTo(okMessage, slips.map((s) => s.stationName).join(t.restRegListAnd)),
+            t.restRegSentTo(okMessage,
+                stationList({for (final s in slips) s.stationName}.toList(), t)),
             ok: true);
       }
       return;
@@ -754,7 +1065,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     await showSlipFailures(context, failures, (slip) async {
       final again = await _printing.printSlips([slip]);
       return again.isEmpty ? null : again.first.message;
-    });
+    }, offline: _offline);
   }
 
   Future<void> _reprintLast() async {
@@ -792,9 +1103,10 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     }
     if (!await _offerSendFirst('print the bill')) return;
     final cart = ref.read(cartProvider);
-    final bill = await _run(() => _svc.bill(order.uid,
+    final priced = await _run(() => _svc.bill(order.uid,
         customerId: cart.customer?.id, currency: cart.currency));
-    if (bill == null || !mounted) return;
+    if (priced == null || !mounted) return;
+    final bill = priced.forOrder(order);
     final ctx = ref.read(appControllerProvider).context;
     final err = await _printing.printBill(bill, context: ctx);
     if (!mounted) return;
@@ -828,6 +1140,22 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     // The amount due is the server's own price. A printed bill already carries
     // it; otherwise price the order now (nothing is printed).
     double? total = current.status == OrderStatus.billed ? current.billedTotal : null;
+    BillCharges? charges;
+    if (total != null && current.charges != null) {
+      // The order itself does not carry the charge's amount: ask for the bill's
+      // make-up. Without an answer the total is still right, only not split.
+      final cart = ref.read(cartProvider);
+      final uid = current.uid;
+      charges = await _run<BillCharges?>(() async {
+        try {
+          return (await _svc.quote(uid, customerId: cart.customer?.id, currency: cart.currency))
+              .charges;
+        } on ApiException {
+          return null;
+        }
+      });
+      if (!mounted) return;
+    }
     if (total == null) {
       final cart = ref.read(cartProvider);
       final priceFor = current;
@@ -835,13 +1163,19 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           customerId: cart.customer?.id, currency: cart.currency));
       if (bill == null || !mounted) return;
       total = bill.grossTotal;
+      charges = bill.charges;
       current = await _run(() => _svc.get(priceFor.uid)) ?? current;
       if (!mounted) return;
     }
     final restricted = await _hasRestricted(current);
     if (!mounted) return;
     final receipt = await openRestaurantPaymentSheet(context, ref,
-        RestaurantCheckout(order: current, total: total, hasRestricted: restricted));
+        RestaurantCheckout(
+            order: current,
+            total: total,
+            hasRestricted: restricted,
+            charges: charges,
+            tips: _settings != null));
     if (!mounted) return;
     if (receipt != null) {
       await _backToFloor();
@@ -891,16 +1225,22 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   Future<void> _void(RestaurantOrderLine l) async {
     final order = _order;
-    if (order == null) return;
+    if (order == null || _needsManager()) return;
     final answer = await askVoid(context, l);
     if (answer == null || !mounted) return;
+    VoidOutcome? outcome;
+    if (_settings != null) {
+      outcome = await askWasCooked(context);
+      if (outcome == null || !mounted) return;
+    }
     final auth = await _voidAuthority(
         '${formatAmount(answer.quantity, decimals: 0)} x ${l.productName} — ${answer.reason}');
     if (!auth.ok || !mounted) return;
     final res = await _run(() => _svc.voidItem(order.uid, l.uid,
         reason: answer.reason,
         quantity: answer.quantity < l.quantity ? answer.quantity : null,
-        authorisedByUid: auth.uid));
+        authorisedByUid: auth.uid,
+        outcome: outcome));
     if (res == null || !mounted) return;
     _showOrder(res.order);
     await _printSlips(res.slips, okMessage: context.l10n.restRegVoidSent);
@@ -908,10 +1248,15 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   Future<void> _cancelOrder() async {
     final order = _order;
-    if (order == null) return;
+    if (order == null || _needsManager()) return;
     final anySent = order.lines.any((l) => l.isSent);
     final reason = await askCancelOrder(context, order, anySent: anySent);
     if (reason == null || !mounted) return;
+    VoidOutcome? outcome;
+    if (_settings != null && order.lines.any((l) => l.isSent && !l.isVoided)) {
+      outcome = await askWasCooked(context);
+      if (outcome == null || !mounted) return;
+    }
     String? authUid;
     if (anySent) {
       final auth = await _voidAuthority(context.l10n.restRegCancelDetail(order.orderNumber, reason));
@@ -919,7 +1264,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       authUid = auth.uid;
     }
     final res = await _run(() => _svc.cancel(order.uid,
-        reason: reason.isEmpty ? null : reason, authorisedByUid: authUid));
+        reason: reason.isEmpty ? null : reason, authorisedByUid: authUid, outcome: outcome));
     if (res == null || !mounted) return;
     await _printSlips(res.slips, okMessage: anySent ? context.l10n.restRegVoidSent : null);
     if (!mounted) return;
@@ -932,7 +1277,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   /// payment, with the ÷2 ÷3 ÷4 buttons.
   Future<void> _split() async {
     final order = _order;
-    if (order == null) return;
+    if (order == null || _notPossible()) return;
     if (order.activeLines.length < 2 && (order.activeLines.firstOrNull?.quantity ?? 0) < 2) {
       showToast(context, context.l10n.restRegNothingToSplit);
       return;
@@ -951,7 +1296,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   /// together, or a takeaway that sat down.
   Future<void> _merge() async {
     final order = _order;
-    if (order == null) return;
+    if (order == null || _notPossible()) return;
     final live = await _run(() => _svc.listLiveOrders());
     if (live == null || !mounted) return;
     final other = await pickOrderToMerge(
@@ -968,7 +1313,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   /// their own, or a waiter with a manager's approval at the till.
   Future<void> _transfer() async {
     final order = _order;
-    if (order == null) return;
+    if (order == null || _notPossible()) return;
     final cfg = await AppConfig.load();
     if (!mounted) return;
     final others = cfg.waiters.where((w) => w.uid != order.waiterUid).toList();
@@ -1007,9 +1352,13 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   Future<void> _moveTable() async {
     final order = _order;
-    if (order == null || order.takeaway) return;
+    if (order == null || !order.dineIn || _notPossible()) return;
     final target = await pickTable(context, _tables, exceptUid: order.tableUid);
     if (target == null || !mounted) return;
+    if (target.nextReservation != null) {
+      final go = await askReserved(context, target, moving: true);
+      if (go == null || !mounted) return;
+    }
     final moved = await _run(() => _svc.moveTo(order.uid, target.uid));
     if (moved != null) {
       _showOrder(moved);
@@ -1025,6 +1374,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(offlineControllerProvider, _sideChanged);
     // Every touch restarts a shared-till waiter's idle sign-out.
     return Listener(
       behavior: HitTestBehavior.translucent,
@@ -1047,6 +1397,19 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
 
   Widget _screen() {
     if (_kitchenOnly) return _kitchenPrinter();
+    final side = ref.watch(offlineControllerProvider.select((s) => (
+          locked: s.floorLocked,
+          down: s.serverDown && !s.offline,
+          main: s.restaurantMain,
+        )));
+    if (side.locked) return const _SendingOrders();
+    // Another device: a till that is not the main one, or a waiter's own on a
+    // server that has main tills. An older server keeps the floor as it was.
+    if (side.down &&
+        (side.main == false ||
+            (side.main == null && _settings != null && ref.read(appControllerProvider).isWaiter))) {
+      return const UseMainTill();
+    }
     final order = _order;
     if (order == null) return _floor();
     return LayoutBuilder(builder: (context, box) {
@@ -1143,9 +1506,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
             ],
           ),
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: SegmentedButton<bool>(
+          LayoutBuilder(builder: (context, box) {
+            final views = SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: [
                 ButtonSegment(
@@ -1159,13 +1521,69 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
               ],
               selected: {_boardView},
               onSelectionChanged: (v) => setState(() => _boardView = v.first),
-            ),
-          ),
+            );
+            final extras = _extraActions();
+            if (extras.isEmpty) return Align(alignment: Alignment.centerLeft, child: views);
+            if (box.maxWidth >= _tabletBreakpoint) {
+              return Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  views,
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final a in extras)
+                      OrbixButton(
+                          label: a.label,
+                          icon: a.icon,
+                          kind: BtnKind.ghost,
+                          onPressed: _busy ? null : a.run),
+                  ]),
+                ],
+              );
+            }
+            return Row(children: [
+              Flexible(
+                  child: FittedBox(
+                      fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: views)),
+              PopupMenuButton<int>(
+                key: const ValueKey('floor-more'),
+                tooltip: context.l10n.dlvMore,
+                enabled: !_busy,
+                onSelected: (i) => extras[i].run(),
+                itemBuilder: (_) => [
+                  for (var i = 0; i < extras.length; i++)
+                    PopupMenuItem(
+                        value: i,
+                        child: Row(children: [
+                          Icon(extras[i].icon, size: 20, color: AppColors.ink2),
+                          const SizedBox(width: 10),
+                          Flexible(child: Text(extras[i].label)),
+                        ])),
+                ],
+              ),
+            ]);
+          }),
           const SizedBox(height: 12),
           Expanded(child: _floorBody()),
         ],
       ),
     );
+  }
+
+  /// Deliveries, bookings and the sold-out list: only what this server has.
+  List<({String label, IconData icon, VoidCallback run})> _extraActions() {
+    if (_load != _Load.ready) return const [];
+    final t = context.l10n;
+    return [
+      if (_riders != null)
+        (label: t.dlvNew, icon: Icons.delivery_dining_outlined, run: _newDelivery),
+      if (_riders != null) (label: t.dlvTitle, icon: Icons.two_wheeler, run: _openDeliveries),
+      if (_bookings) (label: t.bookTitle, icon: Icons.event_outlined, run: _openBookings),
+      if (ref.watch(soldOutProvider.select((s) => s.supported)))
+        (label: t.soldOutTitle, icon: Icons.block, run: () => showSoldOutList(context, ref)),
+    ];
   }
 
   Widget _floorBody() {
@@ -1183,7 +1601,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       case _Load.error:
         return _FloorNotice(
             icon: Icons.cloud_off_outlined,
-            text: context.l10n.restRegLoadError,
+            text: _loadProblem ?? context.l10n.restRegLoadError,
             action: OrbixButton(label: context.l10n.commonTryAgain, onPressed: _loadFloor));
       case _Load.ready:
         break;
@@ -1327,6 +1745,12 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                         total: paid.paidTotal,
                         note: paid.invoiceNumber,
                         onTap: _busy ? null : () => _showPaidReceipt(paid),
+                        onTip: _settings == null || !_canTakePayment || _busy || _offline
+                            ? null
+                            : () => showPaidBillTips(context, ref,
+                                order: o,
+                                total: paid.paidTotal ?? 0,
+                                sessionUid: ref.read(appControllerProvider).shift!.uid),
                       );
                     }
                     final billed = o.status == OrderStatus.billed && o.billedTotal != null;
@@ -1402,9 +1826,11 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                   for (final o in shown)
                     ListTile(
                       dense: true,
-                      leading: Icon(o.takeaway
-                          ? Icons.takeout_dining_outlined
-                          : Icons.table_restaurant_outlined),
+                      leading: Icon(o.isDelivery
+                          ? Icons.delivery_dining_outlined
+                          : o.takeaway
+                              ? Icons.takeout_dining_outlined
+                              : Icons.table_restaurant_outlined),
                       title: Text(
                           [o.whereIn(context.l10n), o.orderNumber, if ((o.customerName ?? '').isNotEmpty) o.customerName!]
                               .join(' · '),
@@ -1465,6 +1891,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                 child: Text(context.l10n.restRegKitchenPrinter,
                     style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               ),
+              if (ref.watch(soldOutProvider.select((s) => s.supported))) ...[
+                OrbixButton(
+                    label: context.l10n.soldOutTitle,
+                    icon: Icons.block,
+                    kind: BtnKind.ghost,
+                    onPressed: () => showSoldOutList(context, ref)),
+                const SizedBox(width: 8),
+              ],
               OrbixButton(
                   label: context.l10n.restRegSettings,
                   icon: Icons.tune,
@@ -1593,6 +2027,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
       itemCount: _menu.length,
       itemBuilder: (context, i) {
         final p = _menu[i];
+        final group = _groupTiles.contains(p.uid);
         return Material(
           color: AppColors.panel,
           borderRadius: AppRadii.brLg,
@@ -1609,23 +2044,38 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                        color: AppColors.brandSoft,
-                        borderRadius: AppRadii.brSm),
-                    child: const Icon(Icons.restaurant_menu,
-                        size: 20, color: AppColors.brand),
-                  ),
+                  Row(children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                          color: AppColors.brandSoft,
+                          borderRadius: AppRadii.brSm),
+                      child: const Icon(Icons.restaurant_menu,
+                          size: 20, color: AppColors.brand),
+                    ),
+                    if (!group)
+                      Expanded(
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: SoldOutBadge(p.uid,
+                                  padding: const EdgeInsets.only(left: 6)))),
+                  ]),
                   const Spacer(),
-                  Text(p.name,
+                  Text(group ? p.variantGroupName ?? p.name : p.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                           fontWeight: FontWeight.w600, fontSize: 13.5)),
-                  _tilePrice(p),
+                  if (group)
+                    Text(context.l10n.regVariantChoose,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 11.5, color: AppColors.ink3))
+                  else
+                    _tilePrice(p),
                 ],
               ),
             ),
@@ -1644,6 +2094,8 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     if (price == null) return const SizedBox(height: 15);
     if (!price.isResolved) {
       return Text(context.l10n.restRegNoPrice,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
               fontSize: 11.5,
               fontStyle: FontStyle.italic,
@@ -1686,10 +2138,19 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
   Widget _ticket(RestaurantOrder order) {
     final pending = _withAddOns(order.lines.where((l) => l.isPending).toList(), byCourse: true);
     final sent = _withAddOns(order.lines.where((l) => !l.isPending).toList(), byCourse: false);
-    final toSend = pending.where((l) => !l.held && !l.isAddOn).length;
-    final heldCount = pending.where((l) => l.held && !l.isAddOn).length;
+    final rows = _rows(pending);
+    final toSend = rows.where((r) => !r.first.held && !r.first.isAddOn).length;
+    final heldCount = rows.where((r) => r.first.held && !r.first.isAddOn).length;
     final billed = order.status == OrderStatus.billed && order.billedTotal != null;
-    final estimate = billed ? null : _estimate(order);
+    final food = billed ? null : _estimate(order);
+    final charges = order.charges;
+    final percent = charges == null || charges.serviceRemoved ? 0.0 : charges.servicePercent;
+    final fee = charges?.deliveryFee ?? order.delivery?.feeAmount ?? 0;
+    final estimate = food == null || order.activeLines.isEmpty
+        ? food
+        : food +
+            _toMinor(food * percent / 100, ref.read(cartProvider).currency) +
+            fee;
     final hasItems = order.activeLines.isNotEmpty;
 
     return Container(
@@ -1711,6 +2172,18 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                       Text(order.whereIn(context.l10n),
                           style: const TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w700)),
+                      if (order.delivery != null)
+                        Text(
+                            [
+                              order.delivery!.phone,
+                              order.delivery!.address,
+                              if ((order.delivery!.riderName ?? '').isNotEmpty)
+                                order.delivery!.riderName!,
+                              deliveryStatusName(order.delivery!.status, context.l10n),
+                            ].where((s) => s.isNotEmpty).join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12.5, color: AppColors.ink2)),
                       if ((order.customerName ?? '').isNotEmpty)
                         Text(order.customerName!,
                             maxLines: 1,
@@ -1756,6 +2229,12 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                         _reprintLast();
                       case 'cancel':
                         _cancelOrder();
+                      case 'delivery':
+                        _changeDelivery();
+                      case 'charge-off':
+                        _serviceCharge(remove: true);
+                      case 'charge-on':
+                        _serviceCharge(remove: false);
                     }
                   },
                   itemBuilder: (_) => [
@@ -1763,11 +2242,23 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                         value: 'transfer', child: Text(context.l10n.restRegMenuTransfer)),
                     // Another waiter's table: only the transfer and a reprint (ADR-0067 D-3).
                     if (!_ro) ...[
-                      if (!order.takeaway)
+                      if (order.isDelivery)
+                        PopupMenuItem(value: 'delivery', child: Text(context.l10n.dlvChange)),
+                      if (percent > 0)
+                        PopupMenuItem(
+                            value: 'charge-off', child: Text(context.l10n.chargeRemoveTitle)),
+                      if (charges?.serviceRemoved ?? false)
+                        PopupMenuItem(
+                            value: 'charge-on', child: Text(context.l10n.chargeRestore)),
+                      if (order.dineIn)
                         PopupMenuItem(value: 'move', child: Text(context.l10n.restRegMenuMove)),
-                      PopupMenuItem(value: 'split', child: Text(context.l10n.restRegMenuSplit)),
-                      PopupMenuItem(
-                          value: 'merge', child: Text(context.l10n.restRegMenuMerge)),
+                      // A delivery stays one order: the server splits and merges none.
+                      if (!order.isDelivery) ...[
+                        PopupMenuItem(
+                            value: 'split', child: Text(context.l10n.restRegMenuSplit)),
+                        PopupMenuItem(
+                            value: 'merge', child: Text(context.l10n.restRegMenuMerge)),
+                      ],
                     ],
                     PopupMenuItem(
                         value: 'reprint', child: Text(context.l10n.restRegMenuReprint)),
@@ -1798,7 +2289,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                     children: [
                       if (pending.isNotEmpty) ...[
                         _groupLabel(context.l10n.restRegNewNotSent, AppColors.warn),
-                        for (final l in pending) l.isAddOn ? _addOnRow(l) : _pendingRow(l),
+                        for (final r in rows) r.first.isAddOn ? _addOnRow(r.first) : _pendingRow(r),
                       ],
                       if (sent.isNotEmpty) ...[
                         _groupLabel(context.l10n.restRegSentGroup, AppColors.ink3),
@@ -1878,6 +2369,15 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                     ),
                   ],
                 ),
+                for (final note in [
+                  if (percent > 0) context.l10n.chargeIncluded(_percent(percent)),
+                  if (order.offlinePaymentHeld) context.l10n.restOffPaymentHeld,
+                  if (charges?.serviceRemoved ?? false) context.l10n.chargeRemoved,
+                  if (fee > 0) context.l10n.dlvFeeIncluded(formatAmount(fee)),
+                  if ((charges?.depositAvailable ?? 0) > 0)
+                    context.l10n.bookDepositHeld(formatAmount(charges!.depositAvailable)),
+                ])
+                  Text(note, style: const TextStyle(fontSize: 12.5, color: AppColors.ink2)),
                 const SizedBox(height: 12),
                 if (_canTakePayment)
                   PayButton(
@@ -1910,6 +2410,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     );
   }
 
+  /// An amount on the currency's smallest unit, for the estimate only.
+  static double _toMinor(double v, String currency) {
+    final f = math.pow(10, minorUnitsFor(currency));
+    return (v * f).round() / f;
+  }
+
+  static String _percent(double p) => formatAmount(p, decimals: p % 1 == 0 ? 0 : 2);
+
   Widget _groupLabel(String text, Color color) => Padding(
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 2),
         child: Text(text,
@@ -1937,6 +2445,30 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
     }
     out.addAll(lines.where((l) => l.isAddOn && !placed.contains(l.uid)));
     return out;
+  }
+
+  /// Unsent items as rows: equal plain items (no note, no add-ons) are one row
+  /// with their total. The main till puts every tap on a line of its own, so a
+  /// lost answer can be told apart (ADR-0085 D); a row's − and + work on its
+  /// last line.
+  static List<List<RestaurantOrderLine>> _rows(List<RestaurantOrderLine> pending) {
+    final parents = {for (final l in pending) ?l.parentLineUid};
+    final rows = <List<RestaurantOrderLine>>[];
+    final plain = <Object, List<RestaurantOrderLine>>{};
+    for (final l in pending) {
+      if (l.isAddOn || l.note != null || parents.contains(l.uid)) {
+        rows.add([l]);
+        continue;
+      }
+      final key = (l.productId, l.unitId, l.course, l.held);
+      final row = plain[key];
+      if (row != null) {
+        row.add(l);
+      } else {
+        rows.add(plain[key] = [l]);
+      }
+    }
+    return rows;
   }
 
   /// An add-on, under its item: changed, sent and voided with it, never alone.
@@ -1977,7 +2509,9 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
         ),
       );
 
-  Widget _pendingRow(RestaurantOrderLine l) {
+  Widget _pendingRow(List<RestaurantOrderLine> row) {
+    final l = row.first;
+    final quantity = row.fold(0.0, (sum, x) => sum + x.quantity);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Row(
@@ -1996,13 +2530,13 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                     children: [
                       _chip(context.l10n.restRegCourseChip(l.course), AppColors.brand,
                           tooltip: context.l10n.restRegNextCourseTip,
-                          onTap: _busy || _ro ? null : () => _nextCourse(l)),
+                          onTap: _busy || _ro ? null : () => _nextCourse(row)),
                       _chip(l.held ? context.l10n.restRegHeld : context.l10n.restRegHold,
                           l.held ? AppColors.warn : AppColors.ink3,
                           tooltip: l.held
                               ? context.l10n.restRegReleaseTip
                               : context.l10n.restRegHoldTip,
-                          onTap: _busy || _ro ? null : () => _toggleHold(l)),
+                          onTap: _busy || _ro ? null : () => _toggleHold(row)),
                     ],
                   ),
                 ),
@@ -2011,14 +2545,14 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
                       style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
                 Row(
                   children: [
-                    _qbtn(Icons.remove, _busy || _ro ? null : () => _changeQty(l, -1)),
+                    _qbtn(Icons.remove, _busy || _ro ? null : () => _changeQty(row.last, -1)),
                     SizedBox(
                       width: 34,
-                      child: Text(formatAmount(l.quantity, decimals: 0),
+                      child: Text(formatAmount(quantity, decimals: 0),
                           textAlign: TextAlign.center,
                           style: numStyle(weight: FontWeight.w700)),
                     ),
-                    _qbtn(Icons.add, _busy || _ro ? null : () => _changeQty(l, 1)),
+                    _qbtn(Icons.add, _busy || _ro ? null : () => _changeQty(row.last, 1)),
                   ],
                 ),
               ],
@@ -2026,7 +2560,7 @@ class _RestaurantRegisterState extends ConsumerState<RestaurantRegister> {
           ),
           IconButton(
               tooltip: context.l10n.commonRemove,
-              onPressed: _busy || _ro ? null : () => _remove(l),
+              onPressed: _busy || _ro ? null : () => _remove(row),
               icon: const Icon(Icons.close, size: 16, color: AppColors.ink3)),
         ],
       ),
@@ -2121,8 +2655,12 @@ class OrderCard extends StatelessWidget {
       required this.amountOf,
       required this.total,
       required this.onTap,
+      this.onTip,
       this.note});
   final RestaurantOrder order;
+
+  /// Adds a tip to a paid bill; null = not offered.
+  final VoidCallback? onTip;
 
   /// Shown in place of the time open — a completed bill's invoice number.
   final String? note;
@@ -2285,9 +2823,16 @@ class OrderCard extends StatelessWidget {
                                 : context.l10n.restRegTotalTag,
                         style: const TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.ink2)),
-                    const Spacer(),
-                    Text(total == null ? '—' : formatAmount(total!),
-                        style: numStyle(size: 17, weight: FontWeight.w800)),
+                    if (onTip != null)
+                      TextButton(
+                          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                          onPressed: onTip,
+                          child: Text(context.l10n.tipAdd)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: NumText(total == null ? '—' : formatAmount(total!),
+                          style: numStyle(size: 17, weight: FontWeight.w800)),
+                    ),
                   ],
                 ),
               ),
@@ -2317,6 +2862,10 @@ class _TableTile extends StatelessWidget {
       TableState.billed =>
         (AppColors.warnSoft, AppColors.warn, context.l10n.restRegTableBillPrinted),
     };
+    final booked = table.nextReservation;
+    final free = table.state == TableState.free;
+    final seats = '${context.l10n.restRegSeats(table.seats)}'
+        '${table.area != null ? ' · ${table.area}' : ''}';
     return Material(
       color: bg,
       borderRadius: AppRadii.brLg,
@@ -2352,10 +2901,22 @@ class _TableTile extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              Text(table.readyItemCount > 0 ? context.l10n.restRegFoodReady : label,
-                  style: TextStyle(
-                      color: table.readyItemCount > 0 ? AppColors.ok : border,
-                      fontWeight: FontWeight.w800)),
+              if (booked != null && free) ...[
+                Text(context.l10n.bookReserved,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.w800)),
+                Text(reservedFor(booked),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+              ] else
+                Text(table.readyItemCount > 0 ? context.l10n.restRegFoodReady : label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: table.readyItemCount > 0 ? AppColors.ok : border,
+                        fontWeight: FontWeight.w800)),
               if (waiter.isNotEmpty)
                 Row(
                   children: [
@@ -2370,12 +2931,24 @@ class _TableTile extends StatelessWidget {
                     ),
                   ],
                 ),
-              Text(
-                  '${context.l10n.restRegSeats(table.seats)}'
-                  '${table.area != null ? ' · ${table.area}' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
+              if (booked != null && !free)
+                Row(children: [
+                  Icon(Icons.event_outlined,
+                      size: 13, color: AppColors.danger, semanticLabel: context.l10n.bookReserved),
+                  const SizedBox(width: 3),
+                  Expanded(
+                    child: Text(reservedFor(booked),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.danger)),
+                  ),
+                ])
+              else
+                Text(seats,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
             ],
           ),
         ),
@@ -2384,9 +2957,58 @@ class _TableTile extends StatelessWidget {
   }
 }
 
+/// The floor while the orders taken without internet go to the server (ERP
+/// ADR-0085 D-4). It opens by itself; a problem is shown with a retry.
+class _SendingOrders extends ConsumerWidget {
+  const _SendingOrders();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(offlineControllerProvider);
+    final t = context.l10n;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: _FloorNotice(
+          icon: Icons.cloud_upload_outlined,
+          title: t.restOffSending,
+          text: [
+            t.restOffSendingBody,
+            if (s.ordersWaiting > 0) t.restOffOrdersWaiting(s.ordersWaiting),
+            if (s.lastSyncError != null && !s.syncing) s.lastSyncError!,
+          ].join('\n'),
+          action: s.syncing || s.lastSyncError == null
+              ? const CircularProgressIndicator()
+              : OrbixButton(
+                  label: t.commonTryAgain,
+                  icon: Icons.refresh,
+                  onPressed: () => ref.read(offlineControllerProvider.notifier).syncNow()),
+        ),
+      ),
+    );
+  }
+}
+
+/// Without internet only the main till works the restaurant (D-1).
+class UseMainTill extends StatelessWidget {
+  const UseMainTill({super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: _FloorNotice(
+              icon: Icons.cloud_off,
+              title: context.l10n.restOffUseMainTill,
+              text: context.l10n.restOffUseMainTillBody),
+        ),
+      );
+}
+
 class _FloorNotice extends StatelessWidget {
-  const _FloorNotice({required this.icon, required this.text, this.action});
+  const _FloorNotice({required this.icon, required this.text, this.title, this.action});
   final IconData icon;
+  final String? title;
   final String text;
   final Widget? action;
 
@@ -2400,6 +3022,12 @@ class _FloorNotice extends StatelessWidget {
           children: [
             Icon(icon, size: 40, color: AppColors.ink3),
             const SizedBox(height: 10),
+            if (title != null) ...[
+              Text(title!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+            ],
             Text(text,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: AppColors.ink2)),

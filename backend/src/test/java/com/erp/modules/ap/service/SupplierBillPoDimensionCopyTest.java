@@ -68,7 +68,8 @@ class SupplierBillPoDimensionCopyTest {
                 companies, chartOfAccounts, purchaseMatchReader,
                 new DirectReceiptRatificationGuard(purchaseMatchReader),
                 new BillComparisonReader(mock(com.erp.modules.ap.repository.BillMatchRepository.class)),
-                scopeGuard, audit);
+                scopeGuard, audit,
+                org.mockito.Mockito.mock(com.erp.platform.common.tax.VatFacts.class));
 
         RequestContext.set(new RequestContext.Principal(1L, "user", true, COMPANY_ID, 20L, null));
 

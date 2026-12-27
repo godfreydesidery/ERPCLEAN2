@@ -43,5 +43,7 @@ public record StockTransferLineDto(
         /** ADR-0078: this line needs one IMEI / serial number per unit to be sent. */
         boolean serialTracked,
         /** The IMEI / serial numbers sent on this line; empty for an untracked item. */
-        java.util.List<String> serialNumbers
+        java.util.List<String> serialNumbers,
+        /** ADR-0083: the batch chosen for this line; null = the one that expires first. */
+        String lotNumber
 ) {}

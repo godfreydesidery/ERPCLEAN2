@@ -2,12 +2,15 @@ package com.erp.modules.sales.service;
 
 import com.erp.modules.sales.domain.dto.AddInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.AddPaymentRequest;
+import com.erp.modules.sales.domain.dto.BillExtra;
 import com.erp.modules.sales.domain.dto.CreateSalesInvoiceRequest;
 import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
 import com.erp.modules.sales.domain.dto.InvoicePostingTotalsDto;
+import com.erp.modules.sales.domain.dto.MarkInvoiceExportRequest;
 import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
+import com.erp.modules.sales.domain.dto.SetLineBatchesRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoicePaymentDto;
 import com.erp.modules.sales.domain.dto.CreateTaxRateRequest;
 import com.erp.modules.sales.domain.dto.TaxRateDto;
@@ -27,7 +30,36 @@ public interface SalesInvoiceService {
     // --- Invoice lifecycle ---
     SalesInvoiceDto create(CreateSalesInvoiceRequest req);
 
+    /**
+     * Marks a draft as an export sale (ADR-0082): normally-taxed lines become zero-rated and VAT
+     * comes out of prices that included it.
+     */
+    SalesInvoiceDto markExport(String uid, MarkInvoiceExportRequest req);
+
     SalesInvoiceDto getByUid(String uid);
+
+    /**
+     * ADR-0086: prices a till or restaurant draft once all its lines are on it: offers, quantity
+     * prices and any discount on the whole bill.
+     */
+    void applyPricing(String invoiceUid, com.erp.modules.sales.domain.dto.SalePricingDto pricing);
+
+    /** ADR-0086: what a till sale of these lines would cost. Records nothing. */
+    com.erp.modules.sales.domain.dto.PosQuoteDto quoteTillSale(
+            Long companyId, Long branchId, Long customerId, String currency,
+            java.util.List<com.erp.modules.sales.domain.dto.AddInvoiceLineRequest> lines,
+            com.erp.modules.sales.domain.dto.SalePricingDto pricing);
+
+    /**
+     * ADR-0086: the offer an offline till gave on a line it synced. Returns what did not match, or
+     * null. The sale is posted as the till made it.
+     */
+    String applyOfflineOffer(String invoiceUid, String lineUid, String offerUid,
+                             java.math.BigDecimal discount, java.math.BigDecimal quantity,
+                             java.time.Instant soldAt);
+
+    /** ADR-0086: re-prices a counter invoice draft for the offers running now. */
+    SalesInvoiceDto refreshOffers(String uid);
 
     /**
      * Whether the company's invoice with this uid exists and is VOID. Never throws: an unknown
@@ -97,10 +129,32 @@ public interface SalesInvoiceService {
     SalesInvoiceLineDto addOfflineLine(String invoiceUid, AddInvoiceLineRequest req,
                                        boolean chargedPriceInclusive);
 
+    /**
+     * ADR-0085 A-3: adds the service charge or delivery fee to a till draft, sold as its item at
+     * exactly the given amount including VAT. No price list and no discount. Only for the
+     * restaurant payment; not exposed through any controller.
+     */
+    SalesInvoiceLineDto addBillExtraLine(String invoiceUid, BillExtra extra);
+
+    /**
+     * ADR-0085 C-2: puts a booking's deposit on a till draft as its DEPOSIT payment. The caller has
+     * locked the booking and knows the money is held. Only for the restaurant payment; not exposed
+     * through any controller, and {@link #addPayment} refuses the type.
+     */
+    SalesInvoicePaymentDto addDepositPayment(String invoiceUid, java.math.BigDecimal amount);
+
+    /** A voucher or points payment (ADR-0086), written only after the money was taken from them. */
+    SalesInvoicePaymentDto addRewardPayment(String invoiceUid,
+                                            com.erp.modules.sales.domain.enums.TenderType tenderType,
+                                            java.math.BigDecimal amount, String reference);
+
     SalesInvoiceLineDto updateLine(String invoiceUid, String lineUid, UpdateInvoiceLineRequest req);
 
     /** ADR-0078: replaces the IMEI / serial numbers on a draft line; an empty list clears them. */
     SalesInvoiceLineDto setLineSerials(String invoiceUid, String lineUid, List<String> serialNumbers);
+
+    /** Picks the batches of a draft line; none = automatic (ADR-0083). */
+    SalesInvoiceLineDto setLineBatches(String invoiceUid, String lineUid, SetLineBatchesRequest req);
 
     void removeLine(String invoiceUid, String lineUid);
 

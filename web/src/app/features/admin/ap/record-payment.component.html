@@ -412,6 +412,13 @@
         </div>
       </div>
 
+      @if (needsApproval()) {
+        <p class="alert alert-info small" role="status">
+          <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+          This payment needs approval. It is recorded only after someone approves it and it is posted.
+        </p>
+      }
+
       <!-- Error + submit -->
       @if (formError(); as msg) {
         <p class="text-danger small mb-2" role="alert">
@@ -423,7 +430,10 @@
         <button type="submit" class="btn btn-primary" [disabled]="submitDisabled()">
           @if (submitting()) {
             <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
-            Recording…
+            {{ needsApproval() ? 'Sending…' : 'Recording…' }}
+          } @else if (needsApproval()) {
+            <i class="bi bi-send me-1" aria-hidden="true"></i>
+            Send for approval ({{ selectedCount() }} bills)
           } @else {
             <i class="bi bi-cash-stack me-1" aria-hidden="true"></i>
             Record Payment ({{ selectedCount() }} bills)

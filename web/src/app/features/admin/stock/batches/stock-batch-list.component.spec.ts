@@ -1,171 +1,83 @@
-/**
- * StockBatchListComponent — key behaviour specs.
- *
- * Covers:
- *  1. Does NOT auto-load without location+product selected (location mode).
- *  2. Loads when location and product are both set.
- *  3. 403 forbidden sets state = 'forbidden'.
- *  4. Switches to expiring mode and calls listExpiring.
- */
-import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of } from 'rxjs';
+import { assertA11y } from '../../../../../testing/a11y.helper';
 import { SessionStore } from '../../../../core/auth/session.store';
-import { CompanyService } from '../../company/company.service';
-import { OrganisationService } from '../../organisation/organisation.service';
-import { ProductService } from '../../products/product.service';
-import { StockLocationService } from '../locations/stock-location.service';
-import { StockBatchService } from './stock-batch.service';
+import { ReportFilterOptionsService } from '../../reporting/report-filter-options.service';
+import { BatchContextService } from './batch-context.service';
 import { StockBatchListComponent } from './stock-batch-list.component';
 
-const STUB_ORG = { uid: 'ORG1', id: '1', name: 'Acme' };
-const STUB_COMPANY = { uid: 'CO1', id: '10', name: 'Main Co' };
-const STUB_LOCATION = {
-  uid: 'LOC1', id: '100', companyId: '10', branchId: '5',
-  code: 'WH-01', name: 'Main Warehouse', locationType: 'WAREHOUSE' as const,
-  isDefault: true, status: 'ACTIVE' as const,
-};
-const STUB_PRODUCT = {
-  uid: 'PROD1', id: '55', code: 'P001', name: 'Product A',
-  status: 'ACTIVE', companyId: '10',
-};
-const STUB_BATCH = {
-  uid: 'BATCH1', id: '200', companyId: '10', branchId: '5',
-  locationId: '100', productId: '55',
-  lotNumber: 'LOT-001', manufactureDate: '2024-01-01', expiryDate: '2026-01-01',
-  qtyOnHand: '50', expired: false,
+const ROW = {
+  batchUid: 'B1', productUid: 'P1', productCode: 'P001', productName: 'Panadol',
+  branchName: 'Main', locationName: 'Shop floor', lotNumber: 'LOT-1',
+  manufactureDate: null, expiryDate: '2026-01-01', daysLeft: -3, qty: 5, unitName: 'Each',
+  unitCost: null, value: null, status: 'EXPIRED',
 };
 
-const emptyPage = () => ({
-  rows: [], meta: { page: 0, size: 20, totalElements: 0, totalPages: 0, hasNext: false },
-});
-
-const batchPage = () => ({
-  rows: [STUB_BATCH],
-  meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false },
-});
-
-function makeBed(overrides: {
-  listAtLocationSpy?: ReturnType<typeof vi.fn>;
-  listExpiringSpy?: ReturnType<typeof vi.fn>;
-} = {}) {
-  const listAtLocationSpy = overrides.listAtLocationSpy ?? vi.fn(() => of(batchPage()));
-  const listExpiringSpy = overrides.listExpiringSpy ?? vi.fn(() => of(batchPage()));
-
+function makeBed(permissions: string[] = ['INVENTORY.BATCH.VIEW', 'STOCK.ADJUST']) {
   TestBed.configureTestingModule({
     imports: [StockBatchListComponent],
     providers: [
       provideHttpClient(),
       provideHttpClientTesting(),
       provideRouter([]),
+      { provide: ReportFilterOptionsService, useValue: { branchOptions: () => of([{ uid: 'BR1', label: 'Main' }]) } },
       {
-        provide: StockBatchService,
-        useValue: {
-          listAtLocation: listAtLocationSpy,
-          listExpiring: listExpiringSpy,
-          getByUid: vi.fn(() => of(STUB_BATCH)),
-        },
-      },
-      {
-        provide: StockLocationService,
-        useValue: {
-          list: vi.fn(() => of({ rows: [STUB_LOCATION], meta: { page: 0, size: 200, totalElements: 1, totalPages: 1, hasNext: false } })),
-        },
-      },
-      {
-        provide: OrganisationService,
-        useValue: { current: vi.fn(() => of(STUB_ORG)) },
-      },
-      {
-        provide: CompanyService,
-        useValue: { list: vi.fn(() => of([STUB_COMPANY])) },
-      },
-      {
-        provide: ProductService,
-        useValue: {
-          list: vi.fn(() => of({ rows: [STUB_PRODUCT], meta: { page: 0, size: 200, totalElements: 1, totalPages: 1, hasNext: false } })),
-        },
+        provide: BatchContextService,
+        useValue: { company: () => of({ id: '10', uid: 'CO1' }), searchProducts: () => of([]), activeBranchUid: () => null },
       },
       {
         provide: SessionStore,
-        useValue: {
-          hasPermission: vi.fn(() => true),
-          isAuthenticated: signal(true),
-          user: signal(null),
-          permissions: signal([]),
-          activeBranchUid: signal(null),
-        },
+        useValue: { hasPermission: (c: string) => permissions.includes(c), user: signal(null) },
       },
     ],
   });
+}
 
-  return { listAtLocationSpy, listExpiringSpy };
+function load(value: number | null) {
+  const fixture = TestBed.createComponent(StockBatchListComponent);
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne((r) => r.url === '/api/v1/stock-batches/report')
+    .flush({ data: [{ ...ROW, value }], errors: [] });
+  http.expectOne('/api/v1/stock-batches/report/summary')
+    .flush({ nearQtyCount: 2, nearValue: value, expiredCount: 1, expiredValue: value });
+  fixture.detectChanges();
+  return { fixture, http };
 }
 
 describe('StockBatchListComponent', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+  afterEach(() => TestBed.resetTestingModule());
 
-  // ── 1. Does not load without filters ──────────────────────────────────────
-
-  it('does not call listAtLocation when location or product is missing', async () => {
-    const { listAtLocationSpy } = makeBed();
-    TestBed.createComponent(StockBatchListComponent);
-    await vi.runAllTimersAsync();
-
-    expect(listAtLocationSpy).not.toHaveBeenCalled();
+  it('hides values when the server sends none', () => {
+    makeBed();
+    const { fixture } = load(null);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('LOT-1');
+    expect(text).not.toContain('Value');
   });
 
-  // ── 2. Loads when filters are set ─────────────────────────────────────────
-
-  it('loads batches when both location and product are selected', async () => {
-    const { listAtLocationSpy } = makeBed();
-    const fixture = TestBed.createComponent(StockBatchListComponent);
-    const comp = fixture.componentInstance;
-    await vi.runAllTimersAsync();
-
-    // Simulate picker selections
-    comp.onLocationChange(STUB_LOCATION.uid);
-    comp.onProductChange(STUB_PRODUCT.uid);
-    await vi.runAllTimersAsync();
-
-    expect(listAtLocationSpy).toHaveBeenCalled();
-    expect(comp.rows()).toHaveLength(1);
-    expect(comp.state()).toBe('idle');
+  it('asks the server again for the chosen branch and status', () => {
+    makeBed();
+    const { fixture, http } = load(100);
+    fixture.componentInstance.onBranch('BR1');
+    http.expectOne((r) => r.params.get('branchUid') === 'BR1');
+    fixture.componentInstance.onStatus('NEAR');
+    http.expectOne((r) => r.params.get('status') === 'NEAR' && r.params.get('branchUid') === 'BR1');
   });
 
-  // ── 3. 403 forbidden ──────────────────────────────────────────────────────
-
-  it('sets state=forbidden on 403', async () => {
-    const listAtLocationSpy = vi.fn(() =>
-      throwError(() => new HttpErrorResponse({ status: 403, error: { errors: ['Forbidden'] } })),
-    );
-    makeBed({ listAtLocationSpy });
-    const fixture = TestBed.createComponent(StockBatchListComponent);
-    const comp = fixture.componentInstance;
-    await vi.runAllTimersAsync();
-
-    comp.onLocationChange(STUB_LOCATION.uid);
-    comp.onProductChange(STUB_PRODUCT.uid);
-    await vi.runAllTimersAsync();
-
-    expect(comp.state()).toBe('forbidden');
+  it('offers "Give a batch" only with STOCK.ADJUST', () => {
+    makeBed([]);
+    const { fixture } = load(null);
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Give a batch');
   });
 
-  // ── 4. Expiring mode ──────────────────────────────────────────────────────
-
-  it('calls listExpiring when switching to expiring mode', async () => {
-    const { listExpiringSpy } = makeBed();
-    const fixture = TestBed.createComponent(StockBatchListComponent);
-    const comp = fixture.componentInstance;
-    await vi.runAllTimersAsync();
-
-    comp.switchToExpiring();
-    await vi.runAllTimersAsync();
-
-    expect(listExpiringSpy).toHaveBeenCalled();
-  });
+  it('has no axe violations', async () => {
+    makeBed();
+    const { fixture } = load(100);
+    await assertA11y(fixture);
+  }, 15_000);
 });

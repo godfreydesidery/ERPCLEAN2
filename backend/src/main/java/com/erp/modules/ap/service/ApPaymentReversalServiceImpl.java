@@ -17,6 +17,7 @@ import com.erp.platform.common.api.AccountingSetupException;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.repository.Lookups;
 import com.erp.platform.common.time.CompanyCalendar;
+import com.erp.platform.security.MakerChecker;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -89,6 +90,12 @@ public class ApPaymentReversalServiceImpl implements ApPaymentReversalService {
             throw new ConflictException("Payment " + number + " has no ledger entry, so it cannot"
                     + " be reversed here. Ask your accountant to correct it with a journal.");
         }
+
+        MakerChecker.requireSomeoneElse(RequestContext.get(),
+                MakerChecker.isMe(RequestContext.get(), payment.getCreatedBy()),
+                "Someone else must reverse this payment. You made it, so a second person has to"
+                        + " confirm the reversal.",
+                audit, "ap_payments", payment.getId(), payment.getUid(), "AP_PAYMENT_REVERSE_OWN");
 
         // The payment's own period must still be open (an accountant's decision otherwise).
         try {

@@ -247,7 +247,7 @@ class PosOfflineLateSalePostIT extends PostgresIntegrationTest {
         // The shift is closed (and settled) with the sale's cash in the drawer: 11,800 over.
         sessionService.closeSession(sessionUid, new CloseSessionRequest(new BigDecimal("11800"), null));
         setRootCtx();
-        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest("Counted again"));
         drainOutbox();
         assertThat(net(overAcct)).as("the over posted at reconcile").isEqualByComparingTo("-11800");
 
@@ -439,7 +439,7 @@ class PosOfflineLateSalePostIT extends PostgresIntegrationTest {
                 "10", "1000", "11800");
         sessionService.closeSession(sessionUid, new CloseSessionRequest(new BigDecimal("11800"), null));
         setRootCtx();
-        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest("Counted again"));
         drainOutbox();
         setCashierCtx();
         offlineService.sync(batch(sale));
@@ -491,7 +491,7 @@ class PosOfflineLateSalePostIT extends PostgresIntegrationTest {
                 "10", "1000", "11800");
         sessionService.closeSession(sessionUid, new CloseSessionRequest(new BigDecimal("11800"), null));
         setRootCtx();
-        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest("Counted again"));
         drainOutbox();
         setCashierCtx();
         offlineService.sync(batch(sale));
@@ -536,7 +536,7 @@ class PosOfflineLateSalePostIT extends PostgresIntegrationTest {
                 "10", "1000", "11800");
         sessionService.closeSession(sessionUid, new CloseSessionRequest(new BigDecimal("11800"), null));
         setRootCtx();
-        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest("Counted again"));
         drainOutbox();
         setCashierCtx();
         offlineService.sync(batch(sale));

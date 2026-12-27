@@ -1,6 +1,9 @@
+import 'dart:math' as math;
+
 import '../core/json.dart';
 import '../core/money.dart';
 import 'enums.dart';
+import 'pharmacy.dart';
 
 /// A sellable product (subset of `ProductDto` the till needs).
 /// One attribute of a variant, e.g. Colour = Black (#489).
@@ -40,6 +43,9 @@ class Product {
     this.variantGroupName,
     this.attributes = const [],
     this.serialTracked = false,
+    this.lotTracked = false,
+    this.expiryTracked = false,
+    this.medicine,
   });
 
   final String id;
@@ -73,6 +79,17 @@ class Product {
   /// The till must ask for one number per unit.
   bool get needsSerials => serialTracked && stockable;
 
+  /// Kept in batches, with or without an expiry date (ERP ADR-0083).
+  final bool lotTracked;
+  final bool expiryTracked;
+
+  bool get batchTracked => (lotTracked || expiryTracked) && stockable;
+
+  /// Generic name, strength, form and class (ERP ADR-0087); null when unset.
+  final MedicineInfo? medicine;
+
+  MedicineClass get medicineClass => medicine?.medicineClass ?? MedicineClass.general;
+
   bool get isActive => status == 'ACTIVE';
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
@@ -94,6 +111,9 @@ class Product {
         variantGroupName: asStr(j['variantGroupName']),
         attributes: asList(j['attributes'], VariantAttribute.fromJson),
         serialTracked: asBool(j['serialTracked']),
+        lotTracked: asBool(j['lotTracked']),
+        expiryTracked: asBool(j['expiryTracked']),
+        medicine: j['medicine'] is Map ? MedicineInfo.fromJson(asMap(j['medicine'])) : null,
       );
 
   /// Round-trips through [Product.fromJson] — used to keep a parked basket on
@@ -119,6 +139,9 @@ class Product {
           'attributes': [for (final a in attributes) a.toJson()],
         },
         'serialTracked': serialTracked,
+        if (lotTracked) 'lotTracked': true,
+        if (expiryTracked) 'expiryTracked': true,
+        if (medicine != null) 'medicine': medicine!.toJson(),
       };
 }
 
@@ -172,6 +195,11 @@ class ProductBarcode {
   final String? valueKind;
 
   bool get isEmbedded => valueKind != null;
+
+  /// The price an embedded-PRICE label carries (0 when it could not be read),
+  /// null for every other barcode.
+  double? get labelAmount =>
+      valueKind == 'PRICE' || derivedAmount != null ? derivedAmount ?? 0 : null;
 
   factory ProductBarcode.fromJson(Map<String, dynamic> j) => ProductBarcode(
         uid: asStrOr(j['uid']),
@@ -402,5 +430,64 @@ class ProductPrice {
         price: Money.fromJson(asMap(j['price'])),
         unitUid: asStr(j['unitUid']),
         priceIncludesVat: asBool(j['priceIncludesVat']),
+      );
+}
+
+/// How one kind of scale label is read: which digits are the item, and which
+/// the weight or price (ERP ADR-0044). Used offline only; online the server
+/// reads the label, by the same rule.
+class ScaleLabelRule {
+  const ScaleLabelRule({
+    required this.prefix,
+    required this.valueKind,
+    required this.itemStart,
+    required this.itemLength,
+    required this.valueStart,
+    required this.valueLength,
+    required this.valueDecimals,
+  });
+
+  final String prefix;
+
+  /// WEIGHT or PRICE.
+  final String valueKind;
+  final int itemStart;
+  final int itemLength;
+  final int valueStart;
+  final int valueLength;
+  final int valueDecimals;
+
+  /// The item code and value on [code]; null when this rule does not fit it.
+  ({String itemCode, double value})? read(String code) {
+    if (prefix.isEmpty || !code.startsWith(prefix)) return null;
+    final itemEnd = itemStart + itemLength;
+    final valueEnd = valueStart + valueLength;
+    if (itemEnd > code.length || valueEnd > code.length) return null;
+    final digits = code.substring(valueStart, valueEnd);
+    if (!RegExp(r'^\d+$').hasMatch(digits)) return null;
+    return (
+      itemCode: code.substring(itemStart, itemEnd),
+      value: int.parse(digits) / math.pow(10, valueDecimals),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'prefix': prefix,
+        'valueKind': valueKind,
+        'itemCodeStart': itemStart,
+        'itemCodeLength': itemLength,
+        'valueStart': valueStart,
+        'valueLength': valueLength,
+        'valueDecimals': valueDecimals,
+      };
+
+  factory ScaleLabelRule.fromJson(Map<String, dynamic> j) => ScaleLabelRule(
+        prefix: asStrOr(j['prefix']),
+        valueKind: asStrOr(j['valueKind']),
+        itemStart: asIntOr(j['itemCodeStart'], 0),
+        itemLength: asIntOr(j['itemCodeLength'], 0),
+        valueStart: asIntOr(j['valueStart'], 0),
+        valueLength: asIntOr(j['valueLength'], 0),
+        valueDecimals: asIntOr(j['valueDecimals'], 0),
       );
 }

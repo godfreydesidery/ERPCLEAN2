@@ -8,6 +8,7 @@ import com.erp.modules.products.domain.dto.UpdateVariantGridRequest;
 import com.erp.modules.products.domain.dto.UpdateVariantGroupRequest;
 import com.erp.modules.products.domain.dto.VariantGroupDto;
 import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -30,6 +31,16 @@ public interface ProductVariantService {
     VariantGroupDto generate(String uid, GenerateVariantsRequest req);
 
     VariantGroupDto link(String uid, LinkVariantRequest req);
+
+    /**
+     * Puts a product in the group of that name as one variant, by the names a spreadsheet carries
+     * (#489). A missing group, attribute or value is created. Nothing happens when the product is
+     * already that variant.
+     *
+     * @param attributeValues attribute name to value, in naming order for a new group
+     */
+    void assignByName(Long companyId, String productUid, String groupName,
+                      Map<String, String> attributeValues);
 
     /** Takes a product out of the group. It stays on sale as before. */
     VariantGroupDto unlink(String uid, String productUid);

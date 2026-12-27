@@ -17,6 +17,7 @@ import com.erp.modules.sales.domain.dto.RestaurantPendingBillRowDto;
 import com.erp.modules.sales.domain.dto.RestaurantKitchenSpeedDto;
 import com.erp.modules.sales.domain.dto.RestaurantPendingBillsReportDto;
 import com.erp.modules.sales.domain.dto.RestaurantPendingSummaryDto;
+import com.erp.modules.sales.domain.dto.RestaurantTipsReportDto;
 import com.erp.modules.sales.domain.dto.WaiterItemsReportDto;
 import com.erp.modules.sales.domain.dto.WaiterSalesReportDto;
 import com.erp.modules.sales.domain.dto.WaiterSalesRowDto;
@@ -24,6 +25,7 @@ import com.erp.modules.sales.service.RestaurantInsightsQuery;
 import com.erp.modules.sales.service.RestaurantKitchenSpeedQuery;
 import com.erp.modules.sales.service.RestaurantReportQuery;
 import com.erp.modules.sales.service.RestaurantReportQuery.ItemFilter;
+import com.erp.modules.sales.service.RestaurantTipsReportQuery;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.RequestContext;
 import java.math.BigDecimal;
@@ -112,18 +114,83 @@ public class RestaurantReportController {
                 dto.currency(), query.itemFilterLines(companyId, items));
         List<List<String>> rows = new ArrayList<>();
         for (WaiterSalesRowDto r : dto.rows()) {
-            rows.add(List.of(text(r.waiterName()), String.valueOf(r.bills()),
-                    String.valueOf(r.guests()), amt(r.averageBill()), amt(r.amount())));
+            rows.add(new ArrayList<>(List.of(text(r.waiterName()), String.valueOf(r.bills()),
+                    String.valueOf(r.guests()), amt(r.averageBill()), amt(r.amount()))));
         }
         WaiterSalesRowDto t = dto.totals();
+        List<Column> columns = new ArrayList<>(List.of(new Column("Waiter", Align.LEFT),
+                new Column("Bills", Align.RIGHT), new Column("Guests", Align.RIGHT),
+                new Column("Average bill", Align.RIGHT), new Column("Amount", Align.RIGHT)));
+        List<String> totals = new ArrayList<>(List.of("TOTAL", String.valueOf(t.bills()),
+                String.valueOf(t.guests()), amt(t.averageBill()), amt(t.amount())));
+        addCharge("Service charge", columns, rows, totals,
+                dto.rows().stream().map(WaiterSalesRowDto::serviceCharge).toList(),
+                t.serviceCharge());
+        addCharge("Delivery fee", columns, rows, totals,
+                dto.rows().stream().map(WaiterSalesRowDto::deliveryFee).toList(), t.deliveryFee());
         return download(exporter.export(new TabularRenderModel("Sales by Waiter", header,
+                dto.generatedAt(), columns, rows, totals), format));
+    }
+
+    /** A column for a bill charge (ADR-0085), only when some bill in the report carried one. */
+    private static void addCharge(String name, List<Column> columns, List<List<String>> rows,
+                                  List<String> totals, List<BigDecimal> values, BigDecimal total) {
+        if (values.stream().allMatch(v -> v.signum() == 0)) {
+            return;
+        }
+        columns.add(new Column(name, Align.RIGHT));
+        for (int i = 0; i < rows.size(); i++) {
+            rows.get(i).add(amt(values.get(i)));
+        }
+        totals.add(amt(total));
+    }
+
+    // ---------------------------------------------------------------- tips (ADR-0085 A-5)
+
+    /** Setter-injected so hand-built controllers keep compiling. */
+    private RestaurantTipsReportQuery tipsReport;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setTipsReport(RestaurantTipsReportQuery tipsReport) {
+        this.tipsReport = tipsReport;
+    }
+
+    @GetMapping("/tips")
+    @PreAuthorize("@perm.has('SALES.INVOICE.VIEW')")
+    public RestaurantTipsReportDto tips(
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String branchUid) {
+        return tipsReport.tips(companyId(), from, to, branchUid);
+    }
+
+    @GetMapping("/tips/export")
+    @PreAuthorize("@perm.has('SALES.INVOICE.VIEW') and @perm.has('REPORT.EXPORT')")
+    public ResponseEntity<byte[]> exportTips(
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate from,
+            @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate to,
+            @RequestParam(required = false) String branchUid,
+            @RequestParam(defaultValue = "PDF") ExportFormat format) {
+        Long companyId = companyId();
+        RestaurantTipsReportDto dto = tipsReport.tips(companyId, from, to, branchUid);
+        List<String> header = header(dto.company(), dto.fromDate(), dto.toDate(),
+                branchGuard.scopeHeaderLine(companyId, branchUid), null, dto.currency(), false,
+                List.of());
+        header.add("Unpaid is what each waiter was still owed at the end of the last day.");
+        return download(exporter.export(new TabularRenderModel("Waiter Tips", header,
                 dto.generatedAt(),
-                List.of(new Column("Waiter", Align.LEFT), new Column("Bills", Align.RIGHT),
-                        new Column("Guests", Align.RIGHT), new Column("Average bill", Align.RIGHT),
-                        new Column("Amount", Align.RIGHT)),
-                rows,
-                List.of("TOTAL", String.valueOf(t.bills()), String.valueOf(t.guests()),
-                        amt(t.averageBill()), amt(t.amount()))), format));
+                List.of(new Column("Waiter", Align.LEFT), new Column("Cash", Align.RIGHT),
+                        new Column("Mobile money", Align.RIGHT), new Column("Card", Align.RIGHT),
+                        new Column("Total tips", Align.RIGHT), new Column("Paid out", Align.RIGHT),
+                        new Column("Unpaid", Align.RIGHT),
+                        new Column("Service charge", Align.RIGHT)),
+                dto.rows().stream().map(RestaurantReportController::tipLine).toList(),
+                tipLine(dto.totals())), format));
+    }
+
+    private static List<String> tipLine(RestaurantTipsReportDto.Row r) {
+        return List.of(text(r.waiterName()), amt(r.cash()), amt(r.mobile()), amt(r.card()),
+                amt(r.total()), amt(r.paidOut()), amt(r.unpaid()), amt(r.serviceCharge()));
     }
 
     // ---------------------------------------------------------------- bills
@@ -272,7 +339,7 @@ public class RestaurantReportController {
                 minutes(r.avgMinutes()), minutes(r.medianMinutes()), minutes(r.maxMinutes()));
     }
 
-    private static String minutes(BigDecimal v) {
+    static String minutes(BigDecimal v) {
         return v != null ? v.stripTrailingZeros().toPlainString() : "";
     }
 
@@ -376,8 +443,15 @@ public class RestaurantReportController {
         for (RestaurantBillsSummaryDto.Row r : dto.rows()) {
             rows.add(billsSummaryRow(r));
         }
+        List<String> totals = billsSummaryRow(dto.totals());
+        addCharge("Service charge", columns, rows, totals, dto.rows().stream()
+                .map(RestaurantBillsSummaryDto.Row::serviceCharge).toList(),
+                dto.totals().serviceCharge());
+        addCharge("Delivery fee", columns, rows, totals, dto.rows().stream()
+                .map(RestaurantBillsSummaryDto.Row::deliveryFee).toList(),
+                dto.totals().deliveryFee());
         return download(exporter.export(new TabularRenderModel("Bills Paid - Summary", header,
-                dto.generatedAt(), columns, rows, billsSummaryRow(dto.totals())), format));
+                dto.generatedAt(), columns, rows, totals), format));
     }
 
     private static List<String> billsSummaryRow(RestaurantBillsSummaryDto.Row r) {
@@ -474,6 +548,14 @@ public class RestaurantReportController {
         RestaurantDashboardDto.Kpis p = d.previous();
         List<List<String>> rows = new ArrayList<>();
         rows.add(kpi("Sales", amt(c.sales()), amt(p.sales()), c.sales(), p.sales()));
+        if (c.serviceCharge().signum() != 0 || p.serviceCharge().signum() != 0) {
+            rows.add(kpi("Service charge", amt(c.serviceCharge()), amt(p.serviceCharge()),
+                    c.serviceCharge(), p.serviceCharge()));
+        }
+        if (c.deliveryFee().signum() != 0 || p.deliveryFee().signum() != 0) {
+            rows.add(kpi("Delivery fees", amt(c.deliveryFee()), amt(p.deliveryFee()),
+                    c.deliveryFee(), p.deliveryFee()));
+        }
         rows.add(kpi("Receipts", count(c.receipts()), count(p.receipts()),
                 BigDecimal.valueOf(c.receipts()), BigDecimal.valueOf(p.receipts())));
         rows.add(kpi("Average receipt", amt(c.averageReceipt()), amt(p.averageReceipt()),
@@ -720,11 +802,11 @@ public class RestaurantReportController {
         return lines;
     }
 
-    private static Long companyId() {
+    static Long companyId() {
         return RequestContext.get().companyId();
     }
 
-    private static List<String> header(ReportCompanyHeaderDto c, String fromDate, String toDate,
+    static List<String> header(ReportCompanyHeaderDto c, String fromDate, String toDate,
                                        String scopeLine, String waiterName, String currency,
                                        List<String> filterLines) {
         return header(c, fromDate, toDate, scopeLine, waiterName, currency, true, filterLines);
@@ -734,7 +816,7 @@ public class RestaurantReportController {
      * {@code withWaiter} false for the reports that are not per waiter; {@code filterLines} the
      * item and department filters, when set.
      */
-    private static List<String> header(ReportCompanyHeaderDto c, String fromDate, String toDate,
+    static List<String> header(ReportCompanyHeaderDto c, String fromDate, String toDate,
                                        String scopeLine, String waiterName, String currency,
                                        boolean withWaiter, List<String> filterLines) {
         List<String> lines = new ArrayList<>();
@@ -771,15 +853,15 @@ public class RestaurantReportController {
         }
     }
 
-    private static String text(String s) {
+    static String text(String s) {
         return s != null ? s : "";
     }
 
-    private static String amt(BigDecimal v) {
+    static String amt(BigDecimal v) {
         return v != null ? String.format("%,.2f", v) : "";
     }
 
-    private static String count(long v) {
+    static String count(long v) {
         return String.format("%,d", v);
     }
 
@@ -796,7 +878,7 @@ public class RestaurantReportController {
         return v != null ? v.stripTrailingZeros().toPlainString() : "";
     }
 
-    private static ResponseEntity<byte[]> download(ExportResult result) {
+    static ResponseEntity<byte[]> download(ExportResult result) {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(result.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION,

@@ -58,7 +58,19 @@ export interface CustomerModel {
   district: string | null;
   customerKind: CustomerKind;
   creditLimit: Money | null;
+  /** No new credit sales until released (ADR-0084 C-2). */
+  onHold?: boolean;
+  holdReason?: string | null;
   paymentTermsDays: number | null;
+  /** Sold to without VAT, once taxExemptionRef holds the certificate number (ADR-0082). */
+  taxExempt?: boolean;
+  taxExemptionRef?: string | null;
+  // Kept so that saving the form sends them back: the server clears what an update leaves out.
+  paymentTermsId?: string | null;
+  country?: string | null;
+  defaultPriceListId?: string | null;
+  defaultAgentId?: string | null;
+  defaultCurrency?: string | null;
   status: MasterStatus;
   version: string | null;
   createdAt: string | null;
@@ -106,6 +118,21 @@ export interface UpdateCustomerRequest {
   customerKind: CustomerKind;
   creditLimit?: Money;
   paymentTermsDays?: number;
+  taxExempt?: boolean;
+  taxExemptionRef?: string;
+  paymentTermsId?: string;
+  country?: string;
+  defaultPriceListId?: string;
+  defaultAgentId?: string;
+  defaultCurrency?: string;
+}
+
+/** Replaces the whole credit setting: no amount means no limit (ADR-0084 C-2). */
+export interface UpdateCustomerCreditRequest {
+  creditLimitAmount?: string;
+  creditLimitCurrency?: string;
+  onHold: boolean;
+  holdReason?: string;
 }
 
 // ── Supplier — mirrors SupplierDto ───────────────────────────────────────────

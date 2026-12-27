@@ -2,13 +2,14 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
-import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
+import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import {
   AssignPartyBranchRequest,
   CreateCustomerRequest,
   CustomerModel,
   PartyBranch,
+  UpdateCustomerCreditRequest,
   UpdateCustomerRequest,
 } from '../models/party.model';
 
@@ -56,6 +57,13 @@ export class CustomerService {
 
   update(uid: string, request: UpdateCustomerRequest): Observable<CustomerModel> {
     return this.http.put<CustomerModel>(`${this.base}/uid/${uid}`, request);
+  }
+
+  /** Limit and hold together (ADR-0084 C-2). CUSTOMER.CREDIT.MANAGE; the dialog shows a refusal itself. */
+  updateCredit(uid: string, request: UpdateCustomerCreditRequest): Observable<CustomerModel> {
+    return this.http.put<CustomerModel>(`${this.base}/uid/${uid}/credit`, request, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
   }
 
   archive(uid: string): Observable<void> {

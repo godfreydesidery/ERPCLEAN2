@@ -9,22 +9,29 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/config/app_config.dart';
 import '../../core/config/step_up_policy.dart';
+import '../../core/json.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/sale.dart';
 import '../../models/sale_exchange.dart';
+import '../../models/pharmacy.dart';
+import '../../models/offers.dart';
 import '../../models/sale_return.dart';
 import '../../services/receipt_printer.dart';
 import '../../state/app_controller.dart';
+import '../../state/basket_offers.dart';
 import '../../state/cart_controller.dart';
 import '../../state/pending_sale_store.dart';
 import '../../state/price_cache.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../widgets/ui.dart';
+import '../pharmacy/dispensing.dart';
+import '../rewards/rewards.dart';
 import '../auth/approval_dialog.dart';
 import '../payment/pending_sale_recovery.dart';
+import '../register/batch_entry.dart';
 import 'exchange_payment_dialog.dart';
 import 'receipt_view.dart' show companyReceiptLines, showReceiptSheet;
 import 'refund_slip_text.dart';
@@ -145,8 +152,19 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
   /// Invoice-line uids whose goods came back damaged (ERP ADR-0080).
   final Set<String> _damaged = {};
 
+  /// ERP ADR-0086: give the refund as a voucher, where the company allows it.
+  bool _asVoucher = false;
+
   String? _formError;
+
+  /// An exchange refused for an expired batch, and the basket lines a manager
+  /// may approve (ERP ADR-0083). Nothing was written.
+  ({Map<String, dynamic> body, List<CartLine> lines})? _expired;
   bool _busy = false;
+
+  /// Why an exchange was refused over a medicine (ERP ADR-0087); the next try
+  /// opens the medicines first.
+  String? _dispensingCode;
 
   /// An attempt whose outcome is unknown (no answer, or a 5xx). It is resent
   /// EXACTLY as it was — same body, same Idempotency-Key — so if it did land the
@@ -341,6 +359,15 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       setState(() => _formError = context.l10n.returnReasonTooLong);
       return;
     }
+    if (exchange) {
+      final refused = _dispensingCode;
+      final asked = refused == null
+          ? completeDispensing(context, ref)
+          : fixDispensing(context, ref, refused);
+      if (!await asked || !mounted) return;
+      _dispensingCode = null;
+    }
+    _expired = null;
     final estimate = estimateSelectionGross(d.lines, _sel);
     final amount = formatMoneyParts(estimate, inv.currency);
 
@@ -393,7 +420,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         selected: _sel,
         sessionUid: otherShiftUid(inv, app),
         damaged: _damaged,
-        serials: _serials);
+        serials: _serials,
+        asVoucher: _asVoucher && !exchange);
     if (payment == null) {
       await _send(body, ApiClient.newTxnId());
       return;
@@ -407,6 +435,24 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             capturedAt: DateTime.now(),
           ),
     }, ApiClient.newTxnId(), exchange: true);
+  }
+
+  /// Same exchange again, with a manager's approval on the expired lines.
+  Future<void> _approveExpired() async {
+    final held = _expired;
+    if (held == null || _busy) return;
+    setState(() => _expired = null);
+    final key = ApiClient.newTxnId();
+    if (!await approveExpiredLines(context, ref, held.lines, correlationId: key) || !mounted) {
+      return;
+    }
+    final sale = asMap(held.body['sale']);
+    final lines =
+        ref.read(cartProvider).buildRequest(asStrOr(sale['sessionUid']))['lines'];
+    await _send({
+      ...held.body,
+      'sale': {...sale, 'lines': lines},
+    }, key, exchange: true);
   }
 
   /// Sends the exchange. Once it is saved the basket is sold, so it is emptied
@@ -447,7 +493,11 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
         builder: (ctx) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
           title: Text(ctx.l10n.returnConfirmTitle),
-          content: Text(ctx.l10n.returnConfirmBody(count, amount)),
+          content: Text(_asVoucher
+              ? ctx.l10n.vchReturnConfirm('$count', amount)
+              : (ref.read(rewardsProvider('')).value?.any ?? false)
+                  ? '${ctx.l10n.rwdReturnConfirm('$count', amount)}\n\n${ctx.l10n.rwdReturnNote}'
+                  : ctx.l10n.returnConfirmBody(count, amount)),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
@@ -515,9 +565,22 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
       }
       if (exchange) await unfinished.clear();
       if (!mounted) return;
+      final message = returnErrorText(e);
+      final expired = exchange && isExpiredRefusal(e.errorCode)
+          ? await linesNeedingExpiredApproval(ref, message)
+          : const <CartLine>[];
+      if (!mounted) return;
+      // ERP ADR-0086: the next try asks for the new total first.
+      if (exchange && e.errorCode == kPriceChanged) {
+        ref.read(basketOffersProvider.notifier).priceChanged();
+      }
       setState(() {
         _busy = false;
-        _formError = returnErrorText(e);
+        _dispensingCode = exchange && isDispensingRefusal(e.errorCode) ? e.errorCode : null;
+        _formError = _dispensingCode == null
+            ? message
+            : '$message\n${dispensingHint(context.l10n, _dispensingCode!)}';
+        _expired = expired.isEmpty ? null : (body: body, lines: expired);
       });
       // Someone else may have returned items meanwhile: show the fresh counts.
       if (e.isConflict) unawaited(_load());
@@ -635,6 +698,7 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
 
   Widget _form(PosSaleReturns d) {
     final estimate = estimateSelectionGross(d.lines, _sel);
+    final rewards = ref.watch(rewardsProvider('')).value?.any ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -662,6 +726,16 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             onChanged: (_) {
               if (_formError != null) setState(() => _formError = null);
             }),
+        if (ref.watch(rewardsProvider('')).value case final r?
+            when r.vouchersEnabled && r.refundToVoucher)
+          SwitchListTile(
+            key: const Key('return-as-voucher'),
+            contentPadding: EdgeInsets.zero,
+            value: _asVoucher,
+            onChanged: _busy ? null : (v) => setState(() => _asVoucher = v),
+            title: Text(context.l10n.vchReturnAs,
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(12),
@@ -676,7 +750,8 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
               Row(
                 children: [
                   Expanded(
-                    child: Text(context.l10n.returnEstimatedRefund,
+                    child: Text(
+                        rewards ? context.l10n.rwdEstimatedRefund : context.l10n.returnEstimatedRefund,
                         style: const TextStyle(fontWeight: FontWeight.w600)),
                   ),
                   Flexible(
@@ -687,7 +762,10 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
                 ],
               ),
               const SizedBox(height: 4),
-              Text(context.l10n.returnEstimateNote,
+              Text(
+                  rewards
+                      ? '${context.l10n.returnEstimateNote} ${context.l10n.rwdReturnNote}'
+                      : context.l10n.returnEstimateNote,
                   style: const TextStyle(fontSize: 12, color: AppColors.ink2)),
             ],
           ),
@@ -698,6 +776,15 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             child: Text(_formError!,
                 style: const TextStyle(
                     color: AppColors.danger, fontWeight: FontWeight.w600)),
+          ),
+        if (_formError != null && _expired != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: OrbixButton(
+                label: context.l10n.payApproveExpired,
+                icon: Icons.verified_user_outlined,
+                kind: BtnKind.ghost,
+                onPressed: _busy ? null : _approveExpired),
           ),
       ],
     );
@@ -864,6 +951,49 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
     );
   }
 
+  /// What went back to a voucher or to points instead of the customer's hand.
+  List<Widget> _otherRefunds(PosSaleReturn ret) {
+    final t = context.l10n;
+    final code = ret.voucherCode ?? '';
+    Widget row(String label, String value) => Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Row(children: [
+            Expanded(child: Text(label)),
+            const SizedBox(width: 8),
+            Text(value, style: numStyle(weight: FontWeight.w700)),
+          ]),
+        );
+    return [
+      if (ret.voucherRefund > 0)
+        row(t.vchReturned, formatMoneyParts(ret.voucherRefund, ret.currency)),
+      if (ret.pointsRefund > 0)
+        row(t.ptsReturned, formatMoneyParts(ret.pointsRefund, ret.currency)),
+      if (ret.pointsTakenBack > 0)
+        row(t.ptsTakenBack, formatAmount(ret.pointsTakenBack, decimals: 0)),
+      if (code.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration:
+              BoxDecoration(color: AppColors.brandSoft, borderRadius: AppRadii.brSm),
+          child: Column(children: [
+            Text(t.vchNewTitle, style: const TextStyle(fontWeight: FontWeight.w600)),
+            SelectableText(code,
+                key: const Key('return-voucher-code'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            if ((ret.voucherExpiresOn ?? '').isNotEmpty)
+              Text(t.vchValidUntil(formatDay(ret.voucherExpiresOn))),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Text(t.vchShownOnce,
+            style: const TextStyle(
+                color: AppColors.warn, fontSize: 13, fontWeight: FontWeight.w600)),
+      ],
+    ];
+  }
+
   Widget _donePanel(PosSaleReturn ret) {
     final approver = ret.authorisedBy?.trim() ?? '';
     final exchange = _exchange;
@@ -883,19 +1013,27 @@ class _ReturnItemsDialogState extends ConsumerState<ReturnItemsDialog> {
             children: [
               const Icon(Icons.payments_outlined, color: AppColors.ok, size: 34),
               const SizedBox(height: 6),
-              Text(context.l10n.returnGiveCustomer,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 4),
-              NumText(formatMoneyParts(ret.grossAmount, ret.currency),
-                  key: const Key('return-cash-due'),
-                  alignment: Alignment.center,
-                  style: numStyle(
-                      size: 32, weight: FontWeight.w800, color: AppColors.ok)),
-              Text(context.l10n.returnInCashFromDrawer,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              if (ret.cashRefund <= 0)
+                Text(context.l10n.rwdNoCashBack,
+                    key: const Key('return-no-cash'),
+                    textAlign: TextAlign.center,
+                    style: numStyle(size: 22, weight: FontWeight.w800, color: AppColors.ok))
+              else ...[
+                Text(context.l10n.returnGiveCustomer,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 4),
+                NumText(formatMoneyParts(ret.cashRefund, ret.currency),
+                    key: const Key('return-cash-due'),
+                    alignment: Alignment.center,
+                    style: numStyle(
+                        size: 32, weight: FontWeight.w800, color: AppColors.ok)),
+                Text(context.l10n.returnInCashFromDrawer,
+                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+              ],
             ],
           ),
         ),
+        ..._otherRefunds(ret),
         const SizedBox(height: 12),
         Text(
             approver.isEmpty

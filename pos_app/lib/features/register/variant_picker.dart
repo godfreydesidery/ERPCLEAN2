@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../core/api/api_exception.dart';
 import '../../l10n/l10n.dart';
 import '../../models/catalog.dart';
+import '../../services/catalog_service.dart';
+import '../../widgets/ui.dart';
 
 /// The search results as the register lists them (#489): several hits of one
 /// variant group become a single row. Returns the rows, and the uids of those
@@ -46,6 +49,37 @@ Future<Product?> showVariantPicker(
       builder: (_) => _VariantPicker(
           groupName: groupName, variants: variants, hint: hint, loading: loading),
     );
+
+/// Asks which variant of [p]'s group is being sold, among those on sale here —
+/// or among [found], what the search listed, when the group read has none (an
+/// older saved catalogue). Null when dismissed or refused; a refusal is shown.
+Future<Product?> chooseVariantOf(
+  BuildContext context,
+  CatalogService catalog, {
+  required String companyId,
+  required Product p,
+  required List<Product> found,
+  required Widget Function(Product) hint,
+  required Future<void> Function(List<Product> variants) load,
+}) async {
+  try {
+    final sold = await catalog.variantsOfGroup(companyId, p.variantGroupUid!);
+    if (!context.mounted) return null;
+    final variants = sold.isNotEmpty
+        ? sold
+        : [for (final f in found) if (f.variantGroupUid == p.variantGroupUid) f];
+    return await showVariantPicker(context,
+        groupName: p.variantGroupName ?? p.name,
+        variants: variants,
+        hint: hint,
+        loading: load(variants));
+  } on ApiException catch (e) {
+    if (context.mounted) {
+      showToast(context, e.isUnreachable ? ApiException.unreachableMessage : e.message);
+    }
+    return null;
+  }
+}
 
 class _VariantPicker extends StatefulWidget {
   const _VariantPicker(

@@ -39,6 +39,22 @@
             <dl class="row g-1 mb-0 flex-grow-1" style="font-size:0.875rem">
               <dt class="col-sm-3 text-muted fw-normal">Customer</dt>
               <dd class="col-sm-9 mb-0">{{ inv.customerName }}</dd>
+              @if (inv.buyerTin) {
+                <dt class="col-sm-3 text-muted fw-normal">Customer TIN</dt>
+                <dd class="col-sm-9 mb-0 mono">{{ inv.buyerTin }}</dd>
+              }
+              @if (inv.buyerVrn) {
+                <dt class="col-sm-3 text-muted fw-normal">Customer VRN</dt>
+                <dd class="col-sm-9 mb-0 mono">{{ inv.buyerVrn }}</dd>
+              }
+              @if (inv.vatReliefKind) {
+                <dt class="col-sm-3 text-muted fw-normal">No VAT</dt>
+                <dd class="col-sm-9 mb-0">
+                  {{ inv.vatReliefKind === 'EXPORT'
+                      ? 'Export, document ' + inv.vatReliefRef
+                      : 'Exempt customer, certificate ' + inv.vatReliefRef }}
+                </dd>
+              }
               @if (inv.agentName) {
                 <dt class="col-sm-3 text-muted fw-normal">Agent</dt>
                 <dd class="col-sm-9 mb-0">{{ inv.agentName }}</dd>
@@ -86,6 +102,24 @@
                     <tr><th scope="col">Label</th><th scope="col" class="num">Amount</th></tr>
                   </thead>
                   <tbody>
+                    @if (+(inv.offerSavingAmount ?? 0) > 0) {
+                      <tr>
+                        <td class="text-muted">Saved with offers (incl. VAT)</td>
+                        <td class="num">{{ inv.currency }} {{ inv.offerSavingAmount }}</td>
+                      </tr>
+                    }
+                    @if (+(inv.billDiscountAmount ?? 0) > 0) {
+                      <tr>
+                        <td class="text-muted">Discount on the bill (incl. VAT)</td>
+                        <td class="num">{{ inv.currency }} {{ inv.billDiscountAmount }}</td>
+                      </tr>
+                    }
+                    @if (+(inv.pointsEarned ?? 0) > 0) {
+                      <tr>
+                        <td class="text-muted">Points earned</td>
+                        <td class="num">{{ inv.pointsEarned }}</td>
+                      </tr>
+                    }
                     <tr>
                       <td class="text-muted">Net</td>
                       <td class="num">{{ inv.currency }} {{ inv.netTotalAmount }}</td>
@@ -116,6 +150,14 @@
                 }
                 <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
                 Finalise
+              </button>
+            }
+            @if (canMarkExport()) {
+              <button type="button" class="btn btn-outline-secondary"
+                      (click)="toggleExportForm()"
+                      [attr.aria-expanded]="showExportForm()">
+                <i class="bi bi-globe me-1" aria-hidden="true"></i>
+                Export sale
               </button>
             }
             @if (isDraft() && canCreate()) {
@@ -154,10 +196,59 @@
             }
           </div>
 
+          @if (canRefreshOffers()) {
+            <div class="mt-2">
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="refreshOffers()"
+                      [disabled]="refreshingOffers() || finalising()" aria-describedby="refreshOffersHint">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Update offer prices
+              </button>
+              <span class="hint" id="refreshOffersHint">Prices the lines again with the offers that apply now.</span>
+            </div>
+          }
+
           @if (finaliseError(); as msg) {
             <p class="text-danger small mt-2 mb-0" role="alert">
               <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>{{ msg }}
             </p>
+          }
+
+          <!-- Export form -->
+          @if (showExportForm()) {
+            <div class="erp-card mt-3">
+              <div class="erp-card__head"><h2>Export sale</h2></div>
+              <div class="erp-card__body">
+                <p class="small mb-2" role="note">
+                  VAT is taken off every line and the sale is reported as zero-rated. To undo this,
+                  cancel the draft and start again.
+                </p>
+                <form (ngSubmit)="submitExport()" aria-label="Export sale">
+                  <div class="row g-2 align-items-end">
+                    <div class="col-sm-7">
+                      <label class="form-label small text-muted mb-1" for="exportReference">
+                        Export document no. <span class="text-danger" aria-hidden="true">*</span>
+                      </label>
+                      <input id="exportReference" name="exportReference" type="text" class="form-control"
+                             maxlength="80"
+                             [ngModel]="exportReference()" (ngModelChange)="exportReference.set($event)"
+                             [disabled]="exporting()" required autocomplete="off" />
+                    </div>
+                    <div class="col-sm-3">
+                      <button type="submit" class="btn btn-primary w-100" [disabled]="exporting()">
+                        Take VAT off
+                      </button>
+                    </div>
+                    <div class="col-sm-2">
+                      <button type="button" class="btn btn-outline-secondary w-100" (click)="toggleExportForm()">
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                  @if (exportError(); as msg) {
+                    <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+                  }
+                </form>
+              </div>
+            </div>
           }
 
           <!-- Void form -->
@@ -258,6 +349,12 @@
                         <td>
                           <strong class="mono">{{ line.productCode }}</strong><br>
                           <span class="text-muted small">{{ line.productName }}</span>
+                          @if (line.promotionName) {
+                            <span class="d-block small text-success">
+                              <i class="bi bi-tag me-1" aria-hidden="true"></i>Offer: {{ line.promotionName }}
+                              (saves {{ line.promotionDiscountAmount }})
+                            </span>
+                          }
                           @for (s of line.serials ?? []; track $index) {
                             <span class="d-block small">
                               <span class="mono">{{ s.serialNumber }}</span>
@@ -267,6 +364,24 @@
                                 <span class="text-muted"> warranty until {{ s.warrantyUntil | appDate }}</span>
                               }
                             </span>
+                          }
+                          <app-line-batch-tags [batches]="line.batches ?? []" />
+                          @if (isDraft() && canCreate() && allowBatchChoice()) {
+                            @if (batchLine()?.uid === line.uid) {
+                              <app-line-batches [fieldId]="'batch-' + line.uid" [product]="line.productName"
+                                                [productUid]="batchLine()!.productUid" [quantity]="unitsOn(line)"
+                                                [current]="line.batches ?? []" [busy]="batchSaving()"
+                                                (picked)="saveBatches(line, $event)" (cancelled)="cancelBatches()" />
+                              @if (batchError(); as msg) {
+                                <p class="text-danger small mb-1" role="alert">{{ msg }}</p>
+                              }
+                            } @else {
+                              <button type="button" class="btn btn-sm btn-outline-secondary mt-1 d-block"
+                                      (click)="startBatches(line)"
+                                      [attr.aria-label]="'Choose batch for ' + line.productName">
+                                Choose batch
+                              </button>
+                            }
                           }
                           @if (line.serialTracked && isDraft() && canCreate()) {
                             @if (serialsLineUid() === line.uid) {
@@ -446,7 +561,7 @@
                 <label class="form-label small text-muted mb-1" for="lineProductSearch">
                   Product <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="lineProductSearch" name="lineProductSearch" type="search"
+                <input id="lineProductSearch" name="lineProductSearch" type="search" role="combobox"
                        class="form-control form-control-sm"
                        placeholder="Search product…"
                        [ngModel]="productSearchQ()"
@@ -607,6 +722,14 @@
             Manager step-up prompt (K7). Rendered outside the add-line form so its own submit button
             cannot trip that form's, and only while an approval is actually being asked for.
           -->
+          @if (expiredPrompt(); as prompt) {
+            <app-manager-approval-dialog
+              [permissionCode]="expiredPermission"
+              [reason]="prompt.message"
+              title="Supervisor approval for expired stock"
+              (approved)="onExpiredApproved($event)"
+              (cancelled)="expiredPrompt.set(null)" />
+          }
           @if (approvalPromptOpen()) {
             <app-manager-approval-dialog
               [permissionCode]="discountOverridePermission"
@@ -677,7 +800,7 @@
                           <span class="status-tag"
                                 [class.status-tag--info]="pay.tenderType === 'CASH'"
                                 [class.status-tag--ok]="pay.tenderType === 'MOBILE_MONEY'">
-                            {{ pay.tenderType === 'MOBILE_MONEY' ? 'Mobile Money' : pay.tenderType }}
+                            {{ pay.tenderType === 'MOBILE_MONEY' ? 'Mobile Money' : pay.tenderType === 'DEPOSIT' ? 'Booking deposit' : pay.tenderType }}
                           </span>
                         </td>
                         <td class="num">{{ pay.amount }}</td>

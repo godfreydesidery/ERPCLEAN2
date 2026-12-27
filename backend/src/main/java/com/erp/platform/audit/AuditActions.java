@@ -124,6 +124,7 @@ public final class AuditActions {
     // -- Customer lifecycle (ADR-0006 D-12) -----------------------------------
     public static final String CUSTOMER_CREATE        = "CUSTOMER.CREATE";
     public static final String CUSTOMER_UPDATE        = "CUSTOMER.UPDATE";
+    public static final String CUSTOMER_CREDIT_UPDATE = "CUSTOMER.CREDIT.UPDATE";
     public static final String CUSTOMER_ARCHIVE       = "CUSTOMER.ARCHIVE";
     public static final String CUSTOMER_RESTORE       = "CUSTOMER.RESTORE";
     public static final String CUSTOMER_BRANCH_ADD    = "CUSTOMER.BRANCH.ADD";
@@ -174,6 +175,7 @@ public final class AuditActions {
     /** Rule-based mass price change over a whole price list (bulk data operations). */
     public static final String PRICE_MASS_CHANGE        = "PRICE.MASS_CHANGE";
     public static final String PRODUCT_COMPONENT_ADD    = "PRODUCT.COMPONENT.ADD";
+    public static final String PRODUCT_COMPONENT_UPDATE = "PRODUCT.COMPONENT.UPDATE";
     public static final String PRODUCT_COMPONENT_REMOVE = "PRODUCT.COMPONENT.REMOVE";
 
     // -- PriceList lifecycle --------------------------------------------------
@@ -208,8 +210,18 @@ public final class AuditActions {
 
     // -- Stock module (ADR-0010 D-12; target_type = plural table names) -------
     public static final String STOCK_ADJUST      = "STOCK.ADJUST";
+    public static final String STOCK_BATCH_ASSIGN = "STOCK.BATCH.ASSIGN";
     public static final String STOCK_OPENING     = "STOCK.OPENING";
     public static final String STOCK_REORDER_SET = "STOCK.REORDER.SET";
+    public static final String KITCHEN_BATCH_CREATE   = "KITCHEN.BATCH.CREATE";
+    public static final String KITCHEN_BATCH_REVERSE  = "KITCHEN.BATCH.REVERSE";
+    public static final String STOCK_WRITEOFF_CREATE  = "STOCK.WRITEOFF.CREATE";
+    public static final String STOCK_WRITEOFF_UPDATE  = "STOCK.WRITEOFF.UPDATE";
+    public static final String STOCK_WRITEOFF_SUBMIT  = "STOCK.WRITEOFF.SUBMIT";
+    public static final String STOCK_WRITEOFF_CANCEL  = "STOCK.WRITEOFF.CANCEL";
+    public static final String STOCK_WRITEOFF_APPROVE = "STOCK.WRITEOFF.APPROVE";
+    public static final String STOCK_WRITEOFF_REJECT  = "STOCK.WRITEOFF.REJECT";
+    public static final String STOCK_WRITEOFF_CLAIM   = "STOCK.WRITEOFF.CLAIM";
 
     // -- Purchases module (ADR-0011 D-13; target_type = plural table names) --
     public static final String PURCHASE_ORDER_CREATE      = "PURCHASE.ORDER.CREATE";
@@ -278,6 +290,8 @@ public final class AuditActions {
     // -- Manager-authorised discount policy (K7; target_type = sales_invoice_lines) --
     /** An over-ceiling line discount was approved by a named manager (APPROVE mode). */
     public static final String SALES_DISCOUNT_OVERRIDE = "SALES.DISCOUNT.OVERRIDE";
+    /** ADR-0083: a named manager allowed an expired batch to be sold. */
+    public static final String SALES_EXPIRED_OVERRIDE = "SALES.EXPIRED.OVERRIDE";
     /** An over-ceiling line discount was allowed without approval (WARN mode). */
     public static final String SALES_DISCOUNT_WARNING  = "SALES.DISCOUNT.WARNING";
 
@@ -311,6 +325,7 @@ public final class AuditActions {
     public static final String CASH_ACCOUNT_CREATE     = "CASH.ACCOUNT.CREATE";
     public static final String CASH_ACCOUNT_UPDATE     = "CASH.ACCOUNT.UPDATE";
     public static final String CASH_TRANSFER_RECORD    = "CASH.TRANSFER.RECORD";
+    public static final String CASH_DEPOSIT_RECORD     = "CASH.DEPOSIT.RECORD";
     public static final String CASH_ENTRY_RECORD       = "CASH.ENTRY.RECORD";
     public static final String CASH_SETTLEMENT_RECORD  = "CASH.SETTLEMENT.RECORD";
     /** G-14: the one-off back-fill of cash-book rows for sales re-posted before the cash book followed. */
@@ -381,6 +396,10 @@ public final class AuditActions {
     public static final String APPROVAL_STEP_DECIDE       = "APPROVAL.STEP.DECIDE";
     public static final String APPROVAL_REQUEST_RECALL    = "APPROVAL.REQUEST.RECALL";
     public static final String APPROVAL_REQUEST_CANCEL    = "APPROVAL.REQUEST.CANCEL";
+    // Payments and journals that wait for a second person (ADR-0084 B-1)
+    public static final String PENDING_OPERATION_SUBMIT   = "PENDING.OPERATION.SUBMIT";
+    public static final String PENDING_OPERATION_POST     = "PENDING.OPERATION.POST";
+    public static final String PENDING_OPERATION_CANCEL   = "PENDING.OPERATION.CANCEL";
     // ---- Multi-level BOM (ADR-0026) ----
     public static final String BOM_CREATE          = "BOM.CREATE";
     public static final String BOM_UPDATE          = "BOM.UPDATE";
@@ -511,6 +530,7 @@ public final class AuditActions {
     // POS session lifecycle
     public static final String POS_SESSION_OPEN          = "POS.SESSION.OPEN";
     public static final String POS_SESSION_PAYOUT        = "POS.SESSION.PAYOUT";
+    public static final String POS_SESSION_TOP_UP        = "POS.SESSION.TOP_UP";
     public static final String POS_SESSION_CLOSE         = "POS.SESSION.CLOSE";
     public static final String POS_SESSION_RECONCILE     = "POS.SESSION.RECONCILE";
     /**
@@ -705,8 +725,57 @@ public final class AuditActions {
     public static final String RESTAURANT_ORDER_LINE_REMOVE = "RESTAURANT.ORDER.LINE_REMOVE";
     /** An unsent item's quantity was cut (no approval needed; RST-G19 trace). */
     public static final String RESTAURANT_ORDER_LINE_REDUCE = "RESTAURANT.ORDER.LINE_REDUCE";
+    // ADR-0085 part A
+    public static final String RESTAURANT_SETTINGS_UPDATE = "RESTAURANT.SETTINGS.UPDATE";
+    public static final String RESTAURANT_SERVICE_CHARGE_REMOVE = "RESTAURANT.SERVICE_CHARGE.REMOVE";
+    public static final String RESTAURANT_SERVICE_CHARGE_RESTORE =
+            "RESTAURANT.SERVICE_CHARGE.RESTORE";
+
+    /** A tip taken for a waiter, and one cancelled (ADR-0085 A-5). */
+    public static final String RESTAURANT_TIP_ADD  = "RESTAURANT.TIP.ADD";
+    public static final String RESTAURANT_TIP_VOID = "RESTAURANT.TIP.VOID";
+    /** An item marked sold out (or "only N left") for today, and put back (ADR-0085 A-1). */
+    public static final String RESTAURANT_SOLD_OUT_SET   = "RESTAURANT.SOLD_OUT.SET";
+    public static final String RESTAURANT_SOLD_OUT_CLEAR = "RESTAURANT.SOLD_OUT.CLEAR";
     public static final String RESTAURANT_KITCHEN_READY  = "RESTAURANT.KITCHEN.READY";
     public static final String RESTAURANT_KITCHEN_RECALL = "RESTAURANT.KITCHEN.RECALL";
+    /** Table bookings (ADR-0085 C-1). */
+    public static final String RESTAURANT_RESERVATION_CREATE  = "RESTAURANT.RESERVATION.CREATE";
+    public static final String RESTAURANT_RESERVATION_UPDATE  = "RESTAURANT.RESERVATION.UPDATE";
+    public static final String RESTAURANT_RESERVATION_SEAT    = "RESTAURANT.RESERVATION.SEAT";
+    public static final String RESTAURANT_RESERVATION_CANCEL  = "RESTAURANT.RESERVATION.CANCEL";
+    public static final String RESTAURANT_RESERVATION_NO_SHOW = "RESTAURANT.RESERVATION.NO_SHOW";
+    /** Deposits on bookings (ADR-0085 C-2). */
+    // Customer points and gift vouchers (ADR-0086)
+    public static final String REWARDS_SETTINGS_SAVE     = "REWARDS.SETTINGS.SAVE";
+    public static final String CUSTOMER_POINTS_ADJUST    = "CUSTOMER.POINTS.ADJUST";
+    public static final String VOUCHER_SELL              = "VOUCHER.SELL";
+    public static final String VOUCHER_CODE_REISSUE      = "VOUCHER.CODE_REISSUE";
+    public static final String VOUCHER_CANCEL            = "VOUCHER.CANCEL";
+    public static final String VOUCHER_FORFEIT           = "VOUCHER.FORFEIT";
+
+    public static final String RESTAURANT_DEPOSIT_TAKE   = "RESTAURANT.DEPOSIT.TAKE";
+    public static final String RESTAURANT_DEPOSIT_REFUND = "RESTAURANT.DEPOSIT.REFUND";
+    public static final String RESTAURANT_DEPOSIT_KEEP   = "RESTAURANT.DEPOSIT.KEEP";
+    /** Riders and deliveries (ADR-0085 C-3, C-4). */
+    public static final String RESTAURANT_RIDER_CREATE       = "RESTAURANT.RIDER.CREATE";
+    public static final String RESTAURANT_RIDER_UPDATE       = "RESTAURANT.RIDER.UPDATE";
+    public static final String RESTAURANT_RIDER_SETTLE       = "RESTAURANT.RIDER.SETTLE";
+    public static final String RESTAURANT_DELIVERY_UPDATE    = "RESTAURANT.DELIVERY.UPDATE";
+    public static final String RESTAURANT_DELIVERY_OUT       = "RESTAURANT.DELIVERY.OUT";
+    public static final String RESTAURANT_DELIVERY_DELIVERED = "RESTAURANT.DELIVERY.DELIVERED";
+    public static final String RESTAURANT_DELIVERY_RETURNED  = "RESTAURANT.DELIVERY.RETURNED";
     public static final String MODIFIER_GROUP_CREATE     = "RESTAURANT.MODIFIER.CREATE";
     public static final String MODIFIER_GROUP_UPDATE     = "RESTAURANT.MODIFIER.UPDATE";
+
+    /** Pharmacy (ADR-0087). Details never carry patient data. */
+    public static final String PHARMACY_MEDICINE_CLASSIFY     = "PHARMACY.MEDICINE.CLASSIFY";
+    public static final String PHARMACY_PATIENT_CREATE        = "PHARMACY.PATIENT.CREATE";
+    public static final String PHARMACY_PATIENT_UPDATE        = "PHARMACY.PATIENT.UPDATE";
+    public static final String PHARMACY_PATIENT_HISTORY_VIEW  = "PHARMACY.PATIENT.HISTORY_VIEW";
+    public static final String PHARMACY_PRESCRIPTION_RECORD   = "PHARMACY.PRESCRIPTION.RECORD";
+    public static final String PHARMACY_PRESCRIPTION_UPDATE   = "PHARMACY.PRESCRIPTION.UPDATE";
+    public static final String PHARMACY_PRESCRIPTION_CANCEL   = "PHARMACY.PRESCRIPTION.CANCEL";
+    public static final String PHARMACY_DISPENSE              = "PHARMACY.DISPENSE";
+    public static final String PHARMACY_CONTROLLED_CHECK      = "PHARMACY.CONTROLLED.CHECK";
 }

@@ -519,6 +519,8 @@ class TenantScopedRepositoryRulesTest {
         a("WorkOrderOperationRepository#findByWorkOrderIdAndUid", "uid lookup under a parent id already resolved in the caller tenant");
         a("WorkOrderOperationRepository#findByWorkOrderIdOrderBySeqNoAsc", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("WorkOrderRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
+        a("PatientRepository#findByUid", "uid lookup; service scope-checks the loaded entity, swept by PharmacyIT");
+        a("PrescriptionRepository#findByUid", "uid lookup; service scope-checks the loaded entity, swept by PharmacyIT");
         //ALLOWLIST-END
     }
 

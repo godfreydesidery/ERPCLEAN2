@@ -185,11 +185,31 @@ public class PosSaleServiceImpl implements PosSaleService {
         this.branchMenu        = branchMenu;
     }
 
+    /** ADR-0086; a setter so hand-built services keep compiling. */
+    private SaleOfferApplier offers;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setOffers(SaleOfferApplier offers) {
+        this.offers = offers;
+    }
+
+    /** Items sold out today (ADR-0085 A-1); a setter so hand-built services keep compiling. */
+    private SoldOutService soldOut;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setSoldOut(SoldOutService soldOut) {
+        this.soldOut = soldOut;
+    }
+
     /** G-44: an on-account sale to a customer without a credit account (e.g. the walk-in). */
     public static final String CREDIT_WALK_IN = "CREDIT_WALK_IN";
 
     /** G-44: an on-account sale to a customer whose account is on hold or stopped. */
     public static final String CREDIT_ON_HOLD = "CREDIT_ON_HOLD";
+
+    /** ADR-0085 C-2: the deposit leaves less to pay than the till took, or more. */
+    public static final String DEPOSIT_COVERS_BILL = "DEPOSIT_COVERS_BILL";
+    public static final String DEPOSIT_TOO_SMALL = "DEPOSIT_TOO_SMALL";
 
     /** Error code of a till sale refused by the branch menu (ADR-0073) — no remedy at the till. */
     public static final String NOT_ON_BRANCH_MENU = "NOT_ON_BRANCH_MENU";
@@ -212,6 +232,7 @@ public class PosSaleServiceImpl implements PosSaleService {
             Long saleBranchId = RequestContext.get() != null && RequestContext.get().branchId() != null
                     ? RequestContext.get().branchId() : session.getBranchId();
             if (!answered && req.lines() != null) {
+                java.util.List<SoldOutService.Wanted> wanted = new java.util.ArrayList<>();
                 for (var line : req.lines()) {
                     var product = products.findByCompanyIdAndId(session.getCompanyId(),
                             line.productId()).orElse(null);
@@ -222,10 +243,21 @@ public class PosSaleServiceImpl implements PosSaleService {
                                 + " manager to turn it on for this branch in Product Master.",
                                 NOT_ON_BRANCH_MENU);
                     }
+                    if (product != null) {
+                        wanted.add(new SoldOutService.Wanted(product.getId(), line.unitId(),
+                                line.quantity()));
+                    }
+                }
+                if (soldOut != null) {
+                    // Beside the menu check, so a restaurant bill (served) and an offline sale
+                    // synced later (sold) are never refused.
+                    soldOut.assertAvailable(session.getCompanyId(), saleBranchId, wanted);
                 }
             }
         }
-        return processSale(idempotencyKey, req);
+        // Only the restaurant payment may add a charge line (ADR-0085 A-3) or use a deposit (C-2).
+        return processSale(idempotencyKey, req.billExtras() == null && req.depositAmount() == null
+                ? req : req.withServerParts(null, null));
     }
 
     @Override
@@ -334,8 +366,14 @@ public class PosSaleServiceImpl implements PosSaleService {
                         product.getUid(), unit.getUid(),
                         line.quantity(), line.lineDiscountAmount(), null,
                         line.discountAuthorisedByUid(), null, line.saleAmount(),
-                        line.serialNumbers());
+                        line.serialNumbers(), line.batches(), line.expiredAuthorisedByUid());
                 invoiceService.addLine(invoiceUid, lineReq);
+            }
+            // ADR-0085 A-3: the service charge / delivery fee of a restaurant bill.
+            if (req.billExtras() != null) {
+                for (var extra : req.billExtras()) {
+                    invoiceService.addBillExtraLine(invoiceUid, extra);
+                }
             }
 
             // 10 — Settle the sale (re-read totals after lines). Multi-tender when provided
@@ -343,8 +381,10 @@ public class PosSaleServiceImpl implements PosSaleService {
             // payment layer already supports every TenderType + instrument refs (ADR-0041 D3) and the
             // over-tender/change rule (BR-SALES-07, CASH only); we just need the tenders to cover
             // the gross.
+            priceWholeSale(invoiceUid, companyId, req);
             SalesInvoice reloaded = invoiceRepo.findByUid(invoiceUid)
                     .orElseThrow(() -> NotFoundException.of("SalesInvoice", invoiceUid));
+            requireExpectedTotal(req, reloaded.getGrossTotalAmount());
             BigDecimal grossTotal = reloaded.getGrossTotalAmount();
             var tenders = req.tenders();
             // G-44: a sale on account leaves part (or all) of the gross unpaid; finalise then raises
@@ -356,14 +396,25 @@ public class PosSaleServiceImpl implements PosSaleService {
                     tendered = tendered.add(t.amount());
                 }
             }
+            // ADR-0085 C-2: a booking's deposit pays its part first; the rest is settled as ever.
+            BigDecimal deposit = req.depositAmount() == null ? BigDecimal.ZERO : req.depositAmount();
+            BigDecimal toPay = grossTotal.subtract(deposit);
+            if (deposit.signum() > 0) {
+                requirePaymentsForRest(toPay, tenders, tendered, req.isOnAccount());
+                invoiceService.addDepositPayment(invoiceUid, deposit);
+            }
             BigDecimal onAccountAmount = req.isOnAccount()
-                    ? grossTotal.subtract(tendered).max(BigDecimal.ZERO) : BigDecimal.ZERO;
+                    ? toPay.subtract(tendered).max(BigDecimal.ZERO) : BigDecimal.ZERO;
             if (onAccountAmount.signum() > 0) {
                 refuseCreditUnlessAllowed(customer);
             }
             if (tenders != null && !tenders.isEmpty()) {
                 authoriseComplimentary(companyId, reloaded, tenders);
+                payWithRewards(reloaded, tenders, toPay, req.currency());
                 for (var t : tenders) {
+                    if (isReward(t)) {
+                        continue;
+                    }
                     invoiceService.addPayment(invoiceUid, new AddPaymentRequest(
                             t.tenderType(), t.amount(), req.currency(), t.reference(),
                             tenderAccounts.accountFor(companyId, session.getBranchId(),
@@ -371,13 +422,13 @@ public class PosSaleServiceImpl implements PosSaleService {
                                     .orElse(null),
                             t.chequeId(), t.mobileMoneyRef(), t.cardRef()));
                 }
-                if (tendered.compareTo(grossTotal) < 0 && !req.isOnAccount()) {
+                if (tendered.compareTo(toPay) < 0 && !req.isOnAccount()) {
                     throw new ConflictException("Tenders (" + tendered.toPlainString()
                             + ") do not cover the gross total (" + grossTotal.toPlainString() + ").");
                 }
-            } else if (!req.isOnAccount()) {
+            } else if (!req.isOnAccount() && (deposit.signum() == 0 || toPay.signum() > 0)) {
                 invoiceService.addPayment(invoiceUid,
-                        new AddPaymentRequest(TenderType.CASH, grossTotal, req.currency(), null));
+                        new AddPaymentRequest(TenderType.CASH, toPay, req.currency(), null));
             }
 
             // 11 — Finalise. Carries the below-cost approval through (V93): the policy is enforced
@@ -387,7 +438,7 @@ public class PosSaleServiceImpl implements PosSaleService {
             // G-44: a manager's approval to go over the credit limit travels to finalise, which is
             // where the limit is checked and where the approval is re-verified.
             invoiceService.finalise(invoiceUid, new FinaliseInvoiceRequest(
-                    null, belowCostApproved, req.creditAuthorisedByUid()));
+                    null, belowCostApproved, req.creditAuthorisedByUid(), req.dispensing()));
 
             // 12 — Stamp the created invoice onto the idempotency marker (same TX as the sale, so a
             // concurrent duplicate sees it the instant this transaction commits — ADR-0042 D-1).
@@ -703,7 +754,95 @@ public class PosSaleServiceImpl implements PosSaleService {
 
     // -------------------------------------------------------------------------
 
+    /**
+     * What a till sent beside a deposit must fit what is left of the bill. The deposit may have
+     * changed since the customer was told the rest, so nothing is assumed about money the till did
+     * not mention.
+     */
+    private static void requirePaymentsForRest(BigDecimal toPay, List<PosSaleRequest.PosTender> tenders,
+                                               BigDecimal tendered, boolean onAccount) {
+        if (toPay.signum() < 0) {
+            throw new IllegalStateException("The deposit is more than the bill.");
+        }
+        if (toPay.signum() == 0 && tendered.signum() > 0) {
+            throw PosSaleFlowException.rejected("The deposit already pays this whole bill, so do not"
+                    + " take any other payment.", DEPOSIT_COVERS_BILL);
+        }
+        BigDecimal notCash = tenders == null ? BigDecimal.ZERO : tenders.stream()
+                .filter(t -> t.tenderType() != TenderType.CASH)
+                .map(PosSaleRequest.PosTender::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (notCash.compareTo(toPay) > 0) {
+            throw PosSaleFlowException.rejected("After the deposit only " + plain(toPay)
+                    + " is left to pay. Take no more than that.", DEPOSIT_COVERS_BILL);
+        }
+        if (tenders != null && !onAccount && tendered.compareTo(toPay) < 0) {
+            throw PosSaleFlowException.rejected("After the deposit " + plain(toPay)
+                    + " is left to pay. Take the rest, then try again.", DEPOSIT_TOO_SMALL);
+        }
+    }
+
+    private static String plain(BigDecimal amount) {
+        return amount.stripTrailingZeros().toPlainString();
+    }
+
     /** V110: approval, amount and expense account for COMPLIMENTARY, before any payment is added. */
+    private static boolean isReward(PosSaleRequest.PosTender t) {
+        return t.tenderType() == TenderType.VOUCHER || t.tenderType() == TenderType.POINTS;
+    }
+
+    /**
+     * ADR-0086: takes the vouchers and points a sale is paid with and writes their payment rows.
+     * Vouchers first, in one fixed order, then the points as one payment, so two tills cannot wait
+     * on each other.
+     */
+    private void payWithRewards(SalesInvoice invoice, List<PosSaleRequest.PosTender> tenders,
+                                BigDecimal toPay, String currency) {
+        List<PosSaleRequest.PosTender> used = tenders.stream()
+                .filter(PosSaleServiceImpl::isReward).toList();
+        if (used.isEmpty()) {
+            return;
+        }
+        BigDecimal total = used.stream().map(PosSaleRequest.PosTender::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        // What a voucher or points cover is never handed back as change.
+        if (total.compareTo(toPay) > 0) {
+            throw PosSaleFlowException.rejected("Vouchers and points cannot pay more than the "
+                    + toPay.stripTrailingZeros().toPlainString() + " left to pay.",
+                    "VOUCHER_BALANCE_TOO_LOW");
+        }
+        if (currency != null && !currency.equals(invoice.getCurrency().value())) {
+            throw PosSaleFlowException.rejected("The payment currency does not match the sale.");
+        }
+        RewardsLedger.Sale sale = new RewardsLedger.Sale(invoice.getCompanyId(),
+                invoice.getBranchId(), invoice.getId(), invoice.getCustomerId(),
+                invoice.getCurrency().value());
+        var vouchers = used.stream()
+                .filter(t -> t.tenderType() == TenderType.VOUCHER)
+                .sorted(java.util.Comparator.comparing(
+                        (PosSaleRequest.PosTender t) -> VoucherCodes.hash(t.voucherCode())))
+                .toList();
+        for (var t : vouchers) {
+            String last4 = rewards.redeemVoucher(sale, t.voucherCode(), t.amount());
+            invoiceService.addRewardPayment(invoice.getUid(), TenderType.VOUCHER, t.amount(), last4);
+        }
+        BigDecimal points = used.stream()
+                .filter(t -> t.tenderType() == TenderType.POINTS)
+                .map(PosSaleRequest.PosTender::amount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (points.signum() > 0) {
+            rewards.usePoints(sale, points);
+            invoiceService.addRewardPayment(invoice.getUid(), TenderType.POINTS, points, null);
+        }
+    }
+
+    /** A setter so hand-built services keep compiling. */
+    private RewardsLedger rewards;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setRewards(RewardsLedger rewards) {
+        this.rewards = rewards;
+    }
+
     private void authoriseComplimentary(Long companyId, SalesInvoice invoice,
                                         List<PosSaleRequest.PosTender> tenders) {
         BigDecimal complimentary = BigDecimal.ZERO;
@@ -790,9 +929,58 @@ public class PosSaleServiceImpl implements PosSaleService {
      * pinned by line number in the ArchUnit tenant-scoping freeze store, and an added import line
      * would shift every one of them.
      */
+    /** How long a quoted price is honoured. */
+    private static final java.time.Duration QUOTE_LIFE = java.time.Duration.ofMinutes(15);
+
+    /**
+     * ADR-0086: offers and the bill discount, once every line is on the sale. A client that sends
+     * no {@code offersVersion} gets exactly the prices it always got.
+     */
+    private void priceWholeSale(String invoiceUid, Long companyId, PosSaleRequest req) {
+        var bill = req.billDiscount();
+        if (req.offersVersion() == null && bill == null) {
+            return;
+        }
+        boolean on = offers.switchedOn(companyId);
+        if (bill != null && (req.offersVersion() == null || !on)) {
+            throw PosSaleFlowException.rejected(
+                    "Discounts on the whole bill are not turned on for this company.",
+                    "OFFERS_OFF");
+        }
+        if (on) {
+            invoiceService.applyPricing(invoiceUid,
+                    new com.erp.modules.sales.domain.dto.SalePricingDto(
+                            true, pricedAt(req.pricedAt()), req.orderedAt(), bill));
+        }
+    }
+
+    private static Instant pricedAt(Instant quoted) {
+        Instant now = Instant.now();
+        boolean honoured = quoted != null && !quoted.isAfter(now)
+                && quoted.isAfter(now.minus(QUOTE_LIFE));
+        return honoured ? quoted : now;
+    }
+
+    private static void requireExpectedTotal(PosSaleRequest req, BigDecimal total) {
+        if (req.offersVersion() != null && req.expectedTotal() != null
+                && total.compareTo(req.expectedTotal()) != 0) {
+            throw new com.erp.modules.sales.domain.exception.PriceChangedException(
+                    "The price has changed. Check the new total with the customer.");
+        }
+    }
+
     private static String refusalCodeOf(RuntimeException ex) {
+        if (ex instanceof com.erp.modules.sales.domain.exception.PriceChangedException) {
+            return com.erp.modules.sales.domain.exception.PriceChangedException.CODE;
+        }
         if (ex instanceof com.erp.modules.sales.domain.exception.CreditLimitException credit) {
             return credit.getCode();       // G-44: the till offers a manager step-up
+        }
+        if (ex instanceof com.erp.modules.sales.domain.exception.ExpiredStockException expired) {
+            return expired.getCode();      // ADR-0083: the same step-up, for expired stock
+        }
+        if (ex instanceof com.erp.modules.sales.domain.exception.DispensingException dispensing) {
+            return dispensing.getCode();   // ADR-0087: the till asks for what is missing
         }
         return ex instanceof com.erp.modules.sales.domain.exception.DiscountApprovalException discount
                 ? discount.getCode().name()

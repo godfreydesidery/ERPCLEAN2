@@ -42,5 +42,10 @@ public record PosTillDto(
          * till's name already reads "Mobile — {name}". Counter-till clients leave these tills out
          * of their picker: only that user may open or sell on one.
          */
-        Long mobileUserId
+        Long mobileUserId,
+        /** ADR-0084 A-1: the safe this till drops cash into; null = no safe. */
+        String safeAccountUid,
+        String safeAccountName,
+        /** ADR-0085 D-1: the branch's main till for restaurant orders without internet. */
+        boolean restaurantOfflineMain
 ) {}

@@ -193,4 +193,7 @@ public interface StockOnHandRepository extends JpaRepository<StockOnHand, Long> 
             "SELECT COALESCE(SUM(s.onHandValue), 0) FROM StockOnHand s WHERE s.companyId = :companyId")
     java.math.BigDecimal sumOnHandValue(
             @org.springframework.data.repository.query.Param("companyId") Long companyId);
+
+    /** Every branch's on-hand rows for these products, in one query. */
+    List<StockOnHand> findAllByCompanyIdAndProductIdIn(Long companyId, java.util.Collection<Long> productIds);
 }

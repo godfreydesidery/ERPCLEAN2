@@ -41,6 +41,7 @@ class PartyService {
       final data = await _api.get('/customers', query: {
         'companyId': companyId,
         'customerKind': 'CASH_WALK_IN',
+        'sort': 'id,asc', // the oldest is the counter customer, on the server too
         'page': page,
         'size': size,
       });

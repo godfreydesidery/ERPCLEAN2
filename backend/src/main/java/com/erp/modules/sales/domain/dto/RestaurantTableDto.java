@@ -20,5 +20,7 @@ public record RestaurantTableDto(
         MasterStatus status,
         RestaurantTableState state,
         int liveOrderCount,
-        int readyItemCount
+        int readyItemCount,
+        /** The booking due within the hour or running, not seated yet (ADR-0085); else null. */
+        RestaurantNextReservationDto nextReservation
 ) {}

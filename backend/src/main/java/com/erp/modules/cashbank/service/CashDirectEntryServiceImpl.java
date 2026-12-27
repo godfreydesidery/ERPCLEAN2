@@ -52,6 +52,8 @@ public class CashDirectEntryServiceImpl implements CashDirectEntryService {
     private final AuditService               audit;
     private final GLConfigResolver           glConfig;
 
+    private final com.erp.platform.common.tax.VatFacts vatFacts;
+
     public CashDirectEntryServiceImpl(CashBankAccountRepository accounts,
                                        CashTransactionRepository txns,
                                        ChartOfAccountRepository glAccounts,
@@ -60,7 +62,9 @@ public class CashDirectEntryServiceImpl implements CashDirectEntryService {
                                        GLPostingService glPosting,
                                        ScopeGuard scopeGuard,
                                        AuditService audit,
-                                       GLConfigResolver glConfig) {
+                                       GLConfigResolver glConfig,
+            com.erp.platform.common.tax.VatFacts vatFacts) {
+        this.vatFacts = vatFacts;
         this.accounts   = accounts;
         this.txns       = txns;
         this.glAccounts = glAccounts;
@@ -117,6 +121,7 @@ public class CashDirectEntryServiceImpl implements CashDirectEntryService {
 
         // ACC-13 / PAR-08: optional input VAT inside a payment.
         BigDecimal vat = req.vatAmount() != null ? req.vatAmount() : BigDecimal.ZERO;
+        vatFacts.assertMayClaim(companyId, vat);
         if (vat.signum() > 0) {
             if (req.direction() != CashTxnDirection.OUT) {
                 throw new IllegalArgumentException(

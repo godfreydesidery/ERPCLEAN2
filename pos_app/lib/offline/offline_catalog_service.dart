@@ -64,6 +64,15 @@ class OfflineAwareCatalogService extends CatalogService {
   }
 
   @override
+  Future<List<Product>> searchMedicines(String companyId,
+      {required String q, int size = 50}) async {
+    if (_offline()) {
+      return _cacheFits ? _cache.search(q: q, size: size, includeGeneric: true) : const [];
+    }
+    return super.searchMedicines(companyId, q: q, size: size);
+  }
+
+  @override
   Future<List<Product>> variantsOfGroup(String companyId, String groupUid) async {
     if (_offline()) return _cacheFits ? _cache.variantsOf(groupUid) : const [];
     return super.variantsOfGroup(companyId, groupUid);
@@ -88,18 +97,20 @@ class OfflineAwareCatalogService extends CatalogService {
   Future<ProductBarcode> lookupBarcode(String companyId, String barcode) async {
     if (_offline()) {
       if (!_cacheFits) throw _noMenuHere();
-      final hit = _cache.byBarcode(barcode) ?? (throw _notFound());
+      final hit = _cache.byBarcode(barcode);
+      final label = hit == null ? _cache.byScaleLabel(barcode) : null;
+      final product = hit?.product ?? label?.product ?? (throw _notFound());
       return ProductBarcode(
         uid: '',
-        productId: hit.product.id,
-        productUid: hit.product.uid,
+        productId: product.id,
+        productUid: product.uid,
         barcode: barcode,
         barcodeType: '',
-        uomId: hit.unitId,
+        uomId: hit?.unitId ?? label?.unitId,
         primary: true,
-        derivedQuantity: null,
-        derivedAmount: null,
-        valueKind: null,
+        derivedQuantity: label?.kind == 'WEIGHT' ? label!.value : null,
+        derivedAmount: label?.kind == 'PRICE' ? label!.value : null,
+        valueKind: label?.kind,
       );
     }
     final bc = await super.lookupBarcode(companyId, barcode);

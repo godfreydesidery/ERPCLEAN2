@@ -210,6 +210,9 @@
                     <td class="mono">{{ line.productCode }}</td>
                     <td>
                       {{ line.productName }}
+                      @if (line.lotNumber) {
+                        <span class="d-block small">Batch {{ line.lotNumber }}</span>
+                      }
                       @for (s of line.serialNumbers ?? []; track s) {
                         <span class="d-block small mono text-muted">{{ s }}</span>
                       }

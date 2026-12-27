@@ -110,6 +110,19 @@ public class Product extends UidEntity {
     @Setter
     private Short warrantyMonths;
 
+    /** Days before expiry to warn about this product's batches (V133); null = the company's setting. */
+    @Column(name = "near_expiry_days")
+    @Setter
+    private Integer nearExpiryDays;
+
+    /**
+     * Made first and then used from stock, such as a sauce or dough (V140, ADR-0085 B-3). A sale or
+     * another recipe takes the item itself; its recipe is used only when a batch is made.
+     */
+    @Column(name = "made_in_batches", nullable = false)
+    @Setter
+    private boolean madeInBatches = false;
+
     /**
      * Expiry-date tracking enabled. When true, batch/lot records must carry an expiry date
      * and FEFO picking is applied. Only meaningful when lotTracked = true.

@@ -4,12 +4,14 @@ import { RouterLink } from '@angular/router';
 import { forkJoin, from, of } from 'rxjs';
 import { catchError, concatMap, map, toArray } from 'rxjs/operators';
 import { blobErrorMessage } from '../../../core/api/blob-error';
+import { todayLocal } from '../../../shared/date.util';
 import { SessionStore } from '../../../core/auth/session.store';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { PurchasesService } from '../purchases/purchases.service';
 import { LabelKind, LabelRow, ProductLabelsService } from './product-labels.service';
+import { reasonFrom } from './product-variant.service';
 import { ProductService } from './product.service';
 
 /** Limits the server also enforces. */
@@ -42,6 +44,10 @@ export class ProductLabelsComponent implements OnInit {
   readonly categories = signal<string[]>([]);
   readonly category = signal('');
   readonly search = signal('');
+  readonly since = signal('');
+  readonly today = todayLocal();
+  /** Where the next part of a long list of changed prices starts; null = from the beginning. */
+  readonly changedAfter = signal<string | null>(null);
   readonly kind = signal<LabelKind>('SHELF');
   readonly rows = signal<(LabelRow & { copies: number })[]>([]);
   readonly busy = signal(false);
@@ -78,6 +84,7 @@ export class ProductLabelsComponent implements OnInit {
     this.companyId.set(id);
     this.rows.set([]);
     this.category.set('');
+    this.changedAfter.set(null);
     this.products.listCategories(id).subscribe({
       next: (c) => this.categories.set(c),
       error: () => this.categories.set([]),
@@ -91,6 +98,40 @@ export class ProductLabelsComponent implements OnInit {
 
   addByCategory(): void {
     if (this.category()) this.addFound(undefined, this.category());
+  }
+
+  setSince(date: string): void {
+    this.since.set(date);
+    this.changedAfter.set(null);
+  }
+
+  /** Add the items whose price at this branch changed; a long list comes in parts. */
+  addChanged(): void {
+    if (!this.since()) return;
+    const room = MAX_PRODUCTS - this.rows().length;
+    if (room <= 0) {
+      this.message.set('The list is full. Print these labels, then clear the list.');
+      return;
+    }
+    const companyId = this.companyId();
+    const next = this.changedAfter();
+    this.busy.set(true);
+    this.message.set('');
+    this.labels.changedSince(companyId, this.since(), next, room).subscribe({
+      next: (found) => {
+        this.changedAfter.set(found.nextAfterId);
+        if (found.productIds.length === 0) {
+          this.busy.set(false);
+          this.message.set(next ? 'There are no more changed prices.' : 'No prices changed since that date at this branch.');
+          return;
+        }
+        if (found.nextAfterId) {
+          this.message.set('There are more changed prices. Print these labels, clear the list, then choose Add next changed prices.');
+        }
+        this.addProducts(new Map(found.productIds.map((id) => [id, 1])));
+      },
+      error: (err: unknown) => this.fail(reasonFrom(err, 'Could not load the changed prices.')),
+    });
   }
 
   private addFound(q: string | undefined, category: string | undefined): void {
@@ -152,7 +193,10 @@ export class ProductLabelsComponent implements OnInit {
         ]);
         this.busy.set(false);
       },
-      error: () => this.fail('Could not load prices and barcodes.'),
+      error: () => {
+        this.changedAfter.set(null); // the part just fetched was not added, so start again
+        this.fail('Could not load prices and barcodes.');
+      },
     });
   }
 

@@ -1,0 +1,101 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>Sold Out Today</h1>
+      <p class="subtitle">
+        Items the kitchen or bar has run out of. The till stops selling them. The list is empty again tomorrow.
+      </p>
+    </div>
+  </header>
+
+  <div class="erp-toolbar">
+    <app-restaurant-branch fieldId="soldOutBranch" [choice]="branch" />
+    <button type="button" class="btn btn-outline-secondary" (click)="load()" [disabled]="state() === 'loading'">
+      <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Refresh
+    </button>
+  </div>
+
+  @if (canChange()) {
+    <div class="erp-card erp-card--overflow-visible mb-3">
+      <div class="erp-card__body">
+        <form class="row g-2 align-items-end" (ngSubmit)="save()" aria-label="Mark an item sold out">
+          <div class="col-sm-5">
+            <label class="form-label" for="soldOutItem">Item</label>
+            <app-uid-picker id="soldOutItem" name="soldOutItem" placeholder="Search item" [search]="searchItems"
+                            [ngModel]="productUid()" (ngModelChange)="productUid.set($event)" />
+          </div>
+          <div class="col-sm-3">
+            <label class="form-label" for="soldOutKind">What is left?</label>
+            <select id="soldOutKind" name="soldOutKind" class="form-select form-select-sm"
+                    [ngModel]="kind()" (ngModelChange)="kind.set($event)">
+              <option value="OUT">Nothing, sold out</option>
+              <option value="LEFT">Only a few</option>
+            </select>
+          </div>
+          @if (kind() === 'LEFT') {
+            <div class="col-sm-2">
+              <label class="form-label" for="soldOutLeft">How many left</label>
+              <input id="soldOutLeft" name="soldOutLeft" type="number" min="0" step="any"
+                     class="form-control form-control-sm"
+                     [ngModel]="left()" (ngModelChange)="left.set($event)" />
+            </div>
+          }
+          <div class="col-auto">
+            <button type="submit" class="btn btn-sm btn-primary" [disabled]="busy() !== null">Save</button>
+          </div>
+        </form>
+        @if (error(); as msg) {
+          <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p>
+        }
+      </div>
+    </div>
+  }
+
+  <app-restaurant-state [state]="state()" what="sold-out items" />
+  @if (state() === 'idle') {
+    @if (rows().length === 0) {
+      <div class="erp-empty"><i class="bi bi-check2-circle" aria-hidden="true"></i> Everything is available.</div>
+    } @else {
+      <div class="erp-card">
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Items sold out or running out today</caption>
+            <thead>
+              <tr>
+                <th scope="col">Item</th>
+                <th scope="col">Left</th>
+                <th scope="col">Marked by</th>
+                @if (canChange()) { <th scope="col"><span class="visually-hidden">Actions</span></th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of rows(); track r.uid) {
+                <tr>
+                  <td>{{ r.productName }}</td>
+                  <td>
+                    @if (r.remaining > 0) {
+                      <span class="status-tag status-tag--warn">
+                        <span class="status-tag__dot"></span>{{ qty(r.remaining) }} of {{ qty(r.limitQty) }} left
+                      </span>
+                    } @else {
+                      <span class="status-tag status-tag--danger"><span class="status-tag__dot"></span>Sold out</span>
+                    }
+                  </td>
+                  <td class="text-muted">{{ r.markedByName ?? '—' }}, {{ r.markedAt | appDate: 'datetime' }}</td>
+                  @if (canChange()) {
+                    <td>
+                      <button type="button" class="btn btn-sm btn-outline-success" (click)="makeAvailable(r)"
+                              [disabled]="busy() !== null" [attr.aria-label]="'Make ' + r.productName + ' available'">
+                        Available again
+                      </button>
+                    </td>
+                  }
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  }
+</section>

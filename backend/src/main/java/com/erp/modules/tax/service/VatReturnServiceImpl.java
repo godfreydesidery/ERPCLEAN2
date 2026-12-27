@@ -28,7 +28,11 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -106,6 +110,7 @@ public class VatReturnServiceImpl implements VatReturnService {
         }
 
         YearMonth ym        = YearMonth.of(year, month);
+        assertNoSkippedMonth(companyId, ym);
         LocalDate periodStart = ym.atDay(1);
         LocalDate periodEnd   = ym.atEndOfMonth();
         LocalDate dueDate     = ym.plusMonths(1).atDay(20); // 20th of next month
@@ -115,8 +120,11 @@ public class VatReturnServiceImpl implements VatReturnService {
         Long       priorReturnId = null;
         var priorOpt = returns.findLatestFiledBefore(companyId, year, month);
         if (priorOpt.isPresent()) {
-            openingCredit = priorOpt.get().getClosingCredit();
             priorReturnId = priorOpt.get().getId();
+            // A month filled in late: the return after the gap already used this credit.
+            if (!returns.existsByCompanyIdAndPriorReturnId(companyId, priorReturnId)) {
+                openingCredit = priorOpt.get().getClosingCredit();
+            }
         }
 
         String returnNumber = numberGen.next(companyId);
@@ -182,6 +190,9 @@ public class VatReturnServiceImpl implements VatReturnService {
             throw new ConflictException(
                     "This VAT period has not yet ended and cannot be filed.");
         }
+
+        assertNoSkippedMonth(vatReturn.getCompanyId(),
+                YearMonth.of(vatReturn.getPeriodYear(), vatReturn.getPeriodMonth()));
 
         // Prior period must be FILED first (D-4 recommended default)
         var priorAny = returns.findLatestBefore(vatReturn.getCompanyId(),
@@ -303,6 +314,28 @@ public class VatReturnServiceImpl implements VatReturnService {
     public Page<VatReturnDto> listByCompany(Long companyId, Pageable pageable) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
         return returns.findByCompanyId(companyId, pageable).map(this::toDto);
+    }
+
+    /** ADR-0084 C-5: every month between the company's first return and this one needs a return. */
+    private void assertNoSkippedMonth(Long companyId, YearMonth period) {
+        List<Integer> months = returns.findMonthIndexes(companyId);
+        int target = period.getYear() * 12 + period.getMonthValue() - 1;
+        if (months.isEmpty() || months.get(0) >= target) {
+            return;
+        }
+        Set<Integer> present = new HashSet<>(months);
+        for (int m = months.get(0) + 1; m < target; m++) {
+            if (!present.contains(m)) {
+                String missing = monthName(YearMonth.of(m / 12, m % 12 + 1));
+                throw new ConflictException("There is no VAT return for " + missing + ". Open and "
+                        + "file the " + missing + " return first, then continue with "
+                        + monthName(period) + ".");
+            }
+        }
+    }
+
+    private static String monthName(YearMonth month) {
+        return month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH));
     }
 
     // -------------------------------------------------------------------------

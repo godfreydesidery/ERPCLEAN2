@@ -42,7 +42,17 @@ public record XReadDto(
         BigDecimal expectedCashAmount,
         long invoiceCount,
         List<TenderSubtotalDto> tenderSubtotals,
-        List<PayoutSubtotalDto> payoutSubtotals
+        List<PayoutSubtotalDto> payoutSubtotals,
+        /** ADR-0084 A-4: cash moved to and from the safe, and what was counted at close. */
+        BigDecimal safeDropTotal,
+        BigDecimal topUpTotal,
+        List<PosSessionCountDto> counts,
+        /** ADR-0085 A-5: tips by payment type, not in any figure above except the expected cash. */
+        List<TenderSubtotalDto> tips,
+        /** ADR-0085 C-2: booking deposits; like tips, those taken are only in the expected cash. */
+        SessionDepositsDto deposits,
+        /** ADR-0086: vouchers sold (not sales) and what vouchers and points paid. */
+        SessionVouchersDto vouchers
 ) {
 
     /**
@@ -53,6 +63,8 @@ public record XReadDto(
     public XReadDto withoutExpectedCash() {
         return new XReadDto(sessionUid, posTillId, tillName, cashierId, cashierName, branchId,
                 branchName, openedAt, openingFloatAmount, totalSalesAmount, cashTenderAmount,
-                totalPayoutsNetAmount, null, invoiceCount, tenderSubtotals, payoutSubtotals);
+                totalPayoutsNetAmount, null, invoiceCount, tenderSubtotals, payoutSubtotals,
+                safeDropTotal, topUpTotal, PosSessionCountDto.blind(counts), tips,
+                deposits, vouchers);
     }
 }

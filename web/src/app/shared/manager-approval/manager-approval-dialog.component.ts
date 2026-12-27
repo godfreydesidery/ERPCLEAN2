@@ -63,6 +63,13 @@ export class ManagerApprovalDialogComponent {
   /** Heading text; override when the action is not a discount. */
   readonly title = input<string>('Supervisor approval needed');
 
+  /** Wording for a second person who need not be a supervisor (e.g. a controlled medicine count). */
+  readonly usernameLabel = input<string>('Supervisor username');
+  readonly passwordLabel = input<string>('Supervisor password');
+  readonly signInNote = input<string>('The supervisor enters their own sign-in details here — you stay signed in.');
+  readonly confirmLabel = input<string>('Approve');
+  readonly missingMessage = input<string>('Enter the supervisor’s username and password.');
+
   readonly approved = output<ManagerApproval>();
   readonly cancelled = output<void>();
 
@@ -83,7 +90,7 @@ export class ManagerApprovalDialogComponent {
     const username = this.username().trim();
     const password = this.password();
     if (!username || !password) {
-      this.errorMessage.set('Enter the supervisor’s username and password.');
+      this.errorMessage.set(this.missingMessage());
       return;
     }
 

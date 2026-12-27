@@ -38,7 +38,6 @@ import com.erp.modules.sales.repository.QuotationLineRepository;
 import com.erp.modules.sales.repository.QuotationRepository;
 import com.erp.modules.sales.repository.SalesOrderLineRepository;
 import com.erp.modules.sales.repository.SalesOrderRepository;
-import com.erp.modules.sales.repository.TaxRateRepository;
 import com.erp.modules.stock.service.StockReservationService;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -89,7 +88,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     private final UnitOfMeasureRepository  units;
     private final PriceResolutionService   priceResolutionService;
     private final ProductBulkPackRepository bulkPacks;
-    private final TaxRateRepository        taxRates;
+    private final LineVatPolicy            lineVat;
     private final StockReservationService  reservationService;
     private final OrderToCashNumberGenerator numberGen;
     private final SalesOrderTotalsCalculator totalsCalc;
@@ -119,7 +118,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                                  UnitOfMeasureRepository units,
                                  PriceResolutionService priceResolutionService,
                                  ProductBulkPackRepository bulkPacks,
-                                 TaxRateRepository taxRates,
+                                 LineVatPolicy lineVat,
                                  StockReservationService reservationService,
                                  OrderToCashNumberGenerator numberGen,
                                  SalesOrderTotalsCalculator totalsCalc,
@@ -145,7 +144,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
         this.units            = units;
         this.priceResolutionService = priceResolutionService;
         this.bulkPacks        = bulkPacks;
-        this.taxRates         = taxRates;
+        this.lineVat = lineVat;
         this.reservationService = reservationService;
         this.numberGen        = numberGen;
         this.totalsCalc       = totalsCalc;
@@ -243,7 +242,9 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                 req.unitPriceOverride());
         BigDecimal listPrice = resolvedPrice.amount();
         BigDecimal appliedPrice = req.unitPriceOverride() != null ? req.unitPriceOverride() : listPrice;
-        BigDecimal vatRate = resolveVatRate(order.getCompanyId(), product);
+        LineVatPolicy.LineVat vat = lineVat.of(order.getCompanyId(), product.getVatStatus(),
+                LineVatPolicy.reliefOf(LinePriceResolver.pricingCustomer(
+                        customers, order.getCompanyId(), order.getCustomerId())));
         BigDecimal qtyInBase = computeQtyInBase(product, unit, req.quantity());
         short lineNo = (short) (orderLines.findMaxLineNo(order.getId()) + 1);
 
@@ -255,7 +256,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                 unit.getId(), unit.getName(),
                 req.quantity(), qtyInBase,
                 listPrice, appliedPrice,
-                product.getVatStatus(), vatRate,
+                vat.status(), vat.rate(),
                 order.getCurrency().value(), actorId());
         line.setPriceInclusive(resolvedPrice.vatInclusive());
         line.setLineDiscountAmount(req.lineDiscountAmount());
@@ -367,10 +368,9 @@ public class SalesOrderServiceImpl implements SalesOrderService {
 
         Optional<ApprovalRequestDto> existing = approvalEngine.getApprovalState(
                 APPROVAL_DOC_TYPE, order.getUid(), order.getCompanyId());
-        if (existing.isPresent()) {
-            // The approvals engine enforces one lifecycle per document uid (BR-APR-07/08): a
-            // terminal request cannot be reopened, and re-submitting one would surface a raw 409.
-            // Handle each existing state with clear guidance instead.
+        if (existing.isPresent() && !existing.get().status().isWithdrawn()) {
+            // A decided request is final (BR-APR-07/08) and re-submitting one would surface a raw
+            // 409, so each state gets clear guidance. A withdrawn one is reopened by the engine.
             ApprovalRequestStatus st = existing.get().status();
             if (st == ApprovalRequestStatus.PENDING) {
                 // Already awaiting a decision — idempotent no-op, don't double-submit.
@@ -379,7 +379,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
             if (st == ApprovalRequestStatus.APPROVED) {
                 throw new IllegalStateException("This order has already been approved.");
             }
-            // REJECTED / CANCELLED / RECALLED — closed and cannot be reopened for the same order.
+            // REJECTED — closed and cannot be reopened for the same order.
             throw new IllegalStateException(
                     "This order's previous approval is closed and cannot be reopened. "
                             + "Cancel this order and raise a new one to submit for approval again.");
@@ -639,9 +639,9 @@ public class SalesOrderServiceImpl implements SalesOrderService {
 
     /**
      * Approvals-engine gate at confirm (ADR-0022 D-7 seam): a PENDING request blocks confirm
-     * outright, a REJECTED one blocks it permanently. APPROVED, CANCELLED, RECALLED, or never
-     * submitted (empty) all proceed unchanged — backward compatible with orders that never went
-     * through {@link #submitForApproval(String)}.
+     * outright, a REJECTED one blocks it permanently. A CANCELLED, RECALLED or missing request
+     * only gets here for an order under the threshold: above it,
+     * {@link #autoSubmitForApprovalIfOverThreshold} has already sent the order for approval again.
      */
     private void assertApprovalClearance(SalesOrder order) {
         Optional<ApprovalRequestDto> state = approvalEngine.getApprovalState(
@@ -663,8 +663,8 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     /**
      * D-4: automatic amount-threshold approval gate, run BEFORE {@link #assertApprovalClearance}.
      *
-     * <p>When there is NO existing engine request for this order (never submitted, manually or
-     * automatically) and {@link SalesApprovalGate#requiresApproval} says it is over-threshold,
+     * <p>When this order has no engine request, or only a withdrawn one (ADR-0084 B-2: recalling
+     * the request must not free the order), and {@link SalesApprovalGate#requiresApproval} says it is over-threshold,
      * submits it — in its OWN independent transaction (persona UAT I3: {@link
      * SalesApprovalGate#submitIndependent}) so a genuinely policy-matched PENDING request survives
      * even though this method goes on to throw and roll back the enclosing confirm transaction.
@@ -689,7 +689,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
     private void autoSubmitForApprovalIfOverThreshold(SalesOrder order) {
         Optional<ApprovalRequestDto> existing = approvalEngine.getApprovalState(
                 APPROVAL_DOC_TYPE, order.getUid(), order.getCompanyId());
-        if (existing.isPresent()) {
+        if (existing.isPresent() && !existing.get().status().isWithdrawn()) {
             return;
         }
 
@@ -808,13 +808,6 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                 .orElseThrow(() -> new NotFoundException("Unit of measure not found."));
     }
 
-    private BigDecimal resolveVatRate(Long companyId, Product product) {
-        return taxRates.findByCompanyIdAndVatStatus(companyId, product.getVatStatus())
-                .map(r -> r.getRate())
-                .orElseThrow(() -> new IllegalStateException(
-                        "VAT rate not configured for " + product.getVatStatus()));
-    }
-
     private BigDecimal computeQtyInBase(Product product, UnitOfMeasure unit, BigDecimal qty) {
         // Base unit: 1:1 conversion.
         if (unit.getId().equals(product.getBaseUnit().getId())) {
@@ -878,7 +871,7 @@ public class SalesOrderServiceImpl implements SalesOrderService {
                 && creditLimit.getAmount().compareTo(BigDecimal.ZERO) > 0) {
             exposure = creditExposure.assess(order.getCompanyId(), order.getCustomerId(),
                     order.getGrossTotalAmount(), CurrencyCode.value(order.getCurrency()),
-                    creditLimit, calendar.today(order.getCompanyId()));
+                    creditLimit, calendar.today(order.getCompanyId()), order.getId(), null);
             projectedBalance = exposure.exposure();
             limitBreached = exposure.breached();
         }

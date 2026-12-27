@@ -63,6 +63,7 @@ import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -91,6 +92,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * </ol>
  */
 class FxArSaleOpenItemIT extends PostgresIntegrationTest {
+
+    /** Sales are dated by the shop's day; the machine's own day differs from it for three hours a night in UTC. */
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Africa/Dar_es_Salaam");
 
     @Autowired private SalesInvoiceService    salesInvoiceService;
     @Autowired private ArReceiptService       receiptService;
@@ -199,12 +203,12 @@ class FxArSaleOpenItemIT extends PostgresIntegrationTest {
         // Seed USD → TZS rate at RATE_INVOICE for today
         rateRepo.save(new CurrencyRate(
                 company.getId(), branch.getId(),
-                USD, TZS, RATE_INVOICE, LocalDate.now(), "SPOT", "IT-seed", rootId));
+                USD, TZS, RATE_INVOICE, LocalDate.now(SHOP_ZONE), "SPOT", "IT-seed", rootId));
 
         // Seed settlement rate (different) for the receipt date (today as well, higher row wins)
         rateRepo.save(new CurrencyRate(
                 company.getId(), branch.getId(),
-                USD, TZS, RATE_SETTLEMENT, LocalDate.now().plusDays(1), "SPOT", "IT-seed", rootId));
+                USD, TZS, RATE_SETTLEMENT, LocalDate.now(SHOP_ZONE).plusDays(1), "SPOT", "IT-seed", rootId));
     }
 
     @AfterEach
@@ -265,7 +269,7 @@ class FxArSaleOpenItemIT extends PostgresIntegrationTest {
         // Settle at RATE_SETTLEMENT (2600) — settlement date is tomorrow (the higher rate)
         ArReceiptDto receipt = receiptService.recordAndAllocate(new RecordReceiptRequest(
                 company.getUid(), creditCustomerUid,
-                faceUsd, USD, LocalDate.now().plusDays(1), "BANK_TRANSFER", "FX-RCPT-001",
+                faceUsd, USD, LocalDate.now(SHOP_ZONE).plusDays(1), "BANK_TRANSFER", "FX-RCPT-001",
                 List.of()));
 
         // Invoice must be PAID

@@ -59,11 +59,11 @@ public class TenancyReconciler implements ApplicationRunner {
     private static final long ADVISORY_LOCK_KEY = 0x0A5E_1D62L;
 
     /**
-     * The fifteen shipped roles, by uid: ORG_ADMIN from {@code V1__baseline.sql} plus the twelve
-     * ADR-0057 bundles and the two ADR-0066 bundles from {@code R__seed_permissions.sql}. These stay global — {@code
+     * The shipped roles, by uid: ORG_ADMIN from {@code V1__baseline.sql} plus the ADR-0057, ADR-0066
+     * and ADR-0087 bundles from {@code R__seed_permissions.sql}. These stay global — {@code
      * organisation_id IS NULL} — and V100's {@code uq_role_code_global} partial index depends on it.
      */
-    private static final Set<String> SEED_ROLE_UIDS = Set.of(
+    static final Set<String> SEED_ROLE_UIDS = Set.of(
             "0000000000XVKF7J9FAGX51RMQ",
             "00000000000000000000000001", "00000000000000000000000002",
             "00000000000000000000000003", "00000000000000000000000004",
@@ -72,7 +72,9 @@ public class TenancyReconciler implements ApplicationRunner {
             "00000000000000000000000009", "0000000000000000000000000A",
             "0000000000000000000000000B", "0000000000000000000000000C",
             // WAITER and KITCHEN (ADR-0066 D-7).
-            "0000000000000000000000000D", "0000000000000000000000000E");
+            "0000000000000000000000000D", "0000000000000000000000000E",
+            // DISPENSER and PHARMACIST (ADR-0087).
+            "0000000000000000000000000F", "0000000000000000000000000G");
 
     private final OrganisationRepository organisations;
     private final RoleRepository roles;

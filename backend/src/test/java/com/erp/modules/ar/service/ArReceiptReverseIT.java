@@ -212,6 +212,33 @@ class ArReceiptReverseIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void reverse_byWhoeverRecordedTheReceipt_isRefused_aSecondPersonMay() {
+        signIn("maker");
+        ArReceiptDto receipt = receiptService.recordAndAllocate(new RecordReceiptRequest(
+                companyUid, customerUid, new BigDecimal("300"), TZS, LocalDate.now(), "CASH",
+                null, List.of()));
+
+        assertThatThrownBy(() -> receiptService.reverse(receipt.uid(), "Wrong customer"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageStartingWith("Someone else must reverse this receipt.");
+        assertThat(settlementRows(receipt.uid())).hasSize(1);
+
+        signIn("checker");
+        assertThat(receiptService.reverse(receipt.uid(), "Wrong customer").reversedAt()).isNotNull();
+    }
+
+    /** A normal user of this company, created on first use. */
+    private void signIn(String name) {
+        AppUser user = users.findByUsername(name).orElseGet(() -> {
+            AppUser u = new AppUser(name, "x", name);
+            u.setOrganisationId(company.getOrganisation().getId());
+            return users.save(u);
+        });
+        RequestContext.set(new RequestContext.Principal(
+                user.getId(), name, false, company.getId(), branch.getId(), null));
+    }
+
+    @Test
     void reverse_withoutReason_isRefused() {
         ArReceiptDto receipt = receiptService.recordAndAllocate(new RecordReceiptRequest(
                 companyUid, customerUid, new BigDecimal("300"), TZS, LocalDate.now(), "CASH",

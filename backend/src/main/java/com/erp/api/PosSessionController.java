@@ -6,12 +6,18 @@ import com.erp.modules.sales.domain.dto.OpenSessionRequest;
 import com.erp.modules.sales.domain.dto.PosExpenseRequest;
 import com.erp.modules.sales.domain.dto.PosPayoutDto;
 import com.erp.modules.sales.domain.dto.PosPayoutRequest;
+import com.erp.modules.sales.domain.dto.PosSaleConflictDto;
 import com.erp.modules.sales.domain.dto.PosSessionDto;
+import com.erp.modules.sales.domain.dto.PosTopUpDto;
 import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
+import com.erp.modules.sales.domain.dto.SafeCashRequest;
 import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
+import com.erp.modules.sales.domain.dto.TipBalanceDto;
+import com.erp.modules.sales.domain.dto.TipPayoutRequest;
 import com.erp.modules.sales.domain.dto.XReadDto;
 import com.erp.modules.sales.domain.dto.ZReadDto;
 import com.erp.modules.sales.domain.enums.PosSessionStatus;
+import com.erp.modules.sales.domain.exception.PosSaleFlowException;
 import com.erp.modules.sales.service.PosSessionService;
 import com.erp.platform.common.api.ApiResponse;
 import com.erp.platform.common.api.PageMeta;
@@ -22,7 +28,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -73,7 +81,8 @@ public class PosSessionController {
     }
 
     /**
-     * Record a REFUND or PAID_OUT leaving the drawer (K8).
+     * Record a PAID_OUT leaving the drawer (K8). A REFUND is refused since ADR-0084: it goes through
+     * a return.
      *
      * <p>A {@code PAID_OUT} now posts DR expense / CR cash in the same transaction, so the drawer and
      * the ledger can never disagree, and {@code reason} is required — cash with no stated purpose is
@@ -116,6 +125,55 @@ public class PosSessionController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody PosExpenseRequest request) {
         return sessionService.recordExpense(uid, idempotencyKey, request);
+    }
+
+    /**
+     * Move cash from the drawer to the till's safe (ADR-0084 A-2). Gated as a paid-out. The
+     * {@code Idempotency-Key} header is required: a retry under the same key answers the first result.
+     */
+    @PostMapping("/uid/{uid}/safe-drops")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.OPEN')")
+    public PosPayoutDto recordSafeDrop(
+            @PathVariable String uid,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SafeCashRequest request) {
+        return sessionService.recordSafeDrop(uid, idempotencyKey, request);
+    }
+
+    /** Add cash to the drawer from the safe (ADR-0084 A-3); a manager must do or approve it. */
+    @PostMapping("/uid/{uid}/top-ups")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.OPEN')")
+    public PosTopUpDto recordTopUp(
+            @PathVariable String uid,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody SafeCashRequest request) {
+        return sessionService.recordTopUp(uid, idempotencyKey, request);
+    }
+
+    /** Tips the branch's waiters have not been given yet (ADR-0085 A-5). */
+    @GetMapping("/uid/{uid}/tips/balances")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.VIEW')")
+    public List<TipBalanceDto> tipBalances(@PathVariable String uid) {
+        return sessionService.tipBalances(uid);
+    }
+
+    /**
+     * Give a waiter their tips from the drawer. Gated as a paid-out. The {@code Idempotency-Key}
+     * header is required: a retry under the same key answers the first result.
+     */
+    @PostMapping("/uid/{uid}/tips/payout")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.OPEN')")
+    public PosPayoutDto payTips(
+            @PathVariable String uid,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody TipPayoutRequest request) {
+        return sessionService.payTips(uid, idempotencyKey, request);
+    }
+
+    @GetMapping("/uid/{uid}/top-ups")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.VIEW')")
+    public List<PosTopUpDto> listTopUps(@PathVariable String uid) {
+        return sessionService.listTopUps(uid);
     }
 
     /**
@@ -203,7 +261,7 @@ public class PosSessionController {
     @PostMapping("/uid/{uid}/reconcile")
     @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.RECONCILE')")
     public ZReadDto reconcile(@PathVariable String uid,
-                               @RequestBody ReconcileSessionRequest request) {
+                               @Valid @RequestBody ReconcileSessionRequest request) {
         return sessionService.reconcileSession(uid, request);
     }
 
@@ -235,5 +293,11 @@ public class PosSessionController {
                                      @Valid @RequestBody(required = false)
                                      AuthorisedReadRequest request) {
         return sessionService.zReadAuthorised(uid, request);
+    }
+
+    /** A retry that met its own first attempt still running: 409 with {@code data.errorCode}. */
+    @ExceptionHandler(PosSaleFlowException.class)
+    public ResponseEntity<ApiResponse<PosSaleConflictDto>> handlePosSaleFlow(PosSaleFlowException ex) {
+        return RestaurantOrderController.posSaleFlow(ex);
     }
 }

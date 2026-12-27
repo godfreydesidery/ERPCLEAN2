@@ -17,6 +17,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import lombok.Getter;
 import lombok.Setter;
@@ -142,6 +143,19 @@ public class SalesInvoiceLine {
     @Setter
     private Long discountAuthorisedBy;
 
+    /** ADR-0086: the offer on this line (soft key), its name as sold, and its part of the discount. */
+    @Column(name = "promotion_id")
+    @Setter
+    private Long promotionId;
+
+    @Column(name = "promotion_name", length = 120)
+    @Setter
+    private String promotionName;
+
+    @Column(name = "promotion_discount_amount", precision = 19, scale = 4)
+    @Setter
+    private BigDecimal promotionDiscountAmount;
+
     /** Snapshot of product VAT status at sale time (ADR-0008 D-3/D-5). */
     @Enumerated(EnumType.STRING)
     @Column(name = "vat_status", nullable = false, length = 20)
@@ -247,5 +261,30 @@ public class SalesInvoiceLine {
         this.vatStatus = vatStatus;
         this.vatRate = vatRate;
         this.createdBy = createdBy;
+    }
+
+    /**
+     * Takes the VAT off this draft line (ADR-0082): a price that included VAT loses it, together with
+     * a fixed discount; a price that did not include VAT stays as it is. A line that was not taxed is
+     * left alone.
+     */
+    public void relieveVat(VatStatus relievedStatus) {
+        if (vatStatus != VatStatus.STANDARD) {
+            return;
+        }
+        if (priceInclusive) {
+            BigDecimal divisor = BigDecimal.ONE.add(vatRate);
+            unitPriceAmount = unitPriceAmount.divide(divisor, 4, RoundingMode.HALF_UP);
+            listPriceAmount = listPriceAmount.divide(divisor, 4, RoundingMode.HALF_UP);
+            if (lineDiscountAmount != null) {
+                lineDiscountAmount = lineDiscountAmount.divide(divisor, 4, RoundingMode.HALF_UP);
+            }
+            if (promotionDiscountAmount != null) {
+                promotionDiscountAmount =
+                        promotionDiscountAmount.divide(divisor, 4, RoundingMode.HALF_UP);
+            }
+        }
+        vatStatus = relievedStatus;
+        vatRate = BigDecimal.ZERO;
     }
 }

@@ -45,8 +45,13 @@ public class PosSaleFlowException extends ConflictException {
 
     /** An earlier attempt with the same idempotency key has not finished — retry or poll. */
     public static PosSaleFlowException inFlight() {
-        return new PosSaleFlowException(PosSaleFlowStatus.IN_FLIGHT,
-                "This sale is still being processed. Please try again in a moment.", null);
+        return inFlight("This sale is still being processed. Please try again in a moment.");
+    }
+
+    /** The same answer for money that is not a sale (ADR-0085); it names itself {@code IN_FLIGHT}. */
+    public static PosSaleFlowException inFlight(String friendlyMessage) {
+        return new PosSaleFlowException(PosSaleFlowStatus.IN_FLIGHT, friendlyMessage,
+                PosSaleFlowStatus.IN_FLIGHT.name());
     }
 
     /** A business rule refused the sale. Nothing is pending; the cashier must act on the message. */

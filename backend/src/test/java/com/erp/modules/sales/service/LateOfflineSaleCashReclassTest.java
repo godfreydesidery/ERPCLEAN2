@@ -61,6 +61,7 @@ class LateOfflineSaleCashReclassTest {
     private final CompanyCalendar calendar = mock(CompanyCalendar.class);
     private final OutboxPublisher outbox = mock(OutboxPublisher.class);
     private final AuditService audit = mock(AuditService.class);
+    private final RestaurantTipStore tips = mock(RestaurantTipStore.class);
 
     private LateOfflineSaleCashReclass reclass;
     private PosSession session;
@@ -69,7 +70,10 @@ class LateOfflineSaleCashReclassTest {
     @BeforeEach
     void setUp() {
         reclass = new LateOfflineSaleCashReclass(payments, glConfig, glPosting, glInvoker, fiscal,
-                companies, calendar, outbox, audit);
+                companies, calendar, outbox, audit, tips);
+        when(tips.lateCashTipsOf(any(), any())).thenReturn(
+                new RestaurantTipStore.LateTips(BigDecimal.ZERO, null));
+        when(tips.reclassedLateCashTips(any(), any())).thenReturn(BigDecimal.ZERO);
         Instant closedAt = Instant.parse("2026-12-20T18:00:00Z");
         session = mock(PosSession.class);
         when(session.getId()).thenReturn(11L);

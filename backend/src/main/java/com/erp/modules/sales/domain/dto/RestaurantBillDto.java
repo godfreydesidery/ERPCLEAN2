@@ -29,9 +29,24 @@ public record RestaurantBillDto(
         BigDecimal vatTotal,
         BigDecimal grossTotal,
         int unsentLineCount,
-        String customerName
+        String customerName,
+        /** ADR-0085 A-3: worked out by the server, in the totals but not repeated in the lines. */
+        BigDecimal serviceChargePercent,
+        BigDecimal serviceChargeAmount,
+        boolean serviceChargeRemoved,
+        BigDecimal deliveryFeeAmount,
+        /** A booking deposit that could still be used on this bill; 0 when there is none. */
+        BigDecimal depositAvailable,
+        /** {@code grossTotal} less {@code depositAvailable}, never below zero. */
+        BigDecimal amountDue,
+        /** ADR-0086: what offers take off, VAT included; 0 when none. */
+        BigDecimal offerSaving
 ) {
-    /** {@code unitPrice} and {@code amount} are VAT-inclusive. */
+    /**
+     * {@code unitPrice} and {@code amount} are VAT-inclusive and already less any offer, whose name
+     * and saving are given (null and 0 when none).
+     */
     public record Line(String productName, String unitName, BigDecimal quantity,
-                       BigDecimal unitPrice, BigDecimal amount) {}
+                       BigDecimal unitPrice, BigDecimal amount, String offerName,
+                       BigDecimal offerSaving) {}
 }

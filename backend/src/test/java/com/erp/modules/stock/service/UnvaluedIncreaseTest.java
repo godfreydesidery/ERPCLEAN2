@@ -43,7 +43,8 @@ class UnvaluedIncreaseTest {
     private final InventoryGlPoster glPoster = mock(InventoryGlPoster.class);
     private final InventoryValuationServiceImpl valuation = new InventoryValuationServiceImpl(
             onHands, glPoster, mock(LocationResolver.class), mock(ScopeGuard.class),
-            mock(AuditService.class));
+            mock(AuditService.class),
+            mock(com.erp.modules.stock.repository.StockMovementRepository.class));
 
     @BeforeEach
     void principal() {

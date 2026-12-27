@@ -62,6 +62,8 @@ public class SupplierBillServiceImpl implements SupplierBillService {
     private final ScopeGuard                 scopeGuard;
     private final AuditService               audit;
 
+    private final com.erp.platform.common.tax.VatFacts vatFacts;
+
     public SupplierBillServiceImpl(SupplierBillRepository bills,
                                     SupplierBillLineRepository lines,
                                     SupplierRepository suppliers,
@@ -72,7 +74,9 @@ public class SupplierBillServiceImpl implements SupplierBillService {
                                     DirectReceiptRatificationGuard ratification,
                                     BillComparisonReader comparisons,
                                     ScopeGuard scopeGuard,
-                                    AuditService audit) {
+                                    AuditService audit,
+            com.erp.platform.common.tax.VatFacts vatFacts) {
+        this.vatFacts = vatFacts;
         this.bills               = bills;
         this.lines               = lines;
         this.suppliers           = suppliers;
@@ -165,6 +169,7 @@ public class SupplierBillServiceImpl implements SupplierBillService {
         BigDecimal vatAmount = anyLineVat
                 ? lineVatTotal
                 : (req.vatAmount() != null ? req.vatAmount() : BigDecimal.ZERO);
+        vatFacts.assertMayClaim(companyId, vatAmount);
         BigDecimal grossAmount = netAmount.add(vatAmount);
 
         SupplierBill bill = new SupplierBill(

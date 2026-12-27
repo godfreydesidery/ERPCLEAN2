@@ -91,6 +91,23 @@
                           <td>
                             <span class="mono small">{{ entry.line.productCode }}</span>
                             <br><span class="small text-muted">{{ entry.line.productName }}</span>
+                            @if (entry.include && allowBatchChoice()) {
+                              @if (entry.batches.length > 0) {
+                                <span class="d-block small">Batches: {{ batchSummary(entry) }}</span>
+                              }
+                              @if (entry.pickerProductUid; as productUid) {
+                                <app-line-batches [fieldId]="'batch_' + i" [product]="entry.line.productName"
+                                                  [productUid]="productUid" [quantity]="unitsOf(entry)"
+                                                  [current]="entry.batches" [busy]="saving()"
+                                                  (picked)="setBatches(i, $event)" (cancelled)="closeBatches(i)" />
+                              } @else {
+                                <button type="button" class="btn btn-sm btn-outline-secondary mt-1 d-block"
+                                        [disabled]="saving()" (click)="openBatches(i)"
+                                        [attr.aria-label]="'Choose batch for ' + entry.line.productName">
+                                  Choose batch
+                                </button>
+                              }
+                            }
                             @if (entry.line.serialTracked && entry.include) {
                               <div class="mt-2">
                                 <app-serial-numbers [fieldId]="'serials_' + i" [product]="entry.line.productName"
@@ -153,6 +170,15 @@
             </div>
           }
         </form>
+
+        @if (expiredPrompt(); as prompt) {
+          <app-manager-approval-dialog
+            [permissionCode]="expiredPermission"
+            [reason]="prompt.message"
+            title="Supervisor approval for expired stock"
+            (approved)="onExpiredApproved($event)"
+            (cancelled)="expiredPrompt.set(null)" />
+        }
       }
     }
   }

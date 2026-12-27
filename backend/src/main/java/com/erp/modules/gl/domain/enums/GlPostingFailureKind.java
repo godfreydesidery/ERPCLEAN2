@@ -19,6 +19,8 @@ public enum GlPostingFailureKind {
     SALE_VOID,
     /** InventoryGlPoster#postReceiptInNewTx — DR Inventory, CR GRNI. */
     STOCK_RECEIPT,
+    /** InventoryGlPoster#postFoodWasteInNewTx (ADR-0085) — DR Food waste, CR Inventory. */
+    FOOD_WASTE,
     /** InventoryGlPoster#postCogsInNewTx — DR COGS, CR Inventory. */
     SALE_COGS,
     /**

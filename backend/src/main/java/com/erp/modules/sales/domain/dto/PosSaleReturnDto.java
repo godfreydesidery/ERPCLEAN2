@@ -2,6 +2,7 @@ package com.erp.modules.sales.domain.dto;
 
 import com.erp.modules.sales.domain.enums.PosReturnDisposition;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -36,8 +37,23 @@ public record PosSaleReturnDto(
         String createdAt,
         List<LineDto> lines,
         /** The new sale when this return was one half of an exchange (ADR-0080); else null. */
-        String exchangeInvoiceUid
+        String exchangeInvoiceUid,
+        /** ADR-0086: what left the drawer. */
+        BigDecimal cashRefundAmount,
+        /** What is on vouchers afterwards: back on the old one plus any new refund voucher. */
+        BigDecimal voucherRefundAmount,
+        BigDecimal pointsRefundAmount,
+        int pointsTakenBack,
+        /** A new refund voucher's code; only in the answer to the request that made it. */
+        String voucherCode,
+        LocalDate voucherExpiresOn
 ) {
+
+    /** The code is as good as cash, so it never reaches a log. */
+    @Override
+    public String toString() {
+        return "PosSaleReturnDto[uid=" + uid + ", returnNo=" + returnNo + "]";
+    }
 
     /** One returned line, with the sold line's snapshot so the slip needs no second lookup. */
     public record LineDto(

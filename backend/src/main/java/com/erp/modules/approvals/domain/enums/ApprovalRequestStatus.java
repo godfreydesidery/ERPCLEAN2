@@ -23,4 +23,9 @@ public enum ApprovalRequestStatus {
     public boolean isTerminal() {
         return this == APPROVED || this == REJECTED || this == RECALLED || this == CANCELLED;
     }
+
+    /** Taken back without a verdict: the document may be submitted again (ADR-0084 B-2). */
+    public boolean isWithdrawn() {
+        return this == RECALLED || this == CANCELLED;
+    }
 }

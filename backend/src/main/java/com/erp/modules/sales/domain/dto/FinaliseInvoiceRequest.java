@@ -25,20 +25,27 @@ public record FinaliseInvoiceRequest(
          * server re-verifies that it names a real, active, different user who holds it in the
          * invoice's company. Clients that omit it see exactly the previous behaviour.
          */
-        @jakarta.validation.constraints.Size(max = 26) String creditOverrideAuthorisedByUid
+        @jakarta.validation.constraints.Size(max = 26) String creditOverrideAuthorisedByUid,
+        /** ADR-0087: what the dispenser says about the medicines; null for every other sale. */
+        @jakarta.validation.Valid SaleDispensingDto dispensing
 ) {
     /** Back-compat: finalise with no payment-terms override → use the customer default. */
     public FinaliseInvoiceRequest() {
-        this(null, null, null);
+        this(null, null, null, null);
     }
 
     /** Back-compat: callers that predate the below-cost policy (V93) supply no approval. */
     public FinaliseInvoiceRequest(String paymentTermsUid) {
-        this(paymentTermsUid, null, null);
+        this(paymentTermsUid, null, null, null);
     }
 
     /** Back-compat: callers that predate the credit-limit step-up (G-44) supply no approval. */
     public FinaliseInvoiceRequest(String paymentTermsUid, Boolean belowCostApproved) {
-        this(paymentTermsUid, belowCostApproved, null);
+        this(paymentTermsUid, belowCostApproved, null, null);
+    }
+
+    public FinaliseInvoiceRequest(String paymentTermsUid, Boolean belowCostApproved,
+                                  String creditOverrideAuthorisedByUid) {
+        this(paymentTermsUid, belowCostApproved, creditOverrideAuthorisedByUid, null);
     }
 }

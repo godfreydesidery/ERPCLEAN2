@@ -1,5 +1,6 @@
 package com.erp.modules.stock.service;
 
+import com.erp.modules.stock.domain.dto.BatchChoice;
 import com.erp.modules.stock.domain.enums.MovementType;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -68,6 +69,18 @@ public interface StockPostingService {
                 BigDecimal unitCostAmount, BigDecimal valueAmount,
                 Long costCentreValueId, Long departmentValueId,
                 Long projectId, Long projectTaskId);
+
+    /**
+     * As above, naming the batch to take from or put into (ADR-0083). A null {@code batch} follows the
+     * document, then earliest expiry first; see {@link StockBatchLedger}.
+     */
+    String post(Long companyId, Long branchId, Long locationId, Long productId,
+                BigDecimal quantity, MovementType movementType,
+                String sourceEventUid, String sourceDocumentType, String sourceDocumentUid,
+                String reasonCode, String note, Instant occurredAt, Long actorId,
+                BigDecimal unitCostAmount, BigDecimal valueAmount,
+                Long costCentreValueId, Long departmentValueId,
+                Long projectId, Long projectTaskId, BatchChoice batch);
 
     /**
      * Has a movement already been posted for this {@code (sourceEventUid, productId)} pair?

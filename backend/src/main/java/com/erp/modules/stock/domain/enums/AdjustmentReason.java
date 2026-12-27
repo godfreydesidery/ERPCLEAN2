@@ -31,6 +31,28 @@ public enum AdjustmentReason {
      */
     OPENING_STOCK,
 
+    /** Kitchen waste and voided cooked food; charged to food waste, never typed as an adjustment. */
+    WASTE,
+
+    /** Food eaten by staff; charged to staff meals, never typed as an adjustment. */
+    STAFF_MEAL,
+
     /** Any other reason — the free-text {@code note} should accompany this choice. */
     OTHER;
+
+    /**
+     * Whether a user may record this reason in this direction (ADR-0084 C-1). Lost, damaged and
+     * expired goods leave by write-off; a serial-tracked unit cannot be written off yet, so it
+     * still leaves here.
+     *
+     * @param mayCorrect the user holds {@code STOCK.COUNT.POST}
+     */
+    public boolean allowed(boolean decrease, boolean serialTracked, boolean mayCorrect) {
+        return switch (this) {
+            case COUNT_CORRECTION, RECEIPT_CORRECTION -> mayCorrect;
+            case OPENING_STOCK -> !decrease;
+            case WASTE, STAFF_MEAL -> false;
+            case DAMAGE, EXPIRY, SHRINKAGE, OTHER -> mayCorrect && (!decrease || serialTracked);
+        };
+    }
 }

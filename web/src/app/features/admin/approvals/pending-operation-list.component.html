@@ -1,0 +1,96 @@
+<section class="admin-page">
+  <header class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1><i class="bi bi-hourglass-split me-2" aria-hidden="true"></i>Waiting to Post</h1>
+      <p class="subtitle">
+        Supplier payments and journals that need approval. Once approved, open one and post it.
+      </p>
+    </div>
+  </header>
+
+  <div class="erp-form-grid mb-3">
+    @if (companies().length > 1) {
+      <div class="erp-field">
+        <label for="waitingCompany" class="form-label">Company</label>
+        <select id="waitingCompany" class="form-select"
+                [ngModel]="companyId()" (ngModelChange)="companyId.set($event); load(0)">
+          @for (c of companies(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+        </select>
+      </div>
+    }
+    <div class="erp-field">
+      <label for="waitingStatus" class="form-label">Status</label>
+      <select id="waitingStatus" class="form-select"
+              [ngModel]="status()" (ngModelChange)="status.set($event); load(0)">
+        <option value="PENDING">Not posted yet</option>
+        <option value="POSTED">Posted</option>
+        <option value="REJECTED">Rejected</option>
+        <option value="CANCELLED">Cancelled</option>
+        <option value="">All</option>
+      </select>
+    </div>
+    @if (types().length > 1) {
+      <div class="erp-field">
+        <label for="waitingType" class="form-label">Kind</label>
+        <select id="waitingType" class="form-select"
+                [ngModel]="documentType()" (ngModelChange)="documentType.set($event); load(0)">
+          <option value="">All</option>
+          @for (t of types(); track t) { <option [value]="t">{{ typeLabel(t) }}</option> }
+        </select>
+      </div>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <output class="text-muted d-flex align-items-center gap-2">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading…
+      </output>
+    }
+    @case ('error') {
+      <p class="text-danger" role="alert">
+        <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Could not load this list. Please try again.
+      </p>
+    }
+    @default {
+      @if (rows().length === 0) {
+        <div class="erp-empty">
+          <i class="bi bi-check2-circle" aria-hidden="true"></i> Nothing to show here.
+        </div>
+      } @else {
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Payments and journals sent for approval</caption>
+            <thead>
+              <tr>
+                <th scope="col">Entry</th>
+                <th scope="col">Kind</th>
+                <th scope="col" class="num">Amount</th>
+                <th scope="col">Entered by</th>
+                <th scope="col">Entered at</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (op of rows(); track op.uid) {
+                <tr>
+                  <td><a [routerLink]="['/admin/approvals/waiting/uid', op.uid]">{{ op.summary }}</a></td>
+                  <td>{{ typeLabel(op.documentType) }}</td>
+                  <td class="num">{{ op.currency }} {{ fmtMoney(op.amount) }}</td>
+                  <td>{{ op.createdByName || '—' }}</td>
+                  <td>{{ op.createdAt | appDate:'datetime' }}</td>
+                  <td>
+                    <span class="status-tag" [class]="'status-tag status-tag--' + statusOf(op).tone">
+                      <span class="status-tag__dot" aria-hidden="true"></span>{{ statusOf(op).label }}
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <app-paginator [meta]="meta()" label="Entries" (pageChange)="load($event)" />
+      }
+    }
+  }
+</section>

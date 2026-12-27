@@ -53,6 +53,7 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,6 +73,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
  * receives the DR Cash / CR Revenue posting → cash-equivalent balance increases.
  */
 class CashFlowIT extends PostgresIntegrationTest {
+
+    /** Sales are dated by the shop's day; the machine's own day differs from it for three hours a night in UTC. */
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Africa/Dar_es_Salaam");
 
     @Autowired private ReportingService        reportingService;
     @Autowired private SalesInvoiceService     salesInvoiceService;
@@ -174,8 +178,8 @@ class CashFlowIT extends PostgresIntegrationTest {
     void cashFlow_selfCheckTies_netChangeEqualsGlCashDelta() {
         finaliseAndDispatch();
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         CashFlowStatementDto cf = reportingService.cashFlow(
                 company.getId(), from, to, null, null);
@@ -196,8 +200,8 @@ class CashFlowIT extends PostgresIntegrationTest {
     void cashFlow_allThreeSectionsPresent() {
         finaliseAndDispatch();
 
-        LocalDate from = LocalDate.now().withDayOfMonth(1);
-        LocalDate to   = LocalDate.now();
+        LocalDate from = LocalDate.now(SHOP_ZONE).withDayOfMonth(1);
+        LocalDate to   = LocalDate.now(SHOP_ZONE);
 
         CashFlowStatementDto cf = reportingService.cashFlow(
                 company.getId(), from, to, null, null);

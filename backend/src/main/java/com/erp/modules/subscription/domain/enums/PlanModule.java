@@ -26,6 +26,9 @@ public enum PlanModule {
             List.of()),
     APPROVALS("Approvals", PlanCode.STANDARD, null, List.of("APPROVALS."), List.of()),
 
+    PHARMACY("Pharmacy (prescriptions and controlled medicines)", PlanCode.STANDARD, null,
+            List.of("PHARMACY."), List.of()),
+
     GENERAL_LEDGER("General ledger & financial statements", PlanCode.PREMIUM, null,
             List.of("GL.", "REPORT.BS.VIEW", "REPORT.PL.VIEW", "REPORT.CASHFLOW.VIEW",
                     "REPORT.LEDGER.VIEW"), List.of()),

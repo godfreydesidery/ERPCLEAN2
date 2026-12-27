@@ -64,6 +64,16 @@ class OperationsScreen extends StatelessWidget {
             tint: const Color(0xFFEB6834),
             onTap: () => onNavigate('adjust'),
           ),
+          if (AppScope.of(context).session.can('STOCK.VIEW')) ...[
+            const SizedBox(height: 10),
+            ActionTile(
+              icon: Icons.manage_search_rounded,
+              title: 'Find IMEI / serial number',
+              subtitle: 'Who bought it, when, and is it under warranty',
+              tint: const Color(0xFF7C7CD6),
+              onTap: () => onNavigate('imei'),
+            ),
+          ],
           const SizedBox(height: 22),
           const SectionLabel(text: 'MASTER DATA'),
           const SizedBox(height: 10),

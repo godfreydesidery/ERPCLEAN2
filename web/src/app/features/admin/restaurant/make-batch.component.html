@@ -1,0 +1,75 @@
+<form (ngSubmit)="save()" aria-label="Make a batch">
+  <div class="row g-2">
+    <div class="col-sm-8">
+      <label class="form-label" for="batchItem">Item <span class="text-danger" aria-hidden="true">*</span></label>
+      <app-uid-picker [id]="'batchItem'" name="batchItem" placeholder="Search item" [options]="[]" [search]="searchItems"
+                      [ngModel]="productUid()" (ngModelChange)="onProduct($event)" [disabled]="busy()" />
+      <p class="form-text small mb-0">Only items marked "Made in batches" on the product page are listed.</p>
+    </div>
+    <div class="col-sm-4">
+      <label class="form-label" for="batchQty">How many made <span class="text-danger" aria-hidden="true">*</span></label>
+      <input id="batchQty" name="batchQty" type="number" min="0" step="any" class="form-control"
+             [ngModel]="quantity()" (ngModelChange)="onQuantity($event)" [disabled]="busy()" />
+    </div>
+  </div>
+
+  @if (preview(); as p) {
+    <h3 class="h6 mt-3">Ingredients used</h3>
+    <p class="text-muted small">
+      Taken from {{ p.locationName }} for {{ qty(p.quantity) }} {{ p.unitName }}. Change a number if you used more or less.
+    </p>
+    <div class="erp-table-wrap mb-3">
+      <table class="erp-table">
+        <caption class="visually-hidden">Ingredients used</caption>
+        <thead>
+          <tr>
+            <th scope="col">Ingredient</th>
+            <th scope="col" class="num">In stock</th>
+            <th scope="col" class="num">Used</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of lines(); track l.productUid) {
+            <tr>
+              <td>
+                {{ l.productName }}
+                @if (l.missing > 0) {
+                  <div class="small text-danger">Short by {{ qty(l.missing) }} {{ l.unitName }}</div>
+                }
+              </td>
+              <td class="num">{{ qty(l.onHand) }} {{ l.unitName }}</td>
+              <td class="num">
+                <input type="number" min="0" step="any" class="form-control form-control-sm" style="max-width: 8rem; margin-left: auto"
+                       [name]="'used' + l.productUid" [attr.aria-label]="l.productName + ' used, in ' + l.unitName"
+                       [ngModel]="l.used" (ngModelChange)="setUsed(l.productUid, $event)" [disabled]="busy()" />
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="row g-2">
+      <div class="col-sm-4">
+        <label class="form-label" for="batchLot">Batch number</label>
+        <input id="batchLot" name="batchLot" class="form-control" maxlength="60" autocomplete="off" placeholder="Given by the system"
+               [ngModel]="lotNumber()" (ngModelChange)="lotNumber.set($event)" />
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="batchExpiry">Use before</label>
+        <input id="batchExpiry" name="batchExpiry" type="date" class="form-control"
+               [ngModel]="expiryDate()" (ngModelChange)="expiryDate.set($event)" />
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="batchNote">Note</label>
+        <input id="batchNote" name="batchNote" class="form-control" maxlength="255" autocomplete="off"
+               [ngModel]="note()" (ngModelChange)="note.set($event)" />
+      </div>
+    </div>
+  }
+
+  @if (error(); as msg) { <p class="text-danger small mt-2 mb-0" role="alert">{{ msg }}</p> }
+  <div class="app-modal__actions">
+    <button type="button" class="btn btn-outline-secondary" (click)="cancelled.emit()" [disabled]="busy()">Close</button>
+    <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ preview() ? 'Save batch' : 'Show ingredients' }}</button>
+  </div>
+</form>

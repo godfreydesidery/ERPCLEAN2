@@ -376,6 +376,7 @@ public class BulkImportService {
         if (e instanceof IllegalArgumentException
                 || e instanceof com.erp.platform.common.api.AccountingSetupException
                 || e instanceof NotFoundException
+                || e instanceof com.erp.platform.common.api.ForbiddenException
                 || e instanceof ConflictException) {
             String m = e.getMessage();
             if (m != null && !m.isBlank()) {

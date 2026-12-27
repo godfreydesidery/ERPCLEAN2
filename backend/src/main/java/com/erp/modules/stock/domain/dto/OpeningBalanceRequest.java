@@ -23,8 +23,18 @@ public record OpeningBalanceRequest(
          * cost. Applied through the one-time opening valuation in the same transaction, which needs
          * {@code INVENTORY.OPENING.SET}.
          */
-        @DecimalMin(value = "0", inclusive = true) BigDecimal unitCost
+        @DecimalMin(value = "0", inclusive = true) BigDecimal unitCost,
+        /** ADR-0083: the batch this stock belongs to. Null = no batch. */
+        @jakarta.validation.constraints.Size(max = 60) String lotNumber,
+        java.time.LocalDate manufactureDate,
+        java.time.LocalDate expiryDate
 ) {
+
+    /** Back-compatible form predating batches. */
+    public OpeningBalanceRequest(String productUid, BigDecimal quantity, String note, String unitUid,
+                                 BigDecimal unitCost) {
+        this(productUid, quantity, note, unitUid, unitCost, null, null, null);
+    }
 
     /** Pre-STK-08 shape: quantity in base units, cost from the product. */
     public OpeningBalanceRequest(String productUid, BigDecimal quantity, String note) {

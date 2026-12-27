@@ -28,6 +28,8 @@ function setup(opts: { total?: number; canManage?: boolean; grn?: string } = {})
   const labels = {
     rows: vi.fn((_c: string, ids: string[]) => of(ids.map((id) => row(id, id === '1' ? '6001087340014' : null)))),
     pdf: vi.fn(() => of(new Blob(['%PDF']))),
+    changedSince: vi.fn((_c: string, _s: string, after: string | null, _l: number) =>
+      of(after ? { productIds: ['3'], nextAfterId: null } : { productIds: ['1', '2'], nextAfterId: '2' })),
   };
   const purchases = {
     getReceiptByUid: vi.fn(() => of({
@@ -70,6 +72,38 @@ describe('ProductLabelsComponent', () => {
     const { c } = setup({ grn: 'GRN1' });
     expect(c.kind()).toBe('BARCODE');
     expect(c.rows().map((r) => [r.productId, r.copies])).toEqual([['1', 30], ['2', 2]]);
+  });
+
+  it('adds items whose price changed, and a long list in parts', () => {
+    const { fixture, c, labels } = setup();
+    c.setSince('2026-12-01');
+    c.addChanged();
+    expect(labels.changedSince).toHaveBeenCalledWith('10', '2026-12-01', null, 500);
+    expect(c.rows().map((r) => r.productId)).toEqual(['1', '2']);
+    expect(c.message()).toContain('more changed prices');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Add next changed prices');
+    c.rows.set([]);
+    c.addChanged();
+    expect(labels.changedSince).toHaveBeenLastCalledWith('10', '2026-12-01', '2', 500);
+    expect(c.rows().map((r) => r.productId)).toEqual(['3']);
+    expect(c.message()).toBe('');
+    c.setSince('2026-11-01');
+    c.addChanged();
+    expect(labels.changedSince).toHaveBeenLastCalledWith('10', '2026-11-01', null, 499);
+  });
+
+  it('says when no price changed, and starts again if the items could not be loaded', () => {
+    const { c, labels } = setup();
+    c.setSince('2026-12-01');
+    labels.rows.mockReturnValueOnce(throwError(() => new Error('x')));
+    c.addChanged();
+    expect(c.changedAfter()).toBeNull();
+    expect(c.message()).toContain('Could not load prices');
+    labels.changedSince.mockReturnValueOnce(of({ productIds: [], nextAfterId: null }));
+    c.addChanged();
+    expect(c.message()).toContain('No prices changed');
+    expect(c.busy()).toBe(false);
   });
 
   it('will not print barcode labels until every item has a barcode', () => {

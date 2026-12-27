@@ -16,6 +16,8 @@ public interface RestaurantOrderRepository extends JpaRepository<RestaurantOrder
 
     Optional<RestaurantOrder> findByCompanyIdAndUid(Long companyId, String uid);
 
+    Optional<RestaurantOrder> findByCompanyIdAndId(Long companyId, Long id);
+
     /**
      * The order row, locked for the rest of the transaction. Every action that changes an order
      * (add, send, void, bill, pay) takes this lock first, so two devices pressing Send at once
@@ -25,6 +27,10 @@ public interface RestaurantOrderRepository extends JpaRepository<RestaurantOrder
     @Query("SELECT o FROM RestaurantOrder o WHERE o.companyId = :companyId AND o.uid = :uid")
     Optional<RestaurantOrder> findByCompanyIdAndUidForUpdate(@Param("companyId") Long companyId,
                                                              @Param("uid") String uid);
+
+    /** The order a till opened without internet under its own key (V141, ADR-0085 D-3). */
+    Optional<RestaurantOrder> findByCompanyIdAndOfflineClientKey(Long companyId,
+                                                                 String offlineClientKey);
 
     /** Company-scoped batch lookup (kitchen tickets). */
     List<RestaurantOrder> findByCompanyIdAndIdIn(Long companyId, Collection<Long> ids);

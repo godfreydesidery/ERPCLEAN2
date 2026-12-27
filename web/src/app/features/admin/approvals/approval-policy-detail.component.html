@@ -62,7 +62,7 @@
             <div class="erp-form-grid">
               <div class="erp-field">
                 <span class="erp-field__label-text">Document Type</span>
-                <span class="mono">{{ p.documentType }}</span>
+                <span>{{ docTypeLabel(p.documentType) }}</span>
               </div>
               <div class="erp-field">
                 <span class="erp-field__label-text">Scope</span>
@@ -127,9 +127,11 @@
                     <label for="fDocumentType">
                       Document Type <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="fDocumentType" name="fDocumentType" type="text" class="form-control"
-                           [ngModel]="fDocumentType()" (ngModelChange)="fDocumentType.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                    <select id="fDocumentType" name="fDocumentType" class="form-select"
+                            [ngModel]="fDocumentType()" (ngModelChange)="fDocumentType.set($event)"
+                            [disabled]="saving()">
+                      @for (o of documentTypes(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+                    </select>
                   </div>
                   <div class="erp-field">
                     <label for="fName">

@@ -19,6 +19,7 @@ class PosTill {
     this.openSessionCashierName,
     this.openSessionOpenedAt,
     this.offlineAllowed = false,
+    this.restaurantOfflineMain,
     this.mobileUserId,
   });
 
@@ -54,6 +55,11 @@ class PosTill {
   /// the server is unreachable. False against a server that predates it, so an
   /// older ERP never sees a till go offline.
   final bool offlineAllowed;
+
+  /// ERP ADR-0085 D-1: this till runs the branch's restaurant while the server
+  /// is unreachable; every other device waits. Null against a server that does
+  /// not know it: the restaurant then stops without internet, as before.
+  final bool? restaurantOfflineMain;
 
   /// ERP ADR-0074: set when this is a phone till (Mobile POS in the OrbixHQ
   /// app). Only that user may open or sell on it, so the till picker leaves it
@@ -93,6 +99,9 @@ class PosTill {
         openSessionCashierName: asStr(j['openSessionCashierName']),
         openSessionOpenedAt: asDate(j['openSessionOpenedAt']),
         offlineAllowed: asBool(j['offlineAllowed']),
+        restaurantOfflineMain: j['restaurantOfflineMain'] == null
+            ? null
+            : asBool(j['restaurantOfflineMain']),
         mobileUserId: asStr(j['mobileUserId']),
       );
 
@@ -113,6 +122,7 @@ class PosTill {
         'openSessionCashierName': openSessionCashierName,
         'openSessionOpenedAt': openSessionOpenedAt?.toUtc().toIso8601String(),
         'offlineAllowed': offlineAllowed,
+        'restaurantOfflineMain': ?restaurantOfflineMain,
         'mobileUserId': mobileUserId,
       };
 
@@ -133,6 +143,7 @@ class PosTill {
         openSessionCashierName: null,
         openSessionOpenedAt: sessionUid == null ? null : openedAt,
         offlineAllowed: offlineAllowed,
+        restaurantOfflineMain: restaurantOfflineMain,
         mobileUserId: mobileUserId,
       );
 }
@@ -155,6 +166,12 @@ class PosSession {
     required this.varianceAmount,
     required this.notes,
     this.figuresKnown = true,
+    this.safeAccountName,
+    this.countByDenomination = false,
+    this.supportsCounts = false,
+    this.needsVarianceReason = false,
+    this.varianceReason,
+    this.counts = const [],
   });
 
   final String id;
@@ -171,6 +188,30 @@ class PosSession {
   final double? expectedCashAmount;
   final double? varianceAmount;
   final String? notes;
+
+  /// The safe this till drops cash into (ERP ADR-0084 A-1). Null = no safe, or
+  /// an older server: the till then offers no safe drop and no float top-up.
+  final String? safeAccountName;
+
+  bool get hasSafe => safeAccountName != null && safeAccountName!.trim().isNotEmpty;
+
+  /// The company counts the drawer by note and coin at close. The setting lives
+  /// in the sales settings, which only a manager may read, so the till takes it
+  /// from the session.
+  final bool countByDenomination;
+
+  /// True when the server knows ADR-0084 (counts per payment type at close and
+  /// a reason at reconcile). It always sends `safeAccountName`, null or not; an
+  /// older server sends none of these keys and gets the request it knows.
+  final bool supportsCounts;
+
+  /// The cash difference is above the company's limit, so reconciling needs a
+  /// reason. Sent only to someone who may reconcile.
+  final bool needsVarianceReason;
+  final String? varianceReason;
+
+  /// What was counted at close, per payment type.
+  final List<SessionCount> counts;
 
   /// False only for [PosSession.fromOpenTill] — a shift resumed without ever
   /// reading the session. The uid and the OPEN status are the till's own facts
@@ -222,7 +263,73 @@ class PosSession {
         expectedCashAmount: asNum(j['expectedCashAmount']),
         varianceAmount: asNum(j['varianceAmount']),
         notes: asStr(j['notes']),
+        safeAccountName: asStr(j['safeAccountName']),
+        countByDenomination: asBool(j['countByDenomination']),
+        supportsCounts: j.containsKey('safeAccountName') ||
+            j.containsKey('counts') ||
+            j.containsKey('countByDenomination'),
+        needsVarianceReason: asBool(j['needsVarianceReason']),
+        varianceReason: asStr(j['varianceReason']),
+        counts: SessionCount.listFrom(j['counts']),
       );
+}
+
+/// How many of one note or coin were counted.
+typedef CashDenomination = ({int value, int quantity});
+
+/// The counted total of one payment type at close (ERP ADR-0084 A-5).
+class SessionCount {
+  const SessionCount({
+    required this.tenderType,
+    required this.amount,
+    this.systemAmount,
+    this.denominations = const [],
+  });
+
+  final TenderType tenderType;
+
+  /// What the cashier counted.
+  final double amount;
+
+  /// What the system had. Null when the server withheld it (blind count).
+  final double? systemAmount;
+  final List<CashDenomination> denominations;
+
+  /// The `counts` entry of a close request.
+  Map<String, dynamic> toJson() => {
+        'tenderType': tenderType.wire,
+        'amount': amount,
+        if (denominations.isNotEmpty)
+          'denominations': [
+            for (final d in denominations) {'value': d.value, 'quantity': d.quantity}
+          ],
+      };
+
+  /// A payment type this till does not know is left out: read as cash (the
+  /// usual fallback) it would misstate the drawer.
+  static List<SessionCount> listFrom(dynamic v) => [
+        for (final j in asList(v, (m) => m))
+          if (TenderType.values.any((t) => t.wire == asStr(j['tenderType'])))
+            SessionCount(
+              tenderType: TenderType.fromWire(asStr(j['tenderType'])),
+              amount: asNumOr(j['amount'] ?? j['countedAmount']),
+              systemAmount: asNum(j['systemAmount'] ?? j['expectedAmount']),
+            ),
+      ];
+}
+
+/// The reply to a safe drop or a float top-up (ERP ADR-0084 A-2 / A-3).
+class SafeTransfer {
+  const SafeTransfer({required this.uid, required this.amount});
+
+  final String uid;
+
+  /// What the server recorded. A retry replays the first entry, so this is the
+  /// amount to show, not what is typed in the form. Null if it named none.
+  final double? amount;
+
+  factory SafeTransfer.fromJson(Map<String, dynamic> j) =>
+      SafeTransfer(uid: asStrOr(j['uid']), amount: asNum(j['amount']));
 }
 
 /// One tender-type subtotal within an X/Z-read breakdown (`TenderSubtotalDto`).
@@ -266,6 +373,45 @@ class PayoutSubtotal {
         amount: asNumOr(j['amount']),
         count: asIntOr(j['count']),
       );
+}
+
+List<PayoutSubtotal> _withoutSafeDrops(List<PayoutSubtotal> all) => [
+      for (final s in all)
+        if (s.payoutType != PosPayoutType.safeDrop) s
+    ];
+
+/// Booking deposits taken in cash (ERP ADR-0085): what the expected cash holds
+/// beyond the float, the top-ups, the sales, the cash tips and the payouts. Only
+/// from a server that sends its tips: an older one takes no deposits either.
+double _depositCash(Map<String, dynamic> j) {
+  final expected = asNum(j['expectedCashAmount']);
+  if (expected == null || j['tips'] is! List) return 0;
+  final explained = asNumOr(j['openingFloatAmount']) +
+      asNumOr(j['topUpTotal']) +
+      asNumOr(j['cashTenderAmount']) +
+      _cashOf(asList(j['tips'], TenderSubtotal.fromJson)) -
+      asNumOr(j['totalPayoutsNetAmount']);
+  final rest = ((expected - explained) * 100).round() / 100;
+  return rest > 0 ? rest : 0;
+}
+
+double _cashOf(List<TenderSubtotal> all) => all
+    .where((s) => s.tenderType == TenderType.cash)
+    .fold(0, (sum, s) => sum + s.amount);
+
+/// `safeDropTotal`, or the SAFE_DROP payout subtotal if only that was sent.
+double _safeDropTotal(Map<String, dynamic> j) =>
+    asNum(j['safeDropTotal']) ??
+    asList(j['payoutSubtotals'], PayoutSubtotal.fromJson)
+        .where((s) => s.payoutType == PosPayoutType.safeDrop)
+        .fold<double>(0, (sum, s) => sum + s.amount);
+
+/// The payouts total counts the safe drops too; take them off so the two lines
+/// together equal the cash that left the drawer.
+double _otherPayouts(double total, List<PayoutSubtotal> subtotals, double safeDrops) {
+  if (safeDrops == 0) return total;
+  if (subtotals.isEmpty) return total - safeDrops;
+  return _withoutSafeDrops(subtotals).fold<double>(0, (sum, s) => sum + s.amount);
 }
 
 /// One recorded cash payout (`PosPayoutDto`, K8) — the row a drawer-expense
@@ -319,6 +465,11 @@ class XRead {
     required this.invoiceCount,
     required this.tenderSubtotals,
     this.payoutSubtotals = const [],
+    this.safeDropTotal = 0,
+    this.topUpTotal = 0,
+    this.tips = const [],
+    this.depositCashTaken = 0,
+    this.counts = const [],
   });
 
   final String sessionUid;
@@ -338,6 +489,29 @@ class XRead {
   /// which prints as a single "Payouts" line — the old behaviour, not an error.
   final List<PayoutSubtotal> payoutSubtotals;
 
+  /// Cash moved from the drawer to the safe, and from the safe to the drawer
+  /// (ERP ADR-0084 A-4). Zero against an older server.
+  final double safeDropTotal;
+  final double topUpTotal;
+
+  /// What was counted at close, per payment type. Empty before the close and
+  /// against an older server.
+  final List<SessionCount> counts;
+
+  /// Payouts without the safe drops, which have their own line.
+  double get otherPayoutsAmount => _otherPayouts(totalPayoutsNetAmount, payoutSubtotals, safeDropTotal);
+  List<PayoutSubtotal> get otherPayoutSubtotals => _withoutSafeDrops(payoutSubtotals);
+
+  /// Tips by payment type (ERP ADR-0085 A-5): in no sales figure, but the cash
+  /// ones are in the expected cash. Empty against an older server.
+  final List<TenderSubtotal> tips;
+  double get tipsTotal => tips.fold(0, (sum, s) => sum + s.amount);
+  double get cashTips => _cashOf(tips);
+
+  /// Booking deposits taken in cash: in the expected cash, not a sale. 0 when
+  /// there were none, or the expected cash was withheld.
+  final double depositCashTaken;
+
   factory XRead.fromJson(Map<String, dynamic> j) => XRead(
         sessionUid: asStrOr(j['sessionUid']),
         openedAt: asDate(j['openedAt']),
@@ -349,6 +523,11 @@ class XRead {
         invoiceCount: asIntOr(j['invoiceCount']),
         tenderSubtotals: asList(j['tenderSubtotals'], TenderSubtotal.fromJson),
         payoutSubtotals: asList(j['payoutSubtotals'], PayoutSubtotal.fromJson),
+        safeDropTotal: _safeDropTotal(j),
+        topUpTotal: asNumOr(j['topUpTotal']),
+        tips: asList(j['tips'], TenderSubtotal.fromJson),
+        depositCashTaken: _depositCash(j),
+        counts: SessionCount.listFrom(j['counts']),
       );
 }
 
@@ -374,6 +553,11 @@ class ZRead {
     required this.invoiceCount,
     required this.tenderSubtotals,
     this.payoutSubtotals = const [],
+    this.safeDropTotal = 0,
+    this.topUpTotal = 0,
+    this.tips = const [],
+    this.depositCashTaken = 0,
+    this.counts = const [],
     this.breakdown,
   });
 
@@ -398,6 +582,29 @@ class ZRead {
   /// Payouts broken down by type (P3). Empty against an older server.
   final List<PayoutSubtotal> payoutSubtotals;
 
+  /// Cash moved from the drawer to the safe, and from the safe to the drawer
+  /// (ERP ADR-0084 A-4). Zero against an older server.
+  final double safeDropTotal;
+  final double topUpTotal;
+
+  /// What was counted at close, per payment type. Empty before the close and
+  /// against an older server.
+  final List<SessionCount> counts;
+
+  /// Payouts without the safe drops, which have their own line.
+  double get otherPayoutsAmount => _otherPayouts(totalPayoutsNetAmount, payoutSubtotals, safeDropTotal);
+  List<PayoutSubtotal> get otherPayoutSubtotals => _withoutSafeDrops(payoutSubtotals);
+
+  /// Tips by payment type (ERP ADR-0085 A-5): in no sales figure, but the cash
+  /// ones are in the expected cash. Empty against an older server.
+  final List<TenderSubtotal> tips;
+  double get tipsTotal => tips.fold(0, (sum, s) => sum + s.amount);
+  double get cashTips => _cashOf(tips);
+
+  /// Booking deposits taken in cash: in the expected cash, not a sale. 0 when
+  /// there were none, or the expected cash was withheld.
+  final double depositCashTaken;
+
   factory ZRead.fromJson(Map<String, dynamic> j) => ZRead(
         sessionUid: asStrOr(j['sessionUid']),
         openedAt: asDate(j['openedAt']),
@@ -413,6 +620,11 @@ class ZRead {
         invoiceCount: asIntOr(j['invoiceCount']),
         tenderSubtotals: asList(j['tenderSubtotals'], TenderSubtotal.fromJson),
         payoutSubtotals: asList(j['payoutSubtotals'], PayoutSubtotal.fromJson),
+        safeDropTotal: _safeDropTotal(j),
+        topUpTotal: asNumOr(j['topUpTotal']),
+        tips: asList(j['tips'], TenderSubtotal.fromJson),
+        depositCashTaken: _depositCash(j),
+        counts: SessionCount.listFrom(j['counts']),
         breakdown: j['breakdown'] is Map
             ? ZReadBreakdown.fromJson(asMap(j['breakdown']))
             : null,

@@ -2,6 +2,8 @@ package com.erp.modules.approvals.repository;
 
 import com.erp.modules.approvals.domain.entity.ApprovalRequest;
 import com.erp.modules.approvals.domain.enums.ApprovalRequestStatus;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -20,6 +22,8 @@ public interface ApprovalRequestRepository extends JpaRepository<ApprovalRequest
     /** Idempotency lookup — the synchronous gate and re-submit detection (BR-APR-08, D-7). */
     Optional<ApprovalRequest> findByCompanyIdAndDocumentTypeAndDocumentUid(
             Long companyId, String documentType, String documentUid);
+
+    List<ApprovalRequest> findByCompanyIdAndDocumentUidIn(Long companyId, Collection<String> documentUids);
 
     Page<ApprovalRequest> findByCompanyId(Long companyId, Pageable pageable);
 

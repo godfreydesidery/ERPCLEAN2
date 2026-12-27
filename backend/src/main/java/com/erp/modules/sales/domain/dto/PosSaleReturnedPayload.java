@@ -27,8 +27,25 @@ public record PosSaleReturnedPayload(
         BigDecimal netAmount,
         BigDecimal vatAmount,
         BigDecimal grossAmount,
-        List<LineItem> lines
+        List<LineItem> lines,
+        /** ADR-0085 A-4: the service charge inside {@code netAmount}; absent when there is none. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal serviceChargeNetAmount,
+        /** ADR-0086: the part of the refund that went to a voucher; absent when none did. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal voucherRefundAmount,
+        /** ADR-0086: the part given back as points; absent when none was. */
+        @JsonInclude(JsonInclude.Include.NON_NULL) BigDecimal pointsRefundAmount
 ) {
+
+    /** A return refunded in cash alone. */
+    public PosSaleReturnedPayload(String returnUid, String returnNumber, String invoiceUid,
+                                  String invoiceNumber, Long companyId, Long branchId,
+                                  String currency, Instant returnedAt, BigDecimal netAmount,
+                                  BigDecimal vatAmount, BigDecimal grossAmount,
+                                  List<LineItem> lines, BigDecimal serviceChargeNetAmount) {
+        this(returnUid, returnNumber, invoiceUid, invoiceNumber, companyId, branchId, currency,
+                returnedAt, netAmount, vatAmount, grossAmount, lines, serviceChargeNetAmount,
+                null, null);
+    }
 
     /**
      * @param productId       the SOLD line's product (a kit/recipe is exploded by stock, not here)

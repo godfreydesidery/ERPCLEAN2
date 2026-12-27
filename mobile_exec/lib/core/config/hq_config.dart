@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/brand.dart';
+
 /// Per-install configuration. The `/api/v1` path is identical in every
 /// environment, so only scheme+host+port is configurable.
 ///
@@ -49,9 +51,37 @@ class HqConfig {
     return _trim(v);
   }
 
+  /// True for a customer app built for an `https://` server (G-05): it never
+  /// talks to a plain `http://` address, where the password could be read on
+  /// the way. The generic app and a customer still on `http://` are not
+  /// restricted — a shop's own server on its local network has no certificate.
+  /// (Android's cleartext setting does not cover Dart's own sockets, so the
+  /// rule has to live here too.)
+  static bool get httpsOnly =>
+      !Brand.isOrbix && defaultHost.startsWith('https://');
+
   static Future<HqConfig> load() async {
     final p = await SharedPreferences.getInstance();
-    return HqConfig(baseHost: p.getString(_kHost) ?? defaultHost);
+    return HqConfig(baseHost: startingHost(p.getString(_kHost)));
+  }
+
+  /// The address to start on. A phone updated from a build that used `http://`
+  /// may have that old address saved; an https-only app drops it for its own.
+  static String startingHost(
+    String? saved, {
+    String fallback = defaultHost,
+    bool? secureOnly,
+  }) {
+    if (saved == null) return fallback;
+    return refusalFor(saved, secureOnly: secureOnly) == null ? saved : fallback;
+  }
+
+  /// Why [host] can't be used by this app, or null when it can.
+  static String? refusalFor(String host, {bool? secureOnly}) {
+    final secure = _trim(host).toLowerCase().startsWith('https://');
+    if (secure || !(secureOnly ?? httpsOnly)) return null;
+    return 'This app only connects to a secure address. '
+        'It must start with https://';
   }
 
   Future<void> save() async {

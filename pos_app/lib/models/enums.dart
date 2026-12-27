@@ -3,6 +3,8 @@
 // free text.
 
 import '../l10n/l10n.dart';
+import 'offers.dart';
+import 'pharmacy.dart';
 
 /// `TenderType` — CASH / MOBILE_MONEY / CHEQUE / CARD (sales enums).
 enum TenderType {
@@ -12,13 +14,25 @@ enum TenderType {
   card('CARD', 'Card'),
 
   /// Given away (V110): needs a manager's discount approval; no money moves.
-  complimentary('COMPLIMENTARY', 'Complimentary');
+  complimentary('COMPLIMENTARY', 'Complimentary'),
+
+  /// A booking deposit used on a bill (ERP ADR-0085 C-2). Put on the sale by the
+  /// server only: it is read and printed here, never offered or sent.
+  deposit('DEPOSIT', 'Deposit'),
+
+  /// A gift voucher and customer points (ERP ADR-0086): put on the payment by
+  /// their own buttons, never keyed as an amount.
+  voucher('VOUCHER', 'Voucher'),
+  points('POINTS', 'Points');
 
   const TenderType(this.wire, this.label);
   final String wire;
 
   /// English name — printed documents and English-only callers.
   final String label;
+
+  /// The types a cashier can choose at payment.
+  static const List<TenderType> selectable = [cash, mobileMoney, cheque, card, complimentary];
 
   /// The name in the strings [t] (on screen: `context.l10n` / `L10n.ui`).
   String labelIn(AppLocalizations t) => switch (this) {
@@ -27,19 +41,31 @@ enum TenderType {
         cheque => t.enumLabelTenderCheque,
         card => t.enumLabelTenderCard,
         complimentary => t.enumLabelTenderComplimentary,
+        deposit => t.enumLabelTenderDeposit,
+        voucher => t.enumLabelTenderVoucher,
+        points => t.enumLabelTenderPoints,
       };
 
   static TenderType fromWire(String? w) =>
       TenderType.values.firstWhere((t) => t.wire == w, orElse: () => cash);
 }
 
-/// `PosPayoutType` — REFUND / PAID_OUT / EXPENSE. All subtract from expected
-/// cash. EXPENSE is recorded only through the till-expense form (its own
-/// endpoint and permission); the Cash payout dialog offers the other two.
+/// `PosPayoutType` — REFUND / PAID_OUT / EXPENSE / SAFE_DROP. All subtract from
+/// expected cash. EXPENSE is recorded only through the till-expense form and
+/// SAFE_DROP only through the safe-drop form (each its own endpoint).
 enum PosPayoutType {
   refund('REFUND', 'Refund'),
   paidOut('PAID_OUT', 'Paid out'),
-  expense('EXPENSE', 'Expense');
+  expense('EXPENSE', 'Expense'),
+
+  /// Cash moved from the drawer to the till's safe (ERP ADR-0084 A-2).
+  safeDrop('SAFE_DROP', 'Safe drop'),
+
+  /// Tips given to a waiter from the drawer (ERP ADR-0085 A-5).
+  tipPayout('TIP_PAYOUT', 'Tips paid to waiters'),
+
+  /// A booking deposit given back in cash (ERP ADR-0085 C-2).
+  depositRefund('DEPOSIT_REFUND', 'Deposits given back');
 
   const PosPayoutType(this.wire, this.label);
   final String wire;
@@ -52,6 +78,9 @@ enum PosPayoutType {
         refund => t.enumLabelPayoutRefund,
         paidOut => t.enumLabelPayoutPaidOut,
         expense => t.enumLabelPayoutExpense,
+        safeDrop => t.enumLabelPayoutSafeDrop,
+        tipPayout => t.enumLabelPayoutTips,
+        depositRefund => t.enumLabelPayoutDepositRefund,
       };
 
   /// Unknown types fall back to PAID_OUT: a payout the client cannot name is
@@ -84,8 +113,20 @@ bool refusalOffersDiscountApproval({
 }) =>
     status == PosSaleFlowStatus.rejected &&
     errorCode != kNotOnBranchMenu &&
+    !isSoldOutRefusal(errorCode) &&
     !isCreditRefusal(errorCode) &&
+    !isDispensingRefusal(errorCode) &&
+    errorCode != kPriceChanged &&
+    errorCode != kOffersOff &&
     hasUnapprovedDiscount;
+
+/// The item is on today's sold-out list, or fewer are left than were asked for
+/// (ERP ADR-0085 A-1). The message names the item and how many are left.
+const String kSoldOut = 'SOLD_OUT';
+const String kOnlyNLeft = 'ONLY_N_LEFT';
+
+bool isSoldOutRefusal(String? errorCode) =>
+    errorCode == kSoldOut || errorCode == kOnlyNLeft;
 
 // G-44: the refusing rules of a sale put on the customer's account.
 

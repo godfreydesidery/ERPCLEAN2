@@ -123,7 +123,7 @@ class ApPaymentRatificationGateTest {
                 glPosting, glConfig, cashBankAccountResolver, mock(CashBankAccountRepository.class),
                 cashTxnRecorder, whtCapture,
                 fxConversion, new DirectReceiptRatificationGuard(purchaseMatchReader),
-                scopeGuard, audit);
+                scopeGuard, audit, mock(com.erp.modules.approvals.service.ApprovalRequirement.class));
 
         RequestContext.set(new RequestContext.Principal(
                 1L, "ap@test.com", false, COMPANY_ID, BRANCH_ID, null));

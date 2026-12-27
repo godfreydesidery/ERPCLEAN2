@@ -4,9 +4,11 @@ import com.erp.modules.sales.domain.dto.AddInvoiceLineRequest;
 import com.erp.modules.sales.domain.dto.AddPaymentRequest;
 import com.erp.modules.sales.domain.dto.CreateSalesInvoiceRequest;
 import com.erp.modules.sales.domain.dto.FinaliseInvoiceRequest;
+import com.erp.modules.sales.domain.dto.MarkInvoiceExportRequest;
 import com.erp.modules.sales.domain.dto.OverrideLinePriceRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
+import com.erp.modules.sales.domain.dto.SetLineBatchesRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoicePaymentDto;
 import com.erp.modules.sales.domain.dto.SetLineSerialsRequest;
 import com.erp.modules.sales.domain.dto.UpdateInvoiceLineRequest;
@@ -130,6 +132,13 @@ public class SalesInvoiceController {
         salesInvoiceService.cancelDraft(uid, reason);
     }
 
+    /** ADR-0086: re-price a counter invoice draft for the offers running now. */
+    @PostMapping("/uid/{uid}/refresh-offers")
+    @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.CREATE')")
+    public SalesInvoiceDto refreshOffers(@PathVariable String uid) {
+        return salesInvoiceService.refreshOffers(uid);
+    }
+
     // -------------------------------------------------------------------------
     // Lines
     // -------------------------------------------------------------------------
@@ -168,11 +177,27 @@ public class SalesInvoiceController {
         return salesInvoiceService.setLineSerials(uid, lineUid, request.serialNumbers());
     }
 
+    /** ADR-0083: the batches of a DRAFT line, replacing any there; none = automatic. */
+    @PutMapping("/uid/{uid}/lines/{lineUid}/batches")
+    @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.CREATE')")
+    public SalesInvoiceLineDto setLineBatches(@PathVariable String uid, @PathVariable String lineUid,
+                                              @Valid @RequestBody SetLineBatchesRequest request) {
+        return salesInvoiceService.setLineBatches(uid, lineUid, request);
+    }
+
     @DeleteMapping("/uid/{uid}/lines/{lineUid}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.CREATE')")
     public void removeLine(@PathVariable String uid, @PathVariable String lineUid) {
         salesInvoiceService.removeLine(uid, lineUid);
+    }
+
+    /** Mark a draft as an export sale, taking its VAT off (ADR-0082). */
+    @PostMapping("/uid/{uid}/export")
+    @PreAuthorize("@perm.scoped(#uid,'invoice','SALES.INVOICE.OVERRIDE')")
+    public SalesInvoiceDto markExport(@PathVariable String uid,
+                                      @Valid @RequestBody MarkInvoiceExportRequest request) {
+        return salesInvoiceService.markExport(uid, request);
     }
 
     /** Override a draft line's unit price (FR-SALES-08, BR-SALES-09) — requires SALES.INVOICE.OVERRIDE. */

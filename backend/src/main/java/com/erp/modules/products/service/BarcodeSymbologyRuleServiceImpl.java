@@ -36,6 +36,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class BarcodeSymbologyRuleServiceImpl implements BarcodeSymbologyRuleService {
 
+    /** The longest barcode a product can carry. */
+    private static final int MAX_LABEL_LENGTH = 64;
+
+    /** The most digits that always fit the number {@link #decode} reads. */
+    private static final int MAX_VALUE_LENGTH = 18;
+
     private final BarcodeSymbologyRuleRepository rules;
     private final CompanyRepository companies;
     private final ScopeGuard scopeGuard;
@@ -59,10 +65,12 @@ public class BarcodeSymbologyRuleServiceImpl implements BarcodeSymbologyRuleServ
     public BarcodeSymbologyRuleDto create(CreateBarcodeSymbologyRuleRequest req) {
         Long companyId = resolveCompanyId(req.companyUid());
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        assertReadable(req.prefix(), req.itemCodeStart(), req.itemCodeLength(),
+                req.valueStart(), req.valueLength(), req.valueDecimals());
 
         if (rules.findByCompanyIdAndCode(companyId, req.code()).isPresent()) {
             throw new ConflictException(
-                    "Symbology rule code already exists for this company: " + req.code());
+                    "A scale label with the code " + req.code() + " already exists. Use another code.");
         }
 
         BarcodeSymbologyRule rule = new BarcodeSymbologyRule(
@@ -114,6 +122,9 @@ public class BarcodeSymbologyRuleServiceImpl implements BarcodeSymbologyRuleServ
     public BarcodeSymbologyRuleDto updateByUid(String uid, UpdateBarcodeSymbologyRuleRequest req) {
         BarcodeSymbologyRule rule = require(uid);
         scopeGuard.assertCanActIn(RequestContext.get(), rule.getCompanyId());
+
+        assertReadable(req.prefix(), req.itemCodeStart(), req.itemCodeLength(),
+                req.valueStart(), req.valueLength(), req.valueDecimals());
 
         rule.setName(req.name());
         rule.setPrefix(req.prefix());
@@ -192,6 +203,35 @@ public class BarcodeSymbologyRuleServiceImpl implements BarcodeSymbologyRuleServ
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
+
+    /**
+     * Refuses a layout that could never read a label correctly. The item code may include the
+     * leading digits (some shops store "2101234" as the item's barcode), but the weight or price may
+     * overlap neither: a digit cannot be both.
+     */
+    private static void assertReadable(String prefix, int itemStart, int itemLength,
+                                       int valueStart, int valueLength, int decimals) {
+        if (itemStart + itemLength > MAX_LABEL_LENGTH || valueStart + valueLength > MAX_LABEL_LENGTH) {
+            throw new IllegalArgumentException("A label can have at most " + MAX_LABEL_LENGTH
+                    + " digits. Check where the item code and the weight or price are.");
+        }
+        if (itemStart < valueStart + valueLength && valueStart < itemStart + itemLength) {
+            throw new IllegalArgumentException("The item code and the weight or price use the same"
+                    + " digits of the label. Give each its own digits.");
+        }
+        if (valueStart < prefix.length()) {
+            throw new IllegalArgumentException("The weight or price starts inside the first digits"
+                    + " that identify the label. Start it after them.");
+        }
+        if (valueLength > MAX_VALUE_LENGTH) {
+            throw new IllegalArgumentException("The weight or price can have at most "
+                    + MAX_VALUE_LENGTH + " digits.");
+        }
+        if (decimals > valueLength) {
+            throw new IllegalArgumentException("The weight or price cannot have more decimal places"
+                    + " than it has digits.");
+        }
+    }
 
     private BarcodeSymbologyRule require(String uid) {
         return Lookups.orNotFound(rules.findByUid(uid), "BarcodeSymbologyRule", uid);

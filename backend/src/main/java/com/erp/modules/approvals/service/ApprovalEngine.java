@@ -2,6 +2,7 @@ package com.erp.modules.approvals.service;
 
 import com.erp.modules.approvals.domain.dto.ApprovalRequestDto;
 import com.erp.modules.approvals.domain.dto.SubmitForApprovalRequest;
+import com.erp.modules.approvals.domain.enums.DecisionAction;
 import java.util.Optional;
 
 /**
@@ -18,7 +19,8 @@ public interface ApprovalEngine {
 
     /**
      * Submit a document for approval. Idempotent per (companyId, documentType, documentUid):
-     * a re-submit of an existing (even terminal) request returns the existing request (BR-APR-08).
+     * a re-submit of a PENDING request returns it, one that was RECALLED or CANCELLED is reopened
+     * with fresh steps (ADR-0084 B-2), and one that was decided is refused (BR-APR-08).
      *
      * <p>On a policy match: creates a PENDING request with a frozen step snapshot and emits
      * {@code APPROVAL.SUBMITTED}. On no match: creates a terminal APPROVED request
@@ -36,4 +38,12 @@ public interface ApprovalEngine {
      * The consumer's finalise transition calls this ("only let the PO go ORDERED if state is APPROVED").
      */
     Optional<ApprovalRequestDto> getApprovalState(String documentType, String documentUid, Long companyId);
+
+    /**
+     * Records a verdict given on the document's own screen, so the request does not stay open in
+     * the inbox. It decides the whole request, whatever steps are left. The consumer has already
+     * checked its own permission and that the caller is not the submitter.
+     */
+    void settle(String documentType, String documentUid, Long companyId, DecisionAction action,
+                String comment);
 }

@@ -14,6 +14,7 @@ void main() {
     final c = await PartyService(api).findWalkIn('1');
     expect(c?.uid, 'W');
     expect(api.queries.single['customerKind'], 'CASH_WALK_IN');
+    expect(api.queries.single['sort'], 'id,asc');
   });
 
   test('no walk-in => null, never another customer', () async {

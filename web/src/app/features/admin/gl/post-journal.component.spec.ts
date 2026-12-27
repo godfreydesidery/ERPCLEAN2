@@ -26,6 +26,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
+import { PendingOperationsService } from '../approvals/pending-operations.service';
 import { GlService } from './gl.service';
 import { PostJournalComponent } from './post-journal.component';
 
@@ -332,5 +333,35 @@ describe('PostJournalComponent — amount signal type safety', () => {
     // Must not throw; result is 0.
     expect(() => comp.totalDebits()).not.toThrow();
     expect(comp.totalDebits()).toBe(0);
+  });
+});
+
+describe('PostJournalComponent — approval (ADR-0084)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('sends a journal that needs approval instead of posting it', async () => {
+    makeBed();
+    const pending = { isRequired: vi.fn(() => of(true)), submit: vi.fn(() => of({ uid: 'OP1', summary: 'Rent' })) };
+    TestBed.overrideProvider(PendingOperationsService, { useValue: pending });
+    const fixture = TestBed.createComponent(PostJournalComponent);
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    comp.description.set('Rent');
+    comp.branchUid.set('BR1');
+    const [a, b] = comp.lines();
+    comp.updateLine(a.localId, 'accountUid', 'ACC1');
+    comp.updateLine(a.localId, 'debitAmount', '700');
+    comp.updateLine(b.localId, 'accountUid', 'ACC2');
+    comp.updateLine(b.localId, 'creditAmount', '700');
+    fixture.detectChanges();
+    await vi.advanceTimersByTimeAsync(300);
+    fixture.detectChanges();
+
+    expect(pending.isRequired).toHaveBeenLastCalledWith('MANUAL_JOURNAL', 700, 'BR1');
+    expect((fixture.nativeElement as HTMLElement).querySelector('button[type=submit]')?.textContent).toContain('Send for approval');
+    comp.post();
+    expect((TestBed.inject(GlService) as any).postJournal).not.toHaveBeenCalled();
+    expect(pending.submit).toHaveBeenCalledWith('MANUAL_JOURNAL', expect.objectContaining({ description: 'Rent', branchUid: 'BR1' }));
   });
 });

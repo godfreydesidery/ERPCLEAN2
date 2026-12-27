@@ -80,6 +80,11 @@ function makeBed(overrides: {
           listOnHand: listOnHandSpy,
           listMovements: vi.fn(() => of(emptyPage())),
           adjust: adjustSpy,
+          adjustmentReasons: vi.fn(() => of([
+            { code: 'COUNT_CORRECTION', allowIncrease: true, allowDecrease: true },
+            { code: 'OPENING_STOCK', allowIncrease: true, allowDecrease: false },
+            { code: 'DAMAGE', allowIncrease: false, allowDecrease: true },
+          ])),
           openingBalance: openingBalanceSpy,
           setReorderLevel: setReorderLevelSpy,
         },
@@ -196,9 +201,7 @@ describe('StockListComponent', () => {
     const comp = fixture.componentInstance;
     await vi.runAllTimersAsync();
 
-    // Manually set up the adjust form as if openAdjustForm was called
-    // and a product was resolved.
-    comp.adjustingUid.set(STUB_ON_HAND_ROW.uid);
+    comp.openAdjustForm(STUB_ON_HAND_ROW);
     comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
     comp.adjustQty.set('10');
     comp.adjustReason.set('COUNT_CORRECTION');
@@ -213,6 +216,25 @@ describe('StockListComponent', () => {
     expect(req.quantity).toBe('10');
     expect(req.reasonCode).toBe('COUNT_CORRECTION');
     expect(req.note).toBe('Test note');
+  });
+
+  it('offers only the reasons allowed for the direction, and asks again when the chosen one is not', async () => {
+    const { adjustSpy } = makeBed();
+    const comp = TestBed.createComponent(StockListComponent).componentInstance;
+    await vi.runAllTimersAsync();
+    comp.openAdjustForm(STUB_ON_HAND_ROW);
+    comp.adjustSelectedProduct.set({ uid: 'PROD-UID-1', label: 'P001 — Test Product' });
+
+    comp.adjustQty.set('5');
+    expect(comp.reasonChoices()).toEqual(['COUNT_CORRECTION', 'OPENING_STOCK']);
+    comp.adjustReason.set('OPENING_STOCK');
+    expect(comp.effectiveReason()).toBe('OPENING_STOCK');
+
+    comp.adjustQty.set('-5');
+    expect(comp.reasonChoices()).toEqual(['COUNT_CORRECTION', 'DAMAGE']);
+    comp.submitAdjust();
+    expect(comp.adjustError()).toBe('Choose a reason.');
+    expect(adjustSpy).not.toHaveBeenCalled();
   });
 
   // ── 3. Adjust validation — zero qty ───────────────────────────────────────

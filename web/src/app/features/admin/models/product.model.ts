@@ -6,6 +6,8 @@
 
 // ── Enums ──────────────────────────────────────────────────────────────────────
 
+import type { ProductMedicineInfo } from '../pharmacy/pharmacy.model';
+
 export type ProductType = 'GOODS' | 'SERVICE';
 export type ProductStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 export type UomStatus = 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
@@ -22,7 +24,8 @@ export type ClearableProductField =
   | 'maxStock'
   | 'leadTimeDays'
   | 'preferredSupplierId'
-  | 'warrantyMonths';
+  | 'warrantyMonths'
+  | 'nearExpiryDays';
 /**
  * Physical dimension family of a unit (P2 D5, ADR-0041 D5). Groups units for conversion
  * semantics — e.g. weighed goods (ADR-0044 D-1b) require the product's base unit to be WEIGHT.
@@ -103,6 +106,8 @@ export interface ProductModel {
   /** ADR-0078: months of warranty given at sale; null = none. Items tracked by serial number only. */
   warrantyMonths?: number | null;
   expiryTracked?: boolean;
+  /** ADR-0083: days before expiry to warn; null = the company setting. */
+  nearExpiryDays?: number | null;
   reorderLevel?: string | null;
   reorderQty?: string | null;
   safetyStock?: string | null;
@@ -122,6 +127,8 @@ export interface ProductModel {
   tareWeight?: string | null;
   /** Scale division (e.g. 0.005 kg) the sold weight is rounded to. Null = no rounding. */
   scaleStep?: string | null;
+  /** ADR-0085 B-3: made ahead in kitchen batches; a sale takes the item itself, not its recipe. */
+  madeInBatches?: boolean;
   /** Safety ceiling in the base weight unit — a weighed line above this is rejected. Null = no ceiling. */
   maxSaleWeight?: string | null;
   version: string | null;
@@ -132,6 +139,8 @@ export interface ProductModel {
   /** The variant group this product belongs to (#489); null for a product in none. */
   variantGroupUid?: string | null;
   variantGroupName?: string | null;
+  /** ADR-0087: medicine details; null when not set. */
+  medicine?: ProductMedicineInfo | null;
 }
 
 // ── CreateProductRequest ──────────────────────────────────────────────────────
@@ -175,6 +184,7 @@ export interface CreateProductRequest {
   warrantyMonths?: number;
   /** Whether expiry dates are tracked. Default false. */
   expiryTracked?: boolean;
+  nearExpiryDays?: number;
   /** Product-level default reorder point (units). */
   reorderLevel?: string;
   /** Product-level default replenishment quantity (units). */
@@ -216,6 +226,7 @@ export interface UpdateProductRequest {
   /** Omitted = unchanged; name it in `clearFields` to remove it. */
   warrantyMonths?: number;
   expiryTracked?: boolean;
+  nearExpiryDays?: number;
   reorderLevel?: string;
   reorderQty?: string;
   safetyStock?: string;
@@ -224,6 +235,8 @@ export interface UpdateProductRequest {
   leadTimeDays?: number;
   /** Age restriction. Omitted = unchanged (send NONE to remove one). */
   restrictedKind?: RestrictedKind;
+  /** ADR-0085 B-3: update only; omitted = unchanged. */
+  madeInBatches?: boolean;
   /**
    * PRD-05: on update an omitted field is left unchanged, so a cleared planning field must be
    * named here to be removed. Descriptive text (category, brand, …) is cleared by sending ''.
@@ -373,11 +386,46 @@ export interface ProductComponentDto {
   componentProductCode: string;
   componentProductName: string;
   quantity: string;
+  /** ADR-0085 B-3: how much is left after cleaning and cooking, in percent; 100 when nothing is lost. */
+  yieldPercent?: number | null;
 }
 
 export interface AddComponentRequest {
   componentProductUid: string;
   quantity: string;
+  yieldPercent?: number;
+}
+
+export interface UpdateComponentRequest {
+  quantity: string;
+  yieldPercent?: number;
+}
+
+/** What a dish costs and earns (ADR-0085 B-3). Money is null when it is not known. */
+export interface RecipeCardDto {
+  productUid: string;
+  productName: string;
+  sellingPrice: number | null;
+  currency: string | null;
+  /** Selling price without VAT. */
+  netPrice: number | null;
+  cost: number | null;
+  marginAmount: number | null;
+  foodCostPercent: number | null;
+  components: RecipeCardLineDto[];
+  /** Ingredients with no cost; `cost` leaves them out. */
+  missingCost: string[];
+}
+
+export interface RecipeCardLineDto {
+  productUid: string;
+  productName: string;
+  unitName: string;
+  quantity: number;
+  yieldPercent: number;
+  usedQuantity: number;
+  unitCost: number | null;
+  cost: number | null;
 }
 
 // ── ProductBranchDto ──────────────────────────────────────────────────────────

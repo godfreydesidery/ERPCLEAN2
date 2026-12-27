@@ -306,7 +306,12 @@
                 @for (p of rows(); track p.uid) {
                   <tr>
                     <td class="mono">{{ p.code }}</td>
-                    <td>{{ p.name }}</td>
+                    <td>
+                      {{ p.name }}
+                      @if (p.medicine?.genericName) {
+                        <div class="small text-muted">{{ p.medicine!.genericName }} {{ p.medicine!.strength }} {{ p.medicine!.dosageForm }}</div>
+                      }
+                    </td>
                     <td>
                       <span class="status-tag status-tag--info">{{ p.type | enumLabel }}</span>
                     </td>

@@ -190,11 +190,26 @@ describe('CompanyListComponent — inline rename', () => {
       city: undefined,
       region: undefined,
       country: undefined,
+      vatRegistered: true,
     });
     req.flush({ ...company, name: 'Acme Tanzania Ltd' });
 
     expect(c.editingUid()).toBeNull();
     expect(c.companies()[0].name).toBe('Acme Tanzania Ltd');
+  });
+
+  it('switches VAT off for a company that is not registered (ADR-0082)', () => {
+    setup(['COMPANY.MANAGE']);
+    const c = fixture.componentInstance;
+    c.startEdit(company);
+    expect(c.editVatRegistered()).toBe(true);
+    c.editVatRegistered.set(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('New sales will carry no VAT');
+    c.saveEdit(company);
+    const req = httpMock.expectOne(`${apiBase}/companies/uid/C1`);
+    expect(req.request.body.vatRegistered).toBe(false);
+    req.flush({ ...company, vatRegistered: false });
   });
 
   it('saves the extended VRN/address/contact fields (SAM Electronix go-live)', () => {

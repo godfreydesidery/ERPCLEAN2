@@ -83,6 +83,21 @@ public class Customer extends PartyBase {
     @Setter
     private String creditHoldReason;
 
+    /** No new credit: held by hand, or by the credit status. */
+    public boolean isOnCreditHold() {
+        return manualHold || creditStatus == CreditStatus.ON_HOLD
+                || creditStatus == CreditStatus.STOPPED;
+    }
+
+    /** Puts the account on hold, or releases it whatever had stopped it (ADR-0084 C-3). */
+    public void changeCreditHold(boolean hold, String reason) {
+        this.manualHold = hold;
+        this.creditHoldReason = hold ? reason : null;
+        if (!hold && (creditStatus == CreditStatus.ON_HOLD || creditStatus == CreditStatus.STOPPED)) {
+            this.creditStatus = CreditStatus.OK;
+        }
+    }
+
     // -------------------------------------------------------------------------
     // P2 mechanical — tax exemption + default currency
     // -------------------------------------------------------------------------
@@ -96,6 +111,11 @@ public class Customer extends PartyBase {
     @Column(name = "tax_exemption_ref", length = 80)
     @Setter
     private String taxExemptionRef;
+
+    /** Marked tax-exempt AND a certificate is on file: only then is a sale free of VAT (ADR-0082). */
+    public boolean isVatExempt() {
+        return taxExempt && taxExemptionRef != null && !taxExemptionRef.isBlank();
+    }
 
     /** P2: customer default transaction currency (CurrencyCode value type → VARCHAR(3)). */
     @Column(name = "default_currency", length = 3)

@@ -24,7 +24,8 @@ class StockAdjustmentScreen extends StatefulWidget {
 class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
   ProductItem? _product;
   int _delta = 0;
-  String? _reasonLabel;
+  AdjustReason? _reason;
+  List<AdjustReason> _reasons = const [];
   final _note = TextEditingController();
   bool _busy = false;
 
@@ -43,19 +44,26 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
   bool get _ready =>
       _product != null &&
       _delta != 0 &&
-      _reasonLabel != null &&
+      _reason != null &&
       _unit != null &&
       !_busy;
 
   /// The signed change in BASE units — what actually gets posted.
   double get _deltaInBase => (_unit?.factor ?? 1) * _delta;
 
-  String? get _reasonCode {
-    for (final e in kAdjustReasons.entries) {
-      if (e.value == _reasonLabel) return e.key;
-    }
-    return null;
-  }
+  /// The reasons that fit the direction of the change.
+  List<AdjustReason> get _choices =>
+      _reasons.where((r) => r.allows(_delta)).toList();
+
+  /// Losses are entered as a write-off, unless the server is an older one.
+  bool get _lossGoesToWriteOffs =>
+      _delta < 0 &&
+      !_reasons.any((r) => r.code == 'DAMAGE' && r.allowDecrease);
+
+  void _setDelta(int value) => setState(() {
+        _delta = value;
+        if (!(_reason?.allows(value) ?? true)) _reason = null;
+      });
 
   Future<void> _pick() async {
     final p = await pickProduct(context);
@@ -76,18 +84,22 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
     // Units are loaded before the product is accepted, so the screen can never
     // show a stepper whose unit is a guess.
     try {
-      final units = await AppScope.of(context).catalog.transactionUnits(p);
+      final scope = AppScope.of(context);
+      final units = await scope.catalog.transactionUnits(p);
+      final reasons = await scope.stock.adjustReasons();
       if (!mounted) return;
       setState(() {
         _product = p;
         _units = units;
         _unit = units.first;
+        _reasons = reasons;
+        _reason = null;
         _delta = 0;
       });
     } on ApiException catch (e) {
       if (mounted) _showError(e.message);
     } catch (_) {
-      if (mounted) _showError('Could not load the units for ${p.name}.');
+      if (mounted) _showError('Could not load the details of ${p.name}.');
     }
   }
 
@@ -116,7 +128,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
       await AppScope.of(context).stock.adjust(
             productUid: _product!.uid,
             quantity: _deltaInBase,
-            reasonCode: _reasonCode!,
+            reasonCode: _reason!.code,
             note: _note.text.trim(),
           );
       if (!mounted) return;
@@ -127,7 +139,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
         context,
         title: 'Adjustment posted',
         detail: '${_product!.name}\n'
-            '${unit.isBase ? posted : '$entered = $posted'} · $_reasonLabel',
+            '${unit.isBase ? posted : '$entered = $posted'} · ${_reason!.label}',
       );
       if (mounted) Navigator.of(context).pop();
     } on ApiException catch (e) {
@@ -224,7 +236,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                     value: _delta,
                     allowNegative: true,
                     unit: _unit!.code,
-                    onChanged: (v) => setState(() => _delta = v),
+                    onChanged: _setDelta,
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -232,7 +244,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                       for (final step in const [-10, -1, 1, 10]) ...[
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => setState(() => _delta += step),
+                            onPressed: () => _setDelta(_delta + step),
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size.fromHeight(40),
                               padding: EdgeInsets.zero,
@@ -280,14 +292,32 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  HqDropdown(
-                    label: 'Reason',
-                    required: true,
-                    items: kAdjustReasons.values.toList(),
-                    value: _reasonLabel,
-                    hint: 'Why is the quantity changing?',
-                    onChanged: (v) => setState(() => _reasonLabel = v),
-                  ),
+                  if (_choices.isEmpty)
+                    Text(
+                      _delta < 0
+                          ? 'You are not allowed to lower stock here.'
+                          : 'You are not allowed to adjust stock here.',
+                      style: HqText.body,
+                    )
+                  else
+                    HqDropdown(
+                      label: 'Reason',
+                      required: true,
+                      items: [for (final r in _choices) r.label],
+                      value: _reason?.label,
+                      hint: 'Why is the quantity changing?',
+                      onChanged: (v) => setState(() => _reason = _choices
+                          .where((r) => r.label == v)
+                          .firstOrNull),
+                    ),
+                  if (_lossGoesToWriteOffs) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Damaged, expired, missing or other lost stock is entered '
+                      'on the web: Inventory, then Stock Write-offs.',
+                      style: HqText.tiny,
+                    ),
+                  ],
                   const SizedBox(height: 18),
                   HqField(
                     label: 'Note',

@@ -2,6 +2,7 @@ package com.erp.modules.tax.repository;
 
 import com.erp.modules.tax.domain.entity.VatReturn;
 import com.erp.modules.tax.domain.enums.VatReturnStatus;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -50,6 +51,17 @@ public interface VatReturnRepository extends JpaRepository<VatReturn, Long> {
     Optional<VatReturn> findLatestBefore(@Param("companyId") Long companyId,
                                          @Param("year") short year,
                                          @Param("month") short month);
+
+    /** Every month that has a return, as {@code year * 12 + month - 1}, oldest first. */
+    @Query("""
+            SELECT r.periodYear * 12 + r.periodMonth - 1 FROM VatReturn r
+            WHERE r.companyId = :companyId
+            ORDER BY r.periodYear, r.periodMonth
+            """)
+    List<Integer> findMonthIndexes(@Param("companyId") Long companyId);
+
+    /** Whether a return already took the credit carried forward by {@code priorReturnId}. */
+    boolean existsByCompanyIdAndPriorReturnId(Long companyId, Long priorReturnId);
 
     Page<VatReturn> findByCompanyIdAndStatus(Long companyId, VatReturnStatus status, Pageable pageable);
 }

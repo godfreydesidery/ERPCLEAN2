@@ -6,6 +6,8 @@ import com.erp.modules.costing.service.DimensionResolver;
 import com.erp.modules.products.domain.dto.ProductDto;
 import com.erp.modules.products.service.ProductService;
 import com.erp.modules.stock.domain.dto.AdjustStockRequest;
+import com.erp.modules.stock.domain.dto.AdjustmentReasonDto;
+import com.erp.modules.stock.domain.dto.BatchChoice;
 import com.erp.modules.stock.domain.dto.OpeningBalanceRequest;
 import com.erp.modules.stock.domain.dto.SetOpeningValuationRequest;
 import com.erp.modules.stock.domain.dto.SetReorderLevelRequest;
@@ -14,6 +16,7 @@ import com.erp.modules.stock.domain.dto.StockOnHandDto;
 import com.erp.modules.stock.domain.entity.StockLocation;
 import com.erp.modules.stock.domain.entity.StockMovement;
 import com.erp.modules.stock.domain.entity.StockOnHand;
+import com.erp.modules.stock.domain.enums.AdjustmentReason;
 import com.erp.modules.stock.domain.enums.MovementType;
 import com.erp.modules.stock.repository.StockLocationRepository;
 import com.erp.modules.stock.repository.StockMovementRepository;
@@ -22,6 +25,7 @@ import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
+import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.domain.SerialNumbers;
 import com.erp.platform.common.time.CompanyCalendar;
@@ -31,6 +35,8 @@ import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -72,11 +78,14 @@ public class StockServiceImpl implements StockService {
     private final StockUnitResolver        unitResolver;
     private final PermissionResolver       permissionResolver;
     private final CompanyCalendar calendar;
+    private final AdjustmentPoster adjustments;
     /** ADR-0078: the IMEI / serial numbers of tracked items. */
     private final StockSerialService       serialService;
 
     /** Gates the opening VALUE leg (it posts to the GL) — same rule as the bulk stock sheet. */
     private static final String PERM_OPENING_SET = "INVENTORY.OPENING.SET";
+    /** ADR-0084 C-1: correcting a quantity is the same authority as posting a stock count. */
+    private static final String PERM_COUNT_POST = "STOCK.COUNT.POST";
 
     public StockServiceImpl(StockOnHandRepository onHands,
                             StockMovementRepository movements,
@@ -92,7 +101,9 @@ public class StockServiceImpl implements StockService {
                             StockUnitResolver unitResolver,
                             PermissionResolver permissionResolver,
                             CompanyCalendar calendar,
-                            StockSerialService serialService) {
+                            StockSerialService serialService,
+                            AdjustmentPoster adjustments) {
+        this.adjustments       = adjustments;
         this.serialService     = serialService;
         this.onHands           = onHands;
         this.movements         = movements;
@@ -122,6 +133,7 @@ public class StockServiceImpl implements StockService {
         if (request.quantity().signum() == 0) {
             throw new IllegalArgumentException("Adjustment quantity must be non-zero.");
         }
+        assertReasonAllowed(product, request, principal);
         // STK-08 / OPN-01: the operator may state the quantity in a pack size ("2 cartons"); stock
         // is always posted in base units. Null unit = base, exactly as before.
         StockUnitResolver.Uom uom = unitResolver.resolve(product, request.unitUid());
@@ -165,21 +177,8 @@ public class StockServiceImpl implements StockService {
                     + " is not tracked by IMEI / serial number. Remove the numbers.");
         }
 
-        // FIX C (adversarial review): resolve avg_cost BEFORE posting so the movement row
-        // carries unit_cost_amount + value_amount immediately (columns are immutable/updatable=false
-        // on the entity — they cannot be patched after the fact). If avg_cost is null (no cost
-        // established yet) pass null cost and skip the value — consistent with the D-2 null-cost edge.
-        BigDecimal avgCostNow = sohBefore != null ? sohBefore.getAvgCost() : null;
-        BigDecimal movementValue = null;
-        if (avgCostNow != null) {
-            movementValue = qty.abs()
-                    .multiply(avgCostNow)
-                    .setScale(4, RoundingMode.HALF_UP);
-            // sign: decrease → negative, increase → positive (D-2 convention)
-            if (qty.signum() < 0) {
-                movementValue = movementValue.negate();
-            }
-        }
+        BatchChoice batch = batchOf(product, request.lotNumber(), request.manufactureDate(),
+                request.expiryDate());
 
         // ADR-0025 D-6: resolve optional dimension tag before posting.
         // AdjustStockRequest carries nullable *ValueUid fields — unresolved when null.
@@ -194,20 +193,11 @@ public class StockServiceImpl implements StockService {
         // (no on-hand row yet) — which is what a location-unaware caller means by "the branch".
         Long locationId = target.locationId();
 
-        String movementUid = posting.post(
-                product.companyId(),
-                principal.branchId(),
-                locationId,
-                product.id(),
-                qty,
-                MovementType.ADJUSTMENT,
-                null, null, null,
-                request.reasonCode().name(),
-                request.note(),
-                Instant.now(),
-                principal.userId(),
-                avgCostNow, movementValue,   // FIX C: carry cost on the movement row
-                dimTag.costCentreValueId(), dimTag.departmentValueId());
+        String movementUid = adjustments.post(new AdjustmentPoster.Adjustment(
+                product.companyId(), principal.branchId(), locationId, product.id(), product.code(),
+                qty, request.reasonCode(), request.note(), principal.userId(), null, null,
+                dimTag.costCentreValueId(), dimTag.departmentValueId(), batch), sohBefore)
+                .movementUid();
 
         if (!serialNumbers.isEmpty()) {
             if (qty.signum() < 0) {
@@ -232,20 +222,63 @@ public class StockServiceImpl implements StockService {
                         "branchId",    String.valueOf(principal.branchId())
                 )));
 
-        // Revalue on_hand_value + post GL DR STOCK_ADJUSTMENT / CR INVENTORY (ADR-0020 D-7).
-        // Re-read the on-hand row (posting.post may have upserted it if it was absent) — by LOCATION,
-        // the key on-hand is actually stored under. The branch-wide finder would throw here the moment
-        // a product were held at a second location.
-        StockOnHand soh = onHands.findByCompanyIdAndBranchIdAndLocationIdAndProductId(
-                product.companyId(), principal.branchId(), locationId, product.id()).orElse(null);
-        if (soh != null) {
-            // FOLLOW-001: pass productCode + reasonCode so memo text avoids raw ULID.
-            valuation.revalueAdjustment(movementUid, soh, qty, calendar.today(product.companyId()),
-                    dimTag.costCentreValueId(), dimTag.departmentValueId(),
-                    product.code(), request.reasonCode() != null ? request.reasonCode().name() : null);
-        }
-
         return StockMovementDto.from(movement);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdjustmentReasonDto> adjustmentReasons(boolean serialTracked) {
+        boolean mayCorrect = mayCorrect(RequestContext.get());
+        return Arrays.stream(AdjustmentReason.values())
+                .map(r -> new AdjustmentReasonDto(r.name(),
+                        r.allowed(false, serialTracked, mayCorrect),
+                        r.allowed(true, serialTracked, mayCorrect)))
+                .filter(r -> r.allowIncrease() || r.allowDecrease())
+                .toList();
+    }
+
+    private void assertReasonAllowed(ProductDto product, AdjustStockRequest request,
+                                     RequestContext.Principal principal) {
+        AdjustmentReason reason = request.reasonCode();
+        boolean decrease = request.quantity().signum() < 0;
+        boolean mayCorrect = mayCorrect(principal);
+        if (reason.allowed(decrease, product.serialTracked(), mayCorrect)) {
+            return;
+        }
+        if (reason == AdjustmentReason.OPENING_STOCK) {
+            throw new IllegalArgumentException(
+                    "Opening stock can only be added. To lower the quantity, choose another reason.");
+        }
+        if (reason.allowed(decrease, product.serialTracked(), true)) {
+            throw new ForbiddenException("Correcting the stock of " + product.name()
+                    + " needs someone who is allowed to post stock counts.");
+        }
+        throw new IllegalArgumentException("Damaged, expired, missing or other lost stock is taken "
+                + "out with a write-off. Open Stock Write-offs and enter " + product.name() + " there.");
+    }
+
+    private boolean mayCorrect(RequestContext.Principal principal) {
+        return permissionResolver.hasPermission(principal, PERM_COUNT_POST,
+                System.currentTimeMillis());
+    }
+
+    /** The batch named on an adjustment or opening balance (ADR-0083); null when none was. */
+    private static BatchChoice batchOf(ProductDto product, String lotNumber, LocalDate manufactured,
+                                       LocalDate expires) {
+        if (lotNumber == null || lotNumber.isBlank()) {
+            if (expires != null || manufactured != null) {
+                throw new IllegalArgumentException("Enter the batch number for these dates.");
+            }
+            return null;
+        }
+        if (!product.lotTracked()) {
+            throw new IllegalArgumentException(product.name()
+                    + " is not tracked by batch. Remove the batch number.");
+        }
+        StockBatchService.lotProblem(lotNumber).ifPresent(problem -> {
+            throw new IllegalArgumentException(problem);
+        });
+        return new BatchChoice(lotNumber.trim(), manufactured, expires);
     }
 
     @Override
@@ -288,10 +321,17 @@ public class StockServiceImpl implements StockService {
             baseCost = productCost(product);
         }
 
+        BatchChoice batch = batchOf(product, request.lotNumber(), request.manufactureDate(),
+                request.expiryDate());
+
         // ADR-0028 D-3: resolve the branch's default location for location-unaware callers.
         Long locationId = locationResolver.defaultLocationId(product.companyId(), principal.branchId());
 
-        String movementUid = posting.post(
+        String movementUid = batch != null ? posting.post(
+                product.companyId(), principal.branchId(), locationId, product.id(), qty,
+                MovementType.OPENING_BALANCE, null, null, null, null, request.note(), Instant.now(),
+                principal.userId(), null, null, null, null, null, null, batch)
+                : posting.post(
                 product.companyId(),
                 principal.branchId(),
                 locationId,

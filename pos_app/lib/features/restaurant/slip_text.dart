@@ -6,6 +6,8 @@
 /// omitted). Product names, notes and reasons print as entered.
 library;
 
+import 'dart:math' as math;
+
 import 'package:intl/intl.dart';
 
 import '../../core/money.dart';
@@ -31,6 +33,53 @@ class SlipLine {
   final bool big;
 }
 
+/// The items as the cook reads them: equal plain items are one line with their
+/// total, where the first of them stood ("2 x Juice" for two taps, each of them
+/// an order line of its own since ADR-0085 D). An item with add-ons, and
+/// everything on a VOID slip, stays as it is. Only the print changes: the slip
+/// keeps the uid of every line, so each is known to be printed.
+List<PrepSlipLine> printedItems(PrepSlip slip) {
+  if (slip.isVoid) return slip.lines;
+  final all = slip.lines;
+  final out = <PrepSlipLine>[];
+  final at = <Object, int>{};
+  for (var i = 0; i < all.length; i++) {
+    final l = all[i];
+    if (l.addOn || (i + 1 < all.length && all[i + 1].addOn)) {
+      out.add(l);
+      continue;
+    }
+    final key = (l.productName, l.unitName, l.note?.trim() ?? '', l.course);
+    final first = at[key];
+    if (first == null) {
+      at[key] = out.length;
+      out.add(l);
+    } else {
+      out[first] = PrepSlipLine(
+        productName: l.productName,
+        unitName: l.unitName,
+        quantity: out[first].quantity + l.quantity,
+        note: l.note,
+        course: l.course,
+      );
+    }
+  }
+  return out;
+}
+
+/// What a slip says, to be read out to a station that gets no paper:
+/// "KITCHEN: 2 x Burger", then one line per further item, with its add-ons and
+/// note.
+String spokenSlip(PrepSlip slip) {
+  final lines = <String>[];
+  for (final l in printedItems(slip)) {
+    final note = l.note?.trim() ?? '';
+    lines.add('${l.addOn ? '+ ' : ''}${_qty(l.quantity)} x ${l.productName}'
+        '${note.isEmpty ? '' : ' ($note)'}');
+  }
+  return '${slip.stationName}: ${lines.join('\n')}';
+}
+
 /// A slip for one prep station. Says WHAT to make (or stop making) and for
 /// WHOM — never a price. A VOID slip leads with the cancellation so a cook
 /// glancing at the rail cannot mistake it for a new order.
@@ -48,8 +97,12 @@ List<SlipLine> buildSlipLines(PrepSlip slip,
   List<SlipLine> largeCentered(String text) =>
       large([for (final l in wrapText(text, big)) centered(l, big)]);
 
-  final where =
-      slip.takeaway ? t.prtSlipTakeaway : t.prtSlipTable(slip.tableName ?? '').trim();
+  final delivery = slip.delivery;
+  final where = delivery != null
+      ? t.prtSlipDelivery
+      : slip.takeaway
+          ? t.prtSlipTakeaway
+          : t.prtSlipTable(slip.tableName ?? '').trim();
   final lines = <SlipLine>[
     ...largeCentered(slip.stationName.toUpperCase()),
     if (slip.isVoid) ...largeCentered(t.prtSlipVoid),
@@ -60,12 +113,14 @@ List<SlipLine> buildSlipLines(PrepSlip slip,
     SlipLine(leftRight(slip.isVoid ? t.prtSlipVoided : t.prtSlipRound(slip.round),
         slip.guestCount == null ? '' : t.prtSlipGuests(slip.guestCount!), width)),
     ...normal(labelValue(t.prtSlipBy, slip.byName, width)),
+    if (delivery != null) ...normal(_goesTo(delivery, slip.customerName, width, t)),
     SlipLine(rule(width)),
   ];
   // Course headings only when the slip spans more than one course.
-  final courses = slip.lines.where((l) => !l.addOn).map((l) => l.course).toSet();
+  final items = printedItems(slip);
+  final courses = items.where((l) => !l.addOn).map((l) => l.course).toSet();
   int? course;
-  for (final l in slip.lines) {
+  for (final l in items) {
     if (l.addOn) {
       // An add-on belongs to the item above it: indented, never a line of its own.
       lines.addAll(large(_indented('+ ${_qty(l.quantity)} ${l.productName}', 2, big)));
@@ -86,6 +141,20 @@ List<SlipLine> buildSlipLines(PrepSlip slip,
   lines.add(SlipLine(rule(width)));
   return lines;
 }
+
+/// Whose delivery it is and where it goes, for the slip and the bill.
+List<String> _goesTo(DeliveryInfo d, String? customer, int width, AppLocalizations t) => [
+      for (final (label, value) in [
+        (t.prtBillCustomer, customer ?? ''),
+        (t.prtDeliveryPhone, d.phone),
+        (t.prtRider, d.riderName ?? ''),
+      ])
+        if (value.trim().isNotEmpty) ...labelValue(label, value.trim(), width),
+      if (d.address.trim().isNotEmpty) ...[
+        '${t.prtDeliveryAddress}:',
+        ..._indented(d.address.trim(), 2, width),
+      ],
+    ];
 
 /// The slip as plain text (one string, large lines included at their half
 /// width) — for previews and tests; the printer gets [encodeSlip].
@@ -133,8 +202,14 @@ String buildBillText(
   AppLocalizations? strings,
 }) {
   final t = strings ?? L10n.en;
-  final where =
-      bill.takeaway ? t.prtBillTakeaway : t.prtBillTable(bill.tableName ?? '').trim();
+  final delivery = bill.delivery;
+  final where = delivery != null
+      ? t.prtBillDelivery
+      : bill.takeaway
+          ? t.prtBillTakeaway
+          : t.prtBillTable(bill.tableName ?? '').trim();
+  final charges = bill.charges;
+  final deposit = charges == null ? 0.0 : math.min(charges.depositAvailable, bill.grossTotal);
   final lines = <String>[
     centered(companyName, width),
     for (final d in companyDetailLines) centered(d, width),
@@ -144,7 +219,10 @@ String buildBillText(
     if (bill.printCount > 1) centered(t.prtBillReprint(bill.printCount - 1), width),
     doubleRule(width),
     leftRight(where, bill.orderNumber, width),
-    if ((bill.customerName ?? '').isNotEmpty) ...labelValue(t.prtBillCustomer, bill.customerName!, width),
+    if (delivery != null)
+      ..._goesTo(delivery, bill.customerName, width, t)
+    else if ((bill.customerName ?? '').isNotEmpty)
+      ...labelValue(t.prtBillCustomer, bill.customerName!, width),
     if (bill.guestCount != null) leftRight(t.prtBillGuests, '${bill.guestCount}', width),
     ...labelValue(t.prtBillServedBy, bill.serverName, width),
     leftRight(t.prtDate, _time(bill.billedAt), width),
@@ -154,13 +232,29 @@ String buildBillText(
     lines.addAll(wrapText(l.productName, width));
     lines.add(leftRight('  ${_qty(l.quantity)} x ${formatAmount(l.unitPrice)}',
         formatAmount(l.amount), width));
+    if (l.offerSaving > 0 && (l.offerName ?? '').isNotEmpty) {
+      lines.addAll(wrapText(l.offerName!, width - 2).map((s) => '  $s'));
+    }
   }
   lines.addAll([
     rule(width),
+    // Worked out by the server on top of the food; the totals include them.
+    if (charges != null && charges.serviceAmount > 0)
+      leftRight(t.prtBillServiceCharge(_qty(charges.servicePercent)),
+          formatAmount(charges.serviceAmount), width),
+    if (charges != null && charges.deliveryFee > 0)
+      leftRight(t.prtBillDeliveryFee, formatAmount(charges.deliveryFee), width),
     leftRight(t.prtBillNet, formatAmount(bill.netTotal), width),
     leftRight('VAT', formatAmount(bill.vatTotal), width),
     doubleRule(width),
     leftRight(t.prtTotalCurrency(bill.currency), formatAmount(bill.grossTotal), width),
+    if (bill.offerSaving > 0)
+      leftRight(t.prtYouSaved, formatAmount(bill.offerSaving), width),
+    if (deposit > 0) ...[
+      leftRight(t.prtBillDeposit, '-${formatAmount(deposit)}', width),
+      leftRight(t.prtBillToPay(bill.currency),
+          formatAmount(charges!.amountDue ?? bill.grossTotal - deposit), width),
+    ],
     doubleRule(width),
     '',
     centered(t.prtBillPayAtCashier, width),

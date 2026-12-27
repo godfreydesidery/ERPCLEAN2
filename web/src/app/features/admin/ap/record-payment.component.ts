@@ -3,7 +3,7 @@ import { INVALID_AMOUNT_MESSAGE, normaliseAmount } from '../../../shared/money.u
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
@@ -19,6 +19,8 @@ import {
   TenderType,
 } from './models/ap.model';
 import { ApService } from './ap.service';
+import { approvalCheck } from '../approvals/approval-check';
+import { PendingOperationsService } from '../approvals/pending-operations.service';
 import { DirectReceiptRatificationComponent } from './direct-receipt-ratification.component';
 import { WhtTypeDto } from '../tax/models/tax.model';
 import { TaxService } from '../tax/tax.service';
@@ -54,6 +56,8 @@ export class RecordPaymentComponent {
   private readonly cashbank = inject(CashbankService);
   private readonly alerts = inject(AlertService);
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly pendingOperations = inject(PendingOperationsService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ────────────────────────────────────────────────────────
@@ -119,6 +123,10 @@ export class RecordPaymentComponent {
     const typed = String(amounts[b.uid] ?? '').trim();
     return typed ? +typed : +(b.outstandingAmount ?? 0);
   }
+
+  /** ADR-0084: a payment over the company's limit is sent for approval instead of being recorded. */
+  private readonly approval = approvalCheck('PAYMENT_RUN', this.selectedTotal);
+  readonly needsApproval = this.approval.required;
 
   readonly selectedCount = computed(() => this.selectedBillUids().size);
 
@@ -443,6 +451,11 @@ export class RecordPaymentComponent {
     this.submitting.set(true);
     this.formError.set(null);
 
+    if (this.needsApproval()) {
+      this.sendForApproval(request);
+      return;
+    }
+
     this.apService.paymentRun(request).subscribe({
       next: (payment) => {
         this.submitting.set(false);
@@ -454,10 +467,30 @@ export class RecordPaymentComponent {
         );
       },
       error: (err) => {
-        this.formError.set(this.messageFrom(err, 'Could not record payment.'));
         this.submitting.set(false);
+        this.refused(err, 'Could not record payment.');
       },
     });
+  }
+
+  private sendForApproval(request: PaymentRunRequest): void {
+    this.pendingOperations.submit('PAYMENT_RUN', request).subscribe({
+      next: (op) => {
+        this.submitting.set(false);
+        this.alerts.success('Sent for approval', op.summary);
+        void this.router.navigate(['/admin/approvals/waiting/uid', op.uid]);
+      },
+      error: (err: unknown) => {
+        this.submitting.set(false);
+        this.refused(err, 'Could not send this for approval.');
+      },
+    });
+  }
+
+  /** Shows why it was refused; a policy may have changed meanwhile, so ask again which button applies. */
+  private refused(err: unknown, fallback: string): void {
+    this.formError.set(this.messageFrom(err, fallback));
+    if (err instanceof HttpErrorResponse && err.status === 409) this.approval.recheck().subscribe();
   }
 
   // ── Display helpers ────────────────────────────────────────────────────────

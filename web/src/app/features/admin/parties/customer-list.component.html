@@ -165,6 +165,7 @@
           <!-- Credit terms: credit accounts only (the limit is the same field the detail screen edits). -->
           @if (isNewCreditAccount()) {
             <div class="row g-2 mb-2">
+              @if (canManageCredit()) {
               <div class="col-sm-4">
                 <label class="form-label small text-muted mb-1" for="newCreditAmount">Credit limit amount</label>
                 <input id="newCreditAmount" name="newCreditAmount" type="text" inputmode="decimal"
@@ -179,6 +180,11 @@
                                      [companyUid]="selectedCompanyUid()"
                                      [disabled]="saving()" />
               </div>
+              } @else {
+                <p class="col-sm-7 form-text small mb-0">
+                  Someone allowed to manage credit can set the limit after you save.
+                </p>
+              }
               <div class="col-sm-3">
                 <label class="form-label small text-muted mb-1" for="newPaymentTermsDays">Payment terms (days)</label>
                 <input id="newPaymentTermsDays" name="newPaymentTermsDays" type="number" min="0"
@@ -304,6 +310,9 @@
                             [class.status-tag--neutral]="c.status === 'ARCHIVED'">
                         {{ c.status | enumLabel }}
                       </span>
+                      @if (c.onHold) {
+                        <span class="status-tag status-tag--danger ms-1">On hold</span>
+                      }
                     </td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"

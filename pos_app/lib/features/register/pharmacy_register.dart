@@ -9,22 +9,34 @@ import '../../core/barcode.dart';
 import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/catalog.dart';
+import '../../models/pharmacy.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
 import '../../state/basket_pricer.dart';
 import '../../state/cart_controller.dart';
 import '../../state/catalog_cache.dart';
+import '../../state/pharmacy_policy.dart';
 import '../../state/providers.dart';
 import '../../state/scan_lookup.dart';
 import '../../state/stock_cache.dart';
 import '../../widgets/register_keys.dart';
 import '../../widgets/ui.dart';
 import '../payment/payment_sheet.dart';
+import '../pharmacy/dispensing.dart';
+import '../pharmacy/medicine_widgets.dart';
+import '../pharmacy/prescription_dialog.dart';
 import 'pickers.dart';
+import 'batch_entry.dart';
+import 'offer_widgets.dart';
+import 'quantity_dialog.dart';
 import 'serial_entry.dart';
+import '../../state/price_cache.dart';
+import '../restaurant/sold_out.dart';
+import 'variant_picker.dart';
 
 /// Pharmacy register: a dispensing line table with an Rx/patient header. Shares
-/// the payment/receipt/session spine; the Rx context rides on the sale notes.
+/// the payment/receipt/session spine. Patients and prescriptions are records on
+/// the server (ERP ADR-0087): nothing about them goes into the sale notes.
 class PharmacyRegister extends ConsumerStatefulWidget {
   const PharmacyRegister({super.key});
   @override
@@ -55,8 +67,9 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     WidgetsBinding.instance.addPostFrameCallback(
         (_) => SystemChannels.textInput.invokeMethod<void>('TextInput.show'));
   }
-  final _prescriber = TextEditingController();
-  final _rxNo = TextEditingController();
+
+  /// The company's prescription rule; null until read, and on an older server.
+  PharmacyPolicy? _policy;
 
   Catalogue get _cache => ref.read(catalogProvider);
   StockCache get _stock => ref.read(stockCacheProvider);
@@ -80,37 +93,29 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     // No catalogue preload — products/prices are fetched fresh per action so the
     // till never shows stale data.
     _refocusSearch();
+    ref.read(pharmacyPolicyProvider).read().then((p) {
+      if (mounted) setState(() => _policy = p);
+    });
   }
 
   @override
   void dispose() {
     _search.dispose();
     _searchFocus.dispose();
-    _prescriber.dispose();
-    _rxNo.dispose();
     super.dispose();
-  }
-
-  void _syncNotes() {
-    final cart = ref.read(cartProvider);
-    final parts = <String>[];
-    if ((cart.customer?.displayName ?? '').isNotEmpty && !(cart.customer?.isWalkIn ?? true)) {
-      parts.add('Patient: ${cart.customer!.displayName}');
-    }
-    if (_prescriber.text.trim().isNotEmpty) parts.add('Prescriber: ${_prescriber.text.trim()}');
-    if (_rxNo.text.trim().isNotEmpty) parts.add('Rx: ${_rxNo.text.trim()}');
-    ref.read(cartProvider.notifier).setNotes(parts.isEmpty ? null : parts.join(' | '));
   }
 
   /// Add a line. [saleUnit] overrides the product's base unit — used when a
   /// scanned pack barcode names its own unit (a box rather than a strip).
   void _add(Product p,
-      {double? fixedQty, double? overridePrice, SaleUnit? saleUnit, ScanHit? scanned,
+      {double? fixedQty, double? overridePrice, double? labelAmount, SaleUnit? saleUnit,
+      ScanHit? scanned,
       String? serial}) {
     if (p.needsSerials && ref.read(offlineControllerProvider).offline) {
       showToast(context, context.l10n.serialNotOffline(p.name));
       return;
     }
+    if (stoppedBySoldOut(context, ref, p)) return;
     final app = ref.read(appControllerProvider);
     final base = app.unitsByUid[p.baseUnitUid];
     final chosen = saleUnit ?? (base == null ? null : SaleUnit(base, 1));
@@ -118,11 +123,19 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       showToast(context, context.l10n.pharmNoUsableUnit(p.name));
       return;
     }
+    if (labelAmount != null) {
+      final problem = priceLabelProblem(p, chosen.unit, labelAmount);
+      if (problem != null) {
+        showToast(context, problem);
+        return;
+      }
+    }
     final cart = ref.read(cartProvider.notifier);
     cart.addProduct(p, chosen.unit,
         unitFactor: chosen.factor,
         fixedQuantity: fixedQty,
-        overridePrice: overridePrice);
+        overridePrice: overridePrice,
+        saleAmount: labelAmount);
     final id = ref.read(cartProvider).selectedId;
     // A one-trip scan (G-54) already carries the price and the stock.
     final quick = ref.read(scanLookupProvider);
@@ -185,8 +198,8 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   /// Resolves [v] through the barcode lookup and adds what it names (fetched
   /// fresh by uid — no local catalogue).
   ///
-  /// `handled` is true when the input was dealt with here: added, refused as a
-  /// price label, or the till could not reach the server (POS-17: never fall
+  /// `handled` is true when the input was dealt with here: added, refused with
+  /// a message, or the till could not reach the server (POS-17: never fall
   /// through to "No match" when offline). On a 404 `refusal` carries the
   /// server's own words when it gave any ("not sold at this branch", ERP
   /// ADR-0073), for when the branch-menu search finds nothing either.
@@ -197,13 +210,17 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
   Future<({bool handled, String? refusal})> _addByBarcode(String v) async {
     try {
       // One round trip when the server offers it (G-54); null = the calls
-      // below. A refused price label also goes below, to its existing message.
+      // below.
       final quick = await ref.read(scanLookupProvider).lookup(_companyId, v);
       if (!mounted) return (handled: true, refusal: null);
       final hit = quick?.hit;
       if (quick != null && hit == null) return (handled: false, refusal: quick.refusal);
-      if (hit != null && !hit.priceLabel) {
-        _add(hit.product, fixedQty: hit.derivedQuantity, saleUnit: hit.unit, scanned: hit);
+      if (hit != null) {
+        _add(hit.product,
+            fixedQty: hit.derivedQuantity,
+            labelAmount: hit.labelAmount,
+            saleUnit: hit.unit,
+            scanned: hit);
         _scanCarriedStock = hit.stock != null;
         _reset();
         return (handled: true, refusal: null);
@@ -213,14 +230,6 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       final p = await _cache.productByUid(bc.productUid);
       if (!mounted) return (handled: true, refusal: null);
       if (p == null) return (handled: false, refusal: null);
-      // Embedded-PRICE labels carry an amount the server cannot honour — adding
-      // the line would charge the catalogue price. Refuse it (weight is fine).
-      if (bc.valueKind == 'PRICE' || bc.derivedAmount != null) {
-        showToast(context,
-            context.l10n.regPriceEmbedded(p.name));
-        _reset();
-        return (handled: true, refusal: null);
-      }
       // A barcode may address a pack (a box) rather than the base unit.
       // Honour it when it is a configured unit for this product.
       SaleUnit? scanned;
@@ -230,7 +239,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
             p, uomId, ref.read(appControllerProvider).unitsByUid);
         if (!mounted) return (handled: true, refusal: null);
       }
-      _add(p, fixedQty: bc.derivedQuantity, saleUnit: scanned);
+      _add(p, fixedQty: bc.derivedQuantity, labelAmount: bc.labelAmount, saleUnit: scanned);
       _reset();
       return (handled: true, refusal: null);
     } on ApiException catch (e) {
@@ -270,7 +279,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     try {
       hits = await ref
           .read(catalogServiceProvider)
-          .searchProducts(_companyId, q: v, size: 10);
+          .searchMedicines(_companyId, q: v, size: 30);
     } on ApiException catch (e) {
       if (mounted) {
         showToast(context,
@@ -296,9 +305,29 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       if (found.refusal != null) scanRefusal = found.refusal;
       if (!mounted || found.handled) return;
     }
+    // Found by generic name: the dispenser chooses, Enter never does.
+    if (exact == null && medicinesNeedChoice(hits, v)) {
+      final chosen = await _chooseMedicine(v, hits);
+      if (!mounted) return;
+      if (chosen == null) {
+        _refocusSearch();
+        return;
+      }
+      _add(chosen);
+      _reset();
+      return;
+    }
     final pick = exact ?? (hits.isNotEmpty ? hits.first : null);
     if (pick != null) {
-      _add(pick);
+      // Several strengths or sizes of one medicine: ask which, never guess.
+      final group = collapseVariants(hits, v).groups;
+      final chosen = group.contains(pick.uid) ? await _chooseVariant(pick, hits) : pick;
+      if (!mounted) return;
+      if (chosen == null) {
+        _refocusSearch();
+        return;
+      }
+      _add(chosen);
       _reset();
     } else {
       final unit = await findBySerial(ref, v);
@@ -310,6 +339,71 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       }
       showToast(context, unit.message ?? scanRefusal ?? context.l10n.regNoMatch(v));
     }
+  }
+
+  Future<Product?> _chooseMedicine(String query, List<Product> found) {
+    final cart = ref.read(cartProvider);
+    return showMedicineList(context,
+        query: query,
+        medicines: found,
+        loading: Future.wait<void>([
+          _stock.refreshFor(query).then((_) => refreshMedicineStock(_stock, found)),
+          ref.read(priceCacheProvider).refreshFor(found.map((x) => x.uid),
+              customerUid: cart.customer?.uid, currency: cart.currency),
+        ]),
+        hint: (p) => PriceAndStock(
+            price: _priceOf(p),
+            stock: _stock.levelForProduct(p.id)?.sellable,
+            unitName: p.baseUnitName));
+  }
+
+  double? _priceOf(Product p) {
+    final price = ref.read(priceCacheProvider).priceFor(p.uid);
+    return price != null && price.isResolved
+        ? ref
+            .read(appControllerProvider)
+            .grossUnitPrice(price.amount!, p.vatStatus, vatInclusive: price.vatInclusive)
+        : null;
+  }
+
+  Future<Product?> _chooseVariant(Product p, List<Product> found) {
+    final cart = ref.read(cartProvider);
+    final prices = ref.read(priceCacheProvider);
+    final name = p.variantGroupName ?? p.name;
+    return chooseVariantOf(context, ref.read(catalogServiceProvider),
+        companyId: _companyId,
+        p: p,
+        found: found,
+        load: (all) => Future.wait<void>([
+              _stock.refreshFor(name),
+              prices.refreshFor(all.map((x) => x.uid),
+                  customerUid: cart.customer?.uid, currency: cart.currency),
+            ]),
+        hint: (v) {
+          final price = prices.priceFor(v.uid);
+          final onHand = _stock.levelForProduct(v.id)?.sellable;
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (price != null && price.isResolved)
+                Text(
+                    formatAmount(ref.read(appControllerProvider).grossUnitPrice(
+                        price.amount!, v.vatStatus,
+                        vatInclusive: price.vatInclusive)),
+                    style: numStyle(size: 12.5, weight: FontWeight.w700)),
+              if (onHand != null)
+                Text(
+                    onHand <= 0
+                        ? context.l10n.regOutOfStock
+                        : context.l10n.regQtyInStock(
+                            formatAmount(onHand, decimals: onHand % 1 == 0 ? 0 : 2)),
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: onHand <= 0 ? AppColors.danger : AppColors.ink3)),
+            ],
+          );
+        });
   }
 
   void _reset() {
@@ -357,18 +451,13 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
       showToast(context, context.l10n.regAddItemFirst);
       return;
     }
-    _syncNotes();
     _paying = true;
     try {
       await openPaymentSheet(context, ref);
     } finally {
       _paying = false;
     }
-    if (mounted) {
-      _prescriber.clear();
-      _rxNo.clear();
-      _refocusSearch();
-    }
+    if (mounted) _refocusSearch();
   }
 
   /// POS-G21: F2 finds the search box, F12 pays (see [RegisterKeys]).
@@ -468,6 +557,58 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     );
   }
 
+  Future<void> _openPrescription() async {
+    if (ref.read(offlineControllerProvider).offline) {
+      await typeOfflinePrescription(context, ref, required: false);
+    } else {
+      await openPrescription(context, ref);
+    }
+    if (mounted) _refocusSearch();
+  }
+
+  Future<void> _openEqual(CartLine line) async {
+    await chooseEqualMedicine(context, ref, line);
+    if (mounted) _refocusSearch();
+  }
+
+  /// Under a medicine: its class, its prescription, and the equal medicines.
+  Widget _medicineRow(CartLine l) {
+    final m = l.product.medicine;
+    if (l.voided || m == null) return const SizedBox.shrink();
+    final link = ref.watch(cartProvider).dispensing.links[l.product.id];
+    final hasEqual = (m.genericName ?? '').trim().isNotEmpty;
+    if (!m.medicineClass.restricted && !hasEqual && link == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          MedicineBadge(m.medicineClass),
+          if (link != null)
+            Text(context.l10n.pharmRxLinked(link.number ?? '✓'),
+                style: const TextStyle(
+                    fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.payD)),
+          if (hasEqual)
+            InkWell(
+              key: Key('equal-of-${l.product.uid}'),
+              onTap: () => _openEqual(l),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Text(context.l10n.pharmEqualTitle,
+                    style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.brand,
+                        decoration: TextDecoration.underline)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _rxBar({bool narrow = false}) {
     final cart = ref.watch(cartProvider);
     final patient = InkWell(
@@ -481,14 +622,14 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                     border: Border.all(color: AppColors.line)),
                 child: Row(
                   children: [
-                    const Icon(Icons.personal_injury_outlined,
+                    const Icon(Icons.person_outline,
                         size: 18, color: AppColors.brand),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(context.l10n.pharmPatient,
+                          Text(context.l10n.pharmCustomer,
                               style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
                           Text(
                               cart.customer == null
@@ -506,16 +647,19 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                 ),
               ),
             );
-    final rx = [
-      Expanded(
-        child: OrbixField(controller: _prescriber, hint: context.l10n.pharmPrescriber, label: null),
-      ),
-      const SizedBox(width: 10),
-      SizedBox(
-        width: narrow ? 110 : 130,
-        child: OrbixField(controller: _rxNo, hint: context.l10n.pharmRxNo),
-      ),
-    ];
+    final offline = ref.watch(offlineControllerProvider.select((o) => o.offline));
+    // Nothing about prescriptions on an older server.
+    final rx = _policy != null && (offline || mayUsePrescriptions(ref));
+    final link = cart.dispensing.links.values.firstOrNull;
+    final button = OrbixButton(
+        key: const Key('pharm-prescription'),
+        label: link?.number == null
+            ? context.l10n.pharmPrescription
+            : context.l10n.pharmRxLinked(link!.number!),
+        icon: Icons.description_outlined,
+        kind: BtnKind.ghost,
+        block: narrow,
+        onPressed: _openPrescription);
     return Container(
       padding: EdgeInsets.all(narrow ? 10 : 12),
       decoration: BoxDecoration(
@@ -524,8 +668,14 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
         border: Border.all(color: AppColors.line),
       ),
       child: narrow
-          ? Column(children: [patient, const SizedBox(height: 8), Row(children: rx)])
-          : Row(children: [Expanded(child: patient), const SizedBox(width: 10), ...rx]),
+          ? Column(children: [
+              patient,
+              if (rx) ...[const SizedBox(height: 8), button],
+            ])
+          : Row(children: [
+              Expanded(child: patient),
+              if (rx) ...[const SizedBox(width: 10), button],
+            ]),
     );
   }
 
@@ -545,25 +695,28 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
           final l = cart.lines[i];
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
+            child: BatchLine(
+                line: l,
+                child: Row(
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      // The tags go under the name when there is no room beside it.
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Flexible(
-                            child: Text(l.product.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w600)),
-                          ),
-                          if (l.product.restrictedKind.isRestricted) ...[
-                            const SizedBox(width: 6),
-                            const Icon(Icons.warning_amber,
-                                size: 14, color: AppColors.warn),
-                          ],
+                          Text(l.product.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w600)),
+                          if (l.product.restrictedKind.isRestricted)
+                            const Padding(
+                              padding: EdgeInsets.only(left: 6),
+                              child: Icon(Icons.warning_amber,
+                                  size: 14, color: AppColors.warn),
+                            ),
                           if (!l.voided) _shortStockTag(l), if (!l.voided) SerialTag(l),
                         ],
                       ),
@@ -575,20 +728,25 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text('${l.product.code}  ·  ${l.unit.name}',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: l.unitFactor == 1
-                                        ? FontWeight.w400
-                                        : FontWeight.w700,
-                                    color: l.unitFactor == 1
-                                        ? AppColors.ink3
-                                        : AppColors.brand)),
+                            Flexible(
+                              child: Text('${l.product.code}  ·  ${l.unit.name}',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: l.unitFactor == 1
+                                          ? FontWeight.w400
+                                          : FontWeight.w700,
+                                      color: l.unitFactor == 1
+                                          ? AppColors.ink3
+                                          : AppColors.brand)),
+                            ),
                             const Icon(Icons.arrow_drop_down,
                                 size: 14, color: AppColors.ink3),
                           ],
                         ),
                       ),
+                      _medicineRow(l),
                     ],
                   ),
                 ),
@@ -603,7 +761,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                   icon: const Icon(Icons.close, size: 16, color: AppColors.ink3),
                 ),
               ],
-            ),
+            )),
           );
         },
       ),
@@ -614,15 +772,34 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
     return Row(
       children: [
         _qbtn(Icons.remove, () => ctrl.addQuantity(l.localId, -1)),
-        SizedBox(
-          width: 34,
-          child: Text(formatAmount(l.quantity, decimals: l.unit.fractional ? 2 : 0),
-              textAlign: TextAlign.center,
-              style: numStyle(weight: FontWeight.w700)),
+        // The number itself opens a box: 21 tablets is not 20 taps.
+        InkWell(
+          key: Key('qty-${l.localId}'),
+          borderRadius: AppRadii.brSm,
+          onTap: l.voided ? null : () => _editQuantity(l),
+          child: Container(
+            width: 40,
+            height: 36,
+            alignment: Alignment.center,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(formatAmount(l.shownQuantity, decimals: l.unit.fractional ? 2 : 0),
+                  style: numStyle(weight: FontWeight.w700)
+                      .copyWith(decoration: l.voided ? null : TextDecoration.underline)),
+            ),
+          ),
         ),
         _qbtn(Icons.add, () => ctrl.addQuantity(l.localId, 1)),
       ],
     );
+  }
+
+  Future<void> _editQuantity(CartLine l) async {
+    final set = await editLineQuantity(context, l);
+    if (!mounted) return;
+    // A tracked item then needs a number for each unit.
+    if (set && l.product.needsSerials) return _askSerials(l.localId, null);
+    _refocusSearch();
   }
 
   Widget _qbtn(IconData i, VoidCallback onTap) => InkWell(
@@ -682,6 +859,7 @@ class _PharmacyRegisterState extends ConsumerState<PharmacyRegister> {
                 Text(context.l10n.regPreviewNote,
                     style: const TextStyle(fontSize: 11, color: AppColors.ink3)),
                 const SizedBox(height: 14),
+                const OfferSummary(),
                 SizedBox(
                   width: double.infinity,
                   child: PayButton(

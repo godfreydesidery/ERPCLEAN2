@@ -74,4 +74,20 @@ public interface StockBatchRepository extends JpaRepository<StockBatch, Long> {
     /** ScopeGuard resolution (D-10). */
     @Query("SELECT sb.companyId FROM StockBatch sb WHERE sb.uid = :uid")
     Optional<Long> findCompanyIdByUid(@Param("uid") String uid);
+
+    /**
+     * Every batch of a product at a location, earliest expiry first, locked so two stock movements
+     * cannot take the same units (ADR-0083).
+     */
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT sb FROM StockBatch sb
+            WHERE sb.companyId = :companyId
+              AND sb.locationId = :locationId
+              AND sb.productId = :productId
+            ORDER BY sb.expiryDate ASC NULLS LAST, sb.id ASC
+            """)
+    List<StockBatch> lockAllAt(@Param("companyId") Long companyId,
+                               @Param("locationId") Long locationId,
+                               @Param("productId") Long productId);
 }

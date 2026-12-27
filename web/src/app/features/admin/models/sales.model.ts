@@ -1,3 +1,4 @@
+import type { BatchPick, ExpiredStockAction, LineBatchDto } from '../stock/batches/stock-batch.model';
 /**
  * Sales feature models — mirrors backend DTOs exactly.
  * All Long id fields are typed `string` (wire contract: Jackson stringifies Longs).
@@ -9,7 +10,7 @@
 export type InvoiceStatus = 'DRAFT' | 'FINALISED' | 'VOID';
 export type InvoiceDocumentType = 'INVOICE';
 export type VatStatus = 'STANDARD' | 'ZERO_RATED' | 'EXEMPT';
-export type TenderType = 'CASH' | 'MOBILE_MONEY';
+export type TenderType = 'CASH' | 'MOBILE_MONEY' | 'DEPOSIT';
 
 // ── SalesInvoiceDto ───────────────────────────────────────────────────────────
 
@@ -46,6 +47,14 @@ export interface SalesInvoiceDto {
   finalisedBy: string | null;
   /** Display name of the finalising user (null while unfinalised or unresolved). */
   finalisedByName?: string | null;
+  /** ADR-0082: the buyer as printed, copied at finalise. Null on drafts and older invoices. */
+  buyerName?: string | null;
+  buyerTin?: string | null;
+  buyerVrn?: string | null;
+  buyerAddress?: string | null;
+  /** Why the sale carries no VAT; null for an ordinary sale. */
+  vatReliefKind?: 'EXEMPT_CUSTOMER' | 'EXPORT' | null;
+  vatReliefRef?: string | null;
   voidedAt: string | null;
   voidedBy: string | null;
   voidReason: string | null;
@@ -57,6 +66,12 @@ export interface SalesInvoiceDto {
   createdBy: string | null;
   updatedAt: string | null;
   updatedBy: string | null;
+  /** ADR-0086. Both amounts include VAT; absent from older servers. */
+  billDiscountAmount?: number | string | null;
+  billDiscountReason?: string | null;
+  offerSavingAmount?: number | string | null;
+  pointsEarned?: number | string | null;
+  pointsBalance?: number | string | null;
 }
 
 // ── SalesInvoiceLineDto ───────────────────────────────────────────────────────
@@ -107,6 +122,12 @@ export interface SalesInvoiceLineDto {
   serialTracked?: boolean;
   /** The units on this line; empty for any other product. */
   serials?: SoldSerialDto[];
+  /** ADR-0083: the batches on this line. */
+  batches?: LineBatchDto[];
+  /** ADR-0086: the offer on this line, if any. */
+  promotionId?: string | null;
+  promotionName?: string | null;
+  promotionDiscountAmount?: number | string | null;
 }
 
 /** ADR-0078: a unit on a sale or delivery line and the warranty given on it. */
@@ -197,6 +218,9 @@ export interface AddInvoiceLineRequest {
    * a uid is not by itself an approval. Omitted on every ordinary line.
    */
   discountAuthorisedByUid?: string;
+  /** ADR-0083: omitted or empty = the server chooses. */
+  batches?: BatchPick[];
+  expiredAuthorisedByUid?: string;
 }
 
 /**
@@ -209,6 +233,8 @@ export interface UpdateInvoiceLineRequest {
   lineDiscountAmount?: string;
   lineDiscountPercent?: string;
   discountAuthorisedByUid?: string;
+  batches?: BatchPick[];
+  expiredAuthorisedByUid?: string;
 }
 
 /**
@@ -299,6 +325,23 @@ export interface SalesSettingsDto {
   posSessionServerDefaultHours: number;
   /** Days after a sale that another shift may take its items back (V128). 0 = off. */
   posReturnDays: number;
+  /** ADR-0083: what happens when only expired stock is left. */
+  expiredStockAction: ExpiredStockAction;
+  /** ADR-0083: may the cashier pick a batch. */
+  allowBatchChoice: boolean;
+  /** ADR-0083: stock expiring within this many days is "near expiry". */
+  nearExpiryDays: number;
+  /** ADR-0084: cashiers count notes and coins when they close a shift. */
+  posCountByDenomination?: boolean;
+  /** ADR-0084: a cash difference above this needs a reason. In the company's own currency. */
+  posVarianceTolerance?: number | null;
+  /** ADR-0084: a cashier may reconcile their own shift. */
+  posAllowSelfReconcile?: boolean;
+  /** ADR-0087: what a sale of a prescription medicine asks for. Absent on an older server. */
+  prescriptionAction?: 'OFF' | 'RECORD' | 'REQUIRE';
+  controlledSecondPerson?: boolean;
+  /** ADR-0086: the company's offers switch. Absent on an older server. */
+  offersEnabled?: boolean;
 }
 
 /**
@@ -334,6 +377,17 @@ export interface UpdateSalesSettingsRequest {
   posSessionMaxOpenHours: number | null;
   /** Days after a sale that another shift may take its items back (V128): 0 = off, up to 365. */
   posReturnDays: number;
+  expiredStockAction: ExpiredStockAction;
+  allowBatchChoice: boolean;
+  nearExpiryDays: number;
+  posCountByDenomination?: boolean;
+  posVarianceTolerance?: number;
+  posAllowSelfReconcile?: boolean;
+  /** ADR-0086. Absent = unchanged. */
+  offersEnabled?: boolean;
+  /** ADR-0087. Absent = unchanged. */
+  prescriptionAction?: 'OFF' | 'RECORD' | 'REQUIRE';
+  controlledSecondPerson?: boolean;
 }
 
 // ── FiscalReceiptDto (D-6: EFD / fiscal receipts, ADR-0049) ───────────────────
@@ -356,4 +410,10 @@ export interface FiscalReceiptDto {
   errorDetail: string | null;
   version: string;
   createdAt: string;
+}
+
+/** PUT .../lines/{lineUid}/batches (ADR-0083). */
+export interface SetLineBatchesRequest {
+  batches: BatchPick[];
+  expiredAuthorisedByUid?: string;
 }

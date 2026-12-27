@@ -1,5 +1,6 @@
 package com.erp.modules.stock.service;
 
+import com.erp.modules.stock.domain.dto.BatchChoice;
 import com.erp.modules.stock.domain.entity.StockMovement;
 import com.erp.modules.stock.domain.entity.StockOnHand;
 import com.erp.modules.stock.domain.enums.MovementType;
@@ -38,12 +39,17 @@ public class StockPostingServiceImpl implements StockPostingService {
     private final StockOnHandRepository   onHands;
     private final LocationResolver        locationResolver;
 
+    /** ADR-0083: every movement moves its batches too. */
+    private final StockBatchLedger batchLedger;
+
     public StockPostingServiceImpl(StockMovementRepository movements,
                                    StockOnHandRepository onHands,
-                                   LocationResolver locationResolver) {
+                                   LocationResolver locationResolver,
+                                   StockBatchLedger batchLedger) {
         this.movements        = movements;
         this.onHands          = onHands;
         this.locationResolver = locationResolver;
+        this.batchLedger      = batchLedger;
     }
 
     // -------------------------------------------------------------------------
@@ -86,6 +92,21 @@ public class StockPostingServiceImpl implements StockPostingService {
                        BigDecimal unitCostAmount, BigDecimal valueAmount,
                        Long costCentreValueId, Long departmentValueId,
                        Long projectId, Long projectTaskId) {
+        return post(companyId, branchId, locationId, productId, quantity, movementType,
+                sourceEventUid, sourceDocumentType, sourceDocumentUid,
+                reasonCode, note, occurredAt, actorId, unitCostAmount, valueAmount,
+                costCentreValueId, departmentValueId, projectId, projectTaskId, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public String post(Long companyId, Long branchId, Long locationId, Long productId,
+                       BigDecimal quantity, MovementType movementType,
+                       String sourceEventUid, String sourceDocumentType, String sourceDocumentUid,
+                       String reasonCode, String note, Instant occurredAt, Long actorId,
+                       BigDecimal unitCostAmount, BigDecimal valueAmount,
+                       Long costCentreValueId, Long departmentValueId,
+                       Long projectId, Long projectTaskId, BatchChoice batch) {
 
         // FOLLOW-003: idempotency backstop — if a movement already exists for this
         // (source_event_uid, product_id) pair the outbox event was already applied.
@@ -135,12 +156,16 @@ public class StockPostingServiceImpl implements StockPostingService {
         movements.save(movement);
 
         // (2) Upsert the on-hand row — first touch creates it at qty 0, then delta is applied.
+        BigDecimal onHand;
         try {
-            applyOnHandDelta(companyId, branchId, locationId, productId, quantity, actorId);
+            onHand = applyOnHandDelta(companyId, branchId, locationId, productId, quantity, actorId);
         } catch (ObjectOptimisticLockingFailureException ex) {
             // Retry once on a version clash (concurrent receipts racing an issue, NFR-STOCK-04).
-            applyOnHandDelta(companyId, branchId, locationId, productId, quantity, actorId);
+            onHand = applyOnHandDelta(companyId, branchId, locationId, productId, quantity, actorId);
         }
+
+        // (3) Move the batches along (ADR-0083); does nothing for stock not kept by batch.
+        batchLedger.onMovement(movement, onHand.subtract(quantity), batch);
 
         return movement.getUid();
     }
@@ -189,7 +214,8 @@ public class StockPostingServiceImpl implements StockPostingService {
     // Private helpers
     // -------------------------------------------------------------------------
 
-    private void applyOnHandDelta(Long companyId, Long branchId, Long locationId,
+    /** @return the quantity after the change */
+    private BigDecimal applyOnHandDelta(Long companyId, Long branchId, Long locationId,
                                    Long productId, BigDecimal delta, Long actorId) {
         StockOnHand soh;
         if (locationId != null) {
@@ -215,5 +241,6 @@ public class StockPostingServiceImpl implements StockPostingService {
         }
         soh.applyDelta(delta, actorId);
         onHands.save(soh);
+        return soh.getQuantity();
     }
 }

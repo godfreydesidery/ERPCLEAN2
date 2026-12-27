@@ -524,7 +524,7 @@ async function seedTransactions(root) {
     } else seed('stock transfer BR1->BR2', 'FAIL', snip(t));
   }
   {
-    const a = await req('POST', '/stock/adjustments', root, { productUid: p10.uid, quantity: -5, reasonCode: 'DAMAGE', note: `RV ${RUN} water damage` }, H(br1.uid));
+    const a = await req('POST', '/stock/adjustments', root, { productUid: p10.uid, quantity: -5, reasonCode: 'COUNT_CORRECTION', note: `RV ${RUN} recount` }, H(br1.uid));
     seed('stock adjustment -5 @BR1', ok2(a) ? 'OK' : 'FAIL', snip(a));
   }
   await waitOutbox('stock');

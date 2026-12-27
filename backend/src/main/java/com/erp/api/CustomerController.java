@@ -5,6 +5,7 @@ import com.erp.modules.parties.domain.dto.CreateCustomerRequest;
 import com.erp.modules.parties.domain.dto.CustomerDto;
 import com.erp.modules.parties.domain.enums.CustomerKind;
 import com.erp.modules.parties.domain.dto.PartyBranchDto;
+import com.erp.modules.parties.domain.dto.UpdateCustomerCreditRequest;
 import com.erp.modules.parties.domain.dto.UpdateCustomerRequest;
 import com.erp.modules.parties.service.CustomerService;
 import com.erp.platform.common.api.ApiResponse;
@@ -70,6 +71,14 @@ public class CustomerController {
     public CustomerDto update(@PathVariable String uid,
                               @Valid @RequestBody UpdateCustomerRequest request) {
         return customers.updateByUid(uid, request);
+    }
+
+    /** The credit limit and the credit hold (ADR-0084 C-3). */
+    @PutMapping("/uid/{uid}/credit")
+    @PreAuthorize("@perm.scoped(#uid,'customer','CUSTOMER.CREDIT.MANAGE')")
+    public CustomerDto updateCredit(@PathVariable String uid,
+                                    @Valid @RequestBody UpdateCustomerCreditRequest request) {
+        return customers.updateCreditByUid(uid, request);
     }
 
     @PutMapping("/uid/{uid}/archive")

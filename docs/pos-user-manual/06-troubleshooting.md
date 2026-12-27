@@ -262,7 +262,7 @@ The big green button changes to **Retry this sale**. If the server did give a re
 | **Can't reach the ERP — check the connection.** after a scan or search | The till could not reach the ERP at that moment; the product may well exist. Check the network cable or Wi-Fi and try again. If it keeps happening, see **Cannot reach the server**. |
 | A drop-down list of items appears | Several products matched. Click the right one (or use the arrow keys and **Enter**). |
 | The item is found by name, but its barcode always says no match | The barcode is not registered against the product in the ERP — sometimes it was typed into the product's code instead of its barcodes. Tell your supervisor; master-data staff need to add the barcode to the product. Meanwhile, add the item by name. |
-| **Price-embedded labels aren't supported yet — enter … manually.** | The label carries a price inside the barcode, which the till cannot use. Search for the item by name and enter the quantity. |
+| **… is sold in whole …, so its price label cannot be used.** | The label carries a price, but the item is set up to sell in pieces. Search for the item by name and key the quantity. If it should sell by weight, ask your administrator to set its unit to kilograms. |
 | Still nothing for an item on the shelf | The product may not be in the catalogue. Tell your supervisor. |
 | **This item is not sold at this branch.** | The item exists, but your branch does not sell it — each branch can have its own menu. The till only shows this branch's items. If it should be sold here, a manager ticks **Sold here** for your branch in Product Master (or OrbixHQ, Edit item). |
 

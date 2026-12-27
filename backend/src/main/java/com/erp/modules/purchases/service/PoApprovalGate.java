@@ -3,6 +3,7 @@ package com.erp.modules.purchases.service;
 import com.erp.modules.approvals.domain.dto.ApprovalRequestDto;
 import com.erp.modules.approvals.domain.dto.SubmitForApprovalRequest;
 import com.erp.modules.approvals.domain.enums.ApprovalRequestStatus;
+import com.erp.modules.approvals.domain.enums.DecisionAction;
 import com.erp.modules.approvals.service.ApprovalEngine;
 import com.erp.modules.purchases.domain.entity.PurchaseOrder;
 import com.erp.modules.purchases.domain.entity.PurchaseSettings;
@@ -254,6 +255,12 @@ public class PoApprovalGate {
                 po.getUid(), result.uid(), result.status());
 
         return result;
+    }
+
+    /** Closes the order's request in the inbox with the verdict given on the order itself. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void settle(PurchaseOrder po, DecisionAction action, String comment) {
+        approvalEngine.settle(DOC_TYPE, po.getUid(), po.getCompanyId(), action, comment);
     }
 
     /**

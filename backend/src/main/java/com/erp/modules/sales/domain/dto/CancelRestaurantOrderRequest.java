@@ -1,5 +1,6 @@
 package com.erp.modules.sales.domain.dto;
 
+import com.erp.modules.sales.domain.enums.RestaurantVoidOutcome;
 import jakarta.validation.constraints.Size;
 
 /**
@@ -8,5 +9,13 @@ import jakarta.validation.constraints.Size;
  */
 public record CancelRestaurantOrderRequest(
         @Size(max = 255) String reason,
-        @Size(max = 26) String authorisedByUid
-) {}
+        @Size(max = 26) String authorisedByUid,
+        /** ADR-0085 B-2: were the sent items already made? Null = not asked, and no stock moves. */
+        RestaurantVoidOutcome outcome
+) {
+
+    /** Back-compatible form predating {@code outcome}. */
+    public CancelRestaurantOrderRequest(String reason, String authorisedByUid) {
+        this(reason, authorisedByUid, null);
+    }
+}

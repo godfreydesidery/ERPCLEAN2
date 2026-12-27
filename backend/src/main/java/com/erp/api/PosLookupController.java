@@ -1,5 +1,7 @@
 package com.erp.api;
 
+import com.erp.modules.products.domain.dto.PosOffersDto;
+import com.erp.modules.sales.service.PosQuoteService;
 import com.erp.modules.products.domain.dto.PosCatalogueItemDto;
 import com.erp.modules.products.domain.dto.PosScanMatchDto;
 import com.erp.modules.products.service.PosLookupService;
@@ -40,8 +42,11 @@ public class PosLookupController {
     private final StockService stockService;
     private final PermissionChecks perm;
 
+    private final PosQuoteService quotes;
+
     public PosLookupController(PosLookupService lookup, StockService stockService,
-                               PermissionChecks perm) {
+                               PermissionChecks perm, PosQuoteService quotes) {
+        this.quotes = quotes;
         this.lookup = lookup;
         this.stockService = stockService;
         this.perm = perm;
@@ -60,6 +65,13 @@ public class PosLookupController {
                                  @RequestParam(required = false) String currency) {
         PosScanMatchDto match = lookup.scan(companyId, code, customerUid, currency);
         return PosScanResultDto.of(match, match.found() ? stockFor(match) : null);
+    }
+
+    /** ADR-0086: offers the till may apply while offline. */
+    @GetMapping("/offers")
+    @PreAuthorize("@perm.has('POS.SALE.CREATE')")
+    public PosOffersDto offers(@RequestParam Long companyId) {
+        return quotes.offlineOffers(companyId);
     }
 
     /**

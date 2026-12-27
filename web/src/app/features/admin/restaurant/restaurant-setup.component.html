@@ -4,7 +4,7 @@
       <h1>Restaurant Setup</h1>
       <p class="subtitle">
         <i class="bi bi-cup-hot me-1" aria-hidden="true"></i>
-        Tables, kitchen and bar printers, and which items print where. Orders are taken on the till —
+        Tables, kitchen and bar printers, charges, riders, and which items print where. Orders are taken on the till —
         by the cashier, or by waiters signed in with the <strong>Waiter</strong> role (Users).
       </p>
     </div>
@@ -366,6 +366,10 @@
 
       <!-- ── Choices & add-ons (ADR-0066 D-4) ──────────────────────────── -->
       <app-restaurant-modifiers />
+
+      <!-- ── Service charge, delivery fee and riders (ADR-0085) ───────────── -->
+      <app-restaurant-charges [branchUid]="branchUid()" />
+      <app-restaurant-riders [branchUid]="branchUid()" />
 
       <!-- ── Tables ────────────────────────────────────────────────────── -->
       <div class="erp-card">

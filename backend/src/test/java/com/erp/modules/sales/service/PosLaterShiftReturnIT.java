@@ -315,7 +315,7 @@ class PosLaterShiftReturnIT extends PostgresIntegrationTest {
         dispatcher.dispatchOne(pendingEvent(DomainEventType.SALE_FINALISED, sale.uid()));
         sessionService.closeSession(sessionUid, new CloseSessionRequest(new BigDecimal("3540"), null));
         setRootCtx();
-        ZReadDto zBefore = sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        ZReadDto zBefore = sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest("Counted again"));
         soldDaysAgo(sale, 1);
         setCashierCtx();
         String today = openShift();
@@ -386,7 +386,7 @@ class PosLaterShiftReturnIT extends PostgresIntegrationTest {
         setCashierCtx();
         sessionService.closeSession(today, new CloseSessionRequest(new BigDecimal("3820"), null));
         setRootCtx();
-        assertThat(sessionService.reconcileSession(today, new ReconcileSessionRequest(null))
+        assertThat(sessionService.reconcileSession(today, new ReconcileSessionRequest("Counted again"))
                 .varianceAmount()).isEqualByComparingTo("0");
     }
 
@@ -789,7 +789,7 @@ class PosLaterShiftReturnIT extends PostgresIntegrationTest {
         setCashierCtx();
         sessionService.closeSession(sessionUid, new CloseSessionRequest(BigDecimal.ZERO, null));
         setRootCtx();
-        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest(null));
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest("Counted again"));
         setCashierCtx();
         return openShift();
     }

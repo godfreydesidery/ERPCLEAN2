@@ -231,9 +231,10 @@
                         </tr>
                       </thead>
                       <tbody>
-                        @for (l of lines(); track l.id) {
+                        @for (l of lines(); track l.id; let i = $index) {
                           <tr>
-                            <td>
+                            <!-- Long item names must not squeeze the quantity box. -->
+                            <td style="min-width:200px;max-width:360px">
                               <app-uid-picker
                                 [ngModel]="l.productUid"
                                 (ngModelChange)="onLineProductChange(l.id, $event)"
@@ -242,6 +243,11 @@
                                 [required]="true"
                                 [name]="'prod-' + l.id"
                                 [disabled]="submitting()" />
+                              @if (quoteLine(i)?.offerName; as offer) {
+                                <small class="d-block text-success mt-1">
+                                  <i class="bi bi-tag me-1" aria-hidden="true"></i>Offer: {{ offer }}
+                                </small>
+                              }
                               @if (l.serialTracked) {
                                 <div class="mt-2">
                                   <app-serial-numbers [fieldId]="'serials-' + l.id" [product]="l.productName"
@@ -251,7 +257,7 @@
                                 </div>
                               }
                             </td>
-                            <td>
+                            <td style="min-width:110px">
                               <app-uid-picker
                                 [ngModel]="l.unitUid"
                                 (ngModelChange)="onLineUnitChange(l.id, $event)"
@@ -263,7 +269,7 @@
                             </td>
                             <td class="num">
                               <input type="number" class="form-control form-control-sm"
-                                     min="0.001" step="0.001"
+                                     min="0.001" step="0.001" style="min-width:80px"
                                      [ngModel]="l.quantity"
                                      (ngModelChange)="onLineFieldChange(l.id, 'quantity', $event)"
                                      [name]="'qty-' + l.id"
@@ -279,13 +285,13 @@
                                   <span class="text-muted small" [attr.aria-label]="'No price set for line ' + l.id">No price</span>
                                 }
                                 @default {
-                                  <span [attr.aria-label]="'Unit price for line ' + l.id">{{ +l.unitPrice | number:'1.2-2' }}</span>
+                                  <span [attr.aria-label]="'Unit price for line ' + l.id">{{ (quoteLine(i)?.unitPrice ?? +l.unitPrice) | number:'1.2-2' }}</span>
                                 }
                               }
                             </td>
                             <td class="num">
                               <input type="number" class="form-control form-control-sm"
-                                     min="0" step="0.01"
+                                     min="0" step="0.01" style="min-width:90px"
                                      [ngModel]="l.lineDiscountAmount"
                                      (ngModelChange)="onLineFieldChange(l.id, 'lineDiscountAmount', $event)"
                                      [name]="'disc-' + l.id"
@@ -312,7 +318,7 @@
                               }
                             </td>
                             <td class="num">
-                              {{ lineSubtotal(l) | number:'1.2-2' }}
+                              {{ (quoteLine(i)?.net ?? lineSubtotal(l)) | number:'1.2-2' }}
                             </td>
                             <td>
                               <button type="button" class="btn btn-sm btn-outline-danger"
@@ -326,6 +332,22 @@
                         }
                       </tbody>
                       <tfoot class="erp-tfoot">
+                        @if (quote(); as q) {
+                          @if (q.offerSaving > 0) {
+                            <tr class="text-success">
+                              <td colspan="5" class="text-end">You saved with offers (incl. VAT)</td>
+                              <td class="num">{{ currency() }} {{ q.offerSaving | number:'1.2-2' }}</td>
+                              <td></td>
+                            </tr>
+                          }
+                          @if (q.billDiscountAmount > 0) {
+                            <tr>
+                              <td colspan="5" class="text-end">Discount on the bill (incl. VAT)</td>
+                              <td class="num">{{ currency() }} {{ q.billDiscountAmount | number:'1.2-2' }}</td>
+                              <td></td>
+                            </tr>
+                          }
+                        }
                         <tr>
                           <td colspan="5" class="text-end">Subtotal (net)</td>
                           <td class="num">{{ currency() }} {{ subtotal() | number:'1.2-2' }}</td>
@@ -353,6 +375,56 @@
                 }
               </div>
             </div>
+
+            @if (offersOn()) {
+              <div role="status">
+                @if (quotePending()) {
+                  <p class="small text-muted">Checking offers…</p>
+                } @else if (quoteFailed()) {
+                  <p class="small text-danger">Offers could not be checked. This sale will use normal prices.</p>
+                }
+              </div>
+              <fieldset class="erp-card mb-3">
+                <legend class="visually-hidden">Discount on the whole bill</legend>
+                <div class="erp-card__head"><h2>Discount on the whole bill</h2></div>
+                <div class="erp-card__body">
+                  <div class="erp-form-grid">
+                    <div class="erp-field">
+                      <label class="form-label" for="billKind">Type</label>
+                      <select id="billKind" name="billKind" class="form-select" [disabled]="submitting()"
+                              [ngModel]="billKind()" (ngModelChange)="setBillKind($event)">
+                        <option value="PERCENT">Percent</option>
+                        <option value="AMOUNT">Amount (VAT included)</option>
+                      </select>
+                    </div>
+                    <div class="erp-field">
+                      <label class="form-label" for="billValue">Discount</label>
+                      <input id="billValue" name="billValue" type="text" inputmode="decimal" autocomplete="off"
+                             class="form-control" [disabled]="submitting()"
+                             [ngModel]="billValue()" (ngModelChange)="setBillValue($event)" />
+                    </div>
+                    <div class="erp-field">
+                      <label class="form-label" for="billReason">Why</label>
+                      <select id="billReason" name="billReason" class="form-select" [disabled]="submitting()"
+                              [ngModel]="billReason()" (ngModelChange)="billReason.set($event)">
+                        <option value="">Choose a reason</option>
+                        @for (r of billReasons; track r.value) { <option [value]="r.value">{{ r.label }}</option> }
+                      </select>
+                    </div>
+                  </div>
+                  @if (billAuthoriser(); as who) {
+                    <small class="d-block text-success mt-2">
+                      <i class="bi bi-shield-check me-1" aria-hidden="true"></i>Approved by {{ who.authoriserName }}
+                    </small>
+                  } @else if (billValue() && serverAskedForApproval()) {
+                    <button type="button" class="btn btn-sm btn-outline-warning mt-2" (click)="requestBillApproval()"
+                            [disabled]="submitting()">
+                      <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Ask a supervisor for the bill discount
+                    </button>
+                  }
+                </div>
+              </fieldset>
+            }
 
             <!-- Tender + change -->
             <div class="erp-card mb-3">

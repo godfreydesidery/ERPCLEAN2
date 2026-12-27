@@ -3,6 +3,7 @@ import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../models/catalog.dart';
 import '../models/pos_scan.dart';
+import '../models/stock_batch.dart';
 
 /// Catalogue + pricing reads (§03/§04). List endpoints return a bare array in
 /// `data` (pagination lives in the envelope `meta`), so the caller pages by
@@ -37,6 +38,21 @@ class CatalogService {
     return asList(data, Product.fromJson);
   }
 
+  /// [searchProducts] that also finds medicines by generic name (ERP ADR-0087).
+  /// An older server ignores the flag.
+  Future<List<Product>> searchMedicines(String companyId,
+      {required String q, int size = 50}) async {
+    final data = await _api.get('/products', query: {
+      'companyId': companyId,
+      'q': q,
+      'page': 0,
+      'size': size,
+      soldHereParam: true,
+      'includeGeneric': true,
+    });
+    return asList(data, Product.fromJson);
+  }
+
   /// Every colour/size of one group sold at this branch (#489), for the picker.
   Future<List<Product>> variantsOfGroup(String companyId, String groupUid) async =>
       asList(await _api.get('/product-variant-groups/uid/$groupUid/sellable'), Product.fromJson);
@@ -63,6 +79,11 @@ class CatalogService {
         query: {'companyId': companyId, soldHereParam: true});
     return data is List ? [for (final c in data) if (c is String && c.trim().isNotEmpty) c] : const [];
   }
+
+  /// How this company's scale labels are read (#494), for the offline cache.
+  Future<List<ScaleLabelRule>> listScaleLabelRules(String companyId) async => asList(
+      await _api.get('/products/symbology-rules', query: {'companyId': companyId}),
+      ScaleLabelRule.fromJson);
 
   /// Set once a server answered the one-trip reads with 404/405: it predates
   /// them (ERP G-54), so the till keeps to the separate calls for this run.
@@ -129,6 +150,21 @@ class CatalogService {
   Future<List<SerialHit>> findSerial(String number) async => asList(
       await _api.get('/stock-serials/search', query: {'serialNumber': number}),
       SerialHit.fromJson);
+
+  bool _batchesUnsupported = false;
+
+  /// The batches of a product at the active branch (ERP ADR-0083). Null from a
+  /// server without batches, which is then not asked again.
+  Future<BatchChoices?> batchChoices(String productUid) async {
+    if (_batchesUnsupported) return null;
+    try {
+      return BatchChoices.fromJson(asMap(
+          await _api.get('/stock-batches/choices', query: {'productUid': productUid})));
+    } on ApiException catch (e) {
+      if (e.isNotFound || e.statusCode == 405) _batchesUnsupported = true;
+      return null;
+    }
+  }
 
   Future<Product> getProduct(String uid) async =>
       Product.fromJson(asMap(await _api.get('/products/uid/$uid')));

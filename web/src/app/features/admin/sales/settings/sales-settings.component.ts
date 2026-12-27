@@ -14,7 +14,13 @@ import {
 import { CompanyService } from '../../company/company.service';
 import { OrganisationService } from '../../organisation/organisation.service';
 import { SalesSettingsService } from './sales-settings.service';
+import { lockedModuleFor } from '../../platform/subscription.model';
+import { ExpiredStockAction } from '../../stock/batches/stock-batch.model';
 import { CurrencySelectComponent } from '../../../../shared/currency-select/currency-select.component';
+import { todayLocal } from '../../../../shared/date.util';
+import { PromotionDto } from '../offers/offer.model';
+import { OfferService } from '../offers/offer.service';
+import { sentenceOf } from '../offers/offer-text';
 
 type PageState = 'loading' | 'idle' | 'error' | 'forbidden';
 
@@ -29,6 +35,7 @@ export class SalesSettingsComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly offerService = inject(OfferService);
   protected readonly session = inject(SessionStore);
 
   // ── Company context ────────────────────────────────────────────────────────
@@ -164,6 +171,65 @@ export class SalesSettingsComponent {
   /** Raw text of the days box. '0' = off: only the shift that made a sale can take items back. */
   readonly fReturnDays = signal('0');
 
+  // ── Batches and expiry (ADR-0083) ──────────────────────────────────────────
+  readonly fExpiredStockAction = signal<ExpiredStockAction>('APPROVE');
+  readonly fAllowBatchChoice = signal(false);
+  readonly fNearExpiryDays = signal('90');
+
+  // ── Till cash controls (ADR-0084) ──────────────────────────────────────────
+  readonly fCountByDenomination = signal(false);
+  readonly fVarianceTolerance = signal('1000');
+  readonly fAllowSelfReconcile = signal(false);
+
+  // ── Pharmacy (ADR-0087) ───────────────────────────────────────────────────
+  readonly fPrescriptionAction = signal<'OFF' | 'RECORD' | 'REQUIRE'>('OFF');
+  readonly fControlledSecondPerson = signal(false);
+  /** Shown when the server sends the fields and the plan includes pharmacy. */
+  readonly pharmacySettings = computed(
+    () =>
+      this.settings()?.prescriptionAction !== undefined &&
+      !lockedModuleFor('PHARMACY.PRESCRIPTION.VIEW', this.session.subscription?.()?.lockedModules),
+  );
+  readonly prescriptionHint = computed(() => {
+    switch (this.fPrescriptionAction()) {
+      case 'OFF':
+        return 'Nothing changes at the till. Medicines sell like any other item.';
+      case 'RECORD':
+        return 'The sale goes through and is listed for the pharmacist to check. Use this until every till is updated.';
+      case 'REQUIRE':
+        return 'A prescription medicine needs a prescription, or a pharmacist’s permission with a reason. ' +
+          'A controlled medicine always needs a prescription. A till that is not updated cannot sell these medicines.';
+    }
+  });
+
+  // ── Offers (ADR-0086) ─────────────────────────────────────────────────────
+  readonly fOffersEnabled = signal(false);
+  /** Offers that start to apply when the switch goes on; null = not read. */
+  readonly liveOffers = signal<PromotionDto[] | null>(null);
+  readonly liveOffersFailed = signal(false);
+  /** The box is ticked but not yet saved: show what becomes live. */
+  readonly turningOffersOn = computed(() => this.fOffersEnabled() && this.settings()?.offersEnabled === false);
+
+  setOffersEnabled(on: boolean): void {
+    this.fOffersEnabled.set(on);
+    this.liveOffers.set(null);
+    this.liveOffersFailed.set(false);
+    if (!this.turningOffersOn()) return;
+    const company = this.companies().find((c) => c.uid === this.selectedCompanyUid());
+    if (!company) return;
+    this.offerService.list(company.id, 0, 100).subscribe({
+      next: ({ rows }) => {
+        const today = todayLocal();
+        this.liveOffers.set(rows.filter((o) => o.status === 'ACTIVE' && o.effectiveTo >= today && !o.couponCode));
+      },
+      error: () => this.liveOffersFailed.set(true),
+    });
+  }
+
+  offerSentenceOf(o: PromotionDto): string {
+    return sentenceOf(o);
+  }
+
   // ── Save state ─────────────────────────────────────────────────────────────
   readonly saving = signal(false);
   readonly saveError = signal<string | null>(null);
@@ -247,6 +313,16 @@ export class SalesSettingsComponent {
     );
     // A response without the field (older API) is a company with later-shift returns off.
     this.fReturnDays.set(String(s.posReturnDays ?? 0));
+    this.fExpiredStockAction.set(s.expiredStockAction ?? 'APPROVE');
+    this.fAllowBatchChoice.set(s.allowBatchChoice ?? false);
+    this.fNearExpiryDays.set(String(s.nearExpiryDays ?? 90));
+    this.fCountByDenomination.set(s.posCountByDenomination ?? false);
+    this.fVarianceTolerance.set(String(s.posVarianceTolerance ?? 1000));
+    this.fAllowSelfReconcile.set(s.posAllowSelfReconcile ?? false);
+    this.fOffersEnabled.set(s.offersEnabled ?? false);
+    this.liveOffers.set(null);
+    this.fPrescriptionAction.set(s.prescriptionAction ?? 'OFF');
+    this.fControlledSecondPerson.set(s.controlledSecondPerson ?? false);
   }
 
   save(): void {
@@ -279,6 +355,18 @@ export class SalesSettingsComponent {
       return;
     }
 
+    const nearDays = Number(this.fNearExpiryDays().trim());
+    if (!Number.isInteger(nearDays) || nearDays < 1 || nearDays > 730) {
+      this.saveError.set('Enter the near-expiry warning as a whole number of days from 1 to 730.');
+      return;
+    }
+
+    const tolerance = this.fVarianceTolerance().trim();
+    if (tolerance === '' || !(Number(tolerance) >= 0)) {
+      this.saveError.set('Enter the allowed cash difference as an amount of zero or more.');
+      return;
+    }
+
     this.saving.set(true);
     this.saveError.set(null);
 
@@ -297,6 +385,21 @@ export class SalesSettingsComponent {
       posSessionLimitMode: this.fSessionLimitMode(),
       posSessionMaxOpenHours: sessionHours,
       posReturnDays: returnDays,
+      expiredStockAction: this.fExpiredStockAction(),
+      allowBatchChoice: this.fAllowBatchChoice(),
+      nearExpiryDays: nearDays,
+      posCountByDenomination: this.fCountByDenomination(),
+      posVarianceTolerance: Number(tolerance),
+      posAllowSelfReconcile: this.fAllowSelfReconcile(),
+      // Left out for a server without offers: absent means unchanged.
+      ...(this.settings()?.offersEnabled !== undefined ? { offersEnabled: this.fOffersEnabled() } : {}),
+      // Sent only when shown, so a server or plan without pharmacy is left alone.
+      ...(this.pharmacySettings()
+        ? {
+            prescriptionAction: this.fPrescriptionAction(),
+            controlledSecondPerson: this.fControlledSecondPerson(),
+          }
+        : {}),
     };
 
     this.settingsService.update(request).subscribe({

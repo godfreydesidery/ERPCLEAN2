@@ -7,6 +7,8 @@ import { environment } from '../../../../environments/environment';
 import {
   AddBarcodeRequest,
   AddComponentRequest,
+  UpdateComponentRequest,
+  RecipeCardDto,
   AssignProductBranchRequest,
   SetBranchMenuRequest,
   CreateBulkPackRequest,
@@ -57,7 +59,7 @@ export class ProductService {
 
   // ── Product CRUD ──────────────────────────────────────────────────────────
 
-  list(companyId: string, q?: string, page = 0, size = 20, soldHere = false, category?: string): Observable<ProductPage> {
+  list(companyId: string, q?: string, page = 0, size = 20, soldHere = false, category?: string, includeGeneric = false): Observable<ProductPage> {
     let params = new HttpParams()
       .set('companyId', companyId)
       .set('page', String(page))
@@ -65,6 +67,8 @@ export class ProductService {
     if (q?.trim()) params = params.set('q', q.trim());
     if (soldHere) params = params.set('soldHere', 'true');
     if (category) params = params.set('category', category);
+    // ADR-0087: also match the generic name. Only for screens that show a list and never auto-add.
+    if (includeGeneric && q?.trim()) params = params.set('includeGeneric', 'true');
 
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     return this.http
@@ -217,6 +221,24 @@ export class ProductService {
 
   addComponent(uid: string, request: AddComponentRequest): Observable<ProductComponentDto> {
     return this.http.post<ProductComponentDto>(`${this.base}/uid/${uid}/components`, request);
+  }
+
+  updateComponent(
+    uid: string,
+    componentUid: string,
+    request: UpdateComponentRequest,
+  ): Observable<ProductComponentDto> {
+    return this.http.put<ProductComponentDto>(
+      `${this.base}/uid/${uid}/components/${componentUid}`,
+      request,
+    );
+  }
+
+  /** What the recipe costs, for callers who may see cost (INVENTORY.VALUATION.VIEW). */
+  recipeCard(uid: string, branchUid?: string | null): Observable<RecipeCardDto> {
+    let params = new HttpParams();
+    if (branchUid) params = params.set('branchUid', branchUid);
+    return this.http.get<RecipeCardDto>(`${this.base}/uid/${uid}/recipe-card`, { params });
   }
 
   removeComponent(uid: string, componentUid: string): Observable<void> {

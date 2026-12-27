@@ -57,8 +57,9 @@ The basket is the main screen. It only shows what you are selling now.
 - **Show all items:** on an empty basket, tap **Show all items** to see every item sold at the
   branch. Each tap adds one (*Added \<item\>* shows briefly); tap **Back to basket** when done.
 
-Adding the same item again adds one more to its line. Scanning a scale label (an item weighed
-and priced at the counter) adds the quantity worked out from the price on the label.
+Adding the same item again adds one more to its line. Scanning a scale label with a price
+(an item weighed and priced at the counter) adds a line that totals exactly that price; the weight
+is worked out from today's price.
 
 **Phones and other items with an IMEI:** when you add one, a box asks for its **IMEI / serial
 number**. Type or scan the number of each unit, then tap **Done**. You cannot charge until every
@@ -145,3 +146,10 @@ still open. Close it first, then start selling.* with a **Close my till** button
 Quick sale is online only: the phone needs a connection for each sale. It does not do returns,
 held sales, split payments, credit sales or fiscal receipts. Use the Windows POS or the web for
 those.
+
+## Find who bought a phone
+
+Open **Operations**, then **Find IMEI / serial number**. Type the number or scan it with the camera
+and tap **Find**. You see where the unit is, the goods receipt it came in on, each customer it was
+sold to with the date and receipt number, and whether it is still under warranty. You need
+permission to view stock.
