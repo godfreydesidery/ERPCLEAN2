@@ -138,7 +138,8 @@ If the release build still fails on a test:
 ### What a deploy does on the server (`orbix-deploy`)
 
 1. Checks: at least 2 GB of free disk, the database is reachable, and both images of the version
-   can be fetched. If any check fails, nothing changes.
+   can be fetched. A failed download is tried 3 times, and docker's own reason is printed each
+   time. If any check fails, nothing changes.
 2. Backs up the database (`predeploy` backups are kept for 90 days). If the backup fails, the deploy stops and nothing changes.
 3. Turns the "updating" page on. Pages show *"ORBIX ERP is being updated"*. The API answers
    `503` with the normal `{"data":null,"errors":[...]}` envelope, so POS tills treat it as a short
@@ -154,6 +155,9 @@ If the release build still fails on a test:
 - **No migration ran:** it goes back to the previous version automatically. Nothing else changes.
 - **A migration ran:** it stops, leaves the updating page on, and prints the exact `orbix-restore`
   command for the pre-deploy backup. Restoring is a human decision, made on the server (section 4).
+- **"could not download the images":** nothing changed. If the reason is about the server (network,
+  unpacking a layer), run `docker pull` for both images on the server, then start the deploy again.
+  If it says the version does not exist, run "ERP release build" for it first.
 - The api container's log from the failed start is saved on the server (`/var/log/orbix/`, root
   only), never printed in GitHub.
 
