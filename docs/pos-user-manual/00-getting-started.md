@@ -338,7 +338,7 @@ On a screen narrower than a full till (a tablet held upright, a phone), the bran
 
 The till can work in English or Swahili. The receipt can use a different language from the screen.
 
-1. Open the **☰** menu and tap **Language** (*Screen and receipt language*).
+1. Open the **☰** menu and tap **Language** (*Screen and receipt language*). On newer tills you can also tap **Screen and receipt language** on the sign-in screen, before anyone signs in.
 2. Under **Screen language**, choose **English** or **Kiswahili**.
 3. Under **Receipt language**, choose **Same as the screen**, **English** or **Kiswahili**. Receipts, kitchen and bar slips, bills and shift reports print in this language.
 4. Tap **Save**. You see *Language changed.*

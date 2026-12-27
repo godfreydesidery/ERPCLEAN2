@@ -453,7 +453,7 @@ On a screen narrower than a full till (a tablet held upright, a phone), the bran
 
 The till can work in English or Swahili. The receipt can use a different language from the screen.
 
-1. Open the **☰** menu and tap **Language** (*Screen and receipt language*).
+1. Open the **☰** menu and tap **Language** (*Screen and receipt language*). On newer tills you can also tap **Screen and receipt language** on the sign-in screen, before anyone signs in.
 2. Under **Screen language**, choose **English** or **Kiswahili**.
 3. Under **Receipt language**, choose **Same as the screen**, **English** or **Kiswahili**. Receipts, kitchen and bar slips, bills and shift reports print in this language.
 4. Tap **Save**. You see *Language changed.*
@@ -2067,7 +2067,7 @@ To take a split payment one payment at a time with **Add tender**:
 ### Taking a debt payment
 
 1. Put the customer on the sale screen, or choose them in the window. Open **☰ → Customer account**. It shows the balance.
-2. Press **Take payment**. Type the **Amount paid (TZS)** and choose cash, mobile or card. For mobile money and card, type the reference: here it is required for **both**.
+2. Press **Take payment**. Type the **Amount paid (TZS)** and choose cash, mobile or card. Mobile money needs its reference. For card, type the approval number from the slip if there is one; tills on version 1.18.0 or older insist on it.
 3. Confirm. You see *Payment … recorded*, with what the customer still owes, and a **payment receipt** prints.
 
 The payment clears the **oldest** unpaid invoices first. Anything over what is owed stays on the account for next time. You need an open shift, and cash goes into your drawer. If there is no answer, press **Take payment** again: it is never recorded twice.
