@@ -12,6 +12,26 @@
 /// `Amount` widget so a long figure shrinks rather than wrapping or clipping.
 library;
 
+import 'package:intl/intl.dart';
+
+final _stamp = DateFormat('d MMM yyyy, HH:mm');
+final _day = DateFormat('d MMM yyyy');
+
+/// "12 Nov 2026, 18:40" in the phone's own time, or the raw text if the
+/// server ever sends something that is not a date and time. A time sent with
+/// no zone is already shop time and is only written in the same style.
+String when(String? iso) {
+  if (iso == null || iso.isEmpty) return '-';
+  final t = DateTime.tryParse(iso);
+  return t == null ? iso : _stamp.format(t.toLocal());
+}
+
+/// "12 Nov 2026" for a server date such as "2026-11-12".
+String dayOf(String iso) {
+  final t = DateTime.tryParse(iso);
+  return t == null ? iso : _day.format(t);
+}
+
 /// "TZS 1,234,567" — whole shillings, since cents do not circulate here.
 String tzs(num v, {bool sign = false}) {
   return '${_prefix(v, sign)}TZS ${groupDigits(v.abs())}';
@@ -81,6 +101,19 @@ String pp(num v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(1)}pp';
 String qty(num v) => v == v.roundToDouble()
     ? groupDigits(v)
     : groupDigits(v, decimals: 2);
+
+/// A quantity exactly as it was entered: "1,200", "0.125". [qty] rounds to two
+/// decimals, which would show 125 g as "0.13 KG" on the line that gets posted.
+String exactQty(num v) {
+  final s =
+      groupDigits(v, decimals: 6).replaceFirst(RegExp(r'\.?0+$'), '');
+  return s == '-0' ? '0' : s;
+}
+
+/// "1 sale", "2 sales", "1,200 sales". [many] for a plural that is not just
+/// an added s ("branches").
+String countOf(num n, String one, [String? many]) =>
+    '${qty(n)} ${n == 1 ? one : many ?? '${one}s'}';
 
 /// A number for an INPUT FIELD: "2400", "1.5" — never grouped.
 ///

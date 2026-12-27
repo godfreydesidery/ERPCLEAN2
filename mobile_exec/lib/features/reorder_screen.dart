@@ -71,7 +71,7 @@ class _ReorderScreenState extends State<ReorderScreen> {
           DocTotal('Order value', Cell.money(d.orderValue!, currency: d.currency)),
       ],
       footnote: cost && d.rowsWithoutCost > 0
-          ? '${d.rowsWithoutCost} item(s) never received, so not in the order value.'
+          ? '${countOf(d.rowsWithoutCost, 'item')} never received, so not in the order value.'
           : null,
     );
   }
@@ -153,8 +153,9 @@ class _ReorderScreenState extends State<ReorderScreen> {
                             if (d.rowsWithoutCost > 0) ...[
                               const SizedBox(height: 4),
                               Text(
-                                '${d.rowsWithoutCost} item(s) never received '
-                                'are left out: there is no last cost.',
+                                '${countOf(d.rowsWithoutCost, 'item')} never received '
+                                '${d.rowsWithoutCost == 1 ? 'is' : 'are'} left '
+                                'out: there is no last cost.',
                                 style: HqText.tiny,
                               ),
                             ],
@@ -234,7 +235,7 @@ class _ReorderRow extends StatelessWidget {
               children: [
                 Text(
                   r.productName,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14,
@@ -254,15 +255,19 @@ class _ReorderRow extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              const Text('Order', style: HqText.tiny),
-              Text(
-                '${_ReorderScreenState._q(r.suggestedQty)}$unit',
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                  color: HqColors.ink,
+              if (r.suggestedQty <= 0)
+                const Text('At reorder level', style: HqText.tiny)
+              else ...[
+                const Text('Order', style: HqText.tiny),
+                Text(
+                  '${_ReorderScreenState._q(r.suggestedQty)}$unit',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: HqColors.ink,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ],

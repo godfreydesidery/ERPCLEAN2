@@ -411,7 +411,7 @@ class SectionLabel extends StatelessWidget {
           ),
           if (trailing != null) ...[
             const SizedBox(width: 12),
-            Flexible(
+            Expanded(
               child: Text(
                 trailing!,
                 maxLines: 1,
@@ -821,6 +821,87 @@ class ResidualLine extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       child: Text(text, textAlign: TextAlign.center, style: HqText.tiny),
+    );
+  }
+}
+
+/// The small figures under a hero amount: side by side where there is room,
+/// two to a row on a small phone or with large text.
+class HeroFigures extends StatelessWidget {
+  const HeroFigures(this.figures, {super.key});
+
+  /// Label and value.
+  final List<(String, String)> figures;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final perRow = box.maxWidth / scale < 330 && figures.length > 2
+            ? 2
+            : figures.length;
+        return Column(
+          children: [
+            for (var i = 0; i < figures.length; i += perRow) ...[
+              if (i > 0) const SizedBox(height: 12),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var c = i; c < i + perRow; c++) ...[
+                    if (c > i)
+                      Container(
+                        width: 1,
+                        height: 30,
+                        color: c < figures.length ? HqOnDark.hairline : null,
+                      ),
+                    Expanded(
+                      child: c < figures.length
+                          ? _HeroFigure(
+                              label: figures[c].$1, value: figures[c].$2)
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _HeroFigure extends StatelessWidget {
+  const _HeroFigure({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 10.5, color: HqOnDark.tertiary),
+          ),
+          const SizedBox(height: 3),
+          Amount(
+            value,
+            style: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

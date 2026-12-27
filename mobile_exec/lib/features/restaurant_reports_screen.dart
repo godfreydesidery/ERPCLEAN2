@@ -27,23 +27,8 @@ class _RestaurantReportsScreenState extends State<RestaurantReportsScreen> {
 
   late RestaurantReport _report = widget.initial;
   bool _detail = false;
-  int _period = 0;
-  late DateTimeRange _range = _presetRange(0);
-
-  static const _periods = ['Today', 'Yesterday', 'This week', 'This month', 'Custom'];
-
-  static DateTimeRange _presetRange(int i) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    return switch (i) {
-      1 => DateTimeRange(start: yesterday, end: yesterday),
-      2 => DateTimeRange(
-          start: today.subtract(Duration(days: today.weekday - 1)), end: today),
-      3 => DateTimeRange(start: DateTime(now.year, now.month, 1), end: today),
-      _ => DateTimeRange(start: today, end: today),
-    };
-  }
+  ReportPeriod _period = ReportPeriod.today;
+  late DateTimeRange _range = _period.range();
 
   String get _title =>
       _report.detailPath == null ? _report.label : '${_report.label} — ${_detail ? 'detail' : 'summary'}';
@@ -123,25 +108,13 @@ class _RestaurantReportsScreenState extends State<RestaurantReportsScreen> {
                       ],
                       if (_report.hasDates) ...[
                         const SizedBox(height: 10),
-                        FilterChipsRow(
-                          options: _periods,
-                          selected: _period,
-                          onSelected: (i) {
-                            if (i == _periods.length - 1) return;
-                            setState(() {
-                              _period = i;
-                              _range = _presetRange(i);
-                            });
-                            _reload();
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        DateRangeBar(
+                        PeriodBar(
+                          period: _period,
                           range: _range,
-                          onChanged: (r) {
+                          onChanged: (period, range) {
                             setState(() {
-                              _range = r;
-                              _period = _periods.length - 1;
+                              _period = period;
+                              _range = range;
                             });
                             _reload();
                           },
@@ -199,8 +172,8 @@ class _RestaurantReportsScreenState extends State<RestaurantReportsScreen> {
                         SectionLabel(
                           text: _title.toUpperCase(),
                           trailing: narrowed
-                              ? '${t.rows.length} OF ${all.rows.length} LINES'
-                              : '${all.rows.length} LINES',
+                              ? '${t.rows.length} OF ${countOf(all.rows.length, 'LINE', 'LINES')}'
+                              : countOf(all.rows.length, 'LINE', 'LINES'),
                         ),
                         const SizedBox(height: 10),
                         if (t.rows.isEmpty)
@@ -223,7 +196,7 @@ class _RestaurantReportsScreenState extends State<RestaurantReportsScreen> {
                         AsOfLine(
                           asOf: t.generatedAt == null
                               ? 'Live from the server'
-                              : 'Generated ${t.generatedAt}',
+                              : 'Generated ${when(t.generatedAt)}',
                           coverage: branch,
                         ),
                       ],
@@ -267,7 +240,7 @@ ExportDoc restaurantReportDoc(
       meta: [
         if (branch.isNotEmpty) branch,
         'Amounts in ${t.currency}',
-        if (t.generatedAt != null) 'Generated ${t.generatedAt}',
+        if (t.generatedAt != null) 'Generated ${when(t.generatedAt)}',
       ],
       columns: t.columns,
       rows: [

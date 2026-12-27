@@ -174,8 +174,7 @@ class _ReadPanel extends StatelessWidget {
                     for (var i = 0; i < read.tenders.length; i++) ...[
                       if (i > 0) const Divider(height: 14),
                       FigureRow(
-                        label: '${read.tenders[i].label} '
-                            '(${read.tenders[i].count})',
+                        label: read.tenders[i].label,
                         value: tzs(read.tenders[i].amount),
                       ),
                     ],
@@ -195,19 +194,23 @@ class _ReadPanel extends StatelessWidget {
             HqCard(
               child: Column(
                 children: [
-                  FigureRow(
-                    label: 'Opening float',
-                    value: tzs(read.openingFloat),
-                  ),
-                  const Divider(height: 14),
-                  FigureRow(label: 'Cash sales', value: tzs(read.cashTender)),
-                  const Divider(height: 14),
-                  FigureRow(
-                    label: 'Paid out',
-                    value: tzs(read.payoutsNet),
-                    valueColor: read.payoutsNet > 0 ? HqColors.bad : null,
-                  ),
-                  const Divider(height: 16, thickness: 1.4),
+                  // A blind counter would only have to add these up.
+                  if (read.expectedKnown) ...[
+                    FigureRow(
+                      label: 'Opening float',
+                      value: tzs(read.openingFloat),
+                    ),
+                    const Divider(height: 14),
+                    FigureRow(
+                        label: 'Cash sales', value: tzs(read.cashTender)),
+                    const Divider(height: 14),
+                    FigureRow(
+                      label: 'Paid out',
+                      value: tzs(read.payoutsNet),
+                      valueColor: read.payoutsNet > 0 ? HqColors.bad : null,
+                    ),
+                    const Divider(height: 16, thickness: 1.4),
+                  ],
                   FigureRow(
                     label: 'Cash the drawer should hold',
                     value:
@@ -219,7 +222,7 @@ class _ReadPanel extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             OutlinedButton.icon(
-              onPressed: () => showShareSheet(context, _readDoc(read)),
+              onPressed: () => showShareSheet(context, xReadDoc(read)),
               icon: const Icon(Icons.ios_share_rounded, size: 19),
               label: const Text('Export and share'),
             ),
@@ -302,7 +305,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${read.cashierName} · ${read.invoiceCount} sales',
+            '${read.cashierName} · ${countOf(read.invoiceCount, 'sale')}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12.5, color: HqOnDark.secondary),
@@ -391,29 +394,29 @@ class _SessionCard extends StatelessWidget {
 
 /// An X read as a document — the figures a manager is asked to account for,
 /// in the order they are counted at the drawer.
-ExportDoc _readDoc(TillRead read) => ExportDoc(
+ExportDoc xReadDoc(TillRead read) => ExportDoc(
       title: 'X read - ${read.tillName}',
       subtitle: 'Cashier ${read.cashierName}',
       meta: [
-        'Opened ${read.openedAt}',
+        'Opened ${when(read.openedAt)}',
         'A read only - the till stays open.',
       ],
-      columns: const ['Tender', 'Transactions', 'Amount'],
+      columns: const ['Tender', 'Amount'],
       rows: [
         for (final t in read.tenders)
           [
             Cell.text(t.label),
-            Cell.number(t.count.toDouble()),
             Cell.money(t.amount),
           ],
       ],
       totals: [
         DocTotal('Invoices', Cell.number(read.invoiceCount.toDouble())),
         DocTotal('Total sales', Cell.money(read.totalSales)),
-        DocTotal('Opening float', Cell.money(read.openingFloat)),
-        DocTotal('Cash sales', Cell.money(read.cashTender)),
-        DocTotal('Paid out', Cell.money(read.payoutsNet)),
-        if (read.expectedKnown)
+        if (read.expectedKnown) ...[
+          DocTotal('Opening float', Cell.money(read.openingFloat)),
+          DocTotal('Cash sales', Cell.money(read.cashTender)),
+          DocTotal('Paid out', Cell.money(read.payoutsNet)),
           DocTotal('Cash the drawer should hold', Cell.money(read.expectedCash)),
+        ],
       ],
     );

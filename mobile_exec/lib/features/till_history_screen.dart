@@ -132,10 +132,13 @@ class _Row extends StatelessWidget {
                       [
                         session.cashierName,
                         if (session.branchName != null) session.branchName!,
-                        'closed ${when(session.closedAt)}',
                       ].join(' · '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: HqText.tiny,
+                    ),
+                    Text(
+                      'Closed ${when(session.closedAt)}',
                       style: HqText.tiny,
                     ),
                   ],
@@ -191,6 +194,7 @@ class _SessionScreenState extends State<_SessionScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: hqInlineButton,
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Reconcile'),
           ),

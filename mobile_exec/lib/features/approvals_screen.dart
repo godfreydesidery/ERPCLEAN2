@@ -8,7 +8,6 @@ import '../services/approvals_service.dart';
 import '../widgets/async_view.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
-import 'till_z.dart' show when;
 
 /// The approvals inbox: purchase orders and other documents waiting for the
 /// signed-in user's decision (HQ-G04). Same endpoint and permission as the web
@@ -184,6 +183,7 @@ class _ApprovalDetailScreenState extends State<ApprovalDetailScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: hqInlineButton,
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(action),
           ),

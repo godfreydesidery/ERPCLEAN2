@@ -175,11 +175,11 @@ void main() {
       final s = RestaurantService.tableFor('pending-summary', {
         'currency': 'TZS',
         'rows': [
-          {'waiterName': 'Asha', 'open': 1, 'billed': 1, 'items': 3, 'billedAmount': 13000, 'oldestOpenedAt': '2026-11-03 09:10'},
+          {'waiterName': 'Asha', 'open': 1, 'billed': 1, 'items': 3, 'billedAmount': 13000, 'oldestOpenedAt': '3 Nov 2026, 09:10'},
         ],
         'totals': {'open': 1, 'billed': 1, 'items': 3, 'billedAmount': 13000},
       });
-      expect(s.rows.single.last, '2026-11-03 09:10');
+      expect(s.rows.single.last, '3 Nov 2026, 09:10');
       expect(s.totals.last, ('Waiting to be paid', 13000.0));
 
       final d = RestaurantService.tableFor('pending-bills', {

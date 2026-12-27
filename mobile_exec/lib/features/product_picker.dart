@@ -108,7 +108,7 @@ class _ProductPickerState extends State<_ProductPicker> {
                         contentPadding: EdgeInsets.zero,
                         title: Text(
                           p.name,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 14.5,
@@ -212,7 +212,7 @@ class ProductPickerTile extends StatelessWidget {
                             children: [
                               Text(
                                 product!.name,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 15,

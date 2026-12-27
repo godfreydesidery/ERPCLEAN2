@@ -50,6 +50,10 @@ class Session extends ChangeNotifier {
   ApiClient? _api;
 
   String? userUid;
+
+  /// The numeric user id, from the token. Shifts name their cashier by it.
+  /// Null when the token does not say.
+  String? userId;
   String? username;
   String? displayName;
   bool isRoot = false;
@@ -237,7 +241,9 @@ class Session extends ChangeNotifier {
   /// sign-in company, and [_enter] falls back to the branch record for another.
   Future<void> _loadCompanies() async {
     final known = <String, CompanyRef>{};
-    final claims = jwtClaims(await _tokens.accessTokenForRequest());
+    final token = await _tokens.accessTokenForRequest();
+    userId = jwtSub(token);
+    final claims = jwtClaims(token);
     final tokenCompanyId = asInt(claims?['companyId']);
     final signInCompany = companyUid;
     if (signInCompany != null && tokenCompanyId != null) {
@@ -402,6 +408,7 @@ class Session extends ChangeNotifier {
     await lock.detach();
     _api = null;
     userUid = null;
+    userId = null;
     username = null;
     displayName = null;
     isRoot = false;

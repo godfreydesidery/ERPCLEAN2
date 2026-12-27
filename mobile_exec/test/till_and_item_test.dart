@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:orbix_hq/app/theme.dart';
 import 'package:orbix_hq/features/create_item_screen.dart';
+import 'package:orbix_hq/features/till_report_screen.dart';
 import 'package:orbix_hq/features/till_z.dart';
 import 'package:orbix_hq/services/catalog_service.dart';
 import 'package:orbix_hq/services/operations_service.dart';
@@ -122,7 +123,7 @@ void main() {
         'varianceAmount': '2000',
         'invoiceCount': 40,
         'tenderSubtotals': [
-          {'tenderType': 'CASH', 'amount': '100000', 'count': 30},
+          {'tenderType': 'CASH', 'amount': '100000'},
         ],
       });
       expect(z.read.totalSales, 200000);
@@ -130,6 +131,22 @@ void main() {
       expect(z.countedCash, 152000);
       expect(z.variance, 2000);
       expect(overShort(z.variance), 'Over TZS 2,000');
+    });
+
+    test('how customers paid is exported without a made-up count (P2)', () {
+      const sent = {
+        'tillName': 'Till 1',
+        'tenderSubtotals': [
+          {'tenderType': 'CASH', 'amount': '100000'},
+        ],
+      };
+      for (final doc in [
+        zReadDoc(ZRead.fromJson(sent)),
+        xReadDoc(TillRead.fromJson(sent)),
+      ]) {
+        expect(doc.columns, ['Tender', 'Amount']);
+        expect(doc.rows.single, hasLength(2));
+      }
     });
 
     testWidgets('the Z read fits a small phone', (tester) async {
@@ -145,7 +162,7 @@ void main() {
         'varianceAmount': '-5432',
         'invoiceCount': 1234,
         'tenderSubtotals': [
-          {'tenderType': 'MOBILE_MONEY', 'amount': '24691357', 'count': 400},
+          {'tenderType': 'MOBILE_MONEY', 'amount': '24691357'},
         ],
       });
       await tester.pumpWidget(MaterialApp(
@@ -156,6 +173,8 @@ void main() {
       ));
       expect(tester.takeException(), isNull);
       expect(find.text('Short TZS 5,432'), findsOneWidget);
+      expect(find.text('Mobile money'), findsOneWidget);
+      expect(find.textContaining('(0)'), findsNothing);
     });
   });
 

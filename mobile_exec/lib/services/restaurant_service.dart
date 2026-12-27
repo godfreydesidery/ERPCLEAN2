@@ -314,7 +314,7 @@ class RestaurantService {
                 asNumOr(r['quantity']), asNumOr(r['amount'])]),
           totals: [
             for (final w in asList(j['waiters'], (w) => w))
-              ('${asStrOr(w['waiterName'])} · ${asIntOr(w['bills'])} bills',
+              ('${asStrOr(w['waiterName'])} · ${countOf(asIntOr(w['bills']), 'bill')}',
                   asNumOr(w['amount'])),
             ('Total', asNumOr(j['totalAmount'])),
           ],
@@ -360,7 +360,7 @@ class RestaurantService {
           rows: asList(j['rows'], (r) {
             final voided = asStrOr(r['invoiceStatus']) != 'FINALISED';
             return <Object>[
-              asStrOr(r['paidAt']), asStrOr(r['servedAt']),
+              _when(r['paidAt']), asStrOr(r['servedAt']),
               asStrOr(r['waiterName']),
               '${asStrOr(r['invoiceNumber'])}${voided ? ' (void)' : ''}',
               asStrOr(r['tenders']).split(', ').map(tenderLabel).join(', '),
@@ -386,7 +386,7 @@ class RestaurantService {
           rows: asList(j['rows'], (r) => <Object>[
                 asStrOr(r['waiterName']), asNumOr(r['open']),
                 asNumOr(r['billed']), asNumOr(r['items']),
-                asNumOr(r['billedAmount']), asStrOr(r['oldestOpenedAt'])]),
+                asNumOr(r['billedAmount']), _when(r['oldestOpenedAt'])]),
           totals: [
             ('Open', qty(asNumOr(t['open']))),
             ('Bill printed', qty(asNumOr(t['billed']))),
@@ -402,7 +402,7 @@ class RestaurantService {
         return RestaurantTable(
           columns: const ['Opened', 'Table', 'Waiter', 'Status', 'Items', 'Bill'],
           rows: asList(j['rows'], (r) => <Object>[
-                asStrOr(r['openedAt']), asStrOr(r['servedAt']),
+                _when(r['openedAt']), asStrOr(r['servedAt']),
                 asStrOr(r['waiterName']),
                 asStrOr(r['status']) == 'BILLED' ? 'Bill printed' : 'Open',
                 asNumOr(r['items']), asNumOr(r['billedAmount'])]),
@@ -452,26 +452,26 @@ class RestaurantService {
           rows: [
             for (final t in asList(j['tenders'], (t) => t))
               <Object>['Payment', '${tenderLabel(asStrOr(t['tenderType']))} · '
-                  '${asIntOr(t['payments'])} payments · '
+                  '${countOf(asIntOr(t['payments']), 'payment')} · '
                   '${asNumOr(t['share']).toStringAsFixed(1)}%', '',
                   asNumOr(t['amount'])],
             for (final r in asList(j['refunds'], (r) => r))
               <Object>['Refund', '${asStrOr(r['receiptNumber'])}${reason(r['reason'])}',
-                  asStrOr(r['at']), asNumOr(r['amount'])],
+                  _when(r['at']), asNumOr(r['amount'])],
             for (final v in asList(j['voidedReceipts'], (v) => v))
               <Object>['Voided receipt', '${asStrOr(v['receiptNumber'])} · ${asStrOr(v['by'])}',
-                  asStrOr(v['soldAt']), asNumOr(v['amount'])],
+                  _when(v['soldAt']), asNumOr(v['amount'])],
             for (final o in asList(j['cancelledOrders'], (o) => o))
               <Object>['Cancelled order',
                   '${asStrOr(o['orderNumber'])} ${asStrOr(o['servedAt'])} · '
                       '${asStrOr(o['waiterName'])}${reason(o['reason'])}',
-                  asStrOr(o['cancelledAt']), ''],
+                  _when(o['cancelledAt']), ''],
             for (final v in asList(j['voidedItems'], (v) => v))
               <Object>['Voided item',
                   '${qty(asNumOr(v['quantity']))} × '
                       '${asStrOr(v['productName'])} (${asStrOr(v['orderNumber'])}, '
                       '${asStrOr(v['waiterName'])})${reason(v['reason'])}',
-                  asStrOr(v['voidedAt']), ''],
+                  _when(v['voidedAt']), ''],
           ],
           totals: [
             ('Total paid', asNumOr(j['totalPaid'])),
@@ -490,6 +490,11 @@ class RestaurantService {
     }
     throw ArgumentError('Unknown restaurant report $path');
   }
+}
+
+String _when(dynamic v) {
+  final s = asStrOr(v);
+  return s.isEmpty ? s : when(s);
 }
 
 List<double> _nums(dynamic v) =>

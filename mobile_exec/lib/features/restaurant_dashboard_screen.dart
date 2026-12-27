@@ -53,37 +53,13 @@ final _kpis = <_Kpi>[
 class _RestaurantDashboardScreenState extends State<RestaurantDashboardScreen> {
   final _viewKey = GlobalKey<AsyncViewState<RestaurantDashboard>>();
 
-  int _period = 0;
-  late DateTimeRange _range = _presetRange(0);
+  ReportPeriod _period = ReportPeriod.today;
+  late DateTimeRange _range = _period.range();
 
-  static const _periods = [
-    'Today',
-    'Yesterday',
-    'This week',
-    'This month',
-    'Custom',
-  ];
-
-  static DateTimeRange _presetRange(int i) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return switch (i) {
-      1 => DateTimeRange(
-          start: today.subtract(const Duration(days: 1)),
-          end: today.subtract(const Duration(days: 1))),
-      2 => DateTimeRange(
-          start: today.subtract(Duration(days: today.weekday - 1)),
-          end: today),
-      3 => DateTimeRange(start: DateTime(now.year, now.month, 1), end: today),
-      _ => DateTimeRange(start: today, end: today),
-    };
-  }
-
-  void _applyPreset(int i) {
-    if (i == _periods.length - 1) return;
+  void _setPeriod(ReportPeriod period, DateTimeRange range) {
     setState(() {
-      _period = i;
-      _range = _presetRange(i);
+      _period = period;
+      _range = range;
     });
     _viewKey.currentState?.reload();
   }
@@ -113,21 +89,10 @@ class _RestaurantDashboardScreenState extends State<RestaurantDashboardScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                   child: Column(
                     children: [
-                      FilterChipsRow(
-                        options: _periods,
-                        selected: _period,
-                        onSelected: _applyPreset,
-                      ),
-                      const SizedBox(height: 12),
-                      DateRangeBar(
+                      PeriodBar(
+                        period: _period,
                         range: _range,
-                        onChanged: (r) {
-                          setState(() {
-                            _range = r;
-                            _period = _periods.length - 1;
-                          });
-                          _viewKey.currentState?.reload();
-                        },
+                        onChanged: _setPeriod,
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -230,7 +195,7 @@ class RestaurantDashboardBody extends StatelessWidget {
           const SizedBox(height: 20),
           SectionLabel(
               text: 'COMPLIMENTARY',
-              trailing: '${d.complimentary.length} BILLS'),
+              trailing: countOf(d.complimentary.length, 'BILL', 'BILLS')),
           const SizedBox(height: 10),
           HqCard(
             child: Column(
@@ -261,7 +226,7 @@ class RestaurantDashboardBody extends StatelessWidget {
         AsOfLine(
           asOf: d.generatedAt == null
               ? 'Live from the server'
-              : 'Generated ${d.generatedAt}',
+              : 'Generated ${when(d.generatedAt)}',
           coverage: branch,
         ),
       ],
@@ -323,8 +288,8 @@ class _Hero extends StatelessWidget {
           Text(
             [
               if (c != null) '${pct(c, sign: true)} vs before',
-              '$receipts receipts',
-              if (guests > 0) '$guests guests',
+              countOf(receipts, 'receipt'),
+              if (guests > 0) countOf(guests, 'guest'),
             ].join(' · '),
             style: const TextStyle(fontSize: 12.5, color: HqOnDark.secondary),
           ),
@@ -465,10 +430,11 @@ class _Bars extends StatelessWidget {
   }
 
   String _countText(RestaurantBar b) {
-    final n = qty(b.count);
-    if (b.note.isNotEmpty && countWord.isEmpty) return '$n ${b.note}';
-    if (b.note.isNotEmpty) return '$n $countWord, ${b.note}';
-    return countWord.isEmpty ? n : '$n $countWord';
+    if (b.note.isNotEmpty && countWord.isEmpty) {
+      return '${qty(b.count)} ${b.note}';
+    }
+    final n = _counted(b.count, countWord);
+    return b.note.isEmpty ? n : '$n, ${b.note}';
   }
 }
 
@@ -498,7 +464,7 @@ class _BarRow extends StatelessWidget {
             Expanded(
               child: Text(
                 bar.label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: HqText.label.copyWith(
                   color: best ? HqColors.ink : HqColors.ink2,
@@ -566,7 +532,7 @@ class _CompRow extends StatelessWidget {
                     color: HqColors.ink),
               ),
               const SizedBox(height: 2),
-              Text('${comp.receipt} · ${comp.at}', style: HqText.tiny),
+              Text('${comp.receipt} · ${when(comp.at)}', style: HqText.tiny),
             ],
           ),
         ),
@@ -578,6 +544,15 @@ class _CompRow extends StatelessWidget {
     );
   }
 }
+
+String _days(String from, String to) =>
+    from == to ? dayOf(from) : '${dayOf(from)} to ${dayOf(to)}';
+
+/// "1 bill", "3 bills": [words] is the plural, or a word like "sold" that
+/// never changes.
+String _counted(double n, String words) => words.endsWith('s')
+    ? countOf(n, words.substring(0, words.length - 1))
+    : '${qty(n)} $words'.trim();
 
 /// The dashboard as a document: every key figure against the period before,
 /// then what is waiting, payments, departments, best sellers, waiters and
@@ -597,17 +572,17 @@ ExportDoc flashReport(RestaurantDashboard d, String branch) {
   List<Cell> bar(RestaurantBar b, String countWord) => [
         Cell.text(b.label),
         Cell.money(b.amount, currency: cur),
-        Cell.text('${qty(b.count)} $countWord'.trim()),
+        Cell.text(_counted(b.count, countWord)),
         const Cell.text(''),
       ];
 
   return ExportDoc(
     title: 'Flash report',
-    subtitle: d.fromDate == d.toDate ? d.fromDate : '${d.fromDate} to ${d.toDate}',
+    subtitle: _days(d.fromDate, d.toDate),
     meta: [
       if (branch.isNotEmpty) branch,
-      'Compared with ${d.previousFromDate == d.previousToDate ? d.previousFromDate : '${d.previousFromDate} to ${d.previousToDate}'}',
-      if (d.generatedAt != null) 'Generated ${d.generatedAt}',
+      'Compared with ${_days(d.previousFromDate, d.previousToDate)}',
+      if (d.generatedAt != null) 'Generated ${when(d.generatedAt)}',
     ],
     columns: const ['', 'This period', 'Before', 'Change'],
     rows: [
@@ -633,7 +608,13 @@ ExportDoc flashReport(RestaurantDashboard d, String branch) {
       if (d.departments.isNotEmpty) section('Departments'),
       for (final b in d.departments) bar(b, 'sold'),
       if (d.topItems.isNotEmpty) section('Best sellers'),
-      for (final b in d.topItems) bar(b, b.note),
+      for (final b in d.topItems)
+        [
+          Cell.text(b.label),
+          Cell.money(b.amount, currency: cur),
+          Cell.text('${qty(b.count)} ${b.note}'.trim()),
+          const Cell.text(''),
+        ],
       if (d.waiters.isNotEmpty) section('Waiters'),
       for (final b in d.waiters) bar(b, 'bills'),
       if (d.complimentary.isNotEmpty) section('Complimentary'),
@@ -641,7 +622,7 @@ ExportDoc flashReport(RestaurantDashboard d, String branch) {
         [
           Cell.text(c.givenTo.isEmpty ? 'Given to: not recorded' : c.givenTo),
           Cell.money(c.amount, currency: cur),
-          Cell.text('${c.receipt} ${c.at}'),
+          Cell.text('${c.receipt} ${when(c.at)}'),
           const Cell.text(''),
         ],
     ],
