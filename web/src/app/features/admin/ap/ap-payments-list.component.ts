@@ -20,6 +20,7 @@ import { CashBankAccountDto } from '../cashbank/models/cashbank.model';
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { companyId: string; supplierUid: string; page: number }
@@ -298,10 +299,7 @@ export class ApPaymentsListComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

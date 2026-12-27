@@ -14,6 +14,7 @@ import { CustomerService } from '../parties/customer.service';
 import { ArReceiptDto } from './models/ar.model';
 import { ArService } from './ar.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
+import { formatMoney } from '../../../shared/money.util';
 
 const DEFAULT_SIZE = 20;
 
@@ -169,10 +170,7 @@ export class ArReceiptsListComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

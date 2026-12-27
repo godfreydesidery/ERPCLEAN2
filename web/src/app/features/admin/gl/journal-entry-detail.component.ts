@@ -11,6 +11,7 @@ import { shortRef, sourceDocumentRoute } from './journal-source-link';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -69,17 +70,17 @@ export class JournalEntryDetailComponent {
     this.canPost() && this.isManual() && !this.isAlreadyReversal() && !this.entry()?.reversed,
   );
 
-  readonly totalDebits = computed(() =>
+  readonly totalDebits = computed(() => formatMoney(
     (this.entry()?.lines ?? [])
-      .reduce((sum, l) => sum + Number.parseFloat(l.debitAmount || '0'), 0)
-      .toFixed(2),
-  );
+      .reduce((sum, l) => sum + Number.parseFloat(l.debitAmount || '0'), 0),
+  ));
 
-  readonly totalCredits = computed(() =>
+  readonly totalCredits = computed(() => formatMoney(
     (this.entry()?.lines ?? [])
-      .reduce((sum, l) => sum + Number.parseFloat(l.creditAmount || '0'), 0)
-      .toFixed(2),
-  );
+      .reduce((sum, l) => sum + Number.parseFloat(l.creditAmount || '0'), 0),
+  ));
+
+  readonly fmtMoney = formatMoney;
 
   readonly isBalanced = computed(() => this.totalDebits() === this.totalCredits());
 

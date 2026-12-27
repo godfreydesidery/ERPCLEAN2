@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../../core/auth/session.store';
 import { AlertService } from '../../../core/feedback/alert.service';
-import { isInvalidAmount, normaliseAmount, parseAmount } from '../../../shared/money.util';
+import { isInvalidAmount, normaliseAmount, parseAmount, formatMoney } from '../../../shared/money.util';
 import { AllocationLineRequest, ArInvoiceDto, ArReceiptDto } from './models/ar.model';
 import { ArService } from './ar.service';
 
@@ -197,7 +197,7 @@ export class ArReceiptDetailComponent {
   openRefund(): void {
     this.closeApply();
     this.closeReverse();
-    this.refundAmount.set(this.fmtMoney(this.onAccount()));
+    this.refundAmount.set((+(this.onAccount() ?? 0)).toFixed(2)); // an input value, so no separators
     this.refundReason.set('');
     this.refundError.set(null);
     this.refundOpen.set(true);
@@ -264,10 +264,7 @@ export class ArReceiptDetailComponent {
     });
   }
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

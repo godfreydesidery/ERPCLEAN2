@@ -27,7 +27,8 @@ import {
 import { FixedAssetsService } from './fixed-assets.service';
 import { downloadBlob } from '../reporting/reporting.utils';
 
-import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { EnumLabelPipe, enumLabel } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -459,7 +460,7 @@ export class FixedAssetDetailComponent {
       next: (reval) => {
         this.revaluing.set(false);
         this.showRevalueForm.set(false);
-        this.alerts.success('Asset revalued', `${reval.direction} ${reval.deltaAmount}`);
+        this.alerts.success('Asset revalued', `${enumLabel(reval.direction)} ${formatMoney(reval.deltaAmount)}`);
         this.loadAsset();
         this.loadSchedule();
         this.loadRevaluations();

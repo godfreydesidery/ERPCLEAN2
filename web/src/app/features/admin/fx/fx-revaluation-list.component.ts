@@ -18,6 +18,7 @@ import { PageMeta } from '../../../core/api/api-response.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 /**
  * FX revaluation run list + preview/post/reverse screen (ADR-0036 T5).
  *
@@ -275,10 +276,7 @@ export class FxRevaluationListComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtAmt(v: string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '—';
-  }
+  readonly fmtAmt = formatMoney;
 
   deltaClass(v: string | null | undefined): string {
     const n = +(v ?? 0);

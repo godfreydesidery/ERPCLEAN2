@@ -162,14 +162,14 @@
                     <td class="small">{{ line.accountName }}</td>
                     <td class="num mono small">
                       @if (parseFloat(line.debitAmount) > 0) {
-                        {{ line.debitAmount }}
+                        {{ fmtMoney(line.debitAmount) }}
                       } @else {
                         <span class="text-muted">—</span>
                       }
                     </td>
                     <td class="num mono small">
                       @if (parseFloat(line.creditAmount) > 0) {
-                        {{ line.creditAmount }}
+                        {{ fmtMoney(line.creditAmount) }}
                       } @else {
                         <span class="text-muted">—</span>
                       }

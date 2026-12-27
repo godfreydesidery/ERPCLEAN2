@@ -172,8 +172,8 @@
                   </td>
                   <td class="small">{{ line.unitName }}</td>
                   <td class="num">{{ line.receivedQty }}</td>
-                  <td class="num">{{ line.unitCostAmount }}</td>
-                  <td class="num fw-semibold">{{ line.lineCostAmount }}</td>
+                  <td class="num">{{ +line.unitCostAmount | number:'1.2-4' }}</td>
+                  <td class="num fw-semibold">{{ fmtMoney(line.lineCostAmount) }}</td>
                   <td class="small">{{ line.currency }}</td>
                   <td class="small">
                     @if (line.lotNumber || line.expiryDate || line.manufactureDate || line.serialNumbers.length) {
@@ -214,7 +214,7 @@
               <tr>
                 <th scope="row" colspan="5" class="num">Total Received Value</th>
                 <td class="num">
-                  <strong>{{ g.currency }} {{ g.receiptTotalAmount | number:'1.2-2' }}</strong>
+                  <strong>{{ g.currency }} {{ fmtMoney(g.receiptTotalAmount) }}</strong>
                 </td>
                 <td colspan="2"></td>
               </tr>

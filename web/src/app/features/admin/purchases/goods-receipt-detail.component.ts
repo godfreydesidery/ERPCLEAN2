@@ -17,6 +17,7 @@ import { PurchasesService } from './purchases.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -31,6 +32,7 @@ type LoadState = 'loading' | 'idle' | 'error';
   styleUrl: './goods-receipt-detail.component.scss',
 })
 export class GoodsReceiptDetailComponent {
+  readonly fmtMoney = formatMoney;
   private readonly purchasesService = inject(PurchasesService);
   private readonly documentsService = inject(DocumentsService);
   private readonly alerts = inject(AlertService);

@@ -4,6 +4,7 @@ import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../../core/auth/session.store';
 import { CashBankAccountDto, CashTransferDto } from './models/cashbank.model';
 import { CashbankService } from './cashbank.service';
+import { formatMoney } from '../../../shared/money.util';
 
 /**
  * Cash Transfer detail view. Loaded by uid. Gated CASH.VIEW.
@@ -62,8 +63,5 @@ export class CashTransferDetailComponent {
     return acc ? `${acc.code} — ${acc.name}` : uid;
   }
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 }

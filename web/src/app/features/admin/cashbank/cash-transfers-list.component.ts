@@ -12,6 +12,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { PageMeta } from '../../../core/api/api-response.model';
 import { Subject, switchMap } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { formatMoney } from '../../../shared/money.util';
 
 const DEFAULT_SIZE = 20;
 
@@ -139,8 +140,5 @@ export class CashTransfersListComponent {
     return acc ? `${acc.code} — ${acc.name}` : uid;
   }
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 }

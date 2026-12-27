@@ -155,11 +155,11 @@ describe('BankReconciliationComponent', () => {
     vi.useFakeTimers();
     makeBed();
     const comp = TestBed.createComponent(BankReconciliationComponent).componentInstance as any;
-    expect(comp.fmtMoney(1500)).toBe('1500.00');
+    expect(comp.fmtMoney(1500)).toBe('1,500.00');
     expect(comp.fmtMoney(0)).toBe('0.00');
     expect(comp.fmtMoney(null)).toBe('0.00');
     expect(comp.fmtMoney(undefined)).toBe('0.00');
-    expect(comp.fmtMoney('2000.5')).toBe('2000.50');
+    expect(comp.fmtMoney('2000.5')).toBe('2,000.50');
   });
 
   it('month 2 (ARC-09): opening balance + items cleared on THIS statement must equal the closing', () => {

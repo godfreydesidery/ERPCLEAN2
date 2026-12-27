@@ -16,6 +16,7 @@ import { approvalCheck } from '../approvals/approval-check';
 import { PendingOperationsService } from '../approvals/pending-operations.service';
 import { todayLocal } from '../../../shared/date.util';
 import { manualPostingBlock } from './manual-posting.util';
+import { formatMoney } from '../../../shared/money.util';
 
 interface DraftLine {
   /** Local UI key for @for track. */
@@ -303,9 +304,7 @@ export class PostJournalComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtAmount(n: number): string {
-    return n.toFixed(2);
-  }
+  readonly fmtAmount = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

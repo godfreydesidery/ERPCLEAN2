@@ -29,6 +29,7 @@ import {
   isInvalidAmount,
   normaliseAmount,
   parseAmount,
+  formatMoney,
 } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
@@ -477,11 +478,7 @@ export class RecordReceiptComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  /** Coerce money value — number or string on wire — to display string. */
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   /** Returns CSS class for an allocation row: danger when over outstanding, warning when partial. */
   allocationRowClass(row: AllocationRow): string {

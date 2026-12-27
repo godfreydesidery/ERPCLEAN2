@@ -18,6 +18,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ExportFormat } from '../reporting/models/reporting.model';
 import { downloadBlob } from '../reporting/reporting.utils';
 import { firstOfMonthIso, todayIso } from '../reporting/ledger-export.util';
+import { formatMoney } from '../../../shared/money.util';
 const DEFAULT_SIZE = 20;
 
 /** Source-type filter choices (the backend JournalSourceType names). */
@@ -245,7 +246,7 @@ export class JournalEntryListComponent {
   /** Compute the total debits for a journal entry (display-only, server is authoritative). */
   entryTotal(entry: JournalEntryDto): string {
     const total = (entry.lines ?? []).reduce((sum, l) => sum + parseFloat(l.debitAmount || '0'), 0);
-    return total.toFixed(2);
+    return formatMoney(total);
   }
 
 }

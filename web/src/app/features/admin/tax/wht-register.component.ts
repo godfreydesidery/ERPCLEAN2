@@ -14,6 +14,7 @@ import { CashAccountOptionDto } from '../cashbank/models/cashbank.model';
 import { ExportFormat } from '../reporting/models/reporting.model';
 import { downloadBlob } from '../reporting/reporting.utils';
 import { exportErrorMessage } from '../reporting/ledger-export.util';
+import { formatMoney } from '../../../shared/money.util';
 
 type WhtPeriod = { year: number; month: number } | { periodStart: string; periodEnd: string };
 
@@ -222,8 +223,5 @@ export class WhtRegisterComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 }

@@ -381,7 +381,7 @@
                       <td class="num mono">{{ rs.employeeRate ? rs.employeeRate + '%' : '—' }}</td>
                       <td class="num mono">{{ rs.employerRate ? rs.employerRate + '%' : '—' }}</td>
                       <td class="text-muted">{{ rs.basis }}</td>
-                      <td class="num mono">{{ rs.ceilingAmount ?? '—' }}</td>
+                      <td class="num mono">{{ rs.ceilingAmount === null || rs.ceilingAmount === undefined ? '—' : (+rs.ceilingAmount | number:'1.2-2') }}</td>
                       <td>
                         <span class="status-tag"
                           [class.status-tag--ok]="rs.active"

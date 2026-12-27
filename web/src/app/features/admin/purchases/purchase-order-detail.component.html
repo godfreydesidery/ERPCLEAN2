@@ -81,7 +81,7 @@
             <!-- Totals KPI -->
             <div class="erp-kpi">
               <span class="erp-kpi__label">Order Total</span>
-              <span class="erp-kpi__value">{{ p.currency }} {{ p.orderTotalAmount }}</span>
+              <span class="erp-kpi__value">{{ p.currency }} {{ fmtMoney(p.orderTotalAmount) }}</span>
             </div>
           </div>
 
@@ -570,8 +570,8 @@
                         [class.text-danger]="!line.fullyReceived && !isDraft()">
                       {{ outstandingLabel(line) }}
                     </td>
-                    <td class="num">{{ line.unitCostAmount }}</td>
-                    <td class="num">{{ line.lineTotalAmount }}</td>
+                    <td class="num">{{ +line.unitCostAmount | number:'1.2-4' }}</td>
+                    <td class="num">{{ fmtMoney(line.lineTotalAmount) }}</td>
                     <td>
                       @if (line.fullyReceived) {
                         <span class="status-tag status-tag--ok">Received</span>

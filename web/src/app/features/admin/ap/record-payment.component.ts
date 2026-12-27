@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { INVALID_AMOUNT_MESSAGE, normaliseAmount } from '../../../shared/money.util';
+import { INVALID_AMOUNT_MESSAGE, normaliseAmount, formatMoney } from '../../../shared/money.util';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -495,10 +495,7 @@ export class RecordPaymentComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

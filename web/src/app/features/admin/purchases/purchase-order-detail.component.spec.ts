@@ -339,6 +339,12 @@ describe('PurchaseOrderDetailComponent — Submit for Approval (F25)', () => {
     expect(comp.showSubmitForApproval()).toBe(true);
   });
 
+  it('shows the order total with thousands separators (W2)', async () => {
+    const { fixture } = await setup();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.erp-kpi__value').textContent).toContain('500,000.00');
+  });
+
   // ── 8. showSubmitForApproval false when gate disabled ─────────────────────
 
   it('showSubmitForApproval is false when PO approval gate is disabled', async () => {

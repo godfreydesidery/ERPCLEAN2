@@ -29,6 +29,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 /**
  * UI-only line row for the bill line editor.
  *
@@ -633,7 +634,7 @@ export class EnterBillComponent {
 
   fmtMoney(v: number | string | null | undefined): string {
     if (this.isNotChecked(v)) return EnterBillComponent.NOT_CHECKED;
-    return (+(v as number | string)).toFixed(2);
+    return formatMoney(v);
   }
 
   fmtPct(v: number | string | null | undefined): string {
