@@ -21,6 +21,7 @@ import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { companyId: string; supplierUid: string; page: number }
@@ -32,7 +33,7 @@ interface LoadTrigger { companyId: string; supplierUid: string; page: number }
  */
 @Component({
   selector: 'app-ap-payments-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [EmptyListComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './ap-payments-list.component.html',
   styleUrl: './ap-payments-list.component.scss',
 })

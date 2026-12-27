@@ -26,6 +26,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -38,7 +39,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-work-order-list',
-  imports: [ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [EmptyListComponent, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './work-order-list.component.html',
   styleUrl: './work-order-list.component.scss',
 })

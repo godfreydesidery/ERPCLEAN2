@@ -211,10 +211,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-cart"></i>
+          <app-empty-list icon="bi-cart" [filtered]="!!searchQ().trim() || !!statusFilter()" (cleared)="clearFilters()">
             No purchase orders yet. Create one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

@@ -75,10 +75,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-building-gear" aria-hidden="true"></i>
-            No fixed assets found. Register one above.
-          </div>
+          <app-empty-list icon="bi-building-gear" [filtered]="!!filterStatus()" (cleared)="filterStatus.set('')">
+            No fixed assets yet. Register one above.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

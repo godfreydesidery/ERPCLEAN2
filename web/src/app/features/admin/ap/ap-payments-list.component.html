@@ -210,9 +210,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-cash-stack"></i> No payments found.
-          </div>
+          <app-empty-list icon="bi-cash-stack" [filtered]="!!selectedFilterSupplier()" (cleared)="clearSupplierFilter()">
+            No payments yet.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

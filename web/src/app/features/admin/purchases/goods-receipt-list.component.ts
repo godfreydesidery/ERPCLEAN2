@@ -16,6 +16,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -27,7 +28,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-goods-receipt-list',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
+  imports: [EmptyListComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './goods-receipt-list.component.html',
   styleUrl: './goods-receipt-list.component.scss',
 })
@@ -113,6 +114,11 @@ export class GoodsReceiptListComponent {
   onCompanyChange(id: string): void {
     this.selectedCompanyId.set(id);
     if (id) this.load(0);
+  }
+
+  clearFilters(): void {
+    this.searchQ.set('');
+    this.load(0);
   }
 
   load(page: number): void {

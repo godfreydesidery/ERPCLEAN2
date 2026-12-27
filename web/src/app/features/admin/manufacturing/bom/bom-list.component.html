@@ -150,14 +150,13 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-diagram-3" aria-hidden="true"></i>
-            No BOMs found for this company.
+          <app-empty-list icon="bi-diagram-3" [filtered]="!!statusFilter()" (cleared)="statusFilter.set('')">
+            No recipes yet.
             @if (canManage()) {
               <button type="button" class="btn btn-sm btn-outline-primary ms-2"
                       (click)="toggleCreateForm()">Create one</button>
             }
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-card">
             <div class="erp-table-wrap">

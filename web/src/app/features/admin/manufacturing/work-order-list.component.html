@@ -169,10 +169,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-gear" aria-hidden="true"></i>
+          <app-empty-list icon="bi-gear" [filtered]="!!statusFilter()" (cleared)="statusFilter.set('')">
             No work orders yet. Create one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-card">
             <div class="erp-table-wrap">

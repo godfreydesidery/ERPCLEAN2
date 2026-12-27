@@ -111,9 +111,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-inbox"></i> No invoices found.
-          </div>
+          <app-empty-list icon="bi-inbox" [filtered]="!!statusFilter() || !!selectedFilterCustomer()" (cleared)="clearFilters()">
+            No invoices yet.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

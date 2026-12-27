@@ -27,6 +27,7 @@ import { formatMoney } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -50,7 +51,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-supplier-bills-list',
-  imports: [EnumLabelPipe, 
+  imports: [EmptyListComponent, EnumLabelPipe, 
     FormsModule,
     RouterLink,
     PaginatorComponent,
@@ -229,6 +230,12 @@ export class SupplierBillsListComponent {
   onUncomparedOnlyChange(only: boolean): void {
     this.uncomparedOnly.set(only);
     this.load(0);
+  }
+
+  clearFilters(): void {
+    this.statusFilter.set('');
+    this.uncomparedOnly.set(false);
+    this.clearSupplierFilter();
   }
 
   load(page: number): void {

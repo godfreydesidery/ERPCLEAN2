@@ -21,6 +21,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { GlService } from '../gl/gl.service';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 
 const DEFAULT_SIZE = 20;
 
@@ -32,7 +33,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-budget-list',
-  imports: [ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
+  imports: [EmptyListComponent, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
   templateUrl: './budget-list.component.html',
   styleUrl: './budget-list.component.scss',
 })

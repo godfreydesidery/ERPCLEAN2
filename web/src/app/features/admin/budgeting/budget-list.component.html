@@ -145,9 +145,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-calculator"></i> No budgets yet. Create one above.
-          </div>
+          <app-empty-list icon="bi-calculator" [filtered]="!!filterStatus()" (cleared)="filterStatus.set('')">
+            No budgets yet. Create one above.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

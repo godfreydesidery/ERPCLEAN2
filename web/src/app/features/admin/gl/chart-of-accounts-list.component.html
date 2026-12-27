@@ -153,10 +153,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-diagram-3"></i>
+          <app-empty-list icon="bi-diagram-3" [filtered]="!!searchQ().trim()" (cleared)="clearSearch()">
             No accounts yet. Create one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
