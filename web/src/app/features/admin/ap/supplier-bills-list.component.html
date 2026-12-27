@@ -286,7 +286,7 @@
            aria-modal="true"
            [attr.aria-labelledby]="'debitNoteModalTitle'">
         <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content">
+          <form appRequiredFields class="modal-content" (ngSubmit)="submitDebitNote()">
             <div class="modal-header">
               <h2 class="modal-title h6" id="debitNoteModalTitle">
                 <i class="bi bi-file-earmark-minus me-1" aria-hidden="true"></i>
@@ -348,8 +348,7 @@
             <div class="modal-footer">
               <button type="button" class="btn btn-outline-secondary"
                       (click)="closeDebitNote()" [disabled]="raisingDebitNote()">Cancel</button>
-              <button type="button" class="btn btn-warning"
-                      (click)="submitDebitNote()" [disabled]="raisingDebitNote()">
+              <button type="submit" class="btn btn-warning" [disabled]="raisingDebitNote()">
                 @if (raisingDebitNote()) {
                   <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                   Raising…
@@ -358,7 +357,7 @@
                 }
               </button>
             </div>
-          </div>
+          </form>
         </div>
         <div class="modal-backdrop show" (click)="closeDebitNote()"
              (keydown.escape)="closeDebitNote()" aria-hidden="true"></div>

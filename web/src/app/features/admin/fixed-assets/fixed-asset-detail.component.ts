@@ -31,6 +31,8 @@ import { EnumLabelPipe, enumLabel } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -44,7 +46,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-fixed-asset-detail',
-  imports: [AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './fixed-asset-detail.component.html',
   styleUrl: './fixed-asset-detail.component.scss',
 })
@@ -76,7 +78,7 @@ export class FixedAssetDetailComponent {
 
   // ── Place-in-service form ─────────────────────────────────────────────────────
   readonly showPlaceInServiceForm = signal(false);
-  readonly fPostingDate = signal('');
+  readonly fPostingDate = signal(todayLocal());
   readonly placingInService = signal(false);
   readonly placeInServiceError = signal<string | null>(null);
 
@@ -90,7 +92,7 @@ export class FixedAssetDetailComponent {
 
   // ── Dispose form ──────────────────────────────────────────────────────────────
   readonly showDisposeForm = signal(false);
-  readonly fDisposalDate = signal('');
+  readonly fDisposalDate = signal(todayLocal());
   readonly fProceedsAmount = signal('');
   readonly fDisposalReason = signal('');
   readonly disposing = signal(false);
@@ -99,7 +101,7 @@ export class FixedAssetDetailComponent {
 
   // ── Write-off form ────────────────────────────────────────────────────────────
   readonly showWriteOffForm = signal(false);
-  readonly fWriteOffDate = signal('');
+  readonly fWriteOffDate = signal(todayLocal());
   readonly fWriteOffReason = signal('');
   readonly writingOff = signal(false);
   readonly writeOffError = signal<string | null>(null);
@@ -108,7 +110,7 @@ export class FixedAssetDetailComponent {
   readonly showRevalueForm = signal(false);
   readonly fRevalDirection = signal<RevaluationDirection>('UP');
   readonly fRevalDelta = signal('');
-  readonly fRevalDate = signal('');
+  readonly fRevalDate = signal(todayLocal());
   readonly fRevalReason = signal('');
   readonly revaluing = signal(false);
   readonly revalueError = signal<string | null>(null);
@@ -280,7 +282,7 @@ export class FixedAssetDetailComponent {
   togglePlaceInServiceForm(): void {
     this.showPlaceInServiceForm.update((v) => !v);
     this.placeInServiceError.set(null);
-    if (!this.showPlaceInServiceForm()) this.fPostingDate.set('');
+    if (!this.showPlaceInServiceForm()) this.fPostingDate.set(todayLocal());
   }
 
   placeInService(): void {
@@ -296,7 +298,7 @@ export class FixedAssetDetailComponent {
         this.asset.set(updated);
         this.placingInService.set(false);
         this.showPlaceInServiceForm.set(false);
-        this.fPostingDate.set('');
+        this.fPostingDate.set(todayLocal());
         this.alerts.success('Asset placed in service', updated.assetNumber);
         this.loadSchedule();
         this.loadRevaluations();
@@ -351,7 +353,7 @@ export class FixedAssetDetailComponent {
     this.showDisposeForm.update((v) => !v);
     this.disposeError.set(null);
     if (!this.showDisposeForm()) {
-      this.fDisposalDate.set('');
+      this.fDisposalDate.set(todayLocal());
       this.fProceedsAmount.set('');
       this.fDisposalReason.set('');
     }
@@ -394,7 +396,7 @@ export class FixedAssetDetailComponent {
     this.showWriteOffForm.update((v) => !v);
     this.writeOffError.set(null);
     if (!this.showWriteOffForm()) {
-      this.fWriteOffDate.set('');
+      this.fWriteOffDate.set(todayLocal());
       this.fWriteOffReason.set('');
     }
   }
@@ -434,7 +436,7 @@ export class FixedAssetDetailComponent {
     if (!this.showRevalueForm()) {
       this.fRevalDirection.set('UP');
       this.fRevalDelta.set('');
-      this.fRevalDate.set('');
+      this.fRevalDate.set(todayLocal());
       this.fRevalReason.set('');
     }
   }

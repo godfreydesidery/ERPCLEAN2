@@ -21,6 +21,8 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -31,7 +33,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-loan-list',
-  imports: [AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './loan-list.component.html',
   styleUrl: './loan-list.component.scss',
 })
@@ -64,7 +66,7 @@ export class LoanListComponent {
   readonly fPrincipalAmount = signal('');
   readonly fInstallmentAmount = signal('');
   readonly fGlAccountId = signal('');
-  readonly fStartDate = signal('');
+  readonly fStartDate = signal(todayLocal());
   readonly fCurrency = signal('TZS');
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -175,7 +177,7 @@ export class LoanListComponent {
     this.fPrincipalAmount.set('');
     this.fInstallmentAmount.set('');
     this.fGlAccountId.set('');
-    this.fStartDate.set('');
+    this.fStartDate.set(todayLocal());
     this.fCurrency.set('TZS');
   }
 

@@ -131,7 +131,7 @@
           <h2>Record VAT payment to TRA</h2>
         </div>
         <div class="erp-card__body">
-          <form aria-label="Record VAT payment" (ngSubmit)="submitPayment()">
+          <form appRequiredFields aria-label="Record VAT payment" (ngSubmit)="submitPayment()">
             @if (payError()) {
               <div class="alert alert-danger py-2" role="alert">{{ payError() }}</div>
             }
@@ -188,7 +188,7 @@
           <h2 class="text-success">File VAT Return</h2>
         </div>
         <div class="erp-card__body">
-          <form aria-label="File VAT return" (ngSubmit)="submitFile()">
+          <form appRequiredFields aria-label="File VAT return" (ngSubmit)="submitFile()">
             @if (fileError()) {
               <div class="alert alert-danger py-2" role="alert">{{ fileError() }}</div>
             }
@@ -540,7 +540,7 @@
 
       @if (showAddAdj()) {
         <div class="erp-card__body border-bottom">
-          <form aria-label="Add VAT adjustment" (ngSubmit)="submitAddAdj()">
+          <form appRequiredFields aria-label="Add VAT adjustment" (ngSubmit)="submitAddAdj()">
             @if (adjError()) {
               <div class="alert alert-danger py-2" role="alert">{{ adjError() }}</div>
             }

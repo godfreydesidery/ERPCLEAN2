@@ -10,6 +10,7 @@ import { AccountDto, GlConfigDto, SetGlConfigRequest } from './models/gl.model';
 import { GlService } from './gl.service';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ledgerLabel } from './journal-source-link';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * GL posting accounts configuration. Gated GL.MANAGE.
@@ -18,7 +19,7 @@ import { ledgerLabel } from './journal-source-link';
  */
 @Component({
   selector: 'app-gl-config',
-  imports: [EnumLabelPipe, FormsModule],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule],
   templateUrl: './gl-config.component.html',
   styleUrl: './gl-config.component.scss',
 })

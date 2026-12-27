@@ -91,7 +91,7 @@
                     Creates an equal and opposite journal entry.
                   </span>
                 } @else {
-                  <form class="d-flex flex-wrap align-items-end gap-3" (ngSubmit)="reverse()">
+                  <form appRequiredFields class="d-flex flex-wrap align-items-end gap-3" (ngSubmit)="reverse()">
                     <div>
                       <label class="form-label small text-muted mb-1" for="reversalDate">Reversal date</label>
                       <input id="reversalDate" name="reversalDate" type="date" class="form-control"

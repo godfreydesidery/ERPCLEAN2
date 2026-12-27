@@ -40,7 +40,7 @@
     @default {
       @if (comp(); as c) {
         @if (canManage()) {
-          <form (ngSubmit)="save()" aria-label="Edit pay component">
+          <form appRequiredFields (ngSubmit)="save()" aria-label="Edit pay component">
             <div class="erp-form-grid mb-3">
               <div class="erp-field">
                 <label class="form-label" for="dPcCode">
@@ -48,7 +48,7 @@
                 </label>
                 <input id="dPcCode" name="dPcCode" type="text" class="form-control"
                        [ngModel]="fCode()" (ngModelChange)="fCode.set($event)"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="dPcName">
@@ -56,7 +56,7 @@
                 </label>
                 <input id="dPcName" name="dPcName" type="text" class="form-control"
                        [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="dPcKind">Kind</label>

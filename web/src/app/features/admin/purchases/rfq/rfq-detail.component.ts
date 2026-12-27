@@ -19,6 +19,7 @@ import { PageMeta } from '../../../../core/api/api-response.model';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 /** Per-line entry in the capture-quote form. */
 interface QuoteLineEntry {
   rfqLineId: string;
@@ -39,7 +40,7 @@ interface QuoteLineEntry {
  */
 @Component({
   selector: 'app-rfq-detail',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent, PaginatorComponent],
   templateUrl: './rfq-detail.component.html',
   styleUrl: './rfq-detail.component.scss',
 })

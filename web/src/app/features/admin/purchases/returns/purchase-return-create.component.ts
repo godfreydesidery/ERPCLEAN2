@@ -18,6 +18,7 @@ import { OrganisationService } from '../../organisation/organisation.service';
 import { PurchasesService } from '../purchases.service';
 import { PurchaseReturnService } from './purchase-return.service';
 import { UidPickerComponent, UidOption, UidSearchFn } from '../../../../shared/uid-picker/uid-picker.component';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 interface ReturnLineEntry {
   line: GoodsReceiptLineDto;
@@ -27,7 +28,7 @@ interface ReturnLineEntry {
 
 @Component({
   selector: 'app-purchase-return-create',
-  imports: [FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './purchase-return-create.component.html',
   styleUrl: './purchase-return-create.component.scss',
 })

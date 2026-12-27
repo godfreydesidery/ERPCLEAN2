@@ -22,7 +22,7 @@
 
     <!-- Pay single bill inline form -->
     @if (showPayForm()) {
-      <div class="erp-card mb-3">
+      <form appRequiredFields class="erp-card mb-3" (ngSubmit)="submitPaySingle()" aria-label="Pay single bill">
         <div class="erp-card__head">
           <h2 class="erp-section-title mb-0">Pay Single Bill</h2>
           <span class="spacer"></span>
@@ -41,11 +41,11 @@
           <!-- Bill search -->
           <div class="mb-2" style="position:relative">
             <label for="payBillSearch" class="form-label form-label-sm">Bill</label>
-            <input id="payBillSearch" type="text" class="form-control form-control-sm"
+            <input id="payBillSearch" name="payBillSearch" type="text" class="form-control form-control-sm"
                    placeholder="Search bill number or supplier invoice…"
                    [ngModel]="payBillQ()"
                    (ngModelChange)="onBillSearchChange($event)"
-                   autocomplete="off" />
+                   autocomplete="off" required />
             @if (payBillResults().length > 0) {
               <ul class="list-group position-absolute w-100 z-3 shadow-sm" role="listbox"
                   aria-label="Bill suggestions">
@@ -68,20 +68,20 @@
           <div class="row g-2">
             <div class="col-sm-4">
               <label for="payAmount" class="form-label form-label-sm">Amount</label>
-              <input id="payAmount" type="number" class="form-control form-control-sm"
+              <input id="payAmount" name="payAmount" type="number" class="form-control form-control-sm"
                      placeholder="0.00" min="0.01"
                      [ngModel]="payAmount()"
-                     (ngModelChange)="payAmount.set($event)" />
+                     (ngModelChange)="payAmount.set($event)" required />
             </div>
             <div class="col-sm-4">
               <label for="payDate" class="form-label form-label-sm">Payment Date</label>
-              <input id="payDate" type="date" class="form-control form-control-sm"
+              <input id="payDate" name="payDate" type="date" class="form-control form-control-sm"
                      [ngModel]="payDate()"
-                     (ngModelChange)="payDate.set($event)" />
+                     (ngModelChange)="payDate.set($event)" required />
             </div>
             <div class="col-sm-4">
               <label for="payTender" class="form-label form-label-sm">Tender Type</label>
-              <select id="payTender" class="form-select form-select-sm"
+              <select id="payTender" name="payTender" class="form-select form-select-sm"
                       [ngModel]="payTender()"
                       (ngModelChange)="payTender.set($event)">
                 <option value="BANK_TRANSFER">Bank Transfer</option>
@@ -93,14 +93,14 @@
             </div>
             <div class="col-sm-6">
               <label for="payRef" class="form-label form-label-sm">Bank Reference</label>
-              <input id="payRef" type="text" class="form-control form-control-sm"
+              <input id="payRef" name="payRef" type="text" class="form-control form-control-sm"
                      placeholder="Optional"
                      [ngModel]="payRef()"
                      (ngModelChange)="payRef.set($event)" />
             </div>
             <div class="col-sm-6">
               <label for="payFromAccount" class="form-label form-label-sm">Pay from</label>
-              <select id="payFromAccount" class="form-select form-select-sm"
+              <select id="payFromAccount" name="payFromAccount" class="form-select form-select-sm"
                       [ngModel]="payAccountUid()"
                       (ngModelChange)="payAccountUid.set($event)">
                 <option value="">Company default account</option>
@@ -115,9 +115,8 @@
           </div>
 
           <div class="mt-3 d-flex gap-2">
-            <button class="btn btn-primary btn-sm" type="button"
-                    [disabled]="paying()"
-                    (click)="submitPaySingle()">
+            <button class="btn btn-primary btn-sm" type="submit"
+                    [disabled]="paying()">
               @if (paying()) {
                 <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
               }
@@ -127,7 +126,7 @@
                     (click)="closePayForm()">Cancel</button>
           </div>
         </div>
-      </div>
+      </form>
     }
 
     <!-- Company selector -->

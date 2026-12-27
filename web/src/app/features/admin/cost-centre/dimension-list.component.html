@@ -45,7 +45,7 @@
         Both custom dimension slots are in use. You can have at most 2 custom dimensions.
       </p>
     } @else {
-      <form class="card card-body mb-3" (ngSubmit)="addDimension()" aria-label="Add custom dimension">
+      <form appRequiredFields class="card card-body mb-3" (ngSubmit)="addDimension()" aria-label="Add custom dimension">
         <h2 class="h6 mb-3">Add Dimension</h2>
         <div class="row g-2 align-items-end">
           <div class="col-sm-3">

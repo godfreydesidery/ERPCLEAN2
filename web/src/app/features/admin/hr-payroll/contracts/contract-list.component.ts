@@ -22,6 +22,7 @@ import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../../shared/modal/modal.component';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
 import { formatDate, todayLocal } from '../../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 /**
  * Employee Contracts screen.
  * The operator picks an employee via <app-uid-picker>; the panel then lists that
@@ -31,7 +32,7 @@ import { formatDate, todayLocal } from '../../../../shared/date.util';
  */
 @Component({
   selector: 'app-contract-list',
-  imports: [AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './contract-list.component.html',
   styleUrl: './contract-list.component.scss',
 })
@@ -73,7 +74,7 @@ export class ContractListComponent {
   readonly showCreateForm = signal(false);
   readonly fContractType = signal<ContractType>('PERMANENT');
   readonly fBaseSalary = signal('');
-  readonly fStartDate = signal('');
+  readonly fStartDate = signal(todayLocal());
   readonly fEndDate = signal('');
   readonly fPayeResident = signal(true);
   readonly fNssfMember = signal(true);
@@ -156,7 +157,7 @@ export class ContractListComponent {
   private resetForm(): void {
     this.fContractType.set('PERMANENT');
     this.fBaseSalary.set('');
-    this.fStartDate.set('');
+    this.fStartDate.set(todayLocal());
     this.fEndDate.set('');
     this.fPayeResident.set(true);
     this.fNssfMember.set(true);

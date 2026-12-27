@@ -23,6 +23,7 @@ import { ProductService } from '../products/product.service';
 import { SupplierService } from '../parties/supplier.service';
 import { PurchasesService } from './purchases.service';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** A line staged on the screen, carrying the labels needed to render it back to the user. */
 interface StagedLine {
@@ -54,7 +55,7 @@ interface StagedLine {
  */
 @Component({
   selector: 'app-direct-goods-receipt',
-  imports: [AppDatePipe, FormsModule, RouterLink, DecimalPipe, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, FormsModule, RouterLink, DecimalPipe, CurrencySelectComponent],
   templateUrl: './direct-goods-receipt.component.html',
   styleUrl: './direct-goods-receipt.component.scss',
 })

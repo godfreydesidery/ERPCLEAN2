@@ -19,6 +19,8 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -29,7 +31,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-leave-request-list',
-  imports: [AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
   templateUrl: './leave-request-list.component.html',
   styleUrl: './leave-request-list.component.scss',
 })
@@ -56,8 +58,8 @@ export class LeaveRequestListComponent {
   readonly showCreateForm = signal(false);
   readonly fEmployeeUid = signal('');
   readonly fLeaveTypeId = signal('');
-  readonly fFromDate = signal('');
-  readonly fToDate = signal('');
+  readonly fFromDate = signal(todayLocal());
+  readonly fToDate = signal(todayLocal());
   readonly fDays = signal('');
   readonly fReason = signal('');
   readonly saving = signal(false);
@@ -165,8 +167,8 @@ export class LeaveRequestListComponent {
   private resetCreateForm(): void {
     this.fEmployeeUid.set('');
     this.fLeaveTypeId.set('');
-    this.fFromDate.set('');
-    this.fToDate.set('');
+    this.fFromDate.set(todayLocal());
+    this.fToDate.set(todayLocal());
     this.fDays.set('');
     this.fReason.set('');
   }

@@ -33,7 +33,7 @@
         </div>
       }
 
-      <form (ngSubmit)="submit()" aria-label="Create RFQ">
+      <form appRequiredFields (ngSubmit)="submit()" aria-label="Create RFQ">
 
         <!-- Header fields -->
         <div class="erp-form-grid mb-4">
@@ -120,7 +120,7 @@
                            [ngModel]="line.quantity"
                            (ngModelChange)="onQtyChange(i, $event)"
                            [disabled]="saving()"
-                           placeholder="0" />
+                           placeholder="0" required />
                   </td>
                   <td class="text-center">
                     @if (lines().length > 1) {

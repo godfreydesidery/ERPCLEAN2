@@ -39,7 +39,7 @@
         <button type="button" class="btn-close" aria-label="Close preview" (click)="closePreviewPanel()"></button>
       </div>
       <div class="erp-card__body">
-        <form aria-label="Revaluation preview parameters" (ngSubmit)="runPreview()">
+        <form appRequiredFields aria-label="Revaluation preview parameters" (ngSubmit)="runPreview()">
           <div class="erp-form-grid">
             <div class="erp-field full">
               <label class="form-label" for="previewPeriod">

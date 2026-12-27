@@ -14,7 +14,7 @@ import { GlService } from '../gl/gl.service';
 import { FixedAssetsService } from './fixed-assets.service';
 import { DepreciationRunDto, DepreciationRunPreviewDto, RunDepreciationRequest } from './models/fixed-assets.model';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
-import { formatDate } from '../../../shared/date.util';
+import { formatDate, todayLocal } from '../../../shared/date.util';
 
 /**
  * Depreciation preview + post screen. Route: /admin/depreciation-runs/post
@@ -47,7 +47,7 @@ export class DepreciationPostComponent {
 
   // ── Form ──────────────────────────────────────────────────────────────────────
   readonly fFiscalPeriodUid = signal('');
-  readonly fPostingDate = signal('');
+  readonly fPostingDate = signal(todayLocal());
 
   // ── Preview ───────────────────────────────────────────────────────────────────
   readonly preview = signal<DepreciationRunPreviewDto | null>(null);

@@ -17,6 +17,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 50;
 
 interface LoadTrigger { q: string; page: number }
@@ -29,7 +30,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-chart-of-accounts-list',
-  imports: [EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './chart-of-accounts-list.component.html',
   styleUrl: './chart-of-accounts-list.component.scss',
 })

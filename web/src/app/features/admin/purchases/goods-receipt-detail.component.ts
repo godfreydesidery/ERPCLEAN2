@@ -18,6 +18,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -27,7 +28,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-goods-receipt-detail',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './goods-receipt-detail.component.html',
   styleUrl: './goods-receipt-detail.component.scss',
 })

@@ -212,7 +212,7 @@
 
         <!-- Disburse form -->
         @if (showDisburseForm()) {
-          <form id="disburseForm" class="erp-card mb-3"
+          <form appRequiredFields id="disburseForm" class="erp-card mb-3"
                 (ngSubmit)="disburse()" aria-label="Disburse payroll">
             <div class="erp-card__head">
               <h2>Disburse Payroll</h2>

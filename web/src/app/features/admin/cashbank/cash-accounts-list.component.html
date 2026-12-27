@@ -32,6 +32,7 @@
   <!-- Create form -->
   @if (showCreateForm()) {
     <app-modal title="New cash / bank account" size="lg" [busy]="creating()" (closed)="cancelCreate()">
+      <form appRequiredFields (ngSubmit)="submitCreate()" aria-label="New cash or bank account">
       <div>
         @if (createError()) {
           <div class="alert alert-danger py-2 mb-3" role="alert">{{ createError() }}</div>
@@ -39,14 +40,14 @@
         <div class="erp-form-grid">
           <div class="erp-field">
             <label for="newAccName">Account Name <span aria-hidden="true">*</span></label>
-            <input id="newAccName" type="text" class="form-control form-control-sm"
+            <input id="newAccName" name="newAccName" type="text" class="form-control form-control-sm"
                    [ngModel]="newName()" (ngModelChange)="newName.set($event)"
                    placeholder="e.g. Main Cash Drawer" maxlength="120" required />
           </div>
 
           <div class="erp-field">
             <label for="newAccType">Account Type <span aria-hidden="true">*</span></label>
-            <select id="newAccType" class="form-select form-select-sm"
+            <select id="newAccType" name="newAccType" class="form-select form-select-sm"
                     [ngModel]="newType()" (ngModelChange)="newType.set($event)">
               <option value="CASH">Cash</option>
               <option value="BANK">Bank</option>
@@ -55,7 +56,7 @@
 
           <div class="erp-field full">
             <label for="newAccGl">GL Asset Account <span aria-hidden="true">*</span></label>
-            <select id="newAccGl" class="form-select form-select-sm"
+            <select id="newAccGl" name="newAccGl" class="form-select form-select-sm"
                     [ngModel]="newGlAccountUid()" (ngModelChange)="newGlAccountUid.set($event)"
                     required>
               <option value="">— select GL account —</option>
@@ -71,19 +72,19 @@
           @if (newType() === 'BANK') {
             <div class="erp-field">
               <label for="newBankName">Bank Name <span aria-hidden="true">*</span></label>
-              <input id="newBankName" type="text" class="form-control form-control-sm"
+              <input id="newBankName" name="newBankName" type="text" class="form-control form-control-sm"
                      [ngModel]="newBankName()" (ngModelChange)="newBankName.set($event)"
-                     placeholder="e.g. CRDB Bank" maxlength="100" />
+                     placeholder="e.g. CRDB Bank" maxlength="100" required />
             </div>
             <div class="erp-field">
               <label for="newBankAccNo">Bank Account No.</label>
-              <input id="newBankAccNo" type="text" class="form-control form-control-sm"
+              <input id="newBankAccNo" name="newBankAccNo" type="text" class="form-control form-control-sm"
                      [ngModel]="newBankAccountNo()" (ngModelChange)="newBankAccountNo.set($event)"
                      maxlength="50" />
             </div>
             <div class="erp-field">
               <label for="newBankBranch">Bank Branch</label>
-              <input id="newBankBranch" type="text" class="form-control form-control-sm"
+              <input id="newBankBranch" name="newBankBranch" type="text" class="form-control form-control-sm"
                      [ngModel]="newBankBranch()" (ngModelChange)="newBankBranch.set($event)"
                      maxlength="80" />
             </div>
@@ -91,7 +92,7 @@
 
           <div class="erp-field full">
             <div class="form-check">
-              <input class="form-check-input" type="checkbox" id="newSetDefault"
+              <input class="form-check-input" type="checkbox" id="newSetDefault" name="newSetDefault"
                      [ngModel]="newSetAsDefault()" (ngModelChange)="newSetAsDefault.set($event)" />
               <label class="form-check-label" for="newSetDefault">Set as default account</label>
             </div>
@@ -101,14 +102,14 @@
       <div class="app-modal__actions">
         <button type="button" class="btn btn-outline-secondary"
                 [disabled]="creating()" (click)="cancelCreate()">Cancel</button>
-        <button type="button" class="btn btn-primary"
-                (click)="submitCreate()" [disabled]="creating()">
+        <button type="submit" class="btn btn-primary" [disabled]="creating()">
           @if (creating()) {
             <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
           }
           Save Account
         </button>
       </div>
+      </form>
     </app-modal>
   }
 

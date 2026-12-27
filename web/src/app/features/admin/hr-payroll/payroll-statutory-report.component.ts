@@ -16,6 +16,7 @@ import { CashbankService } from '../cashbank/cashbank.service';
 import { CashAccountOptionDto } from '../cashbank/models/cashbank.model';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden' | 'invalid';
 
@@ -29,7 +30,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden' | 'invalid';
  */
 @Component({
   selector: 'app-payroll-statutory-report',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink],
   templateUrl: './payroll-statutory-report.component.html',
   styleUrl: './payroll-statutory-report.component.scss',
 })

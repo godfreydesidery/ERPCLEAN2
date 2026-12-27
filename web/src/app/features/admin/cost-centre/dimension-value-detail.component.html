@@ -104,7 +104,7 @@
 
         <!-- Edit form -->
         @if (canManage()) {
-          <form class="erp-card" (ngSubmit)="save()" aria-label="Edit dimension value">
+          <form appRequiredFields class="erp-card" (ngSubmit)="save()" aria-label="Edit dimension value">
             <div class="erp-card__head">
               <h2>Edit</h2>
             </div>
@@ -116,7 +116,7 @@
                   </label>
                   <input id="fName" name="fName" type="text" class="form-control"
                          [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                         [disabled]="saving()" autocomplete="off" />
+                         [disabled]="saving()" autocomplete="off" required />
                 </div>
                 <div class="erp-field">
                   <label class="form-label" for="fParentUid">Parent</label>

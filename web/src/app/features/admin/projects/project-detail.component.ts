@@ -38,6 +38,8 @@ import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-pi
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const DEFAULT_TS_SIZE = 20;
@@ -56,7 +58,7 @@ const DEFAULT_TS_SIZE = 20;
  */
 @Component({
   selector: 'app-project-detail',
-  imports: [AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './project-detail.component.html',
   styleUrl: './project-detail.component.scss',
 })
@@ -114,7 +116,7 @@ export class ProjectDetailComponent {
   readonly tsPage = signal(0);
   readonly showTimesheetForm = signal(false);
   readonly tsUserId = signal('');
-  readonly tsWorkDate = signal('');
+  readonly tsWorkDate = signal(todayLocal());
   readonly tsHours = signal('');
   readonly tsBillable = signal(false);
   readonly tsRate = signal('');
@@ -457,7 +459,7 @@ export class ProjectDetailComponent {
 
   private resetTimesheetForm(): void {
     this.tsUserId.set('');
-    this.tsWorkDate.set('');
+    this.tsWorkDate.set(todayLocal());
     this.tsHours.set('');
     this.tsBillable.set(false);
     this.tsRate.set('');

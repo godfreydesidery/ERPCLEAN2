@@ -22,6 +22,7 @@ import { todayLocal } from '../../../shared/date.util';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -38,7 +39,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-ar-invoices-list',
-  imports: [AppDatePipe, EmptyListComponent, EnumLabelPipe, FormsModule, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EmptyListComponent, EnumLabelPipe, FormsModule, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './ar-invoices-list.component.html',
   styleUrl: './ar-invoices-list.component.scss',
 })

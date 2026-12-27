@@ -23,6 +23,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { formatMoney } from '../../../shared/money.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -38,7 +39,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-cheque-register',
-  imports: [AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './cheque-register.component.html',
   styleUrl: './cheque-register.component.scss',
 })

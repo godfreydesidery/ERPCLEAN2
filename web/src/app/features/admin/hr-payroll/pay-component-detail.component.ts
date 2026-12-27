@@ -13,6 +13,7 @@ import { HrPayrollService } from './hr-payroll.service';
 import { CreatePayComponentRequest, PayComponentBasis, PayComponentDto, PayComponentKind } from './models/hr-payroll.model';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * Pay-component detail + edit + deactivate screen.
@@ -20,7 +21,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-pay-component-detail',
-  imports: [EnumLabelPipe, ReferencePickerComponent, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, ReferencePickerComponent, FormsModule, RouterLink],
   templateUrl: './pay-component-detail.component.html',
   styleUrl: './pay-component-detail.component.scss',
 })

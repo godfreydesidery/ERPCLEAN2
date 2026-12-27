@@ -20,6 +20,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatDate } from '../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -28,7 +29,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-budget-version-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './budget-version-detail.component.html',
   styleUrl: './budget-version-detail.component.scss',
 })

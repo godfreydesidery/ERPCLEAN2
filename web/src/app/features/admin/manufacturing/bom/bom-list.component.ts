@@ -21,6 +21,7 @@ import { ModalComponent } from '../../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 import { EmptyListComponent } from '../../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -33,7 +34,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-bom-list',
-  imports: [EmptyListComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './bom-list.component.html',
   styleUrl: './bom-list.component.scss',
 })

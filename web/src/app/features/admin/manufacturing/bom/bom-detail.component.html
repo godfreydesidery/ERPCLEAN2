@@ -75,7 +75,7 @@
               <h2>Activate BOM</h2>
             </div>
             <div class="erp-card__body">
-              <form id="activateForm" (ngSubmit)="activate()" aria-label="Activate BOM">
+              <form appRequiredFields id="activateForm" (ngSubmit)="activate()" aria-label="Activate BOM">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label for="fEffectiveFrom">
@@ -115,7 +115,7 @@
             <h2>BOM Header</h2>
           </div>
           <div class="erp-card__body">
-            <form (ngSubmit)="save()" aria-label="Edit BOM header">
+            <form appRequiredFields (ngSubmit)="save()" aria-label="Edit BOM header">
               <div class="erp-form-grid">
                 <!-- Parent product (read-only display — not a form control, no label for) -->
                 <div class="erp-field full">
@@ -211,7 +211,7 @@
                   <h3>Add Component Line</h3>
                 </div>
                 <div class="erp-card__body">
-                  <form id="addComponentForm" (ngSubmit)="addComponent()" aria-label="Add BOM component">
+                  <form appRequiredFields id="addComponentForm" (ngSubmit)="addComponent()" aria-label="Add BOM component">
                     <div class="erp-form-grid">
                       <!-- Component product: picker self-labels via placeholder -->
                       <div class="erp-field full">

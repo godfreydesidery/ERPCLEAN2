@@ -18,6 +18,8 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 /**
  * Currency-rate maintenance screen (ADR-0036 T5).
  * - Lists effective-dated rates for the selected company, paginated.
@@ -27,7 +29,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
  */
 @Component({
   selector: 'app-fx-rate-list',
-  imports: [AppDatePipe, EnumLabelPipe, ModalComponent, FormsModule, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, ModalComponent, FormsModule, PaginatorComponent],
   templateUrl: './fx-rate-list.component.html',
   styleUrl: './fx-rate-list.component.scss',
 })
@@ -61,7 +63,7 @@ export class FxRateListComponent {
   readonly newFromCurrency = signal('');
   readonly newToCurrency = signal('');
   readonly newRate = signal('');
-  readonly newEffectiveDate = signal('');
+  readonly newEffectiveDate = signal(todayLocal());
   readonly newRateType = signal('');
   readonly newSource = signal('');
 
@@ -141,7 +143,7 @@ export class FxRateListComponent {
     this.newFromCurrency.set('');
     this.newToCurrency.set('');
     this.newRate.set('');
-    this.newEffectiveDate.set('');
+    this.newEffectiveDate.set(todayLocal());
     this.newRateType.set('');
     this.newSource.set('');
   }

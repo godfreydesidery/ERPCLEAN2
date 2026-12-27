@@ -67,7 +67,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New bill of materials" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createBomForm" (ngSubmit)="create()" aria-label="Create bill of materials">
+          <form appRequiredFields id="createBomForm" (ngSubmit)="create()" aria-label="Create bill of materials">
             <div class="erp-form-grid">
               <!-- Parent product: picker self-labels via placeholder -->
               <div class="erp-field full">

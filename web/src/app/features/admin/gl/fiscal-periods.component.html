@@ -56,7 +56,7 @@
           <h2>Open New Fiscal Year</h2>
         </div>
         <div class="erp-card__body">
-          <form id="openYearForm" class="erp-form-grid"
+          <form appRequiredFields id="openYearForm" class="erp-form-grid"
                 (ngSubmit)="openFiscalYear()" aria-label="Open fiscal year">
             <div class="erp-field">
               <label class="form-label" for="yearCode">
@@ -315,7 +315,7 @@
   @if (reopenTarget(); as target) {
     <app-modal [title]="'Reopen period ' + target.periodNo + '?'" size="sm" [busy]="reopening()"
                (closed)="cancelReopen()">
-      <form (ngSubmit)="confirmReopen()" aria-label="Reopen period">
+      <form appRequiredFields (ngSubmit)="confirmReopen()" aria-label="Reopen period">
         <p id="reopenExplain" class="small text-muted mb-2">
           The period accepts postings again, which can change figures already reported for it.
           A second person who may reopen periods must approve by entering their own username and

@@ -29,7 +29,7 @@
         </div>
       }
 
-      <form (ngSubmit)="submit()" aria-label="Create landed cost">
+      <form appRequiredFields (ngSubmit)="submit()" aria-label="Create landed cost">
 
         <!-- Allocation Basis + Notes -->
         <div class="erp-form-grid mb-3">
@@ -133,7 +133,7 @@
                              [ngModel]="charge.amount"
                              (ngModelChange)="updateChargeAmount(i, $event)"
                              min="0.01" step="any"
-                             [disabled]="submitting()" />
+                             [disabled]="submitting()" required />
                     </td>
                     <td>
                       @if (charges().length > 1) {

@@ -19,6 +19,8 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -30,7 +32,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-payroll-run-list',
-  imports: [AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './payroll-run-list.component.html',
   styleUrl: './payroll-run-list.component.scss',
 })
@@ -54,7 +56,7 @@ export class PayrollRunListComponent {
   readonly showCreateForm = signal(false);
   readonly fPeriodYear = signal('');
   readonly fPeriodMonth = signal('');
-  readonly fPayDate = signal('');
+  readonly fPayDate = signal(todayLocal());
   readonly fBranchId = signal('');
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -149,7 +151,7 @@ export class PayrollRunListComponent {
   private resetCreateForm(): void {
     this.fPeriodYear.set('');
     this.fPeriodMonth.set('');
-    this.fPayDate.set('');
+    this.fPayDate.set(todayLocal());
     this.fBranchId.set('');
   }
 

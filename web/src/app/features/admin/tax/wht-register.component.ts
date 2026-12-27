@@ -18,6 +18,7 @@ import { formatMoney } from '../../../shared/money.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { shortRef } from '../gl/journal-source-link';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 type WhtPeriod = { year: number; month: number } | { periodStart: string; periodEnd: string };
 
@@ -32,7 +33,7 @@ type WhtPeriod = { year: number; month: number } | { periodStart: string; period
  */
 @Component({
   selector: 'app-wht-register',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule],
   templateUrl: './wht-register.component.html',
   styleUrl: './wht-register.component.scss',
 })

@@ -173,13 +173,13 @@
               <span class="text-muted small ms-2">(Draft. The money fields are locked once the asset is in service.)</span>
             </div>
             <div class="erp-card__body">
-              <form (ngSubmit)="save()" aria-label="Edit fixed asset">
+              <form appRequiredFields (ngSubmit)="save()" aria-label="Edit fixed asset">
                 <div class="erp-form-grid">
                   <div class="erp-field full">
                     <label class="form-label" for="fName">Asset Name <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fName" name="fName" type="text" class="form-control"
                            [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                           [disabled]="saving()" autocomplete="off" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fLocation">Location</label>
@@ -229,13 +229,13 @@
                 This will generate the depreciation schedule and post the asset to the ledger.
                 The fiscal period of the posting date must be open.
               </p>
-              <form (ngSubmit)="placeInService()" aria-label="Place asset in service">
+              <form appRequiredFields (ngSubmit)="placeInService()" aria-label="Place asset in service">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label class="form-label" for="fPostingDate">Posting Date <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fPostingDate" name="fPostingDate" type="date" class="form-control"
                            [ngModel]="fPostingDate()" (ngModelChange)="fPostingDate.set($event)"
-                           [disabled]="placingInService()" />
+                           [disabled]="placingInService()" required />
                   </div>
                 </div>
                 <div class="d-flex gap-2 mt-3">
@@ -318,7 +318,7 @@
                 Up raises the asset value and the revaluation reserve. Down lowers the asset value and records a loss.
                 The remaining depreciation is worked out again.
               </p>
-              <form (ngSubmit)="revalue()" aria-label="Revalue asset">
+              <form appRequiredFields (ngSubmit)="revalue()" aria-label="Revalue asset">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label class="form-label" for="fRevalDirection">Direction <span class="text-danger" aria-hidden="true">*</span></label>
@@ -334,13 +334,13 @@
                     <label class="form-label" for="fRevalDelta">Delta Amount <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fRevalDelta" name="fRevalDelta" type="number" step="0.01" min="0.01" class="form-control"
                            [ngModel]="fRevalDelta()" (ngModelChange)="fRevalDelta.set(coerceNumStr($event))"
-                           [disabled]="revaluing()" />
+                           [disabled]="revaluing()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fRevalDate">Revaluation Date <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fRevalDate" name="fRevalDate" type="date" class="form-control"
                            [ngModel]="fRevalDate()" (ngModelChange)="fRevalDate.set($event)"
-                           [disabled]="revaluing()" />
+                           [disabled]="revaluing()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fRevalReason">Reason</label>
@@ -378,19 +378,19 @@
                 Charges outstanding depreciation up to disposal period, then posts removal + gain/loss journal.
                 Gain/Loss = Proceeds − NBV. Asset transitions to DISPOSED status.
               </p>
-              <form (ngSubmit)="dispose()" aria-label="Dispose asset">
+              <form appRequiredFields (ngSubmit)="dispose()" aria-label="Dispose asset">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label class="form-label" for="fDisposalDate">Disposal Date <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fDisposalDate" name="fDisposalDate" type="date" class="form-control"
                            [ngModel]="fDisposalDate()" (ngModelChange)="fDisposalDate.set($event)"
-                           [disabled]="disposing()" />
+                           [disabled]="disposing()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fProceedsAmount">Proceeds Amount <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fProceedsAmount" name="fProceedsAmount" type="number" step="0.01" min="0" class="form-control"
                            [ngModel]="fProceedsAmount()" (ngModelChange)="fProceedsAmount.set(coerceNumStr($event))"
-                           [disabled]="disposing()" />
+                           [disabled]="disposing()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fDisposalReason">Reason</label>
@@ -427,13 +427,13 @@
               <p class="small text-muted mb-3">
                 Nothing is received for the asset, so its full book value is recorded as a loss. It is then marked as written off.
               </p>
-              <form (ngSubmit)="writeOff()" aria-label="Write off asset">
+              <form appRequiredFields (ngSubmit)="writeOff()" aria-label="Write off asset">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label class="form-label" for="fWriteOffDate">Write-off Date <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fWriteOffDate" name="fWriteOffDate" type="date" class="form-control"
                            [ngModel]="fWriteOffDate()" (ngModelChange)="fWriteOffDate.set($event)"
-                           [disabled]="writingOff()" />
+                           [disabled]="writingOff()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fWriteOffReason">Reason</label>

@@ -34,7 +34,7 @@
   <!-- Create form -->
   @if (showCreateForm()) {
     <app-modal title="New withholding tax type" size="md" [busy]="creating()" (closed)="cancelCreate()">
-        <form aria-label="Create WHT type" (ngSubmit)="submitCreate()">
+        <form appRequiredFields aria-label="Create WHT type" (ngSubmit)="submitCreate()">
           @if (createError()) {
             <div class="alert alert-danger py-2" role="alert">{{ createError() }}</div>
           }

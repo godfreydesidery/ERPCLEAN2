@@ -55,7 +55,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New pay component" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createPayCompForm"
+      <form appRequiredFields id="createPayCompForm"
             (ngSubmit)="create()" aria-label="Create pay component">
         <div>
           <div class="erp-form-grid">
@@ -65,7 +65,7 @@
               </label>
               <input id="pcCode" name="pcCode" type="text" class="form-control"
                      [ngModel]="fCode()" (ngModelChange)="fCode.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+                     [disabled]="saving()" autocomplete="off" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="pcName">
@@ -73,7 +73,7 @@
               </label>
               <input id="pcName" name="pcName" type="text" class="form-control"
                      [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+                     [disabled]="saving()" autocomplete="off" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="pcKind">

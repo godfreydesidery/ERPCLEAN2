@@ -12,6 +12,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { formatMoney } from '../../../shared/money.util';
 import { WithoutIdsPipe } from './without-ids.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -22,7 +23,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-journal-entry-detail',
-  imports: [WithoutIdsPipe, AppDatePipe, RouterLink, FormsModule],
+  imports: [RequiredFieldsDirective, WithoutIdsPipe, AppDatePipe, RouterLink, FormsModule],
   templateUrl: './journal-entry-detail.component.html',
   styleUrl: './journal-entry-detail.component.scss',
 })

@@ -19,6 +19,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 interface LoadTrigger { page: number }
 
 /**
@@ -27,7 +28,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-asset-category-list',
-  imports: [ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, ReferencePickerComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink],
   templateUrl: './asset-category-list.component.html',
   styleUrl: './asset-category-list.component.scss',
 })

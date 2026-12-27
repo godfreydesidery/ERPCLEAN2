@@ -18,7 +18,7 @@
     <p class="text-danger mb-3" role="alert">Could not load companies.</p>
   } @else {
 
-    <form (ngSubmit)="submit()" aria-label="Create purchase requisition">
+    <form appRequiredFields (ngSubmit)="submit()" aria-label="Create purchase requisition">
 
       <!-- Company (multi-company) -->
       @if (companies().length > 1) {

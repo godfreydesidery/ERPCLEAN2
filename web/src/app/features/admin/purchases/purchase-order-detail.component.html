@@ -324,7 +324,7 @@
           }
 
           @if (showVoidForm()) {
-            <form class="erp-card mt-2 mb-3" style="max-width:480px"
+            <form appRequiredFields class="erp-card mt-2 mb-3" style="max-width:480px"
                   (ngSubmit)="submitVoid()" aria-label="Void purchase order">
               <div class="erp-card__head"><h2>Void Order</h2></div>
               <div class="erp-card__body">
@@ -334,7 +334,7 @@
                   </label>
                   <input id="voidReason" name="voidReason" type="text" class="form-control"
                          [ngModel]="voidReason()" (ngModelChange)="voidReason.set($event)"
-                         [disabled]="voiding()" autocomplete="off" />
+                         [disabled]="voiding()" autocomplete="off" required />
                 </div>
                 <div class="d-flex gap-2">
                   <button type="submit" class="btn btn-danger" [disabled]="voiding()">
@@ -375,7 +375,7 @@
       @default {
         <!-- Add-line form (DRAFT only + PURCHASE.ORDER.CREATE) -->
         @if (isDraft() && canCreate()) {
-          <form class="erp-card erp-card--overflow-visible mb-3" (ngSubmit)="addLine()" aria-label="Add line to order">
+          <form appRequiredFields class="erp-card erp-card--overflow-visible mb-3" (ngSubmit)="addLine()" aria-label="Add line to order">
             <div class="erp-card__head"><h3>Add Line</h3></div>
             <div class="erp-card__body">
               <div class="row g-2 align-items-start">
@@ -392,7 +392,7 @@
                          [disabled]="addingLine()"
                          autocomplete="off"
                          aria-haspopup="listbox"
-                         aria-autocomplete="list" />
+                         aria-autocomplete="list" required />
                   @if (selectedProduct()) {
                     <div class="d-flex align-items-center gap-1 mt-1">
                       <i class="bi bi-check-circle-fill text-success small" aria-hidden="true"></i>
@@ -457,7 +457,7 @@
                     <select id="lineUnit" name="lineUnit" class="form-select form-select-sm"
                             [ngModel]="newLineUnitUid()"
                             (ngModelChange)="onLineUnitChange($event)"
-                            [disabled]="addingLine() || !selectedProduct()">
+                            [disabled]="addingLine() || !selectedProduct()" required>
                       @if (!selectedProduct()) {
                         <option value="">Select a product first</option>
                       } @else if (lineUnits().length === 0) {
@@ -478,7 +478,7 @@
                   <input id="lineQty" name="lineQty" type="number" min="0.001" step="any"
                          class="form-control form-control-sm"
                          [ngModel]="newLineQty()" (ngModelChange)="newLineQty.set($event)"
-                         [disabled]="addingLine()" />
+                         [disabled]="addingLine()" required />
                 </div>
                 <!-- Unit cost -->
                 <div class="col-sm-2">
@@ -489,7 +489,7 @@
                          class="form-control form-control-sm"
                          [ngModel]="newLineUnitCost()" (ngModelChange)="onUnitCostChange($event)"
                          [attr.aria-describedby]="costSuggestion() ? 'lineUnitCostHint' : null"
-                         [disabled]="addingLine()" />
+                         [disabled]="addingLine()" required />
                   <!-- Provenance of the pre-filled cost. Absent (and silent) when nothing was found. -->
                   @if (costSuggestion(); as suggestion) {
                     <p id="lineUnitCostHint" class="form-text small text-muted mb-0" aria-live="polite">

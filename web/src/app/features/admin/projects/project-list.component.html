@@ -55,7 +55,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New project" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createProjectForm" (ngSubmit)="create()" aria-label="Create project">
+          <form appRequiredFields id="createProjectForm" (ngSubmit)="create()" aria-label="Create project">
             <div class="erp-form-grid">
               <!-- Name -->
               <div class="erp-field full">
@@ -65,7 +65,7 @@
                 <input id="fName" name="fName" type="text" class="form-control"
                        placeholder="Project name"
                        [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                       [disabled]="saving()" autocomplete="off" />
+                       [disabled]="saving()" autocomplete="off" required />
               </div>
 
               <!-- Budget -->

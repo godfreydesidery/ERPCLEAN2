@@ -20,6 +20,7 @@ import { todayLocal } from '../../../shared/date.util';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Bank Reconciliation screen. Gated CASH.RECONCILE.
  *
@@ -37,7 +38,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
  */
 @Component({
   selector: 'app-bank-reconciliation',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule],
   templateUrl: './bank-reconciliation.component.html',
   styleUrl: './bank-reconciliation.component.scss',
 })

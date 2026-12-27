@@ -21,7 +21,8 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
-import { formatDate } from '../../../shared/date.util';
+import { formatDate, todayLocal } from '../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * FX revaluation run list + preview/post/reverse screen (ADR-0036 T5).
  *
@@ -34,7 +35,7 @@ import { formatDate } from '../../../shared/date.util';
  */
 @Component({
   selector: 'app-fx-revaluation-list',
-  imports: [AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ReferencePickerComponent, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './fx-revaluation-list.component.html',
   styleUrl: './fx-revaluation-list.component.scss',
 })
@@ -73,7 +74,7 @@ export class FxRevaluationListComponent {
   readonly previewError = signal<string | null>(null);
 
   // ── Post action (from preview) ─────────────────────────────────────────────
-  readonly postingDate = signal('');
+  readonly postingDate = signal(todayLocal());
   readonly posting = signal(false);
   readonly postError = signal<string | null>(null);
 
@@ -177,7 +178,7 @@ export class FxRevaluationListComponent {
     this.previewState.set('idle');
     this.previewFiscalPeriodUid.set('');
     this.previewSpotRateDate.set('');
-    this.postingDate.set('');
+    this.postingDate.set(todayLocal());
     this.postError.set(null);
   }
 

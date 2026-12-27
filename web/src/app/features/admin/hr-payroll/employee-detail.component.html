@@ -49,7 +49,7 @@
         </dl>
 
         @if (canManage()) {
-          <form (ngSubmit)="save()" aria-label="Edit employee">
+          <form appRequiredFields (ngSubmit)="save()" aria-label="Edit employee">
             <div class="erp-form-grid mb-3">
               <div class="erp-field">
                 <label class="form-label" for="dFirstName">
@@ -57,7 +57,7 @@
                 </label>
                 <input id="dFirstName" name="dFirstName" type="text" class="form-control"
                        [ngModel]="fFirstName()" (ngModelChange)="fFirstName.set($event)"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="dLastName">
@@ -65,7 +65,7 @@
                 </label>
                 <input id="dLastName" name="dLastName" type="text" class="form-control"
                        [ngModel]="fLastName()" (ngModelChange)="fLastName.set($event)"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="dHireDate">
@@ -73,7 +73,7 @@
                 </label>
                 <input id="dHireDate" name="dHireDate" type="date" class="form-control"
                        [ngModel]="fHireDate()" (ngModelChange)="fHireDate.set($event)"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="dDob">Date of Birth</label>

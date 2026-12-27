@@ -16,6 +16,8 @@ import {
 } from './models/fixed-assets.model';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { todayLocal } from '../../../shared/date.util';
 
 /**
  * Register a new fixed asset (DRAFT). Route: /admin/fixed-assets/create
@@ -23,7 +25,7 @@ import { ReferencePickerComponent } from '../reference-picker/reference-picker.c
  */
 @Component({
   selector: 'app-fixed-asset-create',
-  imports: [ReferencePickerComponent, FormsModule, RouterLink, UidPickerComponent],
+  imports: [RequiredFieldsDirective, ReferencePickerComponent, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './fixed-asset-create.component.html',
   styleUrl: './fixed-asset-create.component.scss',
 })
@@ -60,8 +62,8 @@ export class FixedAssetCreateComponent {
   readonly fMethod = signal<DepreciationMethod>('STRAIGHT_LINE');
   readonly fLifePeriods = signal('');
   readonly fReducingRate = signal('');
-  readonly fAcquisitionDate = signal('');
-  readonly fDepStartDate = signal('');
+  readonly fAcquisitionDate = signal(todayLocal());
+  readonly fDepStartDate = signal(todayLocal());
   readonly fLocation = signal('');
   readonly fCostCentreId = signal('');
   readonly fAssetTag = signal('');

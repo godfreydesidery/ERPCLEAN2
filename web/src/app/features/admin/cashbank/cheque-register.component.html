@@ -29,6 +29,7 @@
   <!-- Register form -->
   @if (showForm()) {
     <app-modal title="Register cheque" size="lg" [busy]="registering()" (closed)="cancelForm()">
+      <form appRequiredFields (ngSubmit)="submitRegister()" aria-label="Register cheque">
       <div>
         @if (registerError()) {
           <div class="alert alert-danger py-2 mb-3" role="alert">{{ registerError() }}</div>
@@ -36,7 +37,7 @@
         <div class="erp-form-grid">
           <div class="erp-field">
             <label for="chqAccount">Bank Account <span aria-hidden="true">*</span></label>
-            <select id="chqAccount" class="form-select form-select-sm"
+            <select id="chqAccount" name="chqAccount" class="form-select form-select-sm"
                     [ngModel]="newAccountUid()" (ngModelChange)="newAccountUid.set($event)" required>
               <option value="">— select bank account —</option>
               @for (acc of bankAccounts(); track acc.uid) {
@@ -47,48 +48,48 @@
 
           <div class="erp-field">
             <label for="chqNumber">Cheque Number <span aria-hidden="true">*</span></label>
-            <input id="chqNumber" type="text" class="form-control form-control-sm mono"
+            <input id="chqNumber" name="chqNumber" type="text" class="form-control form-control-sm mono"
                    [ngModel]="newChequeNumber()" (ngModelChange)="newChequeNumber.set($event)"
                    maxlength="30" required />
           </div>
 
           <div class="erp-field full">
             <label for="chqPayee">Payee <span aria-hidden="true">*</span></label>
-            <input id="chqPayee" type="text" class="form-control form-control-sm"
+            <input id="chqPayee" name="chqPayee" type="text" class="form-control form-control-sm"
                    [ngModel]="newPayee()" (ngModelChange)="newPayee.set($event)"
                    maxlength="120" required />
           </div>
 
           <div class="erp-field">
             <label for="chqAmount">Amount <span aria-hidden="true">*</span></label>
-            <input id="chqAmount" type="number" class="form-control form-control-sm" min="0.01" step="0.01"
+            <input id="chqAmount" name="chqAmount" type="number" class="form-control form-control-sm" min="0.01" step="0.01"
                    [ngModel]="newAmount()" (ngModelChange)="newAmount.set($event)"
                    placeholder="0.00" required />
           </div>
 
           <div class="erp-field">
             <label for="chqIssueDate">Issue Date <span aria-hidden="true">*</span></label>
-            <input id="chqIssueDate" type="date" class="form-control form-control-sm"
+            <input id="chqIssueDate" name="chqIssueDate" type="date" class="form-control form-control-sm"
                    [ngModel]="newIssueDate()" (ngModelChange)="newIssueDate.set($event)" required />
           </div>
 
           <div class="erp-field">
             <label for="chqValueDate">Value Date <span aria-hidden="true">*</span></label>
-            <input id="chqValueDate" type="date" class="form-control form-control-sm"
+            <input id="chqValueDate" name="chqValueDate" type="date" class="form-control form-control-sm"
                    [ngModel]="newValueDate()" (ngModelChange)="newValueDate.set($event)" required />
           </div>
         </div>
       </div>
       <div class="app-modal__actions">
         <button type="button" class="btn btn-outline-secondary" [disabled]="registering()" (click)="cancelForm()">Cancel</button>
-        <button type="button" class="btn btn-primary"
-                (click)="submitRegister()" [disabled]="registering()">
+        <button type="submit" class="btn btn-primary" [disabled]="registering()">
           @if (registering()) {
             <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
           }
           Register
         </button>
       </div>
+      </form>
     </app-modal>
   }
 

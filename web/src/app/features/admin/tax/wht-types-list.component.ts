@@ -15,6 +15,7 @@ import {
 } from './models/tax.model';
 import { TaxService } from './tax.service';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * WHT Types master list screen (FR-WHT-01/02/03 / US-VAT-05).
@@ -26,7 +27,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-wht-types-list',
-  imports: [ModalComponent, FormsModule],
+  imports: [RequiredFieldsDirective, ModalComponent, FormsModule],
   templateUrl: './wht-types-list.component.html',
   styleUrl: './wht-types-list.component.scss',
 })

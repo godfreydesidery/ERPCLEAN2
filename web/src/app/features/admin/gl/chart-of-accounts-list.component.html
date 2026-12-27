@@ -75,7 +75,7 @@
     @if (showCreateForm()) {
       <app-modal title="New account" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
         <div>
-          <form id="createAccountForm"
+          <form appRequiredFields id="createAccountForm"
                 (ngSubmit)="create()" aria-label="Create account">
             <div class="erp-form-grid">
             <div class="erp-field">

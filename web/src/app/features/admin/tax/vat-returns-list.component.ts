@@ -13,6 +13,7 @@ import { formatMoney } from '../../../shared/money.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * VAT Returns list screen (FR-VAT-01 / US-VAT-01).
  * - Table of returns for the selected company.
@@ -22,7 +23,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
  */
 @Component({
   selector: 'app-vat-returns-list',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule],
   templateUrl: './vat-returns-list.component.html',
   styleUrl: './vat-returns-list.component.scss',
 })

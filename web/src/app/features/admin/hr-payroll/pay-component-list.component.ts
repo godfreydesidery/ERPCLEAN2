@@ -13,6 +13,7 @@ import { CreatePayComponentRequest, PayComponentBasis, PayComponentDto, PayCompo
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Pay-components list (non-paginated) with inline create.
  * Route: /admin/hr/pay-components
@@ -20,7 +21,7 @@ import { ReferencePickerComponent } from '../reference-picker/reference-picker.c
  */
 @Component({
   selector: 'app-pay-component-list',
-  imports: [ReferencePickerComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, ReferencePickerComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './pay-component-list.component.html',
   styleUrl: './pay-component-list.component.scss',
 })

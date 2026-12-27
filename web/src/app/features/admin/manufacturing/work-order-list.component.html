@@ -68,7 +68,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New work order" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-          <form id="createWorkOrderForm" (ngSubmit)="create()" aria-label="Create work order">
+          <form appRequiredFields id="createWorkOrderForm" (ngSubmit)="create()" aria-label="Create work order">
             <div class="erp-form-grid">
               <!-- Finished product: picker carries its own aria-label via placeholder -->
               <div class="erp-field">
@@ -89,7 +89,7 @@
                 <input id="newPlannedQty" name="newPlannedQty" type="number" class="form-control"
                        placeholder="0.000000" min="0.000001" step="0.000001"
                        [ngModel]="newPlannedQty()" (ngModelChange)="newPlannedQty.set(String($event ?? ''))"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
 
               <!-- Branch: picker carries its own aria-label via placeholder -->

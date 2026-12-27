@@ -16,6 +16,7 @@ import { SupplierService } from '../../parties/supplier.service';
 import { CreateRfqRequest } from './models/rfq.model';
 import { RfqService } from './rfq.service';
 import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.component';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 /** One editable line on the create form. */
 interface RfqLineEntry {
@@ -41,7 +42,7 @@ interface RfqLineEntry {
  */
 @Component({
   selector: 'app-rfq-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './rfq-create.component.html',
   styleUrl: './rfq-create.component.scss',
 })

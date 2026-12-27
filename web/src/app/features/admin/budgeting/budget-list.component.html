@@ -67,7 +67,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New budget" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createBudgetForm"
+      <form appRequiredFields id="createBudgetForm"
             (ngSubmit)="create()" aria-label="Create budget">
         <div>
           <div class="erp-form-grid">
@@ -78,7 +78,7 @@
               <input id="fName" name="fName" type="text" class="form-control"
                      placeholder="e.g. FY2025 Operating Budget"
                      [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                     [disabled]="saving()" autocomplete="off" maxlength="160" />
+                     [disabled]="saving()" autocomplete="off" maxlength="160" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fFiscalYearUid">

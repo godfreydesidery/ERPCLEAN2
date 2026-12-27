@@ -19,6 +19,7 @@ import { LandedCostService } from './landed-cost.service';
 import { UidPickerComponent, UidOption, UidSearchFn } from '../../../../shared/uid-picker/uid-picker.component';
 import { map, tap } from 'rxjs';
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 interface ChargeEntry {
   chargeType: LandedCostChargeType;
@@ -27,7 +28,7 @@ interface ChargeEntry {
 
 @Component({
   selector: 'app-landed-cost-create',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './landed-cost-create.component.html',
   styleUrl: './landed-cost-create.component.scss',
 })

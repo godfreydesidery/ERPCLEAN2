@@ -18,6 +18,7 @@ import { TakingsAccountsComponent } from '../pos/takings-accounts.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Cash & Bank Accounts list screen. Gated CASH.VIEW.
  * - Shows all accounts (code, name, type, bank details, linked GL, default badge, active).
@@ -27,7 +28,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-cash-accounts-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, TakingsAccountsComponent],
+  imports: [RequiredFieldsDirective, ModalComponent, EnumLabelPipe, FormsModule, TakingsAccountsComponent],
   templateUrl: './cash-accounts-list.component.html',
   styleUrl: './cash-accounts-list.component.scss',
 })

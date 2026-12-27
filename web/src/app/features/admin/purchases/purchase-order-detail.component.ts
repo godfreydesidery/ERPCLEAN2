@@ -34,6 +34,7 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -59,7 +60,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-purchase-order-detail',
-  imports: [ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [RequiredFieldsDirective, ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe],
   templateUrl: './purchase-order-detail.component.html',
   styleUrl: './purchase-order-detail.component.scss',
 })

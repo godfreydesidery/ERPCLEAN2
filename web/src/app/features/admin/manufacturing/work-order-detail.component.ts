@@ -1,4 +1,5 @@
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { todayLocal } from '../../../shared/date.util';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
@@ -29,6 +30,7 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ReferencePickerComponent } from '../reference-picker/reference-picker.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -45,7 +47,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-work-order-detail',
-  imports: [ReferencePickerComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [RequiredFieldsDirective, ReferencePickerComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './work-order-detail.component.html',
   styleUrl: './work-order-detail.component.scss',
 })
@@ -90,7 +92,7 @@ export class WorkOrderDetailComponent {
   readonly releaseError = signal<string | null>(null);
 
   // ── Issue components action ───────────────────────────────────────────────
-  readonly issuePostingDate = signal('');
+  readonly issuePostingDate = signal(todayLocal());
   readonly issuing = signal(false);
   readonly issuingLines = signal(false);
   readonly issueError = signal<string | null>(null);
@@ -101,7 +103,7 @@ export class WorkOrderDetailComponent {
   readonly costLabourAmount = signal('');
   readonly costOverheadAmount = signal('');
   readonly costOperationUid = signal('');
-  readonly costPostingDate = signal('');
+  readonly costPostingDate = signal(todayLocal());
   readonly applyingCost = signal(false);
   readonly applyCostError = signal<string | null>(null);
 
@@ -109,12 +111,12 @@ export class WorkOrderDetailComponent {
   readonly completeGoodQty = signal('');
   readonly completeScrapQty = signal('');
   readonly completeAllowOverRun = signal(false);
-  readonly completePostingDate = signal('');
+  readonly completePostingDate = signal(todayLocal());
   readonly completing = signal(false);
   readonly completeError = signal<string | null>(null);
 
   // ── Close action ─────────────────────────────────────────────────────────
-  readonly closePostingDate = signal('');
+  readonly closePostingDate = signal(todayLocal());
   readonly closing = signal(false);
   readonly closeError = signal<string | null>(null);
 

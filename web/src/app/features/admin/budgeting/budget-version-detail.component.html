@@ -67,7 +67,7 @@
 
         <!-- Upsert lines form -->
         @if (showUpsertForm()) {
-          <form id="upsertLinesForm" class="erp-card mb-3"
+          <form appRequiredFields id="upsertLinesForm" class="erp-card mb-3"
                 (ngSubmit)="upsertLines()" aria-label="Upsert budget lines">
             <div class="erp-card__head">
               <h2>Replace Budget Lines</h2>
@@ -122,7 +122,7 @@
                              class="form-control form-control-sm"
                              [ngModel]="line.amount"
                              (ngModelChange)="updateDirectLine($index, 'amount', $event)"
-                             [disabled]="upserting()" min="0" step="0.01" />
+                             [disabled]="upserting()" min="0" step="0.01" required />
                     </div>
                     <div class="col-sm-3">
                       <label class="form-label small text-muted mb-1" [for]="'memo' + $index">Memo</label>
@@ -165,7 +165,7 @@
                     </label>
                     <input id="fAnnualAmt" name="fAnnualAmt" type="number" class="form-control"
                            [ngModel]="fAnnualAmount()" (ngModelChange)="fAnnualAmount.set(coerceNumStr($event))"
-                           [disabled]="upserting()" min="0" step="0.01" />
+                           [disabled]="upserting()" min="0" step="0.01" required />
                   </div>
                 </div>
                 <p class="text-muted small">Amount will be spread evenly across 12 fiscal periods (any rounding difference goes on the last period).</p>
