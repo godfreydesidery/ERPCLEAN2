@@ -138,7 +138,7 @@ export class GrantRoleComponent {
 
   grant(): void {
     if (!this.userUid().trim() || !this.roleUid() || !this.companyUid().trim()) {
-      this.formError.set('User UID, role, and company UID are required.');
+      this.formError.set('Choose the user, the role and the company.');
       return;
     }
     this.saving.set(true);
