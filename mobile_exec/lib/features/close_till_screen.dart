@@ -111,10 +111,8 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
         await showDoneSheet(
           context,
           title: 'Till closed',
-          detail: '${widget.session.tillName} · ${overShort(
-            _closed!.variance ?? 0,
-          )}\n'
-              'It still needs reconciling. Find it under Closed tills.',
+          detail: '${widget.session.tillName} · '
+              '${closedTillMessage(_closed!)}',
         );
         if (mounted) Navigator.of(context).pop(true);
       }

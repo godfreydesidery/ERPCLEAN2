@@ -738,7 +738,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
     if (!mounted) return;
     final closed = await showDialog<bool>(
       context: context,
-      builder: (_) => _CashUpDialog(
+      builder: (_) => CashUpDialog(
           sessionUid: sessionUid, tillName: t.name, currency: app.currency),
     );
     if (closed == true && mounted) {
@@ -798,8 +798,9 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
 /// drawer, so the field starts EMPTY and is never pre-filled with the expected
 /// figure — a defaulted count would post a fake zero variance and hide a
 /// genuine shortage. Requires `POS.SESSION.CLOSE`, which the cashier role holds.
-class _CashUpDialog extends ConsumerStatefulWidget {
-  const _CashUpDialog({
+class CashUpDialog extends ConsumerStatefulWidget {
+  const CashUpDialog({
+    super.key,
     required this.sessionUid,
     required this.tillName,
     required this.currency,
@@ -810,10 +811,10 @@ class _CashUpDialog extends ConsumerStatefulWidget {
   final String currency;
 
   @override
-  ConsumerState<_CashUpDialog> createState() => _CashUpDialogState();
+  ConsumerState<CashUpDialog> createState() => _CashUpDialogState();
 }
 
-class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
+class _CashUpDialogState extends ConsumerState<CashUpDialog> {
   final _counted = TextEditingController();
   bool _busy = false;
   PosSession? _closed;
@@ -890,13 +891,28 @@ class _CashUpDialogState extends ConsumerState<_CashUpDialog> {
   }
 
   Widget _variance(PosSession session) {
-    final variance = session.varianceAmount ?? 0;
+    final expected = session.expectedCashAmount;
+    final variance = session.varianceAmount;
+    // POS-04 blind cash-up: the server withholds both from a cashier who may not
+    // settle the till. Hidden is not zero, so never print a drawer that agrees.
+    if (expected == null || variance == null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _row(context.l10n.shiftCounted, session.countedCashAmount ?? 0),
+          const SizedBox(height: 8),
+          Text(context.l10n.sessionBlindClosedNote,
+              style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
+        ],
+      );
+    }
     final short = variance < 0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _row(context.l10n.shiftExpected, session.expectedCashAmount ?? 0),
+        _row(context.l10n.shiftExpected, expected),
         _row(context.l10n.shiftCounted, session.countedCashAmount ?? 0),
         _row(context.l10n.shiftVariance, variance, danger: short),
         const SizedBox(height: 8),

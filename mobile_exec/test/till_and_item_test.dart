@@ -24,6 +24,56 @@ void main() {
     });
   });
 
+  group('a blind count (figures withheld by the server)', () {
+    SessionRow closed(Object? expected, Object? variance) =>
+        SessionRow.fromJson({
+          'uid': 'S1',
+          'tillName': 'Till 1',
+          'cashierName': 'Amina',
+          'status': 'CLOSED',
+          'countedCashAmount': '5000.00',
+          'expectedCashAmount': expected,
+          'varianceAmount': variance,
+        });
+
+    test('is never called balanced', () {
+      expect(overShort(null), 'Hidden');
+      expect(overShortColor(null), isNull);
+    });
+
+    test('closing says what was counted and who checks it', () {
+      final message = closedTillMessage(closed(null, null));
+      expect(message,
+          'Counted TZS 5,000. A manager will check the difference.');
+      expect(message, isNot(contains('Balanced')));
+    });
+
+    test('someone who may see it still gets the difference', () {
+      expect(closedTillMessage(closed('11200.00', '-6200.00')),
+          startsWith('Short TZS 6,200'));
+      expect(closedTillMessage(closed('5000.00', '0.00')),
+          startsWith('Balanced'));
+    });
+
+    testWidgets('a Z read without the figures says hidden', (tester) async {
+      tester.view.physicalSize = const Size(390, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final z = ZRead.fromJson(const {
+        'tillName': 'Till 1',
+        'countedCashAmount': '5000.00',
+        'expectedCashAmount': null,
+        'varianceAmount': null,
+      });
+      expect(z.variance, isNull);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: ZReadView(z: z))),
+      ));
+      expect(find.text('Balanced'), findsNothing);
+      expect(find.text('Hidden'), findsNWidgets(2));
+    });
+  });
+
   group('sessions', () {
     test('a closed session carries its count and variance', () {
       final s = SessionRow.fromJson(const {

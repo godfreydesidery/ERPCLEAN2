@@ -258,7 +258,7 @@ class ZRead {
   factory ZRead.fromJson(Map<String, dynamic> j) => ZRead(
         read: TillRead.fromJson(j),
         countedCash: asNumOr(j['countedCashAmount']),
-        variance: asNumOr(j['varianceAmount']),
+        variance: asNum(j['varianceAmount']),
         branchName: asStr(j['branchName']),
         closedAt: asStr(j['closedAt']),
         reconciledAt: asStr(j['reconciledAt']),
@@ -274,8 +274,9 @@ class ZRead {
   final TillRead read;
   final double countedCash;
 
-  /// Counted minus expected: positive = over, negative = short.
-  final double variance;
+  /// Counted minus expected: positive = over, negative = short. Null when the
+  /// server withheld it.
+  final double? variance;
   final String? branchName;
   final String? closedAt;
   final String? reconciledAt;

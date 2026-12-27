@@ -2088,8 +2088,13 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
 
   Widget _variance(PosSession s) {
     // POS-04 blind cash-up: a cashier who may not settle the till is not shown
-    // what the drawer should have held, or by how much they were out.
-    if (!ref.read(appControllerProvider).can(Perms.sessionReconcile)) {
+    // what the drawer should have held, or by how much they were out. The same
+    // when the server withheld the figures: hidden is not zero.
+    final expected = s.expectedCashAmount;
+    final variance = s.varianceAmount;
+    if (!ref.read(appControllerProvider).can(Perms.sessionReconcile) ||
+        expected == null ||
+        variance == null) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2102,13 +2107,12 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
         ],
       );
     }
-    final variance = s.varianceAmount ?? 0;
     final over = variance >= 0;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _vrow(context.l10n.sessionExpected, s.expectedCashAmount ?? 0),
+        _vrow(context.l10n.sessionExpected, expected),
         _vrow(context.l10n.sessionCounted, s.countedCashAmount ?? 0),
         Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 2),
@@ -2149,7 +2153,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
             ],
           ),
         ),
-        _otherCounts(s, expectedCash: s.expectedCashAmount),
+        _otherCounts(s, expectedCash: expected),
         const SizedBox(height: 6),
         Text(context.l10n.sessionReconcilePostsVariance,
             style: const TextStyle(fontSize: 12, color: AppColors.ink3)),

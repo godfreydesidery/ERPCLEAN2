@@ -23,14 +23,31 @@ String when(String? iso) {
 
 /// "Over TZS 2,000", "Short TZS 5,000" or "Balanced". Variance is counted
 /// minus expected, so positive is cash the drawer should not have had.
-String overShort(double variance) {
+///
+/// Null means the server withheld it: the user counts "blind". That is never
+/// the same as balanced, so it says so.
+String overShort(double? variance) {
+  if (variance == null) return 'Hidden';
   if (variance.abs() < 0.005) return 'Balanced';
   return variance > 0 ? 'Over ${tzs(variance)}' : 'Short ${tzs(-variance)}';
 }
 
-Color overShortColor(double variance) {
+Color? overShortColor(double? variance) {
+  if (variance == null) return null;
   if (variance.abs() < 0.005) return HqColors.good;
   return variance > 0 ? HqColors.warn : HqColors.bad;
+}
+
+/// What to say once a till is closed. A blind counter is told what was counted
+/// and who checks it, never that the drawer agrees.
+String closedTillMessage(SessionRow s) {
+  if (s.variance == null) {
+    final counted = s.countedCash;
+    return '${counted == null ? '' : 'Counted ${tzs(counted)}. '}'
+        'A manager will check the difference.';
+  }
+  return '${overShort(s.variance)}\n'
+      'It still needs reconciling. Find it under Closed tills.';
 }
 
 /// The final figures of a reconciled session.
@@ -139,7 +156,7 @@ class ZReadView extends StatelessWidget {
               const Divider(height: 14),
               FigureRow(
                 label: 'Expected in the drawer',
-                value: tzs(read.expectedCash),
+                value: read.expectedKnown ? tzs(read.expectedCash) : 'Hidden',
               ),
               const Divider(height: 14),
               FigureRow(label: 'Counted', value: tzs(z.countedCash)),
@@ -245,9 +262,11 @@ ExportDoc zReadDoc(ZRead z) {
       DocTotal('Opening float', Cell.money(read.openingFloat)),
       DocTotal('Cash sales', Cell.money(read.cashTender)),
       DocTotal('Paid out', Cell.money(read.payoutsNet)),
-      DocTotal('Expected in the drawer', Cell.money(read.expectedCash)),
+      if (read.expectedKnown)
+        DocTotal('Expected in the drawer', Cell.money(read.expectedCash)),
       DocTotal('Counted', Cell.money(z.countedCash)),
-      DocTotal('Over (+) / short (-)', Cell.money(z.variance)),
+      if (z.variance case final v?)
+        DocTotal('Over (+) / short (-)', Cell.money(v)),
       // The sales sections, when the server sends them (appended: the lines
       // above are exactly as before).
       if (z.breakdown case final b?) ...[
