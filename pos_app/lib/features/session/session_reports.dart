@@ -188,12 +188,7 @@ class _SessionReportsDialogState extends ConsumerState<_SessionReportsDialog> {
   }
 }
 
-String _statusWord(PosSessionStatus s) => switch (s) {
-      PosSessionStatus.open => L10n.ui.sessionStatusOpen,
-      PosSessionStatus.closed => L10n.ui.sessionStatusClosed,
-      PosSessionStatus.reconciled => L10n.ui.sessionStatusReconciled,
-      PosSessionStatus.unknown => '-',
-    };
+String _statusWord(PosSessionStatus s) => s.labelIn(L10n.ui);
 
 /// The context a past session's prints carry: ITS session, cashier and branch,
 /// never the current shift's.

@@ -680,7 +680,7 @@ class AppController extends Notifier<AppData> {
     try {
       final s = await ref.read(sessionServiceProvider).getByUid(uid);
       // Closed or replaced while this was being read: the newer copy stays.
-      if (!identical(state.shift, before)) return;
+      if (!identical(state.shift, before) || s.uid != uid) return;
       state = state.copyWith(shift: s);
     } catch (_) {/* keep last-known on a transient read error */}
   }

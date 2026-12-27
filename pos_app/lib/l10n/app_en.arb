@@ -2514,6 +2514,18 @@
   "@regChipPrintsSlips": {
     "description": "where: Register top bar > kitchen-printer chip value"
   },
+  "regShiftClosedTitle": "Shift closed",
+  "@regShiftClosedTitle": {"description": "where: Register > cover over a closed shift"},
+  "regShiftClosedBody": "Nothing can be sold on this shift any more. Reconcile it from the session menu, then open a new shift.",
+  "@regShiftClosedBody": {"description": "where: Register > cover over a closed shift"},
+  "regShiftDoneBody": "This shift is closed and reconciled. Open a new shift to sell again.",
+  "@regShiftDoneBody": {"description": "where: Register > cover over a reconciled shift"},
+  "regShiftNew": "Open a new shift",
+  "@regShiftNew": {"description": "where: Register > cover over a reconciled shift > button"},
+  "regShiftNotPaid": "Not paid - ring up again on the next shift:",
+  "@regShiftNotPaid": {"description": "where: Register > cover over a closed shift > list of the unfinished sales"},
+  "regShiftHeldSale": "On hold: {what}",
+  "@regShiftHeldSale": {"description": "where: Register > cover over a closed shift", "placeholders": {"what": {"type": "String"}}},
   "regSessionMenu": "Session menu",
   "@regSessionMenu": {
     "description": "where: Register top bar > menu button tooltip"
@@ -4458,6 +4470,14 @@
       }
     }
   },
+  "sessionGroupCash": "Cash drawer",
+  "@sessionGroupCash": {"description": "where: Session menu > group heading"},
+  "sessionGroupSales": "Sales and customers",
+  "@sessionGroupSales": {"description": "where: Session menu > group heading"},
+  "sessionGroupReports": "Reports",
+  "@sessionGroupReports": {"description": "where: Session menu > group heading"},
+  "sessionGroupTill": "This till",
+  "@sessionGroupTill": {"description": "where: Session menu > group heading"},
   "sessionTitle": "Session",
   "@sessionTitle": {
     "description": "where: Session menu > header title, barrier label and the Session info tile"
@@ -4702,6 +4722,14 @@
       }
     }
   },
+  "sessionUnfinishedTitle": "Sales not finished",
+  "@sessionUnfinishedTitle": {"description": "where: Close session > unfinished sales warning > title"},
+  "sessionUnfinishedBasket": "{count, plural, =1{The sale on the screen has 1 line and is not paid.} other{The sale on the screen has {count} lines and is not paid.}}",
+  "@sessionUnfinishedBasket": {"description": "where: Close session > unfinished sales warning", "placeholders": {"count": {"type": "int"}}},
+  "sessionUnfinishedHeld": "{count, plural, =1{1 sale is on hold.} other{{count} sales are on hold.}}",
+  "@sessionUnfinishedHeld": {"description": "where: Close session > unfinished sales warning", "placeholders": {"count": {"type": "int"}}},
+  "sessionUnfinishedAsk": "Once the session is closed they must be rung up again on the next one. Close it anyway?",
+  "@sessionUnfinishedAsk": {"description": "where: Close session > unfinished sales warning"},
   "sessionOpenOrdersTitle": "{count, plural, =1{1 restaurant order is still open} other{{count} restaurant orders are still open}}",
   "@sessionOpenOrdersTitle": {
     "description": "where: Close session > open restaurant orders warning > title",

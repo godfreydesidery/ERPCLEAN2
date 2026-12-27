@@ -1813,6 +1813,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get regChipPrintsSlips => 'Prints slips';
 
   @override
+  String get regShiftClosedTitle => 'Shift closed';
+
+  @override
+  String get regShiftClosedBody =>
+      'Nothing can be sold on this shift any more. Reconcile it from the session menu, then open a new shift.';
+
+  @override
+  String get regShiftDoneBody =>
+      'This shift is closed and reconciled. Open a new shift to sell again.';
+
+  @override
+  String get regShiftNew => 'Open a new shift';
+
+  @override
+  String get regShiftNotPaid => 'Not paid - ring up again on the next shift:';
+
+  @override
+  String regShiftHeldSale(String what) {
+    return 'On hold: $what';
+  }
+
+  @override
   String get regSessionMenu => 'Session menu';
 
   @override
@@ -3102,6 +3124,18 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get sessionGroupCash => 'Cash drawer';
+
+  @override
+  String get sessionGroupSales => 'Sales and customers';
+
+  @override
+  String get sessionGroupReports => 'Reports';
+
+  @override
+  String get sessionGroupTill => 'This till';
+
+  @override
   String get sessionTitle => 'Session';
 
   @override
@@ -3285,6 +3319,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String sessionProductAdded(String name) {
     return '$name added. Search for it to sell it.';
   }
+
+  @override
+  String get sessionUnfinishedTitle => 'Sales not finished';
+
+  @override
+  String sessionUnfinishedBasket(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The sale on the screen has $count lines and is not paid.',
+      one: 'The sale on the screen has 1 line and is not paid.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionUnfinishedHeld(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sales are on hold.',
+      one: '1 sale is on hold.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionUnfinishedAsk =>
+      'Once the session is closed they must be rung up again on the next one. Close it anyway?';
 
   @override
   String sessionOpenOrdersTitle(int count) {

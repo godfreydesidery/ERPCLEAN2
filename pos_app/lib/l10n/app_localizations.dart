@@ -3150,6 +3150,42 @@ abstract class AppLocalizations {
   /// **'Prints slips'**
   String get regChipPrintsSlips;
 
+  /// where: Register > cover over a closed shift
+  ///
+  /// In en, this message translates to:
+  /// **'Shift closed'**
+  String get regShiftClosedTitle;
+
+  /// where: Register > cover over a closed shift
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing can be sold on this shift any more. Reconcile it from the session menu, then open a new shift.'**
+  String get regShiftClosedBody;
+
+  /// where: Register > cover over a reconciled shift
+  ///
+  /// In en, this message translates to:
+  /// **'This shift is closed and reconciled. Open a new shift to sell again.'**
+  String get regShiftDoneBody;
+
+  /// where: Register > cover over a reconciled shift > button
+  ///
+  /// In en, this message translates to:
+  /// **'Open a new shift'**
+  String get regShiftNew;
+
+  /// where: Register > cover over a closed shift > list of the unfinished sales
+  ///
+  /// In en, this message translates to:
+  /// **'Not paid - ring up again on the next shift:'**
+  String get regShiftNotPaid;
+
+  /// where: Register > cover over a closed shift
+  ///
+  /// In en, this message translates to:
+  /// **'On hold: {what}'**
+  String regShiftHeldSale(String what);
+
   /// where: Register top bar > menu button tooltip
   ///
   /// In en, this message translates to:
@@ -5196,6 +5232,30 @@ abstract class AppLocalizations {
   /// **'seats {seats}'**
   String restRegSeats(int seats);
 
+  /// where: Session menu > group heading
+  ///
+  /// In en, this message translates to:
+  /// **'Cash drawer'**
+  String get sessionGroupCash;
+
+  /// where: Session menu > group heading
+  ///
+  /// In en, this message translates to:
+  /// **'Sales and customers'**
+  String get sessionGroupSales;
+
+  /// where: Session menu > group heading
+  ///
+  /// In en, this message translates to:
+  /// **'Reports'**
+  String get sessionGroupReports;
+
+  /// where: Session menu > group heading
+  ///
+  /// In en, this message translates to:
+  /// **'This till'**
+  String get sessionGroupTill;
+
   /// where: Session menu > header title, barrier label and the Session info tile
   ///
   /// In en, this message translates to:
@@ -5519,6 +5579,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} added. Search for it to sell it.'**
   String sessionProductAdded(String name);
+
+  /// where: Close session > unfinished sales warning > title
+  ///
+  /// In en, this message translates to:
+  /// **'Sales not finished'**
+  String get sessionUnfinishedTitle;
+
+  /// where: Close session > unfinished sales warning
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{The sale on the screen has 1 line and is not paid.} other{The sale on the screen has {count} lines and is not paid.}}'**
+  String sessionUnfinishedBasket(int count);
+
+  /// where: Close session > unfinished sales warning
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 sale is on hold.} other{{count} sales are on hold.}}'**
+  String sessionUnfinishedHeld(int count);
+
+  /// where: Close session > unfinished sales warning
+  ///
+  /// In en, this message translates to:
+  /// **'Once the session is closed they must be rung up again on the next one. Close it anyway?'**
+  String get sessionUnfinishedAsk;
 
   /// where: Close session > open restaurant orders warning > title
   ///

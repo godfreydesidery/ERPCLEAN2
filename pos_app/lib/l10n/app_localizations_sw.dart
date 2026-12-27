@@ -1821,6 +1821,29 @@ class AppLocalizationsSw extends AppLocalizations {
   String get regChipPrintsSlips => 'Inachapisha oda';
 
   @override
+  String get regShiftClosedTitle => 'Zamu imefungwa';
+
+  @override
+  String get regShiftClosedBody =>
+      'Hakuna kinachoweza kuuzwa tena kwenye zamu hii. Funga hesabu yake kwenye menyu ya zamu, kisha fungua zamu mpya.';
+
+  @override
+  String get regShiftDoneBody =>
+      'Zamu hii imefungwa na hesabu yake imekamilika. Fungua zamu mpya ili kuuza tena.';
+
+  @override
+  String get regShiftNew => 'Fungua zamu mpya';
+
+  @override
+  String get regShiftNotPaid =>
+      'Hayajalipwa - yaingizwe upya kwenye zamu ijayo:';
+
+  @override
+  String regShiftHeldSale(String what) {
+    return 'Yamesubirishwa: $what';
+  }
+
+  @override
   String get regSessionMenu => 'Menyu ya zamu';
 
   @override
@@ -2273,7 +2296,18 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String regLinesItems(int lines, num count, String items) {
-    return 'mistari $lines · bidhaa $items';
+    String _temp0 = intl.Intl.pluralLogic(
+      lines,
+      locale: localeName,
+      other: 'mistari $lines',
+      one: 'mstari 1',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'bidhaa $items',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -3102,6 +3136,18 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String get sessionGroupCash => 'Droo ya pesa';
+
+  @override
+  String get sessionGroupSales => 'Mauzo na wateja';
+
+  @override
+  String get sessionGroupReports => 'Ripoti';
+
+  @override
+  String get sessionGroupTill => 'Kaunta hii';
+
+  @override
   String get sessionTitle => 'Zamu';
 
   @override
@@ -3288,6 +3334,35 @@ class AppLocalizationsSw extends AppLocalizations {
   String sessionProductAdded(String name) {
     return '$name imeongezwa. Itafute ili uiuze.';
   }
+
+  @override
+  String get sessionUnfinishedTitle => 'Kuna mauzo hayajakamilika';
+
+  @override
+  String sessionUnfinishedBasket(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mauzo yaliyo kwenye skrini yana mistari $count na hayajalipwa.',
+      one: 'Mauzo yaliyo kwenye skrini yana mstari 1 na hayajalipwa.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionUnfinishedHeld(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mauzo $count yamesubirishwa.',
+      one: 'Mauzo 1 yamesubirishwa.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionUnfinishedAsk =>
+      'Zamu ikifungwa, itabidi yaingizwe upya kwenye zamu ijayo. Funga hata hivyo?';
 
   @override
   String sessionOpenOrdersTitle(int count) {
