@@ -54,6 +54,15 @@ final amoxB = _medicine('21', 'Ospamox', 'PRESCRIPTION');
 final morphine = _medicine('30', 'Morphine 10', 'CONTROLLED', generic: 'Morphine', strength: '10 mg');
 final panadol = _medicine('40', 'Panadol', 'GENERAL', generic: 'Paracetamol');
 
+final syrupA = Product.fromJson(const {
+  'id': '50', 'uid': 'P50', 'code': 'M50', 'name': 'Cough syrup, adult',
+  'baseUnitUid': 'U-PCS', 'baseUnitName': 'Piece',
+});
+final syrupB = Product.fromJson(const {
+  'id': '51', 'uid': 'P51', 'code': 'M51', 'name': 'Cough syrup, child',
+  'baseUnitUid': 'U-PCS', 'baseUnitName': 'Piece',
+});
+
 const _require = PharmacyPolicy(action: PrescriptionAction.require);
 
 Map<String, dynamic> _rx({
@@ -348,6 +357,53 @@ void main() {
         await tapKey(t, 'medicine-P20');
         expect(state(f).lines.single.product.uid, 'P20');
         expect(find.text('Equal medicines'), findsOneWidget);
+        await t.pump(const Duration(seconds: 1));
+      });
+    }
+
+    // T10: the first of several used to be added at once.
+    for (final typed in ['syrup', 'SYR-9']) {
+      testWidgets('several matches for "$typed" are never picked by Enter', (t) async {
+        final f = fixture(catalog: _Catalog(hits: [syrupA, syrupB]));
+        await show(t, f, const PharmacyRegister(), size: const Size(1024, 529));
+        await t.enterText(find.byType(TextField).first, typed);
+        await t.testTextInput.receiveAction(TextInputAction.done);
+        await t.pumpAndSettle();
+        expect(state(f).lines, isEmpty);
+        expect(find.byKey(const Key('medicine-P50')), findsOneWidget);
+        await tapKey(t, 'medicine-P51');
+        expect(state(f).lines.single.product.uid, 'P51');
+        await t.pump(const Duration(seconds: 1));
+      });
+    }
+
+    testWidgets('the exact code among several matches is added at once', (t) async {
+      final f = fixture(catalog: _Catalog(hits: [syrupA, syrupB]));
+      await show(t, f, const PharmacyRegister());
+      await t.enterText(find.byType(TextField).first, syrupB.code);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(state(f).lines.single.product.uid, 'P51');
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    for (final size in const [Size(360, 700), Size(800, 1200), Size(1024, 529)]) {
+      testWidgets('the keys on a line fit a finger at ${size.width.toInt()} (T16)', (t) async {
+        final f = fixture();
+        ring(f, amox);
+        await show(t, f, const PharmacyRegister(), size: size);
+        final id = state(f).lines.single.localId;
+        for (final k in [
+          find.ancestor(of: find.byIcon(Icons.remove), matching: find.byType(InkWell)).first,
+          find.ancestor(of: find.byIcon(Icons.add).last, matching: find.byType(InkWell)).first,
+          find.byKey(Key('qty-$id')),
+          find.byKey(Key('unit-$id')),
+          find.byKey(const Key('equal-of-P20')),
+        ]) {
+          expect(t.getSize(k).height, greaterThanOrEqualTo(40));
+          expect(t.getSize(k).width, greaterThanOrEqualTo(40));
+        }
+        expect(t.takeException(), isNull);
         await t.pump(const Duration(seconds: 1));
       });
     }

@@ -376,6 +376,39 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   tearDown(() => L10n.setUiLanguage('en'));
 
+  for (final lang in ['en', 'sw']) {
+    testWidgets('the keys on an order line are big enough to touch, $lang', (t) async {
+      final api = _Api()
+        ..tables = [_table1]
+        ..order = _order(more: {
+          'lines': [
+            {..._sentLine, 'status': 'PENDING', 'course': 1}
+          ]
+        });
+      await _pump(t, api, const RestaurantRegister(), size: const Size(1024, 529), lang: lang);
+      await _tap(t, find.text('Table 1').first);
+      final words = AppLocalizations.of(t.element(find.byType(RestaurantRegister)))!;
+      final keys = [
+        find.byIcon(Icons.remove),
+        find.byIcon(Icons.add).last,
+        find.text(words.restRegCourseChip(1)),
+        find.text(words.restRegHold),
+      ];
+      final boxes = [
+        for (final k in keys) t.getRect(find.ancestor(of: k, matching: find.byType(InkWell)).first)
+      ];
+      for (final b in boxes) {
+        expect(b.width, greaterThanOrEqualTo(40));
+        expect(b.height, greaterThanOrEqualTo(40));
+        for (final other in boxes) {
+          if (!identical(b, other)) expect(b.inflate(2).overlaps(other), isFalse);
+        }
+      }
+      expect(t.takeException(), isNull);
+      await _end(t);
+    });
+  }
+
   group('an older server', () {
     testWidgets('shows none of it, and ordering still works', (t) async {
       final api = _Api(old: true);
