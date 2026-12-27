@@ -82,6 +82,14 @@ String qty(num v) => v == v.roundToDouble()
     ? groupDigits(v)
     : groupDigits(v, decimals: 2);
 
+/// A quantity exactly as it was entered: "1,200", "0.125". [qty] rounds to two
+/// decimals, which would show 125 g as "0.13 KG" on the line that gets posted.
+String exactQty(num v) {
+  final s =
+      groupDigits(v, decimals: 6).replaceFirst(RegExp(r'\.?0+$'), '');
+  return s == '-0' ? '0' : s;
+}
+
 /// A number for an INPUT FIELD: "2400", "1.5" — never grouped.
 ///
 /// Seeding a numeric field with "2,400" looks right and then fails to parse,

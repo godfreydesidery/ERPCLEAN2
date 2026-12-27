@@ -23,7 +23,7 @@ class StockAdjustmentScreen extends StatefulWidget {
 
 class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
   ProductItem? _product;
-  int _delta = 0;
+  double _delta = 0;
   AdjustReason? _reason;
   List<AdjustReason> _reasons = const [];
   final _note = TextEditingController();
@@ -49,7 +49,8 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
       !_busy;
 
   /// The signed change in BASE units — what actually gets posted.
-  double get _deltaInBase => (_unit?.factor ?? 1) * _delta;
+  double get _deltaInBase =>
+      double.parse(((_unit?.factor ?? 1) * _delta).toStringAsFixed(6));
 
   /// The reasons that fit the direction of the change.
   List<AdjustReason> get _choices =>
@@ -60,7 +61,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
       _delta < 0 &&
       !_reasons.any((r) => r.code == 'DAMAGE' && r.allowDecrease);
 
-  void _setDelta(int value) => setState(() {
+  void _setDelta(double value) => setState(() {
         _delta = value;
         if (!(_reason?.allows(value) ?? true)) _reason = null;
       });
@@ -132,9 +133,9 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
             note: _note.text.trim(),
           );
       if (!mounted) return;
-      final entered = '${_delta > 0 ? '+' : ''}$_delta ${unit.code}';
+      final entered = '${_delta > 0 ? '+' : ''}${exactQty(_delta)} ${unit.code}';
       final posted = '${_deltaInBase > 0 ? '+' : ''}'
-          '${qty(_deltaInBase)} ${_product!.unit}';
+          '${exactQty(_deltaInBase)} ${_product!.unit}';
       await showDoneSheet(
         context,
         title: 'Adjustment posted',
@@ -235,6 +236,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                   QtyStepper(
                     value: _delta,
                     allowNegative: true,
+                    allowDecimals: _unit!.decimals,
                     unit: _unit!.code,
                     onChanged: _setDelta,
                   ),
@@ -244,7 +246,8 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                       for (final step in const [-10, -1, 1, 10]) ...[
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: () => _setDelta(_delta + step),
+                            onPressed: () => _setDelta(double.parse(
+                                (_delta + step).toStringAsFixed(3))),
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size.fromHeight(40),
                               padding: EdgeInsets.zero,
@@ -275,7 +278,7 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                           // the ledger moves, whatever was typed above.
                           label: 'Change to post',
                           value: '${_deltaInBase > 0 ? '+' : ''}'
-                              '${qty(_deltaInBase)} ${_product!.unit}',
+                              '${exactQty(_deltaInBase)} ${_product!.unit}',
                           emphasise: true,
                           valueColor:
                               _delta < 0 ? HqColors.bad : HqColors.brand,
@@ -283,7 +286,8 @@ class _StockAdjustmentScreenState extends State<StockAdjustmentScreen> {
                         if (!_unit!.isBase) ...[
                           const SizedBox(height: 4),
                           Text(
-                            '$_delta ${_unit!.code} x ${_unit!.factorLabel} '
+                            '${exactQty(_delta)} ${_unit!.code} x '
+                            '${_unit!.factorLabel} '
                             '${_product!.unit}',
                             style: HqText.tiny,
                           ),

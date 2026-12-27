@@ -347,7 +347,7 @@ class AdjustReason {
   String get label => kAdjustReasons[code] ?? code;
 
   /// Whether it may be used for a change of [delta]; 0 means not entered yet.
-  bool allows(int delta) =>
+  bool allows(num delta) =>
       delta == 0 || (delta > 0 ? allowIncrease : allowDecrease);
 }
 

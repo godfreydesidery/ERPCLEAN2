@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../app/format.dart';
 import '../app/theme.dart';
 import 'common.dart';
 import '../core/export/report_doc.dart';
@@ -181,22 +182,89 @@ class HqDropdown extends StatelessWidget {
 // Quantity stepper
 // ---------------------------------------------------------------------------
 
-class QtyStepper extends StatelessWidget {
+/// A quantity between a minus and a plus button. The number itself can be
+/// tapped and typed over.
+class QtyStepper extends StatefulWidget {
   const QtyStepper({
     super.key,
     required this.value,
     required this.onChanged,
     this.allowNegative = false,
+    this.allowDecimals = false,
     this.unit,
   });
 
-  final int value;
-  final ValueChanged<int> onChanged;
+  final double value;
+  final ValueChanged<double> onChanged;
   final bool allowNegative;
+
+  /// Up to three decimals, for units measured rather than counted.
+  final bool allowDecimals;
   final String? unit;
 
   @override
+  State<QtyStepper> createState() => _QtyStepperState();
+}
+
+class _QtyStepperState extends State<QtyStepper> {
+  late final _text = TextEditingController(text: plainNumber(widget.value));
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_onFocus);
+  }
+
+  @override
+  void didUpdateWidget(QtyStepper old) {
+    super.didUpdateWidget(old);
+    // Only when the number changed from outside: rewriting on every keystroke
+    // would turn a half-typed "1." back into "1".
+    if (_typed != widget.value) _show(widget.value);
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  /// What the box holds; an empty box or a lone minus counts as 0.
+  double get _typed => double.tryParse(_text.text.replaceAll(',', '.')) ?? 0;
+
+  void _show(double value) {
+    final s = plainNumber(value);
+    _text.value = TextEditingValue(
+      text: s,
+      selection: TextSelection.collapsed(offset: s.length),
+    );
+  }
+
+  void _onFocus() {
+    if (_focus.hasFocus) {
+      // Typing replaces the number instead of adding to it.
+      _text.selection =
+          TextSelection(baseOffset: 0, extentOffset: _text.text.length);
+    } else {
+      _show(widget.value);
+    }
+  }
+
+  void _step(int by) {
+    var next = double.parse((_typed + by).toStringAsFixed(3));
+    if (next < 0 && !widget.allowNegative) next = 0;
+    if (next != _typed) widget.onChanged(next);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final value = widget.value;
+    final unit = widget.unit;
+    final pattern = RegExp('^${widget.allowNegative ? '-?' : ''}'
+        r'\d{0,9}'
+        '${widget.allowDecimals ? r'([.,]\d{0,3})?' : ''}\$');
     return Container(
       decoration: BoxDecoration(
         color: HqColors.panel,
@@ -207,30 +275,56 @@ class QtyStepper extends StatelessWidget {
         children: [
           _StepButton(
             icon: Icons.remove_rounded,
-            onTap: () {
-              if (allowNegative || value > 0) onChanged(value - 1);
-            },
+            onTap: () => _step(-1),
           ),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  '$value',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: value < 0 ? HqColors.bad : HqColors.ink,
+                Semantics(
+                  label: 'Quantity',
+                  child: TextField(
+                    controller: _text,
+                    focusNode: _focus,
+                    textAlign: TextAlign.center,
+                    keyboardType: TextInputType.numberWithOptions(
+                      signed: widget.allowNegative,
+                      decimal: widget.allowDecimals,
+                    ),
+                    textInputAction: TextInputAction.done,
+                    inputFormatters: [
+                      TextInputFormatter.withFunction((old, next) =>
+                          pattern.hasMatch(next.text) ? next : old),
+                    ],
+                    onChanged: (_) => widget.onChanged(_typed),
+                    style: TextStyle(
+                      fontSize: 22,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                      color: value < 0 ? HqColors.bad : HqColors.ink,
+                    ),
+                    // The line under the number shows it can be typed in.
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      filled: false,
+                      contentPadding: EdgeInsets.symmetric(vertical: 4),
+                      border: UnderlineInputBorder(
+                          borderSide: BorderSide(color: HqColors.line2)),
+                      enabledBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: HqColors.line2)),
+                      focusedBorder: UnderlineInputBorder(
+                          borderSide: BorderSide(color: HqColors.brand)),
+                    ),
                   ),
                 ),
                 if (unit != null)
-                  Text(unit!, style: HqText.tiny, maxLines: 1),
+                  Text(unit, style: HqText.tiny, maxLines: 1),
               ],
             ),
           ),
           _StepButton(
             icon: Icons.add_rounded,
-            onTap: () => onChanged(value + 1),
+            onTap: () => _step(1),
           ),
         ],
       ),

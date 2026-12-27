@@ -44,7 +44,11 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
 
   double get _total => _lines.fold<double>(0, (a, l) => a + l.total);
 
-  bool get _ready => _supplier != null && _lines.isNotEmpty && !_busy;
+  bool get _ready =>
+      _supplier != null &&
+      _lines.isNotEmpty &&
+      _lines.every((l) => l.qty > 0) &&
+      !_busy;
 
   Future<void> _pickSupplier() async {
     final suppliers = await AppScope.of(context).catalog.suppliers();
@@ -162,6 +166,7 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
         qty: 1,
         unitCost: 0,
         serialTracked: p.serialTracked,
+        decimals: chosen.decimals,
       ));
     });
   }
@@ -202,6 +207,9 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
       line.unitUid = picked.uid;
       line.unit = picked.code;
       line.factorToBase = picked.factor;
+      line.decimals = picked.decimals;
+      // 2.5 of a counted unit cannot be received: ask for it again.
+      if (!line.decimals && line.qty % 1 != 0) line.qty = 0;
       // The cost was entered per the OLD unit. Keeping it would silently price
       // a carton at the price of a piece, so it is cleared and asked for again.
       line.unitCost = 0;
@@ -336,11 +344,12 @@ class _ReceiveGoodsScreenState extends State<ReceiveGoodsScreen> {
                 else ...[
                   for (var i = 0; i < _lines.length; i++) ...[
                     _LineCard(
+                      key: ObjectKey(_lines[i]),
                       line: _lines[i],
                       canChangeUnit:
                           (_unitsByProduct[_lines[i].productUid]?.length ?? 1) >
                               1,
-                      onQty: (q) => setState(() => _lines[i].qty = q.toDouble()),
+                      onQty: (q) => setState(() => _lines[i].qty = q),
                       onCost: () => _editCost(i),
                       onUnit: () => _changeUnit(i),
                       onSerials: () => _editSerials(_lines[i]),
@@ -508,6 +517,7 @@ class _EmptyLines extends StatelessWidget {
 
 class _LineCard extends StatelessWidget {
   const _LineCard({
+    super.key,
     required this.line,
     required this.canChangeUnit,
     required this.onQty,
@@ -521,7 +531,7 @@ class _LineCard extends StatelessWidget {
 
   /// False when the product has no pack sizes — there is nothing to swap to.
   final bool canChangeUnit;
-  final ValueChanged<int> onQty;
+  final ValueChanged<double> onQty;
   final VoidCallback onCost;
   final VoidCallback onUnit;
   final VoidCallback onSerials;
@@ -629,7 +639,7 @@ class _LineCard extends StatelessWidget {
           if (!line.isBaseUnit) ...[
             const SizedBox(height: 2),
             Text(
-              'Adds ${qty(line.qtyInBase)} ${line.baseUnit} to stock',
+              'Adds ${exactQty(line.qtyInBase)} ${line.baseUnit} to stock',
               style: HqText.tiny,
             ),
           ],
@@ -639,7 +649,8 @@ class _LineCard extends StatelessWidget {
               Expanded(
                 flex: 3,
                 child: QtyStepper(
-                  value: line.qty.round(),
+                  value: line.qty,
+                  allowDecimals: line.decimals,
                   unit: line.unit,
                   onChanged: onQty,
                 ),

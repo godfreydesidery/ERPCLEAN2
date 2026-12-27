@@ -18,7 +18,11 @@ class ReceiptLine {
     required this.qty,
     required this.unitCost,
     this.serialTracked = false,
+    this.decimals = false,
   });
+
+  /// Whether [unit] takes a part quantity such as 2.5.
+  bool decimals;
 
   /// This item is received by IMEI / serial number: one per base unit.
   final bool serialTracked;
@@ -51,7 +55,8 @@ class ReceiptLine {
   double get total => qty * unitCost;
 
   /// What the receipt actually adds to stock.
-  double get qtyInBase => qty * factorToBase;
+  double get qtyInBase =>
+      double.parse((qty * factorToBase).toStringAsFixed(6));
 
   bool get isBaseUnit => factorToBase == 1;
 }
@@ -120,23 +125,21 @@ class SessionRow {
   bool get isReconciled => status.toUpperCase() == 'RECONCILED';
 }
 
-/// A tender subtotal on an X read.
+/// A tender subtotal on an X read. The server sends the amount only, never how
+/// many payments there were.
 class TenderSubtotal {
   const TenderSubtotal({
     required this.tenderType,
     required this.amount,
-    required this.count,
   });
 
   factory TenderSubtotal.fromJson(Map<String, dynamic> j) => TenderSubtotal(
         tenderType: asStrOr(j['tenderType'], asStrOr(j['type'])),
         amount: asNumOr(j['amount']),
-        count: asIntOr(j['count']),
       );
 
   final String tenderType;
   final double amount;
-  final int count;
 
   /// "MOBILE_MONEY" reads badly on a report; the client says "mobile money".
   String get label => tenderType
