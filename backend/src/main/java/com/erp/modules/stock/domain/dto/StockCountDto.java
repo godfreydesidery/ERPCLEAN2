@@ -30,5 +30,7 @@ public record StockCountDto(
          * quantity, variance or cost (blind count — the counter must not be able to copy the book
          * figure, and cost is for whoever approves the variance).
          */
-        boolean valuesHidden
+        boolean valuesHidden,
+        /** Additive: how many lines the count has. The list sends no {@code lines}, only this. */
+        int lineCount
 ) {}

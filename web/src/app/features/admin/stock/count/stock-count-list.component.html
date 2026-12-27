@@ -71,7 +71,7 @@
                       <span class="status-tag__dot" aria-hidden="true"></span>{{ row.status | enumLabel }}
                     </span>
                   </td>
-                  <td>{{ row.lines ? row.lines.length : 0 }}</td>
+                  <td>{{ row.lineCount ?? '-' }}</td>
                   <td class="text-end">
                     <a [routerLink]="['/admin/stock-counts/uid', row.uid]"
                        class="btn btn-sm btn-outline-secondary"

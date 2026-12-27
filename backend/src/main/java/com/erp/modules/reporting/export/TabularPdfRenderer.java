@@ -8,6 +8,7 @@ import com.lowagie.text.FontFactory;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Paragraph;
 import com.lowagie.text.Phrase;
+import com.lowagie.text.pdf.BaseFont;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
@@ -26,7 +27,6 @@ public class TabularPdfRenderer {
 
     private static final Font FONT_TITLE  = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12);
     private static final Font FONT_HEADER = FontFactory.getFont(FontFactory.HELVETICA, 9);
-    private static final Font FONT_COLHEAD = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9);
     private static final Font FONT_NORMAL = FontFactory.getFont(FontFactory.HELVETICA, 9);
     private static final Font FONT_TOTAL  = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 9);
 
@@ -42,20 +42,24 @@ public class TabularPdfRenderer {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         Document doc = new Document(PageSize.A4, 40, 40, 40, 40);
         PdfWriter.getInstance(doc, baos);
-        doc.open();
         boolean first = true;
         for (TabularRenderModel model : models) {
-            if (!first) {
+            // The page is chosen per report, before it starts: a wide one turns to landscape.
+            Layout layout = layoutFor(model);
+            doc.setPageSize(layout.landscape() ? PageSize.A4.rotate() : PageSize.A4);
+            if (first) {
+                doc.open();
+            } else {
                 doc.newPage();
             }
             first = false;
-            writeModel(doc, model);
+            writeModel(doc, model, layout);
         }
         doc.close();
         return baos.toByteArray();
     }
 
-    private void writeModel(Document doc, TabularRenderModel model) {
+    private void writeModel(Document doc, TabularRenderModel model, Layout layout) {
         embedLogo(doc, model.logoDataUri());
         doc.add(new Paragraph(model.title(), FONT_TITLE));
         if (model.headerLines() != null) {
@@ -69,23 +73,25 @@ public class TabularPdfRenderer {
         int columnCount = model.columns().size();
         PdfPTable table = new PdfPTable(columnCount);
         table.setWidthPercentage(100);
-        table.setWidths(columnWidths(model.columns()));
+        table.setWidths(layout.widths());
+        Font normal = sized(FONT_NORMAL, layout.fontSize());
+        Font bold = sized(FONT_TOTAL, layout.fontSize());
 
         for (TabularRenderModel.Column col : model.columns()) {
-            addCell(table, col.header(), FONT_COLHEAD, toPdfAlign(col.align()), true, new Color(230, 230, 230));
+            addCell(table, col.header(), bold, toPdfAlign(col.align()), true, new Color(230, 230, 230));
         }
 
         for (List<String> row : model.rows()) {
             for (int c = 0; c < columnCount; c++) {
                 String cell = c < row.size() ? row.get(c) : "";
-                addCell(table, cell, FONT_NORMAL, toPdfAlign(model.columns().get(c).align()), false, null);
+                addCell(table, cell, normal, toPdfAlign(model.columns().get(c).align()), false, null);
             }
         }
 
         if (model.totalsRow() != null) {
             for (int c = 0; c < columnCount; c++) {
                 String cell = c < model.totalsRow().size() ? model.totalsRow().get(c) : "";
-                addCell(table, cell, FONT_TOTAL, toPdfAlign(model.columns().get(c).align()), true, null);
+                addCell(table, cell, bold, toPdfAlign(model.columns().get(c).align()), true, null);
             }
         }
 
@@ -129,6 +135,97 @@ public class TabularPdfRenderer {
     }
 
     // -------------------------------------------------------------------------
+
+    /** How one report is laid out: page direction, table font size and column widths in points. */
+    private record Layout(boolean landscape, float fontSize, float[] widths) {}
+
+    private static final float MARGIN = 40f;
+    /** OpenPDF's own left + right cell padding, plus a hair for rounding. */
+    private static final float CELL_PADDING = 5f;
+    /** A description may wrap, even inside a very long word; it must not push the amounts out. */
+    private static final float MAX_TEXT_MINIMUM = 110f;
+
+    /**
+     * The first layout in which no amount has to break in the middle of the number (#563 W11):
+     * portrait at the usual size when it fits, then smaller, then landscape.
+     */
+    private Layout layoutFor(TabularRenderModel model) {
+        boolean[] landscapes = {false, false, true, true, true, true};
+        float[] sizes = {9f, 8f, 9f, 8f, 7f, 6f};
+        float[] weights = columnWidths(model.columns());
+        for (int i = 0; i < sizes.length; i++) {
+            float available = (landscapes[i] ? PageSize.A4.getHeight() : PageSize.A4.getWidth()) - 2 * MARGIN;
+            float[] minimums = minimumWidths(model, sizes[i]);
+            float spare = available - sum(minimums);
+            if (spare >= 0) {
+                return new Layout(landscapes[i], sizes[i], spread(weights, minimums, available, spare));
+            }
+        }
+        return new Layout(true, 6f, minimumWidths(model, 6f));
+    }
+
+    /** The usual proportions when they fit; otherwise each minimum plus a share of what is left. */
+    private static float[] spread(float[] weights, float[] minimums, float available, float spare) {
+        float total = sum(weights);
+        float[] usual = new float[weights.length];
+        boolean fits = true;
+        for (int i = 0; i < weights.length; i++) {
+            usual[i] = available * weights[i] / total;
+            fits &= usual[i] >= minimums[i];
+        }
+        if (fits) {
+            return usual;
+        }
+        float[] widths = new float[weights.length];
+        for (int i = 0; i < weights.length; i++) {
+            widths[i] = minimums[i] + spare * weights[i] / total;
+        }
+        return widths;
+    }
+
+    /** Per column, the width of its longest unbreakable word (an amount is one word). */
+    private float[] minimumWidths(TabularRenderModel model, float fontSize) {
+        // Bold is the wider face, and headers and totals are bold.
+        BaseFont face = FONT_TOTAL.getCalculatedBaseFont(true);
+        List<String> totals = model.totalsRow();
+        float[] widths = new float[model.columns().size()];
+        for (int c = 0; c < widths.length; c++) {
+            float longest = longestWord(face, model.columns().get(c).header(), fontSize);
+            for (List<String> row : model.rows()) {
+                longest = Math.max(longest, longestWord(face, c < row.size() ? row.get(c) : "", fontSize));
+            }
+            if (totals != null && c < totals.size()) {
+                longest = Math.max(longest, longestWord(face, totals.get(c), fontSize));
+            }
+            boolean text = model.columns().get(c).align() == TabularRenderModel.Align.LEFT;
+            widths[c] = CELL_PADDING + (text ? Math.min(longest, MAX_TEXT_MINIMUM) : longest);
+        }
+        return widths;
+    }
+
+    private static float longestWord(BaseFont face, String text, float fontSize) {
+        float longest = 0f;
+        if (text != null) {
+            for (String word : text.split("\\s+")) {
+                longest = Math.max(longest, face.getWidthPoint(word, fontSize));
+            }
+        }
+        return longest;
+    }
+
+    private static float sum(float[] values) {
+        float total = 0f;
+        for (float v : values) {
+            total += v;
+        }
+        return total;
+    }
+
+    private static Font sized(Font font, float size) {
+        Font copy = new Font(font);
+        copy.setSize(size);
+        return copy;
+    }
 
     /** LEFT columns (typically code/description text) get twice the relative width of RIGHT/CENTER. */
     private float[] columnWidths(List<TabularRenderModel.Column> columns) {
