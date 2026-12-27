@@ -532,7 +532,8 @@ public class StockCountServiceImpl implements StockCountService {
         // The list carries the number of lines, not the lines: one query for the whole page.
         Map<Long, Integer> lineCounts = new HashMap<>();
         if (!page.isEmpty()) {
-            for (Object[] row : countLines.countLinesByCount(page.map(StockCount::getId).toList())) {
+            for (Object[] row : countLines.countLinesByCount(
+                    principal.companyId(), page.map(StockCount::getId).toList())) {
                 lineCounts.put((Long) row[0], ((Number) row[1]).intValue());
             }
         }

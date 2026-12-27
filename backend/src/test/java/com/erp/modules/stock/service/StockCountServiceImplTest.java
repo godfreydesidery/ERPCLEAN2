@@ -729,7 +729,7 @@ class StockCountServiceImplTest {
         when(empty.getId()).thenReturn(2L);
         when(counts.findByCompanyIdAndBranchId(COMPANY_ID, BRANCH_ID, Pageable.unpaged()))
                 .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(withLines, empty)));
-        when(countLines.countLinesByCount(List.of(1L, 2L)))
+        when(countLines.countLinesByCount(COMPANY_ID, List.of(1L, 2L)))
                 .thenReturn(List.<Object[]>of(new Object[] {1L, 586L}));
 
         assertThat(service.list(Pageable.unpaged()).map(StockCountDto::lineCount))

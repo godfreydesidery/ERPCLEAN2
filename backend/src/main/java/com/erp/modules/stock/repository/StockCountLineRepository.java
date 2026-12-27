@@ -18,8 +18,10 @@ public interface StockCountLineRepository extends JpaRepository<StockCountLine, 
 
     /** Lines per count, for a page of counts: one {@code [stockCountId, lines]} row each. */
     @Query("SELECT l.stockCountId, COUNT(l) FROM StockCountLine l"
-            + " WHERE l.stockCountId IN :countIds GROUP BY l.stockCountId")
-    List<Object[]> countLinesByCount(@Param("countIds") Collection<Long> countIds);
+            + " WHERE l.companyId = :companyId AND l.stockCountId IN :countIds"
+            + " GROUP BY l.stockCountId")
+    List<Object[]> countLinesByCount(@Param("companyId") Long companyId,
+                                     @Param("countIds") Collection<Long> countIds);
 
     /** Find by uid. */
     Optional<StockCountLine> findByUid(String uid);
