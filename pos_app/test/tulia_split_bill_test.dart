@@ -112,6 +112,6 @@ void main() {
     await t.tap(find.text('go'));
     await t.pumpAndSettle();
     final comp = t.widget<TextField>(find.byKey(const ValueKey('split-COMPLIMENTARY')));
-    expect(comp.controller!.text, '5000');
+    expect(comp.controller!.text, '5,000');
   });
 }

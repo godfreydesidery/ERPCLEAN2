@@ -255,9 +255,10 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
       _resto?.price.total ?? offlineGross(offlineLinesFrom(ref.read(cartProvider)), _minor);
   double get _paid => _tenders.fold(0.0, (s, t) => s + t.amount);
   double get _left => (_due - _paid).clamp(0, double.infinity);
-  double get _typed => double.tryParse(_amount.text.trim()) ?? 0;
+  double get _typed => parseAmount(_amount.text) ?? 0;
 
-  void _set(String v) {
+  void _set(String amount) {
+    final v = groupAmount(amount);
     _amount.value = TextEditingValue(text: v, selection: TextSelection.collapsed(offset: v.length));
     setState(() {});
   }
@@ -445,7 +446,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                   big: true,
                   enabled: !_busy,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [decimalInputFormatter],
+                  inputFormatters: [amountInputFormatter],
                   onChanged: (_) => setState(() {}),
                 ),
                 if (needsRef) ...[

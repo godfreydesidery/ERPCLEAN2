@@ -43,7 +43,7 @@ class _SafeMoveDialogState extends ConsumerState<_SafeMoveDialog> {
   }
 
   Future<void> _submit() async {
-    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    final amt = parseAmount(_amount.text) ?? 0;
     if (amt <= 0) {
       showToast(context, context.l10n.sessionEnterAmount);
       return;
@@ -109,7 +109,7 @@ class _SafeMoveDialogState extends ConsumerState<_SafeMoveDialog> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                    amountInputFormatter
                   ],
                   big: true),
               const SizedBox(height: 12),

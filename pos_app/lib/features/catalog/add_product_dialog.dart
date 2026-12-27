@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/theme.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/catalog.dart';
 import '../../models/restaurant.dart';
@@ -121,7 +122,7 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
     }
   }
 
-  double get _amount => double.tryParse(_price.text.trim()) ?? 0;
+  double get _amount => parseAmount(_price.text) ?? 0;
 
   /// The route of the department as typed, or null (blank or new).
   CategoryRoute? get _route => CategoryRoute.find(_routes, _department.text);
@@ -324,7 +325,7 @@ class _AddProductDialogState extends ConsumerState<_AddProductDialog> {
                 label: context.l10n.addProdSellingPrice,
                 controller: _price,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: [decimalInputFormatter],
+                inputFormatters: [amountInputFormatter],
                 onChanged: (_) => setState(() {}),
               ),
               if (priceNote != null)

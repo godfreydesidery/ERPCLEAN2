@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app/theme.dart';
+import '../core/money.dart';
 import '../l10n/l10n.dart';
 
 /// Allows only a non-negative decimal (digits with at most one dot). Shared by the
@@ -15,6 +16,46 @@ final TextInputFormatter decimalInputFormatter =
   if (text.isEmpty) return newValue;
   return RegExp(r'^\d*\.?\d*$').hasMatch(text) ? newValue : oldValue;
 });
+
+/// [decimalInputFormatter] for money: marks the thousands while typing, with the
+/// caret kept behind the same digit. Read the box with [parseAmount].
+final TextInputFormatter amountInputFormatter =
+    TextInputFormatter.withFunction((oldValue, newValue) {
+  final added = newValue.text.length - oldValue.text.length + _selected(oldValue);
+  if (added > 1 && newValue.text.contains(',')) {
+    // Pasted: "1,234.50" is a number; "12,50" may mean twelve and a half.
+    final at = oldValue.selection.isValid ? oldValue.selection.start : 0;
+    final pasted = at + added <= newValue.text.length
+        ? newValue.text.substring(at, at + added)
+        : newValue.text;
+    if (pasted.contains(',') &&
+        !RegExp(r'^\s*\d{1,3}(,\d{3})+(\.\d*)?\s*$').hasMatch(pasted)) {
+      return oldValue;
+    }
+  }
+  final caret = newValue.selection.isValid ? newValue.selection.end : newValue.text.length;
+  var before = newValue.text.substring(0, caret).replaceAll(RegExp(r'[,\s]'), '');
+  var after = newValue.text.substring(caret).replaceAll(RegExp(r'[,\s]'), '');
+  // Backspace or Delete on a mark takes the digit beside it.
+  if (added == -1 && before + after == oldValue.text.replaceAll(',', '')) {
+    if (caret < oldValue.selection.end) {
+      if (before.isNotEmpty) before = before.substring(0, before.length - 1);
+    } else if (after.isNotEmpty) {
+      after = after.substring(1);
+    }
+  }
+  final raw = '$before$after';
+  if (!RegExp(r'^\d*\.?\d*$').hasMatch(raw)) return oldValue;
+  final text = groupAmount(raw);
+  var offset = 0;
+  for (var left = before.length; left > 0; offset++) {
+    if (text[offset] != ',') left--;
+  }
+  return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: offset));
+});
+
+int _selected(TextEditingValue v) =>
+    v.selection.isValid ? v.selection.end - v.selection.start : 0;
 
 /// The OrbixPOS wordmark: ◆ Orbix**POS** (prototype `.brand`).
 class Brand extends StatelessWidget {

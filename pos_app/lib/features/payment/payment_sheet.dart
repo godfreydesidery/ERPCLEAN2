@@ -371,7 +371,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   double get _paid => _tenders.fold(0, (s, t) => s + t.amount);
   double get _remaining => (_gross - _paid).clamp(0, double.infinity);
 
-  double get _typed => double.tryParse(_amountCtrl.text) ?? 0;
+  double get _typed => parseAmount(_amountCtrl.text) ?? 0;
 
   /// What goes on the customer's account if the sale completes now: the total
   /// less the tenders (and the amount still in the box). 0 when not on account
@@ -384,7 +384,8 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
 
   /// Sets the amount box (quick-cash presets) and keeps focus so the hardware
   /// keyboard can keep editing.
-  void _setAmount(String s) {
+  void _setAmount(String amount) {
+    final s = groupAmount(amount);
     _amountCtrl.value = TextEditingValue(
       text: s,
       selection: TextSelection.collapsed(offset: s.length),
@@ -519,17 +520,18 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
   /// On-screen keypad — edits the same controller the hardware keyboard types
   /// into, so both input methods stay in sync.
   void _key(String k) {
-    final t = _amountCtrl.text;
-    final String next;
+    final t = _amountCtrl.text.replaceAll(',', '');
+    final String typed;
     if (k == 'C') {
-      next = '';
+      typed = '';
     } else if (k == '<') {
-      next = t.isNotEmpty ? t.substring(0, t.length - 1) : t;
+      typed = t.isNotEmpty ? t.substring(0, t.length - 1) : t;
     } else if (k == '.') {
-      next = t.contains('.') ? t : (t.isEmpty ? '0.' : '$t.');
+      typed = t.contains('.') ? t : (t.isEmpty ? '0.' : '$t.');
     } else {
-      next = '$t$k';
+      typed = '$t$k';
     }
+    final next = groupAmount(typed);
     _amountCtrl.value = TextEditingValue(
       text: next,
       selection: TextSelection.collapsed(offset: next.length),
@@ -1049,7 +1051,12 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
       // Keep the server's own words either way. When the outcome is undecided the
       // banner above still leads with "press Retry"; this only preserves the
       // explanation that used to be dropped on the floor.
-      _serverDetail = undecided ? e.message : null;
+      // With no answer at all the ERP said nothing, so do not quote it.
+      _serverDetail = !undecided
+          ? null
+          : e.statusCode == null
+              ? e.message
+              : context.l10n.payServerSaid(e.message);
       _offerDiscountApproval = canApprove;
       _offerCreditApproval = canApproveCredit;
       _expiredLines = expiredLines;
@@ -1890,7 +1897,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
         ),
         Expanded(
           child: Text(
-            context.l10n.payServerSaid(message),
+            message,
             style: const TextStyle(
                 color: AppColors.ink2, fontSize: 11.5, height: 1.35),
           ),
@@ -2047,7 +2054,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
               keyboardType: defaultTargetPlatform == TargetPlatform.android
                   ? TextInputType.none
                   : const TextInputType.numberWithOptions(decimal: true),
-              inputFormatters: [decimalInputFormatter],
+              inputFormatters: [amountInputFormatter],
               cursorColor: Colors.white,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => _busy ? null : _complete(),
@@ -2489,7 +2496,7 @@ Future<({double? percent, double? amount, BillDiscountReason? reason})?> _askDis
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
-        final value = double.tryParse(ctrl.text.trim()) ?? 0;
+        final value = parseAmount(ctrl.text) ?? 0;
         final valid =
             value > 0 && (!byPercent || value <= 100) && (!forBill || reason != null);
         return AlertDialog(
@@ -2517,7 +2524,7 @@ Future<({double? percent, double? amount, BillDiscountReason? reason})?> _askDis
                   controller: ctrl,
                   autofocus: true,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [decimalInputFormatter],
+                  inputFormatters: [amountInputFormatter],
                   decoration: InputDecoration(
                     labelText:
                         byPercent ? context.l10n.payPercentOff : context.l10n.payAmountOff,
@@ -2771,7 +2778,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
         final v = initial
             .where((p) => p.tenderType == t)
             .fold(0.0, (s, p) => s + p.amount);
-        return v > 0 ? v.toStringAsFixed(minor) : '';
+        return v > 0 ? groupAmount(v.toStringAsFixed(minor)) : '';
       }()),
   };
   return showDialog<List<PosTender>>(
@@ -2779,7 +2786,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) {
         final parts = {
-          for (final e in ctrls.entries) e.key: double.tryParse(e.value.text.trim()) ?? 0.0,
+          for (final e in ctrls.entries) e.key: parseAmount(e.value.text) ?? 0.0,
         };
         final total = parts.values.fold(0.0, (s, v) => s + v);
         final problem = splitBillProblem(due, parts);
@@ -2789,7 +2796,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
           final others = total - parts[t]!;
           final rest = due - others;
           if (rest <= 0) return;
-          final s = rest.toStringAsFixed(minor);
+          final s = groupAmount(rest.toStringAsFixed(minor));
           ctrls[t]!.value =
               TextEditingValue(text: s, selection: TextSelection.collapsed(offset: s.length));
           setState(() {});
@@ -2815,7 +2822,7 @@ Future<List<PosTender>?> showSplitBill(BuildContext context,
                       controller: ctrls[t],
                       textAlign: TextAlign.right,
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: [decimalInputFormatter],
+                      inputFormatters: [amountInputFormatter],
                       decoration: const InputDecoration(isDense: true, hintText: '0'),
                       onChanged: (_) => setState(() {}),
                     ),

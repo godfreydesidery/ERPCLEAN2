@@ -112,6 +112,17 @@ void main() {
     expect(find.byIcon(Icons.insights_outlined), findsNothing);
   });
 
+  for (final size in const [
+    Size(1024, 529), Size(1024, 600), Size(1366, 697), Size(1366, 768), Size(740, 360), Size(360, 640),
+  ]) {
+    testWidgets('the float and Open session are in sight at $size', (t) async {
+      await _pump(t, {Perms.sessionOpen}, size);
+      expect(find.text('Open session').hitTestable(), findsOneWidget);
+      expect(find.byType(TextField).hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final size in const [Size(800, 1280), Size(1024, 768), Size(390, 844)]) {
     testWidgets('fits at ${size.width.toInt()}x${size.height.toInt()}',
         (t) async {

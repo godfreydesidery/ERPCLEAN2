@@ -86,7 +86,7 @@ class _TipsDialogState extends State<_TipsDialog> {
     super.initState();
     for (final t in widget.initial) {
       _amount[t.tenderType]?.text =
-          t.amount.toStringAsFixed(t.amount % 1 == 0 ? 0 : 2);
+          groupAmount(t.amount.toStringAsFixed(t.amount % 1 == 0 ? 0 : 2));
       _refs[t.tenderType]?.text = t.reference ?? '';
     }
   }
@@ -99,7 +99,7 @@ class _TipsDialogState extends State<_TipsDialog> {
     super.dispose();
   }
 
-  double _of(TenderType t) => double.tryParse(_amount[t]!.text.trim()) ?? 0;
+  double _of(TenderType t) => parseAmount(_amount[t]!.text) ?? 0;
 
   Future<void> _save() async {
     final tips = [
@@ -142,7 +142,7 @@ class _TipsDialogState extends State<_TipsDialog> {
                   autofocus: type == TenderType.cash,
                   textAlign: TextAlign.right,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [decimalInputFormatter],
+                  inputFormatters: [amountInputFormatter],
                   decoration: InputDecoration(
                       labelText: type.labelIn(t), prefixText: '${widget.currency} '),
                   onChanged: (_) => setState(() {}),
@@ -237,7 +237,7 @@ class _PaidTipDialogState extends ConsumerState<_PaidTipDialog>
   }
 
   Future<void> _save() async {
-    final amount = double.tryParse(_amount.text.trim()) ?? 0;
+    final amount = parseAmount(_amount.text) ?? 0;
     if (!waiting) {
       if (amount <= 0) return showToast(context, context.l10n.sessionEnterAmount);
       if (_type == TenderType.mobileMoney && _reference.text.trim().isEmpty) {
@@ -321,7 +321,7 @@ class _PaidTipDialogState extends ConsumerState<_PaidTipDialog>
             autofocus: true,
             big: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [decimalInputFormatter]),
+            inputFormatters: [amountInputFormatter]),
         if (_type != TenderType.cash) ...[
           const SizedBox(height: 12),
           OrbixField(
@@ -463,7 +463,8 @@ class _TipPayoutDialogState extends ConsumerState<_TipPayoutDialog>
 
   String get _currency => ref.read(appControllerProvider).currency;
 
-  void _fill() => _amount.text = _who.unpaid.toStringAsFixed(_who.unpaid % 1 == 0 ? 0 : 2);
+  void _fill() => _amount.text =
+      groupAmount(_who.unpaid.toStringAsFixed(_who.unpaid % 1 == 0 ? 0 : 2));
 
   @override
   void initState() {
@@ -479,7 +480,7 @@ class _TipPayoutDialogState extends ConsumerState<_TipPayoutDialog>
 
   Future<void> _pay() async {
     final t = context.l10n;
-    final amount = double.tryParse(_amount.text.trim()) ?? 0;
+    final amount = parseAmount(_amount.text) ?? 0;
     final who = _who;
     String? approver;
     if (!waiting) {
@@ -541,7 +542,7 @@ class _TipPayoutDialogState extends ConsumerState<_TipPayoutDialog>
             controller: _amount,
             big: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [decimalInputFormatter]),
+            inputFormatters: [amountInputFormatter]),
         const SizedBox(height: 8),
         Text(t.tipPayHint, style: const TextStyle(fontSize: 12, color: AppColors.ink3)),
       ],

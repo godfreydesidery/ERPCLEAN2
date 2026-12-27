@@ -193,7 +193,9 @@ class AppController extends Notifier<AppData> {
     } catch (e) {
       debugPrint('POS start-up failed: $e');
       if (state.phase == AppPhase.booting) {
-        state = state.copyWith(phase: AppPhase.login, error: startupFailedMessage);
+        // The message sends the cashier to Server setup, so its button must show.
+        state = state.copyWith(
+            phase: AppPhase.login, error: startupFailedMessage, serverUnreachable: true);
       }
     }
   }

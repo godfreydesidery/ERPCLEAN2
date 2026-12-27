@@ -581,7 +581,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get appCtlStartupFailed =>
-      'OrbixPOS imeshindwa kumaliza kuwaka. Kagua anwani ya seva kwenye Server setup, kisha ingia. Tatizo likiendelea, sakinisha OrbixPOS upya ukiwa umechagua \"Reset this till\'s settings\".';
+      'OrbixPOS imeshindwa kumaliza kuwaka. Kagua anwani ya seva kwenye Mipangilio ya seva, kisha ingia. Tatizo likiendelea, sakinisha OrbixPOS upya ukiwa umechagua \"Reset this till\'s settings\".';
 
   @override
   String get appCtlQtyTooLarge =>

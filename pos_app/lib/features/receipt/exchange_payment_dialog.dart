@@ -141,12 +141,12 @@ class _ExchangePaymentDialogState extends State<_ExchangePaymentDialog> {
       ((widget.newTotal - widget.refund) * 100).roundToDouble() / 100;
   late final _cash = TextEditingController(
       text: _due > 0
-          ? (_due % 1 == 0 ? _due.toInt().toString() : _due.toStringAsFixed(2))
+          ? groupAmount(_due % 1 == 0 ? _due.toInt().toString() : _due.toStringAsFixed(2))
           : '');
   TenderType _type = TenderType.cash;
   String? _error;
 
-  double get _received => double.tryParse(_cash.text.trim()) ?? 0;
+  double get _received => parseAmount(_cash.text) ?? 0;
 
   @override
   void dispose() {
@@ -242,7 +242,7 @@ class _ExchangePaymentDialogState extends State<_ExchangePaymentDialog> {
                     controller: _cash,
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: true),
-                    inputFormatters: [decimalInputFormatter],
+                    inputFormatters: [amountInputFormatter],
                     onChanged: (_) => setState(() => _error = null),
                   ),
                   if (change > 0.0001) _row(t.payChange, change),

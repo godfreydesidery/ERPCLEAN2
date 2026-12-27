@@ -159,7 +159,7 @@
   "appCtlServerBack": "Seva imerudi. Ingia ili kutuma mauzo ya nje ya mtandao na uendelee.",
   "appCtlResumeCheckFailed": "Hatukuweza kukagua kama tayari una zamu iliyo wazi. Kama kaunta yako inaonekana inatumika, ifungue tena kutoka kwenye orodha hapa chini.",
   "appCtlSessionEnded": "Muda wako wa kuingia umeisha. Tafadhali ingia tena.",
-  "appCtlStartupFailed": "OrbixPOS imeshindwa kumaliza kuwaka. Kagua anwani ya seva kwenye Server setup, kisha ingia. Tatizo likiendelea, sakinisha OrbixPOS upya ukiwa umechagua \"Reset this till's settings\".",
+  "appCtlStartupFailed": "OrbixPOS imeshindwa kumaliza kuwaka. Kagua anwani ya seva kwenye Mipangilio ya seva, kisha ingia. Tatizo likiendelea, sakinisha OrbixPOS upya ukiwa umechagua \"Reset this till's settings\".",
   "appCtlQtyTooLarge": "Idadi hiyo ni kubwa mno — mstari mmoja unaweza kubeba 9,999 tu. Kagua namba na uiandike tena.",
   "appCtlAmountZero": "Weka kiasi kikubwa kuliko sifuri.",
   "appCtlAmountNoPrice": "{name} haina bei bado, hivyo haiwezi kuuzwa kwa kiasi cha pesa.",

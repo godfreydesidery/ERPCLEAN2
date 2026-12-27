@@ -1432,7 +1432,7 @@ class _PayoutDialogState extends ConsumerState<_PayoutDialog> {
   }
 
   Future<void> _submit() async {
-    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    final amt = parseAmount(_amount.text) ?? 0;
     if (amt <= 0) {
       showToast(context, context.l10n.sessionEnterAmount);
       return;
@@ -1487,7 +1487,7 @@ class _PayoutDialogState extends ConsumerState<_PayoutDialog> {
               keyboardType:
                   const TextInputType.numberWithOptions(decimal: true),
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                amountInputFormatter
               ],
               big: true),
           const SizedBox(height: 12),
@@ -1551,7 +1551,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
   }
 
   Future<void> _submit() async {
-    final amt = double.tryParse(_amount.text.trim()) ?? 0;
+    final amt = parseAmount(_amount.text) ?? 0;
     if (amt <= 0) {
       showToast(context, context.l10n.sessionEnterAmount);
       return;
@@ -1608,7 +1608,7 @@ class _ExpenseDialogState extends ConsumerState<_ExpenseDialog> {
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+                  amountInputFormatter
                 ],
                 big: true),
             const SizedBox(height: 12),
@@ -2027,8 +2027,8 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
   /// A payment type left blank was not counted, so it is not sent as zero.
   List<SessionCount>? _counts(double cash) {
     if (!widget.countsByType) return null;
-    final mobile = double.tryParse(_mobile.text.trim());
-    final card = double.tryParse(_card.text.trim());
+    final mobile = parseAmount(_mobile.text);
+    final card = parseAmount(_card.text);
     return [
       SessionCount(
           tenderType: TenderType.cash,
@@ -2044,7 +2044,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
   Future<void> _close() async {
     final counted = _byNote
         ? (_cash.touched ? _cash.total : null)
-        : double.tryParse(_counted.text.trim());
+        : parseAmount(_counted.text);
     if (counted == null) {
       showToast(context, context.l10n.sessionEnterCounted);
       return;
@@ -2052,7 +2052,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
     // A total that cannot be read must not pass for "not counted".
     for (final c in [_mobile, _card]) {
       final typed = c.text.trim();
-      if (typed.isNotEmpty && double.tryParse(typed) == null) {
+      if (typed.isNotEmpty && parseAmount(typed) == null) {
         showToast(context, context.l10n.sessionEnterAmount);
         return;
       }
@@ -2190,7 +2190,7 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
           big: big,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))
+            amountInputFormatter
           ]);
 
   /// The payment types other than cash, which has its own rows above them.

@@ -2489,8 +2489,10 @@ class _RecallDialog extends StatelessWidget {
     return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
       title: Text(context.l10n.regSalesOnHold),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 420),
+      contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+      // A fixed width: sized to its content the list came out one letter wide.
+      content: SizedBox(
+        width: 440,
         child: ListView.separated(
           shrinkWrap: true,
           itemCount: parked.length,
@@ -2503,11 +2505,17 @@ class _RecallDialog extends StatelessWidget {
             return ListTile(
               leading: const Icon(Icons.shopping_basket_outlined,
                   color: AppColors.brand),
-              title: Text(p.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(context.l10n.regHeldAt(who, hhmm(p.parkedAt.toLocal())),
-                  style: const TextStyle(fontSize: 12)),
-              trailing: Text(formatMoneyParts(p.previewTotal, p.currency),
-                  style: numStyle(weight: FontWeight.w700)),
+              title: Text(p.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(context.l10n.regHeldAt(who, hhmm(p.parkedAt.toLocal())),
+                      style: const TextStyle(fontSize: 12)),
+                  NumText(formatMoneyParts(p.previewTotal, p.currency),
+                      alignment: Alignment.centerLeft,
+                      style: numStyle(size: 15, weight: FontWeight.w700)),
+                ],
+              ),
               onTap: () => Navigator.pop(context, p),
             );
           },

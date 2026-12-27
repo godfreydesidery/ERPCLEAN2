@@ -985,7 +985,7 @@ void main() {
       final api = _Api()..answers['GET /restaurant/riders'] = riders;
       await _pump(t, api, const RestaurantRegister());
       await _tap(t, find.text('New delivery'));
-      expect(find.text('2000'), findsOneWidget, reason: 'the usual fee');
+      expect(find.text('2,000'), findsOneWidget, reason: 'the usual fee');
       await _tap(t, find.text('Start order'));
       expect(find.text("Enter the customer's name."), findsOneWidget);
       await t.enterText(_field(0), 'Juma');

@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_app/features/register/register_screen.dart';
 import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/catalog.dart';
-import 'package:pos_app/models/context.dart';
 import 'package:pos_app/models/enums.dart';
 import 'package:pos_app/models/pos.dart';
 import 'package:pos_app/services/catalog_service.dart';
@@ -68,6 +67,32 @@ void main() {
         await t.pump(const Duration(milliseconds: 400));
         expect(f.container.read(appControllerProvider).mode.name, 'pharmacy');
       }
+      expect(t.takeException(), isNull);
+      await close(t);
+    });
+  }
+
+  for (final size in const [Size(1024, 529), Size(360, 640)]) {
+    testWidgets('a held sale with a large amount keeps a readable name at $size', (t) async {
+      final f = await show(t, size);
+      final cart = f.container.read(cartProvider.notifier)..addProduct(sugar, piece);
+      cart.setLinePrice(f.container.read(cartProvider).selectedId!, 123456789);
+      await f.container.read(parkedSaleStoreProvider).park(ParkedSale.fromCart(
+          f.container.read(cartProvider),
+          id: 'H1',
+          sessionUid: 'SESS1',
+          now: DateTime.now()));
+      cart.clearLines();
+      await t.pump();
+      final recall = find.textContaining('Recall');
+      await t.ensureVisible(recall.first);
+      await t.tap(recall.first);
+      await t.pumpAndSettle();
+      final name = find.descendant(of: find.byType(AlertDialog), matching: find.text(sugar.name));
+      expect(name, findsOneWidget);
+      expect(t.getSize(name).height, lessThan(60), reason: 'not one letter a line');
+      expect(find.descendant(of: find.byType(AlertDialog), matching: find.textContaining('123,456,789')),
+          findsOneWidget);
       expect(t.takeException(), isNull);
       await close(t);
     });

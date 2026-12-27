@@ -125,6 +125,37 @@ void main() {
     });
   }
 
+  testWidgets('amounts are marked while typed and sent as plain numbers', (t) async {
+    final sales = _Sales(paid: const [('CASH', 1000, 0)]);
+    await open(t, const Size(1366, 768), sales: sales);
+    String box() => t.widget<TextField>(find.byType(TextField)).controller!.text;
+    await t.tap(key('C'));
+    for (final k in ['1', '2', '3', '4', '5']) {
+      await t.tap(key(k));
+      await t.pump();
+    }
+    expect(box(), '12,345');
+    await t.enterText(find.byType(TextField), '20000');
+    expect(box(), '20,000');
+    await complete(t);
+    expect(sales.sent!['tenderedAmount'], 20000);
+  });
+
+  for (final (what, error, quoted) in [
+    ('no connection', ApiException(statusCode: null, isNetwork: true, message: 'Cannot reach.'), false),
+    ('a server fault', ApiException(statusCode: 500, message: 'No price yet.'), true),
+  ]) {
+    testWidgets('after $what the ERP is quoted only if it spoke', (t) async {
+      await open(t, const Size(1366, 768), sales: _Sales(refuse: error));
+      await complete(t);
+      expect(find.textContaining('No answer from the ERP'), findsOneWidget);
+      expect(find.text(quoted ? 'The ERP said: ${error.message}' : error.message), findsOneWidget);
+      expect(find.textContaining('The ERP said'), quoted ? findsOneWidget : findsNothing);
+      // The outcome is unknown: never say that nothing was charged.
+      expect(find.textContaining('Nothing was charged'), findsNothing);
+    });
+  }
+
   group('change to give back', () {
     testWidgets('is shown large after a cash sale', (t) async {
       final sales = _Sales(paid: const [('CASH', 1000, 0)]);

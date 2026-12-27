@@ -63,6 +63,27 @@ NumberFormat _grouped(int decimals) {
 String formatAmount(num value, {int decimals = 2}) =>
     _grouped(decimals).format(value);
 
+/// `1234.5` typed in a money box -> `1,234.5`: only the thousands are marked,
+/// nothing is rounded or filled up. Text that is not a number stays as it is.
+String groupAmount(String text) {
+  final raw = text.replaceAll(',', '');
+  if (!RegExp(r'^\d*\.?\d*$').hasMatch(raw)) return text;
+  final dot = raw.indexOf('.');
+  final whole = dot < 0 ? raw : raw.substring(0, dot);
+  final out = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) out.write(',');
+    out.write(whole[i]);
+  }
+  if (dot >= 0) out.write(raw.substring(dot));
+  return out.toString();
+}
+
+/// The number in a money box, with or without its thousands marks. Every reader
+/// of such a box goes through here: `double.tryParse('1,000')` is null, and a
+/// null read as zero would be a wrong amount.
+double? parseAmount(String text) => double.tryParse(text.replaceAll(',', '').trim());
+
 /// `Money(1234.5,'TZS')` -> `TZS 1,234.50`.
 String formatMoney(Money m, {int decimals = 2, bool showCurrency = true}) {
   final n = formatAmount(m.amount, decimals: decimals);
