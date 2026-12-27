@@ -17,6 +17,10 @@
     "description": "Common button"
   },
   "commonBack": "Back",
+  "sessionPleaseWait": "Please wait…",
+  "@sessionPleaseWait": {
+    "description": "where: Session menu > Close session / Reconcile button while the server is asked"
+  },
   "@commonBack": {
     "description": "Common button"
   },

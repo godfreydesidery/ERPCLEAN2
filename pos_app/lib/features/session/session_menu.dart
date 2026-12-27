@@ -198,10 +198,9 @@ class _SessionDrawer extends ConsumerWidget {
               if (reconcile || close) ...[
                 Expanded(
                   flex: 3,
-                  child: OrbixButton(
+                  child: _WaitButton(
                     label: reconcile ? t.sessionReconcileTitle : t.sessionCloseTitle,
                     icon: reconcile ? Icons.fact_check_outlined : Icons.lock_outline,
-                    block: true,
                     onPressed: reconcile
                         ? (offline ? null : () => _reconcile(context, ref))
                         : (canClose ? () => _close(context, ref) : null),
@@ -865,12 +864,16 @@ class _SessionDrawer extends ConsumerWidget {
   /// Restaurant orders still open in this branch (ERP ADR-0065 D-5): closing the
   /// shift is allowed — the orders carry over to the next shift — but the
   /// cashier is told first, so a table is not forgotten at cash-up. Any failure
-  /// to ask (older server, no permission, offline) never blocks the close.
+  /// to ask (older server, no permission, offline, no answer in 4 seconds) never
+  /// blocks the close.
   Future<bool> _confirmOpenRestaurantOrders(BuildContext context, WidgetRef ref) async {
     if (!ref.read(appControllerProvider).can(Perms.restaurantOrderManage)) return true;
     List<RestaurantOrder> open;
     try {
-      open = await ref.read(restaurantServiceProvider).listLiveOrders();
+      open = await ref
+          .read(restaurantServiceProvider)
+          .listLiveOrders()
+          .timeout(const Duration(seconds: 4));
     } catch (_) {
       return true;
     }
@@ -909,6 +912,40 @@ class _SessionDrawer extends ConsumerWidget {
           sessionUid: uid, currency: app.currency, shift: shift),
     );
   }
+}
+
+/// A button whose work asks the server before anything opens. It says so from
+/// the first press and takes no second one, so a slow line does not look like a
+/// dead button.
+class _WaitButton extends StatefulWidget {
+  const _WaitButton({required this.label, required this.icon, this.onPressed});
+  final String label;
+  final IconData icon;
+  final Future<void> Function()? onPressed;
+  @override
+  State<_WaitButton> createState() => _WaitButtonState();
+}
+
+class _WaitButtonState extends State<_WaitButton> {
+  bool _busy = false;
+
+  Future<void> _press() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onPressed!();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => OrbixButton(
+      label: _busy ? context.l10n.sessionPleaseWait : widget.label,
+      icon: widget.icon,
+      block: true,
+      busy: _busy,
+      onPressed: widget.onPressed == null ? null : _press);
 }
 
 /// The rows of the menu. The scrollbar always shows, so it is plain that there
