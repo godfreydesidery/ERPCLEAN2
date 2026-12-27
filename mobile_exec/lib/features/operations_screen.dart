@@ -60,7 +60,7 @@ class OperationsScreen extends StatelessWidget {
           ActionTile(
             icon: Icons.tune_rounded,
             title: 'Stock adjustment',
-            subtitle: 'Correct a quantity — damage, count, loss',
+            subtitle: 'Correct a count or a receipt',
             tint: const Color(0xFFEB6834),
             onTap: () => onNavigate('adjust'),
           ),
