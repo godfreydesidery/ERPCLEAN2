@@ -148,7 +148,7 @@ SHEETS = [
   ('App PIN', 'Protect the app with a PIN. Leave it until it locks.', 'It asks for the PIN. A wrong PIN does not open it.', 'Owner', Y),
   ('No internet', 'Turn off the internet and open a page.', 'A clear message shows. The app does not crash.', 'Owner', N),
  ]),
- ('12 Next update', 'U', 'Do this sheet only after ERP 1.17.0 is on UAT, with till 1.18.2+45 and OrbixHQ 1.9.0. Update all three together.', [
+ ('12 Next update', 'U', 'Do this sheet only after ERP 1.17.0 is on UAT, with till 1.18.3+46 and OrbixHQ 1.9.0. Update all three together.', [
   ('Phone charges the offer price', 'Make an offer on one item. Sell 2 of it on the till, and 2 in Quick sale on the phone.', 'Both charge the same total. The phone shows the offer, what it saves, and names it on the receipt.', 'Cashier, seller', Y),
   ('Quantity price on the phone', 'Web: Pricing > Price Tiers. Give a lower price from 10 pieces. In Quick sale, sell 9, then 10.', '9 are at the normal price. 10 are at the lower price, marked Quantity price.', 'Seller', Y),
   ('Offer ends during a sale', 'Fill a basket on the phone with an offer item. End the offer on the web. Then complete the sale on the phone.', 'The phone says the price has changed and shows the new total. Nothing is charged until you press Charge again.', 'Seller, manager', Y),
@@ -222,7 +222,7 @@ ws.title = 'Read first'
 title(ws, 'UAT checklist: ERP 1.16 and the update after it')
 ws.column_dimensions['A'].width, ws.column_dimensions['B'].width = 24, 105
 rows = [
- ('What you are testing', f'ERP 1.16.1 at {UAT}, Orbix POS till 1.18.1+44 (Windows and Android), and OrbixHQ 1.8.0 (Android). Sheet 12 is for ERP 1.17.0, till 1.18.2+45 and OrbixHQ 1.9.0: start it when the test lead says that update is on UAT.'),
+ ('What you are testing', f'ERP 1.16.1 at {UAT}, Orbix POS till 1.18.1+44 (Windows and Android), and OrbixHQ 1.8.0 (Android). Sheet 12 is for ERP 1.17.0, till 1.18.3+46 and OrbixHQ 1.9.0: start it when the test lead says that update is on UAT.'),
  ('Why', 'Clients get this version only after UAT passes. Try to break it: a problem found here is one a shop never sees.'),
  ('CHECK THE SERVER FIRST', f'A till or phone that was set up before keeps its OLD server after the update. That can be a real shop. Before any test sale, make sure the server is {UAT} (see sheet 1 Start).'),
  ('Test data only', 'Use made-up customers and patients. If something sends a message, use your own phone number or email. Never type a real patient\'s details.'),
