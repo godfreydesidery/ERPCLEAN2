@@ -138,6 +138,25 @@ export class DashboardComponent {
     () => this.session.hasPermission('BI.VIEW') && this.session.hasPermission('BI.EXPORT'),
   );
 
+  // ── Which panels are shown (W22) ──────────────────────────────────────────────
+  // A panel the user may not see is left out altogether, not shown with a "no permission" line.
+  readonly showFinance = computed(() => this.panelShown(this.financeState(), this.canFinance()));
+  readonly showWorkingCapital = computed(() => this.panelShown(this.workingCapitalState(), this.canFinance()));
+  readonly showInventory = computed(() => this.panelShown(this.inventoryState(), this.canOps()));
+  readonly showCrm = computed(() => this.panelShown(this.crmState(), this.canCrm()));
+  readonly showTrend = computed(() => this.panelShown(this.trendState(), this.canFinance()));
+  readonly showSalesByBranch = computed(() => this.panelShown(this.salesByBranchState(), this.canFinance()));
+  /** Every panel was left out: say so once instead of showing an empty page. */
+  readonly nothingToShow = computed(() =>
+    !this.companyFiguresHidden() && !this.branchRefusal()
+    && !this.showFinance() && !this.showWorkingCapital() && !this.showInventory()
+    && !this.showCrm() && !this.showTrend() && !this.showSalesByBranch(),
+  );
+
+  private panelShown(state: LoadState, permitted: boolean): boolean {
+    return state !== 'forbidden' && (state !== 'loading' || permitted);
+  }
+
   // ── Derived: branch-filter scope (honesty labelling — UPR "silently doesn't
   // scope most panels") ────────────────────────────────────────────────────────
   // Backend wiring (BiDashboardController): only /crm-summary and /sales-by-branch

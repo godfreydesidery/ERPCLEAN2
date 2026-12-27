@@ -89,6 +89,7 @@
                             [options]="priceListOptions()"
                             placeholder="Select price list"
                             [required]="false" />
+            <app-lookup-notice [state]="priceListsFailure()" what="selling price" />
           </div>
           <button type="button" class="btn btn-outline-primary align-self-end"
                   (click)="loadTiers()"
