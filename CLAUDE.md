@@ -105,7 +105,9 @@ These are enforced by code/tests and cut across every module. Violating one is a
    IAM admin tables are exempt from the blanket tenant predicate (administration is cross-branch).
 
 5. **RBAC by permission, not role.** The atomic unit is a `Permission` with a dot-separated code
-   (`SALES_INVOICE.POST`, `USER.MANAGE`). `@PreAuthorize("hasPermission('CODE')")` references
+   (`SALES_INVOICE.POST`, `USER.MANAGE`). Endpoints check it with
+   `@PreAuthorize("@perm.has('CODE')")`, or `@perm.scoped(#uid,'<type>','CODE')` when the request
+   names one record (it also checks that the record is in the caller's scope). Both take
    **permission codes, never role names**. Roles are permission bundles. Permissions are seeded via
    Flyway (`R__seed_permissions.sql`) — **a new permission-gated endpoint must add its code to the
    seed.** `app_user.is_root` short-circuits to allowed (always audited).
