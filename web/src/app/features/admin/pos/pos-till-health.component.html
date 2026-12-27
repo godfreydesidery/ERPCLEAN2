@@ -139,7 +139,7 @@
                       }
                     </td>
                     <td>
-                      @if (r.openReviewCount > 0) {
+                      @if (+r.openReviewCount > 0) {
                         @if (canReview()) {
                           <a routerLink="/admin/pos/offline-review">{{ r.openReviewCount }}</a>
                         } @else {

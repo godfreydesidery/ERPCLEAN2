@@ -114,7 +114,8 @@ export interface PosTillHealthDto {
   lastSyncAt: string | null;
   lastOfflineAt: string | null;
   /** Offline sales still waiting on a manager (all kinds). */
-  openReviewCount: number;
+  /** A long count: arrives as text on the wire. */
+  openReviewCount: number | string;
   /** Of those, sales held and not posted. */
   heldCount: number;
   lastContactAt: string | null;

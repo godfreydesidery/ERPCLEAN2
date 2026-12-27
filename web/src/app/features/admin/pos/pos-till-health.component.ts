@@ -55,7 +55,8 @@ export class PosTillHealthComponent {
   readonly canReview = computed(() => this.session.hasPermission('POS.OFFLINE.REVIEW'));
   readonly allBranches = computed(() => this.selectedBranchId() === '');
   readonly onShift = computed(() => this.rows().filter((r) => r.shiftOpen).length);
-  readonly waiting = computed(() => this.rows().reduce((n, r) => n + r.openReviewCount, 0));
+  // The counts arrive as text ("0"), so they are converted before adding (W5).
+  readonly waiting = computed(() => this.rows().reduce((n, r) => n + Number(r.openReviewCount), 0));
 
   constructor() {
     this.loadCompanies();
